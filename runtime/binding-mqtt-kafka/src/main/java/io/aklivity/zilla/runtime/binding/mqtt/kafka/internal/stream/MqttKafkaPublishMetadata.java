@@ -134,7 +134,7 @@ public class MqttKafkaPublishMetadata
         }
 
         // sequence counts released packets, each unreleased packet in flight has already consumed one more
-        long nextSequence()
+        long nextSeq()
         {
             return sequence + packetIds.size();
         }
