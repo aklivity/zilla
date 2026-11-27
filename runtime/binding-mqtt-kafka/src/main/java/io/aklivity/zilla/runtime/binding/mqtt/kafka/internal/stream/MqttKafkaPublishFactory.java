@@ -837,7 +837,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                     final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
                     producerId = metadata.producerId;
                     producerEpoch = metadata.producerEpoch;
-                    producerSequence = metadata.nextSequence();
+                    producerSequence = metadata.nextSeq();
                 }
                 else
                 {
@@ -894,7 +894,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                         final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
                         producerId = metadata.producerId;
                         producerEpoch = metadata.producerEpoch;
-                        producerSequence = metadata.nextSequence();
+                        producerSequence = metadata.nextSeq();
 
                         produceDeferred = deferred;
                         produceProducerId = producerId;
