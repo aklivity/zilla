@@ -117,8 +117,14 @@ public final class KafkaCacheTopic
         int id,
         int index)
     {
-        final long uniqueId = (((long) id) << Integer.SIZE) | index;
-        return partitionsByIndex.computeIfAbsent(uniqueId, i -> newProducePartition(clock, id, index));
+        return partitionsByIndex.computeIfAbsent(partitionIndexKey(id, index), i -> newProducePartition(clock, id, index));
+    }
+
+    private static long partitionIndexKey(
+        int id,
+        int index)
+    {
+        return (((long) id) << Integer.SIZE) | index;
     }
 
     @Override
