@@ -173,4 +173,50 @@ public class MqttKafkaPacketPartitionsTest
         assertEquals(2, partitions.partitionId(slot));
         assertEquals(NO_SLOT, partitions.next(slot));
     }
+
+    @Test
+    public void shouldRemoveOnlyMatchingTopicAndPartition()
+    {
+        final MqttKafkaPacketPartitions partitions = new MqttKafkaPacketPartitions();
+
+        partitions.add(7, "messages", 0);
+        partitions.add(7, "retained", 1);
+        partitions.add(7, "messages", 2);
+
+        partitions.remove(7, "retained", 1);
+
+        int slot = partitions.first(7);
+        assertEquals("messages", partitions.topic(slot));
+        assertEquals(0, partitions.partitionId(slot));
+        slot = partitions.next(slot);
+        assertEquals("messages", partitions.topic(slot));
+        assertEquals(2, partitions.partitionId(slot));
+        assertEquals(NO_SLOT, partitions.next(slot));
+    }
+
+    @Test
+    public void shouldRemoveLastPartitionForPacketId()
+    {
+        final MqttKafkaPacketPartitions partitions = new MqttKafkaPacketPartitions();
+
+        partitions.add(7, "messages", 0);
+
+        partitions.remove(7, "messages", 0);
+
+        assertFalse(partitions.contains(7));
+    }
+
+    @Test
+    public void shouldIgnoreRemoveOfUnknownPartition()
+    {
+        final MqttKafkaPacketPartitions partitions = new MqttKafkaPacketPartitions();
+
+        partitions.add(7, "messages", 0);
+
+        partitions.remove(7, "messages", 1);
+        partitions.remove(8, "messages", 0);
+
+        assertTrue(partitions.contains(7));
+        assertEquals(0, partitions.partitionId(partitions.first(7)));
+    }
 }
