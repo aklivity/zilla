@@ -49,12 +49,18 @@ import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguratio
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CACHE_DIRECTORY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DIRECTORY;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
+import java.io.File;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Properties;
 
+import org.junit.Rule;
 import org.junit.Test;
+import org.junit.rules.TemporaryFolder;
 
 import io.aklivity.zilla.runtime.engine.Configuration;
 
@@ -105,6 +111,136 @@ public class KafkaConfigurationTest
     public static final String KAFKA_CACHE_FETCH_RETENTION_MILLIS_MAX_NAME =
         "zilla.binding.kafka.cache.fetch.retention.ms.max";
     public static final String KAFKA_CACHE_FETCH_RETENTION_BYTES_NAME = "zilla.binding.kafka.cache.fetch.retention.bytes";
+
+    @Rule
+    public final TemporaryFolder tempFolder = new TemporaryFolder();
+
+    @Test
+    public void shouldDeriveProduceCapacityFromUsableSpaceWhenDiskBacked()
+    {
+        assertEquals(750L, KafkaConfiguration.deriveProduceCapacity(false, 100L, 1000L, 0L, 0.25, 0.75, false, 0L));
+    }
+
+    @Test
+    public void shouldDeriveProduceCapacityFromMemoryWhenMemoryBackedAndMemoryIsSmaller()
+    {
+        assertEquals(250L, KafkaConfiguration.deriveProduceCapacity(true, 1000L, 10000L, 0L, 0.25, 0.75, false, 0L));
+    }
+
+    @Test
+    public void shouldDeriveProduceCapacityFromUsableSpaceWhenMemoryBackedAndSpaceIsSmaller()
+    {
+        assertEquals(75L, KafkaConfiguration.deriveProduceCapacity(true, 10000L, 100L, 0L, 0.25, 0.75, false, 0L));
+    }
+
+    @Test
+    public void shouldSubtractRingBytesWhenProduceDirectoryShareFileStoreWithEngineDirectory()
+    {
+        assertEquals(650L, KafkaConfiguration.deriveProduceCapacity(false, 100L, 1000L, 0L, 0.25, 0.75, true, 100L));
+    }
+
+    @Test
+    public void shouldNotSubtractRingBytesWhenProduceDirectoryHasItsOwnFileStore()
+    {
+        assertEquals(750L, KafkaConfiguration.deriveProduceCapacity(false, 100L, 1000L, 0L, 0.25, 0.75, false, 100L));
+    }
+
+    @Test
+    public void shouldNotDeriveNegativeProduceCapacityWhenRingBytesExceedBudget()
+    {
+        assertEquals(0L, KafkaConfiguration.deriveProduceCapacity(false, 100L, 100L, 0L, 0.25, 0.75, true, 500L));
+    }
+
+    @Test
+    public void shouldNotDeriveProduceCapacityFromNoUsableSpace()
+    {
+        assertEquals(0L, KafkaConfiguration.deriveProduceCapacity(true, 1000L, 0L, 0L, 0.25, 0.75, false, 0L));
+    }
+
+    @Test
+    public void shouldCountExistingProduceFilesAsAvailableSpace()
+    {
+        assertEquals(1125L, KafkaConfiguration.deriveProduceCapacity(false, 100L, 1000L, 500L, 0.25, 0.75, false, 0L));
+    }
+
+    @Test
+    public void shouldDeriveProduceCapacityOfSixteenGibTmpfsForThirtyTwoWorkers()
+    {
+        final long gib = 1024L * 1024L * 1024L;
+        final long capacity = KafkaConfiguration.deriveProduceCapacity(true, 64 * gib, 16 * gib, 0L, 0.25, 0.75, false, 0L);
+
+        assertEquals(12 * gib, capacity);
+        assertEquals(384L * 1024L * 1024L, capacity / 32);
+    }
+
+    @Test
+    public void shouldDetectMemoryBackedFileStoreTypes()
+    {
+        assertTrue(KafkaConfiguration.isMemoryBackedFileStoreType("tmpfs"));
+        assertTrue(KafkaConfiguration.isMemoryBackedFileStoreType("TMPFS"));
+        assertTrue(KafkaConfiguration.isMemoryBackedFileStoreType("ramfs"));
+        assertFalse(KafkaConfiguration.isMemoryBackedFileStoreType("ext4"));
+        assertFalse(KafkaConfiguration.isMemoryBackedFileStoreType("xfs"));
+        assertFalse(KafkaConfiguration.isMemoryBackedFileStoreType("overlay"));
+        assertFalse(KafkaConfiguration.isMemoryBackedFileStoreType(null));
+    }
+
+    @Test
+    public void shouldSumSizeOfExistingProduceFiles() throws Exception
+    {
+        File directory = tempFolder.newFolder();
+        Files.write(new File(directory, "a.log").toPath(), new byte[1000]);
+        File nested = new File(directory, "topic-0");
+        Files.createDirectories(nested.toPath());
+        Files.write(new File(nested, "b.log").toPath(), new byte[234]);
+
+        assertEquals(1234L, KafkaConfiguration.sizeOfFiles(directory.toPath()));
+        assertEquals(0L, KafkaConfiguration.sizeOfFiles(new File(directory, "missing").toPath()));
+    }
+
+    @Test
+    public void shouldDetectSharedFileStoreOfDirectoriesOnTheSameFileSystem() throws Exception
+    {
+        assertTrue(KafkaConfiguration.sameFileStore(tempFolder.newFolder().toPath(), tempFolder.newFolder().toPath()));
+    }
+
+    @Test
+    public void shouldPreferExplicitProduceCapacityOverDerivedDefault() throws Exception
+    {
+        Properties properties = new Properties();
+        properties.setProperty("zilla.engine.directory", tempFolder.newFolder().getAbsolutePath());
+        properties.setProperty("zilla.binding.kafka.cache.produce.capacity", "12345");
+
+        assertEquals(12345L, new KafkaConfiguration(new Configuration(properties)).cacheProduceCapacity());
+    }
+
+    @Test
+    public void shouldDeriveProduceCapacityFromProduceDirectoryFileStoreByDefault() throws Exception
+    {
+        File directory = tempFolder.newFolder();
+        Properties properties = new Properties();
+        properties.setProperty("zilla.engine.directory", directory.getAbsolutePath());
+
+        long capacity = new KafkaConfiguration(new Configuration(properties)).cacheProduceCapacity();
+
+        assertTrue(capacity < Long.MAX_VALUE);
+        assertTrue(capacity <= (long) (0.75 * directory.getUsableSpace()));
+    }
+
+    @Test
+    public void shouldDeriveProduceCapacityFromExistingAncestorWhenProduceDirectoryDoesNotExist() throws Exception
+    {
+        File directory = tempFolder.newFolder();
+        Properties properties = new Properties();
+        properties.setProperty("zilla.engine.directory", directory.getAbsolutePath());
+        properties.setProperty("zilla.binding.kafka.cache.produce.directory",
+            new File(directory, "missing/produce").getAbsolutePath());
+
+        long capacity = new KafkaConfiguration(new Configuration(properties)).cacheProduceCapacity();
+
+        assertTrue(capacity < Long.MAX_VALUE);
+        assertTrue(capacity <= (long) (0.75 * directory.getUsableSpace()));
+    }
 
     @Test
     public void shouldVerifyConstants() throws Exception
