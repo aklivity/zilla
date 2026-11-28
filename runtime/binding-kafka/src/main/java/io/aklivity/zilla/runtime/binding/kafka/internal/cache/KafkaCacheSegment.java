@@ -160,6 +160,43 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
         this.nullsFile = new KafkaCacheFile.NullsIndex(location, baseOffset);
     }
 
+    private KafkaCacheSegment(
+        Clock clock,
+        Path location,
+        String name,
+        int id,
+        long baseOffset)
+    {
+        this.clock = clock;
+        this.location = location;
+        this.name = name;
+        this.id = id;
+        this.baseOffset = baseOffset;
+        this.lastOffset = OFFSET_LIVE;
+        this.timestamp = clock.millis();
+        this.logFile = KafkaCacheFile.noFile();
+        this.deltaFile = KafkaCacheFile.noFile();
+        this.indexFile = KafkaCacheIndexFile.noIndexFile();
+        this.hashFile = KafkaCacheIndexFile.noIndexFile();
+        this.keysFile = KafkaCacheIndexFile.noIndexFile();
+        this.nullsFile = KafkaCacheIndexFile.noIndexFile();
+    }
+
+    public static KafkaCacheSegment fileless(
+        Clock clock,
+        Path location,
+        String name,
+        int id,
+        long baseOffset)
+    {
+        return new KafkaCacheSegment(clock, location, name, id, baseOffset);
+    }
+
+    public boolean fileless()
+    {
+        return logFile.fileless();
+    }
+
     public Path location()
     {
         return location;

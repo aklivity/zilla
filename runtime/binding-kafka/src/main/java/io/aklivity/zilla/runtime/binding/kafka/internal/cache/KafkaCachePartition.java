@@ -159,6 +159,7 @@ public final class KafkaCachePartition
     private final KafkaCacheDoorbell replyDoorbell = new KafkaCacheDoorbell();
     private final KafkaCacheAckRecord ackRecord = new KafkaCacheAckRecord();
     private volatile long committedOffset = -1L;
+    private volatile long consumedOffset = -1L;
     private final OctetsFW octetsRO = new OctetsFW();
     private final KafkaKeyFW keyRO = new KafkaKeyFW();
     private final Flyweight.Visitor<KafkaKeyFW> keyWrapper = keyRO::wrap;
@@ -307,23 +308,80 @@ public final class KafkaCachePartition
     {
         assert offset >= progress;
 
+        final KafkaCacheSegment segment = new KafkaCacheSegment(clock, location, config, topic, id, offset, appendBuf,
+            sortSpaceRef);
+
+        return link(segment, segment.logFile().available());
+    }
+
+    private Node link(
+        KafkaCacheSegment segment,
+        int segmentBytes)
+    {
         final Node head = sentinel.previous;
 
-        KafkaCacheSegment segment = new KafkaCacheSegment(clock, location, config, topic, id, offset, appendBuf, sortSpaceRef);
-        final int segmentBytes = segment.logFile().available();
         Node node = new Node(segment, segmentBytes);
         node.previous = head;
         node.next = sentinel;
         node.previous.next = node;
         node.next.previous = node;
 
-        if (!head.sentinel())
+        if (!head.sentinel() && !head.segment.fileless())
         {
             final KafkaCacheSegment tail = head.segment.freeze();
             head.segment(tail);
         }
 
         return node;
+    }
+
+    public void consume(
+        long offset)
+    {
+        if (offset > consumedOffset)
+        {
+            consumedOffset = offset;
+        }
+    }
+
+    public long consumed()
+    {
+        return consumedOffset;
+    }
+
+    public boolean idleHead(
+        long finalOffsetNext)
+    {
+        final Node head = sentinel.previous;
+        boolean idle = false;
+
+        if (head != sentinel && !head.segment.fileless())
+        {
+            final boolean empty = progress < head.segment.baseOffset();
+            idle = empty || finalOffsetNext > progress && consumedOffset >= progress;
+        }
+
+        return idle;
+    }
+
+    public boolean releaseIdleHead(
+        long nextOffset,
+        long finalOffsetNext,
+        KafkaCacheProduceClaims claims)
+    {
+        final Node head = sentinel.previous;
+        final boolean idle = idleHead(finalOffsetNext);
+
+        if (idle)
+        {
+            final KafkaCacheSegment released = head.segment;
+            final int releasedBytes = head.segmentBytes;
+            link(KafkaCacheSegment.fileless(clock, location, topic, id, nextOffset), 0);
+            head.remove();
+            claims.remove(released, releasedBytes);
+        }
+
+        return idle;
     }
 
     public Node seekNotBefore(
@@ -411,7 +469,7 @@ public final class KafkaCachePartition
     {
         if (sentinel.previous.sentinel())
         {
-            appendProduceHead(offset, claims);
+            link(KafkaCacheSegment.fileless(clock, location, topic, id, offset), 0);
         }
     }
 
@@ -1408,7 +1466,7 @@ public final class KafkaCachePartition
 
     public final class Node
     {
-        private final int segmentBytes;
+        private volatile int segmentBytes;
         private volatile KafkaCacheSegment segment;
         private volatile KafkaCachePartition.Node previous;
         private volatile KafkaCachePartition.Node next;

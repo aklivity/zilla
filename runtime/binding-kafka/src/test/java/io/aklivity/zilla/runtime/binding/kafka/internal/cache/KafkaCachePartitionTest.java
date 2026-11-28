@@ -374,6 +374,221 @@ public class KafkaCachePartitionTest
         node.segment().close();
     }
 
+    @Test
+    public void shouldReleaseAcknowledgedProduceHeadByRollingToFilelessHead() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(4096);
+        Node head = appendClaimed(partition, 0L);
+        writeProduceEntry(partition, head, 0L);
+        KafkaCacheSegment released = head.segment();
+        assertEquals(partition.segmentBytes(), claims.outstanding());
+
+        partition.consume(0L);
+        assertTrue(partition.releaseIdleHead(1L, 1L, claims));
+
+        Node empty = partition.head();
+        assertNotSame(head, empty);
+        assertTrue(empty.segment().fileless());
+        assertEquals(1L, empty.segment().baseOffset());
+        assertEquals(1L, empty.segment().nextOffset());
+        assertSame(empty, partition.seekNotBefore(0L));
+        assertTrue(released.closed());
+        assertEquals(0L, claims.outstanding());
+        assertEquals(0L, countFiles(empty.segment().location()));
+        assertFalse(partition.releaseIdleHead(1L, 1L, claims));
+    }
+
+    @Test
+    public void shouldCreditReleasedProduceHeadOnlyWhenLastReaderReleasesIt() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(4096);
+        Node head = appendClaimed(partition, 0L);
+        writeProduceEntry(partition, head, 0L);
+        KafkaCacheSegment reader = head.segment().acquire();
+
+        partition.consume(0L);
+        assertTrue(partition.releaseIdleHead(1L, 1L, claims));
+
+        assertTrue(partition.head().segment().fileless());
+        assertFalse(reader.closed());
+        assertEquals(partition.segmentBytes(), claims.outstanding());
+
+        reader.release();
+
+        assertTrue(reader.closed());
+        assertEquals(0L, claims.outstanding());
+    }
+
+    @Test
+    public void shouldReleaseEmptyProduceHead() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(4096);
+        Node head = appendClaimed(partition, 0L);
+        KafkaCacheSegment released = head.segment();
+
+        assertTrue(partition.releaseIdleHead(0L, 0L, claims));
+
+        assertTrue(partition.head().segment().fileless());
+        assertEquals(0L, partition.head().segment().baseOffset());
+        assertTrue(released.closed());
+        assertEquals(0L, claims.outstanding());
+    }
+
+    @Test
+    public void shouldNotReleaseIdleHeadUntilOwnerHasConsumedItsEntries() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(4096);
+        Node head = appendClaimed(partition, 0L);
+        writeProduceEntry(partition, head, 0L);
+
+        assertFalse(partition.idleHead(1L));
+        assertFalse(partition.releaseIdleHead(1L, 1L, claims));
+        assertSame(head, partition.head());
+        assertFalse(head.segment().closed());
+
+        partition.consume(0L);
+
+        assertTrue(partition.idleHead(1L));
+        assertTrue(partition.releaseIdleHead(1L, 1L, claims));
+        assertNotSame(head, partition.head());
+    }
+
+    @Test
+    public void shouldNotReleaseConsumedHeadWhileItsEntryIsNotFinal() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(4096);
+        Node head = appendClaimed(partition, 0L);
+        writeProduceEntry(partition, head, 0L);
+        partition.consume(0L);
+
+        assertFalse(partition.idleHead(0L));
+        assertFalse(partition.releaseIdleHead(1L, 0L, claims));
+        assertSame(head, partition.head());
+    }
+
+    @Test
+    public void shouldTreatEmptyLiveHeadAsIdleWithoutConsumption() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(4096);
+        appendClaimed(partition, 0L);
+
+        assertTrue(partition.idleHead(0L));
+    }
+
+    @Test
+    public void shouldNotTreatFilelessHeadAsIdle() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(4096);
+        Node head = appendClaimed(partition, 0L);
+        writeProduceEntry(partition, head, 0L);
+        partition.consume(0L);
+        assertTrue(partition.releaseIdleHead(1L, 1L, claims));
+
+        assertFalse(partition.idleHead(1L));
+        assertFalse(partition.releaseIdleHead(1L, 1L, claims));
+    }
+
+    @Test
+    public void shouldAdvanceConsumedOnlyForward() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(4096);
+
+        assertEquals(-1L, partition.consumed());
+        partition.consume(3L);
+        partition.consume(1L);
+
+        assertEquals(3L, partition.consumed());
+    }
+
+    @Test
+    public void shouldCreateNextProduceHeadAfterFilelessHeadWithoutFreezingIt() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(4096);
+        Node head = appendClaimed(partition, 0L);
+        writeProduceEntry(partition, head, 0L);
+        partition.consume(0L);
+        partition.releaseIdleHead(1L, 1L, claims);
+        Node empty = partition.head();
+        KafkaCacheSegment fileless = empty.segment();
+
+        MutableDirectBufferEx buffer = new UnsafeBufferEx(new byte[1024]);
+        KafkaKeyFW key = key(buffer, "k1");
+        Array32FW<KafkaHeaderFW> headers = headers(buffer, key.limit(), "h1", "v1", "h2", "v2");
+        Node next = partition.newProduceHeadIfNecessary(1L, key, 5, 0, headers.sizeof(), 32, claims);
+
+        assertNotNull(next);
+        assertEquals(1L, next.segment().baseOffset());
+        assertSame(next, partition.head());
+        assertSame(next, empty.next());
+        assertSame(fileless, empty.segment());
+        assertEquals(partition.segmentBytes(), claims.outstanding());
+    }
+
+    @Test
+    public void shouldRemoveFilelessHeadOnceNextHeadIsAcknowledged() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(4096);
+        Node head = appendClaimed(partition, 0L);
+        writeProduceEntry(partition, head, 0L);
+        partition.consume(0L);
+        partition.releaseIdleHead(1L, 1L, claims);
+        Node first = partition.head();
+        MutableDirectBufferEx buffer = new UnsafeBufferEx(new byte[1024]);
+        KafkaKeyFW key = key(buffer, "k1");
+        Array32FW<KafkaHeaderFW> headers = noHeaders(buffer, key.limit());
+        Node next = partition.newProduceHeadIfNecessary(1L, key, 5, 0, headers.sizeof(), 32, claims);
+
+        partition.removeAcknowledgedSegments(1L, claims);
+
+        assertTrue(first.segment().closed());
+        assertSame(next, partition.seekNotBefore(0L));
+        assertSame(next, partition.head());
+        assertEquals(partition.segmentBytes(), claims.outstanding());
+    }
+
+    @Test
+    public void shouldSupplyFilelessProduceHeadWithoutClaimWhenPartitionHasNoHead() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(1024);
+        claims.limit(0L);
+
+        partition.newProduceHeadIfNecessary(5L, claims);
+        Node head = partition.head();
+        partition.newProduceHeadIfNecessary(5L, claims);
+
+        assertFalse(head.sentinel());
+        assertSame(head, partition.head());
+        assertTrue(head.segment().fileless());
+        assertEquals(5L, head.segment().baseOffset());
+        assertTrue(claims.requests().isEmpty());
+        assertEquals(0L, countFiles(head.segment().location()));
+    }
+
+    @Test
+    public void shouldClaimSegmentBytesWhenRollingFilelessProduceHead() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(1024);
+        partition.newProduceHeadIfNecessary(0L, claims);
+        MutableDirectBufferEx buffer = new UnsafeBufferEx(new byte[1024]);
+        KafkaKeyFW key = key(buffer, "k1");
+        Array32FW<KafkaHeaderFW> headers = noHeaders(buffer, key.limit());
+
+        Node head = partition.newProduceHeadIfNecessary(0L, key, 5, 0, headers.sizeof(), 256, claims);
+
+        assertNotNull(head);
+        assertFalse(head.segment().fileless());
+        assertEquals(List.of(partition.segmentBytes()), claims.requests());
+    }
+
+    private static long countFiles(
+        Path location) throws Exception
+    {
+        try (Stream<Path> files = Files.list(location))
+        {
+            return files.count();
+        }
+    }
+
     private Node appendClaimed(
         KafkaCachePartition partition,
         long offset)
@@ -812,26 +1027,6 @@ public class KafkaCachePartitionTest
             assertEquals(0L, files.count());
         }
         assertEquals(0L, claims.outstanding());
-    }
-
-    @Test
-    public void shouldSupplyProduceHeadOnlyWhenClaimGranted() throws Exception
-    {
-        KafkaCachePartition partition = newProducePartition(1024);
-        claims.limit(0L);
-
-        partition.newProduceHeadIfNecessary(0L, claims);
-
-        assertTrue(partition.head().sentinel());
-
-        claims.limit(1024L);
-        partition.newProduceHeadIfNecessary(0L, claims);
-        Node head = partition.head();
-        partition.newProduceHeadIfNecessary(0L, claims);
-
-        assertFalse(head.sentinel());
-        assertSame(head, partition.head());
-        assertEquals(1024L, claims.outstanding());
     }
 
     @Test

@@ -15,9 +15,12 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.internal.cache;
 
+import static io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheCursorRecord.NEXT_SEGMENT_VALUE;
+import static io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheCursorRecord.cursorValue;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 
 import java.nio.ByteBuffer;
 import java.nio.file.Files;
@@ -86,5 +89,63 @@ public class KafkaCacheSegmentTest
             assertEquals(1L, segment.baseOffset());
             assertEquals("[KafkaCacheSegment] test[0] @ 1 +1", segment.toString());
         }
+    }
+
+    @Test
+    public void shouldCreateFilelessSegmentWithoutFiles() throws Exception
+    {
+        Path location = tempFolder.getRoot().toPath();
+
+        KafkaCacheSegment segment = KafkaCacheSegment.fileless(Clock.systemUTC(), location, "test", 0, 5L);
+
+        assertTrue(segment.fileless());
+        assertEquals(5L, segment.baseOffset());
+        assertEquals(5L, segment.nextOffset());
+        assertEquals(0, segment.logFile().available());
+        assertEquals(0, segment.deltaFile().available());
+        assertEquals(0, segment.indexFile().available());
+        assertEquals(0, segment.hashFile().available());
+        assertEquals(0, segment.keysFile().available());
+        assertEquals(0, segment.nullsFile().available());
+        assertEquals(0, segment.logFile().capacity());
+        try (Stream<Path> files = Files.list(location))
+        {
+            assertEquals(0L, files.count());
+        }
+
+        segment.delete();
+        segment.close();
+
+        assertTrue(segment.closed());
+    }
+
+    @Test
+    public void shouldNotDeleteFilesOfSegmentWithSameBaseOffsetWhenFilelessSegmentIsDeleted() throws Exception
+    {
+        KafkaCacheTopicConfig config = new KafkaCacheTopicConfig(new KafkaConfiguration());
+        Path location = tempFolder.getRoot().toPath();
+        MutableDirectBufferEx appendBuf = new UnsafeBufferEx(ByteBuffer.allocate(0));
+
+        try (KafkaCacheSegment live = new KafkaCacheSegment(Clock.systemUTC(), location, config, "test", 0, 5L, appendBuf,
+            long[]::new))
+        {
+            KafkaCacheSegment fileless = KafkaCacheSegment.fileless(Clock.systemUTC(), location, "test", 0, 5L);
+
+            fileless.delete();
+            fileless.close();
+
+            assertTrue(live.logFile().location().toFile().exists());
+        }
+    }
+
+    @Test
+    public void shouldAdvanceCursorPastFilelessSegment() throws Exception
+    {
+        KafkaCacheSegment segment = KafkaCacheSegment.fileless(Clock.systemUTC(), tempFolder.getRoot().toPath(), "test", 0, 5L);
+
+        assertEquals(NEXT_SEGMENT_VALUE, cursorValue(segment.indexFile().floor(0)));
+        assertEquals(NEXT_SEGMENT_VALUE, cursorValue(segment.indexFile().ceiling(0, 0L)));
+
+        segment.close();
     }
 }

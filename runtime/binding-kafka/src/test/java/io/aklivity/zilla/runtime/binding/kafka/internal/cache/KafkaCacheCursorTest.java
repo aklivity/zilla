@@ -17,6 +17,11 @@ package io.aklivity.zilla.runtime.binding.kafka.internal.cache;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertSame;
+import static org.junit.Assert.assertTrue;
 
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
@@ -190,6 +195,114 @@ public class KafkaCacheCursorTest
 
         replaced.segment().close();
         following.segment().close();
+    }
+
+    @Test
+    public void shouldReleaseSegmentOfReleasedHeadWhenCursorWaitsAtItsEnd() throws Exception
+    {
+        final KafkaCachePartition partition = newPartition();
+        final RecordingProduceClaims claims = new RecordingProduceClaims();
+        final Node head = partition.append(0L);
+        appendEntry(partition, 0, newMessage(new Random(1L)));
+        final KafkaCacheCursor cursor = newCursor();
+        cursor.init(head, 0L, -1L);
+        cursor.advance(cursor.next(entryRO).offset$() + 1);
+        assertNull(cursor.next(entryRO));
+        final KafkaCacheSegment live = head.segment();
+        assertEquals(2, live.references());
+
+        partition.consume(0L);
+        assertTrue(partition.releaseIdleHead(1L, 1L, claims));
+        assertFalse(live.closed());
+
+        assertNull(cursor.next(entryRO));
+
+        final KafkaCacheSegment empty = partition.head().segment();
+        assertTrue(live.closed());
+        assertTrue(empty.fileless());
+        assertEquals(2, empty.references());
+        cursor.close();
+        assertEquals(1, empty.references());
+    }
+
+    @Test
+    public void shouldContinueOnNextHeadAfterReleasedHeadIsRolled() throws Exception
+    {
+        final KafkaCachePartition partition = newPartition();
+        final RecordingProduceClaims claims = new RecordingProduceClaims();
+        final Node head = partition.append(0L);
+        appendEntry(partition, 0, newMessage(new Random(2L)));
+        final KafkaCacheCursor cursor = newCursor();
+        cursor.init(head, 0L, -1L);
+        cursor.advance(cursor.next(entryRO).offset$() + 1);
+        assertNull(cursor.next(entryRO));
+        partition.consume(0L);
+        partition.releaseIdleHead(1L, 1L, claims);
+        assertNull(cursor.next(entryRO));
+
+        final Node next = partition.append(1L);
+        appendEntry(partition, 1, newMessage(new Random(3L)));
+        final KafkaCacheEntryFW entry = cursor.next(entryRO);
+
+        assertNotNull(entry);
+        assertEquals(1L, entry.offset$());
+        assertSame(next, partition.head());
+        assertEquals(2, next.segment().references());
+        cursor.close();
+        assertEquals(1, next.segment().references());
+    }
+
+    @Test
+    public void shouldNotReleaseHeadWhoseUnreadEntryWouldBeSkippedByCursorOnPreviousNode() throws Exception
+    {
+        final KafkaCachePartition partition = newPartition();
+        final RecordingProduceClaims claims = new RecordingProduceClaims();
+        partition.newProduceHeadIfNecessary(0L, claims);
+        final KafkaCacheCursor cursor = newCursor();
+        cursor.init(partition.head(), 0L, -1L);
+        partition.append(0L);
+        appendEntry(partition, 0, newMessage(new Random(6L)));
+
+        assertFalse(partition.releaseIdleHead(1L, 1L, claims));
+
+        final KafkaCacheEntryFW entry = cursor.next(entryRO);
+        assertNotNull(entry);
+        assertEquals(0L, entry.offset$());
+        cursor.close();
+    }
+
+    @Test
+    public void shouldWaitOnFilelessHeadUntilNextHeadIsAppended() throws Exception
+    {
+        final KafkaCachePartition partition = newPartition();
+        partition.newProduceHeadIfNecessary(5L, new RecordingProduceClaims());
+        final Node head = partition.head();
+        final KafkaCacheCursor cursor = newCursor();
+        cursor.init(head, 5L, -1L);
+        assertNull(cursor.next(entryRO));
+
+        partition.append(5L);
+        appendEntry(partition, 5, newMessage(new Random(4L)));
+        final KafkaCacheEntryFW entry = cursor.next(entryRO);
+
+        assertNotNull(entry);
+        assertEquals(5L, entry.offset$());
+        cursor.close();
+    }
+
+    private KafkaCachePartition newPartition() throws Exception
+    {
+        final KafkaCacheTopicConfig config = new KafkaCacheTopicConfig(new KafkaConfiguration());
+        config.segmentBytes = SEGMENT_BYTES;
+        config.segmentIndexBytes = SEGMENT_INDEX_BYTES;
+        return new KafkaCachePartition(Clock.systemUTC(), tempFolder.newFolder().toPath(), config, "cache", "test", 0, 65536,
+            long[]::new);
+    }
+
+    private KafkaCacheCursor newCursor()
+    {
+        final KafkaFilterCondition condition = cursorFactory.asCondition(newFilters(new ArrayList<>()), KafkaEvaluation.EAGER);
+        return cursorFactory.newCursor(condition, KafkaDeltaType.NONE);
     }
 
     private void appendEntry(

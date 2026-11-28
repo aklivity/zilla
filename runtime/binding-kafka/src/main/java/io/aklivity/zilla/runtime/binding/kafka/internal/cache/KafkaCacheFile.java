@@ -109,6 +109,18 @@ public class KafkaCacheFile implements AutoCloseable
         this.maxCapacity = capacity;
     }
 
+    protected KafkaCacheFile()
+    {
+        this.location = null;
+        this.mappedByteBuf = null;
+        this.mappedBuf = new UnsafeBufferEx(new byte[0]);
+        this.appender = null;
+        this.appendBuf = null;
+        this.appendByteBuf = null;
+        this.capacity = 0;
+        this.maxCapacity = 0;
+    }
+
     public KafkaCacheFile(
         Path location)
     {
@@ -120,6 +132,11 @@ public class KafkaCacheFile implements AutoCloseable
         this.appendByteBuf = null;
         this.capacity = mappedBuf.capacity();
         this.maxCapacity = mappedBuf.capacity();
+    }
+
+    public static KafkaCacheFile noFile()
+    {
+        return new KafkaCacheFile();
     }
 
     public DirectBufferEx buffer()
@@ -314,14 +331,22 @@ public class KafkaCacheFile implements AutoCloseable
 
     public void delete()
     {
-        try
+        if (location != null)
         {
-            Files.deleteIfExists(location);
+            try
+            {
+                Files.deleteIfExists(location);
+            }
+            catch (IOException ex)
+            {
+                LangUtil.rethrowUnchecked(ex);
+            }
         }
-        catch (IOException ex)
-        {
-            LangUtil.rethrowUnchecked(ex);
-        }
+    }
+
+    public boolean fileless()
+    {
+        return location == null;
     }
 
     public boolean empty()
@@ -332,13 +357,17 @@ public class KafkaCacheFile implements AutoCloseable
     @Override
     public String toString()
     {
-        return String.format("[%s] %s (%d)", getClass().getSimpleName(), location.getFileName(), capacity);
+        final Path name = location != null ? location.getFileName() : null;
+        return String.format("[%s] %s (%d)", getClass().getSimpleName(), name, capacity);
     }
 
     @Override
     public void close()
     {
-        IoUtil.unmap(mappedByteBuf);
+        if (mappedByteBuf != null)
+        {
+            IoUtil.unmap(mappedByteBuf);
+        }
     }
 
     private void extend(
