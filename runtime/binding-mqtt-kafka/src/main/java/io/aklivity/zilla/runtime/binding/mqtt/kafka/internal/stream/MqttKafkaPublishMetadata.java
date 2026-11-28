@@ -138,6 +138,19 @@ public class MqttKafkaPublishMetadata
         {
             return sequence + packetIds.size();
         }
+
+        void rollbackUnacknowledged(
+            IntConsumer rolledBack)
+        {
+            for (int index = 0; index < unackedPacketIds.size(); index++)
+            {
+                final int packetId = unackedPacketIds.getInt(index);
+                packetIds.removeInt(packetId);
+                rolledBack.accept(packetId);
+            }
+
+            unackedPacketIds.clear();
+        }
     }
 
     public static final class KafkaOffsetMetadataHelper
