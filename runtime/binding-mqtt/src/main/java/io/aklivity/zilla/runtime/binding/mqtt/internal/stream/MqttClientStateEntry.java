@@ -18,6 +18,7 @@ package io.aklivity.zilla.runtime.binding.mqtt.internal.stream;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Consumer;
 import java.util.function.Supplier;
 
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
@@ -157,6 +158,22 @@ final class MqttClientStateEntry
         byte[] inbound)
     {
         record.inbound = inbound;
+    }
+
+    void consumeInbound(
+        Consumer<byte[]> resumed)
+    {
+        final byte[] consumed = record.inbound;
+
+        if (consumed.length > 0)
+        {
+            record.inbound = NO_INBOUND;
+            write(() -> resumed.accept(consumed));
+        }
+        else
+        {
+            resumed.accept(consumed);
+        }
     }
 
     boolean empty()
