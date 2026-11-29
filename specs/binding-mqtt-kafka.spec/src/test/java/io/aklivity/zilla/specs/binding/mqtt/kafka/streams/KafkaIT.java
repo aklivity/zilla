@@ -1390,6 +1390,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/publish.qos2.server.sent.reset/client",
+        "${kafka}/publish.qos2.server.sent.reset/server"})
+    public void shouldPublishQoS2ServerSentReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/publish.qos2.session.store.before.offsets/client",
         "${kafka}/publish.qos2.session.store.before.offsets/server"})
     public void shouldPublishQoS2SessionStoreBeforeOffsets() throws Exception
