@@ -386,6 +386,17 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Specification({
+        "${mqtt}/publish.qos2.server.sent.reset.unacknowledged/client",
+        "${kafka}/publish.qos2.server.sent.reset.unacknowledged/server"})
+    public void shouldAbortQos2WhenServerSentResetUnacknowledged() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store.before.offsets/client",
