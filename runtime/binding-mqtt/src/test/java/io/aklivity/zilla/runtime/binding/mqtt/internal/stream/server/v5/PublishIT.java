@@ -643,6 +643,16 @@ public class PublishIT
     @Test
     @Configuration("server.yaml")
     @Specification({
+        "${net}/publish.qos2.recovery.duplicate/client",
+        "${app}/publish.qos2.recovery.duplicate/server"})
+    public void shouldAcknowledgeDuplicateQos2PublishDuringRecovery() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
         "${net}/publish.mixture.qos/client",
         "${app}/publish.mixture.qos/server"})
     public void shouldPublishMixtureQos() throws Exception

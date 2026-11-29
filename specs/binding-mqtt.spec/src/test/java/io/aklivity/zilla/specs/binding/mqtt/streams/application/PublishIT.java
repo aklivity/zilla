@@ -355,6 +355,15 @@ public class PublishIT
 
     @Test
     @Specification({
+        "${app}/publish.qos2.recovery.duplicate/client",
+        "${app}/publish.qos2.recovery.duplicate/server"})
+    public void shouldAcknowledgeDuplicateQos2PublishDuringRecovery() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/publish.mixture.qos/client",
         "${app}/publish.mixture.qos/server"})
     public void shouldPublishMixtureQos() throws Exception

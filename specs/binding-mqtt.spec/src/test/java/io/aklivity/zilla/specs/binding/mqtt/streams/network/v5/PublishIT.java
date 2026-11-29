@@ -634,6 +634,15 @@ public class PublishIT
 
     @Test
     @Specification({
+        "${net}/publish.qos2.recovery.duplicate/client",
+        "${net}/publish.qos2.recovery.duplicate/server"})
+    public void shouldAcknowledgeDuplicateQos2PublishDuringRecovery() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/publish.qos1.unroutable/client",
         "${net}/publish.qos1.unroutable/server"})
     public void shouldPublishQos1Unroutable() throws Exception
