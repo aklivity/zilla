@@ -27,51 +27,125 @@ public class MqttKafkaOffsetMetadataTest
     @Test
     public void shouldResetNextSequenceToAcknowledgedWhenRollingBackUnacknowledged()
     {
-        final KafkaOffsetMetadata metadata = new KafkaOffsetMetadata("sensor/one", 100L, (short) 5);
-        metadata.packetIds.add(1);
-        metadata.packetIds.add(2);
-        metadata.packetIds.add(3);
-        metadata.unackedPacketIds.addInt(2);
-        metadata.unackedPacketIds.addInt(3);
+        final KafkaOffsetMetadata messages = new KafkaOffsetMetadata("mqtt-messages", 100L, (short) 5);
+        messages.packetIds.add(1);
+        messages.packetIds.add(2);
+        messages.packetIds.add(3);
+        messages.unackedPacketIds.addInt(2);
+        messages.unackedPacketIds.addInt(3);
 
-        metadata.rollbackUnacknowledged(packetId -> {});
+        final int count = messages.rollbackUnacknowledged(null, packetId -> {}, packetId -> {});
 
-        assertEquals(1, metadata.packetIds.size());
-        assertEquals(1, metadata.packetIds.getInt(0));
-        assertEquals(metadata.sequence + 1, metadata.nextSequence());
-        assertTrue(metadata.unackedPacketIds.isEmpty());
+        assertEquals(2, count);
+        assertEquals(1, messages.packetIds.size());
+        assertEquals(1, messages.packetIds.getInt(0));
+        assertEquals(messages.sequence + 1, messages.nextSequence());
+        assertTrue(messages.unackedPacketIds.isEmpty());
     }
 
     @Test
     public void shouldKeepSequenceWhenNothingUnacknowledged()
     {
-        final KafkaOffsetMetadata metadata = new KafkaOffsetMetadata("sensor/one", 100L, (short) 5);
-        metadata.packetIds.add(1);
+        final KafkaOffsetMetadata messages = new KafkaOffsetMetadata("mqtt-messages", 100L, (short) 5);
+        messages.packetIds.add(1);
 
-        final long expected = metadata.nextSequence();
+        final long expected = messages.nextSequence();
 
-        metadata.rollbackUnacknowledged(packetId -> {});
+        final int count = messages.rollbackUnacknowledged(null, packetId -> {}, packetId -> {});
 
-        assertEquals(expected, metadata.nextSequence());
-        assertEquals(1, metadata.packetIds.size());
+        assertEquals(0, count);
+        assertEquals(expected, messages.nextSequence());
+        assertEquals(1, messages.packetIds.size());
     }
 
     @Test
     public void shouldReportRolledBackPacketIdsInSendOrder()
     {
-        final KafkaOffsetMetadata metadata = new KafkaOffsetMetadata("sensor/one", 100L, (short) 5);
-        metadata.packetIds.add(4);
-        metadata.packetIds.add(5);
-        metadata.packetIds.add(6);
-        metadata.unackedPacketIds.addInt(5);
-        metadata.unackedPacketIds.addInt(6);
+        final KafkaOffsetMetadata messages = new KafkaOffsetMetadata("mqtt-messages", 100L, (short) 5);
+        messages.packetIds.add(4);
+        messages.packetIds.add(5);
+        messages.packetIds.add(6);
+        messages.unackedPacketIds.addInt(5);
+        messages.unackedPacketIds.addInt(6);
 
         final IntArrayList rolledBack = new IntArrayList();
 
-        metadata.rollbackUnacknowledged(rolledBack::add);
+        messages.rollbackUnacknowledged(null, rolledBack::add, packetId -> {});
 
         assertEquals(2, rolledBack.size());
         assertEquals(5, rolledBack.getInt(0));
         assertEquals(6, rolledBack.getInt(1));
+    }
+
+    @Test
+    public void shouldRollBackMessagesWhenOnlyRetainedIsUnacknowledged()
+    {
+        final KafkaOffsetMetadata messages = new KafkaOffsetMetadata("mqtt-messages", 100L, (short) 5);
+        messages.packetIds.add(1);
+        messages.packetIds.add(2);
+        messages.packetIds.add(3);
+
+        final KafkaOffsetMetadata retained = new KafkaOffsetMetadata("mqtt-retained", 100L, (short) 5);
+        retained.packetIds.add(2);
+        retained.unackedPacketIds.addInt(2);
+
+        final IntArrayList messagesRolledBack = new IntArrayList();
+        final IntArrayList retainedRolledBack = new IntArrayList();
+
+        final int count = messages.rollbackUnacknowledged(retained, messagesRolledBack::add, retainedRolledBack::add);
+
+        assertEquals(2, count);
+        assertEquals(1, messages.packetIds.size());
+        assertEquals(1, messages.packetIds.getInt(0));
+        assertEquals(2, messagesRolledBack.getInt(0));
+        assertEquals(3, messagesRolledBack.getInt(1));
+        assertTrue(retained.packetIds.isEmpty());
+        assertEquals(1, retainedRolledBack.size());
+        assertEquals(2, retainedRolledBack.getInt(0));
+        assertEquals(retained.sequence, retained.nextSequence());
+    }
+
+    @Test
+    public void shouldRollBackRetainedPacketsAfterUnacknowledgedMessages()
+    {
+        final KafkaOffsetMetadata messages = new KafkaOffsetMetadata("mqtt-messages", 100L, (short) 5);
+        messages.packetIds.add(1);
+        messages.packetIds.add(2);
+        messages.packetIds.add(3);
+        messages.unackedPacketIds.addInt(2);
+        messages.unackedPacketIds.addInt(3);
+
+        final KafkaOffsetMetadata retained = new KafkaOffsetMetadata("mqtt-retained", 100L, (short) 5);
+        retained.packetIds.add(1);
+        retained.packetIds.add(3);
+
+        final IntArrayList retainedRolledBack = new IntArrayList();
+
+        messages.rollbackUnacknowledged(retained, packetId -> {}, retainedRolledBack::add);
+
+        assertEquals(1, messages.packetIds.size());
+        assertEquals(1, retained.packetIds.size());
+        assertEquals(1, retained.packetIds.getInt(0));
+        assertEquals(1, retainedRolledBack.size());
+        assertEquals(3, retainedRolledBack.getInt(0));
+        assertEquals(retained.sequence + 1, retained.nextSequence());
+    }
+
+    @Test
+    public void shouldKeepAcknowledgedPacketsOnBothTopics()
+    {
+        final KafkaOffsetMetadata messages = new KafkaOffsetMetadata("mqtt-messages", 100L, (short) 5);
+        messages.packetIds.add(1);
+        messages.packetIds.add(2);
+        messages.unackedPacketIds.addInt(2);
+
+        final KafkaOffsetMetadata retained = new KafkaOffsetMetadata("mqtt-retained", 100L, (short) 5);
+        retained.packetIds.add(1);
+
+        messages.rollbackUnacknowledged(retained, packetId -> {}, packetId -> {});
+
+        assertEquals(1, messages.packetIds.size());
+        assertEquals(1, retained.packetIds.size());
+        assertEquals(1, retained.packetIds.getInt(0));
     }
 }
