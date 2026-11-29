@@ -1141,7 +1141,9 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             }
         }
 
-        private int rollbackUnacknowledged()
+        private int rollbackUnacknowledged(
+            long traceId,
+            long authorization)
         {
             final KafkaOffsetMetadata messagesOffsets = offsets != null
                 ? offsets.get(offsetKey(messages.topicString, messages.qos2PartitionId))
@@ -1150,11 +1152,20 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                 ? offsets.get(offsetKey(retained.topicString, retained.qos2PartitionId))
                 : null;
 
-            return messagesOffsets != null
+            final int rolledBack = messagesOffsets != null
                 ? messagesOffsets.rollbackUnacknowledged(retainedOffsets,
                     packetId -> partitions.remove(packetId, messages.topicString, messages.qos2PartitionId),
                     packetId -> partitions.remove(packetId, retained.topicString, retained.qos2PartitionId))
                 : 0;
+
+            if (rolledBack > 0 && offsetCommit != null)
+            {
+                offsetCommit.unfinishedKafkas.clear();
+                offsetCommit.unfinishedSeqs.clear();
+                doCommitOffsets(traceId, authorization);
+            }
+
+            return rolledBack;
         }
 
         private void doMqttAbort(
@@ -1294,27 +1305,32 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             metadata.packetIds.add(packetId);
             partitions.add(packetId, topic, partitionId);
 
+            metadata.unackedPacketIds.addInt(packetId);
+            inboundUnackedSeqs.addLong(initialSeq);
+            inboundUnackedPacketIds.addInt(packetId);
+            inboundUnackedOffsets.add(metadata);
+
             if (offsetCommit != null)
             {
-                final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encode(orderedOffsets);
-
-                final Flyweight offsetsDataEx = kafkaDataExRW
-                    .wrap(extBuffer, 0, extBuffer.capacity())
-                    .typeId(kafkaTypeId)
-                    .merged(commitOffsetMerged)
-                    .build();
-
-                offsetCommit.doKafkaData(traceId, authorization, 0, COMPLETE, sessionOffsets, offsetsDataEx);
+                doCommitOffsets(traceId, authorization);
                 offsetCommit.unfinishedKafkas.add(kafka);
                 offsetCommit.unfinishedSeqs.addLong(offsetCommit.initialSeq);
             }
-            else
-            {
-                metadata.unackedPacketIds.addInt(packetId);
-                inboundUnackedSeqs.addLong(initialSeq);
-                inboundUnackedPacketIds.addInt(packetId);
-                inboundUnackedOffsets.add(metadata);
-            }
+        }
+
+        private void doCommitOffsets(
+            long traceId,
+            long authorization)
+        {
+            final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encode(orderedOffsets);
+
+            final Flyweight offsetsDataEx = kafkaDataExRW
+                .wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(kafkaTypeId)
+                .merged(commitOffsetMerged)
+                .build();
+
+            offsetCommit.doKafkaData(traceId, authorization, 0, COMPLETE, sessionOffsets, offsetsDataEx);
         }
 
         private int releasableFlags(
@@ -1674,7 +1690,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             assert replyAck <= replySeq;
 
-            delegate.rollbackUnacknowledged();
+            delegate.rollbackUnacknowledged(traceId, authorization);
             delegate.doMqttAbort(traceId, authorization);
         }
 
@@ -1718,7 +1734,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                         .build();
                 }
 
-                if (delegate.rollbackUnacknowledged() > 0)
+                if (delegate.rollbackUnacknowledged(traceId, reset.authorization()) > 0)
                 {
                     delegate.doMqttAbort(traceId, reset.authorization());
                 }
@@ -2045,7 +2061,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             assert replyAck <= replySeq;
 
-            delegate.rollbackUnacknowledged();
+            delegate.rollbackUnacknowledged(traceId, authorization);
             delegate.doMqttAbort(traceId, authorization);
         }
 
@@ -2089,7 +2105,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                         .build();
                 }
 
-                if (delegate.rollbackUnacknowledged() > 0)
+                if (delegate.rollbackUnacknowledged(traceId, reset.authorization()) > 0)
                 {
                     delegate.doMqttAbort(traceId, reset.authorization());
                 }
