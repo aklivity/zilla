@@ -1417,6 +1417,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/publish.qos2.session.store.persistent.resume.resend/client",
+        "${kafka}/publish.qos2.session.store.persistent.resume.resend/server"})
+    public void shouldPublishQoS2SessionStorePersistentResumeResend() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/publish.qos2.session.store.persistent.no.inbound/client",
         "${kafka}/publish.qos2.session.store.persistent.no.inbound/server"})
     public void shouldPublishQoS2SessionStorePersistentNoInbound() throws Exception
