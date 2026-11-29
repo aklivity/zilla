@@ -1204,6 +1204,16 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/publish.qos2.session.store.persistent.resume.resend/client",
+        "${mqtt}/publish.qos2.session.store.persistent.resume.resend/server"})
+    public void shouldPublishQoS2SessionStorePersistentResumeResend() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/publish.qos2.session.store.persistent.no.inbound/client",
         "${mqtt}/publish.qos2.session.store.persistent.no.inbound/server"})
     public void shouldPublishQoS2SessionStorePersistentNoInbound() throws Exception
