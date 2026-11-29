@@ -1381,9 +1381,9 @@ public class KafkaIT
 
     @Test
     @Specification({
-        "${kafka}/publish.qos2.session.store.server.sent.reset.after.acknowledged/client",
-        "${kafka}/publish.qos2.session.store.server.sent.reset.after.acknowledged/server"})
-    public void shouldPublishQoS2SessionStoreServerSentResetAfterAcknowledged() throws Exception
+        "${kafka}/publish.qos2.session.store.server.sent.reset.unacknowledged/client",
+        "${kafka}/publish.qos2.session.store.server.sent.reset.unacknowledged/server"})
+    public void shouldPublishQoS2SessionStoreServerSentResetUnacknowledged() throws Exception
     {
         k3po.finish();
     }
