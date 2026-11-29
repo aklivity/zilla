@@ -139,17 +139,69 @@ public class MqttKafkaPublishMetadata
             return sequence + packetIds.size();
         }
 
-        void rollbackUnacknowledged(
+        // a packet is acknowledged only when every topic it was produced to has confirmed it,
+        // so the first unacknowledged packet on either topic and everything sent after it is rolled back on both
+        int rollbackUnacknowledged(
+            KafkaOffsetMetadata retained,
+            IntConsumer rolledBack,
+            IntConsumer retainedRolledBack)
+        {
+            int boundary = firstUnacknowledgedIndex(this);
+
+            if (retained != null && !retained.unackedPacketIds.isEmpty())
+            {
+                final int retainedIndex = packetIds.indexOf(retained.unackedPacketIds.getInt(0));
+                if (retainedIndex != -1)
+                {
+                    boundary = Math.min(boundary, retainedIndex);
+                }
+            }
+
+            final int count = packetIds.size() - boundary;
+
+            if (count > 0)
+            {
+                if (retained != null)
+                {
+                    int retainedBoundary = 0;
+                    while (retainedBoundary < retained.packetIds.size() &&
+                        packetIds.indexOf(retained.packetIds.getInt(retainedBoundary)) < boundary)
+                    {
+                        retainedBoundary++;
+                    }
+
+                    retained.rollbackFrom(retainedBoundary, retainedRolledBack);
+                }
+
+                rollbackFrom(boundary, rolledBack);
+            }
+
+            return count;
+        }
+
+        private static int firstUnacknowledgedIndex(
+            KafkaOffsetMetadata metadata)
+        {
+            return metadata.unackedPacketIds.isEmpty()
+                ? metadata.packetIds.size()
+                : metadata.packetIds.indexOf(metadata.unackedPacketIds.getInt(0));
+        }
+
+        private void rollbackFrom(
+            int index,
             IntConsumer rolledBack)
         {
-            for (int index = 0; index < unackedPacketIds.size(); index++)
+            for (int packetIndex = index; packetIndex < packetIds.size(); packetIndex++)
             {
-                final int packetId = unackedPacketIds.getInt(index);
-                packetIds.removeInt(packetId);
+                final int packetId = packetIds.getInt(packetIndex);
+                unackedPacketIds.removeInt(packetId);
                 rolledBack.accept(packetId);
             }
 
-            unackedPacketIds.clear();
+            while (packetIds.size() > index)
+            {
+                packetIds.removeAt(packetIds.size() - 1);
+            }
         }
     }
 
