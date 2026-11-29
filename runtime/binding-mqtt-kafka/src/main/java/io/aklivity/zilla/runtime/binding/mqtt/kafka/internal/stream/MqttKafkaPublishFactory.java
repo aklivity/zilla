@@ -1141,6 +1141,22 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             }
         }
 
+        private int rollbackUnacknowledged()
+        {
+            final KafkaOffsetMetadata messagesOffsets = offsets != null
+                ? offsets.get(offsetKey(messages.topicString, messages.qos2PartitionId))
+                : null;
+            final KafkaOffsetMetadata retainedOffsets = messagesOffsets != null && retainAvailable
+                ? offsets.get(offsetKey(retained.topicString, retained.qos2PartitionId))
+                : null;
+
+            return messagesOffsets != null
+                ? messagesOffsets.rollbackUnacknowledged(retainedOffsets,
+                    packetId -> partitions.remove(packetId, messages.topicString, messages.qos2PartitionId),
+                    packetId -> partitions.remove(packetId, retained.topicString, retained.qos2PartitionId))
+                : 0;
+        }
+
         private void doMqttAbort(
             long traceId,
             long authorization)
@@ -1658,6 +1674,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             assert replyAck <= replySeq;
 
+            delegate.rollbackUnacknowledged();
             delegate.doMqttAbort(traceId, authorization);
         }
 
@@ -1701,7 +1718,14 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                         .build();
                 }
 
-                delegate.doMqttReset(traceId, mqttResetEx);
+                if (delegate.rollbackUnacknowledged() > 0)
+                {
+                    delegate.doMqttAbort(traceId, reset.authorization());
+                }
+                else
+                {
+                    delegate.doMqttReset(traceId, mqttResetEx);
+                }
             }
         }
 
@@ -2021,6 +2045,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             assert replyAck <= replySeq;
 
+            delegate.rollbackUnacknowledged();
             delegate.doMqttAbort(traceId, authorization);
         }
 
@@ -2064,7 +2089,14 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                         .build();
                 }
 
-                delegate.doMqttReset(traceId, mqttResetEx);
+                if (delegate.rollbackUnacknowledged() > 0)
+                {
+                    delegate.doMqttAbort(traceId, reset.authorization());
+                }
+                else
+                {
+                    delegate.doMqttReset(traceId, mqttResetEx);
+                }
             }
         }
 
