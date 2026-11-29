@@ -1154,6 +1154,16 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/publish.qos2.session.store.server.sent.reset.after.acknowledged/client",
+        "${mqtt}/publish.qos2.session.store.server.sent.reset.after.acknowledged/server"})
+    public void shouldPublishQoS2SessionStoreServerSentResetAfterAcknowledged() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/publish.qos2.session.store.before.offsets/client",
         "${mqtt}/publish.qos2.session.store.before.offsets/server"})
     public void shouldPublishQoS2SessionStoreBeforeOffsets() throws Exception
