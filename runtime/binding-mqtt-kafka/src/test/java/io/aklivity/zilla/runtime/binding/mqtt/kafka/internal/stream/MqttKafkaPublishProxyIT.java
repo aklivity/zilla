@@ -435,6 +435,18 @@ public class MqttKafkaPublishProxyIT
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
+        "${mqtt}/publish.qos2.session.store.persistent.resume.resend/client",
+        "${kafka}/publish.qos2.session.store.persistent.resume.resend/server"})
+    public void shouldPublishQos2SessionStorePersistentResumeResend() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
         "${mqtt}/publish.qos2.session.store.persistent.no.inbound/client",
         "${kafka}/publish.qos2.session.store.persistent.no.inbound/server"})
     public void shouldSendMessageQos2WithoutStoredInboundStateFromSessionStateStore() throws Exception
