@@ -1154,9 +1154,9 @@ public class MqttIT
 
     @Test
     @Specification({
-        "${mqtt}/publish.qos2.session.store.server.sent.reset.after.acknowledged/client",
-        "${mqtt}/publish.qos2.session.store.server.sent.reset.after.acknowledged/server"})
-    public void shouldPublishQoS2SessionStoreServerSentResetAfterAcknowledged() throws Exception
+        "${mqtt}/publish.qos2.session.store.server.sent.reset/client",
+        "${mqtt}/publish.qos2.session.store.server.sent.reset/server"})
+    public void shouldPublishQoS2SessionStoreServerSentReset() throws Exception
     {
         k3po.start();
         k3po.finish();
