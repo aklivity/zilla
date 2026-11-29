@@ -174,24 +174,7 @@ write zilla:data.ext ${kafka:dataEx()
                            .build()}
 write "message"
 write flush
-
-write zilla:data.ext ${kafka:dataEx()
-                           .typeId(zilla:id("kafka"))
-                           .merged()
-                            .produce()
-                               .deferred(0)
-                               .producerId(1)
-                               .producerEpoch(1)
-                               .partition(-1, 2)
-                               .key("sensor/one")
-                               .header("zilla:filter", "sensor")
-                               .header("zilla:filter", "one")
-                               .header("zilla:local", "client")
-                               .header("zilla:qos", "2")
-                               .build()
-                           .build()}
-write "message2"
-write flush
+write notify SENT_MESSAGE
 
 read zilla:reset.ext ${kafka:resetEx()
                            .typeId(zilla:id("kafka"))
