@@ -376,9 +376,9 @@ public class MqttKafkaPublishProxyIT
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
-        "${mqtt}/publish.qos2.session.store.server.sent.reset.after.acknowledged/client",
-        "${kafka}/publish.qos2.session.store.server.sent.reset.after.acknowledged/server"})
-    public void shouldAbortQos2WithSessionStateStoreWhenServerSentResetAfterAcknowledged() throws Exception
+        "${mqtt}/publish.qos2.session.store.server.sent.reset/client",
+        "${kafka}/publish.qos2.session.store.server.sent.reset/server"})
+    public void shouldPublishQos2SessionStoreServerSentReset() throws Exception
     {
         k3po.finish();
     }
