@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.internal.stream;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
@@ -243,6 +244,43 @@ public class MqttClientStateEntryTest
         assertEquals(1, completions);
         assertNull(states.decode(stored()).holder);
         assertEquals(List.of(MEMBERSHIP), entry.memberships());
+    }
+
+    @Test
+    public void shouldConsumeInboundAndWriteClearedRecord()
+    {
+        final byte[] inbound = {1, 2, 3};
+        final String loaded = states.encode(List.of(MEMBERSHIP), List.of(), null, new byte[0], new byte[0], inbound);
+        final String consumed = encode(null, MEMBERSHIP);
+        entries.put(KEY, new TestEntry(loaded, Long.MAX_VALUE));
+        final MqttClientStateEntry entry = newEntry(new Assertion("put", KEY, consumed, TTL));
+        runTasks();
+
+        final List<byte[]> resumed = new ArrayList<>();
+        entry.consumeInbound(resumed::add);
+        runTasks();
+
+        assertEquals(1, resumed.size());
+        assertArrayEquals(inbound, resumed.get(0));
+        assertEquals(consumed, stored());
+        assertEquals(0, entry.inbound().length);
+    }
+
+    @Test
+    public void shouldCompleteConsumeInboundWithoutWriteWhenNoInbound()
+    {
+        final String loaded = encode(null, MEMBERSHIP);
+        entries.put(KEY, new TestEntry(loaded, Long.MAX_VALUE));
+        final MqttClientStateEntry entry = newEntry();
+        runTasks();
+
+        final List<byte[]> resumed = new ArrayList<>();
+        entry.consumeInbound(resumed::add);
+        runTasks();
+
+        assertEquals(1, resumed.size());
+        assertEquals(0, resumed.get(0).length);
+        assertEquals(loaded, stored());
     }
 
     private MqttClientStateEntry newEntry(
