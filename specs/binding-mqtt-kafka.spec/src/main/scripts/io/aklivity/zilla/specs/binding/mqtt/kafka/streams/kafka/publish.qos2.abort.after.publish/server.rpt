@@ -16,6 +16,7 @@
 accept "zilla://streams/kafka0"
     option zilla:window 8192
     option zilla:transmission "duplex"
+    option zilla:update "handshake"
 
 
 accepted
@@ -124,6 +125,8 @@ read ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-messages", 1, 1, 1, 1, 0)
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
+
+read option zilla:ack 138
 
 read aborted
 
@@ -334,6 +337,8 @@ read zilla:begin.ext ${kafka:matchBeginEx()
 
 connected
 
+# the offsets are committed only after kafka acknowledged the message
+read await ACKNOWLEDGED_MESSAGE_ONE
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -350,6 +355,8 @@ read ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-messages", 1, 1, 1, 1, 0)
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
+
+read option zilla:ack 140
 read notify PENDING_PACKET_ID_PERSISTED
 
 read aborted
@@ -387,6 +394,7 @@ write advise zilla:flush ${kafka:flushEx()
                                   .build()
                               .build()}
 
+read option zilla:flags "init fin"
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -403,6 +411,8 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .build()
                            .build()}
 read "message"
+read option zilla:ack 8192
+read notify ACKNOWLEDGED_MESSAGE_ONE
 read await PENDING_PACKET_ID_PERSISTED
 read notify RECEIVED_PENDING_PACKET_ID
 
@@ -483,6 +493,8 @@ read ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
 
+read option zilla:ack 140
+
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -498,6 +510,8 @@ read ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-messages", 1, 1, 1, 1, 0)
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
+
+read option zilla:ack 278
 
 
 accepted
