@@ -1459,6 +1459,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         private int claimSlotOffset;
         private int claimSlotLimit;
         private int claimHanded;
+        private int claimFlushReserved;
 
         private int dataFlags = FIN;
         private int valuePaddingMax;
@@ -1788,27 +1789,35 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 replayBuffer.putBytes(0, slotBuffer, frameOffset + CLAIM_SLOT_FRAME_HEADER, length);
                 claimSlotOffset = frameOffset + CLAIM_SLOT_FRAME_HEADER + length;
 
+                int flushReserved = 0;
                 if (msgTypeId == DataFW.TYPE_ID)
                 {
                     fan.onClientInitialData(this, dataRO.wrap(replayBuffer, 0, length));
                 }
                 else
                 {
-                    fan.onClientInitialFlush(this, flushRO.wrap(replayBuffer, 0, length));
+                    final FlushFW flush = flushRO.wrap(replayBuffer, 0, length);
+                    flushReserved = flush.reserved();
+                    fan.onClientInitialFlush(this, flush);
                 }
 
                 if (claimSlot != NO_SLOT && produceBudget.waiting(this))
                 {
                     claimSlotOffset = frameOffset;
                 }
+                else
+                {
+                    claimFlushReserved += flushReserved;
+                }
             }
 
             if (claimSlot != NO_SLOT && claimSlotOffset == claimSlotLimit)
             {
+                final int flushReserved = claimFlushReserved;
                 cancelClaim();
 
                 final boolean incomplete = hasIncomplete(dataFlags);
-                final int noAck = incomplete ? 0 : (int) (initialSeq - initialAck);
+                final int noAck = incomplete ? 0 : (int) (initialSeq - initialAck - flushReserved);
                 doClientInitialWindow(traceId, noAck, incomplete ? initialBudgetMax : noAck + initialBudgetMax);
             }
         }
@@ -1822,6 +1831,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 produceBudget.unclaim(claimHanded);
                 claimHanded = 0;
             }
+
+            claimFlushReserved = 0;
 
             if (claimSlot != NO_SLOT)
             {
@@ -2010,7 +2021,10 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
             state = StreamState.closeReply(state);
 
-            if (acknowledgedOffset == partitionOffset)
+            final boolean claiming = claimSlot != NO_SLOT;
+            cancelClaim();
+
+            if (acknowledgedOffset == partitionOffset || claiming && unackedOffsets.isEmpty())
             {
                 fan.onClientFanMemberClosed(traceId, this);
 
