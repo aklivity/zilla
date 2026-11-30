@@ -44,8 +44,8 @@ connected
 read zilla:data.empty
 read notify RECEIVED_SESSION_STATE
 
-# Triggered by PUBREL, only after both packets are in flight
-write await SENT_DATA_TWO
+# Triggered by PUBREL, only after PUBREC for both packets, sent once the offset commits were acknowledged
+write await COMMITTED_TWO
 write advise zilla:flush ${mqtt:flushEx()
                                  .typeId(zilla:id("mqtt"))
                                  .session()
@@ -113,4 +113,3 @@ write zilla:data.ext ${mqtt:dataEx()
                             .build()}
 write "message2"
 write flush
-write notify SENT_DATA_TWO
