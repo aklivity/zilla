@@ -104,7 +104,6 @@ write zilla:data.ext ${mqtt:dataEx()
                             .build()}
 write "message"
 write flush
-write notify SENT_DATA_ONE
 
 write await RECEIVED_FLUSH
 write zilla:data.ext ${mqtt:dataEx()
