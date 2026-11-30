@@ -68,15 +68,7 @@ read zilla:data.ext ${mqtt:matchDataEx()
                                 .build()
                             .build()}
 read "message"
+read notify RECEIVED_COMMIT
 
-read zilla:data.ext ${mqtt:matchDataEx()
-                            .typeId(zilla:id("mqtt"))
-                            .publish()
-                                .qos("EXACTLY_ONCE")
-                                .packetId(2)
-                                .contentType("application/vnd.zilla.padding.padding.padding.padding.padding.padding.padding.padding.padding.padding.padding")
-                                .build()
-                            .build()}
-read "message2"
-read abort
+read aborted
 write abort

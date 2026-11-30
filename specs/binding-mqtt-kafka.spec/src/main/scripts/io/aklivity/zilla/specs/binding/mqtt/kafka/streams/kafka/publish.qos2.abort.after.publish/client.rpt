@@ -368,6 +368,7 @@ connected
 
 write notify KAFKA_9
 
+write await ACKNOWLEDGED_MESSAGE_ONE
 write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()

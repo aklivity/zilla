@@ -18,7 +18,6 @@ import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaA
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaAckMode.NONE;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
-import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
 
@@ -300,6 +299,9 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         private final LongArrayList inboundUnackedSeqs = new LongArrayList();
         private final IntArrayList inboundUnackedPacketIds = new IntArrayList();
         private final List<KafkaOffsetMetadata> inboundUnackedOffsets = new ArrayList<>();
+        private final LongArrayList committingSeqs = new LongArrayList();
+        private final LongArrayList committingAcks = new LongArrayList();
+        private long committedAck;
         private final List<Function<String, String>> clients;
 
         private KafkaMessagesProxy messages;
@@ -559,7 +561,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                     rejectMqttData : publishMqttData;
             }
 
-            if (qos == MqttQoS.EXACTLY_ONCE.value() && (queueSlot != NO_SLOT || exchangeUnfinished() || !offsetsReady()))
+            if (qos == MqttQoS.EXACTLY_ONCE.value() && (queueSlot != NO_SLOT || !offsetsReady()))
             {
                 onMqttDataQueued(data);
             }
@@ -645,24 +647,9 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             }
         }
 
-        private boolean exchangeUnfinished()
-        {
-            return offsetCommit != null && !offsetCommit.unfinishedKafkas.isEmpty();
-        }
-
         private boolean offsetsReady()
         {
             return offsets.get(offsetKey(messages.topicString, messages.qos2PartitionId)) != null;
-        }
-
-        private void onKafkaFinished(
-            long traceId,
-            long authorization)
-        {
-            if (!exchangeUnfinished())
-            {
-                drainQueue(traceId, authorization);
-            }
         }
 
         private void drainQueue(
@@ -673,7 +660,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             {
                 final MutableDirectBufferEx queue = queuePool.buffer(queueSlot);
 
-                while (queueSlotProgress < queueSlotOffset && !exchangeUnfinished() && offsetsReady())
+                while (queueSlotProgress < queueSlotOffset && offsetsReady())
                 {
                     final int offset = queueSlotProgress;
                     final int length = queue.getInt(offset + QUEUED_FRAME_LENGTH_OFFSET);
@@ -770,7 +757,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             OctetsFW payload,
             OctetsFW extension)
         {
-            int kafkaFlags = flags;
             Flyweight kafkaDataEx = emptyRO;
             MqttDataExFW mqttDataEx = null;
             if (extension.sizeof() > 0)
@@ -832,7 +818,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
                 if (qos == MqttQoS.EXACTLY_ONCE.value())
                 {
-                    kafkaFlags = releasableFlags(flags);
                     final long offsetKey = offsetKey(messages.topicString, messages.qos2PartitionId);
                     final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
                     producerId = metadata.producerId;
@@ -863,20 +848,15 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             else
             {
                 deferred = 0;
-                if (qos == MqttQoS.EXACTLY_ONCE.value())
-                {
-                    kafkaFlags = releasableFlags(flags);
-                }
             }
 
-            messages.doKafkaData(traceId, authorization, budgetId, reserved, kafkaFlags, payload, kafkaDataEx);
+            messages.doKafkaData(traceId, authorization, budgetId, reserved, flags, payload, kafkaDataEx);
 
             trackUnacked(flags);
 
             if (hasFin(flags) && qos == MqttQoS.EXACTLY_ONCE.value())
             {
-                doCommitOffsetIncomplete(traceId, authorization, messages.topicString,
-                    messages.qos2PartitionId, packetId, messages);
+                recordPacket(messages.topicString, messages.qos2PartitionId, packetId);
             }
 
             if (retainAvailable)
@@ -889,7 +869,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
                     if (qos == MqttQoS.EXACTLY_ONCE.value())
                     {
-                        kafkaFlags = releasableFlags(flags);
                         final long offsetKey = offsetKey(retained.topicString, retained.qos2PartitionId);
                         final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
                         producerId = metadata.producerId;
@@ -909,12 +888,11 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                     }
 
                     final OctetsFW retainedValue = payload == null || payload.sizeof() == 0 ? null : payload;
-                    retained.doKafkaData(traceId, authorization, budgetId, reserved, kafkaFlags, retainedValue, kafkaDataEx);
+                    retained.doKafkaData(traceId, authorization, budgetId, reserved, flags, retainedValue, kafkaDataEx);
 
                     if (hasFin(flags) && qos == MqttQoS.EXACTLY_ONCE.value())
                     {
-                        doCommitOffsetIncomplete(traceId, authorization, retained.topicString,
-                            retained.qos2PartitionId, packetId, retained);
+                        recordPacket(retained.topicString, retained.qos2PartitionId, packetId);
                     }
                 }
                 else
@@ -969,10 +947,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             {
                 retained.doKafkaEnd(traceId, initialSeq, authorization);
             }
-            if (offsetCommit != null)
-            {
-                offsetCommit.doKafkaEnd(traceId, authorization);
-            }
+            doOffsetCommitEnd(traceId, authorization);
         }
 
         private void onMqttAbort(
@@ -1158,11 +1133,9 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                     packetId -> partitions.remove(packetId, retained.topicString, retained.qos2PartitionId))
                 : 0;
 
-            if (rolledBack > 0 && offsetCommit != null)
+            if (rolledBack > 0 && offsetCommit != null && StreamState.initialClosed(state))
             {
-                offsetCommit.unfinishedKafkas.clear();
-                offsetCommit.unfinishedSeqs.clear();
-                doCommitOffsets(traceId, authorization);
+                offsetCommit.doKafkaAbort(traceId, authorization);
             }
 
             return rolledBack;
@@ -1226,11 +1199,20 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             final int newInitialBudget = qos == MqttQoS.EXACTLY_ONCE.value() ?
                 Math.max(Math.min(kafkaBudget, queuePool.slotCapacity() - queueSlotOffset), 0) : kafkaBudget;
             final int newInitialMax = newInitialBudget + newInitialNoAck;
-            final long newInitialAck = Math.max(initialAck, initialSeq - newInitialNoAck);
+            final long kafkaAck = Math.max(initialAck, initialSeq - newInitialNoAck);
+            final boolean kafkaOpened = StreamState.initialOpened(messages.state) &&
+                (!retainAvailable || StreamState.initialOpened(retained.state));
 
-            if (StreamState.initialOpened(messages.state) &&
-                (!retainAvailable || StreamState.initialOpened(retained.state)) &&
-                (initialAck != newInitialAck || initialMax != newInitialMax))
+            if (offsetCommit != null && kafkaOpened)
+            {
+                doCommitOffsets(traceId, authorization, kafkaAck);
+            }
+
+            final long newInitialAck = offsetCommit != null && !committingSeqs.isEmpty()
+                ? Math.max(initialAck, Math.min(kafkaAck, committedAck))
+                : kafkaAck;
+
+            if (kafkaOpened && (initialAck != newInitialAck || initialMax != newInitialMax))
             {
                 initialAck = newInitialAck;
                 initialMax = newInitialMax;
@@ -1292,13 +1274,10 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             headers.forEach(header -> constantHeaderMaxLength = Math.max(constantHeaderMaxLength, header.sizeof()));
         }
 
-        private void doCommitOffsetIncomplete(
-            long traceId,
-            long authorization,
+        private void recordPacket(
             String topic,
             int partitionId,
-            int packetId,
-            KafkaProxy kafka)
+            int packetId)
         {
             final long offsetKey = offsetKey(topic, partitionId);
             final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
@@ -1309,34 +1288,66 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             inboundUnackedSeqs.addLong(initialSeq);
             inboundUnackedPacketIds.addInt(packetId);
             inboundUnackedOffsets.add(metadata);
-
-            if (offsetCommit != null)
-            {
-                doCommitOffsets(traceId, authorization);
-                offsetCommit.unfinishedKafkas.add(kafka);
-                offsetCommit.unfinishedSeqs.addLong(offsetCommit.initialSeq);
-            }
         }
 
         private void doCommitOffsets(
             long traceId,
-            long authorization)
+            long authorization,
+            long kafkaAck)
         {
-            final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encode(orderedOffsets);
+            long acknowledgedSeq = -1L;
 
-            final Flyweight offsetsDataEx = kafkaDataExRW
-                .wrap(extBuffer, 0, extBuffer.capacity())
-                .typeId(kafkaTypeId)
-                .merged(commitOffsetMerged)
-                .build();
+            while (!inboundUnackedSeqs.isEmpty() && inboundUnackedSeqs.getLong(0) <= kafkaAck)
+            {
+                acknowledgedSeq = inboundUnackedSeqs.getLong(0);
+                inboundUnackedSeqs.removeAt(0);
+                inboundUnackedOffsets.remove(0).unackedPacketIds.removeInt(inboundUnackedPacketIds.removeAt(0));
+            }
 
-            offsetCommit.doKafkaData(traceId, authorization, 0, COMPLETE, sessionOffsets, offsetsDataEx);
+            if (acknowledgedSeq != -1L)
+            {
+                final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encodeAcknowledged(orderedOffsets);
+
+                final Flyweight offsetsDataEx = kafkaDataExRW
+                    .wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(kafkaTypeId)
+                    .merged(commitOffsetMerged)
+                    .build();
+
+                offsetCommit.doKafkaData(traceId, authorization, 0, COMPLETE, sessionOffsets, offsetsDataEx);
+                committingSeqs.addLong(offsetCommit.initialSeq);
+                committingAcks.addLong(acknowledgedSeq);
+            }
         }
 
-        private int releasableFlags(
-            int flags)
+        private void onOffsetsCommitted(
+            long traceId,
+            long authorization)
         {
-            return offsetCommit != null ? flags & ~FIN : flags;
+            final int committing = committingSeqs.size();
+
+            while (!committingSeqs.isEmpty() && committingSeqs.getLong(0) <= offsetCommit.initialAck)
+            {
+                committingSeqs.removeAt(0);
+                committedAck = committingAcks.removeAt(0);
+            }
+
+            if (committingSeqs.size() != committing)
+            {
+                doMqttWindow(traceId, authorization, 0, 0, 0);
+                doOffsetCommitEnd(traceId, authorization);
+            }
+        }
+
+        private void doOffsetCommitEnd(
+            long traceId,
+            long authorization)
+        {
+            if (offsetCommit != null && StreamState.initialClosed(state) &&
+                inboundUnackedSeqs.isEmpty() && committingSeqs.isEmpty())
+            {
+                offsetCommit.doKafkaEnd(traceId, authorization);
+            }
         }
 
         private void setHashKey(
@@ -1514,13 +1525,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             OctetsFW payload,
             Flyweight extension);
 
-        public void sendKafkaFinData(
-            long traceId,
-            long authorization)
-        {
-            doKafkaData(traceId, authorization, 0, 0, FIN, EMPTY_OCTETS, EMPTY_OCTETS);
-            delegate.onKafkaFinished(traceId, authorization);
-        }
     }
 
     public final class KafkaMessagesProxy extends KafkaProxy
@@ -2282,8 +2286,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         private final long initialId;
         private final long replyId;
         private final MqttPublishProxy delegate;
-        private final List<KafkaProxy> unfinishedKafkas;
-        private final LongArrayList unfinishedSeqs;
 
         private int state;
 
@@ -2308,8 +2310,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             this.delegate = delegate;
             this.initialId = supplyInitialId.applyAsLong(routedId);
             this.replyId = supplyReplyId.applyAsLong(initialId);
-            this.unfinishedKafkas = new ArrayList<>();
-            this.unfinishedSeqs = new LongArrayList();
         }
 
         private void doKafkaBegin(
@@ -2441,11 +2441,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                 }
             }
 
-            while (!unfinishedSeqs.isEmpty() && unfinishedSeqs.getLong(0) <= initialAck)
-            {
-                unfinishedSeqs.removeAt(0);
-                unfinishedKafkas.remove(0).sendKafkaFinData(traceId, authorization);
-            }
+            delegate.onOffsetsCommitted(traceId, authorization);
         }
 
         private void onKafkaEnd(
