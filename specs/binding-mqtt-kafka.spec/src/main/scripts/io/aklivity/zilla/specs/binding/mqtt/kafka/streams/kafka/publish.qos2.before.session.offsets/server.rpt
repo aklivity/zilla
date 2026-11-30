@@ -16,6 +16,7 @@
 accept "zilla://streams/kafka0"
     option zilla:window 8192
     option zilla:transmission "duplex"
+    option zilla:update "handshake"
 
 
 accepted
@@ -127,6 +128,8 @@ read ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
 
+read option zilla:ack 138
+
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -143,6 +146,8 @@ read ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
 
+read option zilla:ack 276
+
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -158,6 +163,8 @@ read ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-messages", 1, 1, 1, 1, 0)
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
+
+read option zilla:ack 414
 
 
 accepted
@@ -241,6 +248,7 @@ read zilla:begin.ext ${kafka:matchBeginEx()
 
 connected
 
+read await ACKNOWLEDGED_MESSAGE_ONE
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -258,6 +266,10 @@ read ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
 
+read option zilla:ack 140
+read notify COMMITTED_ONE
+
+read await ACKNOWLEDGED_MESSAGE_TWO
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -274,6 +286,9 @@ read ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-messages", 1, 1, 1, 1, 0)
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
+
+read option zilla:ack 280
+read notify COMMITTED_TWO
 
 
 accepted
@@ -307,6 +322,7 @@ write advise zilla:flush ${kafka:flushEx()
                                   .build()
                               .build()}
 
+read option zilla:flags "init fin"
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -323,7 +339,10 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .build()
                            .build()}
 read "message"
+read option zilla:ack 8192
+read notify ACKNOWLEDGED_MESSAGE_ONE
 
+read option zilla:flags "init fin"
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -340,6 +359,8 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .build()
                            .build()}
 read "message2"
+read option zilla:ack 16384
+read notify ACKNOWLEDGED_MESSAGE_TWO
 
 
 accepted
