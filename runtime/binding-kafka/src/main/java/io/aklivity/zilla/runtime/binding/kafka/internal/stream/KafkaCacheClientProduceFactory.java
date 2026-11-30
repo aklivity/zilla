@@ -1313,6 +1313,11 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             final long currentLastAckOffsetHighWatermark = lastAckOffsetHighWatermark;
             ackOffsetHighWatermark(error, traceId, partitionOffset, ackOffset, timestamp);
 
+            if (error == NO_ERROR)
+            {
+                ackEntriesWithoutAcknowledgement(traceId);
+            }
+
             if (error != NO_ERROR && lastAckOffsetHighWatermark > currentLastAckOffsetHighWatermark)
             {
                 doClientFanReplyWindow(traceId);
@@ -1354,6 +1359,30 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             }
 
             reclaimSegments();
+        }
+
+        private void ackEntriesWithoutAcknowledgement(
+            long traceId)
+        {
+            final long consumedOffset = partition.consumed();
+
+            long offset = lastAckOffsetHighWatermark;
+            while (offset < partitionOffset && offset <= consumedOffset && isEntryWithoutAcknowledgement(offset))
+            {
+                offset++;
+            }
+
+            if (offset > lastAckOffsetHighWatermark)
+            {
+                ackOffsetHighWatermark(NO_ERROR, traceId, offset - 1, -1L, -1L);
+            }
+        }
+
+        private boolean isEntryWithoutAcknowledgement(
+            long offset)
+        {
+            final KafkaCacheEntryFW entry = findEntry(offset);
+            return entry != null && entry.ackMode() == KafkaAckMode.NONE.value();
         }
 
         private void reclaimSegments()

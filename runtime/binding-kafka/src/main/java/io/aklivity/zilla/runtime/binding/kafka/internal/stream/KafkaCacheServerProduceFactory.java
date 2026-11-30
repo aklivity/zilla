@@ -1556,6 +1556,12 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                             else
                             {
                                 cursor.advance(partitionOffset + 1);
+
+                                if (ackMode == KafkaAckMode.NONE)
+                                {
+                                    partition.consume(cursor.offset - 1);
+                                    doFlushServerReplyConsumed(traceId);
+                                }
                             }
                         }
                     }
