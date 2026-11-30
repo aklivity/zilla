@@ -526,11 +526,10 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "128")
     @Specification({
-        "${mqtt}/publish.qos2.pipelined.exhausted/client",
-        "${kafka}/publish.qos2.pipelined.exhausted/server"})
-    public void shouldResetMessagesQos2PipelinedWhenQueueExhausted() throws Exception
+        "${mqtt}/publish.qos2.abort.before.commit.acknowledged/client",
+        "${kafka}/publish.qos2.abort.before.commit.acknowledged/server"})
+    public void shouldPublishQos2AbortBeforeCommitAcknowledged() throws Exception
     {
         k3po.finish();
     }

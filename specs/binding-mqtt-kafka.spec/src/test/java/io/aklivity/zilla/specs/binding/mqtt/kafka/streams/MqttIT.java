@@ -1114,9 +1114,9 @@ public class MqttIT
 
     @Test
     @Specification({
-        "${mqtt}/publish.qos2.pipelined.exhausted/client",
-        "${mqtt}/publish.qos2.pipelined.exhausted/server"})
-    public void shouldPublishQoS2MessagesPipelinedExhausted() throws Exception
+        "${mqtt}/publish.qos2.abort.before.commit.acknowledged/client",
+        "${mqtt}/publish.qos2.abort.before.commit.acknowledged/server"})
+    public void shouldPublishQoS2AbortBeforeCommitAcknowledged() throws Exception
     {
         k3po.start();
         k3po.finish();

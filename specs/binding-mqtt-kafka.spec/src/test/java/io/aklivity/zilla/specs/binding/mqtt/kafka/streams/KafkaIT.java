@@ -1345,9 +1345,9 @@ public class KafkaIT
 
     @Test
     @Specification({
-        "${kafka}/publish.qos2.pipelined.exhausted/client",
-        "${kafka}/publish.qos2.pipelined.exhausted/server"})
-    public void shouldPublishQoS2MessagesPipelinedExhausted() throws Exception
+        "${kafka}/publish.qos2.abort.before.commit.acknowledged/client",
+        "${kafka}/publish.qos2.abort.before.commit.acknowledged/server"})
+    public void shouldPublishQoS2AbortBeforeCommitAcknowledged() throws Exception
     {
         k3po.finish();
     }

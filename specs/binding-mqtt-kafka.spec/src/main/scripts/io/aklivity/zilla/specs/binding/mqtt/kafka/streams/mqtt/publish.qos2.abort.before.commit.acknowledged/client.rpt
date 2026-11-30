@@ -71,16 +71,6 @@ write zilla:data.ext ${mqtt:dataEx()
 write "message"
 write flush
 
-write zilla:data.ext ${mqtt:dataEx()
-                            .typeId(zilla:id("mqtt"))
-                            .publish()
-                                .qos("EXACTLY_ONCE")
-                                .packetId(2)
-                                .contentType("application/vnd.zilla.padding.padding.padding.padding.padding.padding.padding.padding.padding.padding.padding")
-                                .build()
-                            .build()}
-write "message2"
-write flush
-write notify SENT_ABORT
-write aborted
+write await RECEIVED_COMMIT
+write abort
 read aborted
