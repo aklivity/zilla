@@ -311,7 +311,8 @@ read zilla:begin.ext ${kafka:matchBeginEx()
 
 connected
 
-read await SENT_ABORT
+# the offsets are committed only after kafka acknowledged the message
+read await ACKNOWLEDGED_MESSAGE_ONE
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -328,6 +329,9 @@ read ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-messages", 1, 1, 1, 1, 0)
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
+
+# the commit is read but never acknowledged, so there is no PUBREC before the abort
+read notify RECEIVED_COMMIT
 
 read aborted
 accepted
@@ -361,7 +365,7 @@ write advise zilla:flush ${kafka:flushEx()
                                   .build()
                               .build()}
 
-read option zilla:flags "init"
+read option zilla:flags "init fin"
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -378,6 +382,8 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .build()
                            .build()}
 read "message"
-read option zilla:ack 128
+read option zilla:ack 8192
+read notify ACKNOWLEDGED_MESSAGE_ONE
+
 read aborted
 write abort

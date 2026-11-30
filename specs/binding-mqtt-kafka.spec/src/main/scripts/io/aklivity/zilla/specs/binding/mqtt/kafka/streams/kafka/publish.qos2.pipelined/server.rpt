@@ -351,7 +351,8 @@ read zilla:begin.ext ${kafka:matchBeginEx()
 
 connected
 
-read await SENT_DATA_TWO
+# the offsets are committed only after kafka acknowledged the message
+read await ACKNOWLEDGED_MESSAGE_ONE
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -374,8 +375,10 @@ read option zilla:window 16384
 
 # acknowledge the committed offsets
 read option zilla:ack 140
+read notify COMMITTED_ONE
 
 
+read await ACKNOWLEDGED_MESSAGE_TWO
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -394,13 +397,13 @@ read ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
 
-read notify RECEIVED_COMMIT_TWO
 
 # credit only: the maximum grows while the acknowledge is held
 read option zilla:window 24576
 
 # acknowledge the committed offsets
 read option zilla:ack 282
+read notify COMMITTED_TWO
 
 
 
@@ -435,7 +438,7 @@ write advise zilla:flush ${kafka:flushEx()
                                   .build()
                               .build()}
 
-read option zilla:flags "init"
+read option zilla:flags "init fin"
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -453,10 +456,9 @@ read zilla:data.ext ${kafka:matchDataEx()
                            .build()}
 read "message"
 read option zilla:ack 8192
-read option zilla:flags "fin"
-read zilla:data.empty
+read notify ACKNOWLEDGED_MESSAGE_ONE
 
-read option zilla:flags "init"
+read option zilla:flags "init fin"
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -474,5 +476,4 @@ read zilla:data.ext ${kafka:matchDataEx()
                            .build()}
 read "message2"
 read option zilla:ack 16384
-read option zilla:flags "fin"
-read zilla:data.empty
+read notify ACKNOWLEDGED_MESSAGE_TWO
