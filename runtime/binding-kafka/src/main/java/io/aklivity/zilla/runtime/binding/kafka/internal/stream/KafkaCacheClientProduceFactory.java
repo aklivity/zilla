@@ -597,6 +597,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         private final Flyweight.Builder.Visitor flushExtensionVisitor = this::writeFlushExtension;
         private final Consumer<OctetsFW.Builder> flushExtension = ex -> ex.set(flushExtensionVisitor);
 
+        private final LongArrayQueue claimGranted = new LongArrayQueue(NO_UNACKED_OFFSET);
         private long lastAckOffsetHighWatermark;
         private long reclaimOffsetNext;
         private long offsetHighWatermark = DEFAULT_LATEST_OFFSET;
@@ -727,6 +728,19 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                             traceId, SIGNAL_GROUP_CLEANUP);
                 }
             }
+        }
+
+        private void onClientFanClaimGranted(
+            KafkaCacheClientProduceStream member)
+        {
+            claimGranted.addLong(member.initialId);
+
+            signaler.signalNow(originId, routedId, initialId, supplyTraceId.getAsLong(), SIGNAL_CLAIM_GRANTED, 0);
+        }
+
+        private void onClientFanClaimServe()
+        {
+            signaler.signalNow(originId, routedId, initialId, supplyTraceId.getAsLong(), SIGNAL_CLAIM_SERVE, 0);
         }
 
         void onLeaderReady(
@@ -1136,6 +1150,28 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             case SIGNAL_GROUP_CLEANUP:
                 onClientFanInitialSignalCleanup(signal);
                 break;
+            case SIGNAL_CLAIM_SERVE:
+                produceBudget.serve();
+                break;
+            case SIGNAL_CLAIM_GRANTED:
+                onClientFanInitialSignalClaimGranted(signal);
+                break;
+            }
+        }
+
+        private void onClientFanInitialSignalClaimGranted(
+            SignalFW signal)
+        {
+            final long traceId = signal.traceId();
+
+            while (!claimGranted.isEmpty())
+            {
+                final KafkaCacheClientProduceStream member = members.get(claimGranted.removeLong());
+
+                if (member != null)
+                {
+                    member.replayClaimSlot(traceId);
+                }
             }
         }
 
@@ -1539,10 +1575,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 final ResetFW reset = resetRO.wrap(buffer, index, index + length);
                 onClientReplyReset(reset);
                 break;
-            case SignalFW.TYPE_ID:
-                final SignalFW signal = signalRO.wrap(buffer, index, index + length);
-                onClientSignal(signal);
-                break;
             default:
                 break;
             }
@@ -1702,13 +1734,13 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         {
             claimHanded = bytes();
 
-            signaler.signalNow(originId, routedId, replyId, supplyTraceId.getAsLong(), SIGNAL_CLAIM_GRANTED, 0);
+            fan.onClientFanClaimGranted(this);
         }
 
         @Override
         public void poke()
         {
-            signaler.signalNow(originId, routedId, replyId, supplyTraceId.getAsLong(), SIGNAL_CLAIM_SERVE, 0);
+            fan.onClientFanClaimServe();
         }
 
         private boolean awaitClaim(
@@ -1756,24 +1788,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             }
 
             return held;
-        }
-
-        private void onClientSignal(
-            SignalFW signal)
-        {
-            final int signalId = signal.signalId();
-
-            switch (signalId)
-            {
-            case SIGNAL_CLAIM_SERVE:
-                produceBudget.serve();
-                break;
-            case SIGNAL_CLAIM_GRANTED:
-                replayClaimSlot(signal.traceId());
-                break;
-            default:
-                break;
-            }
         }
 
         private void replayClaimSlot(
@@ -2021,10 +2035,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
             state = StreamState.closeReply(state);
 
-            final boolean claiming = claimSlot != NO_SLOT;
-            cancelClaim();
-
-            if (acknowledgedOffset == partitionOffset || claiming && unackedOffsets.isEmpty())
+            if (acknowledgedOffset == partitionOffset)
             {
                 fan.onClientFanMemberClosed(traceId, this);
 
