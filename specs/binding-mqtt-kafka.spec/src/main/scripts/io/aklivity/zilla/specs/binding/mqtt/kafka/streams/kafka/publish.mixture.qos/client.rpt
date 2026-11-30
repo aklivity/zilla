@@ -379,6 +379,7 @@ write zilla:begin.ext ${kafka:beginEx()
 
 connected
 
+write await ACKNOWLEDGED_MESSAGE_ONE
 write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
