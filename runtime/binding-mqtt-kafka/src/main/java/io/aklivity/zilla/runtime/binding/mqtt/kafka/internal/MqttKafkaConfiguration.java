@@ -30,6 +30,9 @@ public class MqttKafkaConfiguration extends Configuration
 {
     private static final ConfigurationDef MQTT_KAFKA_CONFIG;
     private static final String MQTT_SESSION_STATE_STORE_ENABLED = "zilla.binding.mqtt.session.state.store.enabled";
+    private static final String KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX =
+        "zilla.binding.kafka.cache.client.produce.key.headers.size.max";
+    private static final int KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_DEFAULT = 8192;
     public static final PropertyDef<StringSupplier> SESSION_ID;
     public static final PropertyDef<StringSupplier> WILL_ID;
     public static final PropertyDef<StringSupplier> LIFETIME_ID;
@@ -42,6 +45,7 @@ public class MqttKafkaConfiguration extends Configuration
     public static final BooleanPropertyDef SHARED_SUBSCRIPTION_AVAILABLE;
     public static final PropertyDef<String> KAFKA_GROUP_ID_PREFIX;
     public static final BooleanPropertyDef SESSION_STATE_STORE_ENABLED;
+    public static final IntPropertyDef PRODUCE_KEY_HEADERS_SIZE_MAX;
 
     static
     {
@@ -63,6 +67,8 @@ public class MqttKafkaConfiguration extends Configuration
         KAFKA_GROUP_ID_PREFIX = config.property("group.id.prefix.format", "zilla:%s-%s");
         SESSION_STATE_STORE_ENABLED = config.property("session.state.store.enabled",
             MqttKafkaConfiguration::defaultSessionStateStoreEnabled);
+        PRODUCE_KEY_HEADERS_SIZE_MAX = config.property("produce.key.headers.size.max",
+            MqttKafkaConfiguration::defaultProduceKeyHeadersSizeMax);
         MQTT_KAFKA_CONFIG = config;
     }
 
@@ -137,11 +143,25 @@ public class MqttKafkaConfiguration extends Configuration
         return SESSION_STATE_STORE_ENABLED.get(this);
     }
 
+    public int produceKeyHeadersSizeMax()
+    {
+        return PRODUCE_KEY_HEADERS_SIZE_MAX.getAsInt(this);
+    }
+
     public String serviceHostname()
     {
         return EngineConfiguration.ENGINE_SERVICE_HOSTNAME.get(this);
     }
 
+    private static int defaultProduceKeyHeadersSizeMax(
+        Configuration config)
+    {
+        final Object configured = config.asMap().get(KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX);
+
+        return configured != null
+            ? Integer.parseInt(configured.toString())
+            : KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_DEFAULT;
+    }
 
     private static boolean defaultSessionStateStoreEnabled(
         Configuration config)
