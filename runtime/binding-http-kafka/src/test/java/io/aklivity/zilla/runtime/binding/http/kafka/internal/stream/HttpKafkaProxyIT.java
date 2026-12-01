@@ -28,6 +28,7 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 
 public class HttpKafkaProxyIT
 {
@@ -704,6 +705,17 @@ public class HttpKafkaProxyIT
         "${http}/post.items/client",
         "${kafka}/post.items/server"})
     public void shouldPostItems() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.post.items.yaml")
+    @Configure(name = "zilla.binding.kafka.cache.client.produce.key.headers.size.max", value = "512")
+    @Specification({
+        "${http}/post.items.reject.key.headers/client",
+        "${kafka}/post.items.reject.key.headers/server"})
+    public void shouldRejectPostItemsKeyHeaders() throws Exception
     {
         k3po.finish();
     }
