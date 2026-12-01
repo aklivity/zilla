@@ -18,6 +18,7 @@ package io.aklivity.zilla.runtime.binding.kafka.internal.stream;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration.KAFKA_CACHE_FETCH_SEGMENT_BYTES;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration.KAFKA_CACHE_FETCH_SEGMENT_INDEX_BYTES;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration.KAFKA_CACHE_SERVER_BOOTSTRAP;
+import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -454,6 +455,7 @@ public class CacheMergedIT
     @Specification({
         "${app}/merged.produce.message.values.null/client",
         "${app}/unmerged.produce.message.values.null/server"})
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "256")
     public void shouldProduceMergedMessageValuesNull() throws Exception
     {
         k3po.finish();
@@ -464,6 +466,7 @@ public class CacheMergedIT
     @Specification({
         "${app}/merged.produce.message.values.null/client",
         "${app}/unmerged.produce.message.values.null/server"})
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "256")
     public void shouldProduceMergedMessageValuesNullWithModel() throws Exception
     {
         k3po.finish();
@@ -747,6 +750,7 @@ public class CacheMergedIT
     @Specification({
         "${app}/merged.produce.and.fetch.invalid.partition.fragments/client",
         "${app}/unmerged.produce.and.fetch.invalid.partition.fragments/server"})
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "256")
     public void shouldIgnoreMessageFragmentsAfterRejectedFirstFragment() throws Exception
     {
         k3po.finish();

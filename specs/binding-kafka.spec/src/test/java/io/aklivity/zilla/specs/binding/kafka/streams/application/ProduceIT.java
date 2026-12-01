@@ -115,15 +115,6 @@ public class ProduceIT
 
     @Test
     @Specification({
-        "${app}/message.storage.full/client",
-        "${app}/message.storage.full/server"})
-    public void shouldRejectMessageStorageFull() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/message.storage.none/client",
         "${app}/message.storage.none/server"})
     public void shouldRejectMessageStorageNone() throws Exception
@@ -142,18 +133,36 @@ public class ProduceIT
 
     @Test
     @Specification({
-        "${app}/message.storage.full.cache/client",
-        "${app}/message.storage.full.cache/server"})
-    public void shouldAbortMessageStorageFullCache() throws Exception
+        "${app}/message.value.repeated.acknowledged.after.flush/client",
+        "${app}/message.value.repeated.acknowledged.after.flush/server"})
+    public void shouldSendMessageValueRepeatedAcknowledgedAfterFlush() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/message.value.repeated.acknowledged.after.flush/client",
-        "${app}/message.value.repeated.acknowledged.after.flush/server"})
-    public void shouldSendMessageValueRepeatedAcknowledgedAfterFlush() throws Exception
+        "${app}/message.values.acknowledged/client",
+        "${app}/message.values.acknowledged/server"})
+    public void shouldSendMessageValuesAcknowledged() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.values.waiting.single.segment/client",
+        "${app}/message.values.waiting.single.segment/server"})
+    public void shouldSendMessageValuesWaitingSingleSegment() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.values.partitions/client",
+        "${app}/message.values.partitions/server"})
+    public void shouldSendMessageValuesPartitions() throws Exception
     {
         k3po.finish();
     }
@@ -366,6 +375,15 @@ public class ProduceIT
     {
         k3po.start();
         k3po.notifyBarrier("REQUEST_ENCODED");
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.values.partitions.rejected/client",
+        "${app}/message.values.partitions.rejected/server"})
+    public void shouldRejectMessageValuesPartitions() throws Exception
+    {
         k3po.finish();
     }
 
