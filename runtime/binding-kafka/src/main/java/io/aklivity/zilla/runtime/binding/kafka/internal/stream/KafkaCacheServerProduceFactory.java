@@ -816,7 +816,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         private void doServerFanInitialEndIfNecessary(
             long traceId)
         {
-            if (!StreamState.initialClosed(state))
+            if (StreamState.initialOpening(state) && !StreamState.initialClosed(state))
             {
                 doServerFanInitialEnd(traceId);
             }
@@ -879,7 +879,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         private void doServerFanInitialAbortIfNecessary(
             long traceId)
         {
-            if (!StreamState.initialClosed(state))
+            if (StreamState.initialOpening(state) && !StreamState.initialClosed(state))
             {
                 doServerFanInitialAbort(traceId);
             }
@@ -1189,7 +1189,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         private void doServerFanReplyResetIfNecessary(
             long traceId)
         {
-            if (!StreamState.replyClosed(state))
+            if (StreamState.replyOpening(state) && !StreamState.replyClosed(state))
             {
                 doServerFanReplyReset(traceId);
             }
