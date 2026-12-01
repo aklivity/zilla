@@ -353,6 +353,7 @@ public class McpKafkaProxyFactory implements BindingHandler
     private final KafkaOffsetFetchResponseV6FW offsetFetchResponseRO;
     private final KafkaListOffsetsResponseV6FW listOffsetsResponseRO;
     private final int createTopicsRequestTimeoutMs;
+    private final int produceKeyHeadersSizeMax;
 
     protected final Long2ObjectHashMap<McpKafkaBindingConfig> bindings;
 
@@ -366,6 +367,7 @@ public class McpKafkaProxyFactory implements BindingHandler
         this.supplyInitialId = context::supplyInitialId;
         this.supplyReplyId = context::supplyReplyId;
         this.supplySessionId = config.sessionIdSupplier();
+        this.produceKeyHeadersSizeMax = config.produceKeyHeadersSizeMax();
         this.context = context;
         this.signaler = context.signaler();
         this.clock = context.clock();
@@ -1849,6 +1851,40 @@ public class McpKafkaProxyFactory implements BindingHandler
         return annotations;
     }
 
+    private boolean withinProduceKeyHeadersBound(
+        McpKafkaToolArgs args)
+    {
+        int rawSize = args.key != null ? args.key.getBytes(UTF_8).length : 0;
+        for (String[] header : args.headers)
+        {
+            rawSize += header[0].getBytes(UTF_8).length + header[1].getBytes(UTF_8).length;
+        }
+
+        boolean within = rawSize <= produceKeyHeadersSizeMax;
+
+        if (within)
+        {
+            final int keyLengthMax = 5;
+            final int headersLengthMax = 8;
+            final int headerLengthsMax = 10;
+            final MutableDirectBufferEx measureBuffer =
+                new UnsafeBufferEx(new byte[rawSize + keyLengthMax + headersLengthMax + headerLengthsMax * args.headers.size()]);
+
+            final KafkaKeyFW.Builder keyMeasureRW = new KafkaKeyFW.Builder().wrap(measureBuffer, 0, measureBuffer.capacity());
+            args.key(keyMeasureRW);
+            final int keySize = args.key != null ? keyMeasureRW.build().sizeof() : 0;
+
+            final Array32FW.Builder<KafkaHeaderFW.Builder, KafkaHeaderFW> headersMeasureRW =
+                new Array32FW.Builder<>(new KafkaHeaderFW.Builder(), new KafkaHeaderFW())
+                    .wrap(measureBuffer, keySize, measureBuffer.capacity());
+            args.headers(headersMeasureRW);
+
+            within = keySize + headersMeasureRW.build().sizeof() <= produceKeyHeadersSizeMax;
+        }
+
+        return within;
+    }
+
     private static McpKafkaToolArgs buildToolArgs(
         String tool,
         Map<String, String> captured,
@@ -2790,7 +2826,8 @@ public class McpKafkaProxyFactory implements BindingHandler
         private void completeToolArgs(
             long traceId)
         {
-            final McpKafkaToolArgs args = buildToolArgs(tool, capturedArgs, capturedHeaders);
+            final McpKafkaToolArgs built = buildToolArgs(tool, capturedArgs, capturedHeaders);
+            final McpKafkaToolArgs args = built != null && withinProduceKeyHeadersBound(built) ? built : null;
 
             if (args != null)
             {
