@@ -363,6 +363,18 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "16")
+    @Specification({
+        "${mqtt}/publish.qos2.reject.key.headers/client",
+        "${kafka}/publish.qos2.reject.key.headers/server"})
+    public void shouldPublishQos2RejectKeyHeaders() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store/client",
