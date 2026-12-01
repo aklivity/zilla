@@ -1,5 +1,34 @@
 # Changelog
 
+## [Unreleased](https://github.com/aklivity/zilla/tree/HEAD)
+
+[Full Changelog](https://github.com/aklivity/zilla/compare/2.8.1...HEAD)
+
+**Merged pull requests:**
+
+- fix\(binding-kafka\): place cache partitions by a stable hash of topic and partition [\#3565](https://github.com/aklivity/zilla/pull/3565) ([jfallows](https://github.com/jfallows))
+- feat\(binding-mqtt, binding-mqtt-kafka\): keep outbound QoS 1/2 delivery state in the session store [\#3567](https://github.com/aklivity/zilla/pull/3567) ([jfallows](https://github.com/jfallows))
+- fix\(binding-mqtt\): close the connection when a subscribe stream ends in the middle of a publish [\#3568](https://github.com/aklivity/zilla/pull/3568) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka\): reserve the full trailers claim before writing a produce flush marker [\#3569](https://github.com/aklivity/zilla/pull/3569) ([jfallows](https://github.com/jfallows))
+- fix\(binding-mqtt\): keep session state ownership as before when the session state store is disabled [\#3570](https://github.com/aklivity/zilla/pull/3570) ([jfallows](https://github.com/jfallows))
+- feat\(binding-kafka\): delete acknowledged produce segments promptly [\#3571](https://github.com/aklivity/zilla/pull/3571) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka\): mark only a closing produce stream's unacknowledged entries dirty [\#3572](https://github.com/aklivity/zilla/pull/3572) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka\): never change the position or limit of a shared mapped log buffer [\#3573](https://github.com/aklivity/zilla/pull/3573) ([jfallows](https://github.com/jfallows))
+- feat\(binding-kafka\): stage produce logs in a configurable directory with their own segment size [\#3574](https://github.com/aklivity/zilla/pull/3574) ([jfallows](https://github.com/jfallows))
+- feat\(binding-kafka\): resume produce at the next unacknowledged offset and cancel with ABORTED [\#3576](https://github.com/aklivity/zilla/pull/3576) ([jfallows](https://github.com/jfallows))
+- test\(binding-kafka\): assert the commit order the consumer contract guarantees [\#3577](https://github.com/aklivity/zilla/pull/3577) ([jfallows](https://github.com/jfallows))
+- perf\(binding-kafka\): combine CRC32C checksums with precomputed operators [\#3578](https://github.com/aklivity/zilla/pull/3578) ([jfallows](https://github.com/jfallows))
+- perf\(binding-kafka\): compute only the outgoing record batch checksum per produce request [\#3579](https://github.com/aklivity/zilla/pull/3579) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka\): keep the ack mode of record batches buffered behind a produce request [\#3580](https://github.com/aklivity/zilla/pull/3580) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka\): reject a produce stream when the staging area is full [\#3581](https://github.com/aklivity/zilla/pull/3581) ([jfallows](https://github.com/jfallows))
+- feat\(binding-kafka\): pipeline produce requests on a partition connection [\#3582](https://github.com/aklivity/zilla/pull/3582) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka\): take a cache object reference only while one is held [\#3583](https://github.com/aklivity/zilla/pull/3583) ([jfallows](https://github.com/jfallows))
+- perf\(binding-kafka\): default client.produce.max.in.flight to unbounded [\#3585](https://github.com/aklivity/zilla/pull/3585) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): close each worker context when the engine worker closes [\#3589](https://github.com/aklivity/zilla/pull/3589) ([jfallows](https://github.com/jfallows))
+- fix\(engine\): cancel the timer issued wheel id zero [\#3608](https://github.com/aklivity/zilla/pull/3608) ([jfallows](https://github.com/jfallows))
+- feat\(binding-tcp\): add keepalive configuration properties [\#3610](https://github.com/aklivity/zilla/pull/3610) ([jfallows](https://github.com/jfallows))
+- fix\(engine\): return the credit of a dropped flush frame [\#3611](https://github.com/aklivity/zilla/pull/3611) ([jfallows](https://github.com/jfallows))
+
 ## [2.8.1](https://github.com/aklivity/zilla/tree/2.8.1) (2026-11-25)
 
 [Full Changelog](https://github.com/aklivity/zilla/compare/2.7.1...2.8.1)
