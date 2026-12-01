@@ -1440,6 +1440,15 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/publish.retained.window.padding/client",
+        "${mqtt}/publish.retained.window.padding/server"})
+    public void shouldPublishRetainedWindowPadding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/subscribe.receive.message.qos1/client",
         "${mqtt}/subscribe.receive.message.qos1/server"})
     public void shouldReceiveMessageQoS1() throws Exception

@@ -1689,6 +1689,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/publish.retained.window.padding/client",
+        "${kafka}/publish.retained.window.padding/server"})
+    public void shouldPublishRetainedWindowPadding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/subscribe.receive.message.qos1/client",
         "${kafka}/subscribe.receive.message.qos1/server"})
     public void shouldReceiveMessageQoS1() throws Exception
