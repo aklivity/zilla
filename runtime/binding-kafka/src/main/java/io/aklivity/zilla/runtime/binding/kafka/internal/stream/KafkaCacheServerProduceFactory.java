@@ -817,7 +817,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         private void doServerFanInitialEndIfNecessary(
             long traceId)
         {
-            if (!StreamState.initialClosed(state))
+            if (StreamState.initialOpening(state) && !StreamState.initialClosed(state))
             {
                 doServerFanInitialEnd(traceId);
             }
