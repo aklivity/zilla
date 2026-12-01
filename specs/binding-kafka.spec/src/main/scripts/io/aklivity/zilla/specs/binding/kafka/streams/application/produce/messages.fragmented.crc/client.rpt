@@ -72,6 +72,7 @@ read zilla:begin.ext ${kafka:beginEx()
 
 
 write option zilla:flags "init"
+write option zilla:deferred 7
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()
@@ -100,6 +101,7 @@ write " World!"
 write flush
 
 write option zilla:flags "init"
+write option zilla:deferred 7
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()
@@ -128,6 +130,7 @@ write " World!"
 write flush
 
 write option zilla:flags "init"
+write option zilla:deferred 7
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()
@@ -156,6 +159,7 @@ write " World!"
 write flush
 
 write option zilla:flags "init"
+write option zilla:deferred 7
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()
@@ -184,6 +188,7 @@ write " World!"
 write flush
 
 write option zilla:flags "init"
+write option zilla:deferred 7
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()
@@ -212,6 +217,7 @@ write " World!"
 write flush
 
 write option zilla:flags "init"
+write option zilla:deferred 7
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()
@@ -240,6 +246,7 @@ write " World!"
 write flush
 
 write option zilla:flags "init"
+write option zilla:deferred 7
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()
@@ -269,6 +276,7 @@ write flush
 
 
 write option zilla:flags "init"
+write option zilla:deferred 7
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()
