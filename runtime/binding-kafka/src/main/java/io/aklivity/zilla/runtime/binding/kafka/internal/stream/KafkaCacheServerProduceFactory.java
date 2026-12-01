@@ -15,7 +15,7 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.internal.stream;
 
-import static io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCachePartition.CACHE_ENTRY_FLAGS_DIRTY;
+import static io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCachePartition.CACHE_ENTRY_FLAGS_ABORTED;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheRoute.LEADER_UNKNOWN;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaOffsetFW.Builder.DEFAULT_LATEST_OFFSET;
 import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
@@ -31,7 +31,6 @@ import static java.lang.System.currentTimeMillis;
 import static java.lang.Thread.currentThread;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
-import java.nio.ByteBuffer;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -48,6 +47,7 @@ import org.agrona.collections.Int2IntHashMap;
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaBinding;
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCache;
+import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheChecksum;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheCursorFactory;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheCursorFactory.KafkaCacheCursor;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheDoorbell;
@@ -1363,7 +1363,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
 
                 KafkaCacheServerMetaWatch.open(context, supplyCacheRoute.apply(fan.routedId), fan.originId, fan.originId,
                     authorization, fan.partionTopic,
-                    context.resolveAffinityId(KafkaCacheRoute.topicPartitionKey(fan.partionTopic, fan.partitionId)), traceId);
+                    context.resolveAffinityId(KafkaCacheRoute.partitionPlacementKey(fan.partionTopic, fan.partitionId)), traceId);
 
                 fan.onServerFanMemberOpening(traceId, this);
             }
@@ -1469,7 +1469,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                     produce:
                     if (reserved >= initialPad)
                     {
-                        if ((entryFlags & CACHE_ENTRY_FLAGS_DIRTY) != 0)
+                        if ((entryFlags & CACHE_ENTRY_FLAGS_ABORTED) != 0)
                         {
                             cursor.advance(partitionOffset + 1);
                             doFlushServerReply(NO_ERROR, traceId);
@@ -1510,12 +1510,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                         long checksum = 0;
                         if (hasInit(flags) && value != null)
                         {
-                            final ByteBuffer buffer = value.value().byteBuffer();
-                            buffer.limit(value.limit());
-                            buffer.position(value.offset());
-                            crc32c.reset();
-                            crc32c.update(buffer);
-                            checksum = crc32c.getValue();
+                            checksum = KafkaCacheChecksum.compute(crc32c, value.buffer(), value.offset(), value.sizeof());
                         }
 
                         switch (flags)

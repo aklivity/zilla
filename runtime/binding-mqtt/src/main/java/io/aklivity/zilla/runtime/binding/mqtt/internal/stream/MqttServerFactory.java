@@ -325,9 +325,11 @@ public final class MqttServerFactory implements MqttStreamFactory
     private static final int GUARD_SESSION_EXPIRING_SIGNAL = 7;
     private static final int SIGNAL_AWAIT_STATE_RELEASE = 8;
     private static final int SIGNAL_AWAIT_SESSION_CLOSE = 9;
+    private static final int SIGNAL_AWAIT_SUBSCRIBE_CLOSE = 10;
     private static final Runnable REPLY_OPEN = () -> {};
     private static final Runnable REPLY_CLOSED = () -> {};
     private static final byte[] NO_INBOUND = new byte[0];
+    private static final byte[] NO_OUTBOUND = new byte[0];
 
     private static final String OWNER_KEY_POSTFIX = MqttClientStates.OWNER_KEY_POSTFIX;
     private static final String STATE_KEY_POSTFIX = MqttClientStates.STATE_KEY_POSTFIX;
@@ -2926,6 +2928,9 @@ public final class MqttServerFactory implements MqttStreamFactory
         private int filterIdSequence;
         private String ownerKey;
         private MqttClientStateEntry clientState;
+        private Runnable subscribeRepliesClosing = REPLY_OPEN;
+        private long subscribeRepliesClosingAt = NO_CANCEL_ID;
+        private byte[] resumedOutbound;
         private MqttSharedRegistry registry;
         private String ownerToken;
         private long renewAt = NO_CANCEL_ID;
@@ -3838,12 +3843,12 @@ public final class MqttServerFactory implements MqttStreamFactory
         {
             final boolean ready = clientState.ready();
 
-            if (ready && !isCleanStart(connectFlags) && clientState.held())
+            if (ready && !isCleanStart(connectFlags) && stateHeld())
             {
                 connectFlags |= CLEAN_START_FLAG_MASK;
             }
 
-            final boolean discard = ready && isCleanStart(connectFlags) && (!clientState.empty() || clientState.held());
+            final boolean discard = ready && isCleanStart(connectFlags) && (!clientState.empty() || stateHeld());
             final List<MqttMembershipRecord> memberships = discard ? clientState.discard() : List.of();
             final Runnable stored = () -> leaveShared(memberships, () -> onClientStateReady(traceId));
 
@@ -3860,7 +3865,7 @@ public final class MqttServerFactory implements MqttStreamFactory
         private void onClientStateLoadedAfterSteal(
             long traceId)
         {
-            if (clientState.ready() && clientState.held() && !isCleanStart(connectFlags))
+            if (clientState.ready() && stateHeld() && !isCleanStart(connectFlags))
             {
                 stateWatch = store.watch(clientId + STATE_KEY_POSTFIX, (key, value) -> onClientStateChanged(traceId));
                 releaseAt = signaler.signalAt(clock.millis() + sessionLease.toMillis(),
@@ -3885,7 +3890,7 @@ public final class MqttServerFactory implements MqttStreamFactory
         private void onClientStateReloaded(
             long traceId)
         {
-            if (stateWatch != null && (!clientState.ready() || !clientState.held()))
+            if (stateWatch != null && (!clientState.ready() || !stateHeld()))
             {
                 doCancelAwaitStateRelease();
                 onClientStateLoaded(traceId);
@@ -3961,6 +3966,11 @@ public final class MqttServerFactory implements MqttStreamFactory
             return !sessionStateStoreEnabled || connected;
         }
 
+        private boolean stateHeld()
+        {
+            return sessionStateStoreEnabled && clientState.held();
+        }
+
         private boolean storedSubscriptions()
         {
             return sessionStateStoreEnabled && sessionExpiry != 0;
@@ -3987,13 +3997,122 @@ public final class MqttServerFactory implements MqttStreamFactory
             return bytes;
         }
 
+        private void awaitSubscribeRepliesClosed(
+            long traceId,
+            Runnable continuation)
+        {
+            final List<MqttSubscribeStream> open = openSubscribeReplies();
+
+            if (open.isEmpty())
+            {
+                continuation.run();
+            }
+            else
+            {
+                subscribeRepliesClosing = continuation;
+                subscribeRepliesClosingAt = signaler.signalAt(clock.millis() + sessionRenew.toMillis(),
+                    SIGNAL_AWAIT_SUBSCRIBE_CLOSE, id -> onSubscribeRepliesClosingTimeout(traceId));
+            }
+        }
+
+        private boolean subscribeRepliesOpen()
+        {
+            boolean open = false;
+
+            for (Int2ObjectHashMap<MqttSubscribeStream> routeSubscribes : subscribes.values())
+            {
+                for (MqttSubscribeStream stream : routeSubscribes.values())
+                {
+                    open |= stream.replyOpen();
+                }
+            }
+
+            for (Map<String, MqttSubscribeStream> routeShared : sharedSubscribes.values())
+            {
+                for (MqttSubscribeStream stream : routeShared.values())
+                {
+                    open |= stream.replyOpen();
+                }
+            }
+
+            return open;
+        }
+
+        private void onSubscribeReplyClosed()
+        {
+            if (subscribeRepliesClosing != REPLY_OPEN && !subscribeRepliesOpen())
+            {
+                runSubscribeRepliesClosing();
+            }
+        }
+
+        private void onSubscribeRepliesClosingTimeout(
+            long traceId)
+        {
+            subscribeRepliesClosingAt = NO_CANCEL_ID;
+
+            if (subscribeRepliesClosing != REPLY_OPEN)
+            {
+                openSubscribeReplies().forEach(stream -> stream.doSubscribeReset(traceId));
+                runSubscribeRepliesClosing();
+            }
+        }
+
+        private List<MqttSubscribeStream> openSubscribeReplies()
+        {
+            final List<MqttSubscribeStream> open = new ArrayList<>();
+
+            subscribes.values().forEach(routeSubscribes -> routeSubscribes.values().forEach(stream ->
+            {
+                if (stream.replyOpen())
+                {
+                    open.add(stream);
+                }
+            }));
+
+            sharedSubscribes.values().forEach(routeShared -> routeShared.values().forEach(stream ->
+            {
+                if (stream.replyOpen())
+                {
+                    open.add(stream);
+                }
+            }));
+
+            return open;
+        }
+
+        private void runSubscribeRepliesClosing()
+        {
+            if (subscribeRepliesClosingAt != NO_CANCEL_ID)
+            {
+                signaler.cancel(subscribeRepliesClosingAt);
+                subscribeRepliesClosingAt = NO_CANCEL_ID;
+            }
+
+            final Runnable continuation = subscribeRepliesClosing;
+            subscribeRepliesClosing = REPLY_OPEN;
+            continuation.run();
+        }
+
+        private void discardResumedOutbound()
+        {
+            if (resumedOutbound != null && clientState.outbound() == resumedOutbound)
+            {
+                clientState.outbound(NO_OUTBOUND);
+            }
+        }
+
         private void releaseClientState(
             long traceId,
             Runnable continuation)
         {
             if (clientState != null && sessionStateStoreEnabled && session != null)
             {
-                session.awaitReplyClosed(traceId, () -> clientState.release(continuation));
+                session.awaitReplyClosed(traceId, () -> awaitSubscribeRepliesClosed(traceId, () ->
+                {
+                    discardResumedOutbound();
+                    clientState.release(continuation);
+                }));
             }
             else if (clientState != null)
             {
@@ -4175,12 +4294,16 @@ public final class MqttServerFactory implements MqttStreamFactory
             final long traceId = renewTraceId;
             if (token != null)
             {
-                if (owns && token.equals(ownerToken))
+                if (!sessionStateStoreEnabled || owns && token.equals(ownerToken))
                 {
-                    // the entry lifetime is independent of the lock lease, so it is rewritten with each renewal;
-                    // StoreHandler.touch is expected to replace this rewrite
-                    store.put(ownerKey, ownershipRecord(token), sessionLease, ignored -> {});
-                    clientState.touch();
+                    if (sessionStateStoreEnabled)
+                    {
+                        // the entry lifetime is independent of the lock lease, so it is rewritten with each renewal;
+                        // StoreHandler.touch is expected to replace this rewrite
+                        store.put(ownerKey, ownershipRecord(token), sessionLease, ignored -> {});
+                        clientState.touch();
+                    }
+
                     renewAt = signaler.signalAt(clock.millis() + sessionRenew.toMillis(),
                         originId, routedId, replyId, traceId, SIGNAL_RENEW_SESSION_OWNERSHIP, 0);
                 }
@@ -7921,7 +8044,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                     sessionExpiry = mqttSessionBeginEx.expiry();
 
-                    if (owns && (sessionExpiry > 0 || storedSubscriptions()) && clientState.ready())
+                    if (sessionStateStoreEnabled && owns && (sessionExpiry > 0 || storedSubscriptions()) && clientState.ready())
                     {
                         clientState.hold(ownerNonce(), () -> {});
                     }
@@ -9279,6 +9402,11 @@ public final class MqttServerFactory implements MqttStreamFactory
                 return subscribeDecoder == decodeSubscribeFragment;
             }
 
+            private boolean replyOpen()
+            {
+                return StreamState.replyOpening(state) && !StreamState.replyClosed(state);
+            }
+
             private Subscription subscriptionByFilter(
                 String filter,
                 List<Subscription> newState)
@@ -9403,6 +9531,13 @@ public final class MqttServerFactory implements MqttStreamFactory
                                 .shareName(packet.shareName)
                                 .filter(packet.filter)
                                 .metadata(metadata -> metadata.bytes(bytes -> bytes.set(packet.metadata)))));
+
+                            final byte[] outbound = clientState.outbound();
+                            if (outbound.length > 0)
+                            {
+                                resumedOutbound = resumedOutbound != null ? resumedOutbound : outbound;
+                                subscribeBuilder.outbound(o -> o.set(outbound));
+                            }
                         }
                     })
                     .build();
@@ -10108,9 +10243,17 @@ public final class MqttServerFactory implements MqttStreamFactory
                 {
                     final MqttFlushExFW subscribeFlushEx = extension.get(mqttFlushExRO::tryWrap);
                     final int packetId = subscribeFlushEx.subscribe().packetId();
+                    final OctetsFW outbound = subscribeFlushEx.subscribe().outbound();
                     final MqttPacketRecord packet = clientState != null ? clientState.packet(packetId) : null;
 
-                    if (subscribeFlushEx.subscribe().state() == ABANDONED_OFFSET_STATE)
+                    if (outbound != null && outbound.sizeof() > 0)
+                    {
+                        if (clientState != null && clientState.ready())
+                        {
+                            clientState.outbound(copyBytes(outbound.buffer(), outbound.offset(), outbound.limit()));
+                        }
+                    }
+                    else if (subscribeFlushEx.subscribe().state() == ABANDONED_OFFSET_STATE)
                     {
                         if (packet != null && clientState.remove(packetId))
                         {
@@ -10234,6 +10377,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                 assert !StreamState.replyClosed(state);
 
                 final boolean beforeBegin = !StreamState.replyOpening(state);
+                final boolean truncating = deliveringMessage();
 
                 state = StreamState.closeReply(state);
                 setSubscribeAppClosed();
@@ -10242,6 +10386,12 @@ public final class MqttServerFactory implements MqttStreamFactory
                 {
                     onSubscribeRejected(end.traceId(), end.authorization(), UNSPECIFIED_ERROR, IMPLEMENTATION_SPECIFIC_ERROR);
                 }
+                else if (truncating)
+                {
+                    cleanupNetwork(end.traceId(), end.authorization());
+                }
+
+                onSubscribeReplyClosed();
             }
 
             private void onSubscribeAbort(
@@ -10250,6 +10400,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                 assert !StreamState.replyClosed(state);
 
                 final boolean beforeBegin = !StreamState.replyOpening(state);
+                final boolean truncating = deliveringMessage();
 
                 state = StreamState.closeReply(state);
                 setSubscribeAppClosed();
@@ -10267,18 +10418,34 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                     cleanupAbort(traceId);
 
+                    if (truncating)
+                    {
+                        cleanupNetwork(traceId, authorization);
+                    }
+
                     if (unsubscribing)
                     {
                         releaseDeferredUnsubscribes(traceId, sessionId);
                     }
                 }
+
+                onSubscribeReplyClosed();
             }
 
             private void cleanupAbort(
                 long traceId)
             {
-                doSubscribeReset(traceId);
+                if (!handsBackState())
+                {
+                    doSubscribeReset(traceId);
+                }
+
                 doSubscribeAbort(traceId);
+            }
+
+            private boolean handsBackState()
+            {
+                return sessionStateStoreEnabled && clientState != null && clientState.ready() && StreamState.replyOpening(state);
             }
 
 

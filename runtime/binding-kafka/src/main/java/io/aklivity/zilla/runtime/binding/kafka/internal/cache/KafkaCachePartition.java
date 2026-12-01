@@ -39,7 +39,7 @@ import static java.util.Objects.requireNonNull;
 import static org.agrona.BitUtil.SIZE_OF_INT;
 
 import java.io.IOException;
-import java.nio.ByteBuffer;
+import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
@@ -91,7 +91,7 @@ public final class KafkaCachePartition
     public static final int CACHE_ENTRY_FLAGS_ABORTED = KafkaCacheEntryFlags.ABORTED.value();
     public static final int CACHE_ENTRY_FLAGS_CONTROL = KafkaCacheEntryFlags.CONTROL.value();
     public static final int CACHE_ENTRY_FLAGS_AUTHORITATIVE = KafkaCacheEntryFlags.AUTHORITATIVE.value();
-    public static final int CACHE_ENTRY_FLAGS_ADVANCE = CACHE_ENTRY_FLAGS_COMPLETED | CACHE_ENTRY_FLAGS_DIRTY;
+    public static final int CACHE_ENTRY_FLAGS_ADVANCE = CACHE_ENTRY_FLAGS_COMPLETED | CACHE_ENTRY_FLAGS_ABORTED;
 
     private static final int STAGING_PARTITION_ID = -1;
     private static final long NO_DIRTY_SINCE = -1L;
@@ -113,6 +113,8 @@ public final class KafkaCachePartition
     private static final int SIZEOF_EMPTY_TRAILERS = EMPTY_TRAILERS.sizeof();
 
     private static final int SIZEOF_PADDING_LENGTH = Integer.BYTES;
+    private static final int SIZEOF_ENTRY_INFO = FIELD_OFFSET_PADDED_KEY;
+    private static final int SIZEOF_VALUE_INFO = Integer.BYTES;
 
     private final KafkaCachePaddedKeyFW paddedKeyRO = new KafkaCachePaddedKeyFW();
     private final KafkaCacheEntryFW headEntryRO = new KafkaCacheEntryFW();
@@ -120,8 +122,8 @@ public final class KafkaCachePartition
     private final KafkaCacheEntryFW logEntryRO = new KafkaCacheEntryFW();
     private final KafkaCacheDeltaFW deltaEntryRO = new KafkaCacheDeltaFW();
 
-    private final MutableDirectBufferEx entryInfo = new UnsafeBufferEx(new byte[FIELD_OFFSET_PADDED_KEY]);
-    private final MutableDirectBufferEx valueInfo = new UnsafeBufferEx(new byte[Integer.BYTES]);
+    private final MutableDirectBufferEx entryInfo = new UnsafeBufferEx(new byte[SIZEOF_ENTRY_INFO]);
+    private final MutableDirectBufferEx valueInfo = new UnsafeBufferEx(new byte[SIZEOF_VALUE_INFO]);
     private final MutableInteger entryValueLimit = new MutableInteger(0);
     private final MutableInteger entryHeadersMark = new MutableInteger(0);
 
@@ -154,6 +156,7 @@ public final class KafkaCachePartition
 
     private KafkaCacheEntryFW ancestorEntry;
     private final AtomicLong produceCapacity;
+    private final long maxProduceCapacity;
     private final KafkaCacheDoorbell replyDoorbell = new KafkaCacheDoorbell();
     private final KafkaCacheAckRecord ackRecord = new KafkaCacheAckRecord();
     private volatile long committedOffset = -1L;
@@ -183,6 +186,7 @@ public final class KafkaCachePartition
         this.checksum = new CRC32C();
         this.progress = OFFSET_HISTORICAL;
         this.produceCapacity = new AtomicLong(0);
+        this.maxProduceCapacity = Long.MAX_VALUE;
     }
 
     public KafkaCachePartition(
@@ -210,6 +214,7 @@ public final class KafkaCachePartition
         this.checksum = new CRC32C();
         this.progress = OFFSET_HISTORICAL;
         this.produceCapacity = new AtomicLong(0);
+        this.maxProduceCapacity = Long.MAX_VALUE;
     }
 
     public KafkaCachePartition(
@@ -226,10 +231,11 @@ public final class KafkaCachePartition
         int index)
     {
         this.clock = clock;
-        this.location = createDirectories(location.resolve(String.format(FORMAT_PRODUCE_PARTITION_DIRECTORY, topic, id, index)));
+        this.location = createDirectories(produceDirectory(location, topic, id, index));
         this.config = config;
         this.cache = cache;
         this.produceCapacity = produceCapacity;
+        this.maxProduceCapacity = maxProduceCapacity;
         this.topic = topic;
         this.id = id;
         this.appendBuf = new UnsafeBufferEx(allocateDirect(appendCapacity));
@@ -237,6 +243,15 @@ public final class KafkaCachePartition
         this.sentinel = new Node();
         this.checksum = new CRC32C();
         this.progress = OFFSET_HISTORICAL;
+    }
+
+    static Path produceDirectory(
+        Path location,
+        String topic,
+        int id,
+        int index)
+    {
+        return location.resolve(String.format(FORMAT_PRODUCE_PARTITION_DIRECTORY, topic, id, index));
     }
 
     public String cache()
@@ -266,7 +281,21 @@ public final class KafkaCachePartition
 
     public int segmentBytes()
     {
-        return config.segmentBytes;
+        return config.effectiveSegmentBytes();
+    }
+
+    static int produceEntryOverhead(
+        int trailersSizeMax)
+    {
+        return SIZEOF_ENTRY_INFO + SIZEOF_PADDING_LENGTH + SIZEOF_VALUE_INFO + SIZEOF_PADDING_LENGTH +
+            produceTrailersClaimMax(trailersSizeMax);
+    }
+
+    private static int produceTrailersClaimMax(
+        int trailersSizeMax)
+    {
+        // writeProduceEntryStart claims the trailers twice: the merged trailers and the envelope block
+        return trailersSizeMax * 2 + SIZEOF_PADDING_LENGTH;
     }
 
     public long nextOffset(
@@ -284,7 +313,8 @@ public final class KafkaCachePartition
         final Node head = sentinel.previous;
 
         KafkaCacheSegment segment = new KafkaCacheSegment(clock, location, config, topic, id, offset, appendBuf, sortSpaceRef);
-        Node node = new Node(segment);
+        final int segmentBytes = segment.logFile().available();
+        Node node = new Node(segment, segmentBytes);
         node.previous = head;
         node.next = sentinel;
         node.previous.next = node;
@@ -296,7 +326,7 @@ public final class KafkaCachePartition
             head.segment(tail);
         }
 
-        produceCapacity.getAndAdd(segmentBytes());
+        produceCapacity.getAndAdd(segmentBytes);
 
         return node;
     }
@@ -312,6 +342,20 @@ public final class KafkaCachePartition
         }
 
         return node;
+    }
+
+    public void removeAcknowledgedSegments(
+        long acknowledgedOffsetNext)
+    {
+        Node node = sentinel.next;
+
+        while (!node.next.sentinel() && node.next.segment.baseOffset() <= acknowledgedOffsetNext)
+        {
+            final Node removed = node;
+            node = node.next;
+            removed.remove();
+            produceCapacity.addAndGet(-removed.segmentBytes);
+        }
     }
 
     public Node seekNotAfter(
@@ -365,6 +409,131 @@ public final class KafkaCachePartition
             headersSizeMax + trailersSizeMax);
     }
 
+    public Node newProduceHeadIfNecessary(
+        long offset,
+        KafkaKeyFW key,
+        int valueLength,
+        int valuePaddingMax,
+        int headersSizeMax,
+        int trailersSizeMax)
+    {
+        final int trailersClaimMax = produceTrailersClaimMax(trailersSizeMax);
+        final int logHeadersMax = headersSizeMax + trailersClaimMax;
+        final int hashHeadersMax = headersSizeMax + trailersSizeMax;
+
+        return fitsFreshSegment(key, valueLength, valuePaddingMax, logHeadersMax, hashHeadersMax)
+            ? rollProduceHeadIfNecessary(offset, key, valueLength, valuePaddingMax, logHeadersMax, hashHeadersMax)
+            : null;
+    }
+
+    public boolean fitsProduceSegment(
+        KafkaKeyFW key,
+        int valueLength,
+        int valuePaddingMax,
+        int headersSizeMax,
+        int trailersSizeMax)
+    {
+        final int logHeadersMax = headersSizeMax + produceTrailersClaimMax(trailersSizeMax);
+        final int hashHeadersMax = headersSizeMax + trailersSizeMax;
+
+        return fitsFreshSegment(key, valueLength, valuePaddingMax, logHeadersMax, hashHeadersMax);
+    }
+
+    private Node rollProduceHeadIfNecessary(
+        long offset,
+        KafkaKeyFW key,
+        int valueLength,
+        int valuePaddingMax,
+        int logHeadersMax,
+        int hashHeadersMax)
+    {
+        final int logRequired = logRequired(key, valueLength, valuePaddingMax, logHeadersMax);
+        final int hashRequiredMax = hashRequiredMax(key, hashHeadersMax);
+
+        Node head = sentinel.previous;
+
+        if (head == sentinel || !fits(head.segment, logRequired, hashRequiredMax))
+        {
+            head = appendProduceHead(offset);
+        }
+
+        return head != null && reserve(head.segment, logRequired, hashRequiredMax) ? head : null;
+    }
+
+    private Node appendProduceHead(
+        long offset)
+    {
+        Node head = null;
+
+        if (produceCapacity.get() < maxProduceCapacity)
+        {
+            try
+            {
+                head = append(offset);
+            }
+            catch (UncheckedIOException ex)
+            {
+                // the segment removed whatever it created, the head is unchanged and the next write retries
+            }
+        }
+
+        return head;
+    }
+
+    private static boolean fits(
+        KafkaCacheSegment segment,
+        int logRequired,
+        int hashRequiredMax)
+    {
+        return segment.logFile().available() >= logRequired &&
+            segment.indexFile().available() >= SIZEOF_INDEX_RECORD &&
+            segment.hashFile().available() >= hashRequiredMax &&
+            segment.nullsFile().available() >= SIZEOF_INDEX_RECORD;
+    }
+
+    private static boolean reserve(
+        KafkaCacheSegment segment,
+        int logRequired,
+        int hashRequiredMax)
+    {
+        return segment.logFile().reserve(logRequired) &&
+            segment.indexFile().reserve(SIZEOF_INDEX_RECORD) &&
+            segment.hashFile().reserve(hashRequiredMax) &&
+            segment.nullsFile().reserve(SIZEOF_INDEX_RECORD);
+    }
+
+    private boolean fitsFreshSegment(
+        KafkaKeyFW key,
+        int valueLength,
+        int valuePaddingMax,
+        int logHeadersMax,
+        int hashHeadersMax)
+    {
+        final int indexBytes = config.segmentIndexBytes;
+        return logRequired(key, valueLength, valuePaddingMax, logHeadersMax) <= config.effectiveSegmentBytes() &&
+            hashRequiredMax(key, hashHeadersMax) <= indexBytes &&
+            SIZEOF_INDEX_RECORD <= indexBytes;
+    }
+
+    private int logRequired(
+        KafkaKeyFW key,
+        int valueLength,
+        int valuePaddingMax,
+        int logHeadersMax)
+    {
+        return SIZEOF_ENTRY_INFO + key.sizeof() + SIZEOF_PADDING_LENGTH + SIZEOF_VALUE_INFO +
+            Math.max(valueLength, 0) + SIZEOF_PADDING_LENGTH + valuePaddingMax + logHeadersMax;
+    }
+
+    private int hashRequiredMax(
+        KafkaKeyFW key,
+        int hashHeadersMax)
+    {
+        final int hashKeyRequired = key.length() != -1 ? 1 : 0;
+        final int hashHeaderRequiredMax = hashHeadersMax >> 2;
+        return (hashKeyRequired + hashHeaderRequiredMax) * SIZEOF_INDEX_RECORD;
+    }
+
     private Node rollHeadIfNecessary(
         long offset,
         KafkaKeyFW key,
@@ -381,11 +550,8 @@ public final class KafkaCachePartition
         }
         else
         {
-            final int logRequired = entryInfo.capacity() + key.sizeof() + SIZEOF_PADDING_LENGTH + valueInfo.capacity() +
-                    Math.max(valueLength, 0) + SIZEOF_PADDING_LENGTH + valuePaddingMax + logHeadersMax;
-            final int hashKeyRequired = key.length() != -1 ? 1 : 0;
-            final int hashHeaderRequiredMax = hashHeadersMax >> 2;
-            final int hashRequiredMax = (hashKeyRequired + hashHeaderRequiredMax) * SIZEOF_INDEX_RECORD;
+            final int logRequired = logRequired(key, valueLength, valuePaddingMax, logHeadersMax);
+            final int hashRequiredMax = hashRequiredMax(key, hashHeadersMax);
 
             KafkaCacheSegment headSegment = head.segment;
             int logRemaining = headSegment.logFile().available();
@@ -788,10 +954,6 @@ public final class KafkaCachePartition
 
         if (!headers.isEmpty())
         {
-            final DirectBufferEx buffer = headers.buffer();
-            final ByteBuffer byteBuffer = buffer.byteBuffer();
-            assert byteBuffer != null;
-            byteBuffer.clear();
             headers.forEach(h ->
             {
                 final long hash = computeHash(h);
@@ -802,10 +964,6 @@ public final class KafkaCachePartition
 
         if (!trailers.isEmpty())
         {
-            final DirectBufferEx buffer = trailers.buffer();
-            final ByteBuffer byteBuffer = buffer.byteBuffer();
-            assert byteBuffer != null;
-            byteBuffer.clear();
             trailers.forEach(t ->
             {
                 final long hash = computeHash(t);
@@ -1204,15 +1362,7 @@ public final class KafkaCachePartition
         Flyweight keyOrHeader)
     {
         // TODO: compute null key hash in advance
-        final DirectBufferEx buffer = keyOrHeader.buffer();
-        final ByteBuffer byteBuffer = buffer.byteBuffer();
-        byteBuffer.clear();
-        assert byteBuffer != null;
-        checksum.reset();
-        byteBuffer.position(keyOrHeader.offset());
-        byteBuffer.limit(keyOrHeader.limit());
-        checksum.update(byteBuffer);
-        return checksum.getValue();
+        return KafkaCacheChecksum.compute(checksum, keyOrHeader.buffer(), keyOrHeader.offset(), keyOrHeader.sizeof());
     }
 
     // Overrides the already-reserved padded-key region in place with envelope's extracted key, in place of
@@ -1247,20 +1397,24 @@ public final class KafkaCachePartition
 
     public final class Node
     {
+        private final int segmentBytes;
         private volatile KafkaCacheSegment segment;
         private volatile KafkaCachePartition.Node previous;
         private volatile KafkaCachePartition.Node next;
 
         Node()
         {
+            this.segmentBytes = 0;
             this.segment = null;
             this.previous = this;
             this.next = this;
         }
 
         Node(
-            KafkaCacheSegment segment)
+            KafkaCacheSegment segment,
+            int segmentBytes)
         {
+            this.segmentBytes = segmentBytes;
             this.segment = requireNonNull(segment);
             this.previous = sentinel;
             this.next = sentinel;
@@ -1313,8 +1467,9 @@ public final class KafkaCachePartition
             KafkaCacheSegment segment)
         {
             assert segment != null;
-            this.segment.close();
+            final KafkaCacheSegment previous = this.segment;
             this.segment = segment;
+            previous.close();
         }
 
         public void clean(
@@ -1446,21 +1601,37 @@ public final class KafkaCachePartition
             return ancestor;
         }
 
-        public KafkaCacheEntryFW findAndMarkDirty(
-            KafkaCacheEntryFW dirty,
+        public KafkaCacheEntryFW findEntry(
+            KafkaCacheEntryFW entry,
             long partitionOffset)
         {
-            final int offsetDelta = (int)(partitionOffset - segment.baseOffset());
-            final long cursor = segment.indexFile().first((int) offsetDelta);
-            final int position = KafkaCacheCursorRecord.cursorValue(cursor);
+            KafkaCacheEntryFW found = null;
 
-            final KafkaCacheFile logFile = segment.logFile();
-            final KafkaCacheEntryFW dirtyEntry = logFile.readBytes(position, dirty::tryWrap);
-            assert dirtyEntry != null;
+            if (!sentinel())
+            {
+                final int offsetDelta = (int)(partitionOffset - segment.baseOffset());
+                final long cursor = segment.indexFile().first(offsetDelta);
+                final int position = KafkaCacheCursorRecord.cursorValue(cursor);
 
-            markDirty(dirtyEntry);
+                if (position != NEXT_SEGMENT_VALUE && position != RETRY_SEGMENT_VALUE)
+                {
+                    found = segment.logFile().readBytes(position, entry::tryWrap);
+                }
+            }
 
-            return dirtyEntry;
+            return found;
+        }
+
+        public void markAbortedIfPresent(
+            KafkaCacheEntryFW entry,
+            long partitionOffset)
+        {
+            final KafkaCacheEntryFW present = findEntry(entry, partitionOffset);
+
+            if (present != null && (present.flags() & CACHE_ENTRY_FLAGS_ABORTED) == 0)
+            {
+                segment.logFile().writeInt(present.offset() + FIELD_OFFSET_FLAGS, CACHE_ENTRY_FLAGS_ABORTED);
+            }
         }
 
         private void markDescendantAndDirty(
@@ -1476,9 +1647,12 @@ public final class KafkaCachePartition
         public void markDirty(
             KafkaCacheEntryFW entry)
         {
-            final KafkaCacheFile logFile = segment.logFile();
-            logFile.writeInt(entry.offset() + FIELD_OFFSET_FLAGS, CACHE_ENTRY_FLAGS_DIRTY);
-            segment.markDirtyBytes(entry.sizeof());
+            if ((entry.flags() & CACHE_ENTRY_FLAGS_DIRTY) == 0)
+            {
+                final KafkaCacheFile logFile = segment.logFile();
+                logFile.writeInt(entry.offset() + FIELD_OFFSET_FLAGS, CACHE_ENTRY_FLAGS_DIRTY);
+                segment.markDirtyBytes(entry.sizeof());
+            }
         }
 
         @Override

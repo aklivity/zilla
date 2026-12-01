@@ -68,6 +68,7 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.poller.PollerKey;
+import jdk.net.ExtendedSocketOptions;
 
 public class TcpServerFactory implements TcpStreamFactory
 {
@@ -113,6 +114,10 @@ public class TcpServerFactory implements TcpStreamFactory
     private final ByteBuffer writeByteBuffer;
     private final int replyMax;
     private final int windowThreshold;
+    private final boolean keepalive;
+    private final int keepaliveIdle;
+    private final int keepaliveInterval;
+    private final int keepaliveCount;
     private final int proxyTypeId;
     private final BindingHandler streamFactory;
     private final TcpConfiguration config;
@@ -145,6 +150,10 @@ public class TcpServerFactory implements TcpStreamFactory
         this.readBuffer = new UnsafeBufferEx(readByteBuffer);
         this.replyMax = bufferPool.slotCapacity();
         this.windowThreshold = (bufferPool.slotCapacity() * config.windowThreshold()) / 100;
+        this.keepalive = config.keepalive();
+        this.keepaliveIdle = config.keepaliveIdle();
+        this.keepaliveInterval = config.keepaliveInterval();
+        this.keepaliveCount = config.keepaliveCount();
         this.bindings = new Long2ObjectHashMap<>();
         this.config = config;
         this.listenersById = new Long2ObjectHashMap<>();
@@ -349,9 +358,24 @@ public class TcpServerFactory implements TcpStreamFactory
                 network.setOption(StandardSocketOptions.TCP_NODELAY, true);
             }
 
-            if (options.keepalive)
+            if (options.keepalive || keepalive)
             {
                 network.setOption(StandardSocketOptions.SO_KEEPALIVE, true);
+
+                if (keepaliveIdle > 0)
+                {
+                    network.setOption(ExtendedSocketOptions.TCP_KEEPIDLE, keepaliveIdle);
+                }
+
+                if (keepaliveInterval > 0)
+                {
+                    network.setOption(ExtendedSocketOptions.TCP_KEEPINTERVAL, keepaliveInterval);
+                }
+
+                if (keepaliveCount > 0)
+                {
+                    network.setOption(ExtendedSocketOptions.TCP_KEEPCOUNT, keepaliveCount);
+                }
             }
 
             local = (InetSocketAddress) network.getLocalAddress();

@@ -19,11 +19,26 @@ import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguratio
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration.KAFKA_CACHE_SERVER_RECONNECT_DELAY;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_CLIENT_CLEANUP_DELAY_NAME;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME;
+import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME;
+import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_PRODUCE_CAPACITY_NAME;
+import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_PRODUCE_DIRECTORY_NAME;
+import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_SERVER_RECONNECT_DELAY_NAME;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotEquals;
+import static org.junit.Assert.assertTrue;
 import static org.junit.rules.RuleChain.outerRule;
+
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.Properties;
+import java.util.stream.Stream;
 
 import org.junit.Ignore;
 import org.junit.Rule;
@@ -35,6 +50,7 @@ import org.junit.rules.Timeout;
 import io.aklivity.k3po.runtime.junit.annotation.ScriptProperty;
 import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
+import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
@@ -261,6 +277,84 @@ public class CacheProduceIT
     public void shouldSendMessageValue() throws Exception
     {
         k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
+        "${app}/message.flushes/client",
+        "${app}/message.flushes/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
+    @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
+    public void shouldReclaimProduceSegmentsOfFlushMarkersNeverAcknowledged() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("FLUSHES_WRITTEN");
+
+        Properties properties = new Properties();
+        properties.setProperty("zilla.engine.directory", "target/zilla-itests");
+        KafkaConfiguration config = new KafkaConfiguration(new io.aklivity.zilla.runtime.engine.Configuration(properties));
+
+        List<String> logs = produceLogs(config.cacheProduceDirectory());
+        for (int attempt = 0; attempt < 50 && !isOnlyRolledLog(logs); attempt++)
+        {
+            Thread.sleep(100);
+            logs = produceLogs(config.cacheProduceDirectory());
+        }
+
+        assertEquals(1, logs.size());
+        assertNotEquals("0000000000000000000.log", logs.get(0));
+
+        k3po.notifyBarrier("FLUSHES_CHECKED");
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
+        "${app}/message.value.repeated.acknowledged/client",
+        "${app}/message.value.repeated.acknowledged/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
+    @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
+    public void shouldReclaimAcknowledgedProduceSegments() throws Exception
+    {
+        k3po.finish();
+
+        Properties properties = new Properties();
+        properties.setProperty("zilla.engine.directory", "target/zilla-itests");
+        KafkaConfiguration config = new KafkaConfiguration(new io.aklivity.zilla.runtime.engine.Configuration(properties));
+
+        List<String> logs = produceLogs(config.cacheProduceDirectory());
+        for (int attempt = 0; attempt < 50 && logs.size() != 1; attempt++)
+        {
+            Thread.sleep(100);
+            logs = produceLogs(config.cacheProduceDirectory());
+        }
+
+        assertEquals(1, logs.size());
+        assertNotEquals("0000000000000000000.log", logs.get(0));
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
+        "${app}/message.value/client",
+        "${app}/message.value/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    @Configure(name = KAFKA_CACHE_PRODUCE_DIRECTORY_NAME, value = "produce-staging")
+    public void shouldStageProduceInConfiguredDirectory() throws Exception
+    {
+        k3po.finish();
+
+        Properties properties = new Properties();
+        properties.setProperty("zilla.engine.directory", "target/zilla-itests");
+        properties.setProperty(KAFKA_CACHE_PRODUCE_DIRECTORY_NAME, "produce-staging");
+        KafkaConfiguration config = new KafkaConfiguration(new io.aklivity.zilla.runtime.engine.Configuration(properties));
+
+        assertTrue(hasProduceLog(config.cacheProduceDirectory()));
+        assertFalse(hasProduceLog(config.cacheDirectory()));
     }
 
     @Test
@@ -518,6 +612,22 @@ public class CacheProduceIT
     @Test
     @Configuration("cache.yaml")
     @Specification({
+        "${app}/message.storage.full/client",
+        "${app}/message.storage.full.cache/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    @Configure(name = KAFKA_CACHE_CLIENT_CLEANUP_DELAY_NAME, value = "0")
+    @Configure(name = KAFKA_CACHE_SERVER_RECONNECT_DELAY_NAME, value = "0")
+    @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
+    @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
+    @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
+    public void shouldRejectMessageWhenProduceCapacityExhausted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
         "${app}/message.value.rejected/client",
         "${app}/message.value.rejected/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
@@ -539,5 +649,45 @@ public class CacheProduceIT
     public void shouldRejectMessageValues() throws Exception
     {
         k3po.finish();
+    }
+
+    private static boolean hasProduceLog(
+        Path directory) throws IOException
+    {
+        boolean found = false;
+        if (Files.exists(directory))
+        {
+            try (Stream<Path> files = Files.walk(directory))
+            {
+                found = files.anyMatch(f -> f.getFileName().toString().endsWith(".log") &&
+                    f.getParent().getFileName().toString().equals("test-0-0"));
+            }
+        }
+        return found;
+    }
+
+    private static boolean isOnlyRolledLog(
+        List<String> logs)
+    {
+        return logs.size() == 1 && !"0000000000000000000.log".equals(logs.get(0));
+    }
+
+    private static List<String> produceLogs(
+        Path directory) throws IOException
+    {
+        List<String> logs = List.of();
+        if (Files.exists(directory))
+        {
+            try (Stream<Path> files = Files.walk(directory))
+            {
+                logs = files
+                    .filter(f -> f.getFileName().toString().endsWith(".log"))
+                    .filter(f -> f.getParent().getFileName().toString().equals("test-0-0"))
+                    .map(f -> f.getFileName().toString())
+                    .sorted()
+                    .toList();
+            }
+        }
+        return logs;
     }
 }

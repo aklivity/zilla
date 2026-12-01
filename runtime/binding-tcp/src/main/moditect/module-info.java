@@ -15,6 +15,7 @@
  */
 module io.aklivity.zilla.runtime.binding.tcp
 {
+    requires jdk.net;
     requires io.aklivity.zilla.runtime.engine;
     requires io.aklivity.zilla.config.binding.tcp;
 
