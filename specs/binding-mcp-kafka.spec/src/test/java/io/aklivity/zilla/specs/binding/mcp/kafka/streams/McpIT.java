@@ -110,6 +110,15 @@ public class McpIT
 
     @Test
     @Specification({
+        "${mcp}/reject.produce.key.headers.too.large/client",
+        "${mcp}/reject.produce.key.headers.too.large/server"})
+    public void shouldRejectProduceKeyHeadersTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mcp}/produce_message.args.fragmented/client",
         "${mcp}/produce_message.args.fragmented/server"})
     public void shouldProduceArgsFragmented() throws Exception
