@@ -56,6 +56,7 @@ import io.aklivity.zilla.runtime.binding.http.kafka.internal.types.stream.KafkaB
 import io.aklivity.zilla.runtime.binding.http.kafka.internal.types.stream.KafkaDataExFW;
 import io.aklivity.zilla.runtime.binding.http.kafka.internal.types.stream.KafkaMergedBeginExFW;
 import io.aklivity.zilla.runtime.binding.http.kafka.internal.types.stream.KafkaMergedFetchDataExFW;
+import io.aklivity.zilla.runtime.binding.http.kafka.internal.types.stream.KafkaMergedProduceDataExFW;
 import io.aklivity.zilla.runtime.binding.http.kafka.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.http.kafka.internal.types.stream.SignalFW;
 import io.aklivity.zilla.runtime.binding.http.kafka.internal.types.stream.WindowFW;
@@ -133,6 +134,7 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
     private final Long2ObjectHashMap<HttpKafkaBindingConfig> bindings;
     private final EngineContext context;
     private final long waitMaximumMillis;
+    private final int produceKeyHeadersSizeMax;
 
     public HttpKafkaProxyFactory(
         HttpKafkaConfiguration config,
@@ -140,6 +142,7 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
     {
         this.context = context;
         this.waitMaximumMillis = config.waitMaximum().toMillis();
+        this.produceKeyHeadersSizeMax = config.produceKeyHeadersSizeMax();
         this.writeBuffer = context.writeBuffer();
         this.extBuffer = context.writeBuffer("extension");
         this.streamFactory = context.streamFactory();
@@ -301,6 +304,16 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
         }
 
         return newStream;
+    }
+
+    private boolean withinProduceKeyHeadersBound(
+        Flyweight kafkaDataEx)
+    {
+        final KafkaDataExFW dataEx = kafkaDataExRO.wrap(kafkaDataEx.buffer(), kafkaDataEx.offset(), kafkaDataEx.limit());
+
+        final KafkaMergedProduceDataExFW produce = dataEx.merged().produce();
+
+        return produce.key().sizeof() + produce.headers().sizeof() <= produceKeyHeadersSizeMax;
     }
 
     private abstract class HttpProxy
@@ -1818,8 +1831,37 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
                             .headers(hs -> producer.resolved.headers(headers, hs))))
                         .build();
 
-                producer.doKafkaData(traceId, authorization, 0L, 0, INIT, emptyRO, kafkaDataEx);
-                this.producedFlags = init(producedFlags);
+                if (withinProduceKeyHeadersBound(kafkaDataEx))
+                {
+                    producer.doKafkaData(traceId, authorization, 0L, 0, INIT, emptyRO, kafkaDataEx);
+                    this.producedFlags = init(producedFlags);
+                }
+            }
+        }
+
+        private void doHttpRejectTooLarge(
+            long traceId,
+            long authorization)
+        {
+            if (!StreamState.replyOpening(state))
+            {
+                HttpBeginExFW httpBeginEx = httpBeginExRW
+                        .wrap(extBuffer, 0, extBuffer.capacity())
+                        .typeId(httpTypeId)
+                        .headers(producer.resolved::errorHeadersTooLarge)
+                        .build();
+
+                doHttpBegin(traceId, authorization, affinity, httpBeginEx);
+
+                state = StreamState.closingReply(state);
+            }
+            doHttpEnd(traceId, authorization);
+
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+
+                doReset(http, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId);
             }
         }
 
@@ -2068,7 +2110,17 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
             int padding,
             int capabilities)
         {
-            doHttpWindow(authorization, traceId, budgetId, padding, capabilities);
+            if (hasInit(producedFlags))
+            {
+                doHttpWindow(authorization, traceId, budgetId, padding, capabilities);
+            }
+            else
+            {
+                doHttpWindow(authorization, traceId, budgetId, padding, capabilities);
+                producer.doKafkaAbort(traceId, authorization);
+                producer.doKafkaReset(traceId);
+                doHttpRejectTooLarge(traceId, authorization);
+            }
         }
 
         private void doHttpBegin(
@@ -2266,9 +2318,38 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
                 final int flags = produceNull ? COMPLETE : INIT;
                 final OctetsFW payload = produceNull ? null : emptyRO;
 
-                delegate.doKafkaData(traceId, authorization, 0L, 0, flags, payload, kafkaDataEx);
+                if (withinProduceKeyHeadersBound(kafkaDataEx))
+                {
+                    delegate.doKafkaData(traceId, authorization, 0L, 0, flags, payload, kafkaDataEx);
 
-                this.producedFlags |= flags;
+                    this.producedFlags |= flags;
+                }
+            }
+        }
+
+        private void doHttpRejectTooLarge(
+            long traceId,
+            long authorization)
+        {
+            if (!StreamState.replyOpening(state))
+            {
+                HttpBeginExFW httpBeginEx = httpBeginExRW
+                        .wrap(extBuffer, 0, extBuffer.capacity())
+                        .typeId(httpTypeId)
+                        .headers(delegate.resolved::errorHeadersTooLarge)
+                        .build();
+
+                doHttpBegin(traceId, authorization, affinity, httpBeginEx);
+
+                state = StreamState.closingReply(state);
+            }
+            doHttpEnd(traceId, authorization);
+
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+
+                doReset(http, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId);
             }
         }
 
@@ -2468,7 +2549,17 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
             int padding,
             int capabilities)
         {
-            doHttpWindow(authorization, traceId, budgetId, padding, capabilities);
+            if (hasInit(producedFlags))
+            {
+                doHttpWindow(authorization, traceId, budgetId, padding, capabilities);
+            }
+            else
+            {
+                doHttpWindow(authorization, traceId, budgetId, padding, capabilities);
+                delegate.doKafkaAbort(traceId, authorization);
+                delegate.doKafkaReset(traceId);
+                doHttpRejectTooLarge(traceId, authorization);
+            }
         }
 
         private void doHttpBegin(
@@ -3790,8 +3881,37 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
                             .headers(hs -> producer.resolved.headers(headers, hs))))
                         .build();
 
-                producer.doKafkaData(traceId, authorization, 0L, 0, INIT, emptyRO, kafkaDataEx);
-                this.producedFlags = init(producedFlags);
+                if (withinProduceKeyHeadersBound(kafkaDataEx))
+                {
+                    producer.doKafkaData(traceId, authorization, 0L, 0, INIT, emptyRO, kafkaDataEx);
+                    this.producedFlags = init(producedFlags);
+                }
+            }
+        }
+
+        private void doHttpRejectTooLarge(
+            long traceId,
+            long authorization)
+        {
+            if (!StreamState.replyOpening(state))
+            {
+                HttpBeginExFW httpBeginEx = httpBeginExRW
+                        .wrap(extBuffer, 0, extBuffer.capacity())
+                        .typeId(httpTypeId)
+                        .headers(producer.resolved::errorHeadersTooLarge)
+                        .build();
+
+                doHttpBegin(traceId, authorization, affinity, httpBeginEx);
+
+                state = StreamState.closingReply(state);
+            }
+            doHttpEnd(traceId, authorization);
+
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+
+                doReset(http, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId);
             }
         }
 
@@ -4084,7 +4204,17 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
             int padding,
             int capabilities)
         {
-            doHttpWindow(authorization, traceId, budgetId, padding, capabilities);
+            if (hasInit(producedFlags))
+            {
+                doHttpWindow(authorization, traceId, budgetId, padding, capabilities);
+            }
+            else
+            {
+                doHttpWindow(authorization, traceId, budgetId, padding, capabilities);
+                producer.doKafkaAbort(traceId, authorization);
+                producer.doKafkaReset(traceId);
+                doHttpRejectTooLarge(traceId, authorization);
+            }
         }
 
         private void onKafkaError(
