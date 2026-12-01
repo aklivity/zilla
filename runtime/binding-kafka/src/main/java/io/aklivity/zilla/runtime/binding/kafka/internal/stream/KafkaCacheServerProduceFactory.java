@@ -831,32 +831,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                 onServerFanoutSignal(SIGNAL_RECONNECT);
             }
 
-            final int membersCount = members.size();
-
-            for (int membersNotProgressing = 0; membersNotProgressing < membersCount; membersNotProgressing++)
-            {
-                memberIndex = memberIndex >= membersCount ? 0 : memberIndex;
-
-                final KafkaCacheServerProduceStream member = members.get(memberIndex);
-                final long cursorOffset = member.cursor.offset;
-                if (cursorOffset <= member.partitionOffset && member.isProgressing)
-                {
-                    member.doProduceInitialData(traceId);
-                }
-
-                if (member.messageOffset != 0)
-                {
-                    break;
-                }
-
-                memberIndex++;
-
-                if (member.cursor.offset > cursorOffset)
-                {
-                    membersNotProgressing = -1;
-                    continue;
-                }
-            }
+            memberIndex = KafkaProduceMemberRotation.drain(members, memberIndex, traceId);
         }
 
         private void doServerFanInitialData(
@@ -1252,7 +1227,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         }
     }
 
-    private final class KafkaCacheServerProduceStream
+    private final class KafkaCacheServerProduceStream implements KafkaProduceMemberRotation.Member
     {
         private final KafkaCachePartition partition;
         private final KafkaCacheDoorbell initialDoorbell;
@@ -1376,13 +1351,26 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             final KafkaProduceBeginExFW kafkaProduceBeginEx = kafkaBeginEx.produce();
             final long partitionOffset = kafkaProduceBeginEx.partition().partitionOffset() + 1;
 
-            KafkaCachePartition.Node segmentNode = partition.seekNotBefore(partitionOffset);
+            cursor.offset = partitionOffset;
+            initServerCursor();
+        }
 
-            if (segmentNode.sentinel())
+        private void initServerCursor()
+        {
+            if (!cursor.initialized())
             {
-                segmentNode = segmentNode.next();
+                KafkaCachePartition.Node segmentNode = partition.seekNotBefore(cursor.offset);
+
+                if (segmentNode.sentinel())
+                {
+                    segmentNode = segmentNode.next();
+                }
+
+                if (!segmentNode.sentinel())
+                {
+                    cursor.init(segmentNode, cursor.offset, DEFAULT_LATEST_OFFSET);
+                }
             }
-            cursor.init(segmentNode, partitionOffset, DEFAULT_LATEST_OFFSET);
         }
 
         private void onServerInitialFlush(
@@ -1438,6 +1426,36 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             }
         }
 
+        @Override
+        public long offset()
+        {
+            return cursor.offset;
+        }
+
+        @Override
+        public void drain(
+            long traceId)
+        {
+            initServerCursor();
+
+            if (cursor.offset <= partitionOffset && isProgressing)
+            {
+                doProduceInitialData(traceId);
+            }
+            else if (cursor.stale())
+            {
+                doProduceInitialIdle(traceId);
+            }
+
+            partition.consume(cursor.offset - 1);
+        }
+
+        @Override
+        public boolean draining()
+        {
+            return messageOffset != 0;
+        }
+
         private void doProduceInitialData(
             long traceId)
         {
@@ -1472,7 +1490,9 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                         if ((entryFlags & CACHE_ENTRY_FLAGS_ABORTED) != 0)
                         {
                             cursor.advance(partitionOffset + 1);
+                            partition.consume(cursor.offset - 1);
                             doFlushServerReply(NO_ERROR, traceId);
+                            doFlushServerReplyConsumed(traceId);
                             break produce;
                         }
 
@@ -1548,6 +1568,12 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                             else
                             {
                                 cursor.advance(partitionOffset + 1);
+
+                                if (ackMode == KafkaAckMode.NONE)
+                                {
+                                    partition.consume(cursor.offset - 1);
+                                    doFlushServerReplyConsumed(traceId);
+                                }
                             }
                         }
                     }
@@ -1707,6 +1733,44 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             }
         }
 
+        private void doFlushServerReplyWithOffset(
+            int error,
+            long traceId,
+            long flushOffset,
+            long ackOffset,
+            long ackTimestamp)
+        {
+            doFlush(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                    traceId, authorization, 0L, SIZE_OF_FLUSH_WITH_EXTENSION,
+                ex -> ex.set((b, o, l) -> kafkaFlushExRW.wrap(b, o, l)
+                                                        .typeId(kafkaTypeId)
+                                                        .produce(f -> f.partition(p -> p.partitionId(partition.id())
+                                                                                        .partitionOffset(flushOffset))
+                                                                       .error(error)
+                                                                       .timestamp(ackTimestamp)
+                                                                       .ackOffset(ackOffset))
+                                                        .build()
+                                                        .sizeof()));
+        }
+
+        private void doProduceInitialIdle(
+            long traceId)
+        {
+            cursor.next(entryRO);
+            partition.consume(cursor.offset - 1);
+
+            doFlushServerReplyConsumed(traceId);
+        }
+
+        private void doFlushServerReplyConsumed(
+            long traceId)
+        {
+            if (StreamState.replyOpening(state) && !StreamState.replyClosed(state) && partition.replyDoorbell().ring(replyId))
+            {
+                doFlushServerReplyWithOffset(NO_ERROR, traceId, flushedPartitionOffset, fan.ackPartitionOffset, fan.ackTimestamp);
+            }
+        }
+
         private void doFlushServerReply(
             int error,
             long traceId)
@@ -1733,17 +1797,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
 
                     if (error != NO_ERROR || partition.replyDoorbell().ring(replyId))
                     {
-                        doFlush(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
-                                traceId, authorization, 0L, SIZE_OF_FLUSH_WITH_EXTENSION,
-                            ex -> ex.set((b, o, l) -> kafkaFlushExRW.wrap(b, o, l)
-                                                                    .typeId(kafkaTypeId)
-                                                                    .produce(f -> f.partition(p -> p.partitionId(partition.id())
-                                                                                                    .partitionOffset(flushOffset))
-                                                                                   .error(error)
-                                                                                   .timestamp(ackTimestamp)
-                                                                                   .ackOffset(ackOffset))
-                                                                    .build()
-                                                                    .sizeof()));
+                        doFlushServerReplyWithOffset(error, traceId, flushOffset, ackOffset, ackTimestamp);
                     }
                     flushedPartitionOffset = flushOffset;
                 }
