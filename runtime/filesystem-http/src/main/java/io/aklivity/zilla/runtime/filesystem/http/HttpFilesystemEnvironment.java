@@ -22,9 +22,12 @@ import io.aklivity.zilla.runtime.filesystem.http.internal.HttpFileSystemConfigur
 public interface HttpFilesystemEnvironment
 {
     String POLL_INTERVAL_PROPERTY_NAME = "zilla.filesystem.http.poll.interval";
+    String POLL_WAIT_PROPERTY_NAME = "zilla.filesystem.http.poll.wait";
     String AUTHORIZATION_PROPERTY_NAME = "zilla.filesystem.http.authorization";
 
     Duration pollInterval();
+
+    Duration pollWait();
 
     String authorization();
 

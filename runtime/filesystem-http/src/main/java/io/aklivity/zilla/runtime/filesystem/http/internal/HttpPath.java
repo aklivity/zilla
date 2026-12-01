@@ -33,6 +33,7 @@ import java.nio.file.ProviderMismatchException;
 import java.nio.file.WatchEvent;
 import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
+import java.time.Duration;
 import java.util.Arrays;
 import java.util.Iterator;
 import java.util.Objects;
@@ -362,10 +363,13 @@ public final class HttpPath implements Path
 
     HttpRequest newWatchRequest()
     {
+        Duration wait = fs.pollWait();
+
         HttpRequest.Builder request = HttpRequest.newBuilder()
             .GET()
             .uri(location)
-            .header("Prefer", "wait=86400");
+            .timeout(wait.plus(wait.dividedBy(2)))
+            .header("Prefer", "wait=" + wait.getSeconds());
 
         if (fs.authorization() != null)
         {

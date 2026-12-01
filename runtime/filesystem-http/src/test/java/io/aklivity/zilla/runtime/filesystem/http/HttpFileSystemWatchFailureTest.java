@@ -15,24 +15,36 @@
 package io.aklivity.zilla.runtime.filesystem.http;
 
 import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.POLL_INTERVAL_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.POLL_WAIT_PROPERTY_NAME;
+import static java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 
+import java.io.BufferedReader;
 import java.io.IOException;
+import java.io.InputStreamReader;
 import java.io.OutputStream;
+import java.net.InetAddress;
 import java.net.InetSocketAddress;
+import java.net.ServerSocket;
+import java.net.Socket;
 import java.net.URI;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.nio.file.WatchEvent;
 import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
+import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
@@ -99,6 +111,106 @@ public class HttpFileSystemWatchFailureTest
             release.countDown();
             server.stop(0);
             executor.shutdownNow();
+        }
+    }
+
+    @Test
+    public void shouldApplyChangeWhenWatchConnectionSilentlyDropped() throws Exception
+    {
+        AtomicInteger watches = new AtomicInteger();
+        List<Socket> sockets = new CopyOnWriteArrayList<>();
+        ExecutorService executor = Executors.newCachedThreadPool();
+        ServerSocket server = new ServerSocket(0, 50, InetAddress.getLoopbackAddress());
+        executor.submit(() ->
+        {
+            while (!server.isClosed())
+            {
+                Socket socket = server.accept();
+                sockets.add(socket);
+                executor.submit(() -> serve(socket, watches));
+            }
+            return null;
+        });
+
+        URI uri = URI.create("http://localhost:" + server.getLocalPort() + "/zilla.yaml");
+        Map<String, String> env = Map.of(POLL_INTERVAL_PROPERTY_NAME, "PT0S", POLL_WAIT_PROPERTY_NAME, "PT1S");
+        try (FileSystem fs = FileSystems.newFileSystem(uri, env))
+        {
+            Path path = fs.getPath(uri.toString());
+            assertThat(Files.readString(path), equalTo("v1"));
+
+            try (WatchService watcher = fs.newWatchService())
+            {
+                path.register(watcher);
+
+                WatchKey key = watcher.poll(10, SECONDS);
+
+                assertThat(key, notNullValue());
+                List<WatchEvent<?>> events = key.pollEvents();
+                assertThat(events.size(), equalTo(1));
+                assertThat(events.get(0).kind(), equalTo(ENTRY_MODIFY));
+                assertThat(Files.readString(path), equalTo("v2"));
+                assertThat(watches.get(), greaterThanOrEqualTo(2));
+            }
+        }
+        finally
+        {
+            server.close();
+            sockets.forEach(HttpFileSystemWatchFailureTest::closeQuietly);
+            executor.shutdownNow();
+        }
+    }
+
+    private static void serve(
+        Socket socket,
+        AtomicInteger watches)
+    {
+        try
+        {
+            BufferedReader in = new BufferedReader(new InputStreamReader(socket.getInputStream(), UTF_8));
+            OutputStream out = socket.getOutputStream();
+            boolean open = true;
+            while (open)
+            {
+                boolean watch = false;
+                String line = in.readLine();
+                open = line != null;
+                while (line != null && !line.isEmpty())
+                {
+                    watch |= line.toLowerCase().startsWith("prefer:");
+                    line = in.readLine();
+                }
+
+                if (open && watch && watches.incrementAndGet() == 1)
+                {
+                    await(new CountDownLatch(1));
+                }
+                else if (open)
+                {
+                    String body = watch ? "v2" : "v1";
+                    String response = "HTTP/1.1 200 OK\r\nEtag: " + body + "\r\nContent-Length: " + body.length() +
+                        "\r\n\r\n" + body;
+                    out.write(response.getBytes(UTF_8));
+                    out.flush();
+                }
+            }
+        }
+        catch (IOException ex)
+        {
+            closeQuietly(socket);
+        }
+    }
+
+    private static void closeQuietly(
+        Socket socket)
+    {
+        try
+        {
+            socket.close();
+        }
+        catch (IOException ex)
+        {
+            // ignore
         }
     }
 

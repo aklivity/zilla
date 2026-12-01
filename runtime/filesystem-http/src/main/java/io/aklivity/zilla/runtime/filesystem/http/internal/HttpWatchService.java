@@ -15,6 +15,10 @@
 package io.aklivity.zilla.runtime.filesystem.http.internal;
 
 import static java.lang.System.currentTimeMillis;
+import static java.net.HttpURLConnection.HTTP_NOT_FOUND;
+import static java.net.HttpURLConnection.HTTP_NOT_MODIFIED;
+import static java.net.HttpURLConnection.HTTP_NO_CONTENT;
+import static java.net.HttpURLConnection.HTTP_OK;
 import static java.nio.file.StandardWatchEventKinds.ENTRY_CREATE;
 import static java.nio.file.StandardWatchEventKinds.ENTRY_DELETE;
 import static java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY;
@@ -42,12 +46,16 @@ import java.util.concurrent.ConcurrentSkipListSet;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.ScheduledExecutorService;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.concurrent.TimeUnit;
 
 import io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment;
 
 public final class HttpWatchService implements WatchService
 {
+    private static final long MAXIMUM_BACKOFF_MILLIS = SECONDS.toMillis(60);
+    private static final int MAXIMUM_BACKOFF_SHIFT = 6;
+
     private final WatchKey closeKey = new HttpWatchKey();
 
     private final Duration pollInterval;
@@ -166,7 +174,16 @@ public final class HttpWatchService implements WatchService
         HttpWatchKey watchKey)
     {
         long elapsed = currentTimeMillis() - watchKey.lastWatchAt;
-        long delay = Math.max(SECONDS.toMillis(pollInterval.getSeconds()) - elapsed, 0L);
+        long interval = SECONDS.toMillis(pollInterval.getSeconds());
+        long delay = Math.max(interval - elapsed, 0L);
+
+        if (watchKey.failures > 0 && interval > 0L)
+        {
+            long backoff = Math.min(interval << Math.min(watchKey.failures, MAXIMUM_BACKOFF_SHIFT),
+                Math.max(interval, MAXIMUM_BACKOFF_MILLIS));
+            long jitter = ThreadLocalRandom.current().nextLong(backoff / 4L + 1L);
+            delay = Math.max(delay, backoff + jitter);
+        }
 
         executor.schedule(watchKey::watchBody, delay, MILLISECONDS);
     }
@@ -194,6 +211,7 @@ public final class HttpWatchService implements WatchService
         private boolean signalled;
         private volatile CompletableFuture<Void> future;
         private long lastWatchAt;
+        private int failures;
 
         private HttpWatchKey()
         {
@@ -324,6 +342,8 @@ public final class HttpWatchService implements WatchService
 
             path.success(response);
 
+            failures = isWatchStatus(response.statusCode()) ? 0 : failures + 1;
+
             if (path.changeCount() != changeCount)
             {
                 if (exists == path.exists())
@@ -345,9 +365,20 @@ public final class HttpWatchService implements WatchService
             watch();
         }
 
+        private boolean isWatchStatus(
+            int status)
+        {
+            return status == HTTP_OK ||
+                status == HTTP_NO_CONTENT ||
+                status == HTTP_NOT_MODIFIED ||
+                status == HTTP_NOT_FOUND;
+        }
+
         private Void failure(
             Throwable ex)
         {
+            failures++;
+
             watch();
 
             return null;
