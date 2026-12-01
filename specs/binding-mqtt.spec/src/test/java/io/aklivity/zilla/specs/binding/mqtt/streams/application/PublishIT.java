@@ -418,6 +418,15 @@ public class PublishIT
 
     @Test
     @Specification({
+        "${app}/publish.message.parked.on.shared.budget.client.sent.abort/client",
+        "${app}/publish.message.parked.on.shared.budget.client.sent.abort/server"})
+    public void shouldPublishMessageParkedOnSharedBudgetClientSentAbort() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/publish.retained.message.shared.budget/client",
         "${app}/publish.retained.message.shared.budget/server"})
     public void shouldPublishRetainedMessageSharedBudget() throws Exception
