@@ -56,4 +56,15 @@ public class ClientStreamRpcIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.when.catalog.yaml")
+    @Specification({
+        "${net}/message.exchange.shared.budget/client",
+        "${app}/message.exchange.shared.budget/server",
+    })
+    public void shouldEstablishClientStreamRpcWithSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
 }
