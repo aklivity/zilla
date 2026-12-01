@@ -1030,9 +1030,11 @@ public class EngineWorker implements EngineContext, Agent
         }
     }
 
-    private static void awaitTermination(
+    static void awaitTermination(
         Thread thread)
     {
+        boolean interrupted = false;
+
         while (thread != null && thread.isAlive())
         {
             try
@@ -1041,9 +1043,13 @@ public class EngineWorker implements EngineContext, Agent
             }
             catch (InterruptedException ex)
             {
-                Thread.currentThread().interrupt();
-                break;
+                interrupted = true;
             }
+        }
+
+        if (interrupted)
+        {
+            Thread.currentThread().interrupt();
         }
     }
 
