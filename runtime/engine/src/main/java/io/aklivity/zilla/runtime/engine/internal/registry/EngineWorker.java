@@ -1860,6 +1860,9 @@ public class EngineWorker implements EngineContext, Agent
         case EndFW.TYPE_ID:
             handleDroppedReadEnd(msgTypeId, buffer, index, length);
             break;
+        case FlushFW.TYPE_ID:
+            handleDroppedReadFlush(msgTypeId, buffer, index, length);
+            break;
         }
     }
 
@@ -1876,6 +1879,9 @@ public class EngineWorker implements EngineContext, Agent
             break;
         case EndFW.TYPE_ID:
             handleDroppedReadEnd(msgTypeId, buffer, index, length);
+            break;
+        case FlushFW.TYPE_ID:
+            handleDroppedReadFlush(msgTypeId, buffer, index, length);
             break;
         }
     }
@@ -1908,6 +1914,22 @@ public class EngineWorker implements EngineContext, Agent
         final long traceId = end.traceId();
         final long budgetId = end.budgetId();
         final int reserved = end.reserved();
+
+        doSystemWindowIfNecessary(traceId, budgetId, reserved);
+    }
+
+    private void handleDroppedReadFlush(
+        int msgTypeId,
+        DirectBufferEx buffer,
+        int index,
+        int length)
+    {
+        assert msgTypeId == FlushFW.TYPE_ID;
+
+        final FlushFW flush = flushRO.wrap(buffer, index, index + length);
+        final long traceId = flush.traceId();
+        final long budgetId = flush.budgetId();
+        final int reserved = flush.reserved();
 
         doSystemWindowIfNecessary(traceId, budgetId, reserved);
     }
@@ -2096,6 +2118,7 @@ public class EngineWorker implements EngineContext, Agent
             }
             else
             {
+                handleDroppedReadFlush(msgTypeId, buffer, index, length);
                 doReset(originId, routedId, streamId, sequence, acknowledge, maximum);
             }
         }
