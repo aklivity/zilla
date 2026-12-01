@@ -192,6 +192,21 @@ public class KafkaCacheCursorTest
         following.segment().close();
     }
 
+    private KafkaCachePartition newPartition() throws Exception
+    {
+        final KafkaCacheTopicConfig config = new KafkaCacheTopicConfig(new KafkaConfiguration());
+        config.segmentBytes = SEGMENT_BYTES;
+        config.segmentIndexBytes = SEGMENT_INDEX_BYTES;
+        return new KafkaCachePartition(Clock.systemUTC(), tempFolder.newFolder().toPath(), config, "cache", "test", 0, 65536,
+            long[]::new);
+    }
+
+    private KafkaCacheCursor newCursor()
+    {
+        final KafkaFilterCondition condition = cursorFactory.asCondition(newFilters(new ArrayList<>()), KafkaEvaluation.EAGER);
+        return cursorFactory.newCursor(condition, KafkaDeltaType.NONE);
+    }
+
     private void appendEntry(
         KafkaCachePartition partition,
         int offset,

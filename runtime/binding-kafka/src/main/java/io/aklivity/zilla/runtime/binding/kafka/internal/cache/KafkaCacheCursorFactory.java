@@ -150,10 +150,20 @@ public final class KafkaCacheCursorFactory
             return segmentNode != null;
         }
 
+        public boolean stale()
+        {
+            return segmentNode != null && segmentNode.removed();
+        }
+
         public KafkaCacheEntryFW next(
             KafkaCacheEntryFW cacheEntry)
         {
             KafkaCacheEntryFW nextEntry = null;
+
+            if (segmentNode != null && segmentNode.removed())
+            {
+                close();
+            }
 
             next:
             while (segmentNode != null && nextEntry == null)

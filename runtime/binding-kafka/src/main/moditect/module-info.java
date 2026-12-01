@@ -17,6 +17,7 @@ module io.aklivity.zilla.runtime.binding.kafka
 {
     requires io.aklivity.zilla.runtime.common.feature;
     requires io.aklivity.zilla.runtime.engine;
+    requires jdk.management;
     requires io.aklivity.zilla.config.binding.kafka;
 
     exports io.aklivity.zilla.runtime.binding.kafka.api;

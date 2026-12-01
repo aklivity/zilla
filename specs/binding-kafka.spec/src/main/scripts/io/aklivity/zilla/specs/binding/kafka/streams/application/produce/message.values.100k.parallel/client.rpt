@@ -70,6 +70,7 @@ read zilla:begin.ext ${kafka:beginEx()
                                   .build()
                               .build()}
 
+write option zilla:deferred 94820
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()
@@ -109,6 +110,7 @@ read zilla:begin.ext ${kafka:beginEx()
                                   .build()
                               .build()}
 
+write option zilla:deferred 94820
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()

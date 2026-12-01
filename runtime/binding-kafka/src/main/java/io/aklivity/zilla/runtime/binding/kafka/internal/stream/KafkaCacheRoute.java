@@ -19,7 +19,6 @@ import org.agrona.collections.Int2IntHashMap;
 import org.agrona.collections.Int2ObjectHashMap;
 import org.agrona.collections.Long2ObjectHashMap;
 
-import io.aklivity.zilla.runtime.binding.kafka.internal.budget.KafkaCacheClientBudget;
 import io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheClientDescribeFactory.KafkaCacheClientDescribeFanout;
 import io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheClientFetchFactory.KafkaCacheClientFetchFanout;
 import io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheClientMetaFactory.KafkaCacheClientMetaFanout;
@@ -47,7 +46,6 @@ public final class KafkaCacheRoute
     public final Long2ObjectHashMap<KafkaCacheServerFetchFanout> serverFetchFanoutsByTopicPartition;
     public final Long2ObjectHashMap<KafkaCacheClientProduceFan> clientProduceFansByTopicPartition;
     public final Long2ObjectHashMap<KafkaCacheServerProduceFan> serverProduceFansByTopicPartition;
-    public final Long2ObjectHashMap<KafkaCacheClientBudget> clientBudgetsByTopic;
     public final Int2ObjectHashMap<Int2IntHashMap> leadersByPartitionId;
     public final Int2ObjectHashMap<KafkaCacheServerMetaWatch> serverMetaWatchesByTopic;
 
@@ -64,7 +62,6 @@ public final class KafkaCacheRoute
         this.serverFetchFanoutsByTopicPartition = new Long2ObjectHashMap<>();
         this.clientProduceFansByTopicPartition = new Long2ObjectHashMap<>();
         this.serverProduceFansByTopicPartition = new Long2ObjectHashMap<>();
-        this.clientBudgetsByTopic = new Long2ObjectHashMap<>();
         this.leadersByPartitionId = new Int2ObjectHashMap<>();
         this.serverMetaWatchesByTopic = new Int2ObjectHashMap<>();
     }

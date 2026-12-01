@@ -49,6 +49,7 @@ import org.agrona.collections.Object2ObjectHashMap;
 
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaBinding;
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration;
+import io.aklivity.zilla.runtime.binding.kafka.internal.budget.KafkaCacheClientProduceBudget;
 import io.aklivity.zilla.runtime.binding.kafka.internal.budget.MergedBudgetCreditor;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaBindingConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.Array32FW;
@@ -179,13 +180,16 @@ public final class KafkaMergedFactory implements BindingHandler
     private final BindingHandler streamFactory;
     private final LongFunction<KafkaBindingConfig> supplyBinding;
     private final MergedBudgetCreditor creditor;
+    private final KafkaCacheClientProduceBudget produceBudget;
 
     public KafkaMergedFactory(
         KafkaConfiguration config,
         EngineContext context,
         LongFunction<KafkaBindingConfig> supplyBinding,
-        MergedBudgetCreditor creditor)
+        MergedBudgetCreditor creditor,
+        KafkaCacheClientProduceBudget produceBudget)
     {
+        this.produceBudget = produceBudget;
         this.kafkaTypeId = context.supplyTypeId(KafkaBinding.NAME);
         this.writeBuffer = context.writeBuffer("write");
         this.extBuffer = context.writeBuffer("extension");
@@ -1238,9 +1242,14 @@ public final class KafkaMergedFactory implements BindingHandler
 
             if (initialSeq > initialAck + initialMax)
             {
+                creditDropped(traceId, data);
                 doMergedCleanup(traceId);
             }
-            else if (!StreamState.initialClosing(state))
+            else if (StreamState.initialClosing(state))
+            {
+                creditDropped(traceId, data);
+            }
+            else
             {
                 assert hasProduceCapability(capabilities);
 
@@ -1286,6 +1295,7 @@ public final class KafkaMergedFactory implements BindingHandler
                 }
                 else
                 {
+                    creditDropped(traceId, data);
                     doMergedInitialResetIfNecessary(traceId, ex -> ex.set((b, o, l) -> kafkaResetExRW.wrap(b, o, l)
                         .typeId(kafkaTypeId)
                         .error(0)
@@ -1293,6 +1303,24 @@ public final class KafkaMergedFactory implements BindingHandler
                         .build()
                         .sizeof()));
                 }
+            }
+        }
+
+        private void creditDropped(
+            long traceId,
+            DataFW data)
+        {
+            if (produceBudget != null && data.budgetId() == produceBudget.budgetId() && hasInit(data.flags()))
+            {
+                final ExtensionFW dataEx = data.extension().get(extensionRO::tryWrap);
+                final KafkaDataExFW kafkaDataEx = dataEx != null && dataEx.typeId() == kafkaTypeId
+                    ? data.extension().get(kafkaDataExRO::tryWrap)
+                    : null;
+                final int deferred = kafkaDataEx != null && kafkaDataEx.kind() == KafkaDataExFW.KIND_MERGED
+                    ? kafkaDataEx.merged().produce().deferred()
+                    : 0;
+
+                produceBudget.credit(traceId, data.reserved() + deferred);
             }
         }
 
