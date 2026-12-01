@@ -28,11 +28,15 @@ import io.aklivity.zilla.runtime.engine.Configuration;
 public class McpKafkaConfiguration extends Configuration
 {
     private static final ConfigurationDef MCP_KAFKA_CONFIG;
+    private static final String KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX =
+        "zilla.binding.kafka.cache.client.produce.key.headers.size.max";
+    private static final int KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_DEFAULT = 8192;
 
     public static final PropertyDef<SessionIdSupplier> MCP_KAFKA_SESSION_ID;
     public static final PropertyDef<String> MCP_KAFKA_CACHE_CLIENT_EXIT;
     public static final PropertyDef<String> MCP_KAFKA_CLIENT_EXIT;
     public static final PropertyDef<Duration> MCP_KAFKA_REQUEST_TIMEOUT;
+    public static final IntPropertyDef MCP_KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX;
 
     static
     {
@@ -43,6 +47,8 @@ public class McpKafkaConfiguration extends Configuration
         MCP_KAFKA_CLIENT_EXIT = config.property("client.exit");
         MCP_KAFKA_REQUEST_TIMEOUT = config.property(Duration.class, "request.timeout",
             (c, v) -> Duration.parse(v), "PT30S");
+        MCP_KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX = config.property("produce.key.headers.size.max",
+            McpKafkaConfiguration::defaultProduceKeyHeadersSizeMax);
         MCP_KAFKA_CONFIG = config;
     }
 
@@ -65,6 +71,21 @@ public class McpKafkaConfiguration extends Configuration
     public String cacheClientExit()
     {
         return MCP_KAFKA_CACHE_CLIENT_EXIT.get(this);
+    }
+
+    public int produceKeyHeadersSizeMax()
+    {
+        return MCP_KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX.getAsInt(this);
+    }
+
+    private static int defaultProduceKeyHeadersSizeMax(
+        Configuration config)
+    {
+        final Object configured = config.asMap().get(KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX);
+
+        return configured != null
+            ? Integer.parseInt(configured.toString())
+            : KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_DEFAULT;
     }
 
     public String clientExit()

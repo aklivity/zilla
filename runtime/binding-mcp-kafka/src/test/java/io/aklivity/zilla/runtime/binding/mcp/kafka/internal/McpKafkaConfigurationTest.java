@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.mcp.kafka.internal;
 
+import static io.aklivity.zilla.runtime.binding.mcp.kafka.internal.McpKafkaConfiguration.MCP_KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX;
 import static io.aklivity.zilla.runtime.binding.mcp.kafka.internal.McpKafkaConfiguration.MCP_KAFKA_REQUEST_TIMEOUT;
 import static io.aklivity.zilla.runtime.binding.mcp.kafka.internal.McpKafkaConfiguration.MCP_KAFKA_SESSION_ID;
 import static org.junit.Assert.assertEquals;
@@ -29,12 +30,15 @@ public class McpKafkaConfigurationTest
 {
     public static final String MCP_KAFKA_SESSION_ID_NAME = "zilla.binding.mcp.kafka.session.id";
     public static final String MCP_KAFKA_REQUEST_TIMEOUT_NAME = "zilla.binding.mcp.kafka.request.timeout";
+    public static final String MCP_KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME =
+        "zilla.binding.mcp.kafka.produce.key.headers.size.max";
 
     @Test
     public void shouldVerifyConstants() throws Exception
     {
         assertEquals(MCP_KAFKA_SESSION_ID.name(), MCP_KAFKA_SESSION_ID_NAME);
         assertEquals(MCP_KAFKA_REQUEST_TIMEOUT.name(), MCP_KAFKA_REQUEST_TIMEOUT_NAME);
+        assertEquals(MCP_KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX.name(), MCP_KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME);
     }
 
     @Test
