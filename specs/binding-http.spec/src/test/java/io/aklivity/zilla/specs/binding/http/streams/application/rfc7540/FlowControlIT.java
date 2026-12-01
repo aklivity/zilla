@@ -69,6 +69,16 @@ public class FlowControlIT
 
     @Test
     @Specification({
+        "${app}/client.sent.message.shared.budget/client",
+        "${app}/client.sent.message.shared.budget/server"
+    })
+    public void clientSentMessageSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/server.sent.100k.message/client",
         "${app}/server.sent.100k.message/server",
     })
