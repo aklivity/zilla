@@ -110,6 +110,15 @@ public class McpIT
 
     @Test
     @Specification({
+        "${mcp}/produce_message.rejected.key.headers/client",
+        "${mcp}/produce_message.rejected.key.headers/server"})
+    public void shouldRejectProduceKeyHeaders() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mcp}/produce_message.args.fragmented/client",
         "${mcp}/produce_message.args.fragmented/server"})
     public void shouldProduceArgsFragmented() throws Exception
