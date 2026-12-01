@@ -3484,6 +3484,8 @@ public final class HttpServerFactory implements HttpStreamFactory
             private int requestMax;
             private int requestPad;
             private int requestCaps;
+            private long requestBud;
+            private BudgetDebit requestDebit;
 
             private long responseSeq;
             private long responseAck;
@@ -3550,6 +3552,18 @@ public final class HttpServerFactory implements HttpStreamFactory
                     requestMax, traceId, sessionId, affinity, extension);
             }
 
+            private int deferredRequestContent(
+                int length)
+            {
+                return contentLength > 0 ? Math.max(decodableContentLength - length, 0) : 0;
+            }
+
+            private void onRequestDebitFlush(
+                long traceId)
+            {
+                decodeNetworkIfBuffered(traceId, sessionId, requestBud);
+            }
+
             private int doRequestData(
                 long traceId,
                 long budgetId,
@@ -3566,14 +3580,20 @@ public final class HttpServerFactory implements HttpStreamFactory
 
                 if (content == HttpModel.NONE)
                 {
-                    final int length = Math.min(window, limit - offset);
+                    int length = Math.min(window, limit - offset);
+
+                    if (requestDebit != null && length > 0)
+                    {
+                        length = requestDebit.claim(traceId, length, length, deferredRequestContent(length));
+                    }
 
                     if (length > 0)
                     {
                         final int reserved = length + requestPad;
 
                         doData(application, originId, routedId, requestId, requestSeq, requestAck, state, requestMax,
-                            traceId, sessionId, budgetId, reserved, flags, buffer, offset, length, extension);
+                            traceId, sessionId, requestDebit != null ? requestBud : budgetId, reserved, flags, buffer, offset,
+                            length, extension);
 
                         requestSeq += reserved;
                         assert requestSeq <= requestAck + requestMax;
@@ -3594,19 +3614,23 @@ public final class HttpServerFactory implements HttpStreamFactory
                     else
                     {
                         final int produced = content.produced();
+                        final int claimed = requestDebit != null && produced > 0
+                            ? requestDebit.claim(traceId, produced, produced, 0)
+                            : produced;
 
-                        if (produced > 0)
+                        if (claimed > 0)
                         {
                             final int reserved = produced + requestPad;
 
                             doData(application, originId, routedId, requestId, requestSeq, requestAck, state, requestMax,
-                                traceId, sessionId, budgetId, reserved, flags, content.buffer(), 0, produced, extension);
+                                traceId, sessionId, requestDebit != null ? requestBud : budgetId, reserved, flags,
+                                content.buffer(), 0, produced, extension);
 
                             requestSeq += reserved;
                             assert requestSeq <= requestAck + requestMax;
                         }
 
-                        progress = offset + consumed;
+                        progress = produced == 0 || claimed > 0 ? offset + consumed : offset;
                     }
                 }
 
@@ -3857,8 +3881,19 @@ public final class HttpServerFactory implements HttpStreamFactory
                 requestMax = maximum;
                 requestPad = padding;
                 requestCaps = capabilities;
+                requestBud = budgetId;
 
                 assert requestAck <= requestSeq;
+
+                if (requestBud != 0L && requestDebit == null)
+                {
+                    requestDebit = context.supplyDebit(requestId, budgetId, this::onRequestDebitFlush);
+                }
+
+                if (requestDebit != null)
+                {
+                    requestDebit.declare(traceId, padding, 0);
+                }
 
                 decodeNetworkIfBuffered(traceId, authorization, budgetId);
 
@@ -7032,6 +7067,12 @@ public final class HttpServerFactory implements HttpStreamFactory
                 onResponseWindowUpdate(traceId, authorization, remoteSettings.initialWindowSize);
             }
 
+            private int deferredRequestContent(
+                int length)
+            {
+                return requestContentLength != -1L ? (int) Math.max(requestContentLength - contentObserved - length, 0L) : 0;
+            }
+
             private boolean doRequestData(
                 long traceId,
                 int flags,
@@ -7051,14 +7092,13 @@ public final class HttpServerFactory implements HttpStreamFactory
                 else if (content == HttpModel.NONE)
                 {
                     int length = Math.max(Math.min(initialWindow() - requestPad, remaining.value), 0);
-                    int reserved = length + requestPad;
 
-                    if (requestDebit != null)
+                    if (requestDebit != null && length > 0)
                     {
-                        final int minimum = reserved; // TODO: fragmentation
-                        reserved = requestDebit.claim(0L, minimum, reserved);
-                        length = Math.max(reserved - requestPad, 0);
+                        length = requestDebit.claim(traceId, length, length, deferredRequestContent(length));
                     }
+
+                    final int reserved = length + requestPad;
 
                     if (length > 0)
                     {
@@ -7089,15 +7129,13 @@ public final class HttpServerFactory implements HttpStreamFactory
                     {
                         final int produced = content.produced();
 
-                        if (produced > 0)
-                        {
-                            int reserved = produced + requestPad;
+                        final int claimed = requestDebit != null && produced > 0
+                            ? requestDebit.claim(traceId, produced, produced, 0)
+                            : produced;
 
-                            if (requestDebit != null)
-                            {
-                                final int minimum = reserved; // TODO: fragmentation
-                                reserved = requestDebit.claim(0L, minimum, reserved);
-                            }
+                        if (claimed > 0)
+                        {
+                            final int reserved = produced + requestPad;
 
                             doData(application, originId, routedId, requestId, requestSeq, requestAck, state, requestMax,
                                 traceId, sessionId, requestBud, reserved, content.buffer(), 0, produced, EMPTY_OCTETS);
@@ -7109,7 +7147,11 @@ public final class HttpServerFactory implements HttpStreamFactory
                             localBudget -= produced;
                         }
 
-                        remaining.value -= consumed;
+                        if (produced == 0 || claimed > 0)
+                        {
+                            remaining.value -= consumed;
+                        }
+
                         assert remaining.value >= 0;
                     }
                 }
@@ -7308,7 +7350,11 @@ public final class HttpServerFactory implements HttpStreamFactory
                 if (requestBud != 0L && requestDebit == null)
                 {
                     requestDebit = context.supplyDebit(requestId, budgetId, Http2Server.this::decodeNetworkIfNecessary);
-                    requestDebit.declare(traceId, 0, 0);
+                }
+
+                if (requestDebit != null)
+                {
+                    requestDebit.declare(traceId, padding, 0);
                 }
 
                 decodeNetworkIfNecessary(traceId);
