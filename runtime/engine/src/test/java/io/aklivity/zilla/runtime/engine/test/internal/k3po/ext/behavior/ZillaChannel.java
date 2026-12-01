@@ -85,6 +85,7 @@ public abstract class ZillaChannel extends AbstractChannel<ZillaChannelConfig>
 
     private DefaultBudgetCreditor creditor;
     private long creditorIndex = -1L;
+    private boolean sharedBudget;
 
     private long debitorId;
     private long creditorId;
@@ -423,7 +424,18 @@ public abstract class ZillaChannel extends AbstractChannel<ZillaChannelConfig>
     {
         assert creditorIndex != -1L;
         this.creditorIndex = creditorIndex;
+        this.sharedBudget = true;
         getCloseFuture().addListener(this::cleanupCreditor);
+    }
+
+    public void sharedBudget()
+    {
+        this.sharedBudget = true;
+    }
+
+    public boolean hasSharedBudget()
+    {
+        return sharedBudget;
     }
 
     public void doSharedCredit(
