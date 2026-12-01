@@ -50,6 +50,8 @@ public final class ZillaTypeSystem implements TypeSystemSpi
     public static final TypeInfo<Byte> OPTION_CAPABILITIES = new TypeInfo<>("capabilities", Byte.class);
     public static final TypeInfo<String> OPTION_TIMESTAMPS = new TypeInfo<>("timestamps", String.class);
     public static final TypeInfo<Integer> OPTION_FLAGS = new TypeInfo<>("flags", Integer.class);
+    public static final TypeInfo<Integer> OPTION_DEFERRED = new TypeInfo<>("deferred", Integer.class);
+    public static final TypeInfo<Integer> OPTION_CREDIT = new TypeInfo<>("credit", Integer.class);
     public static final TypeInfo<Integer> OPTION_ACK = new TypeInfo<>("ack", Integer.class);
 
     public static final StructuredTypeInfo CONFIG_BEGIN_EXT =
@@ -133,10 +135,12 @@ public final class ZillaTypeSystem implements TypeSystemSpi
         readOptions.add(OPTION_ACK);
         readOptions.add(OPTION_WINDOW);
         readOptions.add(OPTION_AFFINITY);
+        readOptions.add(OPTION_CREDIT);
         this.readOptions = unmodifiableSet(readOptions);
 
         Set<TypeInfo<?>> writeOptions = new LinkedHashSet<>();
         writeOptions.add(OPTION_FLAGS);
+        writeOptions.add(OPTION_DEFERRED);
         this.writeOptions = unmodifiableSet(writeOptions);
 
         Set<StructuredTypeInfo> readConfigs = new LinkedHashSet<>();
