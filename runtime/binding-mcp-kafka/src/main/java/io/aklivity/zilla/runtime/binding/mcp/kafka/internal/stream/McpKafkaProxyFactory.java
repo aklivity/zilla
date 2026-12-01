@@ -146,6 +146,7 @@ import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
+import io.aklivity.zilla.runtime.engine.budget.BudgetDebit;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 
@@ -315,6 +316,7 @@ public class McpKafkaProxyFactory implements BindingHandler
     private final LongUnaryOperator supplyInitialId;
     private final LongUnaryOperator supplyReplyId;
     private final Supplier<String> supplySessionId;
+    private final EngineContext context;
     private final Signaler signaler;
     private final Clock clock;
     private final int mcpTypeId;
@@ -364,6 +366,7 @@ public class McpKafkaProxyFactory implements BindingHandler
         this.supplyInitialId = context::supplyInitialId;
         this.supplyReplyId = context::supplyReplyId;
         this.supplySessionId = config.sessionIdSupplier();
+        this.context = context;
         this.signaler = context.signaler();
         this.clock = context.clock();
         this.bindings = new Long2ObjectHashMap<>();
@@ -3312,7 +3315,10 @@ public class McpKafkaProxyFactory implements BindingHandler
         private long initialSeq;
         private long initialAck;
         private int initialMax;
+        private int initialPad;
+        private long initialBud;
 
+        private BudgetDebit produceDebit;
         private McpKafkaToolArgs pendingProduceArgs;
         private boolean produceDone;
         private int ackPartitionId = -1;
@@ -3546,15 +3552,21 @@ public class McpKafkaProxyFactory implements BindingHandler
             final int padding = window.padding();
 
             initialAck = window.acknowledge();
+            initialMax = credit;
+            initialPad = padding;
+            initialBud = budgetId;
 
-            if (produce && pendingProduceArgs != null && initialMax == 0 && credit > 0)
+            if (produce && budgetId != 0L && produceDebit == null)
             {
-                final McpKafkaToolArgs args = pendingProduceArgs;
-                pendingProduceArgs = null;
-                doKafkaProduce(traceId, args);
+                produceDebit = context.supplyDebit(kafkaInitialId, budgetId, this::flushProduce);
             }
 
-            initialMax = credit;
+            if (produceDebit != null)
+            {
+                produceDebit.declare(traceId, padding, 0);
+            }
+
+            flushProduce(traceId);
 
             if (produce && pendingProduceArgs == null && initialAck >= initialSeq)
             {
@@ -3904,28 +3916,49 @@ public class McpKafkaProxyFactory implements BindingHandler
             }
         }
 
-        private void doKafkaProduce(
+        private void flushProduce(
+            long traceId)
+        {
+            if (pendingProduceArgs != null && initialMax > 0 && doKafkaProduce(traceId, pendingProduceArgs))
+            {
+                pendingProduceArgs = null;
+            }
+        }
+
+        private boolean doKafkaProduce(
             long traceId,
             McpKafkaToolArgs args)
         {
             final byte[] value = args.value.getBytes(UTF_8);
             final UnsafeBufferEx valueBuffer = new UnsafeBufferEx(value);
 
-            final KafkaDataExFW kafkaDataEx = kafkaDataExRW
-                .wrap(extBuffer, 0, extBuffer.capacity())
-                .typeId(kafkaTypeId)
-                .merged(m -> m.produce(p -> p
-                    .deferred(0)
-                    .timestamp(clock.millis())
-                    .partition(pt -> pt.partitionId(-1).partitionOffset(-1))
-                    .key(args::key)
-                    .headers(args::headers)))
-                .build();
+            final int claimed = produceDebit != null && value.length > 0
+                ? produceDebit.claim(traceId, value.length, value.length, 0)
+                : value.length;
+            final boolean produced = claimed == value.length;
 
-            doData(kafka, originId, resolvedId, kafkaInitialId, state, traceId, authorization,
-                0L, COMPLETE, value.length, valueBuffer, 0, value.length, kafkaDataEx);
+            if (produced)
+            {
+                final KafkaDataExFW kafkaDataEx = kafkaDataExRW
+                    .wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(kafkaTypeId)
+                    .merged(m -> m.produce(p -> p
+                        .deferred(0)
+                        .timestamp(clock.millis())
+                        .partition(pt -> pt.partitionId(-1).partitionOffset(-1))
+                        .key(args::key)
+                        .headers(args::headers)))
+                    .build();
 
-            initialSeq += value.length;
+                final int reserved = value.length + initialPad;
+
+                doData(kafka, originId, resolvedId, kafkaInitialId, state, traceId, authorization,
+                    initialBud, COMPLETE, reserved, valueBuffer, 0, value.length, kafkaDataEx);
+
+                initialSeq += reserved;
+            }
+
+            return produced;
         }
 
         private void doKafkaData(
