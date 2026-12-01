@@ -25,6 +25,7 @@ import java.util.function.Consumer;
 import org.agrona.collections.IntArrayList;
 
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheProduceIdleHead;
+import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheProduceLog;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheProduceReclaim;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheSegment;
 import io.aklivity.zilla.runtime.engine.budget.BudgetCreditor;
@@ -37,6 +38,7 @@ public final class KafkaCacheClientProduceBudget implements KafkaCacheProduceRec
     private final List<KafkaCacheSegment> reclaimedSegments;
     private final IntArrayList reclaimedBytes;
     private final Set<KafkaCacheProduceIdleHead> idleHeads;
+    private final Set<KafkaCacheProduceLog> logs;
     private final long capacity;
     private final Consumer<Runnable> dispatch;
 
@@ -53,6 +55,7 @@ public final class KafkaCacheClientProduceBudget implements KafkaCacheProduceRec
         this.reclaimedSegments = new ArrayList<>();
         this.reclaimedBytes = new IntArrayList();
         this.idleHeads = new LinkedHashSet<>();
+        this.logs = new LinkedHashSet<>();
         this.capacity = capacity;
 
         creditor.credit(0L, budgetIndex, capacity);
@@ -93,6 +96,33 @@ public final class KafkaCacheClientProduceBudget implements KafkaCacheProduceRec
         }
     }
 
+    public void register(
+        KafkaCacheProduceLog log)
+    {
+        logs.add(log);
+    }
+
+    public void unregister(
+        KafkaCacheProduceLog log)
+    {
+        logs.remove(log);
+    }
+
+    public long share()
+    {
+        long holding = 0L;
+
+        for (KafkaCacheProduceLog log : logs)
+        {
+            if (log.stagedBytes() > 0L)
+            {
+                holding++;
+            }
+        }
+
+        return capacity / Math.max(holding, 1L);
+    }
+
     public void markIdle(
         KafkaCacheProduceIdleHead head)
     {
@@ -121,6 +151,7 @@ public final class KafkaCacheClientProduceBudget implements KafkaCacheProduceRec
     public void close()
     {
         idleHeads.clear();
+        logs.clear();
         reclaimedSegments.clear();
         reclaimedBytes.clear();
 

@@ -53,6 +53,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheDoorbell
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheModel;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCachePartition;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheProduceIdleHead;
+import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheProduceLog;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTopic;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTrailerEnvelope;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaBindingConfig;
@@ -304,6 +305,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                             partition, initialDoorbell, cacheRoute, topicName);
 
                 cacheRoute.clientProduceFansByTopicPartition.put(partitionKey, newFan);
+                produceBudget.register(newFan);
                 fan = newFan;
             }
 
@@ -542,7 +544,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         sender.accept(reset.typeId(), reset.buffer(), reset.offset(), reset.sizeof());
     }
 
-    final class KafkaCacheClientProduceFan implements KafkaCacheProduceIdleHead
+    final class KafkaCacheClientProduceFan implements KafkaCacheProduceIdleHead, KafkaCacheProduceLog
     {
         private final KafkaCachePartition partition;
         private final KafkaCacheDoorbell initialDoorbell;
@@ -617,6 +619,12 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 segmentNode = segmentNode.next();
             }
             cursor.init(segmentNode, 0, 0);
+        }
+
+        @Override
+        public long stagedBytes()
+        {
+            return partition.stagedBytes();
         }
 
         @Override
@@ -1539,8 +1547,11 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             // TODO: defer initialAck until previous DATA frames acked
             final boolean incomplete = hasIncomplete(dataFlags);
             final int noAck = incomplete ? 0 : (int) (initialSeq - initialAck);
-            final int initialMax = incomplete ? memberWindowMax : noAck + memberWindowMax;
-            doClientInitialWindow(traceId, noAck, initialMax);
+            // credit cannot be withdrawn, so a log holding its share of the budget stops extending the window
+            // and keeps the credit it has already granted, which bounds what it can still stage
+            final boolean shareExhausted = fan.stagedBytes() >= produceBudget.share();
+            final int windowMax = incomplete ? memberWindowMax : shareExhausted ? initialMax : noAck + memberWindowMax;
+            doClientInitialWindow(traceId, noAck, windowMax);
         }
 
         private void onClientInitialFlush(
