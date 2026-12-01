@@ -16,6 +16,7 @@ package io.aklivity.zilla.runtime.binding.grpc.internal.stream;
 
 import static io.aklivity.zilla.runtime.binding.grpc.internal.stream.GrpcServerFactory.ContentType.GRPC;
 import static io.aklivity.zilla.runtime.binding.grpc.internal.stream.GrpcServerFactory.ContentType.GRPC_WEB_PROTO;
+import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
@@ -72,6 +73,7 @@ import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
+import io.aklivity.zilla.runtime.engine.budget.BudgetDebit;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.catalog.CatalogHandler;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
@@ -143,6 +145,7 @@ public final class GrpcServerFactory implements GrpcStreamFactory
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
     private final MutableDirectBufferEx metadataBuffer;
+    private final EngineContext context;
     private final BufferPool bufferPool;
     private final Signaler signaler;
     private final Clock clock;
@@ -154,6 +157,10 @@ public final class GrpcServerFactory implements GrpcStreamFactory
     private final Long2ObjectHashMap<GrpcBindingConfig> bindings;
     private final int grpcTypeId;
     private final int httpTypeId;
+    private final GrpcServerDecoder decodeMessagePrefix = this::decodeMessagePrefix;
+    private final GrpcServerDecoder decodeMessageStart = this::decodeMessageStart;
+    private final GrpcServerDecoder decodeMessageContinue = this::decodeMessageContinue;
+    private final GrpcServerDecoder decodeIgnore = this::decodeIgnore;
 
     enum ContentType
     {
@@ -251,6 +258,7 @@ public final class GrpcServerFactory implements GrpcStreamFactory
         GrpcConfiguration config,
         EngineContext context)
     {
+        this.context = context;
         this.writeBuffer = context.writeBuffer();
         this.extBuffer = context.writeBuffer("extension");
         this.metadataBuffer = context.writeBuffer("metadata");
@@ -407,6 +415,116 @@ public final class GrpcServerFactory implements GrpcStreamFactory
         return newStream;
     }
 
+    @FunctionalInterface
+    private interface GrpcServerDecoder
+    {
+        int decode(
+            GrpcServer server,
+            long traceId,
+            long authorization,
+            DirectBufferEx buffer,
+            int offset,
+            int limit);
+    }
+
+    private int decodeMessagePrefix(
+        GrpcServer server,
+        long traceId,
+        long authorization,
+        DirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        int progress = offset;
+
+        final GrpcMessageFW grpcMessage = grpcMessageRO.tryWrap(buffer, offset, limit);
+        if (grpcMessage != null)
+        {
+            server.messageDeferred = grpcMessage.length();
+            server.decoder = decodeMessageStart;
+            progress += GRPC_MESSAGE_PADDING;
+        }
+
+        return progress;
+    }
+
+    private int decodeMessageStart(
+        GrpcServer server,
+        long traceId,
+        long authorization,
+        DirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        return decodeMessageFragment(server, traceId, authorization, buffer, offset, limit, INIT, COMPLETE);
+    }
+
+    private int decodeMessageContinue(
+        GrpcServer server,
+        long traceId,
+        long authorization,
+        DirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        return decodeMessageFragment(server, traceId, authorization, buffer, offset, limit, NONE, FIN);
+    }
+
+    private int decodeMessageFragment(
+        GrpcServer server,
+        long traceId,
+        long authorization,
+        DirectBufferEx buffer,
+        int offset,
+        int limit,
+        int flagsMore,
+        int flagsLast)
+    {
+        int progress = offset;
+
+        final GrpcStream stream = server.delegate;
+        final int lengthMax = Math.min(limit - offset, server.messageDeferred);
+        final int sizeMax = Math.min(lengthMax, stream.initialBudget() - stream.initialPad);
+
+        if (sizeMax > 0 || sizeMax == 0 && server.messageDeferred == 0)
+        {
+            final int deferred = server.messageDeferred - sizeMax;
+            final int sizeClaimed = stream.claim(traceId, sizeMax, deferred);
+
+            if (sizeClaimed >= 0)
+            {
+                server.messageDeferred -= sizeClaimed;
+
+                final int flags = server.messageDeferred > 0 ? flagsMore : flagsLast;
+                final Flyweight dataEx = flags == INIT
+                    ? grpcDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                        .typeId(grpcTypeId)
+                        .deferred(server.messageDeferred)
+                        .build()
+                    : EMPTY_OCTETS;
+
+                stream.doAppData(traceId, authorization, stream.initialBud, sizeClaimed + stream.initialPad, flags,
+                    buffer, progress, sizeClaimed, dataEx);
+
+                progress += sizeClaimed;
+                server.decoder = server.messageDeferred > 0 ? decodeMessageContinue : decodeMessagePrefix;
+            }
+        }
+
+        return progress;
+    }
+
+    private int decodeIgnore(
+        GrpcServer server,
+        long traceId,
+        long authorization,
+        DirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        return limit;
+    }
+
     private final class GrpcServer
     {
         private final MessageConsumer network;
@@ -433,6 +551,10 @@ public final class GrpcServerFactory implements GrpcStreamFactory
 
         private int state;
         private int messageDeferred;
+        private int decodeSlot = NO_SLOT;
+        private int decodeSlotOffset;
+        private long authorization;
+        private GrpcServerDecoder decoder = decodeMessagePrefix;
         private long expiringId = NO_CANCEL_ID;
 
         private GrpcServer(
@@ -520,6 +642,7 @@ public final class GrpcServerFactory implements GrpcStreamFactory
             initialSeq = sequence;
             initialAck = acknowledge;
 
+            this.authorization = authorization;
             state = StreamState.openingInitial(state);
 
             delegate.doAppBegin(traceId, authorization, affinity);
@@ -539,9 +662,6 @@ public final class GrpcServerFactory implements GrpcStreamFactory
             final long acknowledge = data.acknowledge();
             final long traceId = data.traceId();
             final long authorization = data.authorization();
-            final long budgetId = data.budgetId();
-            final int reserved = data.reserved();
-            final OctetsFW payload = data.payload();
 
             assert acknowledge <= sequence;
             assert sequence >= initialSeq;
@@ -549,46 +669,104 @@ public final class GrpcServerFactory implements GrpcStreamFactory
             initialSeq = sequence + data.reserved();
 
             assert initialAck <= initialSeq;
-            assert initialSeq <= initialAck + initialMax;
 
-            final DirectBufferEx buffer = payload.buffer();
-            final int offset = payload.offset();
-            final int limit = payload.limit();
-            final int size = payload.sizeof();
-
-            if (messageDeferred == 0)
+            if (initialSeq > initialAck + initialMax)
             {
-                final GrpcMessageFW grpcMessage = grpcMessageRO.tryWrap(buffer, offset, limit);
-                if (grpcMessage != null)
+                doNetReset(traceId, authorization, HEADER_VALUE_GRPC_INTERNAL_ERROR, null);
+            }
+            else
+            {
+                final OctetsFW payload = data.payload();
+
+                DirectBufferEx buffer = payload.buffer();
+                int offset = payload.offset();
+                int limit = payload.limit();
+
+                if (decodeSlot != NO_SLOT)
                 {
-                    final int messageLength = grpcMessage.length();
-                    final int payloadSize = size - GRPC_MESSAGE_PADDING;
-                    messageDeferred = messageLength - payloadSize;
+                    final MutableDirectBufferEx slotBuffer = bufferPool.buffer(decodeSlot);
+                    slotBuffer.putBytes(decodeSlotOffset, buffer, offset, limit - offset);
+                    decodeSlotOffset += limit - offset;
 
-                    Flyweight dataEx = messageDeferred > 0 ?
-                        grpcDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
-                            .typeId(grpcTypeId)
-                            .deferred(messageDeferred)
-                            .build() : EMPTY_OCTETS;
+                    buffer = slotBuffer;
+                    offset = 0;
+                    limit = decodeSlotOffset;
+                }
 
-                    int flags = messageDeferred > 0 ? INIT : COMPLETE;
-                    delegate.doAppData(traceId, authorization, budgetId, reserved, flags,
-                        buffer, offset + GRPC_MESSAGE_PADDING, payloadSize, dataEx);
+                decodeNetwork(traceId, authorization, buffer, offset, limit);
+            }
+        }
+
+        private void decodeNetwork(
+            long traceId)
+        {
+            if (decodeSlot != NO_SLOT)
+            {
+                decodeNetwork(traceId, authorization, bufferPool.buffer(decodeSlot), 0, decodeSlotOffset);
+            }
+            else
+            {
+                doNetWindow(traceId, authorization);
+            }
+        }
+
+        private void decodeNetwork(
+            long traceId,
+            long authorization,
+            DirectBufferEx buffer,
+            int offset,
+            int limit)
+        {
+            GrpcServerDecoder previous = null;
+            int progress = offset;
+            while (progress <= limit && previous != decoder)
+            {
+                previous = decoder;
+                progress = decoder.decode(this, traceId, authorization, buffer, progress, limit);
+            }
+
+            if (progress < limit)
+            {
+                if (decodeSlot == NO_SLOT)
+                {
+                    decodeSlot = bufferPool.acquire(initialId);
+                }
+
+                if (decodeSlot == NO_SLOT)
+                {
+                    doNetReset(traceId, authorization, HEADER_VALUE_GRPC_INTERNAL_ERROR, null);
                 }
                 else
                 {
-                    doNetReset(traceId, authorization, HEADER_VALUE_GRPC_INTERNAL_ERROR, null);
+                    final MutableDirectBufferEx slotBuffer = bufferPool.buffer(decodeSlot);
+                    slotBuffer.putBytes(0, buffer, progress, limit - progress);
+                    decodeSlotOffset = limit - progress;
                 }
             }
             else
             {
-                messageDeferred -= size;
-                assert messageDeferred >= 0;
+                cleanupDecodeSlot();
 
-                int flags = messageDeferred > 0 ? NONE : FIN;
+                if (StreamState.initialClosing(state) && !StreamState.initialClosed(state) && decoder != decodeIgnore)
+                {
+                    state = StreamState.closeInitial(state);
+                    delegate.doAppEnd(traceId, authorization);
+                }
+            }
 
-                delegate.doAppData(traceId, authorization, budgetId, reserved, flags,
-                    buffer, offset, size, EMPTY_OCTETS);
+            if (!StreamState.initialClosed(state))
+            {
+                doNetWindow(traceId, authorization);
+            }
+        }
+
+        private void cleanupDecodeSlot()
+        {
+            if (decodeSlot != NO_SLOT)
+            {
+                bufferPool.release(decodeSlot);
+                decodeSlot = NO_SLOT;
+                decodeSlotOffset = 0;
             }
         }
 
@@ -604,11 +782,18 @@ public final class GrpcServerFactory implements GrpcStreamFactory
             assert sequence >= initialSeq;
 
             initialSeq = sequence;
-            state = StreamState.closeInitial(state);
 
             assert initialAck <= initialSeq;
 
-            delegate.doAppEnd(traceId, authorization);
+            if (decodeSlot == NO_SLOT)
+            {
+                state = StreamState.closeInitial(state);
+                delegate.doAppEnd(traceId, authorization);
+            }
+            else
+            {
+                state = StreamState.closingInitial(state);
+            }
         }
 
         private void onNetAbort(
@@ -627,6 +812,7 @@ public final class GrpcServerFactory implements GrpcStreamFactory
 
             assert initialAck <= initialSeq;
 
+            cleanupDecodeSlot();
             delegate.doAppAbort(traceId, authorization);
         }
 
@@ -815,23 +1001,32 @@ public final class GrpcServerFactory implements GrpcStreamFactory
         {
 
             state = StreamState.closingInitial(state);
+            cleanupDecodeSlot();
+            decoder = decodeIgnore;
             contentType.doNetReset(this, traceId, authorization, status, message);
 
             cleanupExpiringIfNecessary();
         }
 
         private void doNetWindow(
-            long authorization,
             long traceId,
-            long budgetId,
-            int padding,
-            int capabilities)
+            long authorization)
         {
-            initialAck = delegate.initialAck;
-            initialMax = delegate.initialMax;
+            final long newInitialAck = Math.max(initialSeq - decodeSlotOffset, initialAck);
+            final int newInitialMax = bufferPool.slotCapacity();
 
-            doWindow(network, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                traceId, authorization, budgetId, padding, capabilities);
+            if (newInitialAck > initialAck || newInitialMax > initialMax || !StreamState.initialOpened(state))
+            {
+                initialAck = newInitialAck;
+                initialMax = newInitialMax;
+
+                assert initialAck <= initialSeq;
+
+                state = StreamState.openInitial(state);
+
+                doWindow(network, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization, 0L, 0, 0);
+            }
         }
 
         private void doGrpcNetReset(
@@ -962,11 +1157,15 @@ public final class GrpcServerFactory implements GrpcStreamFactory
         private final long replyId;
 
         private MessageConsumer application;
+        private BudgetDebit debit;
         private int state;
 
         private long initialSeq;
         private long initialAck;
         private int initialMax;
+        private int initialMin;
+        private int initialPad;
+        private long initialBud;
 
         private long replySeq;
         private long replyAck;
@@ -1138,8 +1337,48 @@ public final class GrpcServerFactory implements GrpcStreamFactory
 
             initialAck = acknowledge;
             initialMax = maximum;
+            initialMin = window.minimum();
+            initialPad = padding;
+            initialBud = budgetId;
 
-            delegate.doNetWindow(authorization, traceId, budgetId, padding, capabilities);
+            if (budgetId != 0L && debit == null)
+            {
+                debit = context.supplyDebit(initialId, budgetId, delegate::decodeNetwork);
+            }
+
+            if (debit != null)
+            {
+                debit.declare(traceId, padding, 0);
+            }
+
+            delegate.decodeNetwork(traceId);
+        }
+
+        private int initialBudget()
+        {
+            return initialMax - (int)(initialSeq - initialAck);
+        }
+
+        private int claim(
+            long traceId,
+            int sizeMax,
+            int deferred)
+        {
+            int claimed = sizeMax;
+
+            if (debit != null && sizeMax > 0)
+            {
+                final int minimum = Math.min(sizeMax, Math.max(initialMin, 1024));
+
+                claimed = debit.claim(traceId, minimum, sizeMax, deferred, 1);
+
+                if (claimed == 0)
+                {
+                    claimed = -1;
+                }
+            }
+
+            return claimed;
         }
 
         private void onAppBegin(
