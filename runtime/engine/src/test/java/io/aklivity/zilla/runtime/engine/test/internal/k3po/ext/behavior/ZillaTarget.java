@@ -867,6 +867,7 @@ final class ZillaTarget implements AutoCloseable
         final long acknowledge = channel.sourceAck();
         final long budgetId = channel.creditorId();
         final int padding = channel.getConfig().getPadding();
+        channel.advertisePadding(padding);
         final int maximum = channel.getConfig().getWindow();
         final int minimum = 0; // TODO
         final byte capabilities = channel.getConfig().getCapabilities();
