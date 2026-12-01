@@ -1093,6 +1093,16 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/publish.qos2.reject.key.headers/client",
+        "${mqtt}/publish.qos2.reject.key.headers/server"})
+    public void shouldPublishQoS2RejectKeyHeaders() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/publish.qos2.before.session.offsets/client",
         "${mqtt}/publish.qos2.before.session.offsets/server"})
     public void shouldPublishQoS2MessageBeforeSessionOffsets() throws Exception
