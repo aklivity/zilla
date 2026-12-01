@@ -19,6 +19,7 @@ import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaCon
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfiguration.BOOTSTRAP_STREAM_RECONNECT_DELAY;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfiguration.INSTANCE_ID;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfiguration.LIFETIME_ID;
+import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfiguration.PRODUCE_KEY_HEADERS_SIZE_MAX;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfiguration.PUBLISH_QOS_MAX;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfiguration.SESSION_ID;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfiguration.SESSION_STATE_STORE_ENABLED;
@@ -51,6 +52,9 @@ public class MqttKafkaConfigurationTest
     public static final String LIFETIME_ID_NAME = "zilla.binding.mqtt.kafka.lifetime.id";
     public static final String INSTANCE_ID_NAME = "zilla.binding.mqtt.kafka.instance.id";
     public static final String SESSION_STATE_STORE_ENABLED_NAME = "zilla.binding.mqtt.kafka.session.state.store.enabled";
+    public static final String PRODUCE_KEY_HEADERS_SIZE_MAX_NAME = "zilla.binding.mqtt.kafka.produce.key.headers.size.max";
+    public static final String KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME =
+        "zilla.binding.kafka.cache.client.produce.key.headers.size.max";
     public static final String MQTT_SESSION_STATE_STORE_ENABLED_NAME = "zilla.binding.mqtt.session.state.store.enabled";
 
     @Test
@@ -67,6 +71,7 @@ public class MqttKafkaConfigurationTest
         assertEquals(PUBLISH_QOS_MAX.name(), PUBLISH_MAX_QOS_NAME);
         assertEquals(SHARED_SUBSCRIPTION_AVAILABLE.name(), SHARED_SUBSCRIPTION_AVAILABLE_NAME);
         assertEquals(SESSION_STATE_STORE_ENABLED.name(), SESSION_STATE_STORE_ENABLED_NAME);
+        assertEquals(PRODUCE_KEY_HEADERS_SIZE_MAX.name(), PRODUCE_KEY_HEADERS_SIZE_MAX_NAME);
     }
 
     @Test
