@@ -277,7 +277,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         private final long initialId;
         private final long replyId;
         private final LongArrayList unackedSeqs = new LongArrayList();
-        private final OffsetsListener offsetsListener = (traceId, authorization) -> doMqttWindow(traceId, authorization, 0, 0, 0);
+        private final OffsetsListener offsetsListener = (traceId, authorization) -> doMqttWindow(traceId, authorization, 0);
         private final IntArrayList unackedPacketIds = new IntArrayList();
         private final LongArrayList inboundUnackedSeqs = new LongArrayList();
         private final IntArrayList inboundUnackedPacketIds = new IntArrayList();
@@ -1105,8 +1105,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         private void doMqttWindow(
             long traceId,
             long authorization,
-            long budgetId,
-            int padding,
             int capabilities)
         {
             final int messagesNoAck = (int)(messages.initialSeq - messages.initialAck);
@@ -1159,8 +1157,10 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                 }
 
                 assert initialAck <= initialSeq;
+                final int padding = retainAvailable ? Math.max(messages.initialPad, retained.initialPad) : messages.initialPad;
+
                 doWindow(mqtt, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                    traceId, authorization, budgetId,
+                    traceId, authorization, messages.initialBud,
                     padding,
                     minimum, capabilities);
             }
@@ -1257,7 +1257,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             if (committingSeqs.size() != committing)
             {
-                doMqttWindow(traceId, authorization, 0, 0, 0);
+                doMqttWindow(traceId, authorization, 0);
                 doOffsetCommitEnd(traceId, authorization);
             }
         }
@@ -1415,6 +1415,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         protected long initialAck;
         protected int initialMax;
         protected int initialPad;
+        protected long initialBud;
 
         protected long replySeq;
         protected long replyAck;
@@ -1577,7 +1578,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
                 if (!delegate.retainAvailable || delegate.retained.qos2PartitionId != -1)
                 {
-                    delegate.doMqttWindow(traceId, authorization, 0, 0, 0);
+                    delegate.doMqttWindow(traceId, authorization, 0);
                 }
             }
         }
@@ -1692,6 +1693,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             initialAck = acknowledge;
             initialMax = maximum;
             initialPad = padding;
+            initialBud = budgetId;
             state = StreamState.openInitial(state);
 
             assert initialAck <= initialSeq;
@@ -1703,7 +1705,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             if (wasOpen || delegate.qos < MqttQoS.EXACTLY_ONCE.value())
             {
-                delegate.doMqttWindow(traceId, authorization, budgetId, padding, capabilities);
+                delegate.doMqttWindow(traceId, authorization, capabilities);
             }
             else
             {
@@ -1967,7 +1969,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
                 if (delegate.messages.qos2PartitionId != -1)
                 {
-                    delegate.doMqttWindow(traceId, authorization, 0, 0, 0);
+                    delegate.doMqttWindow(traceId, authorization, 0);
                 }
             }
         }
@@ -2062,6 +2064,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             initialAck = acknowledge;
             initialPad = padding;
+            initialBud = budgetId;
             initialMax = maximum;
             state = StreamState.openInitial(state);
 
@@ -2074,11 +2077,11 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             if (wasOpen)
             {
-                delegate.doMqttWindow(traceId, authorization, budgetId, padding, capabilities);
+                delegate.doMqttWindow(traceId, authorization, capabilities);
             }
             else if (delegate.qos < MqttQoS.EXACTLY_ONCE.value())
             {
-                delegate.doMqttWindow(traceId, authorization, budgetId, padding, capabilities);
+                delegate.doMqttWindow(traceId, authorization, capabilities);
             }
             else
             {
