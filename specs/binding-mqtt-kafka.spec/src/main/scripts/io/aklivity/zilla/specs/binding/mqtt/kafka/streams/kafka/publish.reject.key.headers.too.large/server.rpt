@@ -31,4 +31,4 @@ read zilla:begin.ext ${kafka:beginEx()
 
 connected
 
-read abort
+read aborted
