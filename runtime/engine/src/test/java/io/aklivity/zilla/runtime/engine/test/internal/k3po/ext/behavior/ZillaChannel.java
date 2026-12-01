@@ -86,6 +86,7 @@ public abstract class ZillaChannel extends AbstractChannel<ZillaChannelConfig>
     private DefaultBudgetCreditor creditor;
     private long creditorIndex = -1L;
     private boolean sharedBudget;
+    private int advertisedPadding = Integer.MAX_VALUE;
 
     private long debitorId;
     private long creditorId;
@@ -556,7 +557,15 @@ public abstract class ZillaChannel extends AbstractChannel<ZillaChannelConfig>
     public int paddedBytes(
         int unpaddedBytes)
     {
-        return unpaddedBytes + getConfig().getPadding();
+        final int padding = Math.min(advertisedPadding, getConfig().getPadding());
+
+        return unpaddedBytes + padding;
+    }
+
+    public void advertisePadding(
+        int padding)
+    {
+        advertisedPadding = Math.min(advertisedPadding, padding);
     }
 
     public int reservedBytes(
