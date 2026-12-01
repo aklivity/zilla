@@ -64,6 +64,16 @@ public class McpKafkaProxyIT
     @Test
     @Configuration("proxy.produce.yaml")
     @Specification({
+        "${mcp}/produce_message/client",
+        "${kafka}/produce_message.shared.budget/server"})
+    public void shouldProduceSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.produce.yaml")
+    @Specification({
         "${mcp}/produce_message.rejected/client",
         "${kafka}/produce_message.rejected/server"})
     public void shouldRejectProduce() throws Exception
