@@ -1318,6 +1318,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/publish.qos2.reject.key.headers.too.large/client",
+        "${kafka}/publish.qos2.reject.key.headers.too.large/server"})
+    public void shouldPublishQoS2RejectKeyHeadersTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/publish.qos2.before.session.offsets/client",
         "${kafka}/publish.qos2.before.session.offsets/server"})
     public void shouldPublishQoS2MessageBeforeSessionOffsets() throws Exception
