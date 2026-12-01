@@ -1242,9 +1242,14 @@ public final class KafkaMergedFactory implements BindingHandler
 
             if (initialSeq > initialAck + initialMax)
             {
+                creditDropped(traceId, data);
                 doMergedCleanup(traceId);
             }
-            else if (!StreamState.initialClosing(state))
+            else if (StreamState.initialClosing(state))
+            {
+                creditDropped(traceId, data);
+            }
+            else
             {
                 assert hasProduceCapability(capabilities);
 
@@ -1290,6 +1295,7 @@ public final class KafkaMergedFactory implements BindingHandler
                 }
                 else
                 {
+                    creditDropped(traceId, data);
                     doMergedInitialResetIfNecessary(traceId, ex -> ex.set((b, o, l) -> kafkaResetExRW.wrap(b, o, l)
                         .typeId(kafkaTypeId)
                         .error(0)
@@ -1297,6 +1303,24 @@ public final class KafkaMergedFactory implements BindingHandler
                         .build()
                         .sizeof()));
                 }
+            }
+        }
+
+        private void creditDropped(
+            long traceId,
+            DataFW data)
+        {
+            if (produceBudget != null && data.budgetId() == produceBudget.budgetId() && hasInit(data.flags()))
+            {
+                final ExtensionFW dataEx = data.extension().get(extensionRO::tryWrap);
+                final KafkaDataExFW kafkaDataEx = dataEx != null && dataEx.typeId() == kafkaTypeId
+                    ? data.extension().get(kafkaDataExRO::tryWrap)
+                    : null;
+                final int deferred = kafkaDataEx != null && kafkaDataEx.kind() == KafkaDataExFW.KIND_MERGED
+                    ? kafkaDataEx.merged().produce().deferred()
+                    : 0;
+
+                produceBudget.credit(traceId, data.reserved() + deferred);
             }
         }
 
