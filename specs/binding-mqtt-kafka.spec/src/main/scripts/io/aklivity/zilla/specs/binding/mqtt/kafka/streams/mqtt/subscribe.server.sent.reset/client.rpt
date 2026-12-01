@@ -28,3 +28,5 @@ write zilla:begin.ext ${mqtt:beginEx()
 connected
 
 write aborted
+
+read abort
