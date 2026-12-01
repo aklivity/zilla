@@ -1887,6 +1887,15 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/publish.qos1.reject.key.headers.too.large/client",
+        "${mqtt}/publish.qos1.reject.key.headers.too.large/server"})
+    public void shouldPublishQos1RejectKeyHeadersTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/publish.qos1.retained.server.sent.reset/client",
         "${mqtt}/publish.qos1.retained.server.sent.reset/server"})
     public void shouldPublishQos1RetainedServerSentReset() throws Exception
