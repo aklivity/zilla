@@ -97,6 +97,8 @@ read zilla:data.ext ${kafka:matchDataEx()
                              .build()}
 read "Hello, world"
 
+read notify RECEIVED_STABLE
+
 read zilla:data.ext ${kafka:matchDataEx()
                              .typeId(zilla:id("kafka"))
                              .fetch()
