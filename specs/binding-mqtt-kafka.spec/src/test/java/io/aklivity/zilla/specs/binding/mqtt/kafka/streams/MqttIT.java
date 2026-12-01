@@ -1887,6 +1887,15 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/publish.qos1.reject.key.headers/client",
+        "${mqtt}/publish.qos1.reject.key.headers/server"})
+    public void shouldPublishQos1RejectKeyHeaders() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/publish.qos1.retained.server.sent.reset/client",
         "${mqtt}/publish.qos1.retained.server.sent.reset/server"})
     public void shouldPublishQos1RetainedServerSentReset() throws Exception
