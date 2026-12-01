@@ -181,6 +181,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
     private final MqttKafkaHeaderHelper helper;
     private final int kafkaTypeId;
     private final int mqttTypeId;
+    private final int produceKeyHeadersSizeMax;
     private final LongFunction<MqttKafkaBindingConfig> supplyBinding;
     private final String16FW binaryFormat;
     private final String16FW textFormat;
@@ -198,6 +199,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         this.clock = context.clock();
         this.kafkaTypeId = context.supplyTypeId(KAFKA_TYPE_NAME);
         this.mqttTypeId = context.supplyTypeId(MQTT_TYPE_NAME);
+        this.produceKeyHeadersSizeMax = config.produceKeyHeadersSizeMax();
         this.writeBuffer = context.writeBuffer("write");
         this.extBuffer = context.writeBuffer("extension");
         this.kafkaHeadersBuffer = context.writeBuffer("kafkaHeaders");
@@ -696,6 +698,49 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                 deferred = 0;
             }
 
+            if (hasInit(flags) && key.sizeof() + kafkaHeadersRW.sizeof() > produceKeyHeadersSizeMax)
+            {
+                doRejectProduceKeyHeadersTooLarge(traceId, authorization);
+            }
+            else
+            {
+                forwardPublishData(traceId, authorization, budgetId, reserved, flags, payload, kafkaDataEx, deferred);
+            }
+        }
+
+        private void doRejectProduceKeyHeadersTooLarge(
+            long traceId,
+            long authorization)
+        {
+            messages.doKafkaAbort(traceId, authorization);
+            if (retainAvailable)
+            {
+                retained.doKafkaAbort(traceId, authorization);
+            }
+            if (offsetCommit != null)
+            {
+                offsetCommit.doKafkaAbort(traceId, authorization);
+            }
+
+            final MqttResetExFW mqttResetEx = mqttResetExRW
+                .wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(mqttTypeId)
+                .reasonCode(MQTT_PACKET_TOO_LARGE)
+                .build();
+
+            doMqttReset(traceId, mqttResetEx);
+        }
+
+        private void forwardPublishData(
+            long traceId,
+            long authorization,
+            long budgetId,
+            int reserved,
+            int flags,
+            OctetsFW payload,
+            Flyweight kafkaDataEx,
+            int deferred)
+        {
             messages.doKafkaData(traceId, authorization, budgetId, reserved, flags, payload, kafkaDataEx);
 
             trackUnacked(flags);
