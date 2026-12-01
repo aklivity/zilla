@@ -405,6 +405,18 @@ public final class KafkaCachePartition
         return node;
     }
 
+    public long stagedBytes()
+    {
+        long stagedBytes = 0L;
+
+        for (Node node = sentinel.next; node != sentinel; node = node.next)
+        {
+            stagedBytes += node.allocatedBytes();
+        }
+
+        return stagedBytes;
+    }
+
     public void removeAcknowledgedSegments(
         long acknowledgedOffsetNext,
         KafkaCacheProduceReclaim reclaim)
