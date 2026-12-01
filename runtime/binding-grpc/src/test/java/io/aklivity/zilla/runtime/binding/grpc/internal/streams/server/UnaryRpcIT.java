@@ -160,7 +160,7 @@ public class UnaryRpcIT
     @Configuration("server.when.catalog.yaml")
     @Specification({
         "${net}/message.exchange.100k/client",
-        "${app}/message.exchange.100k/server"
+        "${app}/message.exchange.100k.unpadded/server"
     })
     public void shouldExchange100kMessage() throws Exception
     {
