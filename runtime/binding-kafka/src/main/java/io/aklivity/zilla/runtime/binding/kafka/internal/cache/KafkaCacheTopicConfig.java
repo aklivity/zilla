@@ -30,7 +30,7 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 
 public final class KafkaCacheTopicConfig
 {
-    public static final int PRODUCE_SEGMENTS_PER_WORKER_BUDGET = 8;
+    public static final int PRODUCE_SEGMENTS_PER_WORKER_BUDGET = 64;
 
     private static final String16FW CLEANUP_POLICY = new String16FW("cleanup.policy");
     private static final String16FW MAX_MESSAGE_BYTES = new String16FW("max.message.bytes");
