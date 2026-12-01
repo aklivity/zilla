@@ -117,6 +117,8 @@ write advise zilla:flush ${kafka:flushEx()
                                     .build()
                                 .build()}
 
+write await RECEIVED_STABLE
+
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .fetch()
