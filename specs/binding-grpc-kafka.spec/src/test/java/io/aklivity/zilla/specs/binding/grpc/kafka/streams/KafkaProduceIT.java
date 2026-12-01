@@ -128,6 +128,15 @@ public class KafkaProduceIT
 
     @Test
     @Specification({
+        "${kafka}/unary.rpc.reject.key.headers.too.large/client",
+        "${kafka}/unary.rpc.reject.key.headers.too.large/server"})
+    public void shouldRejectUnaryRpcKeyHeadersTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/unary.rpc.error/client",
         "${kafka}/unary.rpc.error/server"})
     public void shouldRejectUnaryRpcWithError() throws Exception

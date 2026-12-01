@@ -28,6 +28,7 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 
 public class GrpcKafkaProduceProxyIT
 {
@@ -85,6 +86,17 @@ public class GrpcKafkaProduceProxyIT
         "${grpc}/unary.rpc.rejected/client",
         "${kafka}/unary.rpc.rejected/server"})
     public void shouldRejectUnaryRpc() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("produce.proxy.rpc.yaml")
+    @Configure(name = "zilla.binding.kafka.cache.client.produce.key.headers.size.max", value = "512")
+    @Specification({
+        "${grpc}/unary.rpc.reject.key.headers.too.large/client",
+        "${kafka}/unary.rpc.reject.key.headers.too.large/server"})
+    public void shouldRejectUnaryRpcKeyHeadersTooLarge() throws Exception
     {
         k3po.finish();
     }
