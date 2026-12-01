@@ -277,21 +277,6 @@ public class CacheProduceIT
     }
 
     @Test
-    @Configuration("cache.event.produce.staging.undersized.roll.yaml")
-    @Specification({
-        "${app}/message.value/client",
-        "${app}/message.value/server"})
-    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
-    @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
-    @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
-    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
-    public void shouldReportProduceStagingUndersizedWhenProduceCapacityCannotHoldRollAndHead() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
     @Configuration("cache.yaml")
     @Specification({
         "${app}/message.value/client",
@@ -635,9 +620,10 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_SERVER_RECONNECT_DELAY_NAME, value = "0")
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
-    @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "512")
+    @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "128")
     @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
-    public void shouldRejectStreamWhenProduceCapacityCannotHoldOneSegment() throws Exception
+    @Configure(name = KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME, value = "32")
+    public void shouldSendMessageStorageNone() throws Exception
     {
         k3po.finish();
     }
@@ -652,9 +638,10 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_SERVER_RECONNECT_DELAY_NAME, value = "0")
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
-    @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "512")
+    @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "128")
     @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
-    public void shouldReportProduceStagingUndersizedWhenProduceCapacityCannotHoldOneSegment() throws Exception
+    @Configure(name = KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME, value = "32")
+    public void shouldSendMessageStorageNoneEventStagingUndersized() throws Exception
     {
         k3po.finish();
     }
@@ -669,6 +656,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "2048")
     @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
+    @Configure(name = KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME, value = "32")
     public void shouldSendMessageValueRepeatedAcknowledgedAfterFlush() throws Exception
     {
         k3po.finish();
@@ -684,6 +672,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
+    @Configure(name = KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME, value = "32")
     public void shouldSendMessageValuesAcknowledged() throws Exception
     {
         k3po.finish();
@@ -699,22 +688,8 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
+    @Configure(name = KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME, value = "32")
     public void shouldSendMessageValuesAckNone() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("cache.yaml")
-    @Specification({
-        "${app}/message.values.waiting.single.segment/client",
-        "${app}/message.values.waiting.single.segment/server"})
-    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
-    @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
-    @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
-    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
-    public void shouldSendMessageValuesWaitingSingleSegment() throws Exception
     {
         k3po.finish();
     }
@@ -729,6 +704,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
+    @Configure(name = KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME, value = "32")
     public void shouldSendMessageValuesPartitionsReplyReset() throws Exception
     {
         k3po.finish();
@@ -744,6 +720,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
+    @Configure(name = KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME, value = "32")
     @Configure(name = ENGINE_BUFFER_POOL_CAPACITY_NAME, value = "8192")
     public void shouldSendMessageValuesPartitionsThree() throws Exception
     {
@@ -760,6 +737,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
+    @Configure(name = KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME, value = "32")
     public void shouldSendMessageValuesPartitions() throws Exception
     {
         k3po.finish();

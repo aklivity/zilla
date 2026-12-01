@@ -54,7 +54,6 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheModel;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCachePartition;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheProduceIdleHead;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTopic;
-import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTopicConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTrailerEnvelope;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaBindingConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaRouteConfig;
@@ -171,7 +170,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
     private final int kafkaTypeId;
     private final KafkaEventContext event;
-    private final int produceSegmentBytes;
     private final Set<String> undersizedTopics = new HashSet<>();
     private final BufferPool bufferPool;
     private final BudgetCreditor creditor;
@@ -240,7 +238,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         this.cursorFactory = new KafkaCacheCursorFactory(context.writeBuffer().capacity());
         this.trailersSizeMax = config.cacheClientTrailersSizeMax();
         this.reconnectDelay = config.cacheServerReconnect();
-        this.produceSegmentBytes = config.cacheProduceSegmentBytes();
         this.produceBudget = produceBudget;
     }
 
@@ -297,14 +294,11 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 final KafkaCacheTopic topic = cache.supplyTopic(topicName);
                 final KafkaCachePartition partition = topic.supplyProducePartition(clock, partitionId, localIndex);
                 final KafkaCacheDoorbell initialDoorbell = topic.supplyProduceDoorbell(partitionId);
-                final long derivedSegmentBytes =
-                    produceBudget.capacity() / KafkaCacheTopicConfig.PRODUCE_SEGMENTS_PER_WORKER_BUDGET;
-                final int segmentBytes = partition.segmentBytes();
-                final boolean raised = derivedSegmentBytes < produceSegmentBytes && segmentBytes > derivedSegmentBytes;
-                final boolean cannotHoldRollAndHead = produceBudget.capacity() < 2L * segmentBytes;
-                if ((raised || cannotHoldRollAndHead) && undersizedTopics.add(topicName))
+                final boolean undersized = produceBudget.capacity() < (long) partition.entryBytesMax() + framePadding;
+                if (undersized && undersizedTopics.add(topicName))
                 {
-                    event.produceStagingUndersized(begin.traceId(), routedId, topicName, produceBudget.capacity(), segmentBytes);
+                    event.produceStagingUndersized(begin.traceId(), routedId, topicName, produceBudget.capacity(),
+                        partition.entryBytesMax() + framePadding);
                 }
                 final KafkaCacheClientProduceFan newFan =
                         new KafkaCacheClientProduceFan(routedId, resolvedId, authorization,
@@ -652,7 +646,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 groupCleanupId = NO_CANCEL_ID;
             }
 
-            if (produceBudget.capacity() >= partition.segmentBytes())
+            if (produceBudget.capacity() >= (long) partition.entryBytesMax() + framePadding)
             {
                 members.put(member.initialId, member);
                 memberLeaderId = member.leaderId;
