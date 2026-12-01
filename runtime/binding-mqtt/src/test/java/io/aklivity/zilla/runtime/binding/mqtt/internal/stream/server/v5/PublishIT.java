@@ -694,6 +694,37 @@ public class PublishIT
     @Test
     @Configuration("server.yaml")
     @Specification({
+        "${net}/publish.fragmented.message.shared.budget/client",
+        "${app}/publish.fragmented.message.shared.budget/server"})
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "64")
+    public void shouldPublishFragmentedMessageSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/publish.message.parked.on.shared.budget/client",
+        "${app}/publish.message.parked.on.shared.budget/server"})
+    public void shouldPublishMessageParkedOnSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/publish.retained.message.shared.budget/client",
+        "${app}/publish.retained.message.shared.budget/server"})
+    public void shouldPublishRetainedMessageSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
         "${net}/publish.reject.large.message/client",
         "${app}/publish.reject.large.message/server"})
     public void shouldRejectLargeMessage() throws Exception
