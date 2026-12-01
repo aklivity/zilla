@@ -28,6 +28,7 @@ import java.util.function.IntFunction;
 import java.util.function.LongFunction;
 
 import org.agrona.LangUtil;
+import org.jboss.netty.channel.ChannelException;
 import org.jboss.netty.channel.ChannelFactory;
 import org.jboss.netty.channel.ChannelFuture;
 import org.jboss.netty.channel.ChannelPipeline;
@@ -457,6 +458,7 @@ final class ZillaPartition implements AutoCloseable
             childConfig.setThrottle(serverConfig.getThrottle());
             childConfig.setWindow(serverConfig.getWindow());
             childConfig.setBudgetId(serverConfig.getBudgetId());
+            childConfig.setSharedWindow(serverConfig.getSharedWindow());
             childConfig.setCircuitId(serverConfig.getCircuitId());
             childConfig.setAffinity(serverConfig.getAffinity());
             childConfig.setPadding(serverConfig.getPadding());
@@ -483,7 +485,22 @@ final class ZillaPartition implements AutoCloseable
                 childChannel.setCreditor(creditor, creditorId);
 
                 final int sharedWindow = childConfig.getSharedWindow();
-                creditor.creditById(0L, budgetId, sharedWindow);
+                if (sharedWindow != 0)
+                {
+                    if (!server.hasSharedCreditor())
+                    {
+                        final long creditorIndex = creditor.acquire(creditorId);
+                        if (creditorIndex == -1L)
+                        {
+                            throw new ChannelException("Unable to acquire creditor");
+                        }
+
+                        server.setSharedCreditor(creditor, creditorIndex);
+                        creditor.credit(0L, creditorIndex, sharedWindow);
+                    }
+
+                    childChannel.sharedBudget();
+                }
             }
 
             return childChannel;
