@@ -39,6 +39,9 @@ import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 
 public class MqttKafkaPublishProxyIT
 {
+    private static final String PRODUCE_KEY_HEADERS_SIZE_MAX_NAME =
+        "zilla.binding.kafka.cache.client.produce.key.headers.size.max";
+
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("mqtt", "io/aklivity/zilla/specs/binding/mqtt/kafka/streams/mqtt")
         .addScriptRoot("kafka", "io/aklivity/zilla/specs/binding/mqtt/kafka/streams/kafka");
@@ -741,6 +744,18 @@ public class MqttKafkaPublishProxyIT
         "${mqtt}/publish.reject.large.message/client",
         "${kafka}/publish.reject.large.message/server"})
     public void shouldRejectLargeMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "16")
+    @Specification({
+        "${mqtt}/publish.reject.key.headers/client",
+        "${kafka}/publish.reject.key.headers/server"})
+    public void shouldPublishRejectKeyHeaders() throws Exception
     {
         k3po.finish();
     }
