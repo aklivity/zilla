@@ -243,6 +243,21 @@ public class FacadeBudgetDebitTest
     }
 
     @Test
+    public void shouldClaimFromDebitorWhenMinimumIsZeroAndNothingIsDeferred()
+    {
+        final BudgetDebitor debitor = mock(BudgetDebitor.class);
+        final BudgetFlusher onResume = mock(BudgetFlusher.class);
+        when(debitor.acquire(eq(BUDGET_ID), eq(WATCHER_ID), any())).thenReturn(BUDGET_INDEX);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 0, 512, 0)).thenReturn(512);
+
+        final FacadeBudgetDebit debit = new FacadeBudgetDebit(debitor, BUDGET_ID, WATCHER_ID, onResume);
+        final int granted = debit.claim(TRACE_ID, 0, 512);
+
+        assertEquals(512, granted);
+        verify(debitor).claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 0, 512, 0);
+    }
+
+    @Test
     public void shouldReturnZeroWhenClaimParks()
     {
         final BudgetDebitor debitor = mock(BudgetDebitor.class);
