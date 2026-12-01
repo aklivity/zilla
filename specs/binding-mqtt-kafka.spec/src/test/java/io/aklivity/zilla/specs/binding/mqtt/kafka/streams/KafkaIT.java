@@ -2202,6 +2202,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/publish.qos1.reject.key.headers/client",
+        "${kafka}/publish.qos1.reject.key.headers/server"})
+    public void shouldPublishQos1RejectKeyHeaders() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/subscribe.shared.receive.message.qos1.granted.qos0/client",
         "${kafka}/subscribe.shared.receive.message.qos1.granted.qos0/server"})
     public void shouldSubscribeSharedReceiveMessageQos1GrantedQos0() throws Exception
