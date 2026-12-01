@@ -3221,6 +3221,11 @@ public final class MqttServerFactory implements MqttStreamFactory
             final long traceId = abort.traceId();
             final long authorization = abort.authorization();
 
+            if (!willPayloadPending())
+            {
+                cleanupDecodeSlot();
+            }
+
             if (decodeSlot == NO_SLOT)
             {
                 state = StreamState.closeInitial(state);
