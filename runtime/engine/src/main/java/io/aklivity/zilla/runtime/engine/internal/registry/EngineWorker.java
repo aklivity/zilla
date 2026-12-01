@@ -2643,7 +2643,7 @@ public class EngineWorker implements EngineContext, Agent
         {
             boolean cancelled = false;
 
-            if (cancelId > 0L)
+            if (cancelId >= 0L)
             {
                 final long timerId = cancelId;
                 cancelled = timerWheel.cancelTimer(timerId);
