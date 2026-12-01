@@ -28,10 +28,13 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 
 public class McpKafkaProxyIT
 {
     private static final String MCP_KAFKA_SESSION_ID_NAME = "zilla.binding.mcp.kafka.session.id";
+    private static final String KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME =
+        "zilla.binding.kafka.cache.client.produce.key.headers.size.max";
 
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("mcp", "io/aklivity/zilla/specs/binding/mcp/kafka/streams/mcp")
@@ -136,6 +139,16 @@ public class McpKafkaProxyIT
     @Specification({
         "${mcp}/reject.invalid.args/client"})
     public void shouldRejectInvalidArgs() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.produce.yaml")
+    @Configure(name = KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "16")
+    @Specification({
+        "${mcp}/produce_message.rejected.key.headers/client"})
+    public void shouldRejectProduceKeyHeaders() throws Exception
     {
         k3po.finish();
     }
