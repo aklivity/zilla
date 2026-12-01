@@ -115,15 +115,6 @@ public class ProduceIT
 
     @Test
     @Specification({
-        "${app}/message.storage.full/client",
-        "${app}/message.storage.full/server"})
-    public void shouldRejectMessageStorageFull() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/message.storage.none/client",
         "${app}/message.storage.none/server"})
     public void shouldRejectMessageStorageNone() throws Exception
@@ -142,18 +133,36 @@ public class ProduceIT
 
     @Test
     @Specification({
-        "${app}/message.storage.full.cache/client",
-        "${app}/message.storage.full.cache/server"})
-    public void shouldAbortMessageStorageFullCache() throws Exception
+        "${app}/message.value.repeated.acknowledged.reclaim/client",
+        "${app}/message.value.repeated.acknowledged.reclaim/server"})
+    public void shouldSendMessageValueRepeatedAcknowledgedReclaim() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/message.value.repeated.acknowledged.reclaim/client",
-        "${app}/message.value.repeated.acknowledged.reclaim/server"})
-    public void shouldSendMessageValueRepeatedAcknowledgedReclaim() throws Exception
+        "${app}/message.values.acknowledged.single.segment/client",
+        "${app}/message.values.acknowledged.single.segment/server"})
+    public void shouldSendMessageValuesAcknowledgedSingleSegment() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.values.waiting.single.segment/client",
+        "${app}/message.values.waiting.single.segment/server"})
+    public void shouldSendMessageValuesWaitingSingleSegment() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.values.partitions.acknowledged.waiting/client",
+        "${app}/message.values.partitions.acknowledged.waiting/server"})
+    public void shouldSendMessageValuesPartitionsAcknowledgedWaiting() throws Exception
     {
         k3po.finish();
     }
@@ -366,6 +375,15 @@ public class ProduceIT
     {
         k3po.start();
         k3po.notifyBarrier("REQUEST_ENCODED");
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.values.brokers.encode.slot.exhausted/client",
+        "${app}/message.values.brokers.encode.slot.exhausted/server"})
+    public void shouldResetMessageValuesWhenEncodeSlotExhausted() throws Exception
+    {
         k3po.finish();
     }
 
