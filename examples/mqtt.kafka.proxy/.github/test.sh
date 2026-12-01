@@ -27,21 +27,26 @@ for i in $(seq 1 5); do
   sleep 2
 done
 
-OUTPUT=$(
-  docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli \
-    timeout 5s mosquitto_sub --url mqtt://zilla.examples.dev:"$PORT"/zilla &
+WORK=$(mktemp -d)
 
-  SUB_PID=$!
+docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli \
+  timeout 20s mosquitto_sub --url mqtt://zilla.examples.dev:"$PORT"/zilla > "$WORK/subscriber.out" &
+SUB_PID=$!
 
-  sleep 1
-
+# the subscription becomes live in kafka after the SUBACK, so publish until the subscriber receives it,
+# ignoring any earlier message such as the reachability probe
+for i in $(seq 1 15); do
   docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli \
     mosquitto_pub --url mqtt://zilla.examples.dev:"$PORT"/zilla --message "$INPUT"
+  grep -qFx "$INPUT" "$WORK/subscriber.out" && break
+  sleep 1
+done
 
-  wait $SUB_PID
-)
-
-RESULT=$?
+docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli pkill mosquitto_sub
+wait $SUB_PID
+OUTPUT=$(grep -Fx "$INPUT" "$WORK/subscriber.out" | head -1)
+if [ -n "$OUTPUT" ]; then RESULT=0; else RESULT=1; fi
+rm -rf "$WORK"
 echo RESULT="$RESULT"
 
 # THEN
