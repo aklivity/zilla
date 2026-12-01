@@ -59,10 +59,12 @@ write zilla:begin.ext ${mqtt:beginEx()
 
 connected
 
+write option zilla:deferred 2048
 write option zilla:flags "init"
 write zilla:data.ext ${mqtt:dataEx()
                             .typeId(zilla:id("mqtt"))
                             .publish()
+                                .deferred(2048)
                                 .build()
                             .build()}
 write ${mqtt:randomBytes(8192)}
@@ -72,10 +74,12 @@ write option zilla:flags "fin"
 write ${mqtt:randomBytes(2048)}
 write flush
 
+write option zilla:deferred 2048
 write option zilla:flags "init"
 write zilla:data.ext ${mqtt:dataEx()
                             .typeId(zilla:id("mqtt"))
                             .publish()
+                                .deferred(2048)
                                 .build()
                             .build()}
 write ${mqtt:randomBytes(8192)}
