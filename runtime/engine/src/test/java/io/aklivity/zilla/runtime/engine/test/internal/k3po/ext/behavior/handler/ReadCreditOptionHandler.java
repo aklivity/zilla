@@ -35,6 +35,11 @@ public class ReadCreditOptionHandler extends AbstractCommandHandler
         ChannelHandlerContext ctx) throws Exception
     {
         ZillaChannel channel = (ZillaChannel) ctx.getChannel();
+        if (!channel.hasSharedBudget())
+        {
+            throw new IllegalStateException("shared budget not acquired");
+        }
+
         channel.doSharedCredit(0L, credit);
         getHandlerFuture().setSuccess();
     }
