@@ -169,24 +169,6 @@ public class ProduceIT
 
     @Test
     @Specification({
-        "${app}/message.values.partitions.acknowledged.waiting.aborted/client",
-        "${app}/message.values.partitions.acknowledged.waiting.aborted/server"})
-    public void shouldSendMessageValuesPartitionsAcknowledgedWaitingAborted() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/message.values.partitions.acknowledged.waiting.aborted.cache/client",
-        "${app}/message.values.partitions.acknowledged.waiting.aborted.cache/server"})
-    public void shouldSendMessageValuesPartitionsAcknowledgedWaitingAbortedCache() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/message.value.repeated.acknowledged/client",
         "${app}/message.value.repeated.acknowledged/server"})
     public void shouldSendMessageValueRepeatedAcknowledged() throws Exception

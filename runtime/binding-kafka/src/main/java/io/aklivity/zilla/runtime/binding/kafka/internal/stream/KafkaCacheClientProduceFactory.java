@@ -1580,8 +1580,9 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 fan.onClientFanMemberClosed(traceId, this);
             }
 
-            final int noAck = (int) (initialSeq - initialAck);
-            doClientInitialWindow(traceId, noAck, Math.max(initialMax, memberWindowMax));
+            final boolean pending = initialSeq - reserved > initialAck;
+            final int noAck = pending ? (int) (initialSeq - initialAck) : 0;
+            doClientInitialWindow(traceId, noAck, noAck + memberWindowMax);
         }
 
         private void onClientInitialEnd(

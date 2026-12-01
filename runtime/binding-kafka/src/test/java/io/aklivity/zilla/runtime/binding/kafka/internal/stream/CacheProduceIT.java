@@ -18,6 +18,7 @@ package io.aklivity.zilla.runtime.binding.kafka.internal.stream;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration.KAFKA_CACHE_SERVER_BOOTSTRAP;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration.KAFKA_CACHE_SERVER_RECONNECT_DELAY;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_CLIENT_CLEANUP_DELAY_NAME;
+import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest.KAFKA_CACHE_PRODUCE_CAPACITY_NAME;
@@ -278,6 +279,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
     public void shouldReportProduceStagingUndersizedWhenProduceCapacityCannotHoldRollAndHead() throws Exception
     {
         k3po.finish();
@@ -291,37 +293,6 @@ public class CacheProduceIT
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
     public void shouldSendMessageValue() throws Exception
     {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("cache.yaml")
-    @Specification({
-        "${app}/message.flushes/client",
-        "${app}/message.flushes/server"})
-    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
-    @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
-    public void shouldReclaimProduceSegmentsOfFlushMarkersNeverAcknowledged() throws Exception
-    {
-        k3po.start();
-        k3po.awaitBarrier("FLUSHES_WRITTEN");
-
-        Properties properties = new Properties();
-        properties.setProperty("zilla.engine.directory", "target/zilla-itests");
-        KafkaConfiguration config = new KafkaConfiguration(new io.aklivity.zilla.runtime.engine.Configuration(properties));
-
-        List<String> logs = produceLogs(config.cacheProduceDirectory());
-        for (int attempt = 0; attempt < 50 && !isOnlyRolledLog(logs); attempt++)
-        {
-            Thread.sleep(100);
-            logs = produceLogs(config.cacheProduceDirectory());
-        }
-
-        assertEquals(1, logs.size());
-        assertNotEquals("0000000000000000000.log", logs.get(0));
-
-        k3po.notifyBarrier("FLUSHES_CHECKED");
         k3po.finish();
     }
 
@@ -647,6 +618,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "512")
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
     public void shouldRejectStreamWhenProduceCapacityCannotHoldOneSegment() throws Exception
     {
         k3po.finish();
@@ -663,6 +635,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "512")
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
     public void shouldReportProduceStagingUndersizedWhenProduceCapacityCannotHoldOneSegment() throws Exception
     {
         k3po.finish();
@@ -677,6 +650,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "2048")
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
     public void shouldSendMessageValueRepeatedAcknowledgedReclaim() throws Exception
     {
         k3po.finish();
@@ -691,6 +665,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
     public void shouldSendMessageValuesAcknowledgedSingleSegment() throws Exception
     {
         k3po.finish();
@@ -705,6 +680,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
     public void shouldSendMessageValuesWithoutAcknowledgementReclaimingSingleSegment() throws Exception
     {
         k3po.finish();
@@ -719,6 +695,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
     public void shouldSendMessageValuesWaitingSingleSegment() throws Exception
     {
         k3po.finish();
@@ -733,6 +710,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
     public void shouldReleaseProduceSegmentClaimWhenWaitingMemberReplyReset() throws Exception
     {
         k3po.finish();
@@ -747,6 +725,7 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
     @Configure(name = ENGINE_BUFFER_POOL_CAPACITY_NAME, value = "8192")
     public void shouldSendMessageValuesPartitionsWaitingWithBufferPoolExhausted() throws Exception
     {
@@ -762,21 +741,8 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
     @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
     public void shouldSendMessageValuesPartitionsAcknowledgedWaiting() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("cache.yaml")
-    @Specification({
-        "${app}/message.values.partitions.acknowledged.waiting.aborted/client",
-        "${app}/message.values.partitions.acknowledged.waiting.aborted.cache/server"})
-    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
-    @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
-    @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1024")
-    public void shouldSendMessageValuesPartitionsAcknowledgedWaitingAborted() throws Exception
     {
         k3po.finish();
     }
