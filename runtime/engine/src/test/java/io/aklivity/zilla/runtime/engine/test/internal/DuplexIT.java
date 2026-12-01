@@ -90,6 +90,16 @@ public class DuplexIT
 
     @Test
     @Specification({
+        "client.sent.data.parked.on.shared.budget/client",
+        "client.sent.data.parked.on.shared.budget/server"
+    })
+    public void shouldResumeClientSentDataParkedOnAcceptedSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "handshake.budget.id/client",
         "handshake.budget.id/server"
     })
