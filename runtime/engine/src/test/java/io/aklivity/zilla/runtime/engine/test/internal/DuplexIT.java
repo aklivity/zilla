@@ -70,6 +70,26 @@ public class DuplexIT
 
     @Test
     @Specification({
+        "server.sent.data.parked.on.shared.budget/client",
+        "server.sent.data.parked.on.shared.budget/server"
+    })
+    public void shouldResumeParkedDataWhenSharedCreditReturned() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "server.sent.data.deferred.on.shared.budget/client",
+        "server.sent.data.deferred.on.shared.budget/server"
+    })
+    public void shouldChargeDeferredMessageOnceWithFirstFragment() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "handshake.budget.id/client",
         "handshake.budget.id/server"
     })
