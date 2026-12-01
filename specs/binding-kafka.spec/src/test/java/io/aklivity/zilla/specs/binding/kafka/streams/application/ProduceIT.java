@@ -151,6 +151,15 @@ public class ProduceIT
 
     @Test
     @Specification({
+        "${app}/message.values.partitions.stalled/client",
+        "${app}/message.values.partitions.stalled/server"})
+    public void shouldSendMessageValuesPartitionsStalled() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/message.values.partitions.acknowledged.waiting/client",
         "${app}/message.values.partitions.acknowledged.waiting/server"})
     public void shouldSendMessageValuesPartitionsAcknowledgedWaiting() throws Exception
