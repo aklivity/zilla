@@ -831,38 +831,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                 onServerFanoutSignal(SIGNAL_RECONNECT);
             }
 
-            final int membersCount = members.size();
-
-            for (int membersNotProgressing = 0; membersNotProgressing < membersCount; membersNotProgressing++)
-            {
-                memberIndex = memberIndex >= membersCount ? 0 : memberIndex;
-
-                final KafkaCacheServerProduceStream member = members.get(memberIndex);
-                final long cursorOffset = member.cursor.offset;
-                if (cursorOffset <= member.partitionOffset && member.isProgressing)
-                {
-                    member.doProduceInitialData(traceId);
-                }
-                else if (member.partition.head().segment().fileless())
-                {
-                    member.doProduceInitialIdle(traceId);
-                }
-
-                member.partition.consume(member.cursor.offset - 1);
-
-                if (member.messageOffset != 0)
-                {
-                    break;
-                }
-
-                memberIndex++;
-
-                if (member.cursor.offset > cursorOffset)
-                {
-                    membersNotProgressing = -1;
-                    continue;
-                }
-            }
+            memberIndex = KafkaProduceMemberRotation.drain(members, memberIndex, traceId);
         }
 
         private void doServerFanInitialData(
@@ -1258,7 +1227,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         }
     }
 
-    private final class KafkaCacheServerProduceStream
+    private final class KafkaCacheServerProduceStream implements KafkaProduceMemberRotation.Member
     {
         private final KafkaCachePartition partition;
         private final KafkaCacheDoorbell initialDoorbell;
@@ -1442,6 +1411,34 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
 
                 doServerReplyAbortIfNecessary(traceId);
             }
+        }
+
+        @Override
+        public long offset()
+        {
+            return cursor.offset;
+        }
+
+        @Override
+        public void drain(
+            long traceId)
+        {
+            if (cursor.offset <= partitionOffset && isProgressing)
+            {
+                doProduceInitialData(traceId);
+            }
+            else if (partition.head().segment().fileless())
+            {
+                doProduceInitialIdle(traceId);
+            }
+
+            partition.consume(cursor.offset - 1);
+        }
+
+        @Override
+        public boolean draining()
+        {
+            return messageOffset != 0;
         }
 
         private void doProduceInitialData(
