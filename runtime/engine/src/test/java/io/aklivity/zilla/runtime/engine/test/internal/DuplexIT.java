@@ -100,6 +100,16 @@ public class DuplexIT
 
     @Test
     @Specification({
+        "client.sent.option.padding/client",
+        "client.sent.option.padding/server"
+    })
+    public void shouldReadOptionPadding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "handshake.budget.id/client",
         "handshake.budget.id/server"
     })
