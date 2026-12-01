@@ -292,6 +292,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         private int rejectedReasonCode;
         private final Consumer<DataFW> publishMqttData = this::onMqttDataPublished;
         private final Consumer<DataFW> rejectMqttData = this::onMqttDataRejected;
+        private final Consumer<DataFW> oversizedMqttData = this::onMqttDataOversized;
         private Consumer<DataFW> mqttDataHandler = publishMqttData;
 
         private int state;
@@ -700,7 +701,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             if (hasInit(flags) && key.sizeof() + kafkaHeadersRW.sizeof() > produceKeyHeadersSizeMax)
             {
-                doRejectProduceKeyHeadersTooLarge(traceId, authorization);
+                doRejectProduceKeyHeadersTooLarge(traceId, authorization, flags);
             }
             else
             {
@@ -710,25 +711,53 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
         private void doRejectProduceKeyHeadersTooLarge(
             long traceId,
-            long authorization)
+            long authorization,
+            int flags)
         {
-            messages.doKafkaAbort(traceId, authorization);
-            if (retainAvailable)
+            if (qos == MqttQoS.AT_LEAST_ONCE.value())
             {
-                retained.doKafkaAbort(traceId, authorization);
+                mqttDataHandler = oversizedMqttData;
+                acknowledgeOversized(traceId, authorization, flags);
             }
-            if (offsetCommit != null)
+            else
             {
-                offsetCommit.doKafkaAbort(traceId, authorization);
+                messages.doKafkaAbort(traceId, authorization);
+                if (retainAvailable)
+                {
+                    retained.doKafkaAbort(traceId, authorization);
+                }
+                if (offsetCommit != null)
+                {
+                    offsetCommit.doKafkaAbort(traceId, authorization);
+                }
+
+                final MqttResetExFW mqttResetEx = mqttResetExRW
+                    .wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(mqttTypeId)
+                    .reasonCode(MQTT_PACKET_TOO_LARGE)
+                    .build();
+
+                doMqttReset(traceId, mqttResetEx);
             }
+        }
 
-            final MqttResetExFW mqttResetEx = mqttResetExRW
-                .wrap(extBuffer, 0, extBuffer.capacity())
-                .typeId(mqttTypeId)
-                .reasonCode(MQTT_PACKET_TOO_LARGE)
-                .build();
+        private void onMqttDataOversized(
+            DataFW data)
+        {
+            initialSeq = data.sequence() + data.reserved();
 
-            doMqttReset(traceId, mqttResetEx);
+            acknowledgeOversized(data.traceId(), data.authorization(), data.flags());
+        }
+
+        private void acknowledgeOversized(
+            long traceId,
+            long authorization,
+            int flags)
+        {
+            if (hasFin(flags))
+            {
+                doMqttFlush(traceId, authorization, packetId, MQTT_QUOTA_EXCEEDED);
+            }
         }
 
         private void forwardPublishData(

@@ -838,6 +838,18 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "16")
+    @Specification({
+        "${mqtt}/publish.qos1.reject.key.headers.too.large/client",
+        "${kafka}/publish.qos1.reject.key.headers.too.large/server"})
+    public void shouldPublishQos1RejectKeyHeadersTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/publish.qos1.retained.server.sent.reset/client",
         "${kafka}/publish.qos1.retained.server.sent.reset/server"})
