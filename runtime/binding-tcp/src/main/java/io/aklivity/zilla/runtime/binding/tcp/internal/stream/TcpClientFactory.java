@@ -66,6 +66,7 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.poller.PollerKey;
+import jdk.net.ExtendedSocketOptions;
 
 public class TcpClientFactory implements TcpStreamFactory
 {
@@ -104,6 +105,10 @@ public class TcpClientFactory implements TcpStreamFactory
     private final ToIntFunction<PollerKey> netReadable = this::handleNetReadable;
     private final ToIntFunction<PollerKey> netWritable = this::handleNetWritable;
     private final int windowThreshold;
+    private final boolean keepalive;
+    private final int keepaliveIdle;
+    private final int keepaliveInterval;
+    private final int keepaliveCount;
     private final int initialMax;
     private final Long2ObjectHashMap<TcpBindingConfig> bindingsById;
     private final TcpEventContext event;
@@ -130,6 +135,10 @@ public class TcpClientFactory implements TcpStreamFactory
 
         this.initialMax = bufferPool.slotCapacity();
         this.windowThreshold = (bufferPool.slotCapacity() * config.windowThreshold()) / 100;
+        this.keepalive = config.keepalive();
+        this.keepaliveIdle = config.keepaliveIdle();
+        this.keepaliveInterval = config.keepaliveInterval();
+        this.keepaliveCount = config.keepaliveCount();
         this.bindingsById = new Long2ObjectHashMap<>();
     }
 
@@ -210,9 +219,24 @@ public class TcpClientFactory implements TcpStreamFactory
             channel.configureBlocking(false);
             channel.setOption(TCP_NODELAY, true);
 
-            if (options != null && options.keepalive)
+            if (options != null && options.keepalive || keepalive)
             {
                 channel.setOption(SO_KEEPALIVE, true);
+
+                if (keepaliveIdle > 0)
+                {
+                    channel.setOption(ExtendedSocketOptions.TCP_KEEPIDLE, keepaliveIdle);
+                }
+
+                if (keepaliveInterval > 0)
+                {
+                    channel.setOption(ExtendedSocketOptions.TCP_KEEPINTERVAL, keepaliveInterval);
+                }
+
+                if (keepaliveCount > 0)
+                {
+                    channel.setOption(ExtendedSocketOptions.TCP_KEEPCOUNT, keepaliveCount);
+                }
             }
 
             return channel;
