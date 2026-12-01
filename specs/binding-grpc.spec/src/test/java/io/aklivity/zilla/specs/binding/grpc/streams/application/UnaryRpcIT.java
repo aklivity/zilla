@@ -118,6 +118,16 @@ public class UnaryRpcIT
 
     @Test
     @Specification({
+        "${app}/message.exchange.100k.unpadded/client",
+        "${app}/message.exchange.100k.unpadded/server"
+    })
+    public void shouldExchange100kMessageUnpadded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/server.send.write.abort.before.response.begin/client",
         "${app}/server.send.write.abort.before.response.begin/server"
     })
