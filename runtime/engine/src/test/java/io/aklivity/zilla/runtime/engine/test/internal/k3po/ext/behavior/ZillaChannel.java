@@ -93,6 +93,8 @@ public abstract class ZillaChannel extends AbstractChannel<ZillaChannelConfig>
 
     private int readFlags = -1;
     private int writeFlags = -1;
+    private int writeDeferred;
+    private int deferredReserved;
 
     ZillaChannel(
         ZillaServerChannel parent,
@@ -464,6 +466,12 @@ public abstract class ZillaChannel extends AbstractChannel<ZillaChannelConfig>
         return writeFlags;
     }
 
+    public void writeDeferred(
+        int deferred)
+    {
+        this.writeDeferred = deferred;
+    }
+
     public void writeFlags(
         int flags)
     {
@@ -540,7 +548,8 @@ public abstract class ZillaChannel extends AbstractChannel<ZillaChannelConfig>
     }
 
     public int reservedBytes(
-        int writableBytes)
+        int writableBytes,
+        boolean charged)
     {
         int reservedBytes = Math.max(writableBytes + writablePadding, writableMin);
 
@@ -550,13 +559,33 @@ public abstract class ZillaChannel extends AbstractChannel<ZillaChannelConfig>
             writableBytes = Math.min(writableBytes(), writableBytes);
             reservedBytes = Math.max(writableBytes + writablePadding, writableMin);
 
-            if (reservedBytes > 0 && debitor != null && debitorIndex != -1L)
+            if (reservedBytes > 0 && charged && debitor != null && debitorIndex != -1L)
             {
-                reservedBytes = debitor.claim(debitorIndex, targetId, reservedBytes, reservedBytes);
+                final int payloadBytes = Math.max(reservedBytes - writablePadding, 0);
+
+                if (deferredReserved > 0 && deferredReserved >= payloadBytes)
+                {
+                    deferredReserved -= payloadBytes;
+                }
+                else
+                {
+                    final int ahead = writeDeferred;
+                    final int claimed = debitor.claim(debitorIndex, targetId, reservedBytes + ahead, reservedBytes + ahead);
+
+                    deferredReserved = claimed != 0 ? ahead : 0;
+                    writeDeferred = claimed != 0 ? 0 : writeDeferred;
+                    reservedBytes = claimed != 0 ? reservedBytes : 0;
+                }
             }
         }
 
         return reservedBytes;
+    }
+
+    public void writtenMessage()
+    {
+        deferredReserved = 0;
+        writeDeferred = 0;
     }
 
     public void readBytes(

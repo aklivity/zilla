@@ -51,6 +51,7 @@ public final class FacadeBudgetDebit implements BudgetDebit
     private long budgetIndex;
     private int padding;
     private int minimum;
+    private int deferredReserved;
     private boolean released;
 
     public FacadeBudgetDebit(
@@ -81,8 +82,11 @@ public final class FacadeBudgetDebit implements BudgetDebit
         long traceId,
         int minimum,
         int maximum,
-        int deferred)
+        int deferred,
+        int copies)
     {
+        assert copies >= 1;
+
         if (budgetIndex == NO_DEBITOR_INDEX)
         {
             budgetIndex = debitor.acquire(budgetId, watcherId, flusher);
@@ -93,12 +97,20 @@ public final class FacadeBudgetDebit implements BudgetDebit
         {
             claimed = maximum;
         }
+        else if (deferredReserved >= Math.max(minimum, this.minimum))
+        {
+            claimed = Math.min(maximum, deferredReserved);
+            deferredReserved -= claimed;
+        }
         else
         {
-            final int claimMinimum = Math.max(minimum, this.minimum) + padding;
-            final int claimMaximum = maximum + padding;
+            final boolean whole = deferred > 0 || copies > 1;
+            final int payloadMinimum = whole ? maximum : Math.max(minimum, this.minimum);
+            final int claimMinimum = (payloadMinimum + padding + deferred) * copies;
+            final int claimMaximum = (maximum + padding + deferred) * copies;
             final int reserved = debitor.claim(traceId, budgetIndex, watcherId, claimMinimum, claimMaximum, deferred);
-            claimed = reserved == 0 ? 0 : reserved - padding;
+            claimed = reserved == 0 ? 0 : whole ? maximum : reserved - padding;
+            deferredReserved = reserved == 0 ? 0 : deferred;
         }
 
         return claimed;
