@@ -90,6 +90,16 @@ public class DuplexIT
 
     @Test
     @Specification({
+        "client.sent.data.shared.budget/client",
+        "client.sent.data.shared.budget/server"
+    })
+    public void shouldClientSentDataSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "handshake.budget.id/client",
         "handshake.budget.id/server"
     })
