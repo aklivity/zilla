@@ -118,3 +118,8 @@ read zilla:data.ext ${kafka:matchDataEx()
 
 read "Hello, again"
 
+write zilla:reset.ext ${kafka:resetEx()
+                           .typeId(zilla:id("kafka"))
+                           .error(56)
+                           .build()}
+read abort

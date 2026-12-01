@@ -222,7 +222,7 @@ public class ProduceIT
     @Specification({
         "${net}/message.values.brokers.encode.slot.exhausted/client",
         "${net}/message.values.brokers.encode.slot.exhausted/server"})
-    public void shouldSendMessageValuesToBrokersWithEncodeSlotExhausted() throws Exception
+    public void shouldResetMessageValuesWhenEncodeSlotExhausted() throws Exception
     {
         k3po.start();
         k3po.notifyBarrier("RELEASE_REQUEST");

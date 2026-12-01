@@ -122,4 +122,9 @@ write zilla:data.ext ${kafka:dataEx()
 write "Hello, again"
 write flush
 
-write notify SENT_SECOND_RECORD
+read zilla:reset.ext ${kafka:resetEx()
+                           .typeId(zilla:id("kafka"))
+                           .error(56)
+                           .build()}
+write aborted
+read abort

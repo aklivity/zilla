@@ -139,37 +139,5 @@ connected
 
 read option zilla:window ${networkAcceptWindow}
 
-read 125                                 # size
-     0s                                 # produce
-     3s                                 # v3
-     (int:requestId)
-     5s "zilla"                         # client id
-     -1s
-     0s                                 # acks
-     [0..4]
-     1
-     4s "test"
-     1
-     1
-     80                                 # record set size
-     0L                                 # first offset
-     68                                 # length
-     -1
-     [0x02]
-     0x7d5627c0
-     0s
-     0                                  # last offset delta
-     ${newTimestamp}                    # first timestamp
-     ${newTimestamp}                    # last timestamp
-     -1L
-     -1s
-     -1
-     1                                  # records
-     ${kafka:varint(18)}
-     [0x00]
-     ${kafka:varint(0)}
-     ${kafka:varint(0)}
-     ${kafka:varint(-1)}                # key
-     ${kafka:varint(12)}                # value
-     "Hello, again"
-     ${kafka:varint(0)}                 # headers
+write aborted
+read aborted

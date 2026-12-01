@@ -228,7 +228,7 @@ public class ClientProduceIT
         "${net}/message.values.brokers.encode.slot.exhausted/server"})
     @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_REQUEST_MILLIS_NAME, value = "50")
     @Configure(name = ENGINE_BUFFER_POOL_CAPACITY_NAME, value = "8192")
-    public void shouldSendMessageValuesToBrokersWithEncodeSlotExhausted() throws Exception
+    public void shouldResetMessageValuesWhenEncodeSlotExhausted() throws Exception
     {
         k3po.start();
         k3po.awaitBarrier("SENT_FIRST_RECORD");
