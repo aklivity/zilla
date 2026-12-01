@@ -29,4 +29,4 @@ write zilla:begin.ext ${kafka:beginEx()
 
 connected
 
-write aborted
+write abort
