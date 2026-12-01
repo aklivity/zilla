@@ -108,6 +108,16 @@ public class FlowControlIT
     @Test
     @Configuration("server.yaml")
     @Specification({
+        "${net}/client.sent.message.shared.budget/client",
+        "${app}/client.sent.message.shared.budget/server" })
+    public void shouldClientSentMessageSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
         "${net}/client.sent.unknown.stream.connection.window.topup/client" })
     @Configure(name = HTTP_CONNECTION_WINDOW_NAME, value = "100000")
     public void shouldClientSentUnknownStreamConnectionWindowTopup() throws Exception
