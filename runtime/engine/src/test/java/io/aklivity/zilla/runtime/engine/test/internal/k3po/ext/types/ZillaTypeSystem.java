@@ -136,6 +136,7 @@ public final class ZillaTypeSystem implements TypeSystemSpi
         readOptions.add(OPTION_WINDOW);
         readOptions.add(OPTION_AFFINITY);
         readOptions.add(OPTION_CREDIT);
+        readOptions.add(OPTION_PADDING);
         this.readOptions = unmodifiableSet(readOptions);
 
         Set<TypeInfo<?>> writeOptions = new LinkedHashSet<>();
