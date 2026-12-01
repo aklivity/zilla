@@ -15,15 +15,9 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.internal.cache;
 
-public interface KafkaCacheProduceClaims
+public interface KafkaCacheProduceReclaim
 {
-    boolean claim(
-        int bytes);
-
-    void unclaim(
-        int bytes);
-
-    void remove(
+    void reclaim(
         KafkaCacheSegment segment,
         int bytes);
 }

@@ -1351,13 +1351,26 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             final KafkaProduceBeginExFW kafkaProduceBeginEx = kafkaBeginEx.produce();
             final long partitionOffset = kafkaProduceBeginEx.partition().partitionOffset() + 1;
 
-            KafkaCachePartition.Node segmentNode = partition.seekNotBefore(partitionOffset);
+            cursor.offset = partitionOffset;
+            initServerCursor();
+        }
 
-            if (segmentNode.sentinel())
+        private void initServerCursor()
+        {
+            if (!cursor.initialized())
             {
-                segmentNode = segmentNode.next();
+                KafkaCachePartition.Node segmentNode = partition.seekNotBefore(cursor.offset);
+
+                if (segmentNode.sentinel())
+                {
+                    segmentNode = segmentNode.next();
+                }
+
+                if (!segmentNode.sentinel())
+                {
+                    cursor.init(segmentNode, cursor.offset, DEFAULT_LATEST_OFFSET);
+                }
             }
-            cursor.init(segmentNode, partitionOffset, DEFAULT_LATEST_OFFSET);
         }
 
         private void onServerInitialFlush(
@@ -1423,11 +1436,13 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         public void drain(
             long traceId)
         {
+            initServerCursor();
+
             if (cursor.offset <= partitionOffset && isProgressing)
             {
                 doProduceInitialData(traceId);
             }
-            else if (partition.head().segment().fileless())
+            else if (cursor.stale())
             {
                 doProduceInitialIdle(traceId);
             }

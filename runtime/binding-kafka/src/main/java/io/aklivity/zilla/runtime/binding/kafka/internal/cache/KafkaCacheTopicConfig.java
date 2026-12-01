@@ -134,8 +134,17 @@ public final class KafkaCacheTopicConfig
 
     public int effectiveSegmentBytes()
     {
-        final long entryBytesMax = segmentEntryOverhead > 0 ? (long) maxMessageBytes + segmentEntryOverhead : 0L;
-        return (int) Math.min(Integer.MAX_VALUE, Math.max(segmentBytes, entryBytesMax));
+        return (int) Math.min(Integer.MAX_VALUE, Math.max(segmentBytes, entryBytesMaxLong()));
+    }
+
+    public int entryBytesMax()
+    {
+        return (int) Math.min(Integer.MAX_VALUE, entryBytesMaxLong());
+    }
+
+    private long entryBytesMaxLong()
+    {
+        return segmentEntryOverhead > 0 ? (long) maxMessageBytes + segmentEntryOverhead : 0L;
     }
 
     public void onChanged(

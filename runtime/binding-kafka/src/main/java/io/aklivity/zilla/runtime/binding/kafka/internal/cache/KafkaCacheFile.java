@@ -154,6 +154,11 @@ public class KafkaCacheFile implements AutoCloseable
         return capacity;
     }
 
+    public int allocated()
+    {
+        return Math.max(extent, capacity);
+    }
+
     public int available()
     {
         return maxCapacity - capacity;

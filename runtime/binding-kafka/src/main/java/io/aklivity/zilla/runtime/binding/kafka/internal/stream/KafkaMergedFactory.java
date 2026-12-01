@@ -49,6 +49,7 @@ import org.agrona.collections.Object2ObjectHashMap;
 
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaBinding;
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration;
+import io.aklivity.zilla.runtime.binding.kafka.internal.budget.KafkaCacheClientProduceBudget;
 import io.aklivity.zilla.runtime.binding.kafka.internal.budget.MergedBudgetCreditor;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaBindingConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.Array32FW;
@@ -179,13 +180,16 @@ public final class KafkaMergedFactory implements BindingHandler
     private final BindingHandler streamFactory;
     private final LongFunction<KafkaBindingConfig> supplyBinding;
     private final MergedBudgetCreditor creditor;
+    private final KafkaCacheClientProduceBudget produceBudget;
 
     public KafkaMergedFactory(
         KafkaConfiguration config,
         EngineContext context,
         LongFunction<KafkaBindingConfig> supplyBinding,
-        MergedBudgetCreditor creditor)
+        MergedBudgetCreditor creditor,
+        KafkaCacheClientProduceBudget produceBudget)
     {
+        this.produceBudget = produceBudget;
         this.kafkaTypeId = context.supplyTypeId(KafkaBinding.NAME);
         this.writeBuffer = context.writeBuffer("write");
         this.extBuffer = context.writeBuffer("extension");
