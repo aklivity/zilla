@@ -97,7 +97,7 @@ public final class FacadeBudgetDebit implements BudgetDebit
         {
             claimed = maximum;
         }
-        else if (deferredReserved >= Math.max(minimum, this.minimum))
+        else if (deferredReserved > 0 && deferredReserved >= Math.max(minimum, this.minimum))
         {
             claimed = Math.min(maximum, deferredReserved);
             deferredReserved -= claimed;
