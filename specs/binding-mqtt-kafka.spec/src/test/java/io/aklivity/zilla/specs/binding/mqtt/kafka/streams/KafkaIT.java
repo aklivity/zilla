@@ -1671,6 +1671,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/publish.reject.key.headers.too.large/client",
+        "${kafka}/publish.reject.key.headers.too.large/server"})
+    public void shouldPublishRejectKeyHeadersTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/subscribe.receive.message.qos1/client",
         "${kafka}/subscribe.receive.message.qos1/server"})
     public void shouldReceiveMessageQoS1() throws Exception

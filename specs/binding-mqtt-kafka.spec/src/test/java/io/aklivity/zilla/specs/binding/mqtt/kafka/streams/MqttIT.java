@@ -1421,6 +1421,15 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/publish.reject.key.headers.too.large/client",
+        "${mqtt}/publish.reject.key.headers.too.large/server"})
+    public void shouldPublishRejectKeyHeadersTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/subscribe.receive.message.qos1/client",
         "${mqtt}/subscribe.receive.message.qos1/server"})
     public void shouldReceiveMessageQoS1() throws Exception
