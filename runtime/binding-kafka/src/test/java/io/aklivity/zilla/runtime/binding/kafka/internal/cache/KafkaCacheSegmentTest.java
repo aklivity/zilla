@@ -75,6 +75,54 @@ public class KafkaCacheSegmentTest
     }
 
     @Test
+    public void shouldCreateProduceSegmentWithLogAndIndexFilesOnly() throws Exception
+    {
+        KafkaCacheTopicConfig config = new KafkaCacheTopicConfig(new KafkaConfiguration());
+        Path location = tempFolder.getRoot().toPath();
+        MutableDirectBufferEx appendBuf = new UnsafeBufferEx(ByteBuffer.allocate(0));
+
+        try (KafkaCacheSegment segment = KafkaCacheSegment.produce(Clock.systemUTC(), location, config, "test", 0, 1L, appendBuf))
+        {
+            assertFalse(segment.logFile().fileless());
+            assertFalse(segment.indexFile().fileless());
+            assertTrue(segment.deltaFile().fileless());
+            assertTrue(segment.hashFile().fileless());
+            assertTrue(segment.keysFile().fileless());
+            assertTrue(segment.nullsFile().fileless());
+
+            try (Stream<Path> files = Files.list(location))
+            {
+                assertEquals(2L, files.count());
+            }
+        }
+    }
+
+    @Test
+    public void shouldFreezeProduceSegmentWithLogAndIndexFilesOnly() throws Exception
+    {
+        KafkaCacheTopicConfig config = new KafkaCacheTopicConfig(new KafkaConfiguration());
+        Path location = tempFolder.getRoot().toPath();
+        MutableDirectBufferEx appendBuf = new UnsafeBufferEx(ByteBuffer.allocate(0));
+
+        try (KafkaCacheSegment head = KafkaCacheSegment.produce(Clock.systemUTC(), location, config, "test", 0, 1L, appendBuf);
+                KafkaCacheSegment tail = head.freeze())
+        {
+            assertEquals(head.logFile().location(), tail.logFile().location());
+            assertEquals(head.indexFile().location(), tail.indexFile().location());
+            assertFalse(tail.fileless());
+            assertTrue(tail.deltaFile().fileless());
+            assertTrue(tail.hashFile().fileless());
+            assertTrue(tail.keysFile().fileless());
+            assertTrue(tail.nullsFile().fileless());
+
+            try (Stream<Path> files = Files.list(location))
+            {
+                assertEquals(2L, files.count());
+            }
+        }
+    }
+
+    @Test
     public void shouldDescribeObject() throws Exception
     {
         KafkaCacheTopicConfig config = new KafkaCacheTopicConfig(new KafkaConfiguration());
