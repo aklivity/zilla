@@ -541,11 +541,12 @@ public class KafkaCachePartitionTest
         Properties properties = new Properties();
         properties.setProperty("zilla.engine.workers", "2");
         properties.setProperty("zilla.binding.kafka.cache.produce.capacity", Integer.toString(16 * 1024 * 1024));
+        properties.setProperty("zilla.binding.kafka.cache.max.message.bytes", "1000");
         KafkaConfiguration config = new KafkaConfiguration(new Configuration(properties));
         KafkaCacheTopic topic = new KafkaCacheTopic(tempFolder.newFolder().toPath(), tempFolder.newFolder().toPath(), config,
             "cache", "test", long[]::new);
 
-        assertEquals(1024 * 1024, topic.supplyProducePartition(Clock.systemUTC(), 0, 0).segmentBytes());
+        assertEquals(128 * 1024, topic.supplyProducePartition(Clock.systemUTC(), 0, 0).segmentBytes());
     }
 
     @Test
@@ -578,7 +579,10 @@ public class KafkaCachePartitionTest
     @Test
     public void shouldKeepConfiguredProduceSegmentBytesWhenLargerThanMaxMessageBytes() throws Exception
     {
-        KafkaConfiguration config = new KafkaConfiguration();
+        Properties properties = new Properties();
+        properties.setProperty("zilla.engine.workers", "1");
+        properties.setProperty("zilla.binding.kafka.cache.produce.capacity", Long.toString(64L * 64 * 1024 * 1024));
+        KafkaConfiguration config = new KafkaConfiguration(new Configuration(properties));
         KafkaCacheTopic topic = new KafkaCacheTopic(tempFolder.newFolder().toPath(), tempFolder.newFolder().toPath(), config,
             "cache", "test", long[]::new);
 
