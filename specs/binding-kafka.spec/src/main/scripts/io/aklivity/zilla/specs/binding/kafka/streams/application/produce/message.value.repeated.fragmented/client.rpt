@@ -71,6 +71,7 @@ read zilla:begin.ext ${kafka:beginEx()
                               .build()}
 
 write option zilla:flags "init"
+write option zilla:deferred 6
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()
@@ -94,6 +95,7 @@ write " world"
 write flush
 
 write option zilla:flags "init"
+write option zilla:deferred 6
 write zilla:data.ext ${kafka:dataEx()
                               .typeId(zilla:id("kafka"))
                               .produce()
