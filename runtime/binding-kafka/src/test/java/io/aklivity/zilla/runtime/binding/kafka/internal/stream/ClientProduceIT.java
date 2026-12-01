@@ -17,6 +17,7 @@ package io.aklivity.zilla.runtime.binding.kafka.internal.stream;
 
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
+import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_POOL_CAPACITY_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_SLOT_CAPACITY_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.rules.RuleChain.outerRule;
@@ -217,6 +218,22 @@ public class ClientProduceIT
         k3po.awaitBarrier("RECORD_WRITTEN");
         Thread.sleep(250);
         k3po.notifyBarrier("REQUEST_ENCODED");
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.brokers.encode.slot.exhausted/client",
+        "${net}/message.values.brokers.encode.slot.exhausted/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_REQUEST_MILLIS_NAME, value = "50")
+    @Configure(name = ENGINE_BUFFER_POOL_CAPACITY_NAME, value = "8192")
+    public void shouldSendMessageValuesToBrokersWithEncodeSlotExhausted() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("SENT_FIRST_RECORD");
+        Thread.sleep(250);
+        k3po.notifyBarrier("RELEASE_REQUEST");
         k3po.finish();
     }
 

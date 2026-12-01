@@ -398,6 +398,15 @@ public class ProduceIT
 
     @Test
     @Specification({
+        "${app}/message.values.brokers.encode.slot.exhausted/client",
+        "${app}/message.values.brokers.encode.slot.exhausted/server"})
+    public void shouldSendMessageValuesToBrokersWithEncodeSlotExhausted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/message.value.fragmented.request.pending/client",
         "${app}/message.value.fragmented.request.pending/server"})
     public void shouldSendMessageValueFragmentedRequestPending() throws Exception
