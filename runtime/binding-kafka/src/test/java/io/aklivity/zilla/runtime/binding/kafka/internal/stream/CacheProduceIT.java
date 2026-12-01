@@ -28,6 +28,7 @@ import static io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguratio
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_POOL_CAPACITY_NAME;
+import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_SLOT_CAPACITY_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -706,6 +707,23 @@ public class CacheProduceIT
     @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
     @Configure(name = KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME, value = "32")
     public void shouldSendMessageValuesPartitionsReplyReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
+        "${app}/message.values.partitions.interleaved/client",
+        "${app}/message.values.partitions.interleaved/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
+    @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
+    @Configure(name = KAFKA_CACHE_PRODUCE_CAPACITY_NAME, value = "1400")
+    @Configure(name = KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "64")
+    @Configure(name = KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX_NAME, value = "32")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "256")
+    public void shouldSendMessageValuesPartitionsInterleaved() throws Exception
     {
         k3po.finish();
     }
