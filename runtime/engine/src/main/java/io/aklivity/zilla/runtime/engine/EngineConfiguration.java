@@ -163,7 +163,7 @@ public class EngineConfiguration extends Configuration
         ENGINE_BACKOFF_MAX_PARK_NANOS_BEFORE_SELECT =
             config.property("backoff.max.park.nanos.before.select", MICROSECONDS.toNanos(512L));
         ENGINE_BACKOFF_MAX_PARK_NANOS = config.property("backoff.max.park.nanos", MILLISECONDS.toNanos(100L));
-        ENGINE_BACKOFF_MAX_SELECT_MILLIS = config.property("backoff.max.select.millis", 5);
+        ENGINE_BACKOFF_MAX_SELECT_MILLIS = config.property("backoff.max.select.millis", 1);
         ENGINE_DRAIN_ON_CLOSE = config.property("drain.on.close", false);
         ENGINE_DETACH_ON_CLOSE = config.property("detach.on.close", true);
         ENGINE_SYNTHETIC_ABORT = config.property("synthetic.abort", false);
