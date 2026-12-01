@@ -15,22 +15,37 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.internal;
 
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUDGETS_BUFFER_CAPACITY;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_POOL_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CACHE_DIRECTORY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DIRECTORY;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DISK_PERCENTAGE;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_EVENTS_BUFFER_CAPACITY;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_MEMORY_PERCENTAGE;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_STREAMS_BUFFER_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_VERBOSE;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_WORKERS;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_WORKER_CAPACITY;
+import static java.lang.management.ManagementFactory.getOperatingSystemMXBean;
 
+import java.io.IOException;
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
 import java.math.BigInteger;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.function.Supplier;
+import java.util.stream.Stream;
 
 import org.agrona.LangUtil;
+import org.agrona.concurrent.ringbuffer.RingBufferDescriptor;
+
+import com.sun.management.OperatingSystemMXBean;
 
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheCleanupPolicy;
 import io.aklivity.zilla.runtime.engine.Configuration;
@@ -80,6 +95,7 @@ public class KafkaConfiguration extends Configuration
     public static final IntPropertyDef KAFKA_CACHE_CLIENT_RECONNECT_DELAY;
     public static final IntPropertyDef KAFKA_CACHE_CLIENT_CLEANUP_DELAY;
     public static final IntPropertyDef KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX;
+    public static final IntPropertyDef KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX;
     public static final IntPropertyDef KAFKA_CACHE_SERVER_TRAILERS_SIZE_MAX;
     public static final IntPropertyDef KAFKA_CACHE_SERVER_RECONNECT_DELAY;
     public static final IntPropertyDef KAFKA_CACHE_SERVER_SHARE_STAGING_MAX_BYTES;
@@ -135,7 +151,8 @@ public class KafkaConfiguration extends Configuration
         KAFKA_CACHE_FETCH_DIRECTORY = config.property(Path.class, "cache.fetch.directory",
             KafkaConfiguration::cacheDirectory, KafkaBinding.NAME);
         KAFKA_CACHE_SERVER_BOOTSTRAP = config.property("cache.server.bootstrap", true);
-        KAFKA_CACHE_PRODUCE_CAPACITY = config.property("cache.produce.capacity", Long.MAX_VALUE);
+        KAFKA_CACHE_PRODUCE_CAPACITY = config.property("cache.produce.capacity",
+            KafkaConfiguration::defaultProduceCapacity);
         KAFKA_CACHE_SERVER_RECONNECT_DELAY = config.property("cache.server.reconnect", 5);
         KAFKA_CACHE_CLIENT_RECONNECT_DELAY = config.property("cache.client.reconnect", 0);
         KAFKA_CACHE_CLIENT_CLEANUP_DELAY = config.property("cache.client.cleanup.delay", 30);
@@ -157,6 +174,7 @@ public class KafkaConfiguration extends Configuration
         KAFKA_CACHE_PRODUCE_SEGMENT_BYTES = config.property("cache.produce.segment.bytes", 0x4000000);
         KAFKA_CACHE_PRODUCE_SEGMENT_INDEX_BYTES = config.property("cache.produce.segment.index.bytes", 0xA00000);
         KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX = config.property("cache.client.trailers.size.max", 256);
+        KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX = config.property("cache.client.produce.key.headers.size.max", 8192);
         KAFKA_CACHE_SERVER_TRAILERS_SIZE_MAX = config.property("cache.server.trailers.size.max", 256);
         KAFKA_CACHE_SERVER_SHARE_STAGING_MAX_BYTES = config.property("cache.server.share.staging.max.bytes", 64 * 1024 * 1024);
         KAFKA_CACHE_SERVER_SHARE_STAGING_SEGMENT_BYTES =
@@ -390,6 +408,11 @@ public class KafkaConfiguration extends Configuration
         return KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX.getAsInt(this);
     }
 
+    public int cacheClientProduceKeyHeadersSizeMax()
+    {
+        return KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX.getAsInt(this);
+    }
+
     public int cacheServerTrailersSizeMax()
     {
         return KAFKA_CACHE_SERVER_TRAILERS_SIZE_MAX.getAsInt(this);
@@ -444,6 +467,139 @@ public class KafkaConfiguration extends Configuration
         Configuration config)
     {
         return ENGINE_VERBOSE.getAsBoolean(config);
+    }
+
+    private static long defaultProduceCapacity(
+        Configuration config)
+    {
+        final Path produceDirectory = KAFKA_CACHE_PRODUCE_DIRECTORY.get(config);
+        final Path produceStore = existingAncestor(produceDirectory);
+        final Path engineStore = existingAncestor(Paths.get(ENGINE_DIRECTORY.get(config)));
+
+        final long totalMemory = ((OperatingSystemMXBean) getOperatingSystemMXBean()).getTotalMemorySize();
+        final long usableSpace = produceStore.toFile().getUsableSpace();
+
+        final int workers = ENGINE_WORKERS.getAsInt(config);
+        final long ringBytesPerWorker =
+            ENGINE_EVENTS_BUFFER_CAPACITY.get(config) +
+            ENGINE_STREAMS_BUFFER_CAPACITY.get(config) + RingBufferDescriptor.TRAILER_LENGTH +
+            ENGINE_BUDGETS_BUFFER_CAPACITY.get(config) +
+            ENGINE_BUFFER_POOL_CAPACITY.get(config) + (long) Long.BYTES * ENGINE_WORKER_CAPACITY.getAsInt(config) +
+            Integer.BYTES;
+
+        return deriveProduceCapacity(isMemoryBackedFileStoreType(fileStoreType(produceStore)), totalMemory, usableSpace,
+            sizeOfFiles(produceDirectory), ENGINE_MEMORY_PERCENTAGE.get(config), ENGINE_DISK_PERCENTAGE.get(config),
+            sameFileStore(produceStore, engineStore), workers * ringBytesPerWorker);
+    }
+
+    static long deriveProduceCapacity(
+        boolean memoryBacked,
+        long totalMemory,
+        long usableSpace,
+        long existingBytes,
+        double memoryPercentage,
+        double diskPercentage,
+        boolean sharedWithEngine,
+        long ringBytes)
+    {
+        final long availableDisk = (long) (diskPercentage * (usableSpace + existingBytes));
+        final long available = memoryBacked
+            ? Math.min((long) (memoryPercentage * totalMemory), availableDisk)
+            : availableDisk;
+        final long reserved = sharedWithEngine ? ringBytes : 0L;
+
+        return Math.max(available - reserved, 0L);
+    }
+
+    static boolean isMemoryBackedFileStoreType(
+        String type)
+    {
+        return "tmpfs".equalsIgnoreCase(type) || "ramfs".equalsIgnoreCase(type);
+    }
+
+    static long sizeOfFiles(
+        Path directory)
+    {
+        long size = 0L;
+
+        if (Files.isDirectory(directory))
+        {
+            try (Stream<Path> files = Files.walk(directory))
+            {
+                size = files.filter(Files::isRegularFile).mapToLong(KafkaConfiguration::sizeOfFile).sum();
+            }
+            catch (IOException ex)
+            {
+                size = 0L;
+            }
+        }
+
+        return size;
+    }
+
+    static boolean sameFileStore(
+        Path first,
+        Path second)
+    {
+        boolean same;
+
+        try
+        {
+            same = Files.getFileStore(first).equals(Files.getFileStore(second));
+        }
+        catch (IOException ex)
+        {
+            same = true;
+        }
+
+        return same;
+    }
+
+    private static long sizeOfFile(
+        Path file)
+    {
+        long size = 0L;
+
+        try
+        {
+            size = Files.size(file);
+        }
+        catch (IOException ex)
+        {
+            size = 0L;
+        }
+
+        return size;
+    }
+
+    private static String fileStoreType(
+        Path directory)
+    {
+        String type = null;
+
+        try
+        {
+            type = Files.getFileStore(directory).type();
+        }
+        catch (IOException ex)
+        {
+            type = null;
+        }
+
+        return type;
+    }
+
+    private static Path existingAncestor(
+        Path directory)
+    {
+        Path existing = directory.toAbsolutePath();
+
+        while (existing.getParent() != null && !Files.exists(existing))
+        {
+            existing = existing.getParent();
+        }
+
+        return existing;
     }
 
     private static Path cacheDirectory(
