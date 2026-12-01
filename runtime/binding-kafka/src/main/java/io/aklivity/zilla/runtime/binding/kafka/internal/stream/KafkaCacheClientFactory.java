@@ -24,8 +24,10 @@ import org.agrona.collections.Long2ObjectHashMap;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaBinding;
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration;
+import io.aklivity.zilla.runtime.binding.kafka.internal.budget.KafkaCacheClientProduceBudget;
 import io.aklivity.zilla.runtime.binding.kafka.internal.budget.KafkaMergedBudgetAccountant;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCache;
+import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTopicConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaBindingConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.BeginFW;
@@ -44,7 +46,7 @@ public final class KafkaCacheClientFactory implements KafkaStreamFactory
 
     private final int kafkaTypeId;
     private final Int2ObjectHashMap<BindingHandler> factories;
-    private final KafkaCacheClientProduceFactory cacheProduceFactory;
+    private final KafkaCacheClientProduceBudget produceBudget;
     private final Long2ObjectHashMap<KafkaBindingConfig> bindings;
     private final EngineContext context;
 
@@ -85,11 +87,14 @@ public final class KafkaCacheClientFactory implements KafkaStreamFactory
         final KafkaCacheClientFetchFactory cacheFetchFactory = new KafkaCacheClientFetchFactory(
                 config, context, bindings::get, accountant::supplyDebitor, supplyCache, supplyCacheRoute);
 
+        final KafkaCacheClientProduceBudget produceBudget = new KafkaCacheClientProduceBudget(
+                context.creditor(), context.supplyBudgetId(), KafkaCacheTopicConfig.produceWorkerBudget(config));
+
         final KafkaCacheClientProduceFactory cacheProduceFactory = new KafkaCacheClientProduceFactory(
-                config, context, bindings::get, supplyCache, supplyCacheRoute);
+                config, context, bindings::get, supplyCache, supplyCacheRoute, produceBudget);
 
         final KafkaMergedFactory cacheMergedFactory = new KafkaMergedFactory(
-                config, context, bindings::get, accountant.creditor());
+                config, context, bindings::get, accountant.creditor(), produceBudget);
 
         final KafkaCacheBootstrapFactory cacheBootstrapFactory = new KafkaCacheBootstrapFactory(
             config, context, bindings::get);
@@ -111,7 +116,7 @@ public final class KafkaCacheClientFactory implements KafkaStreamFactory
 
         this.kafkaTypeId = context.supplyTypeId(KafkaBinding.NAME);
         this.factories = factories;
-        this.cacheProduceFactory = cacheProduceFactory;
+        this.produceBudget = produceBudget;
         this.bindings = bindings;
         this.context = context;
     }
@@ -127,7 +132,7 @@ public final class KafkaCacheClientFactory implements KafkaStreamFactory
     @Override
     public void close()
     {
-        cacheProduceFactory.close();
+        produceBudget.close();
     }
 
     @Override
