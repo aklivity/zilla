@@ -276,7 +276,7 @@ public class KafkaEventContext
         long bindingId,
         String topic,
         long workerBudget,
-        int segmentBytes)
+        int entryBytes)
     {
         KafkaEventExFW extension = kafkaEventExRW
             .wrap(extensionBuffer, 0, extensionBuffer.capacity())
@@ -284,7 +284,7 @@ public class KafkaEventContext
                 .typeId(PRODUCE_STAGING_UNDERSIZED.value())
                 .topic(topic)
                 .workerBudget(workerBudget)
-                .segmentBytes(segmentBytes)
+                .entryBytes(entryBytes)
             )
             .build();
         EventFW event = eventRW
