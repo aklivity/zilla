@@ -151,6 +151,15 @@ public class ProduceIT
 
     @Test
     @Specification({
+        "${app}/message.values.partitions.interleaved/client",
+        "${app}/message.values.partitions.interleaved/server"})
+    public void shouldSendMessageValuesPartitionsInterleaved() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/message.values.partitions/client",
         "${app}/message.values.partitions/server"})
     public void shouldSendMessageValuesPartitions() throws Exception
