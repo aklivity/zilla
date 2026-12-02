@@ -936,8 +936,6 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
 
             members.entrySet().removeIf(m -> !memberIds.contains(m.getKey()));
 
-            streams.forEach(s -> s.offsetCommit.onOffsetCommitJoined(traceId));
-
             doPartitionAssignment(traceId, authorization);
         }
 
@@ -1005,6 +1003,8 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
 
                 assignments.put(ta.topic().asString(), new TopicConsumer(partitions, topicConsumers));
             });
+
+            streams.forEach(s -> s.offsetCommit.onOffsetCommitAssigned(traceId));
         }
 
         private void onConsumerReplyEnd(
@@ -1789,7 +1789,7 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
             int leaderEpoch,
             long correlationId)
         {
-            if (delegate.fanout.memberId != null)
+            if (delegate.fanout.assignments.containsKey(delegate.topic))
             {
                 doOffsetCommitInitialBegin(traceId, 0);
             }
@@ -1818,7 +1818,7 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
             doOffsetCommit(traceId, authorization);
         }
 
-        private void onOffsetCommitJoined(
+        private void onOffsetCommitAssigned(
             long traceId)
         {
             if (!commitRequests.isEmpty())
