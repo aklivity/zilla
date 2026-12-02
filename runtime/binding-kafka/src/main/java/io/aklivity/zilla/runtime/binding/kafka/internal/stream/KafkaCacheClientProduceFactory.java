@@ -1199,7 +1199,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 }
             }
 
-            final long currentLastAckOffsetHighWatermark = lastAckOffsetHighWatermark;
             ackOffsetHighWatermark(error, traceId, partitionOffset, ackOffset, timestamp);
 
             if (error == NO_ERROR)
@@ -1207,7 +1206,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 ackNoneEntries(traceId);
             }
 
-            if (error != NO_ERROR && lastAckOffsetHighWatermark > currentLastAckOffsetHighWatermark)
+            if (error != NO_ERROR)
             {
                 doClientFanReplyWindow(traceId);
             }
