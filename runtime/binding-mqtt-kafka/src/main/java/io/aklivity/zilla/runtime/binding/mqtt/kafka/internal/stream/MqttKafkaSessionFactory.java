@@ -146,7 +146,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
     private static final byte SLASH_BYTE = (byte) '/';
     private static final KafkaAckMode KAFKA_SESSION_STATE_ACK_MODE = IN_SYNC_REPLICAS;
     private static final KafkaAckMode KAFKA_SIGNAL_ACK_MODE = IN_SYNC_REPLICAS;
-    private static final KafkaAckMode KAFKA_OFFSET_COMMIT_ACK_MODE = KafkaAckMode.LEADER_ONLY;
+    private static final KafkaAckMode KAFKA_OFFSET_COMMIT_ACK_MODE = IN_SYNC_REPLICAS;
     private static final String KAFKA_TYPE_NAME = "kafka";
     private static final String MQTT_TYPE_NAME = "mqtt";
     private static final String OFFSETS_KEY_POSTFIX = "#offsets";
