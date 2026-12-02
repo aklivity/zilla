@@ -17,9 +17,11 @@ package io.aklivity.zilla.runtime.binding.kafka.internal.cache;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.time.Clock;
 import java.util.ArrayList;
 import java.util.List;
@@ -190,6 +192,159 @@ public class KafkaCacheCursorTest
 
         replaced.segment().close();
         following.segment().close();
+    }
+
+    @Test
+    public void shouldContinueAtItsOffsetWhenItsSegmentNodeIsRemoved() throws Exception
+    {
+        final Random random = new Random(0x2f1c);
+        final KafkaCachePartition partition = newPartition();
+        final Node first = partition.append(0L);
+        final KafkaCacheCursor cursor = newCursor();
+        cursor.init(first, 0L, -1L);
+
+        Node head = first;
+        int rolledOffset = -1;
+        for (int offset = 0; rolledOffset == -1; offset++)
+        {
+            final Message message = newMessage(random);
+            final Node next = partition.newHeadIfNecessary(offset, message.key, VALUE_SIZE, 0, message.headers.sizeof());
+            if (next != head)
+            {
+                head = next;
+                rolledOffset = offset;
+                first.remove();
+
+                assertNull("nothing at the offset yet", cursor.next(entryRO));
+
+                appendEntry(partition, offset, message);
+            }
+            else
+            {
+                appendEntry(partition, offset, message);
+
+                KafkaCacheEntryFW entry;
+                while ((entry = cursor.next(entryRO)) != null)
+                {
+                    cursor.advance(entry.offset$() + 1);
+                }
+            }
+        }
+
+        for (int offset = rolledOffset + 1; offset < rolledOffset + 4; offset++)
+        {
+            final Message message = newMessage(random);
+            partition.newHeadIfNecessary(offset, message.key, VALUE_SIZE, 0, message.headers.sizeof());
+            appendEntry(partition, offset, message);
+        }
+
+        final List<Long> actual = new ArrayList<>();
+        KafkaCacheEntryFW entry;
+        while ((entry = cursor.next(entryRO)) != null)
+        {
+            actual.add(entry.offset$());
+            cursor.advance(entry.offset$() + 1);
+        }
+        cursor.close();
+
+        final List<Long> expected = new ArrayList<>();
+        for (long offset = rolledOffset; offset < rolledOffset + 4; offset++)
+        {
+            expected.add(offset);
+        }
+        assertEquals(expected, actual);
+
+        partition.deleteAll();
+    }
+
+    @Test
+    public void shouldContinueAtTheAdvancedOffsetWhenItHasNoEntry() throws Exception
+    {
+        final Random random = new Random(0x51e7);
+        final KafkaCachePartition partition = newPartition();
+        final Node first = partition.append(0L);
+        final KafkaCacheCursor cursor = newCursor();
+        cursor.init(first, 0L, -1L);
+
+        for (int offset = 0; offset < 5; offset++)
+        {
+            final Message message = newMessage(random);
+            partition.newHeadIfNecessary(offset, message.key, VALUE_SIZE, 0, message.headers.sizeof());
+            appendEntry(partition, offset, message);
+        }
+
+        KafkaCacheEntryFW entry;
+        while ((entry = cursor.next(entryRO)) != null)
+        {
+            cursor.advance(entry.offset$() + 1);
+        }
+
+        for (int offset = 5; offset < 10; offset++)
+        {
+            final Message message = newMessage(random);
+            partition.newHeadIfNecessary(offset, message.key, VALUE_SIZE, 0, message.headers.sizeof());
+            appendEntry(partition, offset, message);
+        }
+
+        cursor.advance(8L);
+
+        final List<Long> actual = new ArrayList<>();
+        while ((entry = cursor.next(entryRO)) != null)
+        {
+            actual.add(entry.offset$());
+            cursor.advance(entry.offset$() + 1);
+        }
+        cursor.close();
+
+        assertEquals(List.of(8L, 9L), actual);
+
+        partition.deleteAll();
+    }
+
+    @Test
+    public void shouldContinueIntoTheNextHeadWhenItsSegmentIsReplacedByAFilelessOne() throws Exception
+    {
+        final Random random = new Random(0x3c91);
+        final KafkaCachePartition partition = newPartition();
+        final Node first = partition.append(0L);
+        final KafkaCacheCursor cursor = newCursor();
+        cursor.init(first, 0L, -1L);
+
+        for (int offset = 0; offset < 5; offset++)
+        {
+            final Message message = newMessage(random);
+            partition.newHeadIfNecessary(offset, message.key, VALUE_SIZE, 0, message.headers.sizeof());
+            appendEntry(partition, offset, message);
+        }
+
+        KafkaCacheEntryFW entry;
+        while ((entry = cursor.next(entryRO)) != null)
+        {
+            cursor.advance(entry.offset$() + 1);
+        }
+
+        first.segment(KafkaCacheSegment.fileless(Clock.systemUTC(), Paths.get("."), "test", 0, 5L));
+
+        assertNull("nothing there yet", cursor.next(entryRO));
+
+        for (int offset = 5; offset < 9; offset++)
+        {
+            final Message message = newMessage(random);
+            partition.newHeadIfNecessary(offset, message.key, VALUE_SIZE, 0, message.headers.sizeof());
+            appendEntry(partition, offset, message);
+        }
+
+        final List<Long> actual = new ArrayList<>();
+        while ((entry = cursor.next(entryRO)) != null)
+        {
+            actual.add(entry.offset$());
+            cursor.advance(entry.offset$() + 1);
+        }
+        cursor.close();
+
+        assertEquals(List.of(5L, 6L, 7L, 8L), actual);
+
+        partition.deleteAll();
     }
 
     private KafkaCachePartition newPartition() throws Exception
