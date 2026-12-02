@@ -107,7 +107,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
     private static final Int2IntHashMap MQTT_ACKNOWLEDGEMENT_REASON_CODES;
     private static final int OFFSET_METADATA_VERSION = 1;
     private static final String OFFSETS_KEY_POSTFIX = "#offsets";
-    private static final KafkaAckMode KAFKA_OFFSET_COMMIT_ACK_MODE = KafkaAckMode.LEADER_ONLY;
+    private static final KafkaAckMode KAFKA_OFFSET_COMMIT_ACK_MODE = IN_SYNC_REPLICAS;
 
     static
     {
