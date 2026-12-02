@@ -240,19 +240,19 @@ public class TcpServerFactory implements TcpStreamFactory
             {
                 listeners[index] = bindListener(options, options.ports[index]);
             }
+
+            for (ServerSocketChannel listener : listeners)
+            {
+                final PollerKey key = supplyPollerKey.apply(listener);
+                key.attach(binding);
+                key.handler(OP_ACCEPT, netAcceptable);
+                key.register(OP_ACCEPT);
+            }
         }
-        catch (IOException ex)
+        catch (Throwable ex)
         {
             quietCloseAll(listeners);
             LangUtil.rethrowUnchecked(ex);
-        }
-
-        for (ServerSocketChannel listener : listeners)
-        {
-            final PollerKey key = supplyPollerKey.apply(listener);
-            key.attach(binding);
-            key.handler(OP_ACCEPT, netAcceptable);
-            key.register(OP_ACCEPT);
         }
 
         listenersById.put(binding.id, listeners);
