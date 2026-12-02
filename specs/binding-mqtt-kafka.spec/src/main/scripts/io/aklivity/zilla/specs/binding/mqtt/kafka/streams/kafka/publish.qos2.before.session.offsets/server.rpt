@@ -107,6 +107,7 @@ read zilla:begin.ext ${kafka:matchBeginEx()
                             .merged()
                                 .capabilities("PRODUCE_ONLY")
                                 .topic("mqtt-sessions")
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
@@ -243,6 +244,7 @@ read zilla:begin.ext ${kafka:matchBeginEx()
                             .merged()
                                 .capabilities("PRODUCE_ONLY")
                                 .topic("mqtt-sessions")
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
