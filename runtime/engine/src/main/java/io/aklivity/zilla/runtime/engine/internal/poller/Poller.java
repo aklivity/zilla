@@ -63,7 +63,6 @@ public final class Poller extends TransportPoller
 
     public void wakeup()
     {
-        // the ring publishes its tail with a release store, so fence it before reading sleeping
         VarHandle.fullFence();
 
         if (sleeping)
