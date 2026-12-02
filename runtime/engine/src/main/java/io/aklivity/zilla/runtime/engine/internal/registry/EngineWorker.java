@@ -259,6 +259,7 @@ public class EngineWorker implements EngineContext, Agent
 
     private final Poller poller;
     private final IntFunction<Runnable> supplyWaker;
+    private final EngineWorkerExts workerExts;
     private final BooleanSupplier streamsPending;
     private final boolean workerWakeup;
 
@@ -343,7 +344,8 @@ public class EngineWorker implements EngineContext, Agent
         boolean readonly,
         Consumer<NamespaceConfig> process,
         EngineBoss boss,
-        IntFunction<Runnable> supplyWaker)
+        IntFunction<Runnable> supplyWaker,
+        EngineWorkerExts workerExts)
     {
         this.localIndex = index;
         this.selfNodeId = nodeId;
@@ -502,6 +504,7 @@ public class EngineWorker implements EngineContext, Agent
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersBoundMetricId, 0, null),
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersUnboundMetricId, 0, null));
         this.supplyWaker = supplyWaker;
+        this.workerExts = workerExts;
         this.streamsPending = () -> streamsBuffer.consumerPosition() != streamsBuffer.producerPosition();
         this.rebalancedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
             router.supplyLabelId(EngineWorkersUsageRebalancedMetric.NAME), 0, null);
@@ -1109,6 +1112,7 @@ public class EngineWorker implements EngineContext, Agent
     {
         try
         {
+            workerExts.onStart(this);
             doInit();
         }
         finally
@@ -1257,6 +1261,18 @@ public class EngineWorker implements EngineContext, Agent
 
     @Override
     public void onClose()
+    {
+        try
+        {
+            closeWorker();
+        }
+        finally
+        {
+            workerExts.onClose(this);
+        }
+    }
+
+    private void closeWorker()
     {
         if (config.detachOnClose())
         {

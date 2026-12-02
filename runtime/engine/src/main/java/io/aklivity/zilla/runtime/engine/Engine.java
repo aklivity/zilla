@@ -87,6 +87,7 @@ import io.aklivity.zilla.runtime.engine.internal.event.io.EventWriter;
 import io.aklivity.zilla.runtime.engine.internal.registry.EngineBoss;
 import io.aklivity.zilla.runtime.engine.internal.registry.EngineManager;
 import io.aklivity.zilla.runtime.engine.internal.registry.EngineWorker;
+import io.aklivity.zilla.runtime.engine.internal.registry.EngineWorkerExts;
 import io.aklivity.zilla.runtime.engine.metrics.Collector;
 import io.aklivity.zilla.runtime.engine.metrics.MetricGroup;
 import io.aklivity.zilla.runtime.engine.model.Model;
@@ -234,6 +235,8 @@ public final class Engine implements Collector, AutoCloseable
             .build();
         this.routerConfig = routerConfig;
 
+        final EngineWorkerExts workerExts = EngineWorkerExts.load();
+
         List<EngineWorker> workers = new ArrayList<>(workerCount);
         for (int workerIndex = 0; workerIndex < workerCount; workerIndex++)
         {
@@ -241,7 +244,7 @@ public final class Engine implements Collector, AutoCloseable
                 new EngineWorker(config, tasks, diagnoseOnError, tuning::affinity, bindings, exporters,
                     guards, vaults, catalogs, embeddings, classifiers, models, metricGroups, stores, router, nodeId, routerConfig,
                     this, this::supplyEventReader, eventFormatterFactory, workerIndex, readonly, this::process, boss,
-                    this::supplyWaker);
+                    this::supplyWaker, workerExts);
             workers.add(worker);
         }
         this.workers = workers;

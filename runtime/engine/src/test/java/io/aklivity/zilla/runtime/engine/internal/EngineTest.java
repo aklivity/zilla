@@ -24,8 +24,10 @@ import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasItems;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.notNullValue;
+import static org.hamcrest.Matchers.sameInstance;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
@@ -39,6 +41,7 @@ import java.util.Comparator;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Properties;
+import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.CountDownLatch;
 
 import org.junit.Before;
@@ -46,10 +49,12 @@ import org.junit.Test;
 
 import io.aklivity.zilla.runtime.engine.Engine;
 import io.aklivity.zilla.runtime.engine.EngineConfiguration;
+import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageReader;
 import io.aklivity.zilla.runtime.engine.event.EventFormatter;
 import io.aklivity.zilla.runtime.engine.ext.EngineExtContext;
 import io.aklivity.zilla.runtime.engine.ext.EngineExtSpi;
+import io.aklivity.zilla.runtime.engine.ext.EngineWorkerExtSpi;
 import io.aklivity.zilla.runtime.engine.internal.event.EngineEventContext;
 import io.aklivity.zilla.runtime.engine.test.internal.TestContextClosures;
 
@@ -64,6 +69,71 @@ public class EngineTest
         properties.put(ENGINE_DIRECTORY.name(), "target/zilla-itests");
         properties.put(ENGINE_WORKERS.name(), "1");
         properties.put(ENGINE_WORKER_CAPACITY.name(), "64");
+    }
+
+    @Test
+    public void shouldStartAndCloseEachWorkerExtOnItsWorkerThread()
+    {
+        properties.put(ENGINE_WORKERS.name(), "2");
+        EngineConfiguration config = new EngineConfiguration(properties);
+        List<Throwable> errors = new LinkedList<>();
+        TestEngineWorkerExt.arm();
+        try (Engine engine = Engine.builder()
+                .config(config)
+                .errorHandler(errors::add)
+                .build())
+        {
+            engine.start();
+
+            assertThat(TestEngineWorkerExt.calls("start"), hasSize(2));
+        }
+        catch (Throwable ex)
+        {
+            errors.add(ex);
+        }
+        finally
+        {
+            TestEngineWorkerExt.disarm();
+            assertThat(errors, empty());
+        }
+
+        for (int index = 0; index < 2; index++)
+        {
+            final int workerIndex = index;
+            final List<TestEngineWorkerExt.Call> started = TestEngineWorkerExt.calls("start", workerIndex);
+            final List<TestEngineWorkerExt.Call> closed = TestEngineWorkerExt.calls("close", workerIndex);
+
+            assertThat(started, hasSize(1));
+            assertThat(closed, hasSize(1));
+            assertThat(started.get(0).thread().getName(), equalTo("engine/worker#" + workerIndex));
+            assertThat(closed.get(0).thread(), sameInstance(started.get(0).thread()));
+        }
+    }
+
+    @Test
+    public void shouldNotCallWorkerExtWhenNotArmed()
+    {
+        EngineConfiguration config = new EngineConfiguration(properties);
+        List<Throwable> errors = new LinkedList<>();
+        TestEngineWorkerExt.arm();
+        TestEngineWorkerExt.disarm();
+        try (Engine engine = Engine.builder()
+                .config(config)
+                .errorHandler(errors::add)
+                .build())
+        {
+            engine.start();
+        }
+        catch (Throwable ex)
+        {
+            errors.add(ex);
+        }
+        finally
+        {
+            assertThat(errors, empty());
+        }
+
+        assertThat(TestEngineWorkerExt.calls(), empty());
     }
 
     @Test
@@ -667,6 +737,73 @@ public class EngineTest
         finally
         {
             assertThat(errors, empty());
+        }
+    }
+
+    public static final class TestEngineWorkerExt implements EngineWorkerExtSpi
+    {
+        private static final List<Call> CALLS = new CopyOnWriteArrayList<>();
+
+        private static volatile boolean armed;
+
+        public record Call(
+            String event,
+            int index,
+            Thread thread)
+        {
+        }
+
+        public static void arm()
+        {
+            CALLS.clear();
+            armed = true;
+        }
+
+        public static void disarm()
+        {
+            armed = false;
+        }
+
+        public static List<Call> calls()
+        {
+            return CALLS;
+        }
+
+        public static List<Call> calls(
+            String event)
+        {
+            return CALLS.stream().filter(call -> call.event().equals(event)).toList();
+        }
+
+        public static List<Call> calls(
+            String event,
+            int index)
+        {
+            return calls(event).stream().filter(call -> call.index() == index).toList();
+        }
+
+        @Override
+        public void onStart(
+            EngineContext context)
+        {
+            record("start", context);
+        }
+
+        @Override
+        public void onClose(
+            EngineContext context)
+        {
+            record("close", context);
+        }
+
+        private static void record(
+            String event,
+            EngineContext context)
+        {
+            if (armed)
+            {
+                CALLS.add(new Call(event, context.index(), Thread.currentThread()));
+            }
         }
     }
 
