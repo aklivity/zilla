@@ -62,6 +62,7 @@ read zilla:begin.ext ${kafka:matchBeginEx()
                                 .filter()
                                     .key("client-1#will")
                                     .build()
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
