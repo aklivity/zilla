@@ -390,7 +390,8 @@ public class KafkaCachePartitionTest
 
         assertTrue(partition.idleHead(1L));
         assertTrue(partition.releaseIdleHead(1L, claims));
-        assertTrue(partition.head().sentinel());
+        assertSame(head, partition.head());
+        assertTrue(head.segment().fileless());
         assertEquals(1, claims.segments().size());
     }
 
@@ -449,7 +450,7 @@ public class KafkaCachePartitionTest
 
         assertEquals(List.of(allocated), claims.bytes());
         assertTrue(allocated > 0);
-        assertTrue(head.segment().closed());
+        assertTrue(claims.segments().get(0).closed());
         assertEquals(allocated, claims.creditable());
     }
 
@@ -495,7 +496,7 @@ public class KafkaCachePartitionTest
         Node head = partition.newProduceHeadIfNecessary(0L, key, 2000, 0, headers.sizeof(), 256);
 
         assertNull(head);
-        assertTrue(partition.head().sentinel());
+        assertTrue(partition.head().segment().fileless());
     }
 
     @Test
@@ -753,7 +754,7 @@ public class KafkaCachePartitionTest
 
         assertTrue(Files.exists(headLog));
         assertSame(head, partition.head());
-        assertEquals(1, claims.segments().size());
+        assertEquals(2, claims.segments().size());
     }
 
     @Test

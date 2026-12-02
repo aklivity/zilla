@@ -20,6 +20,7 @@ import java.util.Iterator;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 
 import org.agrona.collections.IntArrayList;
 
@@ -37,13 +38,16 @@ public final class KafkaCacheClientProduceBudget implements KafkaCacheProduceRec
     private final IntArrayList reclaimedBytes;
     private final Set<KafkaCacheProduceIdleHead> idleHeads;
     private final long capacity;
+    private final Consumer<Runnable> dispatch;
 
     public KafkaCacheClientProduceBudget(
         BudgetCreditor creditor,
         long budgetId,
-        long capacity)
+        long capacity,
+        Consumer<Runnable> dispatch)
     {
         this.creditor = creditor;
+        this.dispatch = dispatch;
         this.budgetId = budgetId;
         this.budgetIndex = creditor.acquire(budgetId);
         this.reclaimedSegments = new ArrayList<>();
@@ -108,6 +112,8 @@ public final class KafkaCacheClientProduceBudget implements KafkaCacheProduceRec
     {
         reclaimedSegments.add(segment);
         reclaimedBytes.addInt(bytes);
+
+        segment.whenClosed(() -> dispatch.accept(() -> creditClosed(0L)));
 
         creditClosed(0L);
     }

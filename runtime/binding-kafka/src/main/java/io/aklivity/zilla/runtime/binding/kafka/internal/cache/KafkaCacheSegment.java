@@ -21,6 +21,7 @@ import static io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaTimest
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
 
 import org.agrona.IoUtil;
@@ -38,6 +39,7 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
     private final String name;
     private final int id;
     private final long baseOffset;
+    private final AtomicReference<Runnable> closedHook = new AtomicReference<>();
     private long timestamp;
 
     private final KafkaCacheFile logFile;
@@ -359,6 +361,11 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
 
     public KafkaCacheSegment freeze()
     {
+        return fileless() ? this : freezeFiles();
+    }
+
+    private KafkaCacheSegment freezeFiles()
+    {
         final boolean produce = hashFile.fileless();
 
         logFile.freeze();
@@ -435,6 +442,17 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
         return this;
     }
 
+    public void whenClosed(
+        Runnable hook)
+    {
+        closedHook.set(hook);
+
+        if (closed())
+        {
+            runClosedHook();
+        }
+    }
+
     @Override
     protected void onClosed()
     {
@@ -444,5 +462,17 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
         nullsFile.close();
         deltaFile.close();
         keysFile.close();
+
+        runClosedHook();
+    }
+
+    private void runClosedHook()
+    {
+        final Runnable hook = closedHook.getAndSet(null);
+
+        if (hook != null)
+        {
+            hook.run();
+        }
     }
 }
