@@ -277,6 +277,7 @@ read zilla:begin.ext ${kafka:matchBeginEx()
                                 .filter()
                                     .key("client")
                                     .build()
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
@@ -557,6 +558,7 @@ read zilla:begin.ext ${kafka:matchBeginEx()
                                 .filter()
                                     .key("client")
                                     .build()
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 

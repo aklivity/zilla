@@ -59,6 +59,7 @@ write zilla:begin.ext ${kafka:beginEx()
                                 .filter()
                                     .key("client-1")
                                     .build()
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
@@ -68,6 +69,7 @@ read zilla:begin.ext ${kafka:beginEx()
                                 .capabilities("PRODUCE_AND_FETCH")
                                 .topic("mqtt-sessions")
                                 .config("cleanup.policy", "delete")
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
