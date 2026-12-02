@@ -88,7 +88,8 @@ public final class KafkaCacheClientFactory implements KafkaStreamFactory
                 config, context, bindings::get, accountant::supplyDebitor, supplyCache, supplyCacheRoute);
 
         final KafkaCacheClientProduceBudget produceBudget = new KafkaCacheClientProduceBudget(
-                context.creditor(), context.supplyBudgetId(), KafkaCacheTopicConfig.produceWorkerBudget(config));
+                context.creditor(), context.supplyBudgetId(), KafkaCacheTopicConfig.produceWorkerBudget(config),
+                context::dispatch);
 
         final KafkaCacheClientProduceFactory cacheProduceFactory = new KafkaCacheClientProduceFactory(
                 config, context, bindings::get, supplyCache, supplyCacheRoute, produceBudget);
