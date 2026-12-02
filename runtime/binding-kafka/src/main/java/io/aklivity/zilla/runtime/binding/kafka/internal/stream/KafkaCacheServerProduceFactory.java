@@ -1353,26 +1353,13 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             final KafkaProduceBeginExFW kafkaProduceBeginEx = kafkaBeginEx.produce();
             final long partitionOffset = kafkaProduceBeginEx.partition().partitionOffset() + 1;
 
-            cursor.offset = partitionOffset;
-            initServerCursor();
-        }
+            KafkaCachePartition.Node segmentNode = partition.seekNotBefore(partitionOffset);
 
-        private void initServerCursor()
-        {
-            if (!cursor.initialized())
+            if (segmentNode.sentinel())
             {
-                KafkaCachePartition.Node segmentNode = partition.seekNotBefore(cursor.offset);
-
-                if (segmentNode.sentinel())
-                {
-                    segmentNode = segmentNode.next();
-                }
-
-                if (!segmentNode.sentinel())
-                {
-                    cursor.init(segmentNode, cursor.offset, DEFAULT_LATEST_OFFSET);
-                }
+                segmentNode = segmentNode.next();
             }
+            cursor.init(segmentNode, partitionOffset, DEFAULT_LATEST_OFFSET);
         }
 
         private void onServerInitialFlush(
@@ -1438,15 +1425,13 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         public void drain(
             long traceId)
         {
-            initServerCursor();
-
             if (cursor.offset <= partitionOffset && isProgressing)
             {
                 doProduceInitialData(traceId);
             }
-            else if (cursor.stale())
+            else
             {
-                doProduceInitialIdle(traceId);
+                cursor.next(entryRO);
             }
 
             partition.consume(cursor.offset - 1);
@@ -1753,15 +1738,6 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                                                                        .ackOffset(ackOffset))
                                                         .build()
                                                         .sizeof()));
-        }
-
-        private void doProduceInitialIdle(
-            long traceId)
-        {
-            cursor.next(entryRO);
-            partition.consume(cursor.offset - 1);
-
-            doFlushServerReplyConsumed(traceId);
         }
 
         private void doFlushServerReplyConsumed(
