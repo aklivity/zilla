@@ -258,7 +258,7 @@ public class EngineWorker implements EngineContext, Agent
     private final LongFunction<Affinity> resolveAffinity;
 
     private final Poller poller;
-    private final Poller[] pollers;
+    private final IntConsumer wakeup;
     private final BooleanSupplier streamsPending;
     private final boolean workerWakeup;
 
@@ -343,7 +343,7 @@ public class EngineWorker implements EngineContext, Agent
         boolean readonly,
         Consumer<NamespaceConfig> process,
         EngineBoss boss,
-        Poller[] pollers)
+        IntConsumer wakeup)
     {
         this.localIndex = index;
         this.selfNodeId = nodeId;
@@ -501,8 +501,7 @@ public class EngineWorker implements EngineContext, Agent
         this.poller = new Poller(
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersBoundMetricId, 0, null),
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersUnboundMetricId, 0, null));
-        this.pollers = pollers;
-        pollers[index] = poller;
+        this.wakeup = wakeup;
         this.streamsPending = () -> streamsBuffer.consumerPosition() != streamsBuffer.producerPosition();
         this.rebalancedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
             router.supplyLabelId(EngineWorkersUsageRebalancedMetric.NAME), 0, null);
@@ -1249,6 +1248,11 @@ public class EngineWorker implements EngineContext, Agent
             recordCapacity.accept(ENGINE_WORKER_CAPACITY_LIMIT.getAsInt(config));
             recordUtilization.accept(0);
         }
+    }
+
+    public void wakeup()
+    {
+        poller.wakeup();
     }
 
     @Override
@@ -2440,11 +2444,11 @@ public class EngineWorker implements EngineContext, Agent
     private Target newTarget(
         int index)
     {
-        final Runnable wakeup = workerWakeup && index != localIndex && index < pollers.length && pollers[index] != null
-            ? pollers[index]::wakeup
+        final Runnable wakeupTarget = workerWakeup && index != localIndex
+            ? () -> wakeup.accept(index)
             : null;
 
-        return new Target(config, index, writeBuffer, correlations, streams, streamSets, throttles, budgetHandles, wakeup);
+        return new Target(config, index, writeBuffer, correlations, streams, streamSets, throttles, budgetHandles, wakeupTarget);
     }
 
     private DefaultBudgetDebitor newBudgetDebitor(

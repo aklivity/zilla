@@ -84,7 +84,6 @@ import io.aklivity.zilla.runtime.engine.internal.Tuning;
 import io.aklivity.zilla.runtime.engine.internal.event.EngineEventContext;
 import io.aklivity.zilla.runtime.engine.internal.event.io.EventReader;
 import io.aklivity.zilla.runtime.engine.internal.event.io.EventWriter;
-import io.aklivity.zilla.runtime.engine.internal.poller.Poller;
 import io.aklivity.zilla.runtime.engine.internal.registry.EngineBoss;
 import io.aklivity.zilla.runtime.engine.internal.registry.EngineManager;
 import io.aklivity.zilla.runtime.engine.internal.registry.EngineWorker;
@@ -236,13 +235,13 @@ public final class Engine implements Collector, AutoCloseable
         this.routerConfig = routerConfig;
 
         List<EngineWorker> workers = new ArrayList<>(workerCount);
-        final Poller[] pollers = new Poller[workerCount];
         for (int workerIndex = 0; workerIndex < workerCount; workerIndex++)
         {
             EngineWorker worker =
                 new EngineWorker(config, tasks, diagnoseOnError, tuning::affinity, bindings, exporters,
                     guards, vaults, catalogs, embeddings, classifiers, models, metricGroups, stores, router, nodeId, routerConfig,
-                    this, this::supplyEventReader, eventFormatterFactory, workerIndex, readonly, this::process, boss, pollers);
+                    this, this::supplyEventReader, eventFormatterFactory, workerIndex, readonly, this::process, boss,
+                    this::wakeupWorker);
             workers.add(worker);
         }
         this.workers = workers;
@@ -694,6 +693,15 @@ public final class Engine implements Collector, AutoCloseable
             }
         }
         return merged.values().toArray(long[][]::new);
+    }
+
+    private void wakeupWorker(
+        int index)
+    {
+        if (index < workers.size())
+        {
+            workers.get(index).wakeup();
+        }
     }
 
     public MessageReader supplyEventReader()
