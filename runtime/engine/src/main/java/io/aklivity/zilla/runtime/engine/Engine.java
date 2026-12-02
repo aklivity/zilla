@@ -240,7 +240,8 @@ public final class Engine implements Collector, AutoCloseable
             EngineWorker worker =
                 new EngineWorker(config, tasks, diagnoseOnError, tuning::affinity, bindings, exporters,
                     guards, vaults, catalogs, embeddings, classifiers, models, metricGroups, stores, router, nodeId, routerConfig,
-                    this, this::supplyEventReader, eventFormatterFactory, workerIndex, readonly, this::process, boss);
+                    this, this::supplyEventReader, eventFormatterFactory, workerIndex, readonly, this::process, boss,
+                    this::supplyWaker);
             workers.add(worker);
         }
         this.workers = workers;
@@ -692,6 +693,14 @@ public final class Engine implements Collector, AutoCloseable
             }
         }
         return merged.values().toArray(long[][]::new);
+    }
+
+    private Runnable supplyWaker(
+        int index)
+    {
+        assert index < workers.size();
+
+        return workers.get(index)::wakeup;
     }
 
     public MessageReader supplyEventReader()

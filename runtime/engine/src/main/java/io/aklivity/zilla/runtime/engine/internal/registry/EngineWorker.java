@@ -72,6 +72,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
@@ -257,6 +258,9 @@ public class EngineWorker implements EngineContext, Agent
     private final LongFunction<Affinity> resolveAffinity;
 
     private final Poller poller;
+    private final IntFunction<Runnable> supplyWaker;
+    private final BooleanSupplier streamsPending;
+    private final boolean workerWakeup;
 
     private final DefaultBudgetCreditor creditor;
     private final Int2ObjectHashMap<DefaultBudgetDebitor> debitorsByIndex;
@@ -338,7 +342,8 @@ public class EngineWorker implements EngineContext, Agent
         int index,
         boolean readonly,
         Consumer<NamespaceConfig> process,
-        EngineBoss boss)
+        EngineBoss boss,
+        IntFunction<Runnable> supplyWaker)
     {
         this.localIndex = index;
         this.selfNodeId = nodeId;
@@ -358,6 +363,7 @@ public class EngineWorker implements EngineContext, Agent
                     ? config.maxSelectMillis() != 0 ? config.maxParkNanosBeforeSelect() : config.maxParkNanos()
                     : config.maxParkNanos());
         this.maxSelectMillis = config.maxSelectMillis();
+        this.workerWakeup = config.workerWakeup();
         this.maxIdleCount = config.maxIdleCount();
         this.boss = boss;
 
@@ -495,6 +501,8 @@ public class EngineWorker implements EngineContext, Agent
         this.poller = new Poller(
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersBoundMetricId, 0, null),
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersUnboundMetricId, 0, null));
+        this.supplyWaker = supplyWaker;
+        this.streamsPending = () -> streamsBuffer.consumerPosition() != streamsBuffer.producerPosition();
         this.rebalancedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
             router.supplyLabelId(EngineWorkersUsageRebalancedMetric.NAME), 0, null);
     }
@@ -1076,7 +1084,14 @@ public class EngineWorker implements EngineContext, Agent
                 idleCount++ >= maxIdleCount)
             {
                 idleCount = 0;
-                poller.doWork(maxSelectMillis);
+                if (workerWakeup)
+                {
+                    poller.doWork(maxSelectMillis, streamsPending);
+                }
+                else
+                {
+                    poller.doWork(maxSelectMillis);
+                }
             }
         }
         catch (Throwable ex)
@@ -1233,6 +1248,11 @@ public class EngineWorker implements EngineContext, Agent
             recordCapacity.accept(ENGINE_WORKER_CAPACITY_LIMIT.getAsInt(config));
             recordUtilization.accept(0);
         }
+    }
+
+    public void wakeup()
+    {
+        poller.wakeup();
     }
 
     @Override
@@ -2424,7 +2444,11 @@ public class EngineWorker implements EngineContext, Agent
     private Target newTarget(
         int index)
     {
-        return new Target(config, index, writeBuffer, correlations, streams, streamSets, throttles, budgetHandles);
+        final IntFunction<Runnable> supplyTargetWaker =
+            workerWakeup && index != localIndex && index < config.workers() ? supplyWaker : null;
+
+        return new Target(config, index, writeBuffer, correlations, streams, streamSets, throttles, budgetHandles,
+            supplyTargetWaker);
     }
 
     private DefaultBudgetDebitor newBudgetDebitor(
@@ -2734,6 +2758,7 @@ public class EngineWorker implements EngineContext, Agent
                 .build();
 
             streamsBuffer.write(signal.typeId(), signal.buffer(), signal.offset(), signal.sizeof());
+            wakeup();
         }
 
         private void signal(
@@ -2770,6 +2795,15 @@ public class EngineWorker implements EngineContext, Agent
                                             .build();
 
             streamsBuffer.write(signal.typeId(), signal.buffer(), signal.offset(), signal.sizeof());
+            wakeup();
+        }
+
+        private void wakeup()
+        {
+            if (workerWakeup)
+            {
+                poller.wakeup();
+            }
         }
     }
 

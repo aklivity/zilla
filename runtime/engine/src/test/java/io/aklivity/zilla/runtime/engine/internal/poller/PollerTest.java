@@ -17,6 +17,8 @@ package io.aklivity.zilla.runtime.engine.internal.poller;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThanOrEqualTo;
+import static org.hamcrest.Matchers.lessThan;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -24,6 +26,8 @@ import java.net.InetSocketAddress;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.ServerSocketChannel;
 import java.nio.channels.SocketChannel;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.After;
@@ -49,6 +53,53 @@ public class PollerTest
     public void closePoller()
     {
         poller.onClose();
+    }
+
+    @Test
+    public void shouldReturnFromBlockingSelectWhenWokenWhileSleeping() throws Exception
+    {
+        final CountDownLatch sleeping = new CountDownLatch(1);
+        final AtomicLong elapsed = new AtomicLong();
+        final Thread worker = new Thread(() ->
+        {
+            final long start = System.nanoTime();
+            poller.doWork(10_000, () ->
+            {
+                sleeping.countDown();
+                return false;
+            });
+            elapsed.set(TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start));
+        });
+
+        worker.start();
+        sleeping.await();
+        poller.wakeup();
+        worker.join(5_000L);
+
+        assertThat(worker.isAlive(), equalTo(false));
+        assertThat(elapsed.get(), lessThan(5_000L));
+    }
+
+    @Test
+    public void shouldSkipBlockingSelectWhenWorkPending()
+    {
+        final long start = System.nanoTime();
+        poller.doWork(10_000, () -> true);
+        final long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+
+        assertThat(elapsed, lessThan(5_000L));
+    }
+
+    @Test
+    public void shouldNotInterruptBlockingSelectWhenWokenWhileNotSleeping()
+    {
+        poller.wakeup();
+
+        final long start = System.nanoTime();
+        poller.doWork(300);
+        final long elapsed = TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - start);
+
+        assertThat(elapsed, greaterThanOrEqualTo(250L));
     }
 
     @Test

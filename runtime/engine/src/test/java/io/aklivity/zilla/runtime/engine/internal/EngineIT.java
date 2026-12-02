@@ -66,6 +66,18 @@ public class EngineIT
     }
 
     @Test
+    @Configuration("server.yaml")
+    @Configure(name = "zilla.engine.workers", value = "2")
+    @Configure(name = "zilla.engine.worker.wakeup", value = "true")
+    @Specification({
+        "${net}/handshake/client",
+        "${app}/handshake.authorized/server"})
+    public void shouldHandshakeWithWorkerWakeup() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configure(name = ENGINE_LOCAL_CONFIG_URI_NAME, value = "src/main/resources/config/local.server.yaml")
     @Specification({
         "${net}/handshake/client",
