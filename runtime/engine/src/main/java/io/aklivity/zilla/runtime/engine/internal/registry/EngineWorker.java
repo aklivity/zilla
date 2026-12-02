@@ -2444,7 +2444,8 @@ public class EngineWorker implements EngineContext, Agent
     private Target newTarget(
         int index)
     {
-        final IntFunction<Runnable> supplyTargetWaker = workerWakeup && index != localIndex ? supplyWaker : null;
+        final IntFunction<Runnable> supplyTargetWaker =
+            workerWakeup && index != localIndex && index < config.workers() ? supplyWaker : null;
 
         return new Target(config, index, writeBuffer, correlations, streams, streamSets, throttles, budgetHandles,
             supplyTargetWaker);

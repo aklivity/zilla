@@ -698,7 +698,9 @@ public final class Engine implements Collector, AutoCloseable
     private Runnable supplyWaker(
         int index)
     {
-        return index < workers.size() ? workers.get(index)::wakeup : null;
+        assert index < workers.size();
+
+        return workers.get(index)::wakeup;
     }
 
     public MessageReader supplyEventReader()
