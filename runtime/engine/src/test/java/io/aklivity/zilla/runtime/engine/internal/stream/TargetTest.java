@@ -61,6 +61,7 @@ public class TargetTest
 
     private final MutableDirectBufferEx frameBuffer = new UnsafeBufferEx(new byte[1024]);
     private final AtomicInteger closes = new AtomicInteger();
+    private final AtomicInteger wakeups = new AtomicInteger();
 
     private StreamsLayout streamsLayout;
     private Int2ObjectHashMap<MessageConsumer>[] throttles;
@@ -92,7 +93,7 @@ public class TargetTest
 
         budgetHandles = new BudgetHandleRegistry();
         target = new Target(config, 0, new UnsafeBufferEx(new byte[1024]), new Long2ObjectHashMap<>(), streams,
-            new Long2ObjectHashMap<LongHashSet>(), throttles, budgetHandles);
+            new Long2ObjectHashMap<LongHashSet>(), throttles, budgetHandles, wakeups::incrementAndGet);
     }
 
     @After
@@ -100,6 +101,16 @@ public class TargetTest
     {
         target.close();
         streamsLayout.close();
+    }
+
+    @Test
+    public void shouldWakeTargetWorkerAfterEachFrameItWrites()
+    {
+        attach(REPLY_ID);
+
+        target.writeHandler().accept(end(REPLY_ID).typeId(), frameBuffer, 0, end(REPLY_ID).sizeof());
+
+        assertThat(wakeups.get(), equalTo(1));
     }
 
     @Test

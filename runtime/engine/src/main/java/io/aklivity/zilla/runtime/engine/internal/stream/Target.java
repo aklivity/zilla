@@ -77,7 +77,8 @@ public final class Target implements AutoCloseable
         Int2ObjectHashMap<MessageConsumer>[] streams,
         Long2ObjectHashMap<LongHashSet> streamSets,
         Int2ObjectHashMap<MessageConsumer>[] throttles,
-        BudgetHandleRegistry budgetHandles)
+        BudgetHandleRegistry budgetHandles,
+        Runnable wakeup)
     {
         this.timestamps = config.timestamps();
         this.localIndex = index;
@@ -91,7 +92,8 @@ public final class Target implements AutoCloseable
                 .readonly(true)
                 .build();
         this.streamsLayout = streamsLayout;
-        this.streamsBuffer = streamsLayout.streamsBuffer()::write;
+        final MessagePredicate streamsWrite = streamsLayout.streamsBuffer()::write;
+        this.streamsBuffer = wakeup != null ? (t, b, i, l) -> streamsWrite.test(t, b, i, l) && wake(wakeup) : streamsWrite;
 
         this.writeBuffer = writeBuffer;
         this.correlations = correlations;
@@ -129,6 +131,14 @@ public final class Target implements AutoCloseable
     public MessageConsumer writeHandler()
     {
         return writeHandler;
+    }
+
+    private static boolean wake(
+        Runnable wakeup)
+    {
+        wakeup.run();
+
+        return true;
     }
 
     private void handleWrite(

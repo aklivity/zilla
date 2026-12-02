@@ -92,6 +92,7 @@ public class EngineConfiguration extends Configuration
     public static final LongPropertyDef ENGINE_BACKOFF_MAX_PARK_NANOS;
     public static final LongPropertyDef ENGINE_BACKOFF_MAX_PARK_NANOS_BEFORE_SELECT;
     public static final IntPropertyDef ENGINE_BACKOFF_MAX_SELECT_MILLIS;
+    public static final BooleanPropertyDef ENGINE_WORKER_WAKEUP;
     public static final BooleanPropertyDef ENGINE_DRAIN_ON_CLOSE;
     public static final BooleanPropertyDef ENGINE_DETACH_ON_CLOSE;
     public static final BooleanPropertyDef ENGINE_SYNTHETIC_ABORT;
@@ -164,6 +165,7 @@ public class EngineConfiguration extends Configuration
             config.property("backoff.max.park.nanos.before.select", MICROSECONDS.toNanos(512L));
         ENGINE_BACKOFF_MAX_PARK_NANOS = config.property("backoff.max.park.nanos", MILLISECONDS.toNanos(100L));
         ENGINE_BACKOFF_MAX_SELECT_MILLIS = config.property("backoff.max.select.millis", 1);
+        ENGINE_WORKER_WAKEUP = config.property("worker.wakeup", false);
         ENGINE_DRAIN_ON_CLOSE = config.property("drain.on.close", false);
         ENGINE_DETACH_ON_CLOSE = config.property("detach.on.close", true);
         ENGINE_SYNTHETIC_ABORT = config.property("synthetic.abort", false);
@@ -362,6 +364,11 @@ public class EngineConfiguration extends Configuration
     public boolean detachOnClose()
     {
         return ENGINE_DETACH_ON_CLOSE.getAsBoolean(this);
+    }
+
+    public boolean workerWakeup()
+    {
+        return ENGINE_WORKER_WAKEUP.getAsBoolean(this);
     }
 
     public boolean drainOnClose()

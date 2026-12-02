@@ -18,6 +18,7 @@ package io.aklivity.zilla.runtime.engine.internal.poller;
 import static org.agrona.CloseHelper.quietClose;
 
 import java.io.IOException;
+import java.lang.invoke.VarHandle;
 import java.nio.channels.ClosedChannelException;
 import java.nio.channels.DatagramChannel;
 import java.nio.channels.SelectableChannel;
@@ -25,6 +26,7 @@ import java.nio.channels.SelectionKey;
 import java.nio.channels.ServerSocketChannel;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.LongConsumer;
 import java.util.stream.Stream;
@@ -42,6 +44,7 @@ public final class Poller extends TransportPoller
     private final List<SelectionKey> listeners;
 
     private int listenerSweepCycles;
+    private volatile boolean sleeping;
 
     public Poller()
     {
@@ -56,6 +59,17 @@ public final class Poller extends TransportPoller
         this.listenerBound = listenerBound;
         this.listenerUnbound = listenerUnbound;
         this.listeners = new ArrayList<>();
+    }
+
+    public void wakeup()
+    {
+        // the ring publishes its tail with a release store, so fence it before reading sleeping
+        VarHandle.fullFence();
+
+        if (sleeping)
+        {
+            selector.wakeup();
+        }
     }
 
     public int doWork()
@@ -95,8 +109,23 @@ public final class Poller extends TransportPoller
         return workDone;
     }
 
+    public int doWork(
+        int timeout,
+        BooleanSupplier pending)
+    {
+        sleeping = true;
+
+        final int workDone = pending.getAsBoolean() ? 0 : doWork(timeout);
+
+        sleeping = false;
+
+        return workDone;
+    }
+
     public void onClose()
     {
+        sleeping = false;
+
         for (SelectionKey key : selector.keys())
         {
             quietClose(key.channel());
