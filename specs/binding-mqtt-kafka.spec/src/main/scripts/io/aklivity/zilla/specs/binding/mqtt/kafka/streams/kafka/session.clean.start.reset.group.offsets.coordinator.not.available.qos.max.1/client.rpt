@@ -153,6 +153,7 @@ write zilla:begin.ext ${kafka:beginEx()
                                 .filter()
                                     .key("client-1")
                                     .build()
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
