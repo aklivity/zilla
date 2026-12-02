@@ -258,7 +258,7 @@ public class EngineWorker implements EngineContext, Agent
     private final LongFunction<Affinity> resolveAffinity;
 
     private final Poller poller;
-    private final IntConsumer wakeup;
+    private final IntFunction<Runnable> supplyWaker;
     private final BooleanSupplier streamsPending;
     private final boolean workerWakeup;
 
@@ -343,7 +343,7 @@ public class EngineWorker implements EngineContext, Agent
         boolean readonly,
         Consumer<NamespaceConfig> process,
         EngineBoss boss,
-        IntConsumer wakeup)
+        IntFunction<Runnable> supplyWaker)
     {
         this.localIndex = index;
         this.selfNodeId = nodeId;
@@ -501,7 +501,7 @@ public class EngineWorker implements EngineContext, Agent
         this.poller = new Poller(
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersBoundMetricId, 0, null),
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersUnboundMetricId, 0, null));
-        this.wakeup = wakeup;
+        this.supplyWaker = supplyWaker;
         this.streamsPending = () -> streamsBuffer.consumerPosition() != streamsBuffer.producerPosition();
         this.rebalancedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
             router.supplyLabelId(EngineWorkersUsageRebalancedMetric.NAME), 0, null);
@@ -2444,11 +2444,10 @@ public class EngineWorker implements EngineContext, Agent
     private Target newTarget(
         int index)
     {
-        final Runnable wakeupTarget = workerWakeup && index != localIndex
-            ? () -> wakeup.accept(index)
-            : null;
+        final IntFunction<Runnable> supplyTargetWaker = workerWakeup && index != localIndex ? supplyWaker : null;
 
-        return new Target(config, index, writeBuffer, correlations, streams, streamSets, throttles, budgetHandles, wakeupTarget);
+        return new Target(config, index, writeBuffer, correlations, streams, streamSets, throttles, budgetHandles,
+            supplyTargetWaker);
     }
 
     private DefaultBudgetDebitor newBudgetDebitor(

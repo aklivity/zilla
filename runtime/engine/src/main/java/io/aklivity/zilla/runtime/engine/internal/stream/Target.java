@@ -24,6 +24,8 @@ import static io.aklivity.zilla.runtime.engine.internal.stream.StreamId.throttle
 import static io.aklivity.zilla.runtime.engine.internal.stream.StreamId.throttleIndex;
 import static io.aklivity.zilla.runtime.engine.internal.types.stream.FrameFW.FIELD_OFFSET_TIMESTAMP;
 
+import java.util.function.IntFunction;
+
 import org.agrona.collections.Int2ObjectHashMap;
 import org.agrona.collections.Long2ObjectHashMap;
 import org.agrona.collections.LongHashSet;
@@ -78,7 +80,7 @@ public final class Target implements AutoCloseable
         Long2ObjectHashMap<LongHashSet> streamSets,
         Int2ObjectHashMap<MessageConsumer>[] throttles,
         BudgetHandleRegistry budgetHandles,
-        Runnable wakeup)
+        IntFunction<Runnable> supplyWaker)
     {
         this.timestamps = config.timestamps();
         this.localIndex = index;
@@ -93,7 +95,8 @@ public final class Target implements AutoCloseable
                 .build();
         this.streamsLayout = streamsLayout;
         final MessagePredicate streamsWrite = streamsLayout.streamsBuffer()::write;
-        this.streamsBuffer = wakeup != null ? (t, b, i, l) -> streamsWrite.test(t, b, i, l) && wake(wakeup) : streamsWrite;
+        final Runnable waker = supplyWaker != null ? supplyWaker.apply(index) : null;
+        this.streamsBuffer = waker != null ? (t, b, i, l) -> streamsWrite.test(t, b, i, l) && wake(waker) : streamsWrite;
 
         this.writeBuffer = writeBuffer;
         this.correlations = correlations;
@@ -134,9 +137,9 @@ public final class Target implements AutoCloseable
     }
 
     private static boolean wake(
-        Runnable wakeup)
+        Runnable waker)
     {
-        wakeup.run();
+        waker.run();
 
         return true;
     }
