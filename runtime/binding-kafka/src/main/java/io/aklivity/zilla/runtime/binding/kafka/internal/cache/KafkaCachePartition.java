@@ -239,6 +239,7 @@ public final class KafkaCachePartition
         this.checksum = new CRC32C();
         this.produceStaging = true;
         this.progress = OFFSET_HISTORICAL;
+        link(KafkaCacheSegment.fileless(clock, location, topic, id, KafkaOffsetType.LIVE.value()), 0);
     }
 
     static boolean isProducePartitionDirectory(
@@ -336,10 +337,9 @@ public final class KafkaCachePartition
         node.previous.next = node;
         node.next.previous = node;
 
-        if (!head.sentinel() && !head.segment.fileless())
+        if (!head.sentinel())
         {
-            final KafkaCacheSegment tail = head.segment.freeze();
-            head.segment(tail);
+            head.segment(head.segment.freeze());
         }
 
         return node;
@@ -365,7 +365,7 @@ public final class KafkaCachePartition
         final Node head = sentinel.previous;
         boolean idle = false;
 
-        if (head != sentinel)
+        if (head != sentinel && !head.segment.fileless())
         {
             final boolean empty = progress < head.segment.baseOffset();
             idle = empty || finalOffsetNext > progress && consumedOffset >= progress;
@@ -385,7 +385,10 @@ public final class KafkaCachePartition
         {
             final KafkaCacheSegment released = head.segment;
             final int releasedBytes = head.allocatedBytes();
-            head.remove();
+            final long baseOffset = progress < released.baseOffset() ? released.baseOffset() : progress + 1;
+
+            released.delete();
+            head.segment(KafkaCacheSegment.fileless(clock, location, topic, id, baseOffset));
             reclaim.reclaim(released, releasedBytes);
         }
 
@@ -1556,7 +1559,11 @@ public final class KafkaCachePartition
             assert segment != null;
             final KafkaCacheSegment previous = this.segment;
             this.segment = segment;
-            previous.close();
+
+            if (previous != segment)
+            {
+                previous.close();
+            }
         }
 
         public void clean(

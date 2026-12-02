@@ -617,7 +617,13 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                         .asCondition(EMPTY_FILTER, KafkaEvaluation.LAZY),
                         KafkaDeltaType.NONE);
 
-            initClientFanCursor();
+            KafkaCachePartition.Node segmentNode = partition.seekNotBefore(0);
+
+            if (segmentNode.sentinel())
+            {
+                segmentNode = segmentNode.next();
+            }
+            cursor.init(segmentNode, 0, 0);
         }
 
         @Override
@@ -627,24 +633,12 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
             if (released)
             {
-                cursor.close();
-
                 final long traceId = supplyTraceId.getAsLong();
                 flushClientFanInitialIfNecessary(traceId);
                 doFlushClientInitialIfNecessary(traceId);
             }
 
             return released;
-        }
-
-        private void initClientFanCursor()
-        {
-            final KafkaCachePartition.Node segmentNode = partition.seekNotBefore(0);
-
-            if (!segmentNode.sentinel() && !cursor.initialized())
-            {
-                cursor.init(segmentNode, cursor.offset, 0);
-            }
         }
 
         private void onClientFanMemberOpening(
@@ -814,7 +808,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
                 if (stream.segment != null)
                 {
-                    initClientFanCursor();
                     produceBudget.markBusy(this);
                     final long nextOffset = partition.nextOffset(defaultOffset);
                     assert partitionOffset >= 0 && partitionOffset >= nextOffset
