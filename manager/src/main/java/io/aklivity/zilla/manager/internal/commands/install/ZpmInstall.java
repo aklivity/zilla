@@ -782,10 +782,7 @@ public final class ZpmInstall extends ZpmDependencyCommand
             "fi",
             "ZILLA_DIRECTORY=\"${0%/*}\"",
             "JAVA_OPTIONS=\"$JAVA_OPTIONS -Dzilla.directory=$ZILLA_DIRECTORY\"",
-            "JAVA_OPTIONS=\"$JAVA_OPTIONS --add-opens java.base/jdk.internal.misc=ALL-UNNAMED " +
-                "--add-opens java.base/jdk.internal.misc=org.agrona " +
-                "--enable-native-access=io.aklivity.zilla.runtime.common.agrona " +
-                "--sun-misc-unsafe-memory-access=%s\"".formatted(unsafeMemoryAccess),
+            "JAVA_OPTIONS=\"$JAVA_OPTIONS --sun-misc-unsafe-memory-access=%s\"".formatted(unsafeMemoryAccess),
             String.format(String.join(" ", Arrays.asList(
                     "exec $ZILLA_DIRECTORY/%s/bin/java",
                     "$JAVA_OPTIONS",

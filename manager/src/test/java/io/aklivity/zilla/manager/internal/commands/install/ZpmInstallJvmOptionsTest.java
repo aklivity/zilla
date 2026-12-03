@@ -105,6 +105,19 @@ public class ZpmInstallJvmOptionsTest
     }
 
     @Test
+    public void shouldGenerateLauncherWithOnlyDynamicOptions() throws Exception
+    {
+        Path outputDir = install("opens");
+
+        String launcher = Files.readString(outputDir.resolve("zilla"), UTF_8);
+
+        assertThat(launcher, containsString("-Dzilla.directory="));
+        assertThat(launcher, containsString("--sun-misc-unsafe-memory-access=deny"));
+        assertThat(launcher, not(containsString("--add-opens")));
+        assertThat(launcher, not(containsString("--enable-native-access")));
+    }
+
+    @Test
     public void shouldFailInstallNamingTheModuleWhenOptionIsNotSupported() throws Exception
     {
         RuntimeException ex = assertThrows(RuntimeException.class, () -> install("unsupported"));
