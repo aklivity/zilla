@@ -26,6 +26,7 @@ import java.nio.file.FileSystem;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.nio.file.attribute.UserPrincipalLookupService;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
 
@@ -152,5 +153,10 @@ public final class HttpFileSystem extends FileSystem
     HttpClient client()
     {
         return client;
+    }
+
+    Duration watchWait()
+    {
+        return env.watchWait();
     }
 }

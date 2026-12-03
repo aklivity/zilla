@@ -23,8 +23,11 @@ public interface HttpFilesystemEnvironment
 {
     String POLL_INTERVAL_PROPERTY_NAME = "zilla.filesystem.http.poll.interval";
     String AUTHORIZATION_PROPERTY_NAME = "zilla.filesystem.http.authorization";
+    String WATCH_WAIT_PROPERTY_NAME = "zilla.filesystem.http.watch.wait";
 
     Duration pollInterval();
+
+    Duration watchWait();
 
     String authorization();
 

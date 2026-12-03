@@ -15,7 +15,6 @@
 package io.aklivity.zilla.runtime.filesystem.http;
 
 import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.POLL_INTERVAL_PROPERTY_NAME;
-import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.REQUEST_TIMEOUT_PROPERTY_NAME;
 import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.WATCH_WAIT_PROPERTY_NAME;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -31,62 +30,54 @@ import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.util.Map;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.ExecutorService;
-import java.util.concurrent.Executors;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.Test;
 
 import com.sun.net.httpserver.HttpExchange;
 import com.sun.net.httpserver.HttpServer;
 
-public class HttpFileSystemWatchTimeoutTest
+public class HttpFileSystemWatchWaitTest
 {
     private static final byte[] BODY = "Hello World!".getBytes(UTF_8);
-    private static final byte[] CHANGED = "Hello Again!".getBytes(UTF_8);
 
     @Test
-    public void shouldRewatchWhenWatchRequestIsNeverAnswered() throws Exception
+    public void shouldPreferDefaultWatchWait() throws Exception
     {
-        AtomicInteger watches = new AtomicInteger();
-        CountDownLatch silent = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-        ExecutorService executor = Executors.newCachedThreadPool();
+        assertThat(watchPrefer(Map.of(POLL_INTERVAL_PROPERTY_NAME, "PT0S")), equalTo("wait=86400"));
+    }
+
+    @Test
+    public void shouldPreferConfiguredWatchWait() throws Exception
+    {
+        assertThat(watchPrefer(Map.of(
+            POLL_INTERVAL_PROPERTY_NAME, "PT0S",
+            WATCH_WAIT_PROPERTY_NAME, "PT2M")), equalTo("wait=120"));
+    }
+
+    private static String watchPrefer(
+        Map<String, String> env) throws Exception
+    {
+        AtomicReference<String> prefer = new AtomicReference<>();
         HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
-        server.setExecutor(executor);
         server.createContext("/hello.txt", exchange ->
         {
-            if (exchange.getRequestHeaders().getFirst("Prefer") == null)
+            String value = exchange.getRequestHeaders().getFirst("Prefer");
+            if (value == null)
             {
-                respond(exchange, "AAAAAAA", BODY);
+                respond(exchange, "AAAAAAA");
             }
             else
             {
-                assertThat(exchange.getRequestHeaders().getFirst("Prefer"), equalTo("wait=1"));
-
-                if (watches.incrementAndGet() == 1)
-                {
-                    silent.countDown();
-                    await(release);
-                    exchange.close();
-                }
-                else
-                {
-                    respond(exchange, "BBBBBBB", CHANGED);
-                }
+                prefer.set(value);
+                respond(exchange, "BBBBBBB");
             }
         });
         server.start();
 
         URI uri = URI.create("http://localhost:" + server.getAddress().getPort() + "/hello.txt");
-        Map<String, String> env = Map.of(
-            POLL_INTERVAL_PROPERTY_NAME, "PT0S",
-            WATCH_WAIT_PROPERTY_NAME, "PT1S",
-            REQUEST_TIMEOUT_PROPERTY_NAME, "PT1S");
         try (FileSystem fs = FileSystems.newFileSystem(uri, env))
         {
             Path path = fs.getPath(uri.toString());
@@ -95,46 +86,26 @@ public class HttpFileSystemWatchTimeoutTest
             try (WatchService watcher = fs.newWatchService())
             {
                 path.register(watcher);
-
-                assertThat(silent.await(5, SECONDS), equalTo(true));
-                WatchKey key = watcher.poll(10, SECONDS);
-
-                assertThat(key, notNullValue());
-                assertThat(watches.get(), equalTo(2));
-                assertThat(Files.readString(path), equalTo("Hello Again!"));
+                assertThat(watcher.poll(10, SECONDS), notNullValue());
             }
         }
         finally
         {
-            release.countDown();
             server.stop(0);
-            executor.shutdownNow();
         }
+
+        return prefer.get();
     }
 
     private static void respond(
         HttpExchange exchange,
-        String etag,
-        byte[] body) throws IOException
+        String etag) throws IOException
     {
         exchange.getResponseHeaders().add("Etag", etag);
-        exchange.sendResponseHeaders(200, body.length);
+        exchange.sendResponseHeaders(200, BODY.length);
         try (OutputStream out = exchange.getResponseBody())
         {
-            out.write(body);
-        }
-    }
-
-    private static void await(
-        CountDownLatch latch)
-    {
-        try
-        {
-            latch.await(20, SECONDS);
-        }
-        catch (InterruptedException ex)
-        {
-            Thread.currentThread().interrupt();
+            out.write(BODY);
         }
     }
 }

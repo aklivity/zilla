@@ -65,6 +65,15 @@ public class FileSystemIT
 
     @Test
     @Specification({
+        "${filesystem}/client.read.file.map.not.modified.max.wait/client",
+        "${filesystem}/client.read.file.map.not.modified.max.wait/server"})
+    public void shouldReceiveClientReadFileMapNotModifiedMaxWait() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${filesystem}/client.read.file.info/client",
         "${filesystem}/client.read.file.info/server"})
     public void shouldReceiveClientReadFileInfo() throws Exception

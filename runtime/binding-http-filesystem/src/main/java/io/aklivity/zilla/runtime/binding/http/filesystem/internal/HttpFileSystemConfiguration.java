@@ -14,15 +14,20 @@
  */
 package io.aklivity.zilla.runtime.binding.http.filesystem.internal;
 
+import java.time.Duration;
+
 import io.aklivity.zilla.runtime.engine.Configuration;
 
 public class HttpFileSystemConfiguration extends Configuration
 {
+    public static final PropertyDef<Duration> HTTP_FILESYSTEM_MAX_WAIT;
+
     private static final ConfigurationDef HTTP_FILE_SYSTEM_CONFIG;
 
     static
     {
         final ConfigurationDef config = new ConfigurationDef("zilla.binding.http.filesystem");
+        HTTP_FILESYSTEM_MAX_WAIT = config.property(Duration.class, "max.wait", (c, v) -> Duration.parse(v), "P36500D");
         HTTP_FILE_SYSTEM_CONFIG = config;
     }
 
@@ -30,5 +35,10 @@ public class HttpFileSystemConfiguration extends Configuration
         Configuration config)
     {
         super(HTTP_FILE_SYSTEM_CONFIG, config);
+    }
+
+    public long maxWaitMillis()
+    {
+        return HTTP_FILESYSTEM_MAX_WAIT.get(this).toMillis();
     }
 }
