@@ -685,8 +685,12 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
             trailerSize = RECORD_LENGTH_MAX + headers.sizeof();
         }
 
+        final KafkaProduceStream stream = client.stream;
+        final int initialBudget = stream.initialMax - (int) (stream.initialSeq - stream.initialAck);
+
         if (payload != null &&
-            produceRecordFramingSize + client.encodeSlotLimit + length >= encodePool.slotCapacity())
+            (produceRecordFramingSize + client.encodeSlotLimit + length >= encodePool.slotCapacity() ||
+             client.encodeableRecordBytesDeferred > 0 && initialBudget <= stream.initialPad))
         {
             client.doEncodeRequestIfNecessary(traceId, budgetId);
         }
