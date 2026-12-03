@@ -41,6 +41,7 @@ public final class HttpFileSystem extends FileSystem
     private final HttpFilesystemEnvironment env;
     private final HttpClient client;
     private final String authorization;
+    private final Duration waitInterval;
 
     HttpFileSystem(
         HttpFileSystemProvider provider,
@@ -55,6 +56,7 @@ public final class HttpFileSystem extends FileSystem
             .followRedirects(NORMAL)
             .build();
         this.authorization = (String) env.get(AUTHORIZATION_PROPERTY_NAME);
+        this.waitInterval = this.env.waitInterval();
     }
 
     public String authorization()
@@ -157,6 +159,6 @@ public final class HttpFileSystem extends FileSystem
 
     Duration waitInterval()
     {
-        return env.waitInterval();
+        return waitInterval;
     }
 }
