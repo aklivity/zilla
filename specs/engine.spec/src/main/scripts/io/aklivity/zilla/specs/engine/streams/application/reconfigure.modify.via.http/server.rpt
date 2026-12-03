@@ -39,7 +39,7 @@ connected
 
 read http:method "GET"
 read http:header "If-None-Match" "AAAAAAA"
-read http:header "Prefer" "wait=120"
+read http:header "Prefer" "wait=86400"
 read closed
 
 write await CONNECTED
@@ -61,7 +61,7 @@ connected
 
 read http:method "GET"
 read http:header "If-None-Match" "BBBBBBB"
-read http:header "Prefer" "wait=120"
+read http:header "Prefer" "wait=86400"
 read closed
 
 

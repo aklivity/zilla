@@ -23,8 +23,6 @@ import io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment;
 public final class HttpFileSystemConfiguration implements HttpFilesystemEnvironment
 {
     private static final Duration POLL_INTERVAL_PROPERTY_DEFAULT = Duration.parse("PT30S");
-    private static final Duration WATCH_WAIT_PROPERTY_DEFAULT = Duration.parse("PT2M");
-    private static final Duration REQUEST_TIMEOUT_PROPERTY_DEFAULT = Duration.parse("PT30S");
 
     private final Map<String, ?> env;
 
@@ -38,18 +36,6 @@ public final class HttpFileSystemConfiguration implements HttpFilesystemEnvironm
     {
         String value = (String) env.get(POLL_INTERVAL_PROPERTY_NAME);
         return value != null ? Duration.parse(value) : POLL_INTERVAL_PROPERTY_DEFAULT;
-    }
-
-    public Duration watchWait()
-    {
-        String value = (String) env.get(WATCH_WAIT_PROPERTY_NAME);
-        return value != null ? Duration.parse(value) : WATCH_WAIT_PROPERTY_DEFAULT;
-    }
-
-    public Duration requestTimeout()
-    {
-        String value = (String) env.get(REQUEST_TIMEOUT_PROPERTY_NAME);
-        return value != null ? Duration.parse(value) : REQUEST_TIMEOUT_PROPERTY_DEFAULT;
     }
 
     public String authorization()

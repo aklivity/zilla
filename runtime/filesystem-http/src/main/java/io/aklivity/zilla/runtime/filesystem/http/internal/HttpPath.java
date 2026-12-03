@@ -345,8 +345,7 @@ public final class HttpPath implements Path
     {
         HttpRequest.Builder request = HttpRequest.newBuilder()
             .GET()
-            .uri(location)
-            .timeout(fs.requestTimeout());
+            .uri(location);
 
         if (fs.authorization() != null)
         {
@@ -366,8 +365,7 @@ public final class HttpPath implements Path
         HttpRequest.Builder request = HttpRequest.newBuilder()
             .GET()
             .uri(location)
-            .timeout(fs.watchWait().plus(fs.requestTimeout()))
-            .header("Prefer", "wait=" + fs.watchWait().toSeconds());
+            .header("Prefer", "wait=86400");
 
         if (fs.authorization() != null)
         {

@@ -36,7 +36,7 @@ connected
 
 write http:method "GET"
 write http:header "If-None-Match" "AAAAAAA"
-write http:header "Prefer" "wait=120"
+write http:header "Prefer" "wait=86400"
 write close
 
 read http:status "500" "Internal Server Error"

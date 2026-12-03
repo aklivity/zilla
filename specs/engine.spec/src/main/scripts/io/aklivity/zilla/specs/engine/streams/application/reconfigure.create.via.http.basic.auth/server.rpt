@@ -55,7 +55,7 @@ connected
 read http:method "GET"
 read http:header "Authorization" "Basic YWRtaW46dGVzdA=="
 read http:header "If-None-Match" "AAAAAAA"
-read http:header "Prefer" "wait=120"
+read http:header "Prefer" "wait=86400"
 read closed
 
 
