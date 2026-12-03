@@ -17,6 +17,7 @@ package io.aklivity.zilla.runtime.binding.kafka.internal.stream;
 
 import static io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheRoute.LEADER_UNKNOWN;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheRoute.partitionPlacementKey;
+import static io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheRoute.produceWriterPlacementKey;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheRoute.resolveLeaderId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
@@ -192,5 +193,51 @@ public class KafkaCacheRouteTest
         int workers)
     {
         return (int) Math.floorMod(partitionPlacementKey(topic, partitionId), (long) workers);
+    }
+
+    @Test
+    public void shouldPlaceProduceLogsOfOnePartitionOnDistinctWorkersPerWriter()
+    {
+        final int workers = 32;
+        final Set<Long> placed = new HashSet<>();
+
+        for (int writer = 0; writer < workers; writer++)
+        {
+            placed.add(Math.floorMod(produceWriterPlacementKey("mqtt-messages", 5, writer, true), (long) workers));
+        }
+
+        assertEquals(workers, placed.size());
+    }
+
+    @Test
+    public void shouldSpreadProduceLogsEvenlyAcrossWorkersByPartitionAndWriter()
+    {
+        final int workers = 32;
+        final int partitions = 16;
+        final int[] logsPerWorker = new int[workers];
+
+        for (int partition = 0; partition < partitions; partition++)
+        {
+            for (int writer = 0; writer < workers; writer++)
+            {
+                final long key = produceWriterPlacementKey("mqtt-messages", partition, writer, true);
+                logsPerWorker[(int) Math.floorMod(key, (long) workers)]++;
+            }
+        }
+
+        for (int worker = 0; worker < workers; worker++)
+        {
+            assertEquals(partitions, logsPerWorker[worker]);
+        }
+    }
+
+    @Test
+    public void shouldKeepPartitionPlacementWhenProduceLogsAreNotPlacedByWriter()
+    {
+        for (int writer = 0; writer < 32; writer++)
+        {
+            assertEquals(partitionPlacementKey("mqtt-messages", 5),
+                produceWriterPlacementKey("mqtt-messages", 5, writer, false));
+        }
     }
 }
