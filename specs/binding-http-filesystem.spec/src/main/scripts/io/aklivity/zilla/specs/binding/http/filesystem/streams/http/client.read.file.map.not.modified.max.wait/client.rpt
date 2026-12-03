@@ -24,7 +24,7 @@ write zilla:begin.ext ${http:beginEx()
                             .header(":authority", "example.com:9090")
                             .header(":path", "/index.html")
                             .header("if-none-match", "AAAAAAAAAAAAAAAA")
-                            .header("prefer", "wait=86400")
+                            .header("prefer", "wait=7200")
                             .build()}
 
 connected

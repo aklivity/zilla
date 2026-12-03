@@ -23,7 +23,7 @@ read zilla:begin.ext ${http:matchBeginEx()
                            .header(":method", "GET")
                            .header(":path", "/items")
                            .header("if-none-match", "AQQAAgIC")
-                           .header("prefer", "wait=86400")
+                           .header("prefer", "wait=7200")
                            .build()}
 
 connected

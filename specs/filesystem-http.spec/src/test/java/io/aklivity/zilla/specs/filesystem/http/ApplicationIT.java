@@ -107,4 +107,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/watch.read.configured.wait/client",
+        "${app}/watch.read.configured.wait/server" })
+    public void shouldWatchReadConfiguredWait() throws Exception
+    {
+        k3po.finish();
+    }
 }
