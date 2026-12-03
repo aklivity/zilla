@@ -663,6 +663,10 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         private long replyFlushArmed;
         private long replyFlushHandled;
         private long ackTimestamp = -1L;
+        private long flushes;
+        private long settledFlushes;
+        private long deliveredEntries;
+        private long acknowledgedEntries;
 
         private KafkaCacheServerProduceFan(
             long originId,
@@ -981,12 +985,19 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             assert acknowledge >= initialAck;
             assert maximum + acknowledge >= initialMax + initialAck;
 
+            final boolean acknowledged = acknowledge > initialAck;
+
             this.initialAck = acknowledge;
             this.initialMax = maximum;
             this.initialPad = padding;
             this.initialBudgetId = budgetId;
 
             assert initialAck <= initialSeq;
+
+            if (acknowledged)
+            {
+                onServerFanAcknowledged(acknowledge);
+            }
 
             if (!StreamState.initialOpened(state))
             {
@@ -996,11 +1007,40 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                 members.forEach(s -> s.doServerInitialWindow(traceId));
             }
 
-            if (initialAck == initialSeq)
+            if (acknowledged || initialAck == initialSeq)
             {
                 doServerFanReplyFlushLater(traceId);
             }
             doServerFanInitialDataIfNecessary(traceId);
+        }
+
+        private void onServerFanAcknowledged(
+            long acknowledge)
+        {
+            final boolean responded = flushes > settledFlushes;
+            final long firstEntryIndex = acknowledgedEntries;
+
+            for (KafkaCacheServerProduceStream member : members)
+            {
+                member.unacked.acknowledge(acknowledge);
+
+                final long entryIndex = member.unacked.acknowledgedIndex();
+                if (entryIndex != KafkaProduceUnacked.NO_INDEX)
+                {
+                    acknowledgedEntries = Math.max(acknowledgedEntries, entryIndex + 1);
+
+                    if (responded)
+                    {
+                        member.ackPartitionOffset = ackPartitionOffset + (entryIndex - firstEntryIndex);
+                        member.ackTimestamp = ackTimestamp;
+                    }
+                }
+            }
+
+            if (responded)
+            {
+                settledFlushes = flushes;
+            }
         }
 
         private void onServerFanInitialOpened()
@@ -1014,6 +1054,10 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             assert !StreamState.initialClosed(state);
             state = StreamState.closeInitial(state);
             replyFlushHandled = replyFlushArmed;
+
+            members.forEach(m -> m.unacked.clear());
+            acknowledgedEntries = deliveredEntries;
+            settledFlushes = flushes;
 
             initialFlags = NONE;
             initialSeq = 0;
@@ -1114,6 +1158,14 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
 
             this.ackPartitionOffset = kafkaProduceFlushEx.partition().partitionOffset();
             this.ackTimestamp = kafkaProduceFlushEx.timestamp();
+
+            this.flushes++;
+
+            if (initialAck == initialSeq)
+            {
+                members.forEach(m -> m.onAck(ackPartitionOffset, ackTimestamp));
+                settledFlushes = flushes;
+            }
 
             doServerFanReplyFlushLater(traceId);
         }
@@ -1271,6 +1323,11 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
 
         private long partitionOffset = DEFAULT_LATEST_OFFSET;
         private int messageOffset;
+        private final KafkaProduceUnacked unacked = new KafkaProduceUnacked();
+
+        private long ackPartitionOffset = -1L;
+        private long ackTimestamp = -1L;
+
         private long flushedAckPartitionOffset = -1L;
         private long flushedPartitionOffset = DEFAULT_LATEST_OFFSET;
 
@@ -1561,6 +1618,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                         else
                         {
                             this.messageOffset = 0;
+                            unacked.deliver(fan.initialSeq, partitionOffset, fan.deliveredEntries++);
 
                             if (StreamState.initialClosed(state))
                             {
@@ -1761,7 +1819,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         {
             if (StreamState.replyOpening(state) && !StreamState.replyClosed(state) && partition.replyDoorbell().ring(replyId))
             {
-                doFlushServerReplyWithOffset(NO_ERROR, traceId, flushedPartitionOffset, fan.ackPartitionOffset, fan.ackTimestamp);
+                doFlushServerReplyWithOffset(NO_ERROR, traceId, flushedPartitionOffset, ackPartitionOffset, ackTimestamp);
             }
         }
 
@@ -1769,39 +1827,52 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             int error,
             long traceId)
         {
-            final long ackedOffset = error == NO_ERROR ? Math.min(partitionOffset, cursor.offset - 1) : partitionOffset;
-            final boolean unacknowledged = error == NO_ERROR &&
-                (fan.ackPartitionOffset < Math.max(ackedOffset, 0L) || fan.initialAck != fan.initialSeq);
+            final boolean unacknowledged = error == NO_ERROR && ackPartitionOffset < 0;
             final boolean alreadyFlushed = error == NO_ERROR &&
-                fan.ackPartitionOffset >= 0 &&
-                fan.ackPartitionOffset == flushedAckPartitionOffset;
+                ackPartitionOffset >= 0 &&
+                ackPartitionOffset == flushedAckPartitionOffset;
 
             if (!unacknowledged && !alreadyFlushed)
             {
                 isProgressing = error == NO_ERROR;
-                final long flushOffset = error == NO_ERROR ? Math.min(partitionOffset, cursor.offset - 1) : partitionOffset;
-                final long ackOffset = fan.ackPartitionOffset;
-                final long ackTimestamp = fan.ackTimestamp;
+                final long flushOffset = error == NO_ERROR ? Math.min(partitionOffset, acknowledgedLimit()) : partitionOffset;
 
                 if (KafkaProduceFlush.required(error != NO_ERROR, flushOffset, flushedPartitionOffset))
                 {
                     if (error == NO_ERROR)
                     {
-                        partition.ackRecord().publish(flushOffset, ackOffset, ackTimestamp);
+                        partition.ackRecord().publish(flushOffset, ackPartitionOffset, ackTimestamp);
                     }
 
                     if (error != NO_ERROR || partition.replyDoorbell().ring(replyId))
                     {
-                        doFlushServerReplyWithOffset(error, traceId, flushOffset, ackOffset, ackTimestamp);
+                        doFlushServerReplyWithOffset(error, traceId, flushOffset, ackPartitionOffset, ackTimestamp);
                     }
                     flushedPartitionOffset = flushOffset;
                 }
 
-                if (fan.ackPartitionOffset >= 0)
+                if (ackPartitionOffset >= 0)
                 {
-                    flushedAckPartitionOffset = fan.ackPartitionOffset;
+                    flushedAckPartitionOffset = ackPartitionOffset;
                 }
             }
+        }
+
+        private void onAck(
+            long ackOffset,
+            long ackTimestamp)
+        {
+            this.ackPartitionOffset = ackOffset;
+            this.ackTimestamp = ackTimestamp;
+        }
+
+        private long acknowledgedLimit()
+        {
+            final long oldestUnackedOffset = unacked.oldestOffset();
+
+            return oldestUnackedOffset == KafkaProduceUnacked.NO_OFFSET
+                ? cursor.offset - 1
+                : oldestUnackedOffset - 1;
         }
 
         private void releaseDoorbells()

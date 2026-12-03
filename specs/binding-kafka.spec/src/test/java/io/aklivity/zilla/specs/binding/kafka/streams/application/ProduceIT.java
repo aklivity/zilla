@@ -640,4 +640,22 @@ public class ProduceIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/message.value.repeated.acknowledged.progressive/client",
+        "${app}/message.value.repeated.acknowledged.progressive/server"})
+    public void shouldAcknowledgeMessageValueRepeatedProgressively() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/partition.not.leader.reconnect.in.flight.acknowledged.progressive/client",
+        "${app}/partition.not.leader.reconnect.in.flight.acknowledged.progressive/server"})
+    public void shouldReconnectPartitionNotLeaderInFlightAcknowledgedProgressively() throws Exception
+    {
+        k3po.finish();
+    }
 }
