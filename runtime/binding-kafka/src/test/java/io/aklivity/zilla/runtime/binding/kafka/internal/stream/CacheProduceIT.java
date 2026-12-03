@@ -820,4 +820,38 @@ public class CacheProduceIT
         }
         return logs;
     }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
+        "${app}/message.value.repeated.acknowledged.progressive/client",
+        "${app}/message.value.repeated.acknowledged.progressive/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldAcknowledgeMessageValueRepeatedProgressively() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
+        "${app}/message.value.repeated.acknowledged.progressive/client",
+        "${app}/partition.not.leader.reconnect.in.flight.acknowledged.progressive/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    @Configure(name = KAFKA_CACHE_SERVER_RECONNECT_DELAY_NAME, value = "1")
+    public void shouldReconnectPartitionNotLeaderInFlightAcknowledgedProgressively() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
+        "${app}/message.value.repeated.acknowledged.progressive.batches/client",
+        "${app}/message.value.repeated.acknowledged.progressive.batches/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldAcknowledgeMessageValueRepeatedProgressivelyByBatch() throws Exception
+    {
+        k3po.finish();
+    }
 }
