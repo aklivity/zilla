@@ -51,8 +51,7 @@ import io.aklivity.zilla.runtime.engine.poller.PollerKey;
 
 public class EngineBoss implements EngineController, Agent
 {
-    private static final String AGENT_NAME = "engine/boss";
-
+    private final String agentName;
     private final AgentRunner runner;
 
     private final Poller poller;
@@ -72,6 +71,7 @@ public class EngineBoss implements EngineController, Agent
         ErrorHandler errorHandler,
         Collection<Binding> bindings)
     {
+        this.agentName = config.bossName();
         this.poller = new Poller();
         this.taskQueue = new ConcurrentLinkedDeque<>();
         this.namespaces = new ObjectHashSet<>();
@@ -220,7 +220,7 @@ public class EngineBoss implements EngineController, Agent
     @Override
     public String roleName()
     {
-        return AGENT_NAME;
+        return agentName;
     }
 
     public PollerKey supplyPollerKey(

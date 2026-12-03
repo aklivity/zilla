@@ -409,7 +409,7 @@ public class EngineWorker implements EngineContext, Agent
 
         this.eventNames = new Int2ObjectHashMap<>();
 
-        this.agentName = String.format("engine/worker#%d", index);
+        this.agentName = config.workerName(index);
         this.streamsLayout = streamsLayout;
         this.bufferPoolLayout = bufferPoolLayout;
         this.runner = new AgentRunner(supplyIdleStrategy.apply(TRUE), errorHandler, null, this);
@@ -1453,7 +1453,7 @@ public class EngineWorker implements EngineContext, Agent
         {
             ExporterRegistry exporter = registry.resolveExporter(exporterId);
             ExporterHandler handler = exporter.handler();
-            ExporterAgent agent = new ExporterAgent(exporterId, handler);
+            ExporterAgent agent = new ExporterAgent(config.exporterName(exporterId), handler);
             AgentRunner runner = new AgentRunner(supplyIdleStrategy.apply(FALSE), errorHandler, null, agent);
             AgentRunner.startOnThread(runner);
             exportersById.put(exporterId, runner);

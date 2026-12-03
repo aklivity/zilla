@@ -40,6 +40,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.KeyStore;
 import java.time.Clock;
+import java.util.IllegalFormatException;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -111,6 +112,10 @@ public class EngineConfiguration extends Configuration
     private static final int MAX_WORKERS = Long.SIZE;
 
     public static final IntPropertyDef ENGINE_WORKERS;
+    public static final PropertyDef<String> ENGINE_WORKER_NAME;
+    public static final PropertyDef<String> ENGINE_TASK_NAME;
+    public static final PropertyDef<String> ENGINE_BOSS_NAME;
+    public static final PropertyDef<String> ENGINE_EXPORTER_NAME;
     public static final PropertyDef<String> ENGINE_CACERTS_STORE_TYPE;
     public static final PropertyDef<String> ENGINE_CACERTS_STORE;
     public static final PropertyDef<String> ENGINE_CACERTS_STORE_PASS;
@@ -183,6 +188,10 @@ public class EngineConfiguration extends Configuration
         ENGINE_CLOCK = config.property(Clock.class, "clock",
             EngineConfiguration::decodeCLock, EngineConfiguration::defaultClock);
         ENGINE_WORKERS = config.property("workers", Math.min(Runtime.getRuntime().availableProcessors(), MAX_WORKERS));
+        ENGINE_WORKER_NAME = config.property("worker.name", "engine/worker#%d");
+        ENGINE_TASK_NAME = config.property("task.name", "engine/task#%d");
+        ENGINE_BOSS_NAME = config.property("boss.name", "engine/boss");
+        ENGINE_EXPORTER_NAME = config.property("exporter.name", "engine/exporter#%d");
         ENGINE_CACERTS_STORE_TYPE = config.property("cacerts.store.type", EngineConfiguration::cacertsStoreTypeDefault);
         ENGINE_CACERTS_STORE = config.property("cacerts.store", EngineConfiguration::cacertsStoreDefault);
         ENGINE_CACERTS_STORE_PASS = config.property("cacerts.store.pass");
@@ -429,6 +438,54 @@ public class EngineConfiguration extends Configuration
     public Clock clock()
     {
         return ENGINE_CLOCK.get(this);
+    }
+
+    public String workerName(
+        int index)
+    {
+        return threadName(ENGINE_WORKER_NAME, index);
+    }
+
+    public String taskName(
+        int index)
+    {
+        return threadName(ENGINE_TASK_NAME, index);
+    }
+
+    public String bossName()
+    {
+        return threadName(ENGINE_BOSS_NAME);
+    }
+
+    public String exporterName(
+        long exporterId)
+    {
+        return threadName(ENGINE_EXPORTER_NAME, exporterId);
+    }
+
+    private String threadName(
+        PropertyDef<String> property,
+        Object... args)
+    {
+        final String pattern = property.get(this);
+
+        String name = null;
+        try
+        {
+            name = String.format(pattern, args);
+        }
+        catch (IllegalFormatException ex)
+        {
+            throw new IllegalArgumentException(
+                String.format("%s: invalid thread name pattern \"%s\"", property.name(), pattern), ex);
+        }
+
+        if (name.isBlank())
+        {
+            throw new IllegalArgumentException(String.format("%s: thread name must not be blank", property.name()));
+        }
+
+        return name;
     }
 
     public int workers()

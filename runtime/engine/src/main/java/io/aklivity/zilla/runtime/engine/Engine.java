@@ -516,7 +516,7 @@ public final class Engine implements Collector, AutoCloseable
 
         if (t != null)
         {
-            t.setName(String.format("engine/task#%d", nextTaskId.getAndIncrement()));
+            t.setName(config.taskName(nextTaskId.getAndIncrement()));
         }
 
         return t;
