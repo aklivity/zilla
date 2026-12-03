@@ -16,6 +16,7 @@ package io.aklivity.zilla.runtime.filesystem.http;
 
 import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.AUTHORIZATION_PROPERTY_NAME;
 import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.POLL_INTERVAL_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.WAIT_INTERVAL_PROPERTY_NAME;
 import static java.nio.file.StandardWatchEventKinds.ENTRY_CREATE;
 import static java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -323,6 +324,43 @@ public class HttpFileSystemIT
         // GIVEN
         URI uri = URI.create("http://localhost:8080/hello.txt");
         Map<String, String> env = Map.of(POLL_INTERVAL_PROPERTY_NAME, "PT0S");
+        try (FileSystem fs = FileSystems.newFileSystem(uri, env))
+        {
+            Path path = fs.getPath(uri.toString());
+
+            try (WatchService watcher = fs.newWatchService())
+            {
+                // WHEN
+                k3po.start();
+
+                String body1 = Files.readString(path);
+
+                path.register(watcher);
+
+                watcher.take();
+
+                String body2 = Files.readString(path);
+
+                k3po.finish();
+
+                // THEN
+                assertThat(body1, equalTo("Hello World!"));
+                assertThat(body2, equalTo("Hello Universe!"));
+            }
+        }
+    }
+
+    @Test
+    @Specification({
+        "${app}/watch.read.wait.interval/server",
+    })
+    public void shouldWatchReadWithWaitInterval() throws Exception
+    {
+        // GIVEN
+        URI uri = URI.create("http://localhost:8080/hello.txt");
+        Map<String, String> env = Map.of(
+            POLL_INTERVAL_PROPERTY_NAME, "PT0S",
+            WAIT_INTERVAL_PROPERTY_NAME, "PT2M");
         try (FileSystem fs = FileSystems.newFileSystem(uri, env))
         {
             Path path = fs.getPath(uri.toString());

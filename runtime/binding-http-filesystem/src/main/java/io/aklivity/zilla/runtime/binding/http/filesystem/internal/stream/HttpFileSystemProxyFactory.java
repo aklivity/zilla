@@ -14,6 +14,8 @@
  */
 package io.aklivity.zilla.runtime.binding.http.filesystem.internal.stream;
 
+import static java.lang.Math.min;
+
 import java.util.function.LongUnaryOperator;
 import java.util.function.Predicate;
 
@@ -158,12 +160,14 @@ public final class HttpFileSystemProxyFactory implements HttpFileSystemStreamFac
 
     private final Long2ObjectHashMap<HttpFileSystemBindingConfig> bindings;
     private final EngineContext context;
+    private final long waitMaximumMillis;
 
     public HttpFileSystemProxyFactory(
         HttpFileSystemConfiguration config,
         EngineContext context)
     {
         this.context = context;
+        this.waitMaximumMillis = config.waitMaximum().toMillis();
         this.writeBuffer = context.writeBuffer();
         this.extBuffer = context.writeBuffer("extension");
         this.streamFactory = context.streamFactory();
@@ -1171,7 +1175,7 @@ public final class HttpFileSystemProxyFactory implements HttpFileSystemStreamFac
                 .directory(resolved.directory())
                 .path(resolved.path())
                 .tag(resolved.tag())
-                .timeout(resolved.timeout())
+                .timeout(min(resolved.timeout(), waitMaximumMillis))
                 .build();
 
         final BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())

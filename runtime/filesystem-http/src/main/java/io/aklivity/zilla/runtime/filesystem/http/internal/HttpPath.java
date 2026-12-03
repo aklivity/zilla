@@ -365,7 +365,7 @@ public final class HttpPath implements Path
         HttpRequest.Builder request = HttpRequest.newBuilder()
             .GET()
             .uri(location)
-            .header("Prefer", "wait=86400");
+            .header("Prefer", "wait=" + fs.waitInterval().toSeconds());
 
         if (fs.authorization() != null)
         {
