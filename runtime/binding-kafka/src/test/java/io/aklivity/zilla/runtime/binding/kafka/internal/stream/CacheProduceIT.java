@@ -820,4 +820,38 @@ public class CacheProduceIT
         }
         return logs;
     }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
+        "${app}/message.value.repeated.acknowledged.each/client",
+        "${app}/message.value.repeated.acknowledged.each/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldSendMessageValueRepeatedAcknowledgedEach() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
+        "${app}/message.value.repeated.acknowledged.each/client",
+        "${app}/partition.not.leader.reconnect.in.flight.acknowledged.each/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    @Configure(name = KAFKA_CACHE_SERVER_RECONNECT_DELAY_NAME, value = "1")
+    public void shouldReconnectPartitionNotLeaderInFlightAcknowledgedEach() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
+        "${app}/message.value.repeated.acknowledged.batch/client",
+        "${app}/message.value.repeated.acknowledged.batch/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldSendMessageValueRepeatedAcknowledgedBatch() throws Exception
+    {
+        k3po.finish();
+    }
 }
