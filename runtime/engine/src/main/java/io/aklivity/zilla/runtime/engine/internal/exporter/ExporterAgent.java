@@ -28,10 +28,10 @@ public class ExporterAgent implements Agent
     private final ExporterHandler handler;
 
     public ExporterAgent(
-        long exporterId,
+        String agentName,
         ExporterHandler handler)
     {
-        this.agentName = String.format("engine/exporter#%d", exporterId);
+        this.agentName = agentName;
         this.handler = handler;
     }
 

@@ -72,6 +72,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
@@ -257,6 +258,10 @@ public class EngineWorker implements EngineContext, Agent
     private final LongFunction<Affinity> resolveAffinity;
 
     private final Poller poller;
+    private final IntFunction<Runnable> supplyWaker;
+    private final EngineWorkerExts workerExts;
+    private final BooleanSupplier streamsPending;
+    private final boolean workerWakeup;
 
     private final DefaultBudgetCreditor creditor;
     private final Int2ObjectHashMap<DefaultBudgetDebitor> debitorsByIndex;
@@ -338,7 +343,9 @@ public class EngineWorker implements EngineContext, Agent
         int index,
         boolean readonly,
         Consumer<NamespaceConfig> process,
-        EngineBoss boss)
+        EngineBoss boss,
+        IntFunction<Runnable> supplyWaker,
+        EngineWorkerExts workerExts)
     {
         this.localIndex = index;
         this.selfNodeId = nodeId;
@@ -358,6 +365,7 @@ public class EngineWorker implements EngineContext, Agent
                     ? config.maxSelectMillis() != 0 ? config.maxParkNanosBeforeSelect() : config.maxParkNanos()
                     : config.maxParkNanos());
         this.maxSelectMillis = config.maxSelectMillis();
+        this.workerWakeup = config.workerWakeup();
         this.maxIdleCount = config.maxIdleCount();
         this.boss = boss;
 
@@ -401,7 +409,7 @@ public class EngineWorker implements EngineContext, Agent
 
         this.eventNames = new Int2ObjectHashMap<>();
 
-        this.agentName = String.format("engine/worker#%d", index);
+        this.agentName = config.workerName(index);
         this.streamsLayout = streamsLayout;
         this.bufferPoolLayout = bufferPoolLayout;
         this.runner = new AgentRunner(supplyIdleStrategy.apply(TRUE), errorHandler, null, this);
@@ -495,6 +503,9 @@ public class EngineWorker implements EngineContext, Agent
         this.poller = new Poller(
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersBoundMetricId, 0, null),
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersUnboundMetricId, 0, null));
+        this.supplyWaker = supplyWaker;
+        this.workerExts = workerExts;
+        this.streamsPending = () -> streamsBuffer.consumerPosition() != streamsBuffer.producerPosition();
         this.rebalancedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
             router.supplyLabelId(EngineWorkersUsageRebalancedMetric.NAME), 0, null);
     }
@@ -1076,7 +1087,14 @@ public class EngineWorker implements EngineContext, Agent
                 idleCount++ >= maxIdleCount)
             {
                 idleCount = 0;
-                poller.doWork(maxSelectMillis);
+                if (workerWakeup)
+                {
+                    poller.doWork(maxSelectMillis, streamsPending);
+                }
+                else
+                {
+                    poller.doWork(maxSelectMillis);
+                }
             }
         }
         catch (Throwable ex)
@@ -1094,6 +1112,7 @@ public class EngineWorker implements EngineContext, Agent
     {
         try
         {
+            workerExts.onStart(this);
             doInit();
         }
         finally
@@ -1235,8 +1254,25 @@ public class EngineWorker implements EngineContext, Agent
         }
     }
 
+    public void wakeup()
+    {
+        poller.wakeup();
+    }
+
     @Override
     public void onClose()
+    {
+        try
+        {
+            closeWorker();
+        }
+        finally
+        {
+            workerExts.onClose(this);
+        }
+    }
+
+    private void closeWorker()
     {
         if (config.detachOnClose())
         {
@@ -1417,7 +1453,7 @@ public class EngineWorker implements EngineContext, Agent
         {
             ExporterRegistry exporter = registry.resolveExporter(exporterId);
             ExporterHandler handler = exporter.handler();
-            ExporterAgent agent = new ExporterAgent(exporterId, handler);
+            ExporterAgent agent = new ExporterAgent(config.exporterName(exporterId), handler);
             AgentRunner runner = new AgentRunner(supplyIdleStrategy.apply(FALSE), errorHandler, null, agent);
             AgentRunner.startOnThread(runner);
             exportersById.put(exporterId, runner);
@@ -2424,7 +2460,11 @@ public class EngineWorker implements EngineContext, Agent
     private Target newTarget(
         int index)
     {
-        return new Target(config, index, writeBuffer, correlations, streams, streamSets, throttles, budgetHandles);
+        final IntFunction<Runnable> supplyTargetWaker =
+            workerWakeup && index != localIndex && index < config.workers() ? supplyWaker : null;
+
+        return new Target(config, index, writeBuffer, correlations, streams, streamSets, throttles, budgetHandles,
+            supplyTargetWaker);
     }
 
     private DefaultBudgetDebitor newBudgetDebitor(
@@ -2734,6 +2774,7 @@ public class EngineWorker implements EngineContext, Agent
                 .build();
 
             streamsBuffer.write(signal.typeId(), signal.buffer(), signal.offset(), signal.sizeof());
+            wakeup();
         }
 
         private void signal(
@@ -2770,6 +2811,15 @@ public class EngineWorker implements EngineContext, Agent
                                             .build();
 
             streamsBuffer.write(signal.typeId(), signal.buffer(), signal.offset(), signal.sizeof());
+            wakeup();
+        }
+
+        private void wakeup()
+        {
+            if (workerWakeup)
+            {
+                poller.wakeup();
+            }
         }
     }
 

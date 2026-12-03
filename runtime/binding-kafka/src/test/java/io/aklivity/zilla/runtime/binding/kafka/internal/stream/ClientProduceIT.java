@@ -477,6 +477,7 @@ public class ClientProduceIT
         "${app}/message.headers.large/client",
         "${net}/message.headers.large/server"})
     @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "4096")
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "1")
     public void shouldSendMessageHeadersLarge() throws Exception
     {
         k3po.finish();

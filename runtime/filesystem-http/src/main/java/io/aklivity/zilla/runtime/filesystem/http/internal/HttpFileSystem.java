@@ -26,6 +26,7 @@ import java.nio.file.FileSystem;
 import java.nio.file.Path;
 import java.nio.file.PathMatcher;
 import java.nio.file.attribute.UserPrincipalLookupService;
+import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
 
@@ -40,6 +41,7 @@ public final class HttpFileSystem extends FileSystem
     private final HttpFilesystemEnvironment env;
     private final HttpClient client;
     private final String authorization;
+    private final Duration waitInterval;
 
     HttpFileSystem(
         HttpFileSystemProvider provider,
@@ -54,6 +56,7 @@ public final class HttpFileSystem extends FileSystem
             .followRedirects(NORMAL)
             .build();
         this.authorization = (String) env.get(AUTHORIZATION_PROPERTY_NAME);
+        this.waitInterval = this.env.waitInterval();
     }
 
     public String authorization()
@@ -152,5 +155,10 @@ public final class HttpFileSystem extends FileSystem
     HttpClient client()
     {
         return client;
+    }
+
+    Duration waitInterval()
+    {
+        return waitInterval;
     }
 }

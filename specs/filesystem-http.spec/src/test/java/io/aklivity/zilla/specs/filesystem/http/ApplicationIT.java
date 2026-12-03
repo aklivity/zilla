@@ -107,4 +107,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/watch.read.wait.interval/client",
+        "${app}/watch.read.wait.interval/server" })
+    public void shouldWatchReadWaitInterval() throws Exception
+    {
+        k3po.finish();
+    }
 }

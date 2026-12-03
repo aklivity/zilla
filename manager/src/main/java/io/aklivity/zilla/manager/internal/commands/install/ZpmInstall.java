@@ -165,6 +165,7 @@ public final class ZpmInstall extends ZpmDependencyCommand
             logger.info("discovering modules");
             Collection<ZpmModule> modules = discoverModules(artifacts);
             migrateUnnamed(modules, delegate);
+            Map<ZpmModule, List<String>> declaredJvmOptions = ZpmJvmOptions.read(modules);
             logger.info(String.format("discovered %d modules in %s", modules.size(), elapsed(begin)));
 
             begin = System.nanoTime();
@@ -203,7 +204,8 @@ public final class ZpmInstall extends ZpmDependencyCommand
             begin = System.nanoTime();
             logger.info("linking modules");
             deleteDirectories(imageDir);
-            linkModules(modules);
+            List<String> jvmOptions = ZpmJvmOptions.collect(declaredJvmOptions, modules, logger::warn);
+            linkModules(modules, jvmOptions);
             logger.info(String.format("linked modules in %s", elapsed(begin)));
 
             generateLauncher();
@@ -716,7 +718,8 @@ public final class ZpmInstall extends ZpmDependencyCommand
     }
 
     private void linkModules(
-        Collection<ZpmModule> modules) throws IOException
+        Collection<ZpmModule> modules,
+        List<String> jvmOptions) throws IOException
     {
         ToolProvider jlink = ToolProvider.findFirst("jlink").get();
 
@@ -748,6 +751,11 @@ public final class ZpmInstall extends ZpmDependencyCommand
 
         args.add("--ignore-signing-information");
 
+        if (!jvmOptions.isEmpty())
+        {
+            args.add("--add-options=" + String.join(" ", jvmOptions));
+        }
+
         if (!debug)
         {
             args.add("--strip-debug");
@@ -774,10 +782,7 @@ public final class ZpmInstall extends ZpmDependencyCommand
             "fi",
             "ZILLA_DIRECTORY=\"${0%/*}\"",
             "JAVA_OPTIONS=\"$JAVA_OPTIONS -Dzilla.directory=$ZILLA_DIRECTORY\"",
-            "JAVA_OPTIONS=\"$JAVA_OPTIONS --add-opens java.base/jdk.internal.misc=ALL-UNNAMED " +
-                "--add-opens java.base/jdk.internal.misc=org.agrona " +
-                "--enable-native-access=io.aklivity.zilla.runtime.common.agrona " +
-                "--sun-misc-unsafe-memory-access=%s\"".formatted(unsafeMemoryAccess),
+            "JAVA_OPTIONS=\"$JAVA_OPTIONS --sun-misc-unsafe-memory-access=%s\"".formatted(unsafeMemoryAccess),
             String.format(String.join(" ", Arrays.asList(
                     "exec $ZILLA_DIRECTORY/%s/bin/java",
                     "$JAVA_OPTIONS",

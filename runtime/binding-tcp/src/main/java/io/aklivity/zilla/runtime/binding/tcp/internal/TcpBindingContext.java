@@ -29,6 +29,7 @@ import org.agrona.collections.Int2ObjectHashMap;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.runtime.binding.tcp.internal.stream.TcpClientFactory;
+import io.aklivity.zilla.runtime.binding.tcp.internal.stream.TcpServerExts;
 import io.aklivity.zilla.runtime.binding.tcp.internal.stream.TcpServerFactory;
 import io.aklivity.zilla.runtime.binding.tcp.internal.stream.TcpStreamFactory;
 import io.aklivity.zilla.runtime.engine.EngineContext;
@@ -48,13 +49,14 @@ final class TcpBindingContext implements BindingContext
     TcpBindingContext(
         TcpConfiguration config,
         EngineContext context,
-        Int2ObjectHashMap<TcpBindingContext> peers)
+        Int2ObjectHashMap<TcpBindingContext> peers,
+        TcpServerExts serverExts)
     {
         this.usage = new TcpUsageTracker(config, context);
         this.peers = peers;
         this.spillover = new TcpSpillover(context.index(), config.rebalanceTolerance());
         Map<KindConfig, TcpStreamFactory> factories = new EnumMap<>(KindConfig.class);
-        factories.put(SERVER, new TcpServerFactory(config, context, usage, this::spill));
+        factories.put(SERVER, new TcpServerFactory(config, context, usage, this::spill, serverExts));
         factories.put(CLIENT, new TcpClientFactory(config, context, usage));
 
         this.dispatch = context::dispatch;

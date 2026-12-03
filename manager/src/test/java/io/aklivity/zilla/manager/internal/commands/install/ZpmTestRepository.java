@@ -21,6 +21,7 @@ import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 import java.util.jar.JarEntry;
 import java.util.jar.JarOutputStream;
 import java.util.jar.Manifest;
@@ -94,6 +95,42 @@ final class ZpmTestRepository
             out.putNextEntry(new JarEntry(classEntry));
             out.write(Files.readAllBytes(classes.resolve(classEntry)));
             out.closeEntry();
+        }
+        return this;
+    }
+
+    ZpmTestRepository moduleJar(
+        String artifactId,
+        String moduleName,
+        String className,
+        String source,
+        Map<String, String> resources) throws IOException
+    {
+        Path sources = Files.createTempDirectory(directory, "sources");
+        Path classes = Files.createTempDirectory(directory, "classes");
+
+        Path moduleInfo = sources.resolve("module-info.java");
+        Files.writeString(moduleInfo, String.format("module %s { }", moduleName), UTF_8);
+        Path sourceFile = writeSource(sources, className, source);
+        ToolProvider.findFirst("javac").get().run(System.out, System.err,
+            "-d", classes.toString(), moduleInfo.toString(), sourceFile.toString());
+
+        String classEntry = String.format("%s.class", className.replace('.', '/'));
+        try (JarOutputStream out = newJar(artifactId))
+        {
+            for (String entry : new String[] { "module-info.class", classEntry })
+            {
+                out.putNextEntry(new JarEntry(entry));
+                out.write(Files.readAllBytes(classes.resolve(entry)));
+                out.closeEntry();
+            }
+
+            for (Map.Entry<String, String> resource : resources.entrySet())
+            {
+                out.putNextEntry(new JarEntry(resource.getKey()));
+                out.write(resource.getValue().getBytes(UTF_8));
+                out.closeEntry();
+            }
         }
         return this;
     }
