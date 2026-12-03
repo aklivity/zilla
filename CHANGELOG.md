@@ -4,6 +4,10 @@
 
 [Full Changelog](https://github.com/aklivity/zilla/compare/2.8.1...HEAD)
 
+**Implemented enhancements:**
+
+- Wake an idle engine worker when another worker writes to its streams buffer [\#3615](https://github.com/aklivity/zilla/issues/3615) ([jfallows](https://github.com/jfallows))
+
 **Merged pull requests:**
 
 - fix\(binding-kafka\): place cache partitions by a stable hash of topic and partition [\#3565](https://github.com/aklivity/zilla/pull/3565) ([jfallows](https://github.com/jfallows))
@@ -28,6 +32,17 @@
 - fix\(engine\): cancel the timer issued wheel id zero [\#3608](https://github.com/aklivity/zilla/pull/3608) ([jfallows](https://github.com/jfallows))
 - feat\(binding-tcp\): add keepalive configuration properties [\#3610](https://github.com/aklivity/zilla/pull/3610) ([jfallows](https://github.com/jfallows))
 - fix\(engine\): return the credit of a dropped flush frame [\#3611](https://github.com/aklivity/zilla/pull/3611) ([jfallows](https://github.com/jfallows))
+- perf\(engine\): lower the default idle select timeout to 1 ms [\#3614](https://github.com/aklivity/zilla/pull/3614) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): wake an idle worker on cross-worker streams writes [\#3616](https://github.com/aklivity/zilla/pull/3616) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): add a worker thread lifecycle extension SPI [\#3617](https://github.com/aklivity/zilla/pull/3617) ([jfallows](https://github.com/jfallows))
+- fix\(binding-tcp\): close bound listeners when poller registration fails [\#3618](https://github.com/aklivity/zilla/pull/3618) ([jfallows](https://github.com/jfallows))
+- feat\(binding-tcp\): add a server listener lifecycle extension SPI [\#3619](https://github.com/aklivity/zilla/pull/3619) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): configure worker, task, boss and exporter thread names [\#3620](https://github.com/aklivity/zilla/pull/3620) ([jfallows](https://github.com/jfallows))
+- fix\(binding-http\): grant the stream window before the application sends in the 100k up front window script [\#3623](https://github.com/aklivity/zilla/pull/3623) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka\): begin the cache consumer offset commit once the group assignment arrives [\#3624](https://github.com/aklivity/zilla/pull/3624) ([jfallows](https://github.com/jfallows))
+- feat\(manager\): install module-declared jvm options into the image [\#3625](https://github.com/aklivity/zilla/pull/3625) ([jfallows](https://github.com/jfallows))
+- test\(binding-kafka\): limit the produce requests in flight for the large headers scenario [\#3626](https://github.com/aklivity/zilla/pull/3626) ([jfallows](https://github.com/jfallows))
+- feat: make Prefer wait configurable [\#3629](https://github.com/aklivity/zilla/pull/3629) ([akrambek](https://github.com/akrambek))
 
 ## [2.8.1](https://github.com/aklivity/zilla/tree/2.8.1) (2026-11-25)
 
@@ -4148,28 +4163,28 @@
 - Convert zilla spec config .json files to .yaml extension and syntax [\#165](https://github.com/aklivity/zilla/pull/165) ([ankitk-me](https://github.com/ankitk-me))
 - Provide http\(s\) configuration server for zilla.yaml [\#166](https://github.com/aklivity/zilla/pull/166) ([bmaidics](https://github.com/bmaidics))
 - Ignore shouldReconfigureWhenModifiedUsingComplexSymlinkChain [\#169](https://github.com/aklivity/zilla/pull/169) ([bmaidics](https://github.com/bmaidics))
-- `grpc` binding spec and implementation [\#174](https://github.com/aklivity/zilla/pull/174) ([akrambek](https://github.com/akrambek))
 - Support verbose schema output on startup [\#175](https://github.com/aklivity/zilla/pull/175) ([jfallows](https://github.com/jfallows))
 - Enhance kafka binding to notify transition from historical to live messages [\#181](https://github.com/aklivity/zilla/pull/181) ([ankitk-me](https://github.com/ankitk-me))
-- `grpc-kafka` mapping implementation [\#187](https://github.com/aklivity/zilla/pull/187) ([akrambek](https://github.com/akrambek))
 - Fix incorrect Assertion in KafkaFunctionsTest [\#192](https://github.com/aklivity/zilla/pull/192) ([bmaidics](https://github.com/bmaidics))
 - Change DumpCommandTest [\#194](https://github.com/aklivity/zilla/pull/194) ([bmaidics](https://github.com/bmaidics))
-- Fix typo and add missing dependency [\#197](https://github.com/aklivity/zilla/pull/197) ([akrambek](https://github.com/akrambek))
-- `kafka-grpc` mapping [\#198](https://github.com/aklivity/zilla/pull/198) ([akrambek](https://github.com/akrambek))
-- Support `options` in grpc-kafka [\#199](https://github.com/aklivity/zilla/pull/199) ([akrambek](https://github.com/akrambek))
-- Grpc one way streaming [\#205](https://github.com/aklivity/zilla/pull/205) ([akrambek](https://github.com/akrambek))
 - Include license header check [\#206](https://github.com/aklivity/zilla/pull/206) ([jfallows](https://github.com/jfallows))
-- Fix imports and null filter if both key and headers are not specified [\#208](https://github.com/aklivity/zilla/pull/208) ([akrambek](https://github.com/akrambek))
-- Fix number of signals in Kafka Grpc [\#210](https://github.com/aklivity/zilla/pull/210) ([akrambek](https://github.com/akrambek))
 - Support eager evaluation of all Kafka filters [\#212](https://github.com/aklivity/zilla/pull/212) ([ankitk-me](https://github.com/ankitk-me))
-- Encode kafka progress as last message id [\#216](https://github.com/aklivity/zilla/pull/216) ([akrambek](https://github.com/akrambek))
-- Move kafka-grpc options for grpc to with section of config [\#219](https://github.com/aklivity/zilla/pull/219) ([akrambek](https://github.com/akrambek))
 - CacheMergedIT.shouldFetchMergedMessageValues failure on GitHub Actions fix [\#221](https://github.com/aklivity/zilla/pull/221) ([ankitk-me](https://github.com/ankitk-me))
 - `grpc-kafka` feature baseline [\#225](https://github.com/aklivity/zilla/pull/225) ([jfallows](https://github.com/jfallows))
 - Enhance config [\#228](https://github.com/aklivity/zilla/pull/228) ([akrambek](https://github.com/akrambek))
 - Consumer group kafka function support [\#232](https://github.com/aklivity/zilla/pull/232) ([akrambek](https://github.com/akrambek))
 - Fix typo in flow control, use `responseMax` instead of `requestMax` [\#237](https://github.com/aklivity/zilla/pull/237) ([akrambek](https://github.com/akrambek))
 - Fix NPE caused by overrides [\#238](https://github.com/aklivity/zilla/pull/238) ([akrambek](https://github.com/akrambek))
+- `grpc` binding spec and implementation [\#174](https://github.com/aklivity/zilla/pull/174) ([akrambek](https://github.com/akrambek))
+- `grpc-kafka` mapping implementation [\#187](https://github.com/aklivity/zilla/pull/187) ([akrambek](https://github.com/akrambek))
+- Fix typo and add missing dependency [\#197](https://github.com/aklivity/zilla/pull/197) ([akrambek](https://github.com/akrambek))
+- `kafka-grpc` mapping [\#198](https://github.com/aklivity/zilla/pull/198) ([akrambek](https://github.com/akrambek))
+- Support `options` in grpc-kafka [\#199](https://github.com/aklivity/zilla/pull/199) ([akrambek](https://github.com/akrambek))
+- Grpc one way streaming [\#205](https://github.com/aklivity/zilla/pull/205) ([akrambek](https://github.com/akrambek))
+- Fix imports and null filter if both key and headers are not specified [\#208](https://github.com/aklivity/zilla/pull/208) ([akrambek](https://github.com/akrambek))
+- Fix number of signals in Kafka Grpc [\#210](https://github.com/aklivity/zilla/pull/210) ([akrambek](https://github.com/akrambek))
+- Encode kafka progress as last message id [\#216](https://github.com/aklivity/zilla/pull/216) ([akrambek](https://github.com/akrambek))
+- Move kafka-grpc options for grpc to with section of config [\#219](https://github.com/aklivity/zilla/pull/219) ([akrambek](https://github.com/akrambek))
 
 ## [0.9.42](https://github.com/aklivity/zilla/tree/0.9.42) (2023-01-28)
 
