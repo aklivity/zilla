@@ -19,6 +19,10 @@ module io.aklivity.zilla.runtime.binding.tcp
     requires io.aklivity.zilla.runtime.engine;
     requires io.aklivity.zilla.config.binding.tcp;
 
+    exports io.aklivity.zilla.runtime.binding.tcp.ext;
+
+    uses io.aklivity.zilla.runtime.binding.tcp.ext.TcpServerExtSpi;
+
     provides io.aklivity.zilla.runtime.engine.binding.BindingFactorySpi
         with io.aklivity.zilla.runtime.binding.tcp.internal.TcpBindingFactorySpi;
 

@@ -42,6 +42,7 @@ import org.junit.runner.RunWith;
 import io.aklivity.k3po.runtime.junit.annotation.ScriptProperty;
 import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
+import io.aklivity.zilla.runtime.binding.tcp.internal.RecordingTcpServerExt;
 import io.aklivity.zilla.runtime.binding.tcp.internal.SocketChannelHelper;
 import io.aklivity.zilla.runtime.binding.tcp.internal.SocketChannelHelper.BindHelper;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
@@ -70,7 +71,33 @@ public class ServerIT
         .clean();
 
     @Rule
-    public final TestRule chain = outerRule(SocketChannelHelper.RULE).around(engine).around(k3po).around(timeout);
+    public final TestRule chain = outerRule(SocketChannelHelper.RULE)
+        .around(RecordingTcpServerExt.RULE)
+        .around(engine)
+        .around(k3po)
+        .around(timeout);
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${app}/client.and.server.sent.data.multiple.frames/server",
+        "${net}/client.and.server.sent.data.multiple.frames/client"
+    })
+    public void shouldCallServerExtOnWorkerThread() throws Exception
+    {
+        k3po.finish();
+
+        final List<RecordingTcpServerExt.Call> opened = RecordingTcpServerExt.calls("opened");
+        final List<RecordingTcpServerExt.Call> bound = RecordingTcpServerExt.calls("bound");
+
+        assertEquals(1, opened.size());
+        assertEquals(1, bound.size());
+        assertEquals(0, opened.get(0).index());
+        assertEquals("engine/worker#0", opened.get(0).thread());
+        assertEquals("engine/worker#0", bound.get(0).thread());
+        assertEquals(-1, opened.get(0).port());
+        assertTrue(bound.get(0).port() > 0);
+    }
 
     @Test
     @Configuration("server.yaml")
