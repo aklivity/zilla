@@ -342,6 +342,7 @@
               <idl>SLASHSTAR_STYLE</idl>
               <rpt>SCRIPT_STYLE</rpt>
               <lua>LUA</lua>
+              <jvm-options>SCRIPT_STYLE</jvm-options>
             </mapping>
             <failIfUnknown>true</failIfUnknown>
             <failIfMissing>true</failIfMissing>
