@@ -640,4 +640,22 @@ public class ProduceIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/message.value.repeated.acknowledged.each/client",
+        "${app}/message.value.repeated.acknowledged.each/server"})
+    public void shouldAcknowledgeMessageValueRepeatedEach() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/partition.not.leader.reconnect.in.flight.acknowledged.each/client",
+        "${app}/partition.not.leader.reconnect.in.flight.acknowledged.each/server"})
+    public void shouldReconnectPartitionNotLeaderInFlightAcknowledgedEach() throws Exception
+    {
+        k3po.finish();
+    }
 }
