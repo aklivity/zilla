@@ -37,7 +37,7 @@ connected
 
 write http:method "GET"
 write http:header "If-None-Match" "AAAAAAA"
-write http:header "Prefer" "wait=86400"
+write http:header "Prefer" "wait=120"
 write close
 
 read http:status "404" "Not Found"
