@@ -160,14 +160,14 @@ public final class HttpFileSystemProxyFactory implements HttpFileSystemStreamFac
 
     private final Long2ObjectHashMap<HttpFileSystemBindingConfig> bindings;
     private final EngineContext context;
-    private final long maxWaitMillis;
+    private final long waitMaximumMillis;
 
     public HttpFileSystemProxyFactory(
         HttpFileSystemConfiguration config,
         EngineContext context)
     {
         this.context = context;
-        this.maxWaitMillis = config.maxWaitMillis();
+        this.waitMaximumMillis = config.waitMaximum().toMillis();
         this.writeBuffer = context.writeBuffer();
         this.extBuffer = context.writeBuffer("extension");
         this.streamFactory = context.streamFactory();
@@ -1175,7 +1175,7 @@ public final class HttpFileSystemProxyFactory implements HttpFileSystemStreamFac
                 .directory(resolved.directory())
                 .path(resolved.path())
                 .tag(resolved.tag())
-                .timeout(min(resolved.timeout(), maxWaitMillis))
+                .timeout(min(resolved.timeout(), waitMaximumMillis))
                 .build();
 
         final BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())

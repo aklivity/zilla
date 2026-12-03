@@ -398,9 +398,9 @@ public class HttpIT
 
     @Test
     @Specification({
-        "${http}/get.items.prefer.wait.not.modified.max.wait/client",
-        "${http}/get.items.prefer.wait.not.modified.max.wait/server"})
-    public void shouldNotGetItemsPreferWaitNotModifiedMaxWait() throws Exception
+        "${http}/get.items.prefer.wait.not.modified.wait.maximum/client",
+        "${http}/get.items.prefer.wait.not.modified.wait.maximum/server"})
+    public void shouldNotGetItemsPreferWaitNotModifiedWaitMaximum() throws Exception
     {
         k3po.finish();
     }

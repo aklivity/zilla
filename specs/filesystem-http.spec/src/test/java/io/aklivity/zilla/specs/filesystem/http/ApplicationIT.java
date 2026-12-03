@@ -110,9 +110,9 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/watch.read.configured.wait/client",
-        "${app}/watch.read.configured.wait/server" })
-    public void shouldWatchReadConfiguredWait() throws Exception
+        "${app}/watch.read.wait.interval/client",
+        "${app}/watch.read.wait.interval/server" })
+    public void shouldWatchReadWaitInterval() throws Exception
     {
         k3po.finish();
     }

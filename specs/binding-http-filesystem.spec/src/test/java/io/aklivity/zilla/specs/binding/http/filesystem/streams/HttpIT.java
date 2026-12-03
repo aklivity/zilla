@@ -66,9 +66,9 @@ public class HttpIT
 
     @Test
     @Specification({
-        "${http}/client.read.file.map.not.modified.max.wait/client",
-        "${http}/client.read.file.map.not.modified.max.wait/server"})
-    public void shouldReceiveClientReadFileMapNotModifiedMaxWait() throws Exception
+        "${http}/client.read.file.map.not.modified.wait.maximum/client",
+        "${http}/client.read.file.map.not.modified.wait.maximum/server"})
+    public void shouldReceiveClientReadFileMapNotModifiedWaitMaximum() throws Exception
     {
         k3po.finish();
     }

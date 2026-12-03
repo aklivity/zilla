@@ -155,8 +155,8 @@ public final class HttpFileSystem extends FileSystem
         return client;
     }
 
-    Duration watchWait()
+    Duration waitInterval()
     {
-        return env.watchWait();
+        return env.waitInterval();
     }
 }

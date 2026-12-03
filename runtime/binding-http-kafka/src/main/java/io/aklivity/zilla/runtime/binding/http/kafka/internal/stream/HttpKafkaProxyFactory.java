@@ -132,14 +132,14 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
 
     private final Long2ObjectHashMap<HttpKafkaBindingConfig> bindings;
     private final EngineContext context;
-    private final long maxWaitMillis;
+    private final long waitMaximumMillis;
 
     public HttpKafkaProxyFactory(
         HttpKafkaConfiguration config,
         EngineContext context)
     {
         this.context = context;
-        this.maxWaitMillis = config.maxWaitMillis();
+        this.waitMaximumMillis = config.waitMaximum().toMillis();
         this.writeBuffer = context.writeBuffer();
         this.extBuffer = context.writeBuffer("extension");
         this.streamFactory = context.streamFactory();
@@ -1408,7 +1408,7 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
             kafka = newKafkaFetcher(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck,
                     state, initialMax, traceId, authorization, affinity, resolved);
 
-            final long timeout = min(resolved.timeout(), maxWaitMillis);
+            final long timeout = min(resolved.timeout(), waitMaximumMillis);
             if (timeout > 0L)
             {
                 cancelWait = signaler.signalAt(clock.millis() + timeout, originId, routedId, initialId,
@@ -3385,7 +3385,7 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
             kafka = newKafkaCorrelater(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck,
                     state, initialMax, traceId, authorization, affinity, resolved);
 
-            final long timeout = min(resolved.timeout(), maxWaitMillis);
+            final long timeout = min(resolved.timeout(), waitMaximumMillis);
             if (timeout > 0L)
             {
                 cancelWait = signaler.signalAt(clock.millis() + timeout, originId, routedId, initialId,

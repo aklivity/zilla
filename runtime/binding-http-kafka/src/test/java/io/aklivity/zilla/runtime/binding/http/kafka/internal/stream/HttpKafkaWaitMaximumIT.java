@@ -12,7 +12,7 @@
  * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations under the License.
  */
-package io.aklivity.zilla.runtime.binding.http.filesystem.internal.stream;
+package io.aklivity.zilla.runtime.binding.http.kafka.internal.stream;
 
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -29,32 +29,32 @@ import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
 
-public class HttpFileSystemMaxWaitIT
+public class HttpKafkaWaitMaximumIT
 {
     private final K3poRule k3po = new K3poRule()
-        .addScriptRoot("http", "io/aklivity/zilla/specs/binding/http/filesystem/streams/http")
-        .addScriptRoot("filesystem", "io/aklivity/zilla/specs/binding/http/filesystem/streams/filesystem");
+        .addScriptRoot("http", "io/aklivity/zilla/specs/binding/http/kafka/streams/http")
+        .addScriptRoot("kafka", "io/aklivity/zilla/specs/binding/http/kafka/streams/kafka");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(10, SECONDS));
 
     private final EngineRule engine = new EngineRule()
         .directory("target/zilla-itests")
         .countersBufferCapacity(8192)
-        .configure(ENGINE_BUFFER_SLOT_CAPACITY, 8192)
-        .configure("zilla.binding.http.filesystem.max.wait", "PT1S")
-        .configurationRoot("io/aklivity/zilla/specs/binding/http/filesystem/config")
-        .external("filesystem0")
+        .configure(ENGINE_BUFFER_SLOT_CAPACITY, 16384)
+        .configure("zilla.binding.http.kafka.wait.maximum", "PT1S")
+        .configurationRoot("io/aklivity/zilla/specs/binding/http/kafka/config")
+        .external("kafka0")
         .clean();
 
     @Rule
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
 
     @Test
-    @Configuration("proxy.with.path.yaml")
+    @Configuration("proxy.get.items.yaml")
     @Specification({
-        "${http}/client.read.file.map.not.modified.max.wait/client",
-        "${filesystem}/client.read.file.map.not.modified.max.wait/server"})
-    public void shouldCapClientWaitAtMaxWait() throws Exception
+        "${http}/get.items.prefer.wait.not.modified.wait.maximum/client",
+        "${kafka}/get.items.not.modified/server"})
+    public void shouldCapGetItemsWaitAtWaitMaximum() throws Exception
     {
         k3po.finish();
     }
