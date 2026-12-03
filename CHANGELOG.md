@@ -4,6 +4,10 @@
 
 [Full Changelog](https://github.com/aklivity/zilla/compare/2.8.1...HEAD)
 
+**Implemented enhancements:**
+
+- Wake an idle engine worker when another worker writes to its streams buffer [\#3615](https://github.com/aklivity/zilla/issues/3615) ([jfallows](https://github.com/jfallows))
+
 **Merged pull requests:**
 
 - fix\(binding-kafka\): place cache partitions by a stable hash of topic and partition [\#3565](https://github.com/aklivity/zilla/pull/3565) ([jfallows](https://github.com/jfallows))
@@ -28,6 +32,17 @@
 - fix\(engine\): cancel the timer issued wheel id zero [\#3608](https://github.com/aklivity/zilla/pull/3608) ([jfallows](https://github.com/jfallows))
 - feat\(binding-tcp\): add keepalive configuration properties [\#3610](https://github.com/aklivity/zilla/pull/3610) ([jfallows](https://github.com/jfallows))
 - fix\(engine\): return the credit of a dropped flush frame [\#3611](https://github.com/aklivity/zilla/pull/3611) ([jfallows](https://github.com/jfallows))
+- perf\(engine\): lower the default idle select timeout to 1 ms [\#3614](https://github.com/aklivity/zilla/pull/3614) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): wake an idle worker on cross-worker streams writes [\#3616](https://github.com/aklivity/zilla/pull/3616) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): add a worker thread lifecycle extension SPI [\#3617](https://github.com/aklivity/zilla/pull/3617) ([jfallows](https://github.com/jfallows))
+- fix\(binding-tcp\): close bound listeners when poller registration fails [\#3618](https://github.com/aklivity/zilla/pull/3618) ([jfallows](https://github.com/jfallows))
+- feat\(binding-tcp\): add a server listener lifecycle extension SPI [\#3619](https://github.com/aklivity/zilla/pull/3619) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): configure worker, task, boss and exporter thread names [\#3620](https://github.com/aklivity/zilla/pull/3620) ([jfallows](https://github.com/jfallows))
+- fix\(binding-http\): grant the stream window before the application sends in the 100k up front window script [\#3623](https://github.com/aklivity/zilla/pull/3623) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka\): begin the cache consumer offset commit once the group assignment arrives [\#3624](https://github.com/aklivity/zilla/pull/3624) ([jfallows](https://github.com/jfallows))
+- feat\(manager\): install module-declared jvm options into the image [\#3625](https://github.com/aklivity/zilla/pull/3625) ([jfallows](https://github.com/jfallows))
+- test\(binding-kafka\): limit the produce requests in flight for the large headers scenario [\#3626](https://github.com/aklivity/zilla/pull/3626) ([jfallows](https://github.com/jfallows))
+- feat: make Prefer wait configurable [\#3629](https://github.com/aklivity/zilla/pull/3629) ([akrambek](https://github.com/akrambek))
 
 ## [2.8.1](https://github.com/aklivity/zilla/tree/2.8.1) (2026-11-25)
 
