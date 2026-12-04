@@ -38,6 +38,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/push.config.create/client",
+        "${kafka}/push.config.create/server"})
+    public void shouldCreatePushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message/client",
         "${kafka}/send.message/server"})
     public void shouldSendMessage() throws Exception
