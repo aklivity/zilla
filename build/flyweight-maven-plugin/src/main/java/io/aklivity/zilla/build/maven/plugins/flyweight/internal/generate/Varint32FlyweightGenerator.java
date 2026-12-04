@@ -18,6 +18,8 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentReads.byteAt;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentReads.intAt;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static javax.lang.model.element.Modifier.FINAL;
@@ -32,15 +34,21 @@ import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class Varint32FlyweightGenerator extends ClassSpecGenerator
 {
     private final TypeSpec.Builder classBuilder;
     private final BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public Varint32FlyweightGenerator(
-        ClassName flyweightType)
+        ClassName flyweightType,
+        Accessor accessor)
     {
         super(flyweightType.peerClass("Varint32FW"));
+
+        this.accessor = accessor;
 
         this.classBuilder = classBuilder(thisName).superclass(flyweightType).addModifiers(PUBLIC, FINAL);
         this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType.nestedClass("Builder"));
@@ -85,7 +93,7 @@ public final class Varint32FlyweightGenerator extends ClassSpecGenerator
                 .addStatement("int i = 0;")
                 .addStatement("int b")
                 .addStatement("int pos  = offset()")
-                .beginControlFlow("while (((b = buffer().getByte(pos++)) & 0x80) != 0)")
+                .beginControlFlow("while (((b = $L) & 0x80) != 0)", byteAt(accessor, "buffer()", "pos++"))
                 .addStatement("value |= (b & 0x7F) << i")
                 .addStatement("i += 7")
                 .beginControlFlow("if (i > 35)")
@@ -111,8 +119,10 @@ public final class Varint32FlyweightGenerator extends ClassSpecGenerator
                 .beginControlFlow("if (null == super.tryWrap(buffer, offset, maxLimit) || maxLimit - offset  < 1)")
                 .addStatement("return null")
                 .nextControlFlow("else if (maxLimit - offset >= 5 && " +
-                        "(buffer.getInt(offset) & 0x80808080) == 0x80808080 && " +
-                        "(buffer.getByte(offset + Integer.BYTES) & 0xf0) != 0)")
+                        "($L & 0x80808080) == 0x80808080 && " +
+                        "($L & 0xf0) != 0)",
+                        intAt(accessor, "buffer", "offset"),
+                        byteAt(accessor, "buffer", "offset + Integer.BYTES"))
                 .addStatement("return null")
                 .endControlFlow()
                 .addStatement("size = length0()")
@@ -158,7 +168,7 @@ public final class Varint32FlyweightGenerator extends ClassSpecGenerator
                 .addStatement("int pos = offset()")
                 .addStatement("byte b = (byte) 0")
                 .addStatement("final int maxPos = Math.min(pos + 5,  maxLimit())")
-                .beginControlFlow("while (pos < maxPos && ((b = buffer().getByte(pos)) & 0x80) != 0)")
+                .beginControlFlow("while (pos < maxPos && ((b = $L) & 0x80) != 0)", byteAt(accessor, "buffer()", "pos"))
                 .addStatement("pos++")
                 .endControlFlow()
                 .addStatement("int size = 1 + pos - offset()")
