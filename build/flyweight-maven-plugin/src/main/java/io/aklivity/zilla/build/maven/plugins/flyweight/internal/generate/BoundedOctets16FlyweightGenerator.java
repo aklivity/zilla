@@ -18,6 +18,8 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromBuffer;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyWholeArray;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
@@ -59,7 +61,7 @@ public final class BoundedOctets16FlyweightGenerator extends ClassSpecGenerator
             .superclass(boundedOctetsType)
             .addModifiers(PUBLIC, FINAL);
 
-        this.builderClassBuilder = new BuilderClassBuilder(thisName, boundedOctetsType);
+        this.builderClassBuilder = new BuilderClassBuilder(thisName, boundedOctetsType, accessor);
     }
 
     @Override
@@ -279,11 +281,14 @@ public final class BoundedOctets16FlyweightGenerator extends ClassSpecGenerator
         private final TypeSpec.Builder classBuilder;
         private final ClassName boundedOctets16BuilderType;
         private final ClassName boundedOctetsType;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName boundedOctets16Type,
-            ClassName boundedOctetsType)
+            ClassName boundedOctetsType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             this.boundedOctets16BuilderType = boundedOctets16Type.nestedClass("Builder");
             this.boundedOctetsType = boundedOctetsType;
             ClassName boundedOctetsBuilderType = boundedOctetsType.nestedClass("Builder");
@@ -329,6 +334,15 @@ public final class BoundedOctets16FlyweightGenerator extends ClassSpecGenerator
                 .build();
         }
 
+        private CodeBlock lengthPut(
+            String value)
+        {
+            return accessor == Accessor.SEGMENT
+                ? CodeBlock.of("segment().set(byteOrder == $T.BIG_ENDIAN ? LENGTH_BIG_ENDIAN : LENGTH_LITTLE_ENDIAN, " +
+                    "base() + offset() + LENGTH_OFFSET, $L)", ByteOrder.class, value)
+                : CodeBlock.of("buffer().putShort(offset() + LENGTH_OFFSET, $L, byteOrder)", value);
+        }
+
         private MethodSpec setWithFlyweight()
         {
             return methodBuilder("set")
@@ -338,9 +352,9 @@ public final class BoundedOctets16FlyweightGenerator extends ClassSpecGenerator
                 .addParameter(boundedOctetsType, "value")
                 .addStatement("int newLimit = offset() + LENGTH_SIZE + value.length()")
                 .addStatement("checkLimit(newLimit, maxLimit())")
-                .addStatement("buffer().putShort(offset() + LENGTH_OFFSET, (short) (value.length() & 0xFFFF), byteOrder)")
-                .addStatement("buffer().putBytes(offset() + VALUE_OFFSET, value.buffer(), value.offset() + VALUE_OFFSET, value" +
-                    ".length())")
+                .addStatement("$L", lengthPut("(short) (value.length() & 0xFFFF)"))
+                .addStatement("$L", copyFromBuffer(accessor, "offset() + VALUE_OFFSET", "value.buffer()",
+                    "value.offset() + VALUE_OFFSET", "value.length()"))
                 .addStatement("limit(newLimit)")
                 .addStatement("return this")
                 .build();
@@ -357,8 +371,8 @@ public final class BoundedOctets16FlyweightGenerator extends ClassSpecGenerator
                 .addParameter(int.class, "length")
                 .addStatement("int newLimit = offset() + LENGTH_SIZE + length")
                 .addStatement("checkLimit(newLimit, maxLimit())")
-                .addStatement("buffer().putShort(offset() + LENGTH_OFFSET, (short) (length & 0xFFFF), byteOrder)")
-                .addStatement("buffer().putBytes(offset() + VALUE_OFFSET, value, offset, length)")
+                .addStatement("$L", lengthPut("(short) (length & 0xFFFF)"))
+                .addStatement("$L", copyFromBuffer(accessor, "offset() + VALUE_OFFSET", "value", "offset", "length"))
                 .addStatement("limit(newLimit)")
                 .addStatement("return this")
                 .build();
@@ -373,8 +387,8 @@ public final class BoundedOctets16FlyweightGenerator extends ClassSpecGenerator
                 .addParameter(byte[].class, "value")
                 .addStatement("int newLimit = offset() + LENGTH_SIZE + value.length")
                 .addStatement("checkLimit(newLimit, maxLimit())")
-                .addStatement("buffer().putShort(offset() + LENGTH_OFFSET, (short) (value.length & 0xFFFF), byteOrder)")
-                .addStatement("buffer().putBytes(offset() + VALUE_OFFSET, value)")
+                .addStatement("$L", lengthPut("(short) (value.length & 0xFFFF)"))
+                .addStatement("$L", copyWholeArray(accessor, "offset() + VALUE_OFFSET", "value"))
                 .addStatement("limit(newLimit)")
                 .addStatement("return this")
                 .build();
