@@ -26,6 +26,7 @@ import java.lang.reflect.Modifier;
 import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.PrimitiveIterator;
 import java.util.Random;
 import java.util.Set;
 import java.util.function.Supplier;
@@ -85,7 +86,9 @@ public class SegmentFlavorStructDifferentialTest
         "inner.ListWithPhysicalAndLogicalLengthFW",
         "inner.ListWithEnumFW",
         "listFixed.ListOfPrimitivesFW",
-        "listFixedNetwork.ListOfPrimitivesNetworkFW");
+        "listFixedNetwork.ListOfPrimitivesNetworkFW",
+        "inner.IntegerFixedArraysFW",
+        "inner.IntegerVariableArraysFW");
 
     private static final Set<String> EXCLUDED =
         Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");
@@ -232,6 +235,16 @@ public class SegmentFlavorStructDifferentialTest
             final byte[] content = new byte[bytes.capacity()];
             bytes.getBytes(0, content);
             description += " " + java.util.HexFormat.of().formatHex(content);
+        }
+        else if (value instanceof PrimitiveIterator)
+        {
+            final List<Object> elements = new ArrayList<>();
+            final PrimitiveIterator<?, ?> iterator = (PrimitiveIterator<?, ?>) value;
+            while (iterator.hasNext())
+            {
+                elements.add(iterator.next());
+            }
+            description = "elements " + elements;
         }
         else if (value instanceof DirectBufferEx)
         {
