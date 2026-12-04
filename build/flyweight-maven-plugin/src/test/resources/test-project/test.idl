@@ -735,4 +735,32 @@ scope test
             int64 signed64;
         }
     }
+
+    scope listFixed
+    {
+        list<uint32, uint32> ListOfPrimitives
+        {
+            required string8 label;
+            uint8 small;
+            uint16 medium;
+            uint32 count;
+            int64 total;
+        }
+
+    }
+
+    scope listFixedNetwork
+    {
+        option byteorder network;
+
+        list<uint32, uint32> ListOfPrimitivesNetwork
+        {
+            required string8 label;
+            uint8 small;
+            uint16 medium;
+            uint32 count;
+            int64 total;
+        }
+
+    }
 }

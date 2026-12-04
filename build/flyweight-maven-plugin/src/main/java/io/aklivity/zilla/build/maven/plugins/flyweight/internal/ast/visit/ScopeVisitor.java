@@ -266,7 +266,7 @@ public final class ScopeVisitor extends AstNode.Visitor<Collection<TypeSpecGener
         Byte missingFieldByte = listNode.missingFieldByte();
         AstByteOrder byteOrder = listNode.byteOrder();
         ListFlyweightGenerator generator = new ListFlyweightGenerator(listName, resolver.resolveClass(AstType.LIST), baseName,
-            templateType, lengthTypeName, fieldCountTypeName, missingFieldByte, resolver, byteOrder);
+            templateType, lengthTypeName, fieldCountTypeName, missingFieldByte, resolver, byteOrder, accessor);
         return new ListVisitor(generator, resolver).visitList(listNode);
     }
 
