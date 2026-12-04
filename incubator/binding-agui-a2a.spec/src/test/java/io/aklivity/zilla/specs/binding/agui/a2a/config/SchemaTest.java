@@ -147,4 +147,12 @@ public class SchemaTest
     {
         schema.validate("proxy.entry.invalid.yaml");
     }
+
+    @Test
+    public void shouldValidateProxyRouteAgentRewriteBilling()
+    {
+        JsonObject config = schema.validate("proxy.route.agent.rewrite.billing.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
 }
