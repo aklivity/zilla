@@ -244,7 +244,7 @@ public final class ScopeVisitor extends AstNode.Visitor<Collection<TypeSpecGener
         TypeName unsignedOfTypeName = resolver.resolveUnsignedType(variantNode.of());
         AstByteOrder byteOrder = variantNode.byteOrder();
         VariantFlyweightGenerator generator = new VariantFlyweightGenerator(variantName, flyweightName, baseName,
-            kindTypeName, ofType, ofTypeName, unsignedOfTypeName, resolver, byteOrder);
+            kindTypeName, ofType, ofTypeName, unsignedOfTypeName, resolver, byteOrder, accessor);
         return new VariantVisitor(generator, resolver).visitVariant(variantNode);
     }
 
