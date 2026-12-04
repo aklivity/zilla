@@ -22,6 +22,7 @@ import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.UNSAFE_BUFFER_EX_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
@@ -33,6 +34,7 @@ import java.util.function.Consumer;
 
 import com.squareup.javapoet.AnnotationSpec;
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
@@ -40,19 +42,24 @@ import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 import com.squareup.javapoet.TypeVariableName;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class Map16FWGenerator extends ParameterizedTypeSpecGenerator
 {
     private final TypeSpec.Builder classBuilder;
     private final TypeVariableName typeVarK;
     private final TypeVariableName typeVarV;
     private final BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public Map16FWGenerator(
         ClassName flyweightType,
-        ParameterizedTypeName mapType)
+        ParameterizedTypeName mapType,
+        Accessor accessor)
     {
         super(ParameterizedTypeName.get(flyweightType.peerClass("Map16FW"),
                 TypeVariableName.get("K", flyweightType), TypeVariableName.get("V", flyweightType)));
+        this.accessor = accessor;
         this.typeVarK = (TypeVariableName) thisName.typeArguments.get(0);
         this.typeVarV = (TypeVariableName) thisName.typeArguments.get(1);
         this.classBuilder = classBuilder(thisRawName)
@@ -67,6 +74,13 @@ public final class Map16FWGenerator extends ParameterizedTypeSpecGenerator
     @Override
     public TypeSpec generate()
     {
+        if (accessor == Accessor.SEGMENT)
+        {
+            classBuilder
+                .addField(lengthLayout("LENGTH_BIG_ENDIAN", "BIG_ENDIAN"))
+                .addField(lengthLayout("LENGTH_LITTLE_ENDIAN", "LITTLE_ENDIAN"));
+        }
+
         return classBuilder
             .addField(lengthSizeConstant())
             .addField(fieldCountSizeConstant())
@@ -89,6 +103,15 @@ public final class Map16FWGenerator extends ParameterizedTypeSpecGenerator
             .addMethod(limitMethod())
             .addMethod(toStringMethod())
             .addType(builderClassBuilder.build())
+            .build();
+    }
+
+    private FieldSpec lengthLayout(
+        String name,
+        String order)
+    {
+        return FieldSpec.builder(ClassName.get("java.lang.foreign", "ValueLayout", "OfShort"), name, PRIVATE, STATIC, FINAL)
+            .initializer("$T.JAVA_SHORT_UNALIGNED.withOrder($T.$L)", VALUE_LAYOUT_TYPE, ByteOrder.class, order)
             .build();
     }
 
@@ -190,7 +213,7 @@ public final class Map16FWGenerator extends ParameterizedTypeSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(int.class)
-            .addStatement("return buffer().getShort(offset() + LENGTH_OFFSET, byteOrder)")
+            .addCode(lengthBody())
             .build();
     }
 
@@ -200,7 +223,7 @@ public final class Map16FWGenerator extends ParameterizedTypeSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(int.class)
-            .addStatement("return buffer().getShort(offset() + FIELD_COUNT_OFFSET, byteOrder)")
+            .addCode(fieldCountBody())
             .build();
     }
 
@@ -210,7 +233,7 @@ public final class Map16FWGenerator extends ParameterizedTypeSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(DIRECT_BUFFER_TYPE)
-            .addStatement("return entriesRO")
+            .addCode(entriesBody())
             .build();
     }
 
@@ -260,8 +283,7 @@ public final class Map16FWGenerator extends ParameterizedTypeSpecGenerator
             .endControlFlow()
             .addStatement("entryOffset = value.limit()")
             .endControlFlow()
-            .addStatement("final int itemsSize = length() - FIELD_COUNT_SIZE")
-            .addStatement("entriesRO.wrap(buffer, offset + FIELDS_OFFSET, itemsSize)")
+            .addCode(wrapEntries())
             .beginControlFlow("if (limit() > maxLimit)")
             .addStatement("return null")
             .endControlFlow()
@@ -287,8 +309,7 @@ public final class Map16FWGenerator extends ParameterizedTypeSpecGenerator
             .addStatement("V value = (V) valueRO.wrap(buffer, key.limit(), maxLimit)")
             .addStatement("entryOffset = value.limit()")
             .endControlFlow()
-            .addStatement("final int itemsSize = length() - FIELD_COUNT_SIZE")
-            .addStatement("entriesRO.wrap(buffer, offset + FIELDS_OFFSET, itemsSize)")
+            .addCode(wrapEntries())
             .addStatement("checkLimit(limit(), maxLimit)")
             .addStatement("return this")
             .build();
@@ -312,6 +333,53 @@ public final class Map16FWGenerator extends ParameterizedTypeSpecGenerator
             .returns(String.class)
             .addStatement("return String.format(\"map16<%d, %d>\", length(), fieldCount())")
             .build();
+    }
+
+    private CodeBlock lengthBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("return segment().get(byteOrder == $T.BIG_ENDIAN ? LENGTH_BIG_ENDIAN : LENGTH_LITTLE_ENDIAN, " +
+                "base() + offset() + LENGTH_OFFSET)", ByteOrder.class)
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return buffer().getShort(offset() + LENGTH_OFFSET, byteOrder)")
+                .build();
+    }
+
+    private CodeBlock fieldCountBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("return segment().get(byteOrder == $T.BIG_ENDIAN ? LENGTH_BIG_ENDIAN : LENGTH_LITTLE_ENDIAN, " +
+                "base() + offset() + FIELD_COUNT_OFFSET)", ByteOrder.class)
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return buffer().getShort(offset() + FIELD_COUNT_OFFSET, byteOrder)")
+                .build();
+    }
+
+    private CodeBlock wrapEntries()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("")
+            : CodeBlock.builder()
+                .addStatement("final int itemsSize = length() - FIELD_COUNT_SIZE")
+                .addStatement("entriesRO.wrap(buffer, offset + FIELDS_OFFSET, itemsSize)")
+                .build();
+    }
+
+    private CodeBlock entriesBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("final int itemsSize = length() - FIELD_COUNT_SIZE")
+                .addStatement("entriesRO.wrap(buffer(), offset() + FIELDS_OFFSET, itemsSize)")
+                .addStatement("return entriesRO")
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return entriesRO")
+                .build();
     }
 
     private static final class BuilderClassBuilder

@@ -71,7 +71,12 @@ public class SegmentFlavorStructDifferentialTest
         "Array16FW(String8FW)",
         "Array16FW(String8FW)!network",
         "Array32FW(String8FW)",
-        "Array32FW(String8FW)!network");
+        "Array32FW(String8FW)!network",
+        "Map8FW(String8FW,String8FW)",
+        "Map16FW(String8FW,String8FW)",
+        "Map16FW(String8FW,String8FW)!network",
+        "Map32FW(String8FW,String8FW)",
+        "Map32FW(String8FW,String8FW)!network");
 
     private static final Set<String> EXCLUDED =
         Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");
@@ -103,7 +108,9 @@ public class SegmentFlavorStructDifferentialTest
     {
         final boolean network = struct.endsWith("!network");
         final String declared = network ? struct.substring(0, struct.indexOf('!')) : struct;
-        final String item = declared.contains("(") ? declared.substring(declared.indexOf('(') + 1, declared.length() - 1) : null;
+        final String item = declared.contains("(")
+            ? declared.substring(declared.indexOf('(') + 1, declared.length() - 1)
+            : null;
         final String name = item != null ? declared.substring(0, declared.indexOf('(')) : declared;
         final Class<?> bufferFlavor = Class.forName(BUFFER_PACKAGE + "." + name);
         final Class<?> segmentFlavor = Class.forName(SEGMENT_PACKAGE + "." + name);
@@ -165,7 +172,10 @@ public class SegmentFlavorStructDifferentialTest
 
         if (item != null)
         {
-            arguments.add(Class.forName(itemPackage + "." + item).getConstructor().newInstance());
+            for (String itemName : item.split(","))
+            {
+                arguments.add(Class.forName(itemPackage + "." + itemName).getConstructor().newInstance());
+            }
         }
 
         if (network)
