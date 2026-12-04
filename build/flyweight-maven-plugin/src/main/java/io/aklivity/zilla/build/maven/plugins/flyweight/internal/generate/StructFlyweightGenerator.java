@@ -3374,7 +3374,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
         return "limit" + initCap(fieldName);
     }
 
-    private static void addMediumGet(
+    static void addMediumGet(
         CodeBlock.Builder codeBlock,
         AstType type,
         AstByteOrder byteOrder,
