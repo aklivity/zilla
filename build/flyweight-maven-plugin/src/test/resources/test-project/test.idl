@@ -394,6 +394,14 @@ scope test
             case 0x50: uint24;
         }
 
+        union UnionUnsignedWidths switch (uint8)
+        {
+            case 1: uint8 unsigned8;
+            case 2: uint16 unsigned16;
+            case 3: uint32 unsigned32;
+            case 4: uint64 unsigned64;
+        }
+
         variant VariantOfList switch (EnumWithInt8) of list
         {
             case ONE: list<uint32, uint32, 0x40>;
@@ -589,6 +597,14 @@ scope test
             int24 signed24;
             uint24[2] unsigned24Array;
             int24[2] signed24Array;
+        }
+
+        union UnionUnsignedWidths switch (uint8)
+        {
+            case 1: uint8 unsigned8;
+            case 2: uint16 unsigned16;
+            case 3: uint32 unsigned32;
+            case 4: uint64 unsigned64;
         }
 
         union UnionUnsigned switch (uint8)
