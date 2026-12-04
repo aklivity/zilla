@@ -18,6 +18,8 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MEMORY_SEGMENT_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 
+import java.nio.ByteOrder;
+
 import com.squareup.javapoet.CodeBlock;
 
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
@@ -26,6 +28,28 @@ final class SegmentWrites
 {
     private SegmentWrites()
     {
+    }
+
+    static CodeBlock byteAt(
+        Accessor accessor,
+        String index,
+        String value)
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("segment().set($T.JAVA_BYTE, base() + $L, $L)", VALUE_LAYOUT_TYPE, index, value)
+            : CodeBlock.of("buffer().putByte($L, $L)", index, value);
+    }
+
+    static CodeBlock lengthAt(
+        Accessor accessor,
+        String putter,
+        String index,
+        String value)
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("segment().set(byteOrder == $T.BIG_ENDIAN ? LENGTH_BIG_ENDIAN : LENGTH_LITTLE_ENDIAN, " +
+                "base() + $L, $L)", ByteOrder.class, index, value)
+            : CodeBlock.of("buffer().$L($L, $L, byteOrder)", putter, index, value);
     }
 
     static CodeBlock copyFromBuffer(
