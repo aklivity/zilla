@@ -24,6 +24,8 @@ import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
+import java.nio.ByteOrder;
+import java.util.Set;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.Test;
@@ -38,6 +40,8 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
  */
 public class SegmentFlavorStringTest
 {
+    private static final Set<String> LENGTH_GETTERS = Set.of("getByte", "getShort", "getInt");
+
     @Test
     public void shouldReadString8LengthThroughSegment()
     {
@@ -122,6 +126,105 @@ public class SegmentFlavorStringTest
         assertTrue(viewCalls.get() > 0);
     }
 
+    @Test
+    public void shouldReadString16LengthThroughSegment()
+    {
+        for (ByteOrder order : new ByteOrder[] {ByteOrder.BIG_ENDIAN, ByteOrder.LITTLE_ENDIAN})
+        {
+            final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(64), 8, 32);
+            backing.putShort(4, (short) 5, order);
+            backing.putBytes(6, "hello".getBytes(UTF_8));
+
+            final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String16FW string =
+                new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String16FW(order)
+                    .wrap(withoutByteAccessor(backing), 4, 20);
+
+            assertEquals(order.toString(), 5, string.length());
+            assertEquals(order.toString(), 11, string.limit());
+            assertEquals(order.toString(), "hello", string.asString());
+        }
+    }
+
+    @Test
+    public void shouldReadNullString16ThroughSegment()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(64), 8, 32);
+        backing.putShort(4, (short) -1, ByteOrder.BIG_ENDIAN);
+
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String16FW string =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String16FW(ByteOrder.BIG_ENDIAN)
+                .wrap(withoutByteAccessor(backing), 4, 20);
+
+        assertEquals(-1, string.length());
+        assertNull(string.value());
+    }
+
+    @Test
+    public void shouldNotBuildString16ValueViewWhenWrapping()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(64), 8, 32);
+        backing.putShort(4, (short) 5, ByteOrder.BIG_ENDIAN);
+        backing.putBytes(6, "hello".getBytes(UTF_8));
+        final AtomicInteger viewCalls = new AtomicInteger();
+
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String16FW string =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String16FW(ByteOrder.BIG_ENDIAN)
+                .wrap(counting(backing, viewCalls), 4, 20);
+
+        assertEquals(0, viewCalls.get());
+        assertEquals(5, string.value().capacity());
+        assertEquals((byte) 'e', string.value().getByte(1));
+    }
+
+    @Test
+    public void shouldReadString32LengthThroughSegment()
+    {
+        for (ByteOrder order : new ByteOrder[] {ByteOrder.BIG_ENDIAN, ByteOrder.LITTLE_ENDIAN})
+        {
+            final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(64), 8, 32);
+            backing.putInt(4, 5, order);
+            backing.putBytes(8, "hello".getBytes(UTF_8));
+
+            final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String32FW string =
+                new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String32FW(order)
+                    .wrap(withoutByteAccessor(backing), 4, 20);
+
+            assertEquals(order.toString(), 5, string.length());
+            assertEquals(order.toString(), 13, string.limit());
+            assertEquals(order.toString(), "hello", string.asString());
+        }
+    }
+
+    @Test
+    public void shouldNotBuildString32ValueViewWhenWrapping()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(64), 8, 32);
+        backing.putInt(4, 5, ByteOrder.LITTLE_ENDIAN);
+        backing.putBytes(8, "hello".getBytes(UTF_8));
+        final AtomicInteger viewCalls = new AtomicInteger();
+
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String32FW string =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String32FW(ByteOrder.LITTLE_ENDIAN)
+                .wrap(counting(backing, viewCalls), 4, 20);
+
+        assertEquals(0, viewCalls.get());
+        assertEquals(5, string.value().capacity());
+    }
+
+    @Test
+    public void shouldReadNullString32ThroughSegment()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(64), 8, 32);
+        backing.putInt(4, -1, ByteOrder.LITTLE_ENDIAN);
+
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String32FW string =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String32FW(ByteOrder.LITTLE_ENDIAN)
+                .wrap(withoutByteAccessor(backing), 4, 20);
+
+        assertEquals(-1, string.length());
+        assertNull(string.value());
+    }
+
     private static DirectBufferEx withoutByteAccessor(
         DirectBufferEx delegate)
     {
@@ -129,7 +232,7 @@ public class SegmentFlavorStringTest
             delegate,
             method ->
             {
-                if (method.equals("getByte"))
+                if (LENGTH_GETTERS.contains(method))
                 {
                     throw new AssertionError("read through the buffer accessor " + method);
                 }
