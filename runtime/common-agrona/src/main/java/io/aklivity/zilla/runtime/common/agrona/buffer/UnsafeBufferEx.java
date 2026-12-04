@@ -108,6 +108,12 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
     // caller that reads segment() without wrapAdjustmentEx() sees shifted bytes. Read once at class init.
     private static final int SEGMENT_CANARY = Integer.getInteger("zilla.buffer.segment.canary", 0);
 
+    // When true, UnsafeBufferEx.Native exposes the process-wide GLOBAL segment from segment() and its absolute
+    // address from wrapAdjustmentEx(), the same segment its per-element accessors already use, instead of a
+    // window-sized slice. Bulk operations check their bounds explicitly, so a buffer that shares the segment
+    // stays bounded by its own capacity. Read once at class init; override with -Dzilla.buffer.global=true.
+    private static final boolean GLOBAL_NATIVE_SEGMENT = Boolean.getBoolean("zilla.buffer.global");
+
     private static final ValueLayout.OfByte BYTE_LAYOUT = JAVA_BYTE;
     private static final ValueLayout.OfInt INT_LAYOUT = JAVA_INT_UNALIGNED;
     private static final ValueLayout.OfLong LONG_LAYOUT = JAVA_LONG_UNALIGNED;
@@ -581,7 +587,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
     @Override
     public void verifyAlignment()
     {
-        final long address = segment.address();
+        final long address = isNative ? addressOffset : segment.address();
         if (0 != (address & 7))
         {
             throw new IllegalStateException(
@@ -2627,9 +2633,10 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
                 : "UnsafeBufferEx.Native requires a native MemorySegment";
             assert byteBuffer != null && byteBuffer.isDirect()
                 : "UnsafeBufferEx.Native requires a direct ByteBuffer";
-            this.segment = segment.asSlice(wrapAdjustmentEx - SEGMENT_CANARY, capacity + SEGMENT_CANARY);
-            this.wrapAdjustmentEx = SEGMENT_CANARY;
-            this.addressOffset = this.segment.address() + SEGMENT_CANARY;
+            final MemorySegment window = segment.asSlice(wrapAdjustmentEx - SEGMENT_CANARY, capacity + SEGMENT_CANARY);
+            this.addressOffset = window.address() + SEGMENT_CANARY;
+            this.segment = GLOBAL_NATIVE_SEGMENT ? GLOBAL : window;
+            this.wrapAdjustmentEx = GLOBAL_NATIVE_SEGMENT ? addressOffset : SEGMENT_CANARY;
             this.capacity = capacity;
             this.byteBuffer = wrapAdjustment == 0 ? byteBuffer : byteBuffer.slice(wrapAdjustment, capacity);
             // clean duplicate (position 0, limit capacity) so the ByteBuffer.put bulk-copy fast path
@@ -3140,7 +3147,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         @Override
         public void verifyAlignment()
         {
-            final long address = segment.address();
+            final long address = addressOffset;
             if (0 != (address & 7))
             {
                 throw new IllegalStateException(
