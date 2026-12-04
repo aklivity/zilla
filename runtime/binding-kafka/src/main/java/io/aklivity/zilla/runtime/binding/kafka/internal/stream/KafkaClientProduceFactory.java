@@ -1420,7 +1420,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
 
                 this.flushable = sasl == null;
                 this.encoder = sasl != null ? encodeSaslHandshakeRequest : encodeProduceRequest;
-                this.decoder = decodeReject;
+                this.decoder = sasl != null ? decodeReject : decodeProduceResponse;
             }
 
             private void onNetwork(
@@ -2121,8 +2121,6 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                 encodeSlotBuffer.putBytes(encodeSlotOffset, encodeBuffer, encodeOffset, encodeSizeOf);
 
                 doNetworkData(traceId, budgetId, EMPTY_BUFFER, 0, 0);
-
-                decoder = decodeProduceResponse;
             }
 
             private void doEncodeHeadersChecksum(
