@@ -96,6 +96,7 @@ import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker implements BindingHandler
 {
     private static final int PRODUCE_REQUEST_RECORDS_OFFSET_MAX = 512;
+    private static final long NO_ACK = -1L;
 
     private static final long RECORD_BATCH_PRODUCER_ID_NONE = -1;
     private static final int RECORD_BATCH_BASE_SEQUENCE_NONE = -1;
@@ -603,7 +604,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
         final long timestamp = kafkaProduceDataEx.timestamp();
         final long producerId = kafkaProduceDataEx.producerId();
         final short producerEpoch = kafkaProduceDataEx.producerEpoch();
-        final int sequence = kafkaProduceDataEx.sequence();
+        final int producerSeq = kafkaProduceDataEx.sequence();
         final KafkaAckMode ackMode = kafkaProduceDataEx.ackMode().get();
         final KafkaKeyFW key = kafkaProduceDataEx.key();
         final Array32FW<KafkaHeaderFW> headers = kafkaProduceDataEx.headers();
@@ -640,8 +641,8 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
 
             if (client.encodeSlot != NO_SLOT)
             {
-                final long frameSequence = client.stream.initialSeq - reserved;
-                client.doEncodeRecordInit(traceId, frameSequence, timestamp, producerId, producerEpoch, sequence, ackMode, key,
+                final long sequence = client.stream.initialSeq - reserved;
+                client.doEncodeRecordInit(traceId, sequence, timestamp, producerId, producerEpoch, producerSeq, ackMode, key,
                     payload, headers);
                 client.flusher = flushRecordContFin;
             }
@@ -1386,6 +1387,8 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
             private int encodeableRecordBatchSlotOffset;
             private int encodeableRecordValueSlotOffset;
             private int flushableRequestBytes;
+            private long encodeAck = NO_ACK;
+            private long encodeSeq;
 
             private int decodeSlot = NO_SLOT;
             private int decodeSlotOffset;
@@ -1396,7 +1399,8 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
             private int decodablePartitions;
 
             private int nextResponseId;
-            private final LongArrayQueue batchStartSequences = new LongArrayQueue();
+            private final LongArrayQueue unackedSeqs = new LongArrayQueue();
+            private final LongArrayQueue unrequestedSeqs = new LongArrayQueue();
 
             private KafkaProduceClientDecoder decoder;
             private KafkaProduceClientFlusher flusher;
@@ -1797,6 +1801,8 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                     progress = flusher.flush(this, traceId, authorization, budgetId, reserved, flags, payload, extension,
                         progress, limit);
                 }
+
+                encodeSeq = stream.initialSeq;
             }
 
             private void acquireRecordEncodeSlot()
@@ -1816,11 +1822,11 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
 
             private void doEncodeRecordInit(
                 long traceId,
-                long frameSequence,
+                long sequence,
                 long timestamp,
                 long producerId,
                 short producerEpoch,
-                int sequence,
+                int producerSeq,
                 KafkaAckMode ackMode,
                 KafkaKeyFW key,
                 OctetsFW value,
@@ -1840,7 +1846,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                 if (encodeableRecordBatch == null ||
                     encodeableRecordBatch.producerId() != producerId ||
                     encodeableRecordBatch.producerEpoch() != producerEpoch ||
-                    producerId != RECORD_BATCH_PRODUCER_ID_NONE && encodeableRecordBatch.baseSequence() >= sequence)
+                    producerId != RECORD_BATCH_PRODUCER_ID_NONE && encodeableRecordBatch.baseSequence() >= producerSeq)
                 {
                     encodeableRecordBatch = recordBatchRW.wrap(encodeSlotBuffer, encodeSlotLimit, maxLimit)
                         .baseOffset(0)
@@ -1856,14 +1862,20 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                         .producerEpoch(producerEpoch)
                         .baseSequence(producerId == RECORD_BATCH_PRODUCER_ID_NONE
                             ? RECORD_BATCH_BASE_SEQUENCE_NONE
-                            : sequence)
+                            : producerSeq)
                         .recordCount(0)
                         .build();
 
                     encodeableRecordBatchSlotOffset = encodeSlotLimit;
                     encodeSlotLimit = encodeableRecordBatch.limit();
 
-                    batchStartSequences.offerLong(frameSequence);
+                    unackedSeqs.offerLong(sequence);
+                    unrequestedSeqs.offerLong(sequence);
+
+                    if (flushableRequestBytes > 0 && encodeAck == NO_ACK)
+                    {
+                        encodeAck = sequence;
+                    }
                 }
 
                 assert encodeableRecordBatch != null;
@@ -1946,6 +1958,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
 
                     encodeSlotBuffer.putBytes(encodeSlotLimit,  value.buffer(), value.offset(), length);
                     encodeSlotLimit += length;
+                    encodeSeq = stream.initialSeq;
 
                     if (!hasFin(flags))
                     {
@@ -1984,6 +1997,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
 
                 encodeSlotBuffer.putBytes(encodeSlotLimit, encodeBuffer, 0, encodeProgress);
                 encodeSlotLimit += encodeProgress;
+                encodeSeq = stream.initialSeq;
 
                 if (encodeableRecordBytesDeferred > 0 && flushableRequestBytes > 0)
                 {
@@ -2109,6 +2123,9 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                 assert flushableRequestBytes == 0;
                 flushableRequestBytes = requestSize + FIELD_OFFSET_API_KEY;
                 encodedAckMode = encodeableAckMode;
+
+                unrequestedSeqs.pollLong();
+                encodeAck = unrequestedSeqs.isEmpty() ? NO_ACK : unrequestedSeqs.peekLong();
 
                 requestHeaderRW.wrap(encodeBuffer, requestHeader.offset(), requestHeader.limit())
                         .length(requestSize)
@@ -2279,23 +2296,44 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
 
                 if (flushable)
                 {
+                    if (length > 0)
+                    {
+                        flushAppWindow(traceId);
+                    }
+
                     if (encodedAckMode == KafkaAckMode.NONE && length > 0 && flushableRequestBytes == 0)
                     {
                         onDecodeProduceResponse(traceId);
-                    }
-                    else if (encodeableRecordBytesDeferred > 0 && flushableRequestBytes != 0)
-                    {
-                        final int encodeBytesBuffered = encodeSlotLimit - encodeSlotOffset;
-                        final int encodeRequestBytesBuffered =
-                                Math.max(flushableRequestBytes - encodeableRecordBytesDeferred - 1, 0);
-                        final int encodeNoAck = Math.max(encodeRequestBytesBuffered, encodeBytesBuffered);
-                        final int noAck = (int) (stream.initialSeq - stream.initialAck);
-                        stream.doAppWindow(traceId, noAck, noAck + encodeMaxBytes - encodeNoAck);
                     }
 
                     if (length > 0 && flushableRequestBytes == 0 && encodeSlot != NO_SLOT)
                     {
                         doSignalNextRequestIfNecessary(traceId);
+                    }
+                }
+            }
+
+            private void flushAppWindow(
+                long traceId)
+            {
+                final int encodeBytesBuffered = encodeSlot != NO_SLOT ? encodeSlotLimit - encodeSlotOffset : 0;
+
+                if (encodeBytesBuffered == 0 || flushableRequestBytes == 0)
+                {
+                    final long requestEndSeq = encodeAck != NO_ACK ? encodeAck : encodeSeq;
+                    final long creditLimit = stream.initialAck + stream.initialMax;
+
+                    if (creditLimit - requestEndSeq <= stream.initialPadMin &&
+                        !StreamState.initialClosing(stream.state) &&
+                        !StreamState.initialClosed(stream.state))
+                    {
+                        stream.doAppWindow(traceId, (int) (stream.initialSeq - stream.initialAck),
+                            stream.initialMax + (int) (encodeMaxBytes + requestEndSeq - creditLimit));
+                    }
+
+                    if (flushableRequestBytes == 0)
+                    {
+                        encodeAck = NO_ACK;
                     }
                 }
             }
@@ -2485,12 +2523,12 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
             private void onDecodeProduceResponse(
                 long traceId)
             {
-                batchStartSequences.pollLong();
+                unackedSeqs.pollLong();
                 final long acknowledgedSequence =
-                    batchStartSequences.isEmpty() ? stream.initialSeq : batchStartSequences.peekLong();
+                    unackedSeqs.isEmpty() ? stream.initialSeq : unackedSeqs.peekLong();
                 nextResponseId++;
 
-                stream.doAppWindow(traceId, (int) (stream.initialSeq - acknowledgedSequence), encodeMaxBytes);
+                stream.doAppWindow(traceId, (int) (stream.initialSeq - acknowledgedSequence), 0);
 
                 if (encodeSlot != NO_SLOT)
                 {
