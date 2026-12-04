@@ -98,7 +98,12 @@ public class SegmentFlavorStructDifferentialTest
         "inner.EnumWithUint16FW",
         "inner.EnumWithUint32FW",
         "inner.EnumWithUint64FW",
-        "inner.EnumWithStringFW");
+        "inner.EnumWithStringFW",
+        "inner.UnionOctetsFW",
+        "inner.UnionChildFW",
+        "inner.UnionWithEnumFW",
+        "networkOrder.UnionUnsignedFW",
+        "networkOrder.UnionStringFW");
 
     private static final Set<String> EXCLUDED =
         Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");

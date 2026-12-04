@@ -20,12 +20,14 @@ import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstAbstractMemberNode.NULL_DEFAULT;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NETWORK;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.StructFlyweightGenerator.layout;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BUFFER_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BYTE_ARRAY;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.UNSAFE_BUFFER_EX_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static java.lang.String.format;
 import static java.util.Collections.unmodifiableMap;
 import static javax.lang.model.element.Modifier.FINAL;
@@ -54,6 +56,7 @@ import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 import com.squareup.javapoet.TypeVariableName;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstNamedNode;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstNamedNode.Kind;
@@ -86,7 +89,8 @@ public final class UnionFlyweightGenerator extends ClassSpecGenerator
         String baseName,
         AstType superType,
         TypeName kindTypeName,
-        TypeResolver resolver)
+        TypeResolver resolver,
+        Accessor accessor)
     {
         super(unionName);
 
@@ -96,8 +100,8 @@ public final class UnionFlyweightGenerator extends ClassSpecGenerator
         this.memberSizeConstant = new MemberSizeConstantGenerator(unionName, superType, kindTypeName, builder);
         this.memberOffsetConstant = new MemberOffsetConstantGenerator(unionName, superType, kindTypeName, builder);
         this.memberField = new MemberFieldGenerator(unionName, kindTypeName, builder);
-        this.kindAccessor = new KindAccessorGenerator(unionName, kindTypeName, builder);
-        this.memberAccessor = new MemberAccessorGenerator(unionName, flyweightName.nestedClass("Visitor"), builder);
+        this.kindAccessor = new KindAccessorGenerator(unionName, kindTypeName, builder, accessor);
+        this.memberAccessor = new MemberAccessorGenerator(unionName, flyweightName.nestedClass("Visitor"), builder, accessor);
         this.tryWrapMethod = new TryWrapMethodGenerator(kindTypeName);
         this.wrapMethod = new WrapMethodGenerator(kindTypeName);
         this.limitMethod = new LimitMethodGenerator(superType);
@@ -392,15 +396,25 @@ public final class UnionFlyweightGenerator extends ClassSpecGenerator
         private KindAccessorGenerator(
             ClassName thisType,
             TypeName kindTypeName,
-            TypeSpec.Builder builder)
+            TypeSpec.Builder builder,
+            Accessor accessor)
         {
             super(thisType, builder);
             MethodSpec.Builder kindMethodBuilder = methodBuilder("kind")
                 .addModifiers(PUBLIC);
             if (kindTypeName.isPrimitive())
             {
-                kindMethodBuilder.addStatement("return buffer().getByte(offset() + $L) & 0xFF", offset("kind"))
-                    .returns(int.class);
+                if (accessor == Accessor.SEGMENT)
+                {
+                    kindMethodBuilder.addStatement("return segment().get($T.JAVA_BYTE, base() + offset() + $L) & 0xFF",
+                        VALUE_LAYOUT_TYPE, offset("kind"));
+                }
+                else
+                {
+                    kindMethodBuilder.addStatement("return buffer().getByte(offset() + $L) & 0xFF", offset("kind"));
+                }
+
+                kindMethodBuilder.returns(int.class);
             }
             else
             {
@@ -429,14 +443,17 @@ public final class UnionFlyweightGenerator extends ClassSpecGenerator
         }
 
         private final ClassName visitorRawType;
+        private final Accessor accessor;
 
         private MemberAccessorGenerator(
             ClassName thisType,
             ClassName visitorRawType,
-            TypeSpec.Builder builder)
+            TypeSpec.Builder builder,
+            Accessor accessor)
         {
             super(thisType, builder);
             this.visitorRawType = visitorRawType;
+            this.accessor = accessor;
         }
 
         public MemberAccessorGenerator addMember(
@@ -464,13 +481,23 @@ public final class UnionFlyweightGenerator extends ClassSpecGenerator
                     codeBlock.add("($T)(", publicType);
                 }
 
-                codeBlock.add("buffer().$L(offset() + $L", getterName, offset(name));
-
-                if (byteOrder == NETWORK && (type == TypeName.SHORT || type == TypeName.INT))
+                if (accessor == Accessor.SEGMENT)
                 {
-                    codeBlock.add(", $T.BIG_ENDIAN", ByteOrder.class);
+                    final boolean bigEndian = byteOrder == NETWORK && (type == TypeName.SHORT || type == TypeName.INT);
+
+                    codeBlock.add("segment().get($L, base() + offset() + $L)", layout(type,
+                        bigEndian ? AstByteOrder.NETWORK : AstByteOrder.NATIVE), offset(name));
                 }
-                codeBlock.add(")");
+                else
+                {
+                    codeBlock.add("buffer().$L(offset() + $L", getterName, offset(name));
+
+                    if (byteOrder == NETWORK && (type == TypeName.SHORT || type == TypeName.INT))
+                    {
+                        codeBlock.add(", $T.BIG_ENDIAN", ByteOrder.class);
+                    }
+                    codeBlock.add(")");
+                }
 
                 if (publicType != type)
                 {
@@ -1570,13 +1597,18 @@ public final class UnionFlyweightGenerator extends ClassSpecGenerator
                     throw new IllegalStateException("member type not supported: " + type);
                 }
 
-                String statement = byteOrder == NETWORK && (type == TypeName.SHORT || type == TypeName.INT)
-                    ? String.format("buffer().%s(offset() + $L, value, ByteOrder.BIG_ENDIAN)", putterName)
-                    : String.format("buffer().%s(offset() + $L, value)", putterName);
-
                 CodeBlock.Builder code = CodeBlock.builder()
-                    .addStatement("kind($L)", kind(name))
-                    .addStatement(statement, offset(name));
+                    .addStatement("kind($L)", kind(name));
+
+                if (byteOrder == NETWORK && (type == TypeName.SHORT || type == TypeName.INT))
+                {
+                    code.addStatement(String.format("buffer().%s(offset() + $L, value, $T.BIG_ENDIAN)", putterName),
+                        offset(name), ByteOrder.class);
+                }
+                else
+                {
+                    code.addStatement(String.format("buffer().%s(offset() + $L, value)", putterName), offset(name));
+                }
 
                 if (nextType instanceof ParameterizedTypeName)
                 {
