@@ -158,9 +158,9 @@ public class Generator
         typeSpecs.add(new String32FlyweightGenerator(stringType, accessor));
         typeSpecs.add(new VarStringFlyweightGenerator(stringType, accessor));
         typeSpecs.add(new ArrayFWGenerator(flyweightType));
-        typeSpecs.add(new Array8FWGenerator(flyweightType, arrayType));
-        typeSpecs.add(new Array16FWGenerator(flyweightType, arrayType));
-        typeSpecs.add(new Array32FWGenerator(flyweightType, arrayType));
+        typeSpecs.add(new Array8FWGenerator(flyweightType, arrayType, accessor));
+        typeSpecs.add(new Array16FWGenerator(flyweightType, arrayType, accessor));
+        typeSpecs.add(new Array32FWGenerator(flyweightType, arrayType, accessor));
         typeSpecs.add(new Varint32FlyweightGenerator(flyweightType, accessor));
         typeSpecs.add(new Varint64FlyweightGenerator(flyweightType, accessor));
         typeSpecs.add(new Varuint32FlyweightGenerator(flyweightType, accessor));
