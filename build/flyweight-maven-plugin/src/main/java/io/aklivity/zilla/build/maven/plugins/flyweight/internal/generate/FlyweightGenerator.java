@@ -22,6 +22,7 @@ import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MEMORY_SEGMENT_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.UNSAFE_BUFFER_EX_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static javax.lang.model.element.Modifier.ABSTRACT;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.PRIVATE;
@@ -29,6 +30,7 @@ import static javax.lang.model.element.Modifier.PROTECTED;
 import static javax.lang.model.element.Modifier.PUBLIC;
 import static javax.lang.model.element.Modifier.STATIC;
 
+import java.nio.ByteOrder;
 import java.util.function.Consumer;
 
 import com.squareup.javapoet.ClassName;
@@ -92,6 +94,9 @@ public final class FlyweightGenerator extends ClassSpecGenerator
             classBuilder
                 .addField(baseField())
                 .addField(segmentBufferField())
+                .addField(networkLayoutField("SHORT"))
+                .addField(networkLayoutField("INT"))
+                .addField(networkLayoutField("LONG"))
                 .addMethod(baseMethod())
                 .addMethod(segmentBufferMethod())
                 .addMethod(tryWrapSegmentMethod())
@@ -117,6 +122,15 @@ public final class FlyweightGenerator extends ClassSpecGenerator
                         .addParameter(int.class, "maxLimit")
                         .build())
                 .build();
+    }
+
+    private FieldSpec networkLayoutField(
+        String type)
+    {
+        return FieldSpec.builder(VALUE_LAYOUT_TYPE.nestedClass("Of" + type.charAt(0) + type.substring(1).toLowerCase()),
+                "LAYOUT_" + type + "_NETWORK", PROTECTED, STATIC, FINAL)
+            .initializer("$T.JAVA_$L_UNALIGNED.withOrder($T.BIG_ENDIAN)", VALUE_LAYOUT_TYPE, type, ByteOrder.class)
+            .build();
     }
 
     private FieldSpec baseField()
