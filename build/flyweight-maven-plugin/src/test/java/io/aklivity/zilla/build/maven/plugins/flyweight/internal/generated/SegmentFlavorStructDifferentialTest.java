@@ -76,7 +76,11 @@ public class SegmentFlavorStructDifferentialTest
         "Map16FW(String8FW,String8FW)",
         "Map16FW(String8FW,String8FW)!network",
         "Map32FW(String8FW,String8FW)",
-        "Map32FW(String8FW,String8FW)!network");
+        "Map32FW(String8FW,String8FW)!network",
+        "List0FW",
+        "List8FW",
+        "List32FW",
+        "List32FW!network");
 
     private static final Set<String> EXCLUDED =
         Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");
