@@ -187,6 +187,7 @@
         <configuration>
           <packageName>io.aklivity.zilla.runtime.engine.internal.types</packageName>
           <testPackageName>io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types</testPackageName>
+          <accessor>SEGMENT</accessor>
         </configuration>
         <executions>
           <execution>
