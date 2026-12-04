@@ -2310,20 +2310,20 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                 {
                     if (byteOrder == NETWORK)
                     {
-                        code.addStatement("buffer().putByte(limit(), (byte) (value >> 16))");
-                        code.addStatement("buffer().putByte(limit() + 1, (byte) (value >> 8))");
-                        code.addStatement("buffer().putByte(limit() + 2, (byte) value)");
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit()", "(byte) (value >> 16)"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 1", "(byte) (value >> 8)"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 2", "(byte) value"));
                     }
                     else
                     {
                         code.beginControlFlow("if ($T.NATIVE_BYTE_ORDER == $T.BIG_ENDIAN)", BUFFER_UTIL_TYPE, ByteOrder.class);
-                        code.addStatement("buffer().putByte(limit(), (byte) (value >> 16))");
-                        code.addStatement("buffer().putByte(limit() + 1, (byte) (value >> 8))");
-                        code.addStatement("buffer().putByte(limit() + 2, (byte) value)");
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit()", "(byte) (value >> 16)"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 1", "(byte) (value >> 8)"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 2", "(byte) value"));
                         code.nextControlFlow("else");
-                        code.addStatement("buffer().putByte(limit(), (byte) value)");
-                        code.addStatement("buffer().putByte(limit() + 1, (byte) (value >> 8))");
-                        code.addStatement("buffer().putByte(limit() + 2, (byte) (value >> 16))");
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit()", "(byte) value"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 1", "(byte) (value >> 8)"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 2", "(byte) (value >> 16)"));
                         code.endControlFlow();
                     }
                 }
@@ -2527,20 +2527,20 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                 {
                     if (byteOrder == NETWORK)
                     {
-                        code.addStatement("buffer().putByte(limit(), (byte) (value >> 16))");
-                        code.addStatement("buffer().putByte(limit() + 1, (byte) (value >> 8))");
-                        code.addStatement("buffer().putByte(limit() + 2, (byte) value)");
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit()", "(byte) (value >> 16)"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 1", "(byte) (value >> 8)"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 2", "(byte) value"));
                     }
                     else
                     {
                         code.beginControlFlow("if ($T.NATIVE_BYTE_ORDER == $T.BIG_ENDIAN)", BUFFER_UTIL_TYPE, ByteOrder.class);
-                        code.addStatement("buffer().putByte(limit(), (byte) (value >> 16))");
-                        code.addStatement("buffer().putByte(limit() + 1, (byte) (value >> 8))");
-                        code.addStatement("buffer().putByte(limit() + 2, (byte) value)");
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit()", "(byte) (value >> 16)"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 1", "(byte) (value >> 8)"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 2", "(byte) value"));
                         code.nextControlFlow("else");
-                        code.addStatement("buffer().putByte(limit(), (byte) value)");
-                        code.addStatement("buffer().putByte(limit() + 1, (byte) (value >> 8))");
-                        code.addStatement("buffer().putByte(limit() + 2, (byte) (value >> 16))");
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit()", "(byte) value"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 1", "(byte) (value >> 8)"));
+                        code.addStatement("$L", SegmentWrites.byteAt(accessor, "limit() + 2", "(byte) (value >> 16)"));
                         code.endControlFlow();
                     }
                 }
