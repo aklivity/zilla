@@ -28,7 +28,7 @@ final class MqttUtf8Validator
         int offset,
         int length)
     {
-        return MemorySegments.utf8Bytes(buffer.segment(), buffer.wrapAdjustment() + offset, length) == length;
+        return MemorySegments.utf8Bytes(buffer.segment(), buffer.wrapAdjustmentEx() + offset, length) == length;
     }
 
     boolean isValidString(

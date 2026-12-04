@@ -558,7 +558,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
     {
         final DirectBufferEx value = pattern.value();
 
-        return patternView.wrap(value.segment(), value.wrapAdjustment(), value.capacity());
+        return patternView.wrap(value.segment(), value.wrapAdjustmentEx(), value.capacity());
     }
 
     private int resolveSubscribeReasonCode(
