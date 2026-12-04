@@ -851,7 +851,7 @@ final class AvroModelTransform implements AvroTransform
         @Override
         public CharSequenceEx getStringView()
         {
-            return utf8View.wrap(buffer.segment(), buffer.wrapAdjustment() + offset, length);
+            return utf8View.wrap(buffer.segment(), buffer.wrapAdjustmentEx() + offset, length);
         }
 
         @Override

@@ -84,7 +84,7 @@ public class JsonStringBodyTest
         final byte[] out = new byte[16];
         final UnsafeBufferEx buffer = new UnsafeBufferEx(out);
         final int length = body.transfer(encoded, 0, encoded.length(), new SegmentTransferTarget()
-            .wrap(buffer.segment(), buffer.wrapAdjustment()));
+            .wrap(buffer.segment(), buffer.wrapAdjustmentEx()));
 
         assertEquals("a\\né", new String(out, 0, length, UTF_8));
         assertEquals(length, body.length(encoded, 0, encoded.length()));
@@ -139,7 +139,7 @@ public class JsonStringBodyTest
     {
         final byte[] bytes = new byte[256];
         final UnsafeBufferEx buffer = new UnsafeBufferEx(bytes);
-        final SegmentTransferTarget target = new SegmentTransferTarget().wrap(buffer.segment(), buffer.wrapAdjustment());
+        final SegmentTransferTarget target = new SegmentTransferTarget().wrap(buffer.segment(), buffer.wrapAdjustmentEx());
 
         final int length = body.transfer(decoded.wrap(chars), fromChar, toChar, target);
 
