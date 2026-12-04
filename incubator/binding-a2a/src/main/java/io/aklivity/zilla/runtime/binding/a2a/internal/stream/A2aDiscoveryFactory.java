@@ -170,7 +170,6 @@ public final class A2aDiscoveryFactory
         private DirectBufferEx replyBuffer;
         private int replyLimit;
         private int replyDelivered;
-        private boolean replyMessage;
 
         A2aDiscoveryStream(
             MessageConsumer sender,
@@ -248,7 +247,7 @@ public final class A2aDiscoveryFactory
                 initialMax = decodeMax;
                 doAppBegin(traceId, authorization);
                 doAppWindow(traceId, authorization);
-                doReply(traceId, authorization, A2aDiscoveryCard.BYTES, false);
+                doReply(traceId, authorization, A2aDiscoveryCard.BYTES);
                 break;
             case KIND_MESSAGE_SEND:
             case KIND_MESSAGE_STREAM:
@@ -404,7 +403,7 @@ public final class A2aDiscoveryFactory
         {
             if (!StreamState.replyClosed(state))
             {
-                doReply(traceId, authorization, response, true);
+                doReply(traceId, authorization, response);
             }
         }
 
@@ -421,13 +420,11 @@ public final class A2aDiscoveryFactory
         private void doReply(
             long traceId,
             long authorization,
-            byte[] response,
-            boolean message)
+            byte[] response)
         {
             replyBuffer = new UnsafeBufferEx(response);
             replyLimit = response.length;
             replyDelivered = 0;
-            replyMessage = message;
 
             if (StreamState.replyOpened(state))
             {
@@ -446,7 +443,7 @@ public final class A2aDiscoveryFactory
             {
                 final int reserved = length + replyPad;
                 final int flags = (replyDelivered == 0 ? INIT : 0) | (replyDelivered + length == replyLimit ? FIN : 0);
-                final Flyweight extension = replyDelivered == 0 && replyMessage
+                final Flyweight extension = replyDelivered == 0 && kind != KIND_AGENT_CARD
                     ? a2aDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
                         .typeId(a2aTypeId)
                         .message(m -> m.contextId((String) null))
