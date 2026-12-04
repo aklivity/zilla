@@ -32,6 +32,7 @@ public class SchemaTest
     public final ConfigSchemaRule schema = new ConfigSchemaRule()
         .schemaPatch("io/aklivity/zilla/specs/binding/agui/a2a/schema/agui_a2a.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/engine/schema/guard/test.schema.patch.json")
+        .schemaPatch("io/aklivity/zilla/specs/engine/schema/store/test.schema.patch.json")
         .configurationRoot("io/aklivity/zilla/specs/binding/agui/a2a/config");
 
     @Test
@@ -40,6 +41,20 @@ public class SchemaTest
         JsonObject config = schema.validate("proxy.yaml");
 
         assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyOptionsStore()
+    {
+        JsonObject config = schema.validate("proxy.options.store.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectOptionsStoreType()
+    {
+        schema.validate("proxy.options.store.type.invalid.yaml");
     }
 
     @Test
@@ -152,6 +167,70 @@ public class SchemaTest
     public void shouldValidateProxyRouteAgentRewriteBilling()
     {
         JsonObject config = schema.validate("proxy.route.agent.rewrite.billing.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyStoreAbsent()
+    {
+        JsonObject config = schema.validate("proxy.store.absent.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyStoreConsumed()
+    {
+        JsonObject config = schema.validate("proxy.store.consumed.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyStoreMismatchKeyhash()
+    {
+        JsonObject config = schema.validate("proxy.store.mismatch.keyhash.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyStoreMismatchKind()
+    {
+        JsonObject config = schema.validate("proxy.store.mismatch.kind.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyStoreWriteContext()
+    {
+        JsonObject config = schema.validate("proxy.store.write.context.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyStoreWriteInterrupt()
+    {
+        JsonObject config = schema.validate("proxy.store.write.interrupt.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyStoreWriteTool()
+    {
+        JsonObject config = schema.validate("proxy.store.write.tool.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyStore()
+    {
+        JsonObject config = schema.validate("proxy.store.yaml");
 
         assertThat(config, not(nullValue()));
     }
