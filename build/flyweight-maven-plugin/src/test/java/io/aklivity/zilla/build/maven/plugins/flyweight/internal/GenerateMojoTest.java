@@ -16,6 +16,7 @@
 package io.aklivity.zilla.build.maven.plugins.flyweight.internal;
 
 import org.antlr.v4.runtime.misc.ParseCancellationException;
+import org.codehaus.plexus.component.configurator.ComponentConfigurationException;
 import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
@@ -38,6 +39,24 @@ public class GenerateMojoTest
         throws Exception
     {
         generator.scopeNames("test")
+            .generate();
+    }
+
+    @Test
+    public void shouldGenerateTestIdlWithSegmentAccessor()
+        throws Exception
+    {
+        generator.scopeNames("test")
+            .accessor("SEGMENT")
+            .generate();
+    }
+
+    @Test(expected = ComponentConfigurationException.class)
+    public void shouldNotGenerateUnknownAccessor()
+        throws Exception
+    {
+        generator.scopeNames("test")
+            .accessor("UNKNOWN")
             .generate();
     }
 
