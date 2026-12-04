@@ -23,6 +23,21 @@ public interface DirectBufferEx extends DirectBuffer
 {
     MemorySegment segment();
 
+    /**
+     * The coordinate of buffer index {@code 0} within {@link #segment()}, so the byte at buffer index {@code i}
+     * is at {@code segment().get(JAVA_BYTE, wrapAdjustmentEx() + i)}. Callers that read memory through
+     * {@link #segment()} should address it with this value.
+     * <p>
+     * This is distinct from {@link #wrapAdjustment()}, which keeps its meaning as an {@code int} offset into the
+     * underlying array or {@link java.nio.ByteBuffer}; an implementation whose {@link #segment()} is not
+     * relative to that memory, for example one that spans the whole address space, returns the {@code long}
+     * coordinate of index {@code 0} here instead. By default it equals {@link #wrapAdjustment()}.
+     */
+    default long wrapAdjustmentEx()
+    {
+        return wrapAdjustment();
+    }
+
     void wrap(
         DirectBufferEx buffer);
 
