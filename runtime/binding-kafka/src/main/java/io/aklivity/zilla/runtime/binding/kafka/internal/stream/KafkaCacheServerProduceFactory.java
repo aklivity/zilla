@@ -1771,8 +1771,9 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             int error,
             long traceId)
         {
+            final long ackedOffset = error == NO_ERROR ? Math.min(partitionOffset, cursor.offset - 1) : partitionOffset;
             final boolean unacknowledged = error == NO_ERROR &&
-                (fan.ackPartitionOffset < 0 || fan.initialAck != fan.initialSeq);
+                (fan.ackPartitionOffset < Math.max(ackedOffset, 0L) || fan.initialAck != fan.initialSeq);
             final boolean alreadyFlushed = error == NO_ERROR &&
                 fan.ackPartitionOffset >= 0 &&
                 fan.ackPartitionOffset == flushedAckPartitionOffset;
