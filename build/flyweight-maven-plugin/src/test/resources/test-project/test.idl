@@ -105,6 +105,14 @@ scope test
             varint64 variable64 = -234;
         }
 
+        struct Integer24
+        {
+            uint24 unsigned24;
+            int24 signed24;
+            uint24[2] unsigned24Array;
+            int24[2] signed24Array;
+        }
+
         struct IntegerFixedArrays
         {
             uint8[1]  uint8Array;
@@ -574,6 +582,14 @@ scope test
     scope networkOrder
     {
         option byteorder network;
+
+        struct Integer24
+        {
+            uint24 unsigned24;
+            int24 signed24;
+            uint24[2] unsigned24Array;
+            int24[2] signed24Array;
+        }
 
         union UnionUnsigned switch (uint8)
         {
