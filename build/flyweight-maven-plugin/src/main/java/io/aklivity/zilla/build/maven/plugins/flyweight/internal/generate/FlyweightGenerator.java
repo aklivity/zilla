@@ -723,14 +723,33 @@ public final class FlyweightGenerator extends ClassSpecGenerator
                 .build();
         }
 
+        private CodeBlock setBody()
+        {
+            CodeBlock.Builder code = CodeBlock.builder();
+
+            if (accessor == Accessor.SEGMENT)
+            {
+                code.addStatement("int newLimit = limit() + value.sizeof()")
+                    .addStatement("checkLimit(newLimit, maxLimit())")
+                    .addStatement("$L", SegmentWrites.copyFromFlyweight(accessor, "offset()", "value"))
+                    .addStatement("limit(newLimit)");
+            }
+            else
+            {
+                code.addStatement("buffer().putBytes(offset(), value.buffer(), value.offset(), value.sizeof())")
+                    .addStatement("limit(limit() + value.sizeof())");
+            }
+
+            return code.build();
+        }
+
         private MethodSpec setMethod()
         {
             return methodBuilder("set")
                 .addModifiers(PUBLIC)
                 .returns(thisName)
                 .addParameter(typeVarT, "value")
-                .addStatement("buffer().putBytes(offset(), value.buffer(), value.offset(), value.sizeof())")
-                .addStatement("limit(limit() + value.sizeof())")
+                .addCode(setBody())
                 .addStatement("return this")
                 .build();
         }
