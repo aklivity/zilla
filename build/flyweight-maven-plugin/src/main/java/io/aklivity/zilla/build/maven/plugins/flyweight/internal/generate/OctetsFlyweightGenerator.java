@@ -28,6 +28,7 @@ import static javax.lang.model.element.Modifier.STATIC;
 
 import com.squareup.javapoet.AnnotationSpec;
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
@@ -35,16 +36,22 @@ import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 import com.squareup.javapoet.TypeVariableName;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class OctetsFlyweightGenerator extends ClassSpecGenerator
 {
     private final ClassName visitorRawType;
     private final TypeSpec.Builder classBuilder;
     private final BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public OctetsFlyweightGenerator(
-        ClassName flyweightType)
+        ClassName flyweightType,
+        Accessor accessor)
     {
         super(flyweightType.peerClass("OctetsFW"));
+
+        this.accessor = accessor;
 
         this.visitorRawType = flyweightType.nestedClass("Visitor");
         this.classBuilder = classBuilder(thisName).superclass(flyweightType).addModifiers(PUBLIC, FINAL);
@@ -95,7 +102,30 @@ public final class OctetsFlyweightGenerator extends ClassSpecGenerator
         return methodBuilder("value")
                 .addModifiers(PUBLIC)
                 .returns(DIRECT_BUFFER_TYPE)
+                .addCode(valueBody())
+                .build();
+    }
+
+    private CodeBlock valueBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("final int sizeof = sizeof()")
+                .addStatement("valueRO.wrap(buffer(), sizeof != 0 ? offset() : 0, sizeof)")
                 .addStatement("return valueRO")
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return valueRO")
+                .build();
+    }
+
+    private CodeBlock wrapValue()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("")
+            : CodeBlock.builder()
+                .addStatement("final int sizeof = sizeof()")
+                .addStatement("valueRO.wrap(buffer, sizeof != 0 ? offset : 0, sizeof)")
                 .build();
     }
 
@@ -121,8 +151,7 @@ public final class OctetsFlyweightGenerator extends ClassSpecGenerator
                 .beginControlFlow("if (null == super.tryWrap(buffer, offset, maxLimit))")
                 .addStatement("return null")
                 .endControlFlow()
-                .addStatement("final int sizeof = sizeof()")
-                .addStatement("valueRO.wrap(buffer, sizeof != 0 ? offset : 0, sizeof)")
+                .addCode(wrapValue())
                 .addStatement("return this")
                 .build();
     }
@@ -137,8 +166,7 @@ public final class OctetsFlyweightGenerator extends ClassSpecGenerator
                 .addParameter(int.class, "maxLimit")
                 .returns(thisName)
                 .addStatement("super.wrap(buffer, offset, maxLimit)")
-                .addStatement("final int sizeof = sizeof()")
-                .addStatement("valueRO.wrap(buffer, sizeof != 0 ? offset : 0, sizeof)")
+                .addCode(wrapValue())
                 .addStatement("return this")
                 .build();
     }
