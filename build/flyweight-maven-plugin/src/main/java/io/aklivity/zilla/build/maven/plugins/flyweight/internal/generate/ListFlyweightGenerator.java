@@ -47,6 +47,7 @@ import com.squareup.javapoet.ClassName;
 import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
+import com.squareup.javapoet.ParameterSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
@@ -189,7 +190,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
         defaultValueConstant.addMember(name, type, typeName, unsignedTypeName, defaultValue);
         memberField.addMember(name, type, typeName, byteOrder, arrayItemTypeName,
             variantOfMapKeyType, variantOfMapValueType, mapParamName, originalMapKeyName, originalMapValueName);
-        optionalOffsets.addMember(name);
+        optionalOffsets.addMember(name, typeName);
         memberAccessor.addMember(name, type, typeName, unsignedTypeName, byteOrder, isRequired, defaultValue,
             arrayItemTypeName, variantOfMapKeyType, variantOfMapValueType, mapParamName);
         hasFieldMethod.addMember(name);
@@ -647,6 +648,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
         private final AstType templateType;
         private final Byte nullValue;
         private String memberName;
+        private boolean hasPrimitiveMember;
 
         protected OptionalOffsetsFieldGenerator(
             ClassName thisType,
@@ -660,16 +662,18 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
         }
 
         public OptionalOffsetsFieldGenerator addMember(
-            String memberName)
+            String memberName,
+            TypeName typeName)
         {
             this.memberName = memberName;
+            this.hasPrimitiveMember |= typeName.isPrimitive();
             return this;
         }
 
         @Override
         public Builder build()
         {
-            if (nullValue == null && templateType == null)
+            if (templateType == null && (nullValue == null || hasPrimitiveMember))
             {
                 builder.addField(FieldSpec.builder(int[].class, "optionalOffsets", PRIVATE, FINAL)
                     .initializer(String.format("new int[%s + 1]", fieldIndex(memberName)))
@@ -883,17 +887,19 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 throw new IllegalStateException("member type not supported: " + type);
             }
 
+            final String bitmask = nullValue == null && templateType == null ? "bitmask()" : "bitmask";
+
             if (!isRequired && defaultValue == null)
             {
-                codeBlock.addStatement("assert (bitmask() & (1 << $L)) != 0 : " +
-                    "\"Field \\\"$L\\\" is not set\"", fieldIndex(name), name);
+                codeBlock.addStatement("assert ($L & (1 << $L)) != 0 : " +
+                    "\"Field \\\"$L\\\" is not set\"", bitmask, fieldIndex(name), name);
             }
 
             codeBlock.add("$[").add("return ");
 
             if (defaultValue != null)
             {
-                codeBlock.add("(bitmask() & (1 << $L)) == 0 ? $L : ", fieldIndex(name), defaultConstant(name));
+                codeBlock.add("($L & (1 << $L)) == 0 ? $L : ", bitmask, fieldIndex(name), defaultConstant(name));
             }
 
             if (generateType != type)
@@ -1149,17 +1155,13 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 String buffer = templateType == null ? "buffer" : "fieldsBuffer";
                 if (field.isRequired())
                 {
-                    builder.addStatement("$LRO.wrap($L, fieldLimit, maxLimit)", fieldName, buffer)
-                        .addStatement("fieldLimit = $LRO.limit()", fieldName)
-                        .addStatement("bitmask |= 1 << $L", fieldIndex(fieldName));
+                    generateWrapPresentField(field, buffer);
                 }
                 else
                 {
-                    builder.beginControlFlow("if ($L.getByte(fieldLimit) != MISSING_FIELD_BYTE)", buffer)
-                        .addStatement("$LRO.wrap($L, fieldLimit, maxLimit)", fieldName, buffer)
-                        .addStatement("fieldLimit = $LRO.limit()", fieldName)
-                        .addStatement("bitmask |= 1 << $L", fieldIndex(fieldName))
-                        .endControlFlow()
+                    builder.beginControlFlow("if ($L.getByte(fieldLimit) != MISSING_FIELD_BYTE)", buffer);
+                    generateWrapPresentField(field, buffer);
+                    builder.endControlFlow()
                         .beginControlFlow("else")
                         .addStatement("fieldLimit += MISSING_FIELD_BYTE_SIZE")
                         .endControlFlow();
@@ -1167,6 +1169,24 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 builder.addStatement("break")
                     .endControlFlow();
             }
+        }
+
+        private void generateWrapPresentField(
+            ListField field,
+            String buffer)
+        {
+            String fieldName = field.fieldName();
+            if (field.type().isPrimitive())
+            {
+                builder.addStatement("optionalOffsets[$L] = fieldLimit", fieldIndex(fieldName))
+                    .addStatement("fieldLimit += $L", fieldSize(fieldName));
+            }
+            else
+            {
+                builder.addStatement("$LRO.wrap($L, fieldLimit, maxLimit)", fieldName, buffer)
+                    .addStatement("fieldLimit = $LRO.limit()", fieldName);
+            }
+            builder.addStatement("bitmask |= 1 << $L", fieldIndex(fieldName));
         }
 
         private void generateWrap()
@@ -1352,21 +1372,13 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 String buffer = templateType == null ? "buffer" : "fieldsBuffer";
                 if (field.isRequired())
                 {
-                    builder.beginControlFlow("if ($LRO.tryWrap($L, fieldLimit, maxLimit) == null)", fieldName, buffer)
-                        .addStatement("return null")
-                        .endControlFlow()
-                        .addStatement("fieldLimit = $LRO.limit()", fieldName)
-                        .addStatement("bitmask |= 1 << $L", fieldIndex(fieldName));
+                    generateTryWrapPresentField(field, buffer);
                 }
                 else
                 {
-                    builder.beginControlFlow("if ($L.getByte(fieldLimit) != MISSING_FIELD_BYTE)", buffer)
-                        .beginControlFlow("if ($LRO.tryWrap($L, fieldLimit, maxLimit) == null)", fieldName, buffer)
-                        .addStatement("return null")
-                        .endControlFlow()
-                        .addStatement("fieldLimit = $LRO.limit()", fieldName)
-                        .addStatement("bitmask |= 1 << $L", fieldIndex(fieldName))
-                        .endControlFlow()
+                    builder.beginControlFlow("if ($L.getByte(fieldLimit) != MISSING_FIELD_BYTE)", buffer);
+                    generateTryWrapPresentField(field, buffer);
+                    builder.endControlFlow()
                         .beginControlFlow("else")
                         .addStatement("fieldLimit += MISSING_FIELD_BYTE_SIZE")
                         .endControlFlow();
@@ -1374,6 +1386,29 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 builder.addStatement("break")
                     .endControlFlow();
             }
+        }
+
+        private void generateTryWrapPresentField(
+            ListField field,
+            String buffer)
+        {
+            String fieldName = field.fieldName();
+            if (field.type().isPrimitive())
+            {
+                builder.beginControlFlow("if (fieldLimit + $L > limit)", fieldSize(fieldName))
+                    .addStatement("return null")
+                    .endControlFlow()
+                    .addStatement("optionalOffsets[$L] = fieldLimit", fieldIndex(fieldName))
+                    .addStatement("fieldLimit += $L", fieldSize(fieldName));
+            }
+            else
+            {
+                builder.beginControlFlow("if ($LRO.tryWrap($L, fieldLimit, maxLimit) == null)", fieldName, buffer)
+                    .addStatement("return null")
+                    .endControlFlow()
+                    .addStatement("fieldLimit = $LRO.limit()", fieldName);
+            }
+            builder.addStatement("bitmask |= 1 << $L", fieldIndex(fieldName));
         }
 
         private void generateTryWrap()
@@ -1916,40 +1951,21 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 MethodSpec.Builder methodBuilder = methodBuilder(methodName(name))
                     .addModifiers(PRIVATE)
                     .returns(builderType);
-                String outOfOrderCheck = String.format("assert %s : \"Field \\\"$L\\\" cannot be set out of order\"",
-                    nullValue == null ? "(fieldsMask & ~$L) == 0" : "lastFieldSet < $L");
-                methodBuilder.addStatement(outOfOrderCheck,
-                    nullValue == null ? String.format("0x%02X", bitsOfOnes) : fieldIndex(name), name);
-                if (priorRequiredFieldName != null)
+                if (nullValue == null)
                 {
-                    int priorRequiredFieldPosition = requiredFieldPosition.get(priorRequiredFieldName);
-                    if (nullValue == null)
+                    methodBuilder.addStatement("assert (fieldsMask & ~$L) == 0 : \"Field \\\"$L\\\" cannot be set out of " +
+                        "order\"", String.format("0x%02X", bitsOfOnes), name);
+                    if (priorRequiredFieldName != null)
                     {
                         methodBuilder.addStatement("assert (fieldsMask & $L) != 0 : \"Prior required field " +
-                            "\\\"$L\\\" is not set\"", String.format("0x%02X", priorRequiredFieldPosition),
-                            priorRequiredFieldName);
-                    }
-                    else
-                    {
-                        if (priorRequiredFieldPosition == ((1 << position) >> 1))
-                        {
-                            methodBuilder.addStatement("assert lastFieldSet == $L : \"Prior required field " +
-                                "\\\"$L\\\" is not set\"", fieldIndex(priorRequiredFieldName), priorRequiredFieldName);
-                        }
-                        else
-                        {
-                            methodBuilder.beginControlFlow("if (lastFieldSet < $L)", fieldIndex(priorFieldName))
-                                .addStatement("$L()", defaultMethodName(priorFieldName))
-                                .endControlFlow();
-                        }
+                            "\\\"$L\\\" is not set\"", String.format("0x%02X",
+                            requiredFieldPosition.get(priorRequiredFieldName)), priorRequiredFieldName);
                     }
                 }
-                else if (nullValue != null && priorFieldName != null)
+                else
                 {
-                    methodBuilder.beginControlFlow("if (lastFieldSet < $L)", fieldIndex(priorFieldName))
-                        .addStatement(String.format("default%s%s()",
-                            Character.toUpperCase(priorFieldName.charAt(0)), priorFieldName.substring(1)))
-                        .endControlFlow();
+                    methodBuilder.addCode(missingFieldByteOrderChecks(name, priorRequiredFieldName, requiredFieldPosition,
+                        priorFieldName, position));
                 }
                 methodBuilder.addStatement("return $LRW.wrap(buffer(), limit(), maxLimit())", name);
                 builder.addMethod(methodBuilder.build());
@@ -1960,9 +1976,15 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 String name)
             {
                 TypeName builderType = className.nestedClass("Builder");
-                builder.addMethod(methodBuilder(methodName(name))
+                MethodSpec.Builder methodBuilder = methodBuilder(methodName(name))
                     .addModifiers(PRIVATE)
-                    .returns(builderType)
+                    .returns(builderType);
+                if (nullValue != null)
+                {
+                    methodBuilder.addCode(missingFieldByteOrderChecks(name, priorRequiredFieldName, requiredFieldPosition,
+                        priorFieldName, position));
+                }
+                builder.addMethod(methodBuilder
                     .addStatement("return $LRW.wrap(buffer(), limit(), maxLimit())", name)
                     .build());
             }
@@ -2010,7 +2032,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
             {
                 if (typeName.isPrimitive())
                 {
-                    addPrimitiveMember(name, typeName, unsignedType, usedAsSize, byteOrder);
+                    addPrimitiveMember(name, typeName, unsignedType, usedAsSize, byteOrder, isRequired);
                 }
                 else
                 {
@@ -2033,7 +2055,8 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 TypeName type,
                 TypeName unsignedType,
                 boolean usedAsSize,
-                AstByteOrder byteOrder)
+                AstByteOrder byteOrder,
+                boolean isRequired)
             {
                 String putterName = PUTTER_NAMES.get(type);
                 if (putterName == null)
@@ -2043,8 +2066,16 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
 
                 TypeName generateType = (unsignedType != null) ? unsignedType : type;
                 CodeBlock.Builder code = CodeBlock.builder();
-                code.addStatement("assert (fieldsMask & ~$L) == 0 : \"Field \\\"$L\\\" cannot be set out of order\"",
-                    String.format("0x%02X", bitsOfOnes), name);
+                if (nullValue == null)
+                {
+                    code.addStatement("assert (fieldsMask & ~$L) == 0 : \"Field \\\"$L\\\" cannot be set out of order\"",
+                        String.format("0x%02X", bitsOfOnes), name);
+                }
+                else
+                {
+                    code.add(missingFieldByteOrderChecks(name, priorRequiredFieldName, requiredFieldPosition,
+                        priorFieldName, position));
+                }
                 if (unsignedType != null)
                 {
                     String[] range = UNSIGNED_INT_RANGES.get(type);
@@ -2097,8 +2128,24 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 }
                 code.add(");\n$]");
 
-                code.addStatement("fieldsMask |= 1 << $L", fieldIndex(name))
-                    .addStatement("limit(newLimit)")
+                if (nullValue == null)
+                {
+                    code.addStatement("fieldsMask |= 1 << $L", fieldIndex(name));
+                }
+                else
+                {
+                    if (!isRequired)
+                    {
+                        code.addStatement("assert buffer().getByte(limit()) != MISSING_FIELD_BYTE : " +
+                            "\"Value of field \\\"$L\\\" is indistinguishable from a missing field\"", name);
+                    }
+                    code.addStatement("lastFieldSet = $L", fieldIndex(name));
+                    if (!isRequired)
+                    {
+                        addDefaultNullMutator(name);
+                    }
+                }
+                code.addStatement("limit(newLimit)")
                     .addStatement("return this");
 
                 builder.addMethod(methodBuilder(methodName(name))
@@ -2131,7 +2178,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
 
                     if (isStringType(className))
                     {
-                        addStringType(className, name);
+                        addStringType(className, name, isRequired);
                     }
                     else
                     {
@@ -2833,66 +2880,50 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
 
             private void addStringType(
                 ClassName className,
-                String name)
+                String name,
+                boolean isRequired)
             {
                 ClassName builderType = className.nestedClass("Builder");
 
+                addStringSetter(name, builderType, CodeBlock.of("set(value, $T.UTF_8)", StandardCharsets.class),
+                    ParameterSpec.builder(String.class, "value").build());
+                addStringSetter(name, builderType, CodeBlock.of("set(value)"),
+                    ParameterSpec.builder(className, "value").build());
+                addStringSetter(name, builderType, CodeBlock.of("set(buffer, offset, length)"),
+                    ParameterSpec.builder(DIRECT_BUFFER_TYPE, "buffer").build(),
+                    ParameterSpec.builder(int.class, "offset").build(),
+                    ParameterSpec.builder(int.class, "length").build());
+
+                if (nullValue != null && !isRequired)
+                {
+                    addDefaultNullMutator(name);
+                }
+            }
+
+            private void addStringSetter(
+                String name,
+                ClassName builderType,
+                CodeBlock setter,
+                ParameterSpec... parameters)
+            {
                 MethodSpec.Builder methodBuilder = methodBuilder(methodName(name))
                     .addModifiers(PUBLIC)
                     .returns(thisType)
-                    .addParameter(String.class, "value")
-                    .addStatement("assert (fieldsMask & ~$L) == 0 : \"Field \\\"$L\\\" is already set or subsequent fields " +
-                        "are already set\"", String.format("0x%02X", bitsOfOnes), name);
-                if (priorRequiredFieldName != null)
+                    .addParameters(Arrays.asList(parameters));
+                if (nullValue == null)
                 {
-                    methodBuilder.addStatement("assert (fieldsMask & $L) != 0 : \"Prior required field \\\"$L\\\" is not " +
-                        "set\"", String.format("0x%02X", requiredFieldPosition.get(priorRequiredFieldName)),
-                        priorRequiredFieldName);
+                    methodBuilder.addStatement("assert (fieldsMask & ~$L) == 0 : \"Field \\\"$L\\\" is already set or " +
+                        "subsequent fields are already set\"", String.format("0x%02X", bitsOfOnes), name);
+                    if (priorRequiredFieldName != null)
+                    {
+                        methodBuilder.addStatement("assert (fieldsMask & $L) != 0 : \"Prior required field \\\"$L\\\" is " +
+                            "not set\"", String.format("0x%02X", requiredFieldPosition.get(priorRequiredFieldName)),
+                            priorRequiredFieldName);
+                    }
                 }
                 methodBuilder.addStatement("$T $LRW = $L()", builderType, name, methodName(name))
-                    .addStatement("$LRW.set(value, $T.UTF_8)", name, StandardCharsets.class)
-                    .addStatement("fieldsMask |= 1 << $L", fieldIndex(name))
-                    .addStatement("limit($LRW.build().limit())", name)
-                    .addStatement("return this");
-                builder.addMethod(methodBuilder.build());
-
-
-                methodBuilder = methodBuilder(methodName(name))
-                    .addModifiers(PUBLIC)
-                    .returns(thisType)
-                    .addParameter(className, "value")
-                    .addStatement("assert (fieldsMask & ~$L) == 0 : \"Field \\\"$L\\\" is already set or subsequent fields " +
-                        "are already set\"", String.format("0x%02X", bitsOfOnes), name);
-                if (priorRequiredFieldName != null)
-                {
-                    methodBuilder.addStatement("assert (fieldsMask & $L) != 0 : \"Prior required field \\\"$L\\\" is not " +
-                        "set\"", String.format("0x%02X", requiredFieldPosition.get(priorRequiredFieldName)),
-                        priorRequiredFieldName);
-                }
-                methodBuilder.addStatement("$T $LRW = $L()", builderType, name, methodName(name))
-                    .addStatement("$LRW.set(value)", name)
-                    .addStatement("fieldsMask |= 1 << $L", fieldIndex(name))
-                    .addStatement("limit($LRW.build().limit())", name)
-                    .addStatement("return this");
-                builder.addMethod(methodBuilder.build());
-
-                methodBuilder = methodBuilder(methodName(name))
-                    .addModifiers(PUBLIC)
-                    .returns(thisType)
-                    .addParameter(DIRECT_BUFFER_TYPE, "buffer")
-                    .addParameter(int.class, "offset")
-                    .addParameter(int.class, "length")
-                    .addStatement("assert (fieldsMask & ~$L) == 0 : \"Field \\\"$L\\\" is already set or subsequent fields " +
-                        "are already set\"", String.format("0x%02X", bitsOfOnes), name);
-                if (priorRequiredFieldName != null)
-                {
-                    methodBuilder.addStatement("assert (fieldsMask & $L) != 0 : \"Prior required field \\\"$L\\\" is not " +
-                        "set\"", String.format("0x%02X", requiredFieldPosition.get(priorRequiredFieldName)),
-                        priorRequiredFieldName);
-                }
-                methodBuilder.addStatement("$T $LRW = $L()", builderType, name, methodName(name))
-                    .addStatement("$LRW.set(buffer, offset, length)", name)
-                    .addStatement("fieldsMask |= 1 << $L", fieldIndex(name))
+                    .addStatement("$LRW.$L", name, setter)
+                    .addStatement(nullValue == null ? "fieldsMask |= 1 << $L" : "lastFieldSet = $L", fieldIndex(name))
                     .addStatement("limit($LRW.build().limit())", name)
                     .addStatement("return this");
                 builder.addMethod(methodBuilder.build());
@@ -3247,6 +3278,31 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                     .build();
             }
         }
+    }
+
+    private static CodeBlock missingFieldByteOrderChecks(
+        String name,
+        String priorRequiredFieldName,
+        Map<String, Integer> requiredFieldPosition,
+        String priorFieldName,
+        int position)
+    {
+        CodeBlock.Builder code = CodeBlock.builder();
+        code.addStatement("assert lastFieldSet < $L : \"Field \\\"$L\\\" cannot be set out of order\"",
+            fieldIndex(name), name);
+        if (priorRequiredFieldName != null &&
+            requiredFieldPosition.get(priorRequiredFieldName) == ((1 << position) >> 1))
+        {
+            code.addStatement("assert lastFieldSet == $L : \"Prior required field \\\"$L\\\" is not set\"",
+                fieldIndex(priorRequiredFieldName), priorRequiredFieldName);
+        }
+        else if (priorFieldName != null)
+        {
+            code.beginControlFlow("if (lastFieldSet < $L)", fieldIndex(priorFieldName))
+                .addStatement("$L()", defaultMethodName(priorFieldName))
+                .endControlFlow();
+        }
+        return code.build();
     }
 
     private static class ListField

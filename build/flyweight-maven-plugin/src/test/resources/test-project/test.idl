@@ -491,6 +491,29 @@ scope test
             VariantEnumKindWithInt32 variantOfInt;
         }
 
+        list<uint32, uint32, 0x40> ListWithMissingFieldByteOfStrings
+        {
+            required string8 field0;
+            string8 field1;
+            string8 field2;
+        }
+
+        list<uint32, uint32, 0x40> ListWithMissingFieldByteOfPrimitives
+        {
+            required uint16 field0;
+            uint32 field1;
+            uint16 field2;
+        }
+
+        list<uint32, uint32, 0x40> ListWithMissingFieldByteOfMixed
+        {
+            required string8 field0;
+            uint16 field1;
+            string8 field2;
+            uint32 field3;
+            VariantEnumKindOfString field4;
+        }
+
         list ListFromVariantOfList using VariantOfList
         {
             required VariantEnumKindOfString variantOfString1;
