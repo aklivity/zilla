@@ -3158,7 +3158,7 @@ public final class LlmGeminiClientFactory implements LlmDialectHandler
             int position = sectionStarted ? 0 : putMember(0);
 
             position += body.transfer(chars, 0, length,
-                pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustment() + position));
+                pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustmentEx() + position));
 
             if (last)
             {
