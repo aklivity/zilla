@@ -35,13 +35,15 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 
 /**
- * The segment flavor writes fixed-size struct fields through the segment, never through the buffer accessors, and
- * leaves the same bytes behind as the buffer flavor.
+ * The segment flavor writes fixed-size struct fields and copies octets through the segment, never through the buffer
+ * accessors, and leaves the same bytes behind as the buffer flavor.
  */
 public class SegmentFlavorBuilderTest
 {
     private static final Set<String> PRIMITIVE_PUTTERS =
         Set.of("putByte", "putChar", "putShort", "putInt", "putLong", "putFloat", "putDouble");
+
+    private static final Set<String> BULK_PUTTERS = Set.of("putBytes");
 
     private static final int ROUNDS = 200;
 
@@ -222,6 +224,64 @@ public class SegmentFlavorBuilderTest
         }
     }
 
+    @Test
+    public void shouldCopyOctetsFromBufferThroughSegment()
+    {
+        final Random random = new Random(23L);
+        final UnsafeBufferEx values = new UnsafeBufferEx(new byte[64]);
+
+        for (int round = 0; round < ROUNDS; round++)
+        {
+            final byte[] bytes = new byte[64];
+            random.nextBytes(bytes);
+            values.putBytes(0, bytes);
+            final long streamId = random.nextLong();
+            final short kind = (short) random.nextInt();
+            final int payload = random.nextInt(40);
+            final int extension = random.nextInt(20);
+            final UnsafeBufferEx expected = new UnsafeBufferEx(new byte[128]);
+            final UnsafeBufferEx actual = new UnsafeBufferEx(allocateDirect(192), 16, 128);
+
+            final int expectedLimit = new FixedWithOctetsFW.Builder().wrap(expected, 0, expected.capacity())
+                .streamId(streamId).kind(kind).payload(values, 0, payload).extension(values, 40, extension).build().limit();
+            final int actualLimit =
+                new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.fixed
+                    .FixedWithOctetsFW.Builder().wrap(withoutBulkPutters(actual), 0, actual.capacity())
+                    .streamId(streamId).kind(kind).payload(values, 0, payload).extension(values, 40, extension)
+                    .build().limit();
+
+            assertSameBytes("octets round " + round, expected, expectedLimit, actual, actualLimit);
+        }
+    }
+
+    @Test
+    public void shouldCopyOctetsFromOctetsBuilderThroughSegment()
+    {
+        final Random random = new Random(29L);
+
+        for (int round = 0; round < ROUNDS; round++)
+        {
+            final byte[] payload = new byte[random.nextInt(40)];
+            final byte[] extension = new byte[random.nextInt(20)];
+            random.nextBytes(payload);
+            random.nextBytes(extension);
+            final long streamId = random.nextLong();
+            final short kind = (short) random.nextInt();
+            final UnsafeBufferEx expected = new UnsafeBufferEx(new byte[128]);
+            final UnsafeBufferEx actual = new UnsafeBufferEx(allocateDirect(192), 16, 128);
+
+            final int expectedLimit = new FixedWithOctetsFW.Builder().wrap(expected, 0, expected.capacity())
+                .streamId(streamId).kind(kind).payload(b -> b.set(payload)).extension(b -> b.set(extension)).build().limit();
+            final int actualLimit =
+                new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.fixed
+                    .FixedWithOctetsFW.Builder().wrap(withoutBulkPutters(actual), 0, actual.capacity())
+                    .streamId(streamId).kind(kind).payload(b -> b.set(payload)).extension(b -> b.set(extension))
+                    .build().limit();
+
+            assertSameBytes("octets builder round " + round, expected, expectedLimit, actual, actualLimit);
+        }
+    }
+
     private static int fixedNative(
         Random random,
         FixedNativeFW.Builder builder)
@@ -312,6 +372,30 @@ public class SegmentFlavorBuilderTest
         expected.getBytes(0, expectedBytes);
         actual.getBytes(0, actualBytes);
         assertArrayEquals(message, expectedBytes, actualBytes);
+    }
+
+    private static MutableDirectBufferEx withoutBulkPutters(
+        MutableDirectBufferEx delegate)
+    {
+        return (MutableDirectBufferEx) Proxy.newProxyInstance(
+            SegmentFlavorBuilderTest.class.getClassLoader(),
+            new Class<?>[] {MutableDirectBufferEx.class},
+            (proxy, method, args) ->
+            {
+                if (PRIMITIVE_PUTTERS.contains(method.getName()) || BULK_PUTTERS.contains(method.getName()))
+                {
+                    throw new AssertionError("wrote through the buffer accessor " + method.getName());
+                }
+
+                try
+                {
+                    return method.invoke(delegate, args);
+                }
+                catch (InvocationTargetException ex)
+                {
+                    throw ex.getCause();
+                }
+            });
     }
 
     private static MutableDirectBufferEx withoutPrimitivePutters(

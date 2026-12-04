@@ -20,6 +20,9 @@ import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstAbstractMemberNode.NULL_DEFAULT;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NETWORK;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromArray;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromBuffer;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromFlyweight;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BUFFER_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BYTE_ARRAY;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
@@ -2771,7 +2774,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                     code.addStatement("assert lastFieldSet == $L - 1", index(name))
                         .addStatement("int newLimit = limit() + field.sizeof()")
                         .addStatement("checkLimit(newLimit, maxLimit())")
-                        .addStatement("buffer().putBytes(limit(), field.buffer(), field.offset(), field.sizeof())")
+                        .addStatement("$L", copyFromFlyweight(accessor, "limit()", "field"))
                         .addStatement("limit(newLimit)")
                         .addStatement("lastFieldSet = $L", index(name))
                         .addStatement("return this");
@@ -3068,6 +3071,35 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                         .build());
             }
 
+            private String octetsIndex(
+                String name)
+            {
+                return "offset() + " + offset(name);
+            }
+
+            private CodeBlock octetsCopy(
+                String name,
+                CodeBlock copy,
+                String length)
+            {
+                CodeBlock.Builder code = CodeBlock.builder();
+
+                if (accessor == Accessor.SEGMENT)
+                {
+                    code.addStatement("int newLimit = offset() + $L + $L", offset(name), length)
+                        .addStatement("checkLimit(newLimit, maxLimit())")
+                        .addStatement("$L", copy)
+                        .addStatement("limit(newLimit)");
+                }
+                else
+                {
+                    code.addStatement("$L", copy)
+                        .addStatement("limit(offset() + $L + $L)", offset(name), length);
+                }
+
+                return code.build();
+            }
+
             private void addDirectBufferType(
                 String name)
             {
@@ -3105,8 +3137,8 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                         .addParameter(int.class, "offset")
                         .addParameter(int.class, "length")
                         .returns(thisType)
-                        .addStatement("buffer().putBytes(offset() + $L, value, offset, length)", offset(name))
-                        .addStatement("limit(offset() + $L + length)", offset(name))
+                        .addCode(octetsCopy(name,
+                            copyFromBuffer(accessor, octetsIndex(name), "value", "offset", "length"), "length"))
                         .addStatement("return this")
                         .build());
 
@@ -3114,8 +3146,8 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                         .addModifiers(PUBLIC)
                         .addParameter(DIRECT_BUFFER_TYPE, "value")
                         .returns(thisType)
-                        .addStatement("buffer().putBytes(offset() + $L, value, 0, value.capacity())", offset(name))
-                        .addStatement("limit(offset() + $L + value.capacity())", offset(name))
+                        .addCode(octetsCopy(name, copyFromBuffer(accessor, octetsIndex(name), "value", "0", "value.capacity()"),
+                            "value.capacity()"))
                         .addStatement("return this")
                         .build());
 
@@ -3125,8 +3157,8 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                         .addParameter(int.class, "offset")
                         .addParameter(int.class, "length")
                         .returns(thisType)
-                        .addStatement("buffer().putBytes(offset() + $L, value, offset, length)", offset(name))
-                        .addStatement("limit(offset() + $L + length)", offset(name))
+                        .addCode(octetsCopy(name,
+                            copyFromArray(accessor, octetsIndex(name), "value", "offset", "length"), "length"))
                         .addStatement("return this")
                         .build());
 
@@ -3134,8 +3166,8 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                         .addModifiers(PUBLIC)
                         .addParameter(BYTE_ARRAY, "value")
                         .returns(thisType)
-                        .addStatement("buffer().putBytes(offset() + $L, value, 0, value.length)", offset(name))
-                        .addStatement("limit(offset() + $L + value.length)", offset(name))
+                        .addCode(octetsCopy(name, copyFromArray(accessor, octetsIndex(name), "value", "0", "value.length"),
+                            "value.length"))
                         .addStatement("return this")
                         .build());
 
@@ -3197,7 +3229,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                     code.addStatement("assert lastFieldSet == $L - 1", index(name))
                         .addStatement("int newLimit = limit() + field.sizeof()")
                         .addStatement("checkLimit(newLimit, maxLimit())")
-                        .addStatement("buffer().putBytes(limit(), field.buffer(), field.offset(), field.sizeof())")
+                        .addStatement("$L", copyFromFlyweight(accessor, "limit()", "field"))
                         .addStatement("limit(newLimit)")
                         .addStatement("lastFieldSet = $L", index(name))
                         .addStatement("return this");
