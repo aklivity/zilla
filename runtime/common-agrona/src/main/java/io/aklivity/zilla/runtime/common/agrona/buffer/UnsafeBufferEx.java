@@ -310,7 +310,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         {
             byteArray = BufferUtil.array(buffer);
             addressOffset = BufferUtil.ARRAY_BASE_OFFSET + buffer.arrayOffset();
-            segment = MemorySegment.ofArray(byteArray);
+            segment = ofHeapArray(buffer, byteArray);
         }
         capacity = buffer.capacity();
         wrapAdjustment = 0;
@@ -342,11 +342,20 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         {
             byteArray = BufferUtil.array(buffer);
             addressOffset = BufferUtil.ARRAY_BASE_OFFSET + buffer.arrayOffset() + offset;
-            segment = MemorySegment.ofArray(byteArray);
+            segment = ofHeapArray(buffer, byteArray);
         }
         capacity = length;
         wrapAdjustment = offset;
         isNative = buffer.isDirect();
+    }
+
+    private static MemorySegment ofHeapArray(
+        ByteBuffer buffer,
+        byte[] array)
+    {
+        final MemorySegment segment = MemorySegment.ofArray(array);
+        final int arrayOffset = buffer.arrayOffset();
+        return arrayOffset == 0 ? segment : segment.asSlice(arrayOffset);
     }
 
     @Override
