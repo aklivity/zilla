@@ -49,7 +49,8 @@ public class SegmentFlavorStructDifferentialTest
         "fixedNetwork.FixedNetworkFW",
         "fixedNetwork.FixedNetworkAfterVariableFW",
         "inner.IntegersFW",
-        "inner.FlatFW");
+        "inner.FlatFW",
+        "String8FW");
 
     private static final Set<String> EXCLUDED =
         Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");
@@ -140,6 +141,13 @@ public class SegmentFlavorStructDifferentialTest
             final byte[] content = new byte[bytes.capacity()];
             bytes.getBytes(0, content);
             description += " " + java.util.HexFormat.of().formatHex(content);
+        }
+        else if (value instanceof DirectBufferEx)
+        {
+            final DirectBufferEx bytes = (DirectBufferEx) value;
+            final byte[] content = new byte[bytes.capacity()];
+            bytes.getBytes(0, content);
+            description = "view " + java.util.HexFormat.of().formatHex(content);
         }
 
         return description;
