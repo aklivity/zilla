@@ -270,13 +270,7 @@ public final class SafeBuffer implements AtomicBufferEx
     public void wrap(
         DirectBufferEx buffer)
     {
-        segment = buffer.segment();
-        byteArray = buffer.byteArray();
-        byteBuffer = buffer.byteBuffer();
-        addressOffset = buffer.addressOffset();
-        capacity = buffer.capacity();
-        wrapAdjustment = buffer.wrapAdjustment();
-        wrapAdjustmentEx = buffer.wrapAdjustmentEx();
+        wrap(buffer, 0, buffer.capacity());
     }
 
     @Override
@@ -285,13 +279,13 @@ public final class SafeBuffer implements AtomicBufferEx
         int offset,
         int length)
     {
-        segment = buffer.segment();
+        segment = buffer.segment().asSlice(buffer.wrapAdjustmentEx() + offset, length);
         byteArray = buffer.byteArray();
         byteBuffer = buffer.byteBuffer();
         addressOffset = buffer.addressOffset() + offset;
         capacity = length;
         wrapAdjustment = buffer.wrapAdjustment() + offset;
-        wrapAdjustmentEx = buffer.wrapAdjustmentEx() + offset;
+        wrapAdjustmentEx = 0;
     }
 
     @Override
