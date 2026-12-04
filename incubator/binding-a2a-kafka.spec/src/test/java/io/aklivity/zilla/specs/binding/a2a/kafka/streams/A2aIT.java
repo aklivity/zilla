@@ -38,6 +38,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/push.config.create/client",
+        "${app}/push.config.create/server"})
+    public void shouldCreatePushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message/client",
         "${app}/send.message/server"})
     public void shouldSendMessage() throws Exception
