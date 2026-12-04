@@ -679,4 +679,56 @@ scope test
             case 3: string32 string3;
         }
     }
+
+    scope fixed
+    {
+        struct FixedNative
+        {
+            int8 signed8;
+            uint8 unsigned8;
+            int16 signed16;
+            uint16 unsigned16;
+            int24 signed24;
+            uint24 unsigned24;
+            int32 signed32;
+            uint32 unsigned32;
+            int64 signed64;
+            uint64 unsigned64;
+        }
+
+        struct FixedAfterVariable
+        {
+            string8 label;
+            int16 signed16;
+            uint24 unsigned24;
+            int64 signed64;
+        }
+    }
+
+    scope fixedNetwork
+    {
+        option byteorder network;
+
+        struct FixedNetwork
+        {
+            int8 signed8;
+            uint8 unsigned8;
+            int16 signed16;
+            uint16 unsigned16;
+            int24 signed24;
+            uint24 unsigned24;
+            int32 signed32;
+            uint32 unsigned32;
+            int64 signed64;
+            uint64 unsigned64;
+        }
+
+        struct FixedNetworkAfterVariable
+        {
+            string8 label;
+            int16 signed16;
+            uint24 unsigned24;
+            int64 signed64;
+        }
+    }
 }
