@@ -22,7 +22,9 @@ import static org.junit.Assert.assertThrows;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 
 import org.agrona.DirectBuffer;
 import org.junit.Test;
@@ -369,5 +371,130 @@ public class UnsafeBufferExNativeTest
         byte[] readback = new byte[payload.length];
         target.getBytes(450, readback);
         assertArrayEquals(payload, readback);
+    }
+
+    // -----------------------------------------------------------------------
+    // asReadOnly across backing kinds
+    // -----------------------------------------------------------------------
+
+    private static void assertReadOnlyView(
+        UnsafeBufferEx writable)
+    {
+        for (int i = 0; i < 32; i++)
+        {
+            writable.putByte(i, (byte) (i + 1));
+        }
+        final UnsafeBufferEx readOnly = writable.asReadOnly();
+
+        for (int i = 0; i < 32; i++)
+        {
+            assertEquals((byte) (i + 1), readOnly.getByte(i));
+        }
+        assertEquals(writable.getInt(4), readOnly.getInt(4));
+        assertEquals(writable.getLong(8), readOnly.getLong(8));
+        final byte[] copy = new byte[8];
+        readOnly.getBytes(0, copy);
+        assertArrayEquals(new byte[] {1, 2, 3, 4, 5, 6, 7, 8}, copy);
+
+        assertThrows(IllegalArgumentException.class, () -> readOnly.putByte(0, (byte) 0x7f));
+        assertThrows(IllegalArgumentException.class, () -> readOnly.putShort(0, (short) 0x7f7f));
+        assertThrows(IllegalArgumentException.class, () -> readOnly.putInt(0, 0x7f7f7f7f));
+        assertThrows(IllegalArgumentException.class, () -> readOnly.putLong(0, 0x7f7f7f7f7f7f7f7fL));
+        assertThrows(IllegalArgumentException.class, () -> readOnly.putInt(0, 0x7f7f7f7f, ByteOrder.BIG_ENDIAN));
+        assertThrows(IllegalArgumentException.class, () -> readOnly.putBytes(0, new byte[] {0x7f, 0x7f}));
+        assertThrows(IllegalArgumentException.class, () -> readOnly.setMemory(0, 8, (byte) 0x7f));
+
+        for (int i = 0; i < 32; i++)
+        {
+            assertEquals((byte) (i + 1), writable.getByte(i));
+        }
+
+        writable.putByte(0, (byte) 0x55);
+        assertEquals((byte) 0x55, readOnly.getByte(0));
+    }
+
+    @Test
+    public void asReadOnlyRejectsWritesOnHeapByteArray()
+    {
+        assertReadOnlyView(new UnsafeBufferEx(new byte[64]));
+    }
+
+    @Test
+    public void asReadOnlyRejectsWritesOnHeapByteBuffer()
+    {
+        assertReadOnlyView(new UnsafeBufferEx(ByteBuffer.allocate(64)));
+    }
+
+    @Test
+    public void asReadOnlyRejectsWritesOnDirectByteBuffer()
+    {
+        assertReadOnlyView(new UnsafeBufferEx(ByteBuffer.allocateDirect(64)));
+    }
+
+    @Test
+    public void asReadOnlyRejectsWritesOnNativeMemorySegment()
+    {
+        try (Arena arena = Arena.ofConfined())
+        {
+            assertReadOnlyView(new UnsafeBufferEx(arena.allocate(64, Long.BYTES)));
+        }
+    }
+
+    @Test
+    public void asReadOnlyRejectsWritesOnRawAddress()
+    {
+        try (Arena arena = Arena.ofConfined())
+        {
+            assertReadOnlyView(new UnsafeBufferEx(arena.allocate(64, Long.BYTES).address(), 64));
+        }
+    }
+
+    @Test
+    public void asReadOnlyRejectsWritesOnNativeMemorySegmentSubRange()
+    {
+        try (Arena arena = Arena.ofConfined())
+        {
+            final MemorySegment segment = arena.allocate(128, Long.BYTES);
+            final UnsafeBufferEx writable = new UnsafeBufferEx(segment.asSlice(16, 64));
+            writable.putInt(0, 0x01020304);
+            writable.putLongVolatile(8, 0x0a0b0c0d0e0f1011L);
+            final UnsafeBufferEx readOnly = writable.asReadOnly();
+
+            assertEquals(0x01020304, readOnly.getInt(0));
+            assertEquals(0x0a0b0c0d0e0f1011L, readOnly.getLongVolatile(8));
+            assertThrows(IllegalArgumentException.class, () -> readOnly.putInt(0, 0));
+            assertEquals(0x01020304, segment.get(ValueLayout.JAVA_INT_UNALIGNED, 16));
+        }
+    }
+
+    @Test
+    public void asReadOnlyAllowsAtomicReadsOnNativeBuffer()
+    {
+        final UnsafeBufferEx writable = new UnsafeBufferEx(ByteBuffer.allocateDirect(64));
+        writable.putLongVolatile(8, 0x0102030405060708L);
+        writable.putIntVolatile(16, 0x11121314);
+        final UnsafeBufferEx readOnly = writable.asReadOnly();
+
+        assertEquals(0x0102030405060708L, readOnly.getLongVolatile(8));
+        assertEquals(0x0102030405060708L, readOnly.getLongAcquire(8));
+        assertEquals(0x0102030405060708L, readOnly.getLongOpaque(8));
+        assertEquals(0x11121314, readOnly.getIntVolatile(16));
+        assertEquals(0x11121314, readOnly.getIntAcquire(16));
+        assertEquals(0x11121314, readOnly.getIntOpaque(16));
+    }
+
+    @Test
+    public void asReadOnlyRejectsAtomicWritesOnNativeBuffer()
+    {
+        final UnsafeBufferEx writable = new UnsafeBufferEx(ByteBuffer.allocateDirect(64));
+        final UnsafeBufferEx readOnly = writable.asReadOnly();
+
+        assertThrows(UnsupportedOperationException.class, () -> readOnly.putLongVolatile(8, 1L));
+        assertThrows(UnsupportedOperationException.class, () -> readOnly.putIntVolatile(16, 1));
+        assertThrows(UnsupportedOperationException.class, () -> readOnly.putLongOrdered(8, 1L));
+        assertThrows(UnsupportedOperationException.class, () -> readOnly.compareAndSetLong(8, 0L, 1L));
+        assertThrows(UnsupportedOperationException.class, () -> readOnly.getAndAddInt(16, 1));
+        assertEquals(0L, writable.getLongVolatile(8));
+        assertEquals(0, writable.getIntVolatile(16));
     }
 }

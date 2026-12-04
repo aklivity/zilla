@@ -435,7 +435,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         addressOffset = segment.address();
         capacity = (int) segment.byteSize();
         wrapAdjustment = 0;
-        isNative = segment.isNative();
+        isNative = segment.isNative() && !segment.isReadOnly();
     }
 
     @Override
@@ -451,7 +451,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         addressOffset = segment.address() + offset;
         capacity = length;
         wrapAdjustment = offset;
-        isNative = segment.isNative();
+        isNative = segment.isNative() && !segment.isReadOnly();
     }
 
     private void wrapFromUnsafe(
@@ -1303,6 +1303,10 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             }
             return result;
         }
+        if (segment.isNative())
+        {
+            return (long) LONG_HANDLE.getVolatile(segment, wrapAdjustment + index);
+        }
         throw heapAtomicsUnsupported();
     }
 
@@ -1448,6 +1452,10 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
                 VarHandle.acquireFence();
             }
             return result;
+        }
+        if (segment.isNative())
+        {
+            return (int) INT_HANDLE.getVolatile(segment, wrapAdjustment + index);
         }
         throw heapAtomicsUnsupported();
     }
@@ -1702,6 +1710,10 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             }
             return result;
         }
+        if (segment.isNative())
+        {
+            return (long) LONG_HANDLE.getAcquire(segment, wrapAdjustment + index);
+        }
         throw heapAtomicsUnsupported();
     }
 
@@ -1745,6 +1757,10 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
                 Objects.checkFromIndexSize(index, Long.BYTES, capacity);
             }
             return (long) LONG_HANDLE.getOpaque(GLOBAL, addressOffset + index);
+        }
+        if (segment.isNative())
+        {
+            return (long) LONG_HANDLE.getOpaque(segment, wrapAdjustment + index);
         }
         throw heapAtomicsUnsupported();
     }
@@ -1845,6 +1861,10 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             }
             return result;
         }
+        if (segment.isNative())
+        {
+            return (int) INT_HANDLE.getAcquire(segment, wrapAdjustment + index);
+        }
         throw heapAtomicsUnsupported();
     }
 
@@ -1888,6 +1908,10 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
                 Objects.checkFromIndexSize(index, Integer.BYTES, capacity);
             }
             return (int) INT_HANDLE.getOpaque(GLOBAL, addressOffset + index);
+        }
+        if (segment.isNative())
+        {
+            return (int) INT_HANDLE.getOpaque(segment, wrapAdjustment + index);
         }
         throw heapAtomicsUnsupported();
     }
