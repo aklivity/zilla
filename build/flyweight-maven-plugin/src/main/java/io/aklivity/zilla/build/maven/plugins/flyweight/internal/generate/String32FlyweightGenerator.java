@@ -18,6 +18,9 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromBuffer;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyWholeArray;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.lengthAt;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
@@ -57,7 +60,7 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
         this.accessor = accessor;
 
         this.classBuilder = classBuilder(thisName).superclass(stringType).addModifiers(PUBLIC, FINAL);
-        this.builderClassBuilder = new BuilderClassBuilder(stringType, thisName, stringType.nestedClass("Builder"));
+        this.builderClassBuilder = new BuilderClassBuilder(stringType, thisName, stringType.nestedClass("Builder"), accessor);
     }
 
     @Override
@@ -336,12 +339,15 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
         private final ClassName classType;
         private final ClassName stringType;
         private final ClassName string32Type;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName stringType,
             ClassName string32Type,
-            ClassName builderRawType)
+            ClassName builderRawType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             TypeName builderType = ParameterizedTypeName.get(builderRawType, string32Type);
 
             this.stringType = stringType;
@@ -425,14 +431,14 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
                     .beginControlFlow("if (value.length() == -1)")
                     .addStatement("int newLimit = offset() + FIELD_SIZE_LENGTH")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putInt(offset(), -1, byteOrder)")
+                    .addStatement("$L", lengthAt(accessor, "putInt", "offset()", "-1"))
                     .addStatement("limit(newLimit)")
                     .nextControlFlow("else")
                     .addStatement("int newLimit = offset() + FIELD_SIZE_LENGTH + value.length()")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putInt(offset(), value.length(), byteOrder)")
-                    .addStatement("buffer().putBytes(offset() + 4, value.buffer(), value.offset() + value.fieldSizeLength(), " +
-                        "value.length())")
+                    .addStatement("$L", lengthAt(accessor, "putInt", "offset()", "value.length()"))
+                    .addStatement("$L", copyFromBuffer(accessor, "offset() + 4", "value.buffer()",
+                        "value.offset() + value.fieldSizeLength()", "value.length()"))
                     .addStatement("limit(newLimit)")
                     .endControlFlow()
                     .addStatement("valueSet = true")
@@ -453,8 +459,8 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
                     .addStatement("int offset = offset()")
                     .addStatement("int newLimit = offset + length + FIELD_SIZE_LENGTH")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putInt(offset, length, byteOrder)")
-                    .addStatement("buffer().putBytes(offset + 4, srcBuffer, srcOffset, length)")
+                    .addStatement("$L", lengthAt(accessor, "putInt", "offset", "length"))
+                    .addStatement("$L", copyFromBuffer(accessor, "offset + 4", "srcBuffer", "srcOffset", "length"))
                     .addStatement("limit(newLimit)")
                     .addStatement("valueSet = true")
                     .addStatement("return this")
@@ -472,15 +478,15 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
                     .beginControlFlow("if (value == null)")
                     .addStatement("int newLimit = offset() + FIELD_SIZE_LENGTH")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putInt(offset(), -1, byteOrder)")
+                    .addStatement("$L", lengthAt(accessor, "putInt", "offset()", "-1"))
                     .addStatement("limit(newLimit)")
                     .nextControlFlow("else")
                     .addStatement("byte[] charBytes = value.getBytes(charset)")
                     .addStatement("checkLength(charBytes.length)")
                     .addStatement("int newLimit = offset() + FIELD_SIZE_LENGTH + charBytes.length")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putInt(offset(), charBytes.length, byteOrder)")
-                    .addStatement("buffer().putBytes(offset() + 4, charBytes)")
+                    .addStatement("$L", lengthAt(accessor, "putInt", "offset()", "charBytes.length"))
+                    .addStatement("$L", copyWholeArray(accessor, "offset() + 4", "charBytes"))
                     .addStatement("limit(newLimit)")
                     .endControlFlow()
                     .addStatement("valueSet = true")
