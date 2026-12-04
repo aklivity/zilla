@@ -51,7 +51,7 @@ public final class Varint64FlyweightGenerator extends ClassSpecGenerator
         this.accessor = accessor;
 
         this.classBuilder = classBuilder(thisName).superclass(flyweightType).addModifiers(PUBLIC, FINAL);
-        this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType.nestedClass("Builder"));
+        this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType.nestedClass("Builder"), accessor);
     }
 
     @Override
@@ -202,11 +202,14 @@ public final class Varint64FlyweightGenerator extends ClassSpecGenerator
         private final TypeSpec.Builder classBuilder;
         private final ClassName classType;
         private final ClassName flyweightType;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName flyweightType,
-            ClassName builderRawType)
+            ClassName builderRawType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             TypeName builderType = ParameterizedTypeName.get(builderRawType, flyweightType);
 
             this.flyweightType = flyweightType;
@@ -273,10 +276,10 @@ public final class Varint64FlyweightGenerator extends ClassSpecGenerator
                     .addStatement("int newLimit = pos + size")
                     .addStatement("checkLimit(newLimit, maxLimit())")
                     .beginControlFlow("while ((zigzagged & 0xFFFFFFFF_FFFFFF80L) != 0L)")
-                        .addStatement("buffer().putByte(pos++, (byte) ((zigzagged & 0x7FL) | 0x80L))")
+                        .addStatement("$L", SegmentWrites.byteAt(accessor, "pos++", "(byte) ((zigzagged & 0x7FL) | 0x80L)"))
                         .addStatement("zigzagged >>>= 7")
                     .endControlFlow()
-                    .addStatement("buffer().putByte(pos, (byte) (zigzagged & 0x7FL))")
+                    .addStatement("$L", SegmentWrites.byteAt(accessor, "pos", "(byte) (zigzagged & 0x7FL)"))
                     .addStatement("limit(newLimit)")
                     .addStatement("valueSet = true")
                     .addStatement("return this")
