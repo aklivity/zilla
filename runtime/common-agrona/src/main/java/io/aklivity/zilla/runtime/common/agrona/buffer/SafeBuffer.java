@@ -94,6 +94,7 @@ public final class SafeBuffer implements AtomicBufferEx
     private long addressOffset;
     private int capacity;
     private int wrapAdjustment;
+    private long wrapAdjustmentEx;
 
     public SafeBuffer()
     {
@@ -195,6 +196,7 @@ public final class SafeBuffer implements AtomicBufferEx
         addressOffset = BufferUtil.ARRAY_BASE_OFFSET;
         capacity = buffer.length;
         wrapAdjustment = 0;
+        wrapAdjustmentEx = 0;
     }
 
     @Override
@@ -209,6 +211,7 @@ public final class SafeBuffer implements AtomicBufferEx
         addressOffset = BufferUtil.ARRAY_BASE_OFFSET + offset;
         capacity = length;
         wrapAdjustment = offset;
+        wrapAdjustmentEx = offset;
     }
 
     @Override
@@ -233,6 +236,7 @@ public final class SafeBuffer implements AtomicBufferEx
         }
         capacity = buffer.capacity();
         wrapAdjustment = 0;
+        wrapAdjustmentEx = 0;
     }
 
     @Override
@@ -259,6 +263,7 @@ public final class SafeBuffer implements AtomicBufferEx
         }
         capacity = length;
         wrapAdjustment = offset;
+        wrapAdjustmentEx = offset;
     }
 
     @Override
@@ -271,6 +276,7 @@ public final class SafeBuffer implements AtomicBufferEx
         addressOffset = buffer.addressOffset();
         capacity = buffer.capacity();
         wrapAdjustment = buffer.wrapAdjustment();
+        wrapAdjustmentEx = buffer.wrapAdjustmentEx();
     }
 
     @Override
@@ -285,6 +291,7 @@ public final class SafeBuffer implements AtomicBufferEx
         addressOffset = buffer.addressOffset() + offset;
         capacity = length;
         wrapAdjustment = buffer.wrapAdjustment() + offset;
+        wrapAdjustmentEx = buffer.wrapAdjustmentEx() + offset;
     }
 
     @Override
@@ -328,6 +335,7 @@ public final class SafeBuffer implements AtomicBufferEx
         addressOffset = address;
         capacity = length;
         wrapAdjustment = 0;
+        wrapAdjustmentEx = 0;
     }
 
     @Override
@@ -340,6 +348,7 @@ public final class SafeBuffer implements AtomicBufferEx
         addressOffset = segment.address();
         capacity = (int) segment.byteSize();
         wrapAdjustment = 0;
+        wrapAdjustmentEx = 0;
     }
 
     @Override
@@ -354,6 +363,7 @@ public final class SafeBuffer implements AtomicBufferEx
         addressOffset = segment.address() + offset;
         capacity = length;
         wrapAdjustment = offset;
+        wrapAdjustmentEx = offset;
     }
 
     private void wrapFromUnsafe(
@@ -416,6 +426,12 @@ public final class SafeBuffer implements AtomicBufferEx
     }
 
     @Override
+    public long wrapAdjustmentEx()
+    {
+        return wrapAdjustmentEx;
+    }
+
+    @Override
     public boolean isExpandable()
     {
         return false;
@@ -464,49 +480,49 @@ public final class SafeBuffer implements AtomicBufferEx
     public long getLong(
         int index)
     {
-        return segment.get(LONG_LAYOUT, wrapAdjustment + index);
+        return segment.get(LONG_LAYOUT, wrapAdjustmentEx + index);
     }
 
     @Override
     public int getInt(
         int index)
     {
-        return segment.get(INT_LAYOUT, wrapAdjustment + index);
+        return segment.get(INT_LAYOUT, wrapAdjustmentEx + index);
     }
 
     @Override
     public short getShort(
         int index)
     {
-        return segment.get(SHORT_LAYOUT, wrapAdjustment + index);
+        return segment.get(SHORT_LAYOUT, wrapAdjustmentEx + index);
     }
 
     @Override
     public byte getByte(
         int index)
     {
-        return segment.get(BYTE_LAYOUT, wrapAdjustment + index);
+        return segment.get(BYTE_LAYOUT, wrapAdjustmentEx + index);
     }
 
     @Override
     public double getDouble(
         int index)
     {
-        return Double.longBitsToDouble(segment.get(LONG_LAYOUT, wrapAdjustment + index));
+        return Double.longBitsToDouble(segment.get(LONG_LAYOUT, wrapAdjustmentEx + index));
     }
 
     @Override
     public float getFloat(
         int index)
     {
-        return Float.intBitsToFloat(segment.get(INT_LAYOUT, wrapAdjustment + index));
+        return Float.intBitsToFloat(segment.get(INT_LAYOUT, wrapAdjustmentEx + index));
     }
 
     @Override
     public char getChar(
         int index)
     {
-        return (char) segment.get(SHORT_LAYOUT, wrapAdjustment + index);
+        return (char) segment.get(SHORT_LAYOUT, wrapAdjustmentEx + index);
     }
 
     // -----------------------------------------------------------------------
@@ -518,7 +534,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         ByteOrder byteOrder)
     {
-        return segment.get(longLayout(byteOrder), wrapAdjustment + index);
+        return segment.get(longLayout(byteOrder), wrapAdjustmentEx + index);
     }
 
     @Override
@@ -526,7 +542,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         ByteOrder byteOrder)
     {
-        return segment.get(intLayout(byteOrder), wrapAdjustment + index);
+        return segment.get(intLayout(byteOrder), wrapAdjustmentEx + index);
     }
 
     @Override
@@ -534,7 +550,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         ByteOrder byteOrder)
     {
-        return segment.get(shortLayout(byteOrder), wrapAdjustment + index);
+        return segment.get(shortLayout(byteOrder), wrapAdjustmentEx + index);
     }
 
     @Override
@@ -542,7 +558,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         ByteOrder byteOrder)
     {
-        return Double.longBitsToDouble(segment.get(longLayout(byteOrder), wrapAdjustment + index));
+        return Double.longBitsToDouble(segment.get(longLayout(byteOrder), wrapAdjustmentEx + index));
     }
 
     @Override
@@ -550,7 +566,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         ByteOrder byteOrder)
     {
-        return Float.intBitsToFloat(segment.get(intLayout(byteOrder), wrapAdjustment + index));
+        return Float.intBitsToFloat(segment.get(intLayout(byteOrder), wrapAdjustmentEx + index));
     }
 
     @Override
@@ -558,7 +574,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         ByteOrder byteOrder)
     {
-        return (char) segment.get(shortLayout(byteOrder), wrapAdjustment + index);
+        return (char) segment.get(shortLayout(byteOrder), wrapAdjustmentEx + index);
     }
 
     // -----------------------------------------------------------------------
@@ -570,7 +586,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long value)
     {
-        segment.set(LONG_LAYOUT, wrapAdjustment + index, value);
+        segment.set(LONG_LAYOUT, wrapAdjustmentEx + index, value);
     }
 
     @Override
@@ -578,7 +594,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int value)
     {
-        segment.set(INT_LAYOUT, wrapAdjustment + index, value);
+        segment.set(INT_LAYOUT, wrapAdjustmentEx + index, value);
     }
 
     @Override
@@ -586,7 +602,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         short value)
     {
-        segment.set(SHORT_LAYOUT, wrapAdjustment + index, value);
+        segment.set(SHORT_LAYOUT, wrapAdjustmentEx + index, value);
     }
 
     @Override
@@ -594,7 +610,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         byte value)
     {
-        segment.set(BYTE_LAYOUT, wrapAdjustment + index, value);
+        segment.set(BYTE_LAYOUT, wrapAdjustmentEx + index, value);
     }
 
     @Override
@@ -602,7 +618,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         double value)
     {
-        segment.set(LONG_LAYOUT, wrapAdjustment + index, Double.doubleToRawLongBits(value));
+        segment.set(LONG_LAYOUT, wrapAdjustmentEx + index, Double.doubleToRawLongBits(value));
     }
 
     @Override
@@ -610,7 +626,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         float value)
     {
-        segment.set(INT_LAYOUT, wrapAdjustment + index, Float.floatToRawIntBits(value));
+        segment.set(INT_LAYOUT, wrapAdjustmentEx + index, Float.floatToRawIntBits(value));
     }
 
     @Override
@@ -618,7 +634,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         char value)
     {
-        segment.set(SHORT_LAYOUT, wrapAdjustment + index, (short) value);
+        segment.set(SHORT_LAYOUT, wrapAdjustmentEx + index, (short) value);
     }
 
     // -----------------------------------------------------------------------
@@ -631,7 +647,7 @@ public final class SafeBuffer implements AtomicBufferEx
         long value,
         ByteOrder byteOrder)
     {
-        segment.set(longLayout(byteOrder), wrapAdjustment + index, value);
+        segment.set(longLayout(byteOrder), wrapAdjustmentEx + index, value);
     }
 
     @Override
@@ -640,7 +656,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int value,
         ByteOrder byteOrder)
     {
-        segment.set(intLayout(byteOrder), wrapAdjustment + index, value);
+        segment.set(intLayout(byteOrder), wrapAdjustmentEx + index, value);
     }
 
     @Override
@@ -649,7 +665,7 @@ public final class SafeBuffer implements AtomicBufferEx
         short value,
         ByteOrder byteOrder)
     {
-        segment.set(shortLayout(byteOrder), wrapAdjustment + index, value);
+        segment.set(shortLayout(byteOrder), wrapAdjustmentEx + index, value);
     }
 
     @Override
@@ -658,7 +674,7 @@ public final class SafeBuffer implements AtomicBufferEx
         double value,
         ByteOrder byteOrder)
     {
-        segment.set(longLayout(byteOrder), wrapAdjustment + index, Double.doubleToRawLongBits(value));
+        segment.set(longLayout(byteOrder), wrapAdjustmentEx + index, Double.doubleToRawLongBits(value));
     }
 
     @Override
@@ -667,7 +683,7 @@ public final class SafeBuffer implements AtomicBufferEx
         float value,
         ByteOrder byteOrder)
     {
-        segment.set(intLayout(byteOrder), wrapAdjustment + index, Float.floatToRawIntBits(value));
+        segment.set(intLayout(byteOrder), wrapAdjustmentEx + index, Float.floatToRawIntBits(value));
     }
 
     @Override
@@ -676,7 +692,7 @@ public final class SafeBuffer implements AtomicBufferEx
         char value,
         ByteOrder byteOrder)
     {
-        segment.set(shortLayout(byteOrder), wrapAdjustment + index, (short) value);
+        segment.set(shortLayout(byteOrder), wrapAdjustmentEx + index, (short) value);
     }
 
     // -----------------------------------------------------------------------
@@ -698,7 +714,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int offset,
         int length)
     {
-        MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustment + index,
+        MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustmentEx + index,
             MemorySegment.ofArray(dst), BYTE_LAYOUT, offset, length);
     }
 
@@ -711,7 +727,7 @@ public final class SafeBuffer implements AtomicBufferEx
     {
         if (dstBuffer instanceof SafeBuffer safe)
         {
-            MemorySegment.copy(segment, wrapAdjustment + index, safe.segment, safe.wrapAdjustment + dstIndex, length);
+            MemorySegment.copy(segment, wrapAdjustmentEx + index, safe.segment, safe.wrapAdjustmentEx + dstIndex, length);
         }
         else
         {
@@ -719,7 +735,7 @@ public final class SafeBuffer implements AtomicBufferEx
             if (dstArray != null)
             {
                 final int adjustment = dstBuffer.wrapAdjustment();
-                MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustment + index,
+                MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustmentEx + index,
                     MemorySegment.ofArray(dstArray), BYTE_LAYOUT, adjustment + dstIndex, length);
             }
             else
@@ -730,7 +746,7 @@ public final class SafeBuffer implements AtomicBufferEx
                     final MemorySegment dst = dstBb.isDirect()
                         ? MemorySegment.ofAddress(BufferUtil.address(dstBb)).reinterpret(dstBb.capacity())
                         : MemorySegment.ofArray(BufferUtil.array(dstBb));
-                    MemorySegment.copy(segment, wrapAdjustment + index,
+                    MemorySegment.copy(segment, wrapAdjustmentEx + index,
                         dst, dstBuffer.wrapAdjustment() + dstIndex, length);
                 }
                 else
@@ -764,7 +780,7 @@ public final class SafeBuffer implements AtomicBufferEx
         final MemorySegment dst = dstBuffer.isDirect()
             ? MemorySegment.ofAddress(BufferUtil.address(dstBuffer)).reinterpret(dstBuffer.capacity())
             : MemorySegment.ofArray(BufferUtil.array(dstBuffer));
-        MemorySegment.copy(segment, wrapAdjustment + index, dst, dstOffset, length);
+        MemorySegment.copy(segment, wrapAdjustmentEx + index, dst, dstOffset, length);
     }
 
     @Override
@@ -774,7 +790,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int dstIndex,
         int length)
     {
-        MemorySegment.copy(segment, wrapAdjustment + index, dstSegment, dstIndex, length);
+        MemorySegment.copy(segment, wrapAdjustmentEx + index, dstSegment, dstIndex, length);
     }
 
     @Override
@@ -793,7 +809,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int length)
     {
         MemorySegment.copy(MemorySegment.ofArray(src), BYTE_LAYOUT, offset,
-            segment, BYTE_LAYOUT, wrapAdjustment + index, length);
+            segment, BYTE_LAYOUT, wrapAdjustmentEx + index, length);
     }
 
     @Override
@@ -816,7 +832,7 @@ public final class SafeBuffer implements AtomicBufferEx
         final MemorySegment src = srcBuffer.isDirect()
             ? MemorySegment.ofAddress(BufferUtil.address(srcBuffer)).reinterpret(srcBuffer.capacity())
             : MemorySegment.ofArray(BufferUtil.array(srcBuffer));
-        MemorySegment.copy(src, srcOffset, segment, wrapAdjustment + index, length);
+        MemorySegment.copy(src, srcOffset, segment, wrapAdjustmentEx + index, length);
     }
 
     @Override
@@ -826,8 +842,8 @@ public final class SafeBuffer implements AtomicBufferEx
         int srcIndex,
         int length)
     {
-        MemorySegment.copy(srcBuffer.segment(), JAVA_BYTE, srcBuffer.wrapAdjustment() + srcIndex,
-            segment, JAVA_BYTE, wrapAdjustment + index, length);
+        MemorySegment.copy(srcBuffer.segment(), JAVA_BYTE, srcBuffer.wrapAdjustmentEx() + srcIndex,
+            segment, JAVA_BYTE, wrapAdjustmentEx + index, length);
     }
 
     @Override
@@ -839,8 +855,8 @@ public final class SafeBuffer implements AtomicBufferEx
     {
         if (srcBuffer instanceof DirectBufferEx safe)
         {
-            MemorySegment.copy(safe.segment(), JAVA_BYTE, safe.wrapAdjustment() + srcIndex,
-                segment, JAVA_BYTE, wrapAdjustment + index, length);
+            MemorySegment.copy(safe.segment(), JAVA_BYTE, safe.wrapAdjustmentEx() + srcIndex,
+                segment, JAVA_BYTE, wrapAdjustmentEx + index, length);
         }
         else
         {
@@ -850,7 +866,7 @@ public final class SafeBuffer implements AtomicBufferEx
                 final int adjustment = srcBuffer.wrapAdjustment();
                 MemorySegment.copy(
                     MemorySegment.ofArray(srcArray), BYTE_LAYOUT, adjustment + srcIndex,
-                    segment, BYTE_LAYOUT, wrapAdjustment + index, length);
+                    segment, BYTE_LAYOUT, wrapAdjustmentEx + index, length);
             }
             else
             {
@@ -861,13 +877,13 @@ public final class SafeBuffer implements AtomicBufferEx
                         ? MemorySegment.ofAddress(BufferUtil.address(srcBb)).reinterpret(srcBb.capacity())
                         : MemorySegment.ofArray(BufferUtil.array(srcBb));
                     MemorySegment.copy(src, srcBuffer.wrapAdjustment() + srcIndex,
-                        segment, wrapAdjustment + index, length);
+                        segment, wrapAdjustmentEx + index, length);
                 }
                 else
                 {
                     for (int i = 0; i < length; i++)
                     {
-                        segment.set(BYTE_LAYOUT, wrapAdjustment + index + i, srcBuffer.getByte(srcIndex + i));
+                        segment.set(BYTE_LAYOUT, wrapAdjustmentEx + index + i, srcBuffer.getByte(srcIndex + i));
                     }
                 }
             }
@@ -881,7 +897,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int srcIndex,
         int length)
     {
-        MemorySegment.copy(srcSegment, srcIndex, segment, wrapAdjustment + index, length);
+        MemorySegment.copy(srcSegment, srcIndex, segment, wrapAdjustmentEx + index, length);
     }
 
     @Override
@@ -890,7 +906,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int length,
         byte value)
     {
-        segment.asSlice(wrapAdjustment + index, length).fill(value);
+        segment.asSlice(wrapAdjustmentEx + index, length).fill(value);
     }
 
     // -----------------------------------------------------------------------
@@ -901,7 +917,7 @@ public final class SafeBuffer implements AtomicBufferEx
     public long getLongVolatile(
         int index)
     {
-        return (long) LONG_HANDLE.getVolatile(segment, (long) (wrapAdjustment + index));
+        return (long) LONG_HANDLE.getVolatile(segment, (long) (wrapAdjustmentEx + index));
     }
 
     @Override
@@ -909,7 +925,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long value)
     {
-        LONG_HANDLE.setVolatile(segment, (long) (wrapAdjustment + index), value);
+        LONG_HANDLE.setVolatile(segment, (long) (wrapAdjustmentEx + index), value);
     }
 
     @Override
@@ -917,7 +933,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long value)
     {
-        LONG_HANDLE.setRelease(segment, (long) (wrapAdjustment + index), value);
+        LONG_HANDLE.setRelease(segment, (long) (wrapAdjustmentEx + index), value);
     }
 
     @Override
@@ -925,8 +941,8 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long increment)
     {
-        final long currentValue = (long) LONG_HANDLE.getAcquire(segment, (long) (wrapAdjustment + index));
-        LONG_HANDLE.setRelease(segment, (long) (wrapAdjustment + index), currentValue + increment);
+        final long currentValue = (long) LONG_HANDLE.getAcquire(segment, (long) (wrapAdjustmentEx + index));
+        LONG_HANDLE.setRelease(segment, (long) (wrapAdjustmentEx + index), currentValue + increment);
         return currentValue;
     }
 
@@ -936,7 +952,7 @@ public final class SafeBuffer implements AtomicBufferEx
         long expectedValue,
         long updateValue)
     {
-        return LONG_HANDLE.compareAndSet(segment, (long) (wrapAdjustment + index), expectedValue, updateValue);
+        return LONG_HANDLE.compareAndSet(segment, (long) (wrapAdjustmentEx + index), expectedValue, updateValue);
     }
 
     @Override
@@ -944,7 +960,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long value)
     {
-        return (long) LONG_HANDLE.getAndSet(segment, (long) (wrapAdjustment + index), value);
+        return (long) LONG_HANDLE.getAndSet(segment, (long) (wrapAdjustmentEx + index), value);
     }
 
     @Override
@@ -952,7 +968,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long delta)
     {
-        return (long) LONG_HANDLE.getAndAdd(segment, (long) (wrapAdjustment + index), delta);
+        return (long) LONG_HANDLE.getAndAdd(segment, (long) (wrapAdjustmentEx + index), delta);
     }
 
     // -----------------------------------------------------------------------
@@ -963,7 +979,7 @@ public final class SafeBuffer implements AtomicBufferEx
     public int getIntVolatile(
         int index)
     {
-        return (int) INT_HANDLE.getVolatile(segment, (long) (wrapAdjustment + index));
+        return (int) INT_HANDLE.getVolatile(segment, (long) (wrapAdjustmentEx + index));
     }
 
     @Override
@@ -971,7 +987,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int value)
     {
-        INT_HANDLE.setVolatile(segment, (long) (wrapAdjustment + index), value);
+        INT_HANDLE.setVolatile(segment, (long) (wrapAdjustmentEx + index), value);
     }
 
     @Override
@@ -979,7 +995,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int value)
     {
-        INT_HANDLE.setRelease(segment, (long) (wrapAdjustment + index), value);
+        INT_HANDLE.setRelease(segment, (long) (wrapAdjustmentEx + index), value);
     }
 
     @Override
@@ -987,8 +1003,8 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int increment)
     {
-        final int currentValue = (int) INT_HANDLE.getAcquire(segment, (long) (wrapAdjustment + index));
-        INT_HANDLE.setRelease(segment, (long) (wrapAdjustment + index), currentValue + increment);
+        final int currentValue = (int) INT_HANDLE.getAcquire(segment, (long) (wrapAdjustmentEx + index));
+        INT_HANDLE.setRelease(segment, (long) (wrapAdjustmentEx + index), currentValue + increment);
         return currentValue;
     }
 
@@ -998,7 +1014,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int expectedValue,
         int updateValue)
     {
-        return INT_HANDLE.compareAndSet(segment, (long) (wrapAdjustment + index), expectedValue, updateValue);
+        return INT_HANDLE.compareAndSet(segment, (long) (wrapAdjustmentEx + index), expectedValue, updateValue);
     }
 
     @Override
@@ -1006,7 +1022,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int value)
     {
-        return (int) INT_HANDLE.getAndSet(segment, (long) (wrapAdjustment + index), value);
+        return (int) INT_HANDLE.getAndSet(segment, (long) (wrapAdjustmentEx + index), value);
     }
 
     @Override
@@ -1014,7 +1030,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int delta)
     {
-        return (int) INT_HANDLE.getAndAdd(segment, (long) (wrapAdjustment + index), delta);
+        return (int) INT_HANDLE.getAndAdd(segment, (long) (wrapAdjustmentEx + index), delta);
     }
 
     // -----------------------------------------------------------------------
@@ -1026,7 +1042,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index)
     {
         // No VarHandle for short on MemorySegment; use int volatile and mask
-        return (short) segment.get(SHORT_LAYOUT, wrapAdjustment + index);
+        return (short) segment.get(SHORT_LAYOUT, wrapAdjustmentEx + index);
     }
 
     @Override
@@ -1034,14 +1050,14 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         short value)
     {
-        segment.set(SHORT_LAYOUT, wrapAdjustment + index, value);
+        segment.set(SHORT_LAYOUT, wrapAdjustmentEx + index, value);
     }
 
     @Override
     public char getCharVolatile(
         int index)
     {
-        return (char) segment.get(SHORT_LAYOUT, wrapAdjustment + index);
+        return (char) segment.get(SHORT_LAYOUT, wrapAdjustmentEx + index);
     }
 
     @Override
@@ -1049,14 +1065,14 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         char value)
     {
-        segment.set(SHORT_LAYOUT, wrapAdjustment + index, (short) value);
+        segment.set(SHORT_LAYOUT, wrapAdjustmentEx + index, (short) value);
     }
 
     @Override
     public byte getByteVolatile(
         int index)
     {
-        return segment.get(BYTE_LAYOUT, wrapAdjustment + index);
+        return segment.get(BYTE_LAYOUT, wrapAdjustmentEx + index);
     }
 
     @Override
@@ -1064,7 +1080,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         byte value)
     {
-        segment.set(BYTE_LAYOUT, wrapAdjustment + index, value);
+        segment.set(BYTE_LAYOUT, wrapAdjustmentEx + index, value);
     }
 
     // -----------------------------------------------------------------------
@@ -1075,7 +1091,7 @@ public final class SafeBuffer implements AtomicBufferEx
     public long getLongAcquire(
         int index)
     {
-        return (long) LONG_HANDLE.getAcquire(segment, (long) (wrapAdjustment + index));
+        return (long) LONG_HANDLE.getAcquire(segment, (long) (wrapAdjustmentEx + index));
     }
 
     @Override
@@ -1083,14 +1099,14 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long value)
     {
-        LONG_HANDLE.setRelease(segment, (long) (wrapAdjustment + index), value);
+        LONG_HANDLE.setRelease(segment, (long) (wrapAdjustmentEx + index), value);
     }
 
     @Override
     public long getLongOpaque(
         int index)
     {
-        return (long) LONG_HANDLE.getOpaque(segment, (long) (wrapAdjustment + index));
+        return (long) LONG_HANDLE.getOpaque(segment, (long) (wrapAdjustmentEx + index));
     }
 
     @Override
@@ -1098,7 +1114,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long value)
     {
-        LONG_HANDLE.setOpaque(segment, (long) (wrapAdjustment + index), value);
+        LONG_HANDLE.setOpaque(segment, (long) (wrapAdjustmentEx + index), value);
     }
 
     @Override
@@ -1106,8 +1122,8 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long increment)
     {
-        final long currentValue = (long) LONG_HANDLE.getAcquire(segment, (long) (wrapAdjustment + index));
-        LONG_HANDLE.setRelease(segment, (long) (wrapAdjustment + index), currentValue + increment);
+        final long currentValue = (long) LONG_HANDLE.getAcquire(segment, (long) (wrapAdjustmentEx + index));
+        LONG_HANDLE.setRelease(segment, (long) (wrapAdjustmentEx + index), currentValue + increment);
         return currentValue;
     }
 
@@ -1116,8 +1132,8 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long increment)
     {
-        final long currentValue = (long) LONG_HANDLE.getOpaque(segment, (long) (wrapAdjustment + index));
-        LONG_HANDLE.setOpaque(segment, (long) (wrapAdjustment + index), currentValue + increment);
+        final long currentValue = (long) LONG_HANDLE.getOpaque(segment, (long) (wrapAdjustmentEx + index));
+        LONG_HANDLE.setOpaque(segment, (long) (wrapAdjustmentEx + index), currentValue + increment);
         return currentValue;
     }
 
@@ -1127,14 +1143,14 @@ public final class SafeBuffer implements AtomicBufferEx
         long expectedValue,
         long updateValue)
     {
-        return (long) LONG_HANDLE.compareAndExchange(segment, (long) (wrapAdjustment + index), expectedValue, updateValue);
+        return (long) LONG_HANDLE.compareAndExchange(segment, (long) (wrapAdjustmentEx + index), expectedValue, updateValue);
     }
 
     @Override
     public int getIntAcquire(
         int index)
     {
-        return (int) INT_HANDLE.getAcquire(segment, (long) (wrapAdjustment + index));
+        return (int) INT_HANDLE.getAcquire(segment, (long) (wrapAdjustmentEx + index));
     }
 
     @Override
@@ -1142,14 +1158,14 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int value)
     {
-        INT_HANDLE.setRelease(segment, (long) (wrapAdjustment + index), value);
+        INT_HANDLE.setRelease(segment, (long) (wrapAdjustmentEx + index), value);
     }
 
     @Override
     public int getIntOpaque(
         int index)
     {
-        return (int) INT_HANDLE.getOpaque(segment, (long) (wrapAdjustment + index));
+        return (int) INT_HANDLE.getOpaque(segment, (long) (wrapAdjustmentEx + index));
     }
 
     @Override
@@ -1157,7 +1173,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int value)
     {
-        INT_HANDLE.setOpaque(segment, (long) (wrapAdjustment + index), value);
+        INT_HANDLE.setOpaque(segment, (long) (wrapAdjustmentEx + index), value);
     }
 
     @Override
@@ -1165,8 +1181,8 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int increment)
     {
-        final int currentValue = (int) INT_HANDLE.getAcquire(segment, (long) (wrapAdjustment + index));
-        INT_HANDLE.setRelease(segment, (long) (wrapAdjustment + index), currentValue + increment);
+        final int currentValue = (int) INT_HANDLE.getAcquire(segment, (long) (wrapAdjustmentEx + index));
+        INT_HANDLE.setRelease(segment, (long) (wrapAdjustmentEx + index), currentValue + increment);
         return currentValue;
     }
 
@@ -1175,8 +1191,8 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int increment)
     {
-        final int currentValue = (int) INT_HANDLE.getOpaque(segment, (long) (wrapAdjustment + index));
-        INT_HANDLE.setOpaque(segment, (long) (wrapAdjustment + index), currentValue + increment);
+        final int currentValue = (int) INT_HANDLE.getOpaque(segment, (long) (wrapAdjustmentEx + index));
+        INT_HANDLE.setOpaque(segment, (long) (wrapAdjustmentEx + index), currentValue + increment);
         return currentValue;
     }
 
@@ -1186,7 +1202,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int expectedValue,
         int updateValue)
     {
-        return (int) INT_HANDLE.compareAndExchange(segment, (long) (wrapAdjustment + index), expectedValue, updateValue);
+        return (int) INT_HANDLE.compareAndExchange(segment, (long) (wrapAdjustmentEx + index), expectedValue, updateValue);
     }
 
     // -----------------------------------------------------------------------
@@ -1197,7 +1213,7 @@ public final class SafeBuffer implements AtomicBufferEx
     public String getStringAscii(
         int index)
     {
-        final int length = segment.get(INT_LAYOUT, wrapAdjustment + index);
+        final int length = segment.get(INT_LAYOUT, wrapAdjustmentEx + index);
         return getStringWithoutLengthAscii(index + Integer.BYTES, length);
     }
 
@@ -1206,7 +1222,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         ByteOrder byteOrder)
     {
-        final int length = segment.get(intLayout(byteOrder), wrapAdjustment + index);
+        final int length = segment.get(intLayout(byteOrder), wrapAdjustmentEx + index);
         return getStringWithoutLengthAscii(index + Integer.BYTES, length);
     }
 
@@ -1223,7 +1239,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         Appendable appendable)
     {
-        final int length = segment.get(INT_LAYOUT, wrapAdjustment + index);
+        final int length = segment.get(INT_LAYOUT, wrapAdjustmentEx + index);
         return getStringWithoutLengthAscii(index + Integer.BYTES, length, appendable);
     }
 
@@ -1233,7 +1249,7 @@ public final class SafeBuffer implements AtomicBufferEx
         Appendable appendable,
         ByteOrder byteOrder)
     {
-        final int length = segment.get(intLayout(byteOrder), wrapAdjustment + index);
+        final int length = segment.get(intLayout(byteOrder), wrapAdjustmentEx + index);
         return getStringWithoutLengthAscii(index + Integer.BYTES, length, appendable);
     }
 
@@ -1256,7 +1272,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int length)
     {
         final byte[] bytes = new byte[length];
-        MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustment + index,
+        MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustmentEx + index,
             MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
         return new String(bytes, java.nio.charset.StandardCharsets.US_ASCII);
     }
@@ -1271,7 +1287,7 @@ public final class SafeBuffer implements AtomicBufferEx
         {
             for (int i = 0; i < length; i++)
             {
-                appendable.append((char) segment.get(BYTE_LAYOUT, wrapAdjustment + index + i));
+                appendable.append((char) segment.get(BYTE_LAYOUT, wrapAdjustmentEx + index + i));
             }
         }
         catch (java.io.IOException ex)
@@ -1289,7 +1305,7 @@ public final class SafeBuffer implements AtomicBufferEx
     public String getStringUtf8(
         int index)
     {
-        final int length = segment.get(INT_LAYOUT, wrapAdjustment + index);
+        final int length = segment.get(INT_LAYOUT, wrapAdjustmentEx + index);
         return getStringWithoutLengthUtf8(index + Integer.BYTES, length);
     }
 
@@ -1298,7 +1314,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         ByteOrder byteOrder)
     {
-        final int length = segment.get(intLayout(byteOrder), wrapAdjustment + index);
+        final int length = segment.get(intLayout(byteOrder), wrapAdjustmentEx + index);
         return getStringWithoutLengthUtf8(index + Integer.BYTES, length);
     }
 
@@ -1316,7 +1332,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int length)
     {
         final byte[] bytes = new byte[length];
-        MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustment + index,
+        MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustmentEx + index,
             MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
         return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
     }
@@ -1331,7 +1347,7 @@ public final class SafeBuffer implements AtomicBufferEx
         String value)
     {
         final int length = value != null ? value.length() : 0;
-        segment.set(INT_LAYOUT, wrapAdjustment + index, length);
+        segment.set(INT_LAYOUT, wrapAdjustmentEx + index, length);
         return Integer.BYTES + putStringWithoutLengthAscii(index + Integer.BYTES, value);
     }
 
@@ -1341,7 +1357,7 @@ public final class SafeBuffer implements AtomicBufferEx
         CharSequence value)
     {
         final int length = value != null ? value.length() : 0;
-        segment.set(INT_LAYOUT, wrapAdjustment + index, length);
+        segment.set(INT_LAYOUT, wrapAdjustmentEx + index, length);
         return Integer.BYTES + putStringWithoutLengthAscii(index + Integer.BYTES, value);
     }
 
@@ -1352,7 +1368,7 @@ public final class SafeBuffer implements AtomicBufferEx
         ByteOrder byteOrder)
     {
         final int length = value != null ? value.length() : 0;
-        segment.set(intLayout(byteOrder), wrapAdjustment + index, length);
+        segment.set(intLayout(byteOrder), wrapAdjustmentEx + index, length);
         return Integer.BYTES + putStringWithoutLengthAscii(index + Integer.BYTES, value);
     }
 
@@ -1363,7 +1379,7 @@ public final class SafeBuffer implements AtomicBufferEx
         ByteOrder byteOrder)
     {
         final int length = value != null ? value.length() : 0;
-        segment.set(intLayout(byteOrder), wrapAdjustment + index, length);
+        segment.set(intLayout(byteOrder), wrapAdjustmentEx + index, length);
         return Integer.BYTES + putStringWithoutLengthAscii(index + Integer.BYTES, value);
     }
 
@@ -1383,7 +1399,7 @@ public final class SafeBuffer implements AtomicBufferEx
         final int length = value.length();
         for (int i = 0; i < length; i++)
         {
-            segment.set(BYTE_LAYOUT, wrapAdjustment + index + i, (byte) value.charAt(i));
+            segment.set(BYTE_LAYOUT, wrapAdjustmentEx + index + i, (byte) value.charAt(i));
         }
         return length;
     }
@@ -1400,7 +1416,7 @@ public final class SafeBuffer implements AtomicBufferEx
         final int length = value.length();
         for (int i = 0; i < length; i++)
         {
-            segment.set(BYTE_LAYOUT, wrapAdjustment + index + i, (byte) value.charAt(i));
+            segment.set(BYTE_LAYOUT, wrapAdjustmentEx + index + i, (byte) value.charAt(i));
         }
         return length;
     }
@@ -1418,7 +1434,7 @@ public final class SafeBuffer implements AtomicBufferEx
         }
         for (int i = 0; i < length; i++)
         {
-            segment.set(BYTE_LAYOUT, wrapAdjustment + index + i, (byte) value.charAt(valueOffset + i));
+            segment.set(BYTE_LAYOUT, wrapAdjustmentEx + index + i, (byte) value.charAt(valueOffset + i));
         }
         return length;
     }
@@ -1436,7 +1452,7 @@ public final class SafeBuffer implements AtomicBufferEx
         }
         for (int i = 0; i < length; i++)
         {
-            segment.set(BYTE_LAYOUT, wrapAdjustment + index + i, (byte) value.charAt(valueOffset + i));
+            segment.set(BYTE_LAYOUT, wrapAdjustmentEx + index + i, (byte) value.charAt(valueOffset + i));
         }
         return length;
     }
@@ -1482,9 +1498,9 @@ public final class SafeBuffer implements AtomicBufferEx
             ? value.getBytes(java.nio.charset.StandardCharsets.UTF_8)
             : new byte[0];
         final int length = Math.min(bytes.length, maxEncodedLength);
-        segment.set(intLayout(byteOrder), wrapAdjustment + index, length);
+        segment.set(intLayout(byteOrder), wrapAdjustmentEx + index, length);
         MemorySegment.copy(MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0,
-            segment, BYTE_LAYOUT, wrapAdjustment + index + Integer.BYTES, length);
+            segment, BYTE_LAYOUT, wrapAdjustmentEx + index + Integer.BYTES, length);
         return Integer.BYTES + length;
     }
 
@@ -1497,7 +1513,7 @@ public final class SafeBuffer implements AtomicBufferEx
             ? value.getBytes(java.nio.charset.StandardCharsets.UTF_8)
             : new byte[0];
         MemorySegment.copy(MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0,
-            segment, BYTE_LAYOUT, wrapAdjustment + index, bytes.length);
+            segment, BYTE_LAYOUT, wrapAdjustmentEx + index, bytes.length);
         return bytes.length;
     }
 
@@ -1513,7 +1529,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int result = 0;
         for (int i = 0; i < length; i++)
         {
-            final byte b = segment.get(BYTE_LAYOUT, wrapAdjustment + index + i);
+            final byte b = segment.get(BYTE_LAYOUT, wrapAdjustmentEx + index + i);
             result = result * 10 + (b - '0');
         }
         return result;
@@ -1527,7 +1543,7 @@ public final class SafeBuffer implements AtomicBufferEx
         long result = 0;
         for (int i = 0; i < length; i++)
         {
-            final byte b = segment.get(BYTE_LAYOUT, wrapAdjustment + index + i);
+            final byte b = segment.get(BYTE_LAYOUT, wrapAdjustmentEx + index + i);
             result = result * 10 + (b - '0');
         }
         return result;
@@ -1542,7 +1558,7 @@ public final class SafeBuffer implements AtomicBufferEx
         {
             return 0;
         }
-        final boolean negative = segment.get(BYTE_LAYOUT, wrapAdjustment + index) == '-';
+        final boolean negative = segment.get(BYTE_LAYOUT, wrapAdjustmentEx + index) == '-';
         final int start = negative ? index + 1 : index;
         final int digits = negative ? length - 1 : length;
         final int value = parseNaturalIntAscii(start, digits);
@@ -1558,7 +1574,7 @@ public final class SafeBuffer implements AtomicBufferEx
         {
             return 0;
         }
-        final boolean negative = segment.get(BYTE_LAYOUT, wrapAdjustment + index) == '-';
+        final boolean negative = segment.get(BYTE_LAYOUT, wrapAdjustmentEx + index) == '-';
         final int start = negative ? index + 1 : index;
         final int digits = negative ? length - 1 : length;
         final long value = parseNaturalLongAscii(start, digits);
@@ -1602,7 +1618,7 @@ public final class SafeBuffer implements AtomicBufferEx
             index--;
             final int digit = remaining % 10;
             remaining = remaining / 10;
-            segment.set(BYTE_LAYOUT, wrapAdjustment + index, (byte) ('0' + digit));
+            segment.set(BYTE_LAYOUT, wrapAdjustmentEx + index, (byte) ('0' + digit));
         }
         while (remaining > 0);
         return index;
