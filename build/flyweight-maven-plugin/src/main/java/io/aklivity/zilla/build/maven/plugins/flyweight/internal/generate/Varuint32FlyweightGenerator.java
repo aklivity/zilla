@@ -22,12 +22,14 @@ import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentReads.byteAt;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
 import static javax.lang.model.element.Modifier.STATIC;
 
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
@@ -51,7 +53,7 @@ public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
         this.accessor = accessor;
 
         this.classBuilder = classBuilder(thisName).superclass(flyweightType).addModifiers(PUBLIC, FINAL);
-        this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType.nestedClass("Builder"));
+        this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType.nestedClass("Builder"), accessor);
     }
 
     @Override
@@ -204,11 +206,14 @@ public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
         private final TypeSpec.Builder classBuilder;
         private final ClassName classType;
         private final ClassName flyweightType;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName flyweightType,
-            ClassName builderRawType)
+            ClassName builderRawType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             TypeName builderType = ParameterizedTypeName.get(builderRawType, flyweightType);
 
             this.flyweightType = flyweightType;
@@ -269,7 +274,7 @@ public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
                         .addStatement("throw new $T(String.format($S, value))", IllegalArgumentException.class,
                                 "Input value %d is negative")
                     .endControlFlow()
-                    .addStatement("final MutableDirectBufferEx buffer = buffer()")
+                    .addCode(bufferLocal())
                     .addStatement("int progress = offset()")
                     .beginControlFlow("do")
                         .addStatement("int bits = value & 0x7F")
@@ -277,7 +282,7 @@ public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
                         .beginControlFlow("if (value != 0)")
                             .addStatement("bits |= 0x80")
                         .endControlFlow()
-                        .addStatement("buffer.putByte(progress++, (byte) (bits & 0xFF))")
+                        .addCode(progressPut())
                     .endControlFlow("while (value > 0)")
                     .addStatement("int newLimit = progress")
                     .addStatement("checkLimit(newLimit, maxLimit())")
@@ -298,7 +303,7 @@ public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
                         .addStatement("throw new $T(String.format($S, value))", IllegalArgumentException.class,
                                 "Input value %d is negative")
                     .endControlFlow()
-                    .addStatement("final MutableDirectBufferEx buffer = buffer()")
+                    .addCode(bufferLocal())
                     .addStatement("int progress = offset()")
                     .beginControlFlow("do")
                         .addStatement("int bits = value & 0x7F")
@@ -306,7 +311,7 @@ public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
                         .beginControlFlow("if (value != 0 || padding > 0)")
                             .addStatement("bits |= 0x80")
                         .endControlFlow()
-                        .addStatement("buffer.putByte(progress++, (byte) (bits & 0xFF))")
+                        .addCode(progressPut())
                     .endControlFlow("while (value > 0 || padding-- > 0)")
                     .addStatement("int newLimit = progress")
                     .addStatement("checkLimit(newLimit, maxLimit())")
@@ -314,6 +319,25 @@ public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
                     .addStatement("valueSet = true")
                     .addStatement("return this")
                     .build();
+        }
+
+        private CodeBlock progressPut()
+        {
+            return accessor == Accessor.SEGMENT
+                ? CodeBlock.builder()
+                    .addStatement("checkLimit(progress + 1, maxLimit())")
+                    .addStatement("segment().set($T.JAVA_BYTE, base() + progress++, (byte) (bits & 0xFF))", VALUE_LAYOUT_TYPE)
+                    .build()
+                : CodeBlock.builder()
+                    .addStatement("buffer.putByte(progress++, (byte) (bits & 0xFF))")
+                    .build();
+        }
+
+        private CodeBlock bufferLocal()
+        {
+            return accessor == Accessor.SEGMENT
+                ? CodeBlock.of("")
+                : CodeBlock.builder().addStatement("final MutableDirectBufferEx buffer = buffer()").build();
         }
 
         private MethodSpec buildMethod()
