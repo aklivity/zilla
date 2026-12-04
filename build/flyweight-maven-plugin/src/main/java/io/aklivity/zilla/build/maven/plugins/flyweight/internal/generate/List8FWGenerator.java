@@ -18,6 +18,8 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.byteAt;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromBuffer;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
@@ -54,7 +56,7 @@ public final class List8FWGenerator extends ClassSpecGenerator
 
         this.classBuilder = classBuilder(thisName).superclass(listType).addModifiers(PUBLIC, FINAL);
         this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType.nestedClass("Builder"),
-            listType.nestedClass("Builder"));
+            listType.nestedClass("Builder"), accessor);
     }
 
     @Override
@@ -265,12 +267,15 @@ public final class List8FWGenerator extends ClassSpecGenerator
         private final ClassName classType;
         private final ClassName listType;
         private final ClassName visitorType;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName listType,
             ClassName flyweightBuilderRawType,
-            ClassName listBuilderRawType)
+            ClassName listBuilderRawType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             TypeName builderType = ParameterizedTypeName.get(listBuilderRawType, listType);
             this.listType = listType;
             this.classType = listType.nestedClass("Builder");
@@ -353,7 +358,7 @@ public final class List8FWGenerator extends ClassSpecGenerator
                 .addStatement("this.fieldCount += fieldCount")
                 .addStatement("int newLimit = limit() + length")
                 .addStatement("checkLimit(newLimit, maxLimit())")
-                .addStatement("buffer().putBytes(limit(), buffer, index, length)")
+                .addStatement("$L", copyFromBuffer(accessor, "limit()", "buffer", "index", "length"))
                 .addStatement("limit(newLimit)")
                 .addStatement("return this")
                 .build();
@@ -386,8 +391,8 @@ public final class List8FWGenerator extends ClassSpecGenerator
                 .addStatement("int length = limit() - offset() - FIELD_COUNT_OFFSET")
                 .addStatement("assert length <= LENGTH_MAX_VALUE : \"Length is too large\"")
                 .addStatement("assert fieldCount <= LENGTH_MAX_VALUE : \"Field count is too large\"")
-                .addStatement("buffer().putByte(offset() + LENGTH_OFFSET, (byte) length)")
-                .addStatement("buffer().putByte(offset() + FIELD_COUNT_OFFSET, (byte) fieldCount)")
+                .addStatement("$L", byteAt(accessor, "offset() + LENGTH_OFFSET", "(byte) length"))
+                .addStatement("$L", byteAt(accessor, "offset() + FIELD_COUNT_OFFSET", "(byte) fieldCount"))
                 .addStatement("return super.build()")
                 .build();
         }

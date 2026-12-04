@@ -18,6 +18,8 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromBuffer;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.lengthAt;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
@@ -65,7 +67,7 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
             .addModifiers(PUBLIC, FINAL)
             .addTypeVariable(typeVarV);
 
-        this.builderClassBuilder = new BuilderClassBuilder(flyweightType, arrayType, thisName);
+        this.builderClassBuilder = new BuilderClassBuilder(flyweightType, arrayType, thisName, accessor);
     }
 
     @Override
@@ -476,12 +478,15 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
         private final TypeVariableName typeVarV;
         private final TypeName array32Type;
         private final TypeName array32BuilderType;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName flyweight,
             ParameterizedTypeName arrayType,
-            ParameterizedTypeName array32Type)
+            ParameterizedTypeName array32Type,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             ClassName array8BuilderRawType = array32Type.rawType.nestedClass("Builder");
             ClassName flyweightBuilderRawType = flyweight.nestedClass("Builder");
             ClassName arrayBuilderRawType = arrayType.rawType.nestedClass("Builder");
@@ -613,18 +618,34 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
                 .addParameter(int.class, "length")
                 .addParameter(int.class, "fieldCount")
                 .addParameter(int.class, "maxLength")
-                .addStatement("buffer().putBytes(offset() + FIELDS_OFFSET, buffer, srcOffset, length)")
-                .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
-                .addStatement("checkLimit(newLimit, maxLimit())")
+                .addCode(itemsCopy())
                 .addStatement("limit(newLimit)")
                 .addStatement("this.fieldCount = fieldCount")
                 .addStatement("this.maxLength = maxLength")
-                .addStatement("buffer().putInt(offset() + LENGTH_OFFSET, length, byteOrder)")
-                .addStatement("buffer().putInt(offset() + FIELD_COUNT_OFFSET, fieldCount + FIELD_COUNT_SIZE, byteOrder)")
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + LENGTH_OFFSET", "length"))
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + FIELD_COUNT_OFFSET",
+                    "fieldCount + FIELD_COUNT_SIZE"))
                 .addStatement("return this")
                 .build();
         }
 
+
+        private CodeBlock itemsCopy()
+        {
+            final CodeBlock copy = copyFromBuffer(accessor, "offset() + FIELDS_OFFSET", "buffer", "srcOffset", "length");
+
+            return accessor == Accessor.SEGMENT
+                ? CodeBlock.builder()
+                    .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
+                    .addStatement("checkLimit(newLimit, maxLimit())")
+                    .addStatement("$L", copy)
+                    .build()
+                : CodeBlock.builder()
+                    .addStatement("$L", copy)
+                    .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
+                    .addStatement("checkLimit(newLimit, maxLimit())")
+                    .build();
+        }
 
         private MethodSpec wrapMethod()
         {
@@ -653,8 +674,8 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
                 .addModifiers(PUBLIC)
                 .returns(array32Type)
                 .addStatement("int length = limit() - offset() - FIELD_COUNT_OFFSET")
-                .addStatement("buffer().putInt(offset() + LENGTH_OFFSET, length, byteOrder)")
-                .addStatement("buffer().putInt(offset() + FIELD_COUNT_OFFSET, fieldCount, byteOrder)")
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + LENGTH_OFFSET", "length"))
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + FIELD_COUNT_OFFSET", "fieldCount"))
                 .addStatement("final ArrayFW<V> array = super.build()")
                 .addStatement("final int maxLimit = maxLimit()")
                 .beginControlFlow("if (itemRW.rebuilds())")
@@ -671,7 +692,7 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
                 .endControlFlow()
                 .endControlFlow()
                 .addStatement("length = limit() - offset() - FIELD_COUNT_OFFSET")
-                .addStatement("buffer().putInt(offset() + LENGTH_OFFSET, length, byteOrder)")
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + LENGTH_OFFSET", "length"))
                 .addStatement("final Array32FW<V> array32 = super.build()")
                 .addStatement("array32.maxLength(maxLength)")
                 .addStatement("return array32")
