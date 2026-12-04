@@ -17,14 +17,20 @@ package io.aklivity.zilla.runtime.common.agrona.buffer;
 
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.foreign.ValueLayout;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 
 import org.agrona.DirectBuffer;
+import org.agrona.MutableDirectBuffer;
 import org.junit.Test;
 
 /**
@@ -369,5 +375,123 @@ public class UnsafeBufferExNativeTest
         byte[] readback = new byte[payload.length];
         target.getBytes(450, readback);
         assertArrayEquals(payload, readback);
+    }
+
+    // -----------------------------------------------------------------------
+    // asReadOnly across backing kinds
+    // -----------------------------------------------------------------------
+
+    private static void assertReadOnlyView(
+        UnsafeBufferEx writable)
+    {
+        for (int i = 0; i < 32; i++)
+        {
+            writable.putByte(i, (byte) (i + 1));
+        }
+        final DirectBufferEx readOnly = writable.asReadOnly();
+
+        assertFalse(readOnly instanceof MutableDirectBuffer);
+        assertEquals(writable.capacity(), readOnly.capacity());
+        assertTrue(readOnly.segment().isReadOnly());
+        assertNull(readOnly.byteArray());
+        assertNull(readOnly.byteBuffer());
+
+        for (int i = 0; i < 32; i++)
+        {
+            assertEquals((byte) (i + 1), readOnly.getByte(i));
+        }
+        assertEquals(writable.getInt(4), readOnly.getInt(4));
+        assertEquals(writable.getLong(8), readOnly.getLong(8));
+        assertEquals(writable.getInt(4, ByteOrder.BIG_ENDIAN), readOnly.getInt(4, ByteOrder.BIG_ENDIAN));
+        final byte[] copy = new byte[8];
+        readOnly.getBytes(0, copy);
+        assertArrayEquals(new byte[] {1, 2, 3, 4, 5, 6, 7, 8}, copy);
+        assertEquals(0, writable.compareTo(readOnly));
+
+        final UnsafeBufferEx target = new UnsafeBufferEx(new byte[16]);
+        target.putBytes(0, readOnly, 4, 8);
+        assertEquals(5, target.getByte(0));
+        assertEquals(12, target.getByte(7));
+
+        assertThrows(UnsupportedOperationException.class, () -> readOnly.wrap(new byte[8]));
+        assertThrows(UnsupportedOperationException.class, () -> readOnly.wrap(ByteBuffer.allocate(8)));
+        assertThrows(UnsupportedOperationException.class, () -> readOnly.wrap(MemorySegment.ofArray(new byte[8])));
+
+        writable.putByte(0, (byte) 0x55);
+        assertEquals((byte) 0x55, readOnly.getByte(0));
+    }
+
+    @Test
+    public void asReadOnlyOnHeapByteArray()
+    {
+        assertReadOnlyView(new UnsafeBufferEx(new byte[64]));
+    }
+
+    @Test
+    public void asReadOnlyOnHeapByteBuffer()
+    {
+        assertReadOnlyView(new UnsafeBufferEx(ByteBuffer.allocate(64)));
+    }
+
+    @Test
+    public void asReadOnlyOnDirectByteBuffer()
+    {
+        assertReadOnlyView(new UnsafeBufferEx(ByteBuffer.allocateDirect(64)));
+    }
+
+    @Test
+    public void asReadOnlyOnNativeMemorySegment()
+    {
+        try (Arena arena = Arena.ofConfined())
+        {
+            assertReadOnlyView(new UnsafeBufferEx(arena.allocate(64, Long.BYTES)));
+        }
+    }
+
+    @Test
+    public void asReadOnlyOnRawAddress()
+    {
+        try (Arena arena = Arena.ofConfined())
+        {
+            assertReadOnlyView(new UnsafeBufferEx(arena.allocate(64, Long.BYTES).address(), 64));
+        }
+    }
+
+    @Test
+    public void asReadOnlyPreservesHeapWrapWindow()
+    {
+        final byte[] array = new byte[64];
+        array[8] = 7;
+        final DirectBufferEx readOnly = new UnsafeBufferEx(array, 8, 32).asReadOnly();
+
+        assertEquals(32, readOnly.capacity());
+        assertEquals(7, readOnly.getByte(0));
+    }
+
+    @Test
+    public void asReadOnlyPreservesNativeWrapWindow()
+    {
+        final ByteBuffer direct = ByteBuffer.allocateDirect(64);
+        direct.put(8, (byte) 7);
+        final DirectBufferEx readOnly = new UnsafeBufferEx(direct, 8, 32).asReadOnly();
+
+        assertEquals(32, readOnly.capacity());
+        assertEquals(7, readOnly.getByte(0));
+    }
+
+    @Test
+    public void asReadOnlyDoesNotMutateNativeMemory()
+    {
+        try (Arena arena = Arena.ofConfined())
+        {
+            final MemorySegment segment = arena.allocate(64, Long.BYTES);
+            final UnsafeBufferEx writable = new UnsafeBufferEx(segment);
+            writable.putInt(0, 0x01020304);
+
+            final DirectBufferEx readOnly = writable.asReadOnly();
+
+            assertEquals(0x01020304, readOnly.getInt(0));
+            assertEquals(0x01020304, segment.get(ValueLayout.JAVA_INT_UNALIGNED, 0));
+        }
     }
 }

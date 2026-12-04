@@ -233,9 +233,9 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         wrap(arena.allocate(capacity, Long.BYTES));
     }
 
-    public UnsafeBufferEx asReadOnly()
+    public ReadOnly asReadOnly()
     {
-        return new UnsafeBufferEx(segment.asReadOnly());
+        return new ReadOnly(new UnsafeBufferEx(segment.asReadOnly(), wrapAdjustment, capacity));
     }
 
     @Override
@@ -4326,5 +4326,469 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         // No method is left as UnsupportedOperationException beyond the
         // 11 wrap() overloads (re-wrap is intentionally disallowed).
         // -------------------------------------------------------------------
+    }
+
+    public static final class ReadOnly implements DirectBufferEx
+    {
+        private final UnsafeBufferEx delegate;
+
+        private ReadOnly(
+            UnsafeBufferEx delegate)
+        {
+            this.delegate = delegate;
+        }
+
+        private static UnsupportedOperationException cannotReWrap()
+        {
+            return new UnsupportedOperationException("UnsafeBufferEx.ReadOnly does not support re-wrap");
+        }
+
+        @Override
+        public int capacity()
+        {
+            return delegate.capacity();
+        }
+
+        @Override
+        public long addressOffset()
+        {
+            return delegate.addressOffset();
+        }
+
+        @Override
+        public byte[] byteArray()
+        {
+            return delegate.byteArray();
+        }
+
+        @Override
+        public ByteBuffer byteBuffer()
+        {
+            return delegate.byteBuffer();
+        }
+
+        @Override
+        public int wrapAdjustment()
+        {
+            return delegate.wrapAdjustment();
+        }
+
+        @Override
+        public MemorySegment segment()
+        {
+            return delegate.segment();
+        }
+
+        @Override
+        public void checkLimit(
+            int limit)
+        {
+            delegate.checkLimit(limit);
+        }
+
+        @Override
+        public void boundsCheck(
+            int index,
+            int length)
+        {
+            delegate.boundsCheck(index, length);
+        }
+
+        @Override
+        public long getLong(
+            int index,
+            ByteOrder byteOrder)
+        {
+            return delegate.getLong(index, byteOrder);
+        }
+
+        @Override
+        public long getLong(
+            int index)
+        {
+            return delegate.getLong(index);
+        }
+
+        @Override
+        public int getInt(
+            int index,
+            ByteOrder byteOrder)
+        {
+            return delegate.getInt(index, byteOrder);
+        }
+
+        @Override
+        public int getInt(
+            int index)
+        {
+            return delegate.getInt(index);
+        }
+
+        @Override
+        public double getDouble(
+            int index,
+            ByteOrder byteOrder)
+        {
+            return delegate.getDouble(index, byteOrder);
+        }
+
+        @Override
+        public double getDouble(
+            int index)
+        {
+            return delegate.getDouble(index);
+        }
+
+        @Override
+        public float getFloat(
+            int index,
+            ByteOrder byteOrder)
+        {
+            return delegate.getFloat(index, byteOrder);
+        }
+
+        @Override
+        public float getFloat(
+            int index)
+        {
+            return delegate.getFloat(index);
+        }
+
+        @Override
+        public short getShort(
+            int index,
+            ByteOrder byteOrder)
+        {
+            return delegate.getShort(index, byteOrder);
+        }
+
+        @Override
+        public short getShort(
+            int index)
+        {
+            return delegate.getShort(index);
+        }
+
+        @Override
+        public char getChar(
+            int index,
+            ByteOrder byteOrder)
+        {
+            return delegate.getChar(index, byteOrder);
+        }
+
+        @Override
+        public char getChar(
+            int index)
+        {
+            return delegate.getChar(index);
+        }
+
+        @Override
+        public byte getByte(
+            int index)
+        {
+            return delegate.getByte(index);
+        }
+
+        @Override
+        public int parseNaturalIntAscii(
+            int index,
+            int length)
+        {
+            return delegate.parseNaturalIntAscii(index, length);
+        }
+
+        @Override
+        public long parseNaturalLongAscii(
+            int index,
+            int length)
+        {
+            return delegate.parseNaturalLongAscii(index, length);
+        }
+
+        @Override
+        public int parseIntAscii(
+            int index,
+            int length)
+        {
+            return delegate.parseIntAscii(index, length);
+        }
+
+        @Override
+        public long parseLongAscii(
+            int index,
+            int length)
+        {
+            return delegate.parseLongAscii(index, length);
+        }
+
+        @Override
+        public void getBytes(
+            int index,
+            byte[] dst)
+        {
+            delegate.getBytes(index, dst);
+        }
+
+        @Override
+        public void getBytes(
+            int index,
+            byte[] dst,
+            int offset,
+            int length)
+        {
+            delegate.getBytes(index, dst, offset, length);
+        }
+
+        @Override
+        public void getBytes(
+            int index,
+            MutableDirectBuffer dstBuffer,
+            int dstIndex,
+            int length)
+        {
+            delegate.getBytes(index, dstBuffer, dstIndex, length);
+        }
+
+        @Override
+        public void getBytes(
+            int index,
+            ByteBuffer dstBuffer,
+            int length)
+        {
+            delegate.getBytes(index, dstBuffer, length);
+        }
+
+        @Override
+        public void getBytes(
+            int index,
+            ByteBuffer dstBuffer,
+            int dstOffset,
+            int length)
+        {
+            delegate.getBytes(index, dstBuffer, dstOffset, length);
+        }
+
+        @Override
+        public void getBytes(
+            int index,
+            MemorySegment dstSegment,
+            int dstIndex,
+            int length)
+        {
+            delegate.getBytes(index, dstSegment, dstIndex, length);
+        }
+
+        @Override
+        public String getStringAscii(
+            int index)
+        {
+            return delegate.getStringAscii(index);
+        }
+
+        @Override
+        public int getStringAscii(
+            int index,
+            Appendable appendable)
+        {
+            return delegate.getStringAscii(index, appendable);
+        }
+
+        @Override
+        public String getStringAscii(
+            int index,
+            ByteOrder byteOrder)
+        {
+            return delegate.getStringAscii(index, byteOrder);
+        }
+
+        @Override
+        public int getStringAscii(
+            int index,
+            Appendable appendable,
+            ByteOrder byteOrder)
+        {
+            return delegate.getStringAscii(index, appendable, byteOrder);
+        }
+
+        @Override
+        public String getStringAscii(
+            int index,
+            int length)
+        {
+            return delegate.getStringAscii(index, length);
+        }
+
+        @Override
+        public int getStringAscii(
+            int index,
+            int length,
+            Appendable appendable)
+        {
+            return delegate.getStringAscii(index, length, appendable);
+        }
+
+        @Override
+        public String getStringWithoutLengthAscii(
+            int index,
+            int length)
+        {
+            return delegate.getStringWithoutLengthAscii(index, length);
+        }
+
+        @Override
+        public int getStringWithoutLengthAscii(
+            int index,
+            int length,
+            Appendable appendable)
+        {
+            return delegate.getStringWithoutLengthAscii(index, length, appendable);
+        }
+
+        @Override
+        public String getStringUtf8(
+            int index)
+        {
+            return delegate.getStringUtf8(index);
+        }
+
+        @Override
+        public String getStringUtf8(
+            int index,
+            ByteOrder byteOrder)
+        {
+            return delegate.getStringUtf8(index, byteOrder);
+        }
+
+        @Override
+        public String getStringUtf8(
+            int index,
+            int length)
+        {
+            return delegate.getStringUtf8(index, length);
+        }
+
+        @Override
+        public String getStringWithoutLengthUtf8(
+            int index,
+            int length)
+        {
+            return delegate.getStringWithoutLengthUtf8(index, length);
+        }
+
+        @Override
+        public int compareTo(
+            DirectBuffer that)
+        {
+            return delegate.compareTo(that);
+        }
+
+        @Override
+        public void wrap(
+            byte[] buffer)
+        {
+            throw cannotReWrap();
+        }
+
+        @Override
+        public void wrap(
+            byte[] buffer,
+            int offset,
+            int length)
+        {
+            throw cannotReWrap();
+        }
+
+        @Override
+        public void wrap(
+            ByteBuffer buffer)
+        {
+            throw cannotReWrap();
+        }
+
+        @Override
+        public void wrap(
+            ByteBuffer buffer,
+            int offset,
+            int length)
+        {
+            throw cannotReWrap();
+        }
+
+        @Override
+        public void wrap(
+            DirectBuffer buffer)
+        {
+            throw cannotReWrap();
+        }
+
+        @Override
+        public void wrap(
+            DirectBuffer buffer,
+            int offset,
+            int length)
+        {
+            throw cannotReWrap();
+        }
+
+        @Override
+        public void wrap(
+            long address,
+            int length)
+        {
+            throw cannotReWrap();
+        }
+
+        @Override
+        public void wrap(
+            DirectBufferEx buffer)
+        {
+            throw cannotReWrap();
+        }
+
+        @Override
+        public void wrap(
+            DirectBufferEx buffer,
+            int offset,
+            int length)
+        {
+            throw cannotReWrap();
+        }
+
+        @Override
+        public void wrap(
+            MemorySegment segment)
+        {
+            throw cannotReWrap();
+        }
+
+        @Override
+        public void wrap(
+            MemorySegment segment,
+            int offset,
+            int length)
+        {
+            throw cannotReWrap();
+        }
+
+        @Override
+        public boolean equals(
+            Object obj)
+        {
+            return obj instanceof ReadOnly that ? delegate.equals(that.delegate) : delegate.equals(obj);
+        }
+
+        @Override
+        public int hashCode()
+        {
+            return delegate.hashCode();
+        }
+
+        @Override
+        public String toString()
+        {
+            return delegate.toString();
+        }
     }
 }
