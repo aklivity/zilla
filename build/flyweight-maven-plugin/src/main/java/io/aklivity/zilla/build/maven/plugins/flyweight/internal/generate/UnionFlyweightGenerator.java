@@ -466,42 +466,26 @@ public final class UnionFlyweightGenerator extends ClassSpecGenerator
 
                 codeBlock.add("buffer().$L(offset() + $L", getterName, offset(name));
 
+                if (byteOrder == NETWORK && (type == TypeName.SHORT || type == TypeName.INT))
+                {
+                    codeBlock.add(", $T.BIG_ENDIAN", ByteOrder.class);
+                }
+                codeBlock.add(")");
+
                 if (publicType != type)
                 {
                     if (type == TypeName.BYTE)
                     {
-                        codeBlock.add(") & 0xFF)");
+                        codeBlock.add(" & 0xFF");
                     }
                     else if (type == TypeName.SHORT)
                     {
-                        codeBlock.add(", $T.BIG_ENDIAN) & 0xFFFF)", ByteOrder.class);
+                        codeBlock.add(" & 0xFFFF");
                     }
                     else if (type == TypeName.INT)
                     {
-                        codeBlock.add(", $T.BIG_ENDIAN) & 0xFFFF_FFFFL)", ByteOrder.class);
+                        codeBlock.add(" & 0xFFFF_FFFFL");
                     }
-                    else
-                    {
-                        codeBlock.add(")");
-                    }
-                }
-                else if (byteOrder == NETWORK)
-                {
-                    if (type == TypeName.SHORT)
-                    {
-                        codeBlock.add(", $T.BIG_ENDIAN)", ByteOrder.class);
-                    }
-                    else if (type == TypeName.INT)
-                    {
-                        codeBlock.add(", $T.BIG_ENDIAN)", ByteOrder.class);
-                    }
-                    else
-                    {
-                        codeBlock.add(")");
-                    }
-                }
-                else
-                {
                     codeBlock.add(")");
                 }
 
