@@ -43,7 +43,7 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .header("zilla:agent", "weather")
                                .header("zilla:task-id", "id-1")
                                .header("zilla:reply-to", "a2a-replies")
-                               .header("zilla:correlation-id", "id-1")
+                               .header("zilla:correlation-id", "corr-1")
                                .build()
                            .build()}
 read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
@@ -60,7 +60,7 @@ read zilla:begin.ext ${kafka:beginEx()
                                   .topic("a2a-replies")
                                   .partition(-1, -2)
                                   .filter()
-                                    .header("zilla:correlation-id", "id-1")
+                                    .header("zilla:correlation-id", "corr-1")
                                     .build()
                                   .build()
                               .build()}
