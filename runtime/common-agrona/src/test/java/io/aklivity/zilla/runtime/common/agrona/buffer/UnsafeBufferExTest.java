@@ -261,8 +261,8 @@ public class UnsafeBufferExTest
             assertEquals(1, buffer.getByte(30));
             assertEquals(3, buffer.getByte(32));
 
-            assertEquals(buffer.getByte(0), buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustment()));
-            assertEquals(buffer.getByte(20), buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustment() + 20));
+            assertEquals(buffer.getByte(0), buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx()));
+            assertEquals(buffer.getByte(20), buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx() + 20));
         }
 
         @Test
