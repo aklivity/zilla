@@ -18,6 +18,8 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentReads.bufferLocal;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentReads.byteAt;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static javax.lang.model.element.Modifier.FINAL;
@@ -32,15 +34,21 @@ import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
 {
     private final TypeSpec.Builder classBuilder;
     private final BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public Varuint32FlyweightGenerator(
-        ClassName flyweightType)
+        ClassName flyweightType,
+        Accessor accessor)
     {
         super(flyweightType.peerClass("Varuint32FW"));
+
+        this.accessor = accessor;
 
         this.classBuilder = classBuilder(thisName).superclass(flyweightType).addModifiers(PUBLIC, FINAL);
         this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType.nestedClass("Builder"));
@@ -82,7 +90,7 @@ public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
         return methodBuilder("value")
                 .addModifiers(PUBLIC)
                 .returns(int.class)
-                .addStatement("final DirectBufferEx buffer = buffer()")
+                .addCode(bufferLocal(accessor))
                 .addStatement("final int offset = offset()")
                 .addStatement("final int limit = limit()")
                 .addStatement("int value = 0")
@@ -91,7 +99,7 @@ public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
                     .addStatement("int shift = 0")
                     .addStatement("int bits")
                     .beginControlFlow("do")
-                        .addStatement("bits = buffer.getByte(progress)")
+                        .addStatement("bits = $L", byteAt(accessor, "buffer", "progress"))
                         .addStatement("value |= (bits & 0x7F) << shift")
                         .addStatement("shift += 7")
                         .addStatement("progress++")
@@ -157,11 +165,12 @@ public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
         return methodBuilder("length0")
                 .addModifiers(PRIVATE)
                 .returns(int.class)
-                .addStatement("final DirectBufferEx buffer = buffer()")
+                .addCode(bufferLocal(accessor))
                 .addStatement("final int offset = offset()")
                 .addStatement("final int maxPos = maxLimit()")
                 .addStatement("int index = 0")
-                .beginControlFlow("while (index + offset < maxPos && (buffer.getByte(index + offset) & 0x80) != 0)")
+                .beginControlFlow("while (index + offset < maxPos && ($L & 0x80) != 0)",
+                    byteAt(accessor, "buffer", "index + offset"))
                     .addStatement("index++")
                 .endControlFlow()
                 .addStatement("int size = 1 + index")
@@ -175,14 +184,14 @@ public final class Varuint32FlyweightGenerator extends ClassSpecGenerator
                 .addModifiers(PRIVATE)
                 .addParameter(int.class, "size")
                 .returns(int.class)
-                .addStatement("final DirectBufferEx buffer = buffer()")
+                .addCode(bufferLocal(accessor))
                 .addStatement("final int offset = offset()")
                 .addStatement("final int maxPos = maxLimit()")
                 .addStatement("int index = size - 1")
                 .beginControlFlow("while (" +
                     "index + offset > offset && " +
                     "index + offset < maxPos && " +
-                    "(buffer.getByte(index + offset) & 0x7f) == 0)")
+                    "($L & 0x7f) == 0)", byteAt(accessor, "buffer", "index + offset"))
                     .addStatement("index--")
                 .endControlFlow()
                 .addStatement("int unpadded = 1 + index")
