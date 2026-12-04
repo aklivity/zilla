@@ -153,7 +153,7 @@ public class Generator
         typeSpecs.add(new FlyweightGenerator(flyweightType, arrayType, accessor));
         typeSpecs.add(new OctetsFlyweightGenerator(flyweightType, accessor));
         typeSpecs.add(new StringFlyweightGenerator(flyweightType));
-        typeSpecs.add(new String8FlyweightGenerator(stringType));
+        typeSpecs.add(new String8FlyweightGenerator(stringType, accessor));
         typeSpecs.add(new String16FlyweightGenerator(stringType));
         typeSpecs.add(new String32FlyweightGenerator(stringType));
         typeSpecs.add(new VarStringFlyweightGenerator(stringType));
