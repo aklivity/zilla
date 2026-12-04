@@ -21,6 +21,7 @@ import static com.squareup.javapoet.TypeSpec.classBuilder;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NATIVE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NETWORK;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentReads.byteAt;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.valueAt;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.StructFlyweightGenerator.layout;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BUFFER_UTIL_TYPE;
@@ -193,7 +194,7 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
         this.getMethod = new GetMethodGenerator(kindTypeName, ofType, ofTypeName, unsignedOfTypeName, resolver);
         this.bitMaskConstant = new BitMaskConstantGenerator(variantName, ofTypeName, builder);
         this.builderClass = new BuilderClassGenerator(variantName, flyweightName, kindTypeName, ofType, ofTypeName,
-            unsignedOfTypeName, resolver, typeVarO, byteOrder);
+            unsignedOfTypeName, resolver, typeVarO, byteOrder, accessor);
     }
 
     public VariantFlyweightGenerator addMember(
@@ -1808,10 +1809,11 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
             TypeName unsignedOfTypeName,
             TypeResolver resolver,
             TypeVariableName typeVarO,
-            AstByteOrder byteOrder)
+            AstByteOrder byteOrder,
+            Accessor accessor)
         {
             this(thisVariantType.nestedClass("Builder"), flyweightType, flyweightType.nestedClass("Builder"), thisVariantType,
-                kindTypeName, ofType, ofTypeName, unsignedOfTypeName, resolver, typeVarO, byteOrder);
+                kindTypeName, ofType, ofTypeName, unsignedOfTypeName, resolver, typeVarO, byteOrder, accessor);
         }
 
         private BuilderClassGenerator(
@@ -1825,7 +1827,8 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
             TypeName unsignedOfTypeName,
             TypeResolver resolver,
             TypeVariableName typeVarO,
-            AstByteOrder byteOrder)
+            AstByteOrder byteOrder,
+            Accessor accessor)
         {
             super(thisVariantBuilderType);
 
@@ -1839,7 +1842,7 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
                 .addModifiers(PUBLIC, STATIC, FINAL);
             builder(flyweightBuilderRawType, thisVariantType, kindTypeName, ofType, resolver);
 
-            this.kindMethod = new KindMethodGenerator(kindTypeName, ofType);
+            this.kindMethod = new KindMethodGenerator(kindTypeName, ofType, accessor);
             this.maxKindMethod = new MaxKindMethodGenerator(kindTypeName, ofType);
             this.minKindMethod = new MinKindMethodGenerator(kindTypeName, ofType);
             this.itemMethod = new ItemMethodGenerator(thisVariantType, builder, ofType);
@@ -1853,7 +1856,7 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
             this.sizeOfMethod = new SizeOfMethodGenerator(thisVariantType, kindTypeName, ofType, builder);
             this.rebuildMethod = new RebuildMethodGenerator(thisVariantType, kindTypeName, ofType, ofTypeName, builder);
             this.setAsFieldMethod = new SetAsFieldMethodGenerator(thisVariantBuilderType, kindTypeName, ofType, ofTypeName,
-                builder, resolver, byteOrder);
+                builder, resolver, byteOrder, accessor);
             this.setAsFieldMethodForStringOfType = new SetAsFieldMethodForStringOfTypeGenerator(thisVariantBuilderType,
                 kindTypeName, ofType, ofTypeName, builder);
             this.setAsFieldMethodForOctetsOfType = new SetAsFieldMethodForOctetsOfTypeGenerator(thisVariantBuilderType,
@@ -2916,6 +2919,7 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
             private final TypeName ofTypeName;
             private final TypeResolver resolver;
             private final AstByteOrder byteOrder;
+            private final Accessor accessor;
 
             private SetAsFieldMethodGenerator(
                 ClassName thisType,
@@ -2924,9 +2928,11 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
                 TypeName ofTypeName,
                 TypeSpec.Builder builder,
                 TypeResolver resolver,
-                AstByteOrder byteOrder)
+                AstByteOrder byteOrder,
+                Accessor accessor)
             {
                 super(thisType, builder);
+                this.accessor = accessor;
                 this.kindTypeName = kindTypeName;
                 this.ofType = ofType;
                 this.ofTypeName = ofTypeName;
@@ -2999,7 +3005,11 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
                 TypeName unsignedMemberTypeName)
             {
                 CodeBlock.Builder code = CodeBlock.builder();
-                code.addStatement("kind($L)", kind(memberName));
+                final boolean checkBeforeKind = accessor == Accessor.SEGMENT && kindTypeName.isPrimitive();
+                if (!checkBeforeKind)
+                {
+                    code.addStatement("kind($L)", kind(memberName));
+                }
                 if (kindTypeName.isPrimitive())
                 {
                     code.addStatement("int newLimit = offset() + $L + $L", offset(memberName), size(memberName));
@@ -3009,6 +3019,10 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
                     code.addStatement("int newLimit = limit() + $L", size(memberName));
                 }
                 code.addStatement("checkLimit(newLimit, maxLimit())");
+                if (checkBeforeKind)
+                {
+                    code.addStatement("kind($L)", kind(memberName));
+                }
                 if (memberType == AstType.INT24 || memberType == AstType.UINT24)
                 {
                     return addInt24Member(code, memberName);
@@ -3065,7 +3079,13 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
 
                 String putStatement = String.format(kindTypeName.isPrimitive() ? primitiveKindMemberPutStatement :
                     nonPrimitiveKindMemberPutStatement, putterName, castType, unsignedHex, byteOrderMark);
-                if (kindTypeName.isPrimitive())
+                if (accessor == Accessor.SEGMENT)
+                {
+                    code.addStatement("$L", valueAt(layout(memberTypeName, byteOrder),
+                        kindTypeName.isPrimitive() ? "offset() + " + offset(memberName) : "limit()",
+                        castType + "value" + unsignedHex));
+                }
+                else if (kindTypeName.isPrimitive())
                 {
                     if ("".equals(byteOrderMark))
                     {
@@ -3119,9 +3139,9 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
                 String middleOffset,
                 String lowOffset)
             {
-                code.addStatement("buffer().putByte($L, (byte) (value >> 16))", highOffset)
-                    .addStatement("buffer().putByte($L, (byte) (value >> 8))", middleOffset)
-                    .addStatement("buffer().putByte($L, (byte) value)", lowOffset);
+                code.addStatement("$L", SegmentWrites.byteAt(accessor, highOffset, "(byte) (value >> 16)"))
+                    .addStatement("$L", SegmentWrites.byteAt(accessor, middleOffset, "(byte) (value >> 8)"))
+                    .addStatement("$L", SegmentWrites.byteAt(accessor, lowOffset, "(byte) value"));
             }
 
             public CodeBlock.Builder addNonPrimitiveMember(
@@ -3857,7 +3877,8 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
 
             private KindMethodGenerator(
                 TypeName kindTypeName,
-                AstType ofType)
+                AstType ofType,
+                Accessor accessor)
             {
                 super(methodBuilder("kind")
                     .addModifiers(PRIVATE)
@@ -3865,8 +3886,13 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
                 this.ofType = ofType;
                 if (kindTypeName.isPrimitive())
                 {
-                    builder.addParameter(int.class, "value")
-                        .addStatement("buffer().putByte(offset() + $L, (byte)(value & 0xFF))", offset("kind"));
+                    builder.addParameter(int.class, "value");
+                    if (accessor == Accessor.SEGMENT)
+                    {
+                        builder.addStatement("checkLimit(offset() + $L + $L, maxLimit())", offset("kind"), size("kind"));
+                    }
+                    builder.addStatement("$L", SegmentWrites.byteAt(accessor, "offset() + " + offset("kind"),
+                        "(byte)(value & 0xFF)"));
                 }
                 else
                 {
