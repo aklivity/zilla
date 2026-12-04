@@ -805,7 +805,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
         return network ? CodeBlock.of("$L", networkLayout) : CodeBlock.of("$T.$L", VALUE_LAYOUT_TYPE, nativeLayout);
     }
 
-    private static CodeBlock layout(
+    static CodeBlock layout(
         TypeName typeName,
         AstByteOrder byteOrder)
     {

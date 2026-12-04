@@ -20,9 +20,11 @@ import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NATIVE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NETWORK;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.StructFlyweightGenerator.layout;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static java.lang.String.format;
 import static java.util.Collections.unmodifiableMap;
 import static javax.lang.model.element.Modifier.FINAL;
@@ -53,6 +55,7 @@ import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 import com.squareup.javapoet.TypeSpec.Builder;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstEnumNode;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstNamedNode;
@@ -128,6 +131,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
     private final LimitMethodGenerator limitMethod;
     private final ToStringMethodGenerator toStringMethod;
     private final BuilderClassGenerator builderClass;
+    private final Accessor accessor;
 
     public ListFlyweightGenerator(
         ClassName listName,
@@ -138,9 +142,11 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
         TypeName fieldCountTypeName,
         Byte missingFieldByte,
         TypeResolver resolver,
-        AstByteOrder byteOrder)
+        AstByteOrder byteOrder,
+        Accessor accessor)
     {
         super(listName);
+        this.accessor = accessor;
         this.baseName = baseName;
         this.builder = builder(listName, templateType, resolver);
         this.memberSizeConstant = new MemberSizeConstantGenerator(listName, builder, templateType, lengthTypeName,
@@ -156,9 +162,10 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
         this.optionalOffsets = new OptionalOffsetsFieldGenerator(listName, builder, templateType, missingFieldByte);
         this.lengthMethod = new LengthMethodGenerator(listName, builder, templateType, resolver);
         this.fieldCountMethod = new FieldCountMethodGenerator(listName, builder, templateType, fieldCountTypeName, resolver,
-            byteOrder);
+            byteOrder, accessor);
         this.fieldsMethod = new FieldsMethodGenerator(listName, builder, templateType, resolver);
-        this.memberAccessor = new MemberAccessorGenerator(listName, builder, templateType, resolver, missingFieldByte, byteOrder);
+        this.memberAccessor = new MemberAccessorGenerator(listName, builder, templateType, resolver, missingFieldByte, byteOrder,
+            accessor);
         this.hasFieldMethod = new HasFieldMethodGenerator(listName, builder, templateType, missingFieldByte);
         this.wrapMethod = new WrapMethodGenerator(missingFieldByte, templateType, resolver);
         this.tryWrapMethod = new TryWrapMethodGenerator(missingFieldByte, templateType, resolver);
@@ -166,6 +173,14 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
         this.toStringMethod = new ToStringMethodGenerator(missingFieldByte, templateType);
         this.builderClass = new BuilderClassGenerator(listName, listFWName, templateType, lengthTypeName,
             fieldCountTypeName, resolver, missingFieldByte);
+    }
+
+    private CodeBlock missingFieldByteAt(
+        String buffer)
+    {
+        return accessor == Accessor.SEGMENT && "buffer".equals(buffer)
+            ? CodeBlock.of("segment().get($T.JAVA_BYTE, base() + fieldLimit)", VALUE_LAYOUT_TYPE)
+            : CodeBlock.of("$L.getByte(fieldLimit)", buffer);
     }
 
     public ListFlyweightGenerator addMember(
@@ -721,6 +736,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
         private final TypeName fieldCountType;
         private final TypeResolver resolver;
         private final AstByteOrder byteOrder;
+        private final Accessor accessor;
 
         private FieldCountMethodGenerator(
             ClassName thisType,
@@ -728,13 +744,15 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
             AstType templateType,
             TypeName fieldCountType,
             TypeResolver resolver,
-            AstByteOrder byteOrder)
+            AstByteOrder byteOrder,
+            Accessor accessor)
         {
             super(thisType, builder);
             this.templateType = templateType;
             this.fieldCountType = fieldCountType;
             this.resolver = resolver;
             this.byteOrder = byteOrder;
+            this.accessor = accessor;
         }
 
         @Override
@@ -745,7 +763,12 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 .returns(int.class);
             if (templateType == null)
             {
-                if (byteOrder == NATIVE)
+                if (accessor == Accessor.SEGMENT)
+                {
+                    fieldCountMethodBuilder.addStatement("return segment().get($L, base() + offset() + $L)",
+                        layout(fieldCountType, byteOrder), offset(FIELD_COUNT));
+                }
+                else if (byteOrder == NATIVE)
                 {
                     fieldCountMethodBuilder.addStatement("return buffer().$L(offset() + $L)", GETTER_NAMES.get(fieldCountType),
                         offset(FIELD_COUNT));
@@ -806,6 +829,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
         private final Byte nullValue;
         private final AstType templateType;
         private final AstByteOrder byteOrder;
+        private final Accessor accessor;
 
         private MemberAccessorGenerator(
             ClassName thisType,
@@ -813,13 +837,15 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
             AstType templateType,
             TypeResolver resolver,
             Byte nullValue,
-            AstByteOrder byteOrder)
+            AstByteOrder byteOrder,
+            Accessor accessor)
         {
             super(thisType, builder);
             this.resolver = resolver;
             this.nullValue = nullValue;
             this.templateType = templateType;
             this.byteOrder = byteOrder;
+            this.accessor = accessor;
         }
 
         public MemberAccessorGenerator addMember(
@@ -855,7 +881,12 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 MethodSpec.Builder bitmaskMethodBuilder = methodBuilder("bitmask")
                     .addModifiers(PRIVATE)
                     .returns(long.class);
-                if (byteOrder == NATIVE)
+                if (accessor == Accessor.SEGMENT)
+                {
+                    bitmaskMethodBuilder.addStatement("return segment().get($L, base() + offset() + $L)",
+                        layout(TypeName.LONG, byteOrder), offset(BIT_MASK));
+                }
+                else if (byteOrder == NATIVE)
                 {
                     bitmaskMethodBuilder.addStatement("return buffer().getLong(offset() + $L)", offset(BIT_MASK));
                 }
@@ -907,13 +938,20 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 codeBlock.add("($T)(", generateType);
             }
 
-            codeBlock.add("buffer().$L(optionalOffsets[$L]", getterName, fieldIndex(name));
-
-            if (byteOrder == AstByteOrder.NETWORK)
+            if (accessor == Accessor.SEGMENT)
             {
-                if (type == TypeName.SHORT || type == TypeName.INT || type == TypeName.LONG)
+                codeBlock.add("segment().get($L, base() + optionalOffsets[$L]", layout(type, byteOrder), fieldIndex(name));
+            }
+            else
+            {
+                codeBlock.add("buffer().$L(optionalOffsets[$L]", getterName, fieldIndex(name));
+
+                if (byteOrder == AstByteOrder.NETWORK)
                 {
-                    codeBlock.add(", $T.BIG_ENDIAN", ByteOrder.class);
+                    if (type == TypeName.SHORT || type == TypeName.INT || type == TypeName.LONG)
+                    {
+                        codeBlock.add(", $T.BIG_ENDIAN", ByteOrder.class);
+                    }
                 }
             }
 
@@ -1159,7 +1197,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 }
                 else
                 {
-                    builder.beginControlFlow("if ($L.getByte(fieldLimit) != MISSING_FIELD_BYTE)", buffer);
+                    builder.beginControlFlow("if ($L != MISSING_FIELD_BYTE)", missingFieldByteAt(buffer));
                     generateWrapPresentField(field, buffer);
                     builder.endControlFlow()
                         .beginControlFlow("else")
@@ -1376,7 +1414,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 }
                 else
                 {
-                    builder.beginControlFlow("if ($L.getByte(fieldLimit) != MISSING_FIELD_BYTE)", buffer);
+                    builder.beginControlFlow("if ($L != MISSING_FIELD_BYTE)", missingFieldByteAt(buffer));
                     generateTryWrapPresentField(field, buffer);
                     builder.endControlFlow()
                         .beginControlFlow("else")
@@ -1493,7 +1531,12 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 .returns(int.class);
             if (templateType == null)
             {
-                if (byteOrder == NATIVE)
+                if (accessor == Accessor.SEGMENT)
+                {
+                    builder.addStatement("return offset() + segment().get($L, base() + offset() + $L)",
+                        layout(lengthTypeName, byteOrder), offset(LENGTH));
+                }
+                else if (byteOrder == NATIVE)
                 {
                     builder.addStatement("return offset() + buffer().$L(offset() + $L)", GETTER_NAMES.get(lengthTypeName),
                         offset(LENGTH));
