@@ -25,6 +25,7 @@ import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.UNSAFE_BUFFER_EX_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static java.lang.String.format;
 import static java.util.Collections.unmodifiableMap;
 import static javax.lang.model.element.Modifier.FINAL;
@@ -60,6 +61,7 @@ import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 import com.squareup.javapoet.WildcardTypeName;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstEnumNode;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstNamedNode;
@@ -111,7 +113,8 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
         ClassName structName,
         ClassName flyweightName,
         String baseName,
-        TypeResolver resolver)
+        TypeResolver resolver,
+        Accessor accessor)
     {
         super(structName);
 
@@ -121,7 +124,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
         this.memberSizeConstant = new MemberSizeConstantGenerator(structName, builder);
         this.memberOffsetConstant = new MemberOffsetConstantGenerator(structName, builder);
         this.memberField = new MemberFieldGenerator(structName, builder);
-        this.memberAccessor = new MemberAccessorGenerator(structName, builder);
+        this.memberAccessor = new MemberAccessorGenerator(structName, builder, accessor);
         this.tryWrapMethod = new TryWrapMethodGenerator(structName);
         this.wrapMethod = new WrapMethodGenerator(structName);
         this.limitMethod = new LimitMethodGenerator();
@@ -570,13 +573,17 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
 
     private static final class MemberAccessorGenerator extends ClassSpecMixinGenerator
     {
+        private final Accessor accessor;
+
         private String anchorLimit;
 
         private MemberAccessorGenerator(
             ClassName thisType,
-            TypeSpec.Builder builder)
+            TypeSpec.Builder builder,
+            Accessor accessor)
         {
             super(thisType, builder);
+            this.accessor = accessor;
         }
 
         public MemberAccessorGenerator addMember(
@@ -719,7 +726,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                 }
 
                 codeBlock.add("$[").add("return ");
-                addMediumGet(codeBlock, type, byteOrder, "offset");
+                addMediumGet(codeBlock, accessor, type, byteOrder, "offset");
                 codeBlock.add(";\n$]");
             }
             else
@@ -731,20 +738,22 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                     codeBlock.add("($T)(", generateType);
                 }
 
-                if (anchorLimit != null)
+                final String position = (anchorLimit != null ? anchorLimit : "offset()") + " + " + offset(name);
+
+                if (accessor == Accessor.SEGMENT)
                 {
-                    codeBlock.add("buffer().$L($L + $L", getterName, anchorLimit, offset(name));
+                    codeBlock.add("segment().get($L, base() + $L", layout(typeName, byteOrder), position);
                 }
                 else
                 {
-                    codeBlock.add("buffer().$L(offset() + $L", getterName, offset(name));
-                }
+                    codeBlock.add("buffer().$L($L", getterName, position);
 
-                if (byteOrder == AstByteOrder.NETWORK)
-                {
-                    if (typeName == TypeName.SHORT || typeName == TypeName.INT || typeName == TypeName.LONG)
+                    if (byteOrder == AstByteOrder.NETWORK)
                     {
-                        codeBlock.add(", $T.BIG_ENDIAN", ByteOrder.class);
+                        if (typeName == TypeName.SHORT || typeName == TypeName.INT || typeName == TypeName.LONG)
+                        {
+                            codeBlock.add(", $T.BIG_ENDIAN", ByteOrder.class);
+                        }
                     }
                 }
 
@@ -784,6 +793,58 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                     .returns(generateType)
                     .addCode(codeBlock.build())
                     .build());
+        }
+
+
+        private CodeBlock byteOrder(
+            String networkLayout,
+            String nativeLayout,
+            boolean network)
+        {
+            return network ? CodeBlock.of("$L", networkLayout) : CodeBlock.of("$T.$L", VALUE_LAYOUT_TYPE, nativeLayout);
+        }
+
+        private CodeBlock layout(
+            TypeName typeName,
+            AstByteOrder byteOrder)
+        {
+            final boolean network = byteOrder == AstByteOrder.NETWORK;
+
+            final CodeBlock layout;
+            if (typeName == TypeName.BYTE)
+            {
+                layout = CodeBlock.of("$T.JAVA_BYTE", VALUE_LAYOUT_TYPE);
+            }
+            else if (typeName == TypeName.CHAR)
+            {
+                layout = CodeBlock.of("$T.JAVA_CHAR_UNALIGNED", VALUE_LAYOUT_TYPE);
+            }
+            else if (typeName == TypeName.SHORT)
+            {
+                layout = byteOrder("LAYOUT_SHORT_NETWORK", "JAVA_SHORT_UNALIGNED", network);
+            }
+            else if (typeName == TypeName.INT)
+            {
+                layout = byteOrder("LAYOUT_INT_NETWORK", "JAVA_INT_UNALIGNED", network);
+            }
+            else if (typeName == TypeName.LONG)
+            {
+                layout = byteOrder("LAYOUT_LONG_NETWORK", "JAVA_LONG_UNALIGNED", network);
+            }
+            else if (typeName == TypeName.FLOAT)
+            {
+                layout = CodeBlock.of("$T.JAVA_FLOAT_UNALIGNED", VALUE_LAYOUT_TYPE);
+            }
+            else if (typeName == TypeName.DOUBLE)
+            {
+                layout = CodeBlock.of("$T.JAVA_DOUBLE_UNALIGNED", VALUE_LAYOUT_TYPE);
+            }
+            else
+            {
+                throw new IllegalStateException("member type not supported: " + typeName);
+            }
+
+            return layout;
         }
     }
 
@@ -3376,34 +3437,45 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
 
     static void addMediumGet(
         CodeBlock.Builder codeBlock,
+        Accessor accessor,
         AstType type,
         AstByteOrder byteOrder,
         String offset)
     {
         if (byteOrder == NETWORK)
         {
-            addMediumGet(codeBlock, type, offset, offset + " + 1", offset + " + 2");
+            addMediumGet(codeBlock, accessor, type, offset, offset + " + 1", offset + " + 2");
         }
         else
         {
             codeBlock.add("$T.NATIVE_BYTE_ORDER == $T.BIG_ENDIAN ? ", BUFFER_UTIL_TYPE, ByteOrder.class);
-            addMediumGet(codeBlock, type, offset, offset + " + 1", offset + " + 2");
+            addMediumGet(codeBlock, accessor, type, offset, offset + " + 1", offset + " + 2");
             codeBlock.add(" : ");
-            addMediumGet(codeBlock, type, offset + " + 2", offset + " + 1", offset);
+            addMediumGet(codeBlock, accessor, type, offset + " + 2", offset + " + 1", offset);
         }
     }
 
     private static void addMediumGet(
         CodeBlock.Builder codeBlock,
+        Accessor accessor,
         AstType type,
         String highOffset,
         String middleOffset,
         String lowOffset)
     {
         String highMask = type.isUnsignedInt() ? " & 0xff" : "";
-        codeBlock.add("((buffer().getByte($L)$L) << 16 |", highOffset, highMask)
-                 .add(" (buffer().getByte($L) & 0xff) << 8 |", middleOffset)
-                 .add(" (buffer().getByte($L) & 0xff))", lowOffset);
+        codeBlock.add("(($L$L) << 16 |", byteAt(accessor, highOffset), highMask)
+                 .add(" ($L & 0xff) << 8 |", byteAt(accessor, middleOffset))
+                 .add(" ($L & 0xff))", byteAt(accessor, lowOffset));
+    }
+
+    private static CodeBlock byteAt(
+        Accessor accessor,
+        String index)
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("segment().get($T.JAVA_BYTE, base() + $L)", VALUE_LAYOUT_TYPE, index)
+            : CodeBlock.of("buffer().getByte($L)", index);
     }
 
     private static void addBufferGet(
@@ -3417,7 +3489,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
     {
         if (type.bits() == 24)
         {
-            addMediumGet(codeBlock, type, byteOrder, offset);
+            addMediumGet(codeBlock, Accessor.BUFFER, type, byteOrder, offset);
         }
         else
         {
