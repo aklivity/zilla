@@ -24,6 +24,8 @@ import static org.junit.Assert.assertSame;
 
 import java.lang.foreign.Arena;
 import java.lang.foreign.MemorySegment;
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Proxy;
 
 import org.junit.Test;
 
@@ -118,5 +120,39 @@ public class FlyweightSegmentTest
         final Flyweight.VisitorEx<Integer> visitor = (segment, offset, maxLimit) -> offset + maxLimit;
 
         assertEquals(24, (int) visitor.visit(Arena.ofAuto().allocate(8), 4, 20));
+    }
+
+    @Test
+    public void shouldHashBytesThroughSegment()
+    {
+        final UnsafeBufferEx window = new UnsafeBufferEx(allocateDirect(128), 16, 64);
+        int expected = 1;
+        for (int index = 4; index < 20; index++)
+        {
+            window.putByte(index, (byte) (index * 7 - 100));
+            expected = 31 * expected + window.getByte(index);
+        }
+
+        flyweight.wrap((DirectBufferEx) Proxy.newProxyInstance(
+            FlyweightSegmentTest.class.getClassLoader(),
+            new Class<?>[] {DirectBufferEx.class},
+            (proxy, method, args) ->
+            {
+                if (method.getName().equals("getByte"))
+                {
+                    throw new AssertionError("read through the buffer accessor getByte");
+                }
+
+                try
+                {
+                    return method.invoke(window, args);
+                }
+                catch (InvocationTargetException ex)
+                {
+                    throw ex.getCause();
+                }
+            }), 4, 20);
+
+        assertEquals(expected, flyweight.hashCode());
     }
 }
