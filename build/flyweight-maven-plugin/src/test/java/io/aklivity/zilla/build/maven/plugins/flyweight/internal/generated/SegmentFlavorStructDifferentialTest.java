@@ -103,7 +103,18 @@ public class SegmentFlavorStructDifferentialTest
         "inner.UnionChildFW",
         "inner.UnionWithEnumFW",
         "networkOrder.UnionUnsignedFW",
-        "networkOrder.UnionStringFW");
+        "networkOrder.UnionStringFW",
+        "inner.VariantUint8KindWithString32TypeFW",
+        "inner.VariantUint8KindWithInt64TypeFW",
+        "inner.VariantEnumKindOfStringFW",
+        "inner.VariantEnumKindOfInt8FW",
+        "inner.VariantEnumKindOfInt16FW",
+        "inner.VariantEnumKindWithInt32FW",
+        "inner.VariantOfInt32FW",
+        "inner.VariantEnumKindOfUint8FW",
+        "inner.VariantEnumKindOfUint16FW",
+        "inner.VariantEnumKindOfUint32FW",
+        "inner.VariantUint8KindOfUint64FW");
 
     private static final Set<String> EXCLUDED =
         Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");
