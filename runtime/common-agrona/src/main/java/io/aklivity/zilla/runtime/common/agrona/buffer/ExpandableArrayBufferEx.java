@@ -87,7 +87,7 @@ public class ExpandableArrayBufferEx extends ExpandableArrayBuffer implements Mu
         int dstIndex,
         int length)
     {
-        MemorySegment.copy(segment(), JAVA_BYTE, wrapAdjustment() + index,
+        MemorySegment.copy(segment(), JAVA_BYTE, wrapAdjustmentEx() + index,
             dstSegment, JAVA_BYTE, dstIndex, length);
     }
 
@@ -109,7 +109,7 @@ public class ExpandableArrayBufferEx extends ExpandableArrayBuffer implements Mu
         int length)
     {
         MemorySegment.copy(srcSegment, JAVA_BYTE, srcIndex,
-            segment(), JAVA_BYTE, wrapAdjustment() + index, length);
+            segment(), JAVA_BYTE, wrapAdjustmentEx() + index, length);
     }
 
     @Override
