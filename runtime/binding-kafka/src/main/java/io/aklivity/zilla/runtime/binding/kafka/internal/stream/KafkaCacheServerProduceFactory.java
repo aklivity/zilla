@@ -1032,27 +1032,45 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             {
             case BeginFW.TYPE_ID:
                 final BeginFW begin = beginRO.wrap(buffer, index, index + length);
-                onServerFanReplyBegin(begin);
+                if (begin.streamId() == replyId)
+                {
+                    onServerFanReplyBegin(begin);
+                }
                 break;
             case EndFW.TYPE_ID:
                 final EndFW end = endRO.wrap(buffer, index, index + length);
-                onServerFanReplyEnd(end);
+                if (end.streamId() == replyId)
+                {
+                    onServerFanReplyEnd(end);
+                }
                 break;
             case AbortFW.TYPE_ID:
                 final AbortFW abort = abortRO.wrap(buffer, index, index + length);
-                onServerFanReplyAbort(abort);
+                if (abort.streamId() == replyId)
+                {
+                    onServerFanReplyAbort(abort);
+                }
                 break;
             case FlushFW.TYPE_ID:
                 final FlushFW flush = flushRO.wrap(buffer, index, index + length);
-                onServerFanReplyFlush(flush);
+                if (flush.streamId() == replyId)
+                {
+                    onServerFanReplyFlush(flush);
+                }
                 break;
             case ResetFW.TYPE_ID:
                 final ResetFW reset = resetRO.wrap(buffer, index, index + length);
-                onServerFanInitialReset(reset);
+                if (reset.streamId() == initialId)
+                {
+                    onServerFanInitialReset(reset);
+                }
                 break;
             case WindowFW.TYPE_ID:
                 final WindowFW window = windowRO.wrap(buffer, index, index + length);
-                onServerFanInitialWindow(window);
+                if (window.streamId() == initialId)
+                {
+                    onServerFanInitialWindow(window);
+                }
                 break;
             case SignalFW.TYPE_ID:
                 final SignalFW signal = signalRO.wrap(buffer, index, index + length);
