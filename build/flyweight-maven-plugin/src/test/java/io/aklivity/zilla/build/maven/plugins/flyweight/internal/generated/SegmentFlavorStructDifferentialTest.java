@@ -55,7 +55,11 @@ public class SegmentFlavorStructDifferentialTest
         "String16FW",
         "String16FW!network",
         "String32FW",
-        "String32FW!network");
+        "String32FW!network",
+        "Varint32FW",
+        "Varint64FW",
+        "Varuint32FW",
+        "Varuint32nFW");
 
     private static final Set<String> EXCLUDED =
         Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");
