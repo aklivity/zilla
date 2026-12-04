@@ -20,6 +20,8 @@ import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NATIVE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NETWORK;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.byteAt;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromFlyweight;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.StructFlyweightGenerator.layout;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
@@ -172,7 +174,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
         this.limitMethod = new LimitMethodGenerator(lengthTypeName, templateType, resolver, byteOrder);
         this.toStringMethod = new ToStringMethodGenerator(missingFieldByte, templateType);
         this.builderClass = new BuilderClassGenerator(listName, listFWName, templateType, lengthTypeName,
-            fieldCountTypeName, resolver, missingFieldByte);
+            fieldCountTypeName, resolver, missingFieldByte, accessor);
     }
 
     private CodeBlock missingFieldByteAt(
@@ -1655,6 +1657,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
         private final FieldsMethodWithBufferGenerator fieldsMethodWithBuffer;
         private final WrapMethodGenerator wrapMethod;
         private final BuildMethodGenerator buildMethod;
+        private final Accessor accessor;
 
         private BuilderClassGenerator(
             ClassName listType,
@@ -1663,10 +1666,11 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
             TypeName lengthTypeName,
             TypeName fieldCountTypeName,
             TypeResolver resolver,
-            Byte nullValue)
+            Byte nullValue,
+            Accessor accessor)
         {
             this(listType.nestedClass("Builder"), listFWName.nestedClass("Builder"), listType, templateType,
-                lengthTypeName, fieldCountTypeName, resolver, nullValue);
+                lengthTypeName, fieldCountTypeName, resolver, nullValue, accessor);
         }
 
         private BuilderClassGenerator(
@@ -1677,16 +1681,18 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
             TypeName lengthTypeName,
             TypeName fieldCountTypeName,
             TypeResolver resolver,
-            Byte nullValue)
+            Byte nullValue,
+            Accessor accessor)
         {
             super(thisType);
+            this.accessor = accessor;
             this.listType = listType;
             this.builder = builder(listFWBuilderRawType, templateType, resolver);
             this.fieldsMask = new FieldsMaskGenerator(thisType, builder, nullValue, templateType);
             this.memberField = new MemberFieldGenerator(thisType, builder, resolver);
             this.templateTypeRW = new TemplateTypeRWGenerator(thisType, builder, templateType, resolver);
             this.memberAccessor = new MemberAccessorGenerator(thisType, builder, templateType, resolver, nullValue);
-            this.memberMutator = new MemberMutatorGenerator(thisType, builder, templateType, resolver, nullValue);
+            this.memberMutator = new MemberMutatorGenerator(thisType, builder, templateType, resolver, nullValue, accessor);
             this.fieldMethod = new FieldMethodGenerator(templateType, resolver);
             this.fieldsMethodWithVisitor = new FieldsMethodWithVisitorGenerator(templateType, resolver);
             this.fieldsMethodWithBuffer = new FieldsMethodWithBufferGenerator(templateType, resolver);
@@ -2038,6 +2044,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
             private final AstType templateType;
             private final TypeResolver resolver;
             private final Byte nullValue;
+            private final Accessor accessor;
             private int bitsOfOnes;
             private int position;
             private String priorRequiredFieldName = null;
@@ -2050,9 +2057,11 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 TypeSpec.Builder builder,
                 AstType templateType,
                 TypeResolver resolver,
-                Byte nullValue)
+                Byte nullValue,
+                Accessor accessor)
             {
                 super(thisType, builder);
+                this.accessor = accessor;
                 this.requiredFieldPosition = new HashMap<>();
                 this.defaultNullMutators = new ArrayList<>();
                 this.templateType = templateType;
@@ -2091,6 +2100,19 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 priorFieldName = name;
                 position++;
                 return this;
+            }
+
+            private CodeBlock missingFieldByteWrite()
+            {
+                return accessor == Accessor.SEGMENT
+                    ? CodeBlock.builder()
+                        .addStatement("checkLimit(offset + MISSING_FIELD_BYTE_SIZE, maxLimit)")
+                        .addStatement("buffer.segment().set($T.JAVA_BYTE, buffer.wrapAdjustmentEx() + offset, " +
+                            "MISSING_FIELD_BYTE)", VALUE_LAYOUT_TYPE)
+                        .build()
+                    : CodeBlock.builder()
+                        .addStatement("buffer.putByte(offset, MISSING_FIELD_BYTE)")
+                        .build();
             }
 
             private void addPrimitiveMember(
@@ -2135,8 +2157,15 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
 
                 code.addStatement("int newLimit = limit() + $L", fieldSize(name))
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .add("$[")
-                    .add("buffer().$L(limit(), ", putterName);
+                    .add("$[");
+                if (accessor == Accessor.SEGMENT)
+                {
+                    code.add("segment().set($L, base() + limit(), ", layout(type, byteOrder));
+                }
+                else
+                {
+                    code.add("buffer().$L(limit(), ", putterName);
+                }
                 if (generateType != type)
                 {
                     code.add("($T)", type);
@@ -2162,7 +2191,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 {
                     code.add("value");
                 }
-                if (byteOrder == NETWORK)
+                if (accessor == Accessor.BUFFER && byteOrder == NETWORK)
                 {
                     if (type == TypeName.SHORT || type == TypeName.INT || type == TypeName.LONG)
                     {
@@ -2312,7 +2341,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                     }
                     code.addStatement("int newLimit = limit() + field.sizeof()")
                         .addStatement("checkLimit(newLimit, maxLimit())")
-                        .addStatement("buffer().putBytes(limit(), field.buffer(), field.offset(), field.sizeof())")
+                        .addStatement("$L", copyFromFlyweight(accessor, "limit()", "field"))
                         .addStatement("limit(newLimit)")
                         .addStatement("fieldsMask |= 1 << $L", fieldIndex(name))
                         .addStatement("return this");
@@ -2378,7 +2407,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                     }
                     methodBuilder.addStatement("int newLimit = limit() + value.sizeof()")
                         .addStatement("checkLimit(newLimit, maxLimit())")
-                        .addStatement("buffer().putBytes(limit(), value.buffer(), value.offset(), value.sizeof())")
+                        .addStatement("$L", copyFromFlyweight(accessor, "limit()", "value"))
                         .addStatement("fieldsMask |= 1 << $L", fieldIndex(name))
                         .addStatement("limit(newLimit)")
                         .addStatement("return this");
@@ -2732,8 +2761,9 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 {
                     defaultNullMethod
                         .addStatement("int newLimit = limit() + $T.SIZE_OF_BYTE", BIT_UTIL_TYPE)
-                        .addStatement("checkLimit(limit(), newLimit)")
-                        .addStatement("buffer().putByte(limit(), MISSING_FIELD_BYTE)")
+                        .addStatement(accessor == Accessor.SEGMENT ? "checkLimit(newLimit, maxLimit())" :
+                            "checkLimit(limit(), newLimit)")
+                        .addStatement("$L", byteAt(accessor, "limit()", "MISSING_FIELD_BYTE"))
                         .addStatement("lastFieldSet = $L", fieldIndex(name))
                         .addStatement("limit(newLimit)");
                 }
@@ -2814,7 +2844,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                     methodBuilder
                         .addStatement("int newLimit = limit() + value.sizeof()")
                         .addStatement("checkLimit(newLimit, maxLimit())")
-                        .addStatement("buffer().putBytes(limit(), value.buffer(), value.offset(), value.sizeof())")
+                        .addStatement("$L", copyFromFlyweight(accessor, "limit()", "value"))
                         .addStatement("fieldsMask |= $L", maskConstant(name));
                 }
                 else
@@ -2989,7 +3019,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                         .addParameter(MUTABLE_DIRECT_BUFFER_TYPE, "buffer")
                         .addParameter(int.class, "offset")
                         .addParameter(int.class, "maxLimit")
-                        .addStatement("buffer.putByte(offset, MISSING_FIELD_BYTE)")
+                        .addCode(missingFieldByteWrite())
                         .addStatement("return MISSING_FIELD_BYTE_SIZE")
                         .build());
                 }
@@ -3263,6 +3293,10 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                         .addStatement("return super.build()")
                         .build();
                 }
+                if (accessor == Accessor.SEGMENT)
+                {
+                    return generateSegmentBuild();
+                }
                 final String putLength = lengthTypeName.equals(TypeName.BYTE) ? "buffer().$L(offset()" +
                     " + $L, (byte) (limit() - offset()))" : String.format("buffer().$L(offset() + $L, limit() - offset()%s)",
                     byteOrder == NATIVE ? "" : ", $T.BIG_ENDIAN");
@@ -3294,6 +3328,35 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                         .addStatement(putFieldCount, PUTTER_NAMES.get(fieldCountTypeName), offset(FIELD_COUNT))
                         .addStatement("buffer().putLong(offset() + $L, fieldsMask)", offset(BIT_MASK));
                 }
+                return builder
+                    .addStatement("return super.build()")
+                    .build();
+            }
+
+            private MethodSpec generateSegmentBuild()
+            {
+                final CodeBlock length = lengthTypeName.equals(TypeName.BYTE)
+                    ? CodeBlock.of("(byte) (limit() - offset())")
+                    : CodeBlock.of("limit() - offset()");
+                final String fieldCountValue = nullValue == null ? "Long.bitCount(fieldsMask)" : "lastFieldSet + 1";
+                final CodeBlock fieldCount = fieldCountTypeName.equals(TypeName.BYTE)
+                    ? CodeBlock.of("(byte) ($L)", fieldCountValue)
+                    : CodeBlock.of("$L", fieldCountValue);
+
+                builder
+                    .addStatement("segment().set($L, base() + offset() + $L, $L)", layout(lengthTypeName, byteOrder),
+                        offset(LENGTH), length)
+                    .addStatement("segment().set($L, base() + offset() + $L, $L)", layout(fieldCountTypeName, byteOrder),
+                        offset(FIELD_COUNT), fieldCount);
+
+                if (nullValue == null)
+                {
+                    final AstByteOrder bitMaskByteOrder =
+                        byteOrder == NETWORK && !fieldCountTypeName.equals(TypeName.BYTE) ? NETWORK : NATIVE;
+                    builder.addStatement("segment().set($L, base() + offset() + $L, fieldsMask)",
+                        layout(TypeName.LONG, bitMaskByteOrder), offset(BIT_MASK));
+                }
+
                 return builder
                     .addStatement("return super.build()")
                     .build();
