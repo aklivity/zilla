@@ -47,6 +47,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/get.task/client",
+        "${app}/get.task/server"})
+    public void shouldGetTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/subscribe.task/client",
         "${app}/subscribe.task/server"})
     public void shouldSubscribeTask() throws Exception
