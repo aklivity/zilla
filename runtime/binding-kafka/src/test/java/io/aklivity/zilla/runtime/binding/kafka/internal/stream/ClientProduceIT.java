@@ -328,6 +328,50 @@ public class ClientProduceIT
     @Test
     @Configuration("client.yaml")
     @Specification({
+        "${app}/message.values.producer.id.pipelined.response.split/client",
+        "${net}/message.values.producer.id.pipelined.response.split.topic.count/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldDecodeResponseSplitAfterTopicCount() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.producer.id.pipelined.response.split/client",
+        "${net}/message.values.producer.id.pipelined.response.split.topic.name/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldDecodeResponseSplitInsideTopicName() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.producer.id.pipelined.response.split/client",
+        "${net}/message.values.producer.id.pipelined.response.split.partition.count/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldDecodeResponseSplitAfterPartitionCount() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.producer.id.pipelined.response.split/client",
+        "${net}/message.values.producer.id.pipelined.response.split.trailer/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldDecodeResponseSplitBeforeTrailer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
         "${app}/message.values.producer.id.pipelined.error/client",
         "${net}/message.values.producer.id.pipelined.error/server"})
     @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "3")
