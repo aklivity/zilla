@@ -80,7 +80,12 @@ public class SegmentFlavorStructDifferentialTest
         "List0FW",
         "List8FW",
         "List32FW",
-        "List32FW!network");
+        "List32FW!network",
+        "inner.ListWithMissingFieldByteFW",
+        "inner.ListWithPhysicalAndLogicalLengthFW",
+        "inner.ListWithEnumFW",
+        "listFixed.ListOfPrimitivesFW",
+        "listFixedNetwork.ListOfPrimitivesNetworkFW");
 
     private static final Set<String> EXCLUDED =
         Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");
@@ -140,6 +145,16 @@ public class SegmentFlavorStructDifferentialTest
             final DirectBufferEx buffer = backing.get();
             final byte[] bytes = new byte[CAPACITY];
             random.nextBytes(bytes);
+            if (round % 2 == 1)
+            {
+                for (int index = 0; index < bytes.length; index++)
+                {
+                    if (random.nextInt(4) == 0)
+                    {
+                        bytes[index] = 0x40;
+                    }
+                }
+            }
             ((UnsafeBufferEx) buffer).putBytes(0, bytes);
 
             final Object expected = instantiate(bufferFlavor, BUFFER_PACKAGE, item, network);
@@ -252,6 +267,6 @@ public class SegmentFlavorStructDifferentialTest
             result = "failed " + ex;
         }
 
-        return result;
+        return result.replace(SEGMENT_PACKAGE, BUFFER_PACKAGE);
     }
 }
