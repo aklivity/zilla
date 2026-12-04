@@ -16,7 +16,11 @@
 package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generated;
 
 import static java.nio.ByteBuffer.allocateDirect;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertNull;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -24,14 +28,18 @@ import java.util.Set;
 
 import org.junit.Test;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.String8FW;
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.StringFW;
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner.ListWithMissingFieldByteFW;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.listFixed.ListOfPrimitivesFW;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.listFixedNetwork.ListOfPrimitivesNetworkFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
+import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 
 /**
- * The segment flavor of generated lists reads the physical length, the field count, the bitmask and the fixed-size
- * fields through the segment, never through the buffer accessors, so a buffer whose
+ * The segment flavor of generated lists reads the physical length, the field count, the bitmask, the missing field
+ * markers and the fixed-size fields through the segment, never through the buffer accessors, so a buffer whose
  * primitive getters are unusable still serves every field.
  */
 public class SegmentFlavorGeneratedListTest
@@ -90,6 +98,36 @@ public class SegmentFlavorGeneratedListTest
         assertEquals(60000, list.medium());
         assertEquals(0xfedcba98L, list.count());
         assertEquals(-64L, list.total());
+    }
+
+    @Test
+    public void shouldReadListWithMissingFieldByteThroughSegment()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(256), 16, 128);
+        final int limit = new ListWithMissingFieldByteFW.Builder().wrap(backing, 4, 100)
+            .variantOfString1(asStringFW("string1"))
+            .variantOfUint(4000000000L)
+            .build()
+            .limit();
+
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+            .ListWithMissingFieldByteFW list =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+                .ListWithMissingFieldByteFW().wrap(withoutPrimitiveGetters(backing), 4, limit);
+
+        assertEquals(limit, list.limit());
+        assertEquals("string1", list.variantOfString1().asString());
+        assertFalse(list.hasVariantOfString2());
+        assertEquals(4000000000L, list.variantOfUint());
+        assertNotNull(list.tryWrap(withoutPrimitiveGetters(backing), 4, limit));
+        assertNull(list.tryWrap(withoutPrimitiveGetters(backing), 4, limit - 1));
+    }
+
+    private static StringFW asStringFW(
+        String value)
+    {
+        final MutableDirectBufferEx buffer = new UnsafeBufferEx(allocateDirect(Byte.SIZE + value.length()));
+        return new String8FW.Builder().wrap(buffer, 0, buffer.capacity()).set(value, UTF_8).build();
     }
 
     private static DirectBufferEx withoutPrimitiveGetters(
