@@ -151,7 +151,7 @@ public class Generator
         ClassName boundedOctetsType = resolver.resolveClass(AstType.BOUNDED_OCTETS);
 
         typeSpecs.add(new FlyweightGenerator(flyweightType, arrayType, accessor));
-        typeSpecs.add(new OctetsFlyweightGenerator(flyweightType));
+        typeSpecs.add(new OctetsFlyweightGenerator(flyweightType, accessor));
         typeSpecs.add(new StringFlyweightGenerator(flyweightType));
         typeSpecs.add(new String8FlyweightGenerator(stringType));
         typeSpecs.add(new String16FlyweightGenerator(stringType));
