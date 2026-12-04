@@ -230,7 +230,7 @@ public class BaselineBufferEx extends UnsafeBuffer implements AtomicBufferEx
         int dstIndex,
         int length)
     {
-        MemorySegment.copy(segment, JAVA_BYTE, wrapAdjustment() + index,
+        MemorySegment.copy(segment, JAVA_BYTE, wrapAdjustmentEx() + index,
             dstSegment, JAVA_BYTE, dstIndex, length);
     }
 
@@ -252,7 +252,7 @@ public class BaselineBufferEx extends UnsafeBuffer implements AtomicBufferEx
         int length)
     {
         MemorySegment.copy(srcSegment, JAVA_BYTE, srcIndex,
-            segment, JAVA_BYTE, wrapAdjustment() + index, length);
+            segment, JAVA_BYTE, wrapAdjustmentEx() + index, length);
     }
 
     private static MemorySegment segmentOf(
