@@ -44,4 +44,13 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.task/client",
+        "${kafka}/subscribe.task/server"})
+    public void shouldSubscribeTask() throws Exception
+    {
+        k3po.finish();
+    }
 }

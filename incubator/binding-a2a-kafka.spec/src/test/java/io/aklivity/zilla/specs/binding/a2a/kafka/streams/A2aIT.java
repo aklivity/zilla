@@ -44,4 +44,13 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.task/client",
+        "${app}/subscribe.task/server"})
+    public void shouldSubscribeTask() throws Exception
+    {
+        k3po.finish();
+    }
 }

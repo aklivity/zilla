@@ -74,9 +74,6 @@ write zilla:data.ext ${kafka:dataEx()
                                 .partition(0, 1, 2)
                                 .progress(0, 2)
                                 .key("id-1")
-                                .header("zilla:event", "task")
-                                .header("zilla:context-id", "c-1")
-                                .header("zilla:task-state", "COMPLETED")
                                 .build()
                             .build()}
 write '{"task":{"id":"id-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
