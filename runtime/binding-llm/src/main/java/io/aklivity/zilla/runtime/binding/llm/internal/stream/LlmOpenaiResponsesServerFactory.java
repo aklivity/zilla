@@ -3250,7 +3250,7 @@ public final class LlmOpenaiResponsesServerFactory implements LlmDialectHandler
         {
             reservePiece(body.length(chars, from, to));
 
-            return body.transfer(chars, from, to, pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustment()));
+            return body.transfer(chars, from, to, pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustmentEx()));
         }
 
         private int memberAllowance(
@@ -3800,7 +3800,7 @@ public final class LlmOpenaiResponsesServerFactory implements LlmDialectHandler
             reservePiece(prefix + body.length(chars, from, to));
 
             final int length = prefix + body.transfer(chars, from, to,
-                pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustment() + prefix));
+                pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustmentEx() + prefix));
 
             System.arraycopy(TEXT_PREFIX, 0, pieceBytes, 0, prefix);
 
