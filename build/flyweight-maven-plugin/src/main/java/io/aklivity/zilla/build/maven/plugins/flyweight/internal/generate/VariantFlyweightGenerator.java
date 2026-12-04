@@ -58,6 +58,7 @@ import com.squareup.javapoet.TypeSpec;
 import com.squareup.javapoet.TypeVariableName;
 import com.squareup.javapoet.WildcardTypeName;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstNamedNode.Kind;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstType;
@@ -1430,7 +1431,7 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
             CodeBlock.Builder codeBlock = CodeBlock.builder()
                 .addStatement(offsetStatement)
                 .add("$[").add("return ");
-            StructFlyweightGenerator.addMediumGet(codeBlock, memberType, byteOrder, "offset");
+            StructFlyweightGenerator.addMediumGet(codeBlock, Accessor.BUFFER, memberType, byteOrder, "offset");
             codeBlock.add(";\n$]");
             builder.addMethod(methodBuilder(getAs(name))
                 .addModifiers(PUBLIC)
