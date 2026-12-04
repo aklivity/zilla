@@ -23,6 +23,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 import static org.junit.Assert.assertTrue;
 
 import java.lang.foreign.MemorySegment;
@@ -1193,6 +1194,20 @@ public class SafeBufferTest
     {
         final SafeBuffer buffer = new SafeBuffer(new byte[32]);
         assertEquals("SafeBuffer{capacity=32}", buffer.toString());
+    }
+
+    @Test
+    public void shouldStayBoundedWhenWrappingNativeBuffer()
+    {
+        final UnsafeBufferEx.Native native64 = new UnsafeBufferEx(ByteBuffer.allocateDirect(128), 16, 64).asNative();
+        native64.putByte(9, (byte) 0x3c);
+
+        final SafeBuffer buffer = new SafeBuffer(native64, 8, 32);
+
+        assertEquals((byte) 0x3c, buffer.getByte(1));
+        assertEquals((byte) 0x3c, buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx() + 1));
+        assertThrows(IndexOutOfBoundsException.class, () -> buffer.getBytes(30, new byte[4], 0, 4));
+        assertThrows(IndexOutOfBoundsException.class, () -> buffer.getBytes(-1, new byte[4], 0, 4));
     }
 
     // -----------------------------------------------------------------------
