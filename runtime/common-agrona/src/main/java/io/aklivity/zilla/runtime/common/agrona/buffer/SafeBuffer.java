@@ -228,8 +228,8 @@ public final class SafeBuffer implements AtomicBufferEx
             byteArray = BufferUtil.array(buffer);
             final int arrayOffset = buffer.arrayOffset();
             addressOffset = BufferUtil.ARRAY_BASE_OFFSET + arrayOffset;
-            final MemorySegment heapSegment = MemorySegment.ofArray(byteArray);
-            segment = arrayOffset == 0 ? heapSegment : heapSegment.asSlice(arrayOffset);
+            final MemorySegment candidate = MemorySegment.ofArray(byteArray);
+            segment = arrayOffset == 0 ? candidate : candidate.asSlice(arrayOffset);
         }
         capacity = buffer.capacity();
         wrapAdjustment = 0;
@@ -254,8 +254,8 @@ public final class SafeBuffer implements AtomicBufferEx
             byteArray = BufferUtil.array(buffer);
             final int arrayOffset = buffer.arrayOffset();
             addressOffset = BufferUtil.ARRAY_BASE_OFFSET + arrayOffset + offset;
-            final MemorySegment heapSegment = MemorySegment.ofArray(byteArray);
-            segment = arrayOffset == 0 ? heapSegment : heapSegment.asSlice(arrayOffset);
+            final MemorySegment candidate = MemorySegment.ofArray(byteArray);
+            segment = arrayOffset == 0 ? candidate : candidate.asSlice(arrayOffset);
         }
         capacity = length;
         wrapAdjustment = offset;
