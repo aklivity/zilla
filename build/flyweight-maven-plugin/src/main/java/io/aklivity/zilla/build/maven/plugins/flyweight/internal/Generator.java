@@ -150,7 +150,7 @@ public class Generator
                 TypeVariableName.get("K", flyweightType), TypeVariableName.get("V", flyweightType));
         ClassName boundedOctetsType = resolver.resolveClass(AstType.BOUNDED_OCTETS);
 
-        typeSpecs.add(new FlyweightGenerator(flyweightType, arrayType));
+        typeSpecs.add(new FlyweightGenerator(flyweightType, arrayType, accessor));
         typeSpecs.add(new OctetsFlyweightGenerator(flyweightType));
         typeSpecs.add(new StringFlyweightGenerator(flyweightType));
         typeSpecs.add(new String8FlyweightGenerator(stringType));
