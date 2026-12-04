@@ -20,6 +20,7 @@
     <module>binding-a2a.spec</module>
     <module>binding-a2a.conf</module>
     <module>binding-a2a-http.spec</module>
+    <module>binding-a2a-kafka.spec</module>
     <module>binding-a2a-http.conf</module>
     <module>binding-a2a-openapi.spec</module>
     <module>binding-a2a-openapi.conf</module>
