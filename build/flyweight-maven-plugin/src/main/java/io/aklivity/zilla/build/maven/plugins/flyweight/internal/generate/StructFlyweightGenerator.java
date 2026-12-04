@@ -123,7 +123,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
         this.typeId = new TypeIdGenerator(structName, builder);
         this.memberSizeConstant = new MemberSizeConstantGenerator(structName, builder);
         this.memberOffsetConstant = new MemberOffsetConstantGenerator(structName, builder);
-        this.memberField = new MemberFieldGenerator(structName, builder);
+        this.memberField = new MemberFieldGenerator(structName, builder, accessor);
         this.memberAccessor = new MemberAccessorGenerator(structName, builder, accessor);
         this.tryWrapMethod = new TryWrapMethodGenerator(structName);
         this.wrapMethod = new WrapMethodGenerator(structName);
@@ -302,14 +302,18 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
 
     private static final class MemberFieldGenerator extends ClassSpecMixinGenerator
     {
+        private final Accessor accessor;
+
         private boolean generateIntPrimitiveIterator;
         private boolean generateLongPrimitiveIterator;
 
         private MemberFieldGenerator(
             ClassName thisType,
-            TypeSpec.Builder builder)
+            TypeSpec.Builder builder,
+            Accessor accessor)
         {
             super(thisType, builder);
+            this.accessor = accessor;
         }
 
         public MemberFieldGenerator addMember(
@@ -348,10 +352,10 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
             ClassName iteratorClass = iteratorClass(thisType, type, unsignedType);
             TypeName targetType = (unsignedType != null) ? unsignedType : type;
             targetType = targetType == TypeName.LONG ? targetType : TypeName.INT;
-            CodeBlock.Builder accessor = CodeBlock.builder();
-            addBufferGet(accessor, targetType, astType, type, unsignedType, byteOrder, "o");
+            CodeBlock.Builder read = CodeBlock.builder();
+            addBufferGet(read, accessor, targetType, astType, type, unsignedType, byteOrder, "o");
             builder.addField(FieldSpec.builder(iteratorClass, iterator(name), PRIVATE, FINAL)
-                    .initializer("new $T($S, o -> $L)", iteratorClass, name, accessor.build())
+                    .initializer("new $T($S, o -> $L)", iteratorClass, name, read.build())
                     .build());
             TypeName generateType = (unsignedType != null) ? unsignedType : type;
             if (generateType == TypeName.LONG)
@@ -3509,6 +3513,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
 
     private static void addBufferGet(
         CodeBlock.Builder codeBlock,
+        Accessor accessor,
         TypeName targetType,
         AstType type,
         TypeName typeName,
@@ -3518,7 +3523,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
     {
         if (type.bits() == 24)
         {
-            addMediumGet(codeBlock, Accessor.BUFFER, type, byteOrder, offset);
+            addMediumGet(codeBlock, accessor, type, byteOrder, offset);
         }
         else
         {
@@ -3532,7 +3537,14 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                 codeBlock.add("($T)(", targetType);
             }
 
-            codeBlock.add("buffer().$L($L", getterName, offset);
+            if (accessor == Accessor.SEGMENT)
+            {
+                codeBlock.add("segment().get($L, base() + $L", layout(typeName, AstByteOrder.NATIVE), offset);
+            }
+            else
+            {
+                codeBlock.add("buffer().$L($L", getterName, offset);
+            }
 
             if (targetType != typeName  && unsignedTypeName != null)
             {
