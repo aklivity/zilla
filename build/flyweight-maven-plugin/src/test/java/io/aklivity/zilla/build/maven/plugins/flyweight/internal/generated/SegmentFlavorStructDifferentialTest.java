@@ -19,6 +19,7 @@ import static java.nio.ByteBuffer.allocateDirect;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.reflect.Constructor;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
@@ -65,7 +66,12 @@ public class SegmentFlavorStructDifferentialTest
         "BoundedOctets16FW!network",
         "BoundedOctets32FW",
         "BoundedOctets32FW!network",
-        "VarStringFW");
+        "VarStringFW",
+        "Array8FW(String8FW)",
+        "Array16FW(String8FW)",
+        "Array16FW(String8FW)!network",
+        "Array32FW(String8FW)",
+        "Array32FW(String8FW)!network");
 
     private static final Set<String> EXCLUDED =
         Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");
@@ -96,7 +102,9 @@ public class SegmentFlavorStructDifferentialTest
         Supplier<DirectBufferEx> backing) throws Exception
     {
         final boolean network = struct.endsWith("!network");
-        final String name = network ? struct.substring(0, struct.indexOf('!')) : struct;
+        final String declared = network ? struct.substring(0, struct.indexOf('!')) : struct;
+        final String item = declared.contains("(") ? declared.substring(declared.indexOf('(') + 1, declared.length() - 1) : null;
+        final String name = item != null ? declared.substring(0, declared.indexOf('(')) : declared;
         final Class<?> bufferFlavor = Class.forName(BUFFER_PACKAGE + "." + name);
         final Class<?> segmentFlavor = Class.forName(SEGMENT_PACKAGE + "." + name);
         final Method bufferWrap = bufferFlavor.getMethod("wrap", DirectBufferEx.class, int.class, int.class);
@@ -123,12 +131,8 @@ public class SegmentFlavorStructDifferentialTest
             random.nextBytes(bytes);
             ((UnsafeBufferEx) buffer).putBytes(0, bytes);
 
-            final Object expected = network
-                ? bufferFlavor.getConstructor(ByteOrder.class).newInstance(ByteOrder.BIG_ENDIAN)
-                : bufferFlavor.getConstructor().newInstance();
-            final Object actual = network
-                ? segmentFlavor.getConstructor(ByteOrder.class).newInstance(ByteOrder.BIG_ENDIAN)
-                : segmentFlavor.getConstructor().newInstance();
+            final Object expected = instantiate(bufferFlavor, BUFFER_PACKAGE, item, network);
+            final Object actual = instantiate(segmentFlavor, SEGMENT_PACKAGE, item, network);
 
             final String expectedWrap = outcome(() -> bufferWrap.invoke(expected, buffer, 0, CAPACITY));
             final String actualWrap = outcome(() -> segmentWrap.invoke(actual, buffer, 0, CAPACITY));
@@ -149,6 +153,43 @@ public class SegmentFlavorStructDifferentialTest
         }
 
         return compared;
+    }
+
+    private static Object instantiate(
+        Class<?> type,
+        String itemPackage,
+        String item,
+        boolean network) throws Exception
+    {
+        final List<Object> arguments = new ArrayList<>();
+
+        if (item != null)
+        {
+            arguments.add(Class.forName(itemPackage + "." + item).getConstructor().newInstance());
+        }
+
+        if (network)
+        {
+            arguments.add(ByteOrder.BIG_ENDIAN);
+        }
+
+        Constructor<?> constructor = null;
+        for (Constructor<?> candidate : type.getConstructors())
+        {
+            boolean matches = candidate.getParameterCount() == arguments.size();
+
+            for (int index = 0; matches && index < arguments.size(); index++)
+            {
+                matches = candidate.getParameterTypes()[index].isInstance(arguments.get(index));
+            }
+
+            if (matches)
+            {
+                constructor = candidate;
+            }
+        }
+
+        return constructor.newInstance(arguments.toArray());
     }
 
     private static String describe(
