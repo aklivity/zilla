@@ -29,6 +29,7 @@ import org.junit.rules.DisableOnDebug;
 import org.junit.rules.TestRule;
 import org.junit.rules.Timeout;
 
+import io.aklivity.k3po.runtime.junit.annotation.ScriptProperty;
 import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfigurationTest;
@@ -376,6 +377,55 @@ public class ClientProduceIT
         "${net}/message.values.producer.id.pipelined.error/server"})
     @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "3")
     public void shouldRejectMessageValuesWithProducerIdPipelinedError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.large.pipelined/client",
+        "${net}/message.values.large.pipelined/server"})
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "2048")
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldSendMessageValuesLargePipelined() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.large.pipelined/client",
+        "${net}/message.values.large.pipelined/server"})
+    @ScriptProperty("networkAcceptWindow 600")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "2048")
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldSendMessageValuesLargePipelinedPartialNetworkWrite() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.large.pipelined/client",
+        "${net}/message.values.large.sequential/server"})
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "2048")
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "1")
+    public void shouldSendMessageValuesLargeSequential() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.large.pipelined.error/client",
+        "${net}/message.values.large.pipelined.error/server"})
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "2048")
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldRejectMessageValuesLargePipelinedError() throws Exception
     {
         k3po.finish();
     }
