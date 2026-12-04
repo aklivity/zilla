@@ -104,6 +104,7 @@
         <configuration>
           <scopeNames>core</scopeNames>
           <packageName>io.aklivity.zilla.runtime.binding.echo.internal.types</packageName>
+          <accessor>SEGMENT</accessor>
         </configuration>
         <executions>
           <execution>
