@@ -129,7 +129,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
         this.wrapMethod = new WrapMethodGenerator(structName);
         this.limitMethod = new LimitMethodGenerator();
         this.toStringMethod = new ToStringMethodGenerator();
-        this.builderClass = new BuilderClassGenerator(structName, flyweightName, resolver);
+        this.builderClass = new BuilderClassGenerator(structName, flyweightName, resolver, accessor);
     }
 
     public StructFlyweightGenerator typeId(
@@ -795,57 +795,57 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                     .build());
         }
 
+    }
 
-        private CodeBlock byteOrder(
-            String networkLayout,
-            String nativeLayout,
-            boolean network)
+    private static CodeBlock byteOrder(
+        String networkLayout,
+        String nativeLayout,
+        boolean network)
+    {
+        return network ? CodeBlock.of("$L", networkLayout) : CodeBlock.of("$T.$L", VALUE_LAYOUT_TYPE, nativeLayout);
+    }
+
+    private static CodeBlock layout(
+        TypeName typeName,
+        AstByteOrder byteOrder)
+    {
+        final boolean network = byteOrder == AstByteOrder.NETWORK;
+
+        final CodeBlock layout;
+        if (typeName == TypeName.BYTE)
         {
-            return network ? CodeBlock.of("$L", networkLayout) : CodeBlock.of("$T.$L", VALUE_LAYOUT_TYPE, nativeLayout);
+            layout = CodeBlock.of("$T.JAVA_BYTE", VALUE_LAYOUT_TYPE);
+        }
+        else if (typeName == TypeName.CHAR)
+        {
+            layout = CodeBlock.of("$T.JAVA_CHAR_UNALIGNED", VALUE_LAYOUT_TYPE);
+        }
+        else if (typeName == TypeName.SHORT)
+        {
+            layout = byteOrder("LAYOUT_SHORT_NETWORK", "JAVA_SHORT_UNALIGNED", network);
+        }
+        else if (typeName == TypeName.INT)
+        {
+            layout = byteOrder("LAYOUT_INT_NETWORK", "JAVA_INT_UNALIGNED", network);
+        }
+        else if (typeName == TypeName.LONG)
+        {
+            layout = byteOrder("LAYOUT_LONG_NETWORK", "JAVA_LONG_UNALIGNED", network);
+        }
+        else if (typeName == TypeName.FLOAT)
+        {
+            layout = CodeBlock.of("$T.JAVA_FLOAT_UNALIGNED", VALUE_LAYOUT_TYPE);
+        }
+        else if (typeName == TypeName.DOUBLE)
+        {
+            layout = CodeBlock.of("$T.JAVA_DOUBLE_UNALIGNED", VALUE_LAYOUT_TYPE);
+        }
+        else
+        {
+            throw new IllegalStateException("member type not supported: " + typeName);
         }
 
-        private CodeBlock layout(
-            TypeName typeName,
-            AstByteOrder byteOrder)
-        {
-            final boolean network = byteOrder == AstByteOrder.NETWORK;
-
-            final CodeBlock layout;
-            if (typeName == TypeName.BYTE)
-            {
-                layout = CodeBlock.of("$T.JAVA_BYTE", VALUE_LAYOUT_TYPE);
-            }
-            else if (typeName == TypeName.CHAR)
-            {
-                layout = CodeBlock.of("$T.JAVA_CHAR_UNALIGNED", VALUE_LAYOUT_TYPE);
-            }
-            else if (typeName == TypeName.SHORT)
-            {
-                layout = byteOrder("LAYOUT_SHORT_NETWORK", "JAVA_SHORT_UNALIGNED", network);
-            }
-            else if (typeName == TypeName.INT)
-            {
-                layout = byteOrder("LAYOUT_INT_NETWORK", "JAVA_INT_UNALIGNED", network);
-            }
-            else if (typeName == TypeName.LONG)
-            {
-                layout = byteOrder("LAYOUT_LONG_NETWORK", "JAVA_LONG_UNALIGNED", network);
-            }
-            else if (typeName == TypeName.FLOAT)
-            {
-                layout = CodeBlock.of("$T.JAVA_FLOAT_UNALIGNED", VALUE_LAYOUT_TYPE);
-            }
-            else if (typeName == TypeName.DOUBLE)
-            {
-                layout = CodeBlock.of("$T.JAVA_DOUBLE_UNALIGNED", VALUE_LAYOUT_TYPE);
-            }
-            else
-            {
-                throw new IllegalStateException("member type not supported: " + typeName);
-            }
-
-            return layout;
-        }
+        return layout;
     }
 
     private final class LimitMethodGenerator extends MethodSpecGenerator
@@ -1373,16 +1373,18 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
         private BuilderClassGenerator(
             ClassName structType,
             ClassName flyweightType,
-            TypeResolver resolver)
+            TypeResolver resolver,
+            Accessor accessor)
         {
-            this(structType.nestedClass("Builder"), flyweightType.nestedClass("Builder"), structType, resolver);
+            this(structType.nestedClass("Builder"), flyweightType.nestedClass("Builder"), structType, resolver, accessor);
         }
 
         private BuilderClassGenerator(
             ClassName thisType,
             ClassName builderRawType,
             ClassName structType,
-            TypeResolver resolver)
+            TypeResolver resolver,
+            Accessor accessor)
         {
             super(thisType);
             this.builder = classBuilder(thisType.simpleName())
@@ -1392,7 +1394,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
             this.memberConstant = new MemberConstantGenerator(thisType, resolver, builder);
             this.memberField = new MemberFieldGenerator(thisType, builder);
             this.memberAccessor = new MemberAccessorGenerator(thisType, builder);
-            this.memberMutator = new MemberMutatorGenerator(thisType, resolver, builder);
+            this.memberMutator = new MemberMutatorGenerator(thisType, resolver, builder, accessor);
             this.wrapMethod = new WrapMethodGenerator(thisType, builder);
             this.wrapMethodWithArray = new WrapMethodWithArrayGenerator(structType, resolver);
             this.resolver = resolver;
@@ -1967,16 +1969,19 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
             }
 
             private final TypeResolver resolver;
+            private final Accessor accessor;
             private String priorRequiredField = null;
             private boolean priorFieldIsAutomaticallySet;
 
             private MemberMutatorGenerator(
                 ClassName thisType,
                 TypeResolver resolver,
-                TypeSpec.Builder builder)
+                TypeSpec.Builder builder,
+                Accessor accessor)
             {
                 super(thisType, builder);
                 this.resolver = resolver;
+                this.accessor = accessor;
             }
 
             public MemberMutatorGenerator addMember(
@@ -2073,27 +2078,34 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                 {
                     if (byteOrder == NETWORK)
                     {
-                        code.addStatement("buffer().putByte(limit(), (byte) (value >> 16))");
-                        code.addStatement("buffer().putByte(limit() + 1, (byte) (value >> 8))");
-                        code.addStatement("buffer().putByte(limit() + 2, (byte) value)");
+                        addPutByte(code, 0, "(byte) (value >> 16)");
+                        addPutByte(code, 1, "(byte) (value >> 8)");
+                        addPutByte(code, 2, "(byte) value");
                     }
                     else
                     {
                         code.beginControlFlow("if ($T.NATIVE_BYTE_ORDER == $T.BIG_ENDIAN)", BUFFER_UTIL_TYPE, ByteOrder.class);
-                        code.addStatement("buffer().putByte(limit(), (byte) (value >> 16))");
-                        code.addStatement("buffer().putByte(limit() + 1, (byte) (value >> 8))");
-                        code.addStatement("buffer().putByte(limit() + 2, (byte) value)");
+                        addPutByte(code, 0, "(byte) (value >> 16)");
+                        addPutByte(code, 1, "(byte) (value >> 8)");
+                        addPutByte(code, 2, "(byte) value");
                         code.nextControlFlow("else");
-                        code.addStatement("buffer().putByte(limit(), (byte) value)");
-                        code.addStatement("buffer().putByte(limit() + 1, (byte) (value >> 8))");
-                        code.addStatement("buffer().putByte(limit() + 2, (byte) (value >> 16))");
+                        addPutByte(code, 0, "(byte) value");
+                        addPutByte(code, 1, "(byte) (value >> 8)");
+                        addPutByte(code, 2, "(byte) (value >> 16)");
                         code.endControlFlow();
                     }
                 }
                 else
                 {
-                    code.add("$[")
-                        .add("buffer().$L(limit(), ", putterName);
+                    code.add("$[");
+                    if (accessor == Accessor.SEGMENT)
+                    {
+                        code.add("segment().set($L, base() + limit(), ", layout(typeName, byteOrder));
+                    }
+                    else
+                    {
+                        code.add("buffer().$L(limit(), ", putterName);
+                    }
                     if (generateTypeName != typeName)
                     {
                         code.add("($T)", typeName);
@@ -2121,7 +2133,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                     {
                         code.add("value");
                     }
-                    if (byteOrder == NETWORK)
+                    if (byteOrder == NETWORK && accessor != Accessor.SEGMENT)
                     {
                         if (typeName == TypeName.SHORT || typeName == TypeName.INT || typeName == TypeName.LONG)
                         {
@@ -2150,6 +2162,23 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                        .build());
             }
 
+
+            private void addPutByte(
+                CodeBlock.Builder code,
+                int index,
+                String value)
+            {
+                final String position = index == 0 ? "limit()" : "limit() + " + index;
+
+                if (accessor == Accessor.SEGMENT)
+                {
+                    code.addStatement("segment().set($T.JAVA_BYTE, base() + $L, $L)", VALUE_LAYOUT_TYPE, position, value);
+                }
+                else
+                {
+                    code.addStatement("buffer().putByte($L, $L)", position, value);
+                }
+            }
             private void addIntegerFixedArrayIteratorMutator(
                 String name,
                 TypeName type,
