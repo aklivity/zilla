@@ -22,29 +22,36 @@ import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.UNSAFE_BUFFER_EX_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
 import static javax.lang.model.element.Modifier.STATIC;
 
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeSpec;
 import com.squareup.javapoet.TypeVariableName;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class BoundedOctets8FlyweightGenerator extends ClassSpecGenerator
 {
     private final TypeSpec.Builder classBuilder;
     private final ClassName visitorClass;
     private final BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public BoundedOctets8FlyweightGenerator(
         ClassName flyweightType,
-        ClassName boundedOctetsType)
+        ClassName boundedOctetsType,
+        Accessor accessor)
     {
         super(flyweightType.peerClass("BoundedOctets8FW"));
+        this.accessor = accessor;
         this.visitorClass = flyweightType.nestedClass("Visitor");
         this.classBuilder = classBuilder(thisName)
             .superclass(boundedOctetsType)
@@ -119,7 +126,7 @@ public final class BoundedOctets8FlyweightGenerator extends ClassSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(DIRECT_BUFFER_TYPE)
-            .addStatement("return valueRO")
+            .addCode(valueBody())
             .build();
     }
 
@@ -129,8 +136,40 @@ public final class BoundedOctets8FlyweightGenerator extends ClassSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(int.class)
-            .addStatement("return buffer().getByte(offset() + LENGTH_OFFSET) & 0xFF")
+            .addCode(lengthBody())
             .build();
+    }
+
+    private CodeBlock lengthBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("return segment().get($T.JAVA_BYTE, base() + offset() + LENGTH_OFFSET) & 0xFF", VALUE_LAYOUT_TYPE)
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return buffer().getByte(offset() + LENGTH_OFFSET) & 0xFF")
+                .build();
+    }
+
+    private CodeBlock wrapValue()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("")
+            : CodeBlock.builder()
+                .addStatement("valueRO.wrap(buffer, offset + VALUE_OFFSET, length())")
+                .build();
+    }
+
+    private CodeBlock valueBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("valueRO.wrap(buffer(), offset() + VALUE_OFFSET, length())")
+                .addStatement("return valueRO")
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return valueRO")
+                .build();
     }
 
     private MethodSpec tryWrapMethod()
@@ -145,7 +184,7 @@ public final class BoundedOctets8FlyweightGenerator extends ClassSpecGenerator
             .beginControlFlow("if (super.tryWrap(buffer, offset, maxLimit) == null)")
             .addStatement("return null")
             .endControlFlow()
-            .addStatement("valueRO.wrap(buffer, offset + VALUE_OFFSET, length())")
+            .addCode(wrapValue())
             .beginControlFlow("if (limit() > maxLimit)")
             .addStatement("return null")
             .endControlFlow()
@@ -163,7 +202,7 @@ public final class BoundedOctets8FlyweightGenerator extends ClassSpecGenerator
             .addParameter(int.class, "maxLimit")
             .returns(thisName)
             .addStatement("super.wrap(buffer, offset, maxLimit)")
-            .addStatement("valueRO.wrap(buffer, offset + VALUE_OFFSET, length())")
+            .addCode(wrapValue())
             .addStatement("checkLimit(limit(), maxLimit)")
             .addStatement("return this")
             .build();
