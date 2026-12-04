@@ -106,7 +106,7 @@ public class DecodedStringViewTest
     {
         final byte[] bytes = new byte[256];
         final UnsafeBufferEx buffer = new UnsafeBufferEx(bytes);
-        final SegmentTransferTarget target = new SegmentTransferTarget().wrap(buffer.segment(), buffer.wrapAdjustment());
+        final SegmentTransferTarget target = new SegmentTransferTarget().wrap(buffer.segment(), buffer.wrapAdjustmentEx());
 
         view.wrap(chars);
 

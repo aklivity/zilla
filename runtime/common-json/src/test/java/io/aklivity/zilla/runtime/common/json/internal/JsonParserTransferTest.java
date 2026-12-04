@@ -17,6 +17,8 @@ package io.aklivity.zilla.runtime.common.json.internal;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.nio.ByteBuffer;
+
 import org.junit.jupiter.api.Test;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
@@ -112,7 +114,9 @@ class JsonParserTransferTest
         final byte[] bytes = (json + " ").getBytes(UTF_8);
         final JsonParserEx parser = new JsonParserImpl();
 
-        parser.wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        final UnsafeBufferEx buffer = new UnsafeBufferEx(ByteBuffer.allocateDirect(bytes.length));
+        buffer.putBytes(0, bytes);
+        parser.wrap(buffer, 0, bytes.length);
 
         return parser;
     }
@@ -121,9 +125,12 @@ class JsonParserTransferTest
         CharSequenceEx view)
     {
         final byte[] bytes = new byte[64];
-        final UnsafeBufferEx buffer = new UnsafeBufferEx(bytes);
-        final SegmentTransferTarget target = new SegmentTransferTarget().wrap(buffer.segment(), buffer.wrapAdjustment());
+        final UnsafeBufferEx buffer = new UnsafeBufferEx(ByteBuffer.allocateDirect(bytes.length));
+        final SegmentTransferTarget target = new SegmentTransferTarget().wrap(buffer.segment(), buffer.wrapAdjustmentEx());
 
-        return new String(bytes, 0, view.transferTo(0, view.length(), target), UTF_8);
+        final int length = view.transferTo(0, view.length(), target);
+        buffer.getBytes(0, bytes, 0, length);
+
+        return new String(bytes, 0, length, UTF_8);
     }
 }

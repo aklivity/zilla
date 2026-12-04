@@ -327,7 +327,7 @@ public interface JsonStringView extends CharSequenceEx
 
             if (end > start)
             {
-                target.accept(buffer.segment(), buffer.wrapAdjustment() + start, end - start);
+                target.accept(buffer.segment(), buffer.wrapAdjustmentEx() + start, end - start);
             }
 
             return end - start;
@@ -798,7 +798,7 @@ public interface JsonStringView extends CharSequenceEx
 
             if (end > start)
             {
-                target.accept(buffer.segment(), buffer.wrapAdjustment() + start, end - start);
+                target.accept(buffer.segment(), buffer.wrapAdjustmentEx() + start, end - start);
             }
 
             return end - start;
