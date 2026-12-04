@@ -44,6 +44,8 @@ import org.junit.Test;
  */
 public class UnsafeBufferExNativeTest
 {
+    private static final boolean GLOBAL_SEGMENT = Boolean.getBoolean("zilla.buffer.global");
+
     @Test
     public void shouldAddressSegmentThroughWrapAdjustmentEx()
     {
@@ -153,6 +155,68 @@ public class UnsafeBufferExNativeTest
                 assertThrows(IndexOutOfBoundsException.class, () -> target.putStringWithoutLengthUtf8(index, "abcd"));
             }
         }
+    }
+
+    @Test
+    public void shouldAddressNativeSegmentByAbsoluteAddressWhenGlobalSegmentEnabled()
+    {
+        final UnsafeBufferEx.Native buffer = newBounded();
+        buffer.putByte(5, (byte) 0x4d);
+
+        assertEquals((byte) 0x4d, buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx() + 5));
+
+        if (GLOBAL_SEGMENT)
+        {
+            assertEquals(buffer.addressOffset(), buffer.wrapAdjustmentEx());
+            assertEquals(Long.MAX_VALUE, buffer.segment().byteSize());
+        }
+    }
+
+    @Test
+    public void shouldRoundTripThroughSlotBufferWrappingNative()
+    {
+        final UnsafeBufferEx.Native pool = newBounded();
+        final UnsafeBufferEx slot = new UnsafeBufferEx();
+        slot.wrap(pool, 8, 32);
+
+        slot.putBytes(0, new byte[] {1, 2, 3, 4}, 0, 4);
+        slot.setMemory(4, 4, (byte) 9);
+        final byte[] copied = new byte[8];
+        slot.getBytes(0, copied, 0, 8);
+
+        assertArrayEquals(new byte[] {1, 2, 3, 4, 9, 9, 9, 9}, copied);
+        assertEquals((byte) 3, pool.getByte(10));
+        assertEquals((byte) 9, slot.segment().get(JAVA_BYTE, slot.wrapAdjustmentEx() + 7));
+        assertThrows(IndexOutOfBoundsException.class, () -> slot.getBytes(30, copied, 0, 4));
+        assertThrows(IndexOutOfBoundsException.class, () -> slot.putBytes(-1, copied, 0, 4));
+    }
+
+    @Test
+    public void shouldVerifyAlignmentFromTheIndexZeroAddress()
+    {
+        final UnsafeBufferEx.Native aligned = new UnsafeBufferEx(ByteBuffer.allocateDirect(128), 16, 64).asNative();
+        aligned.verifyAlignment();
+
+        final UnsafeBufferEx slot = new UnsafeBufferEx();
+        slot.wrap(aligned, 8, 32);
+        slot.verifyAlignment();
+
+        slot.wrap(aligned, 4, 32);
+        assertThrows(IllegalStateException.class, slot::verifyAlignment);
+    }
+
+    @Test
+    public void shouldReadThroughReadOnlyViewOfWrappedNativeWindow()
+    {
+        final UnsafeBufferEx.Native pool = newBounded();
+        pool.putByte(12, (byte) 0x2f);
+        final UnsafeBufferEx slot = new UnsafeBufferEx();
+        slot.wrap(pool, 8, 32);
+
+        final DirectBufferEx readOnly = slot.asReadOnly();
+
+        assertEquals(32, readOnly.capacity());
+        assertEquals((byte) 0x2f, readOnly.getByte(4));
     }
 
     private static UnsafeBufferEx.Native newBounded()
