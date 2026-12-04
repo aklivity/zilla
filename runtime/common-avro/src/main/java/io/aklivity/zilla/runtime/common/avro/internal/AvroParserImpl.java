@@ -984,7 +984,7 @@ public final class AvroParserImpl implements AvroParser
         }
         else if (valueLength > 0)
         {
-            value = utf8View.wrap(buffer.segment(), buffer.wrapAdjustment() + valueOffset, valueLength);
+            value = utf8View.wrap(buffer.segment(), buffer.wrapAdjustmentEx() + valueOffset, valueLength);
         }
 
         return value;

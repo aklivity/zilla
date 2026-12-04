@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.common.avro;
 
+import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -56,8 +57,16 @@ public final class AvroValues
         Recorder recorder = new Recorder();
         AvroPipeline pipeline = Avro.stream(Avro.parser(schema)).into(recorder);
         pipeline.reset();
-        recorder.status = pipeline.transform(new UnsafeBufferEx(binary), 0, binary.length);
+        recorder.status = pipeline.transform(direct(binary), 0, binary.length);
         return recorder.events;
+    }
+
+    private static UnsafeBufferEx direct(
+        byte[] bytes)
+    {
+        final UnsafeBufferEx buffer = new UnsafeBufferEx(ByteBuffer.allocateDirect(bytes.length));
+        buffer.putBytes(0, bytes);
+        return buffer;
     }
 
     public static Recorder record(
@@ -67,7 +76,7 @@ public final class AvroValues
         Recorder recorder = new Recorder();
         AvroPipeline pipeline = Avro.stream(Avro.parser(schema)).into(recorder);
         pipeline.reset();
-        recorder.status = pipeline.transform(new UnsafeBufferEx(binary), 0, binary.length);
+        recorder.status = pipeline.transform(direct(binary), 0, binary.length);
         return recorder;
     }
 
@@ -76,13 +85,13 @@ public final class AvroValues
         byte[] binary,
         Delivery delivery)
     {
-        MutableDirectBufferEx out = new UnsafeBufferEx(new byte[Math.max(64, binary.length * 4)]);
+        MutableDirectBufferEx out = new UnsafeBufferEx(ByteBuffer.allocateDirect(Math.max(64, binary.length * 4)));
         AvroGenerator generator = Avro.generator(schema, out, 0);
         AvroPipeline pipeline = Avro.stream(Avro.parser(schema))
             .transform(schema.validator())
             .into(AvroSink.of(generator, delivery));
         pipeline.reset();
-        Status status = pipeline.transform(new UnsafeBufferEx(binary), 0, binary.length);
+        Status status = pipeline.transform(direct(binary), 0, binary.length);
         if (status != Status.COMPLETED)
         {
             throw new AssertionError("parse did not complete: " + status);
