@@ -22,28 +22,35 @@ import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.UNSAFE_BUFFER_EX_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
 import static javax.lang.model.element.Modifier.STATIC;
 
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class List8FWGenerator extends ClassSpecGenerator
 {
     private final TypeSpec.Builder classBuilder;
     private final BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public List8FWGenerator(
         ClassName flyweightType,
-        ClassName listType)
+        ClassName listType,
+        Accessor accessor)
     {
         super(listType.peerClass("List8FW"));
+        this.accessor = accessor;
 
         this.classBuilder = classBuilder(thisName).superclass(listType).addModifiers(PUBLIC, FINAL);
         this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType.nestedClass("Builder"),
@@ -136,7 +143,7 @@ public final class List8FWGenerator extends ClassSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(int.class)
-            .addStatement("return buffer().getByte(offset() + LENGTH_OFFSET) & 0xFF")
+            .addCode(lengthBody())
             .build();
     }
 
@@ -146,7 +153,7 @@ public final class List8FWGenerator extends ClassSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(int.class)
-            .addStatement("return buffer().getByte(offset() + FIELD_COUNT_OFFSET) & 0xFF")
+            .addCode(fieldCountBody())
             .build();
     }
 
@@ -156,7 +163,7 @@ public final class List8FWGenerator extends ClassSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(DIRECT_BUFFER_TYPE)
-            .addStatement("return fieldsRO")
+            .addCode(fieldsBody())
             .build();
     }
 
@@ -172,8 +179,7 @@ public final class List8FWGenerator extends ClassSpecGenerator
             .beginControlFlow("if (super.tryWrap(buffer, offset, maxLimit) == null)")
             .addStatement("return null")
             .endControlFlow()
-            .addStatement("final int fieldsSize = length() - FIELD_COUNT_SIZE")
-            .addStatement("fieldsRO.wrap(buffer, offset + FIELDS_OFFSET, fieldsSize)")
+            .addCode(wrapFields())
             .beginControlFlow("if (limit() > maxLimit)")
             .addStatement("return null")
             .endControlFlow()
@@ -191,8 +197,7 @@ public final class List8FWGenerator extends ClassSpecGenerator
             .addParameter(int.class, "maxLimit")
             .returns(thisName)
             .addStatement("super.wrap(buffer, offset, maxLimit)")
-            .addStatement("final int fieldsSize = length() - FIELD_COUNT_SIZE")
-            .addStatement("fieldsRO.wrap(buffer, offset + FIELDS_OFFSET, fieldsSize)")
+            .addCode(wrapFields())
             .addStatement("checkLimit(limit(), maxLimit)")
             .addStatement("return this")
             .build();
@@ -206,6 +211,52 @@ public final class List8FWGenerator extends ClassSpecGenerator
             .returns(String.class)
             .addStatement("return String.format(\"list8<%d, %d>\", length(), fieldCount())")
             .build();
+    }
+
+    private CodeBlock lengthBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("return segment().get($T.JAVA_BYTE, base() + offset() + LENGTH_OFFSET) & 0xFF", VALUE_LAYOUT_TYPE)
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return buffer().getByte(offset() + LENGTH_OFFSET) & 0xFF")
+                .build();
+    }
+
+    private CodeBlock fieldCountBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("return segment().get($T.JAVA_BYTE, base() + offset() + FIELD_COUNT_OFFSET) & 0xFF",
+                    VALUE_LAYOUT_TYPE)
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return buffer().getByte(offset() + FIELD_COUNT_OFFSET) & 0xFF")
+                .build();
+    }
+
+    private CodeBlock wrapFields()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("")
+            : CodeBlock.builder()
+                .addStatement("final int fieldsSize = length() - FIELD_COUNT_SIZE")
+                .addStatement("fieldsRO.wrap(buffer, offset + FIELDS_OFFSET, fieldsSize)")
+                .build();
+    }
+
+    private CodeBlock fieldsBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("final int fieldsSize = length() - FIELD_COUNT_SIZE")
+                .addStatement("fieldsRO.wrap(buffer(), offset() + FIELDS_OFFSET, fieldsSize)")
+                .addStatement("return fieldsRO")
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return fieldsRO")
+                .build();
     }
 
     private static final class BuilderClassBuilder
