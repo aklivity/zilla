@@ -3595,7 +3595,7 @@ public final class LlmOpenaiClientFactory implements LlmDialectHandler
             reservePiece(prefix + body.length(chars, from, to));
 
             length = prefix + body.transfer(chars, from, to,
-                pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustment() + prefix));
+                pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustmentEx() + prefix));
 
             System.arraycopy(REASONING_PREFIX, 0, pieceBytes, 0, prefix);
 

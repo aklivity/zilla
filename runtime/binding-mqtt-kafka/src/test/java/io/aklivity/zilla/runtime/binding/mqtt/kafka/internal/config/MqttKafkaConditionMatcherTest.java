@@ -307,6 +307,6 @@ public class MqttKafkaConditionMatcherTest
         final int offset = 3;
         final int length = buffer.putStringWithoutLengthUtf8(offset, topic);
 
-        return StringView.of(UTF_8).wrap(buffer.segment(), buffer.wrapAdjustment() + offset, length);
+        return StringView.of(UTF_8).wrap(buffer.segment(), buffer.wrapAdjustmentEx() + offset, length);
     }
 }
