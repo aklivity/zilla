@@ -155,6 +155,15 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/agent.card.fragmented/client",
+        "${app}/agent.card.fragmented/server"})
+    public void shouldGetAgentCardFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.fragmented/client",
         "${app}/send.message.fragmented/server"})
     public void shouldSendMessageFragmented() throws Exception
@@ -383,6 +392,60 @@ public class ApplicationIT
         "${app}/version.unsupported/client",
         "${app}/version.unsupported/server"})
     public void shouldVersionUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/agent.card.not.found/client",
+        "${app}/agent.card.not.found/server"})
+    public void shouldRejectAgentCardNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/agent.card.forbidden/client",
+        "${app}/agent.card.forbidden/server"})
+    public void shouldRejectAgentCardForbidden() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/agent.card.skills/client",
+        "${app}/agent.card.skills/server"})
+    public void shouldAgentCardSkills() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/agent.card.skills.filtered/client",
+        "${app}/agent.card.skills.filtered/server"})
+    public void shouldAgentCardSkillsFiltered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/agent.card.skills.restricted/client",
+        "${app}/agent.card.skills.restricted/server"})
+    public void shouldRejectAgentCardSkillsRestricted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/agent.card.extended.twice/client",
+        "${app}/agent.card.extended.twice/server"})
+    public void shouldExtendedAgentCardTwice() throws Exception
     {
         k3po.finish();
     }
