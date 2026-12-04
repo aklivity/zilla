@@ -156,7 +156,7 @@ public class Generator
         typeSpecs.add(new String8FlyweightGenerator(stringType, accessor));
         typeSpecs.add(new String16FlyweightGenerator(stringType, accessor));
         typeSpecs.add(new String32FlyweightGenerator(stringType, accessor));
-        typeSpecs.add(new VarStringFlyweightGenerator(stringType));
+        typeSpecs.add(new VarStringFlyweightGenerator(stringType, accessor));
         typeSpecs.add(new ArrayFWGenerator(flyweightType));
         typeSpecs.add(new Array8FWGenerator(flyweightType, arrayType));
         typeSpecs.add(new Array16FWGenerator(flyweightType, arrayType));
@@ -174,9 +174,9 @@ public class Generator
         typeSpecs.add(new Map16FWGenerator(flyweightType, mapType));
         typeSpecs.add(new Map32FWGenerator(flyweightType, mapType));
         typeSpecs.add(new BoundedOctetsFlyweightGenerator(flyweightType));
-        typeSpecs.add(new BoundedOctets8FlyweightGenerator(flyweightType, boundedOctetsType));
-        typeSpecs.add(new BoundedOctets16FlyweightGenerator(flyweightType, boundedOctetsType));
-        typeSpecs.add(new BoundedOctets32FlyweightGenerator(flyweightType, boundedOctetsType));
+        typeSpecs.add(new BoundedOctets8FlyweightGenerator(flyweightType, boundedOctetsType, accessor));
+        typeSpecs.add(new BoundedOctets16FlyweightGenerator(flyweightType, boundedOctetsType, accessor));
+        typeSpecs.add(new BoundedOctets32FlyweightGenerator(flyweightType, boundedOctetsType, accessor));
 
         System.out.println("Generating to " + outputDirectory);
 
