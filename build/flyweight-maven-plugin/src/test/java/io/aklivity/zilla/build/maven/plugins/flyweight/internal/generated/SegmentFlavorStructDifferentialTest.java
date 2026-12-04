@@ -45,6 +45,7 @@ public class SegmentFlavorStructDifferentialTest
     private static final List<String> STRUCTS = List.of(
         "fixed.FixedNativeFW",
         "fixed.FixedAfterVariableFW",
+        "fixed.FixedWithOctetsFW",
         "fixedNetwork.FixedNetworkFW",
         "fixedNetwork.FixedNetworkAfterVariableFW",
         "inner.IntegersFW",
@@ -128,6 +129,22 @@ public class SegmentFlavorStructDifferentialTest
         return compared;
     }
 
+    private static String describe(
+        Object value) throws Exception
+    {
+        String description = String.valueOf(value);
+
+        if (value != null && value.getClass().getSimpleName().equals("OctetsFW"))
+        {
+            final DirectBufferEx bytes = (DirectBufferEx) value.getClass().getMethod("value").invoke(value);
+            final byte[] content = new byte[bytes.capacity()];
+            bytes.getBytes(0, content);
+            description += " " + java.util.HexFormat.of().formatHex(content);
+        }
+
+        return description;
+    }
+
     private interface Call
     {
         Object call() throws Exception;
@@ -140,7 +157,7 @@ public class SegmentFlavorStructDifferentialTest
 
         try
         {
-            result = "returned " + call.call();
+            result = "returned " + describe(call.call());
         }
         catch (InvocationTargetException ex)
         {

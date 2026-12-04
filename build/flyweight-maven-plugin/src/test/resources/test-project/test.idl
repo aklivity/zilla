@@ -703,6 +703,15 @@ scope test
             uint24 unsigned24;
             int64 signed64;
         }
+
+        struct FixedWithOctets
+        {
+            int64 streamId;
+            int32 length;
+            int16 kind;
+            octets[length] payload = null;
+            octets extension;
+        }
     }
 
     scope fixedNetwork
