@@ -22,6 +22,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigDecimal;
 import java.math.BigInteger;
+import java.nio.ByteBuffer;
 import java.util.function.Consumer;
 
 import jakarta.json.JsonException;
@@ -594,7 +595,7 @@ class JsonGeneratorExTest
     private static String generate(
         Consumer<JsonGeneratorEx> writer)
     {
-        MutableDirectBufferEx buffer = new UnsafeBufferEx(new byte[512]);
+        MutableDirectBufferEx buffer = new UnsafeBufferEx(ByteBuffer.allocateDirect(512));
         JsonGeneratorEx generator = JsonEx.createGenerator().wrap(buffer, 0, buffer.capacity());
         writer.accept(generator);
         return drain(generator, buffer);

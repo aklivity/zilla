@@ -21,6 +21,7 @@ import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.ByteBuffer;
 import java.util.Random;
 
 import org.junit.jupiter.api.Test;
@@ -161,7 +162,7 @@ class EncodedStringViewTest
     {
         final byte[] bytes = "a\\nb".getBytes(UTF_8);
 
-        view.wrap(new UnsafeBufferEx(bytes), 0, bytes.length, 3, false);
+        view.wrap(direct(bytes), 0, bytes.length, 3, false);
 
         assertEquals(3, view.length());
         assertEquals("a\nb", view.toString());
@@ -369,7 +370,7 @@ class EncodedStringViewTest
 
         System.arraycopy(value, 0, padded, padding, value.length);
 
-        view.wrap(new UnsafeBufferEx(padded), padding, value.length);
+        view.wrap(direct(padded), padding, value.length);
     }
 
     private static int boundary(
@@ -448,8 +449,16 @@ class EncodedStringViewTest
         MutableDirectBufferEx dst,
         int dstOffset)
     {
-        final SegmentTransferTarget target = new SegmentTransferTarget().wrap(dst.segment(), dst.wrapAdjustment() + dstOffset);
+        final SegmentTransferTarget target = new SegmentTransferTarget().wrap(dst.segment(), dst.wrapAdjustmentEx() + dstOffset);
 
         return view.transferTo(fromChar, toChar, target);
+    }
+
+    private static UnsafeBufferEx direct(
+        byte[] bytes)
+    {
+        final UnsafeBufferEx buffer = new UnsafeBufferEx(ByteBuffer.allocateDirect(bytes.length));
+        buffer.putBytes(0, bytes);
+        return buffer;
     }
 }
