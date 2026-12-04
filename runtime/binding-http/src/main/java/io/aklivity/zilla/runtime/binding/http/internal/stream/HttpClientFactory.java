@@ -7491,7 +7491,7 @@ public final class HttpClientFactory implements HttpStreamFactory
                 int limitOfData = endOfLineAt != -1 ? endOfLineAt : limitMax;
 
                 final int dataBytes = MemorySegments.utf8Bytes(buffer.segment(),
-                    buffer.wrapAdjustment() + progress, limitOfData - progress);
+                    buffer.wrapAdjustmentEx() + progress, limitOfData - progress);
 
                 if (dataBytes < 0 || endOfLineAt != -1 && dataBytes != limitOfData - progress)
                 {
@@ -7607,7 +7607,7 @@ public final class HttpClientFactory implements HttpStreamFactory
     {
         final int length = limit - offset;
 
-        return MemorySegments.utf8Bytes(buffer.segment(), buffer.wrapAdjustment() + offset, length) == length;
+        return MemorySegments.utf8Bytes(buffer.segment(), buffer.wrapAdjustmentEx() + offset, length) == length;
     }
 
     private static boolean isEventRetry(
