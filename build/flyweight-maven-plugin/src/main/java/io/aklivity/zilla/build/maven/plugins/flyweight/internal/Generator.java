@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 import com.squareup.javapoet.ClassName;
@@ -74,6 +75,7 @@ public class Generator
     private File inputDirectory = new File("src/test/resources/test-project");
     private File outputDirectory = new File("target/generated-test-sources/test-aklivity");
     private String packageName = Generator.class.getPackage().getName() + ".test.types";
+    private Accessor accessor = Accessor.BUFFER;
 
     private Parser parser = new Parser();
 
@@ -94,6 +96,11 @@ public class Generator
                     final String packageName = args[i + 1];
                     i++;
                     generator.packageName = packageName;
+                    break;
+                case "-a":
+                    final String accessor = args[i + 1];
+                    i++;
+                    generator.accessor = Accessor.valueOf(accessor.toUpperCase(Locale.ROOT));
                     break;
                 case "-v":
                     verbose = true;
@@ -221,6 +228,12 @@ public class Generator
         String scopeNames)
     {
         this.scopeNames = scopeNames;
+    }
+
+    void setAccessor(
+        Accessor accessor)
+    {
+        this.accessor = accessor;
     }
 
     void setPackageName(
