@@ -18,6 +18,8 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.byteAt;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromBuffer;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
@@ -67,7 +69,7 @@ public final class Map8FWGenerator extends ParameterizedTypeSpecGenerator
             .addTypeVariable(typeVarK)
             .addTypeVariable(typeVarV);
 
-        this.builderClassBuilder = new BuilderClassBuilder(thisName, mapType, flyweightType);
+        this.builderClassBuilder = new BuilderClassBuilder(thisName, mapType, flyweightType, accessor);
     }
 
     @Override
@@ -350,12 +352,15 @@ public final class Map8FWGenerator extends ParameterizedTypeSpecGenerator
         private final TypeVariableName typeVarVB;
         private final TypeVariableName typeVarV;
         private final TypeName parameterizedBuilderType;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ParameterizedTypeName map8Type,
             ParameterizedTypeName mapType,
-            ClassName flyweightType)
+            ClassName flyweightType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             ClassName map8BuilderType = map8Type.rawType.nestedClass("Builder");
             ClassName mapBuilderType = mapType.rawType.nestedClass("Builder");
             ClassName flyweightBuilderType = flyweightType.nestedClass("Builder");
@@ -473,13 +478,28 @@ public final class Map8FWGenerator extends ParameterizedTypeSpecGenerator
                 .addParameter(int.class, "srcOffset")
                 .addParameter(int.class, "length")
                 .addParameter(int.class, "fieldCount")
-                .addStatement("buffer().putBytes(offset() + FIELDS_OFFSET, buffer, srcOffset, length)")
-                .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
-                .addStatement("checkLimit(newLimit, maxLimit())")
+                .addCode(entriesCopy())
                 .addStatement("limit(newLimit)")
                 .addStatement("this.fieldCount = fieldCount")
                 .addStatement("return this")
                 .build();
+        }
+
+        private CodeBlock entriesCopy()
+        {
+            final CodeBlock copy = copyFromBuffer(accessor, "offset() + FIELDS_OFFSET", "buffer", "srcOffset", "length");
+
+            return accessor == Accessor.SEGMENT
+                ? CodeBlock.builder()
+                    .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
+                    .addStatement("checkLimit(newLimit, maxLimit())")
+                    .addStatement("$L", copy)
+                    .build()
+                : CodeBlock.builder()
+                    .addStatement("$L", copy)
+                    .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
+                    .addStatement("checkLimit(newLimit, maxLimit())")
+                    .build();
         }
 
         private MethodSpec buildMethod()
@@ -491,8 +511,8 @@ public final class Map8FWGenerator extends ParameterizedTypeSpecGenerator
                 .addStatement("int length = limit() - offset() - FIELD_COUNT_OFFSET")
                 .addStatement("assert length <= LENGTH_MAX_VALUE : \"Length is too large\"")
                 .addStatement("assert fieldCount <= LENGTH_MAX_VALUE : \"Field count is too large\"")
-                .addStatement("buffer().putByte(offset() + LENGTH_OFFSET, (byte) length)")
-                .addStatement("buffer().putByte(offset() + FIELD_COUNT_OFFSET, (byte) fieldCount)")
+                .addStatement("$L", byteAt(accessor, "offset() + LENGTH_OFFSET", "(byte) length"))
+                .addStatement("$L", byteAt(accessor, "offset() + FIELD_COUNT_OFFSET", "(byte) fieldCount"))
                 .addStatement("return super.build()")
                 .build();
         }
