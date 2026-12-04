@@ -95,4 +95,12 @@ final class SegmentWrites
             ? copyFromArray(accessor, index, array, "0", array + ".length")
             : CodeBlock.of("buffer().putBytes($L, $L)", index, array);
     }
+
+    static CodeBlock valueAt(
+        CodeBlock layout,
+        String index,
+        Object value)
+    {
+        return CodeBlock.of("segment().set($L, base() + $L, $L)", layout, index, value);
+    }
 }
