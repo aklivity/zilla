@@ -22,6 +22,7 @@ import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.UNSAFE_BUFFER_EX_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
@@ -31,21 +32,28 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class String8FlyweightGenerator extends ClassSpecGenerator
 {
     private final TypeSpec.Builder classBuilder;
     private final BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public String8FlyweightGenerator(
-        ClassName stringType)
+        ClassName stringType,
+        Accessor accessor)
     {
         super(stringType.peerClass("String8FW"));
+
+        this.accessor = accessor;
 
         this.classBuilder = classBuilder(thisName).superclass(stringType).addModifiers(PUBLIC, FINAL);
         this.builderClassBuilder = new BuilderClassBuilder(stringType, thisName, stringType.nestedClass("Builder"));
@@ -171,10 +179,7 @@ public final class String8FlyweightGenerator extends ClassSpecGenerator
                                   "limit() > maxLimit)")
                 .addStatement("return null")
                 .endControlFlow()
-                .addStatement("int length = length()")
-                .beginControlFlow("if (length != -1)")
-                .addStatement("valueRO.wrap(buffer, offset + FIELD_SIZE_LENGTH, length)")
-                .endControlFlow()
+                .addCode(wrapValue())
                 .addStatement("return this")
                 .build();
     }
@@ -191,11 +196,20 @@ public final class String8FlyweightGenerator extends ClassSpecGenerator
                 .addStatement("super.wrap(buffer, offset, maxLimit)")
                 .addStatement("checkLimit(offset + FIELD_SIZE_LENGTH, maxLimit)")
                 .addStatement("checkLimit(limit(), maxLimit)")
+                .addCode(wrapValue())
+                .addStatement("return this")
+                .build();
+    }
+
+    private CodeBlock wrapValue()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("")
+            : CodeBlock.builder()
                 .addStatement("int length = length()")
                 .beginControlFlow("if (length != -1)")
                 .addStatement("valueRO.wrap(buffer, offset + FIELD_SIZE_LENGTH, length)")
                 .endControlFlow()
-                .addStatement("return this")
                 .build();
     }
 
@@ -204,6 +218,21 @@ public final class String8FlyweightGenerator extends ClassSpecGenerator
         return methodBuilder("value")
                 .addModifiers(PUBLIC)
                 .returns(DIRECT_BUFFER_TYPE)
+                .addCode(valueBody())
+                .build();
+    }
+
+    private CodeBlock valueBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("final int length = length()")
+                .beginControlFlow("if (length != -1)")
+                .addStatement("valueRO.wrap(buffer(), offset() + FIELD_SIZE_LENGTH, length)")
+                .endControlFlow()
+                .addStatement("return length == -1 ? null : valueRO")
+                .build()
+            : CodeBlock.builder()
                 .addStatement("return length() == -1 ? null : valueRO")
                 .build();
     }
@@ -223,6 +252,18 @@ public final class String8FlyweightGenerator extends ClassSpecGenerator
         return methodBuilder("length")
                 .addModifiers(PUBLIC)
                 .returns(int.class)
+                .addCode(lengthBody())
+                .build();
+    }
+
+    private CodeBlock lengthBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("int length = segment().get($T.JAVA_BYTE, base() + offset()) & 0xFF", VALUE_LAYOUT_TYPE)
+                .addStatement("return length == 255 ? -1 : length")
+                .build()
+            : CodeBlock.builder()
                 .addStatement("int length = buffer().getByte(offset()) & 0xFF")
                 .addStatement("return length == 255 ? -1 : length")
                 .build();
