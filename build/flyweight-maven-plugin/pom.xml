@@ -175,10 +175,21 @@
         <artifactId>exec-maven-plugin</artifactId>
         <executions>
           <execution>
+            <id>generate-buffer-types</id>
             <phase>generate-test-sources</phase>
             <goals>
               <goal>java</goal>
             </goals>
+          </execution>
+          <execution>
+            <id>generate-segment-types</id>
+            <phase>generate-test-sources</phase>
+            <goals>
+              <goal>java</goal>
+            </goals>
+            <configuration>
+              <commandlineArgs>-d ${project.basedir} -p io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment -a segment -v</commandlineArgs>
+            </configuration>
           </execution>
         </executions>
         <configuration>
