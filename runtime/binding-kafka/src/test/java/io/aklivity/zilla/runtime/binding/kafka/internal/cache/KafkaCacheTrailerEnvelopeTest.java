@@ -21,6 +21,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
+import java.lang.management.ManagementFactory;
 import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -29,6 +30,8 @@ import java.util.List;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.TemporaryFolder;
+
+import com.sun.management.ThreadMXBean;
 
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.Array32FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaHeaderFW;
@@ -40,6 +43,50 @@ public class KafkaCacheTrailerEnvelopeTest
 {
     @Rule
     public TemporaryFolder tempFolder = new TemporaryFolder();
+
+    @Test
+    public void shouldKeepClaimsIndependentWhenSharingWorkingBuffers() throws Exception
+    {
+        KafkaCacheTrailerScratch scratch = new KafkaCacheTrailerScratch();
+        KafkaCacheTrailerEnvelope first = new KafkaCacheTrailerEnvelope(scratch);
+        KafkaCacheTrailerEnvelope second = new KafkaCacheTrailerEnvelope(scratch);
+        try (KafkaCacheFile firstLog = newLogFile();
+             KafkaCacheFile secondLog = newLogFile())
+        {
+            claim(first, firstLog, 64);
+            claim(second, secondLog, 64);
+
+            first.set("trace", buffer("one"));
+            second.set("span", buffer("two"));
+            first.set("trace", buffer("three"));
+
+            assertEquals(2, first.count("trace"));
+            assertEquals(0, first.count("span"));
+            assertEquals(1, second.count("span"));
+            assertEquals(0, second.count("trace"));
+            assertEquals("three", text(first.get("trace", 1)));
+            assertEquals("two", text(second.get("span", 0)));
+        }
+    }
+
+    @Test
+    public void shouldAllocateOnlyClaimStateWhenSharingWorkingBuffers()
+    {
+        final int count = 1000;
+        final KafkaCacheTrailerScratch scratch = new KafkaCacheTrailerScratch();
+        final KafkaCacheTrailerEnvelope[] envelopes = new KafkaCacheTrailerEnvelope[count];
+        final ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        final long threadId = Thread.currentThread().getId();
+
+        final long before = threads.getThreadAllocatedBytes(threadId);
+        for (int i = 0; i < count; i++)
+        {
+            envelopes[i] = new KafkaCacheTrailerEnvelope(scratch);
+        }
+        final long allocated = threads.getThreadAllocatedBytes(threadId) - before;
+
+        assertTrue("allocated " + allocated + " bytes for " + count + " envelopes", allocated < count * 64L);
+    }
 
     @Test
     public void shouldStartEmpty() throws Exception

@@ -58,6 +58,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCachePartitio
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheSegment;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTopic;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTrailerEnvelope;
+import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTrailerScratch;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaExtractTransform;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaBindingConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaRouteConfig;
@@ -163,6 +164,7 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
     private final MutableDirectBufferEx transformBuffer;
+    private final KafkaCacheTrailerScratch trailerScratch;
     private final BufferPool bufferPool;
     private final Clock clock;
     private final Signaler signaler;
@@ -193,6 +195,7 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
         this.writeBuffer = context.writeBuffer();
         this.extBuffer = context.writeBuffer("extension");
         this.transformBuffer = context.writeBuffer("transform");
+        this.trailerScratch = new KafkaCacheTrailerScratch();
         this.bufferPool = context.bufferPool();
         this.clock = context.clock();
         this.signaler = context.signaler();
@@ -585,7 +588,7 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
             this.members = new ArrayList<>();
             this.leaderId = leaderId;
             this.transformKeyEnvelope = new KafkaCacheKeyEnvelope();
-            this.transformValueEnvelope = new KafkaCacheTrailerEnvelope();
+            this.transformValueEnvelope = new KafkaCacheTrailerEnvelope(trailerScratch);
 
             final String extractKey = topicType.transforms != null ? topicType.transforms.extractKey : null;
             final List<KafkaTopicHeaderType> extractHeaders =

@@ -20,8 +20,6 @@ import static org.agrona.BitUtil.SIZE_OF_INT;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.Array32FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaHeaderFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
-import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
-import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.engine.model.ModelEnvelope;
 
 // A write-collecting ModelEnvelope for the producer-encode path: every set() call is appended, in
@@ -36,17 +34,24 @@ import io.aklivity.zilla.runtime.engine.model.ModelEnvelope;
 // how a transformed value exceeding its own reservation is handled.
 public final class KafkaCacheTrailerEnvelope implements ModelEnvelope
 {
-    private final MutableDirectBufferEx nameBuffer = new UnsafeBufferEx(new byte[256]);
-    private final MutableDirectBufferEx queryBuffer = new UnsafeBufferEx(new byte[256]);
-    private final DirectBufferEx queryView = new UnsafeBufferEx(new byte[0]);
-    private final DirectBufferEx storedNameView = new UnsafeBufferEx(new byte[0]);
-    private final DirectBufferEx storedValueView = new UnsafeBufferEx(new byte[0]);
+    private final KafkaCacheTrailerScratch scratch;
 
     private KafkaCacheFile logFile;
     private int claimedAt;
     private int claimedMax;
     private int claimedLength;
     private boolean overflowed;
+
+    public KafkaCacheTrailerEnvelope()
+    {
+        this(new KafkaCacheTrailerScratch());
+    }
+
+    public KafkaCacheTrailerEnvelope(
+        KafkaCacheTrailerScratch scratch)
+    {
+        this.scratch = scratch;
+    }
 
     public void claim(
         KafkaCacheFile logFile,
@@ -100,8 +105,8 @@ public final class KafkaCacheTrailerEnvelope implements ModelEnvelope
     public int count(
         String name)
     {
-        final int queryLength = queryBuffer.putStringWithoutLengthUtf8(0, name);
-        queryView.wrap(queryBuffer, 0, queryLength);
+        final int queryLength = scratch.queryBuffer.putStringWithoutLengthUtf8(0, name);
+        scratch.queryView.wrap(scratch.queryBuffer, 0, queryLength);
 
         int matches = 0;
         int position = claimedAt;
@@ -127,8 +132,8 @@ public final class KafkaCacheTrailerEnvelope implements ModelEnvelope
         String name,
         int index)
     {
-        final int queryLength = queryBuffer.putStringWithoutLengthUtf8(0, name);
-        queryView.wrap(queryBuffer, 0, queryLength);
+        final int queryLength = scratch.queryBuffer.putStringWithoutLengthUtf8(0, name);
+        scratch.queryView.wrap(scratch.queryBuffer, 0, queryLength);
 
         DirectBufferEx value = null;
         int seen = 0;
@@ -145,8 +150,8 @@ public final class KafkaCacheTrailerEnvelope implements ModelEnvelope
             {
                 if (seen == index)
                 {
-                    storedValueView.wrap(logFile.buffer(), valueAt, valueLength);
-                    value = storedValueView;
+                    scratch.storedValueView.wrap(logFile.buffer(), valueAt, valueLength);
+                    value = scratch.storedValueView;
                 }
                 seen++;
             }
@@ -163,7 +168,7 @@ public final class KafkaCacheTrailerEnvelope implements ModelEnvelope
     {
         if (logFile != null && !overflowed)
         {
-            final int nameLength = nameBuffer.putStringWithoutLengthUtf8(0, name);
+            final int nameLength = scratch.nameBuffer.putStringWithoutLengthUtf8(0, name);
             final int valueLength = value.capacity();
             final int required = SIZE_OF_INT + nameLength + SIZE_OF_INT + valueLength;
 
@@ -176,7 +181,7 @@ public final class KafkaCacheTrailerEnvelope implements ModelEnvelope
                 int position = claimedAt + claimedLength;
                 logFile.writeInt(position, nameLength);
                 position += SIZE_OF_INT;
-                logFile.writeBytes(position, nameBuffer, 0, nameLength);
+                logFile.writeBytes(position, scratch.nameBuffer, 0, nameLength);
                 position += nameLength;
                 logFile.writeInt(position, valueLength);
                 position += SIZE_OF_INT;
@@ -195,8 +200,8 @@ public final class KafkaCacheTrailerEnvelope implements ModelEnvelope
         boolean matches = false;
         if (nameLength == queryLength)
         {
-            storedNameView.wrap(logFile.buffer(), nameAt, nameLength);
-            matches = storedNameView.equals(queryView);
+            scratch.storedNameView.wrap(logFile.buffer(), nameAt, nameLength);
+            matches = scratch.storedNameView.equals(scratch.queryView);
         }
         return matches;
     }
