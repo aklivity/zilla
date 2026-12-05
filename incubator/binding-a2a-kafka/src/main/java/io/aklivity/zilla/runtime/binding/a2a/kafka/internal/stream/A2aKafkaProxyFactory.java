@@ -286,6 +286,9 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected abstract void onA2aReplyWindow(
             long traceId);
 
+        protected abstract void abortKafka(
+            long traceId);
+
         protected abstract void cleanupKafka(
             long traceId);
 
@@ -394,11 +397,11 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             assert sequence >= initialSeq;
 
             initialSeq = sequence;
-            state = StreamState.closeInitial(StreamState.closeReply(state));
+            state = StreamState.closeInitial(state);
 
             assert initialAck <= initialSeq;
 
-            cleanupKafka(traceId);
+            abortKafka(traceId);
             cleanupSlots();
         }
 
@@ -684,6 +687,13 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         }
 
         @Override
+        protected void abortKafka(
+            long traceId)
+        {
+            producer.doKafkaAbort(traceId);
+        }
+
+        @Override
         protected void cleanupKafka(
             long traceId)
         {
@@ -791,6 +801,14 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             long traceId)
         {
             correlater.flushRecords(traceId);
+        }
+
+        @Override
+        protected void abortKafka(
+            long traceId)
+        {
+            super.abortKafka(traceId);
+            correlater.doKafkaAbort(traceId);
         }
 
         @Override
@@ -1167,7 +1185,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             }
         }
 
-        private void doKafkaAbort(
+        protected void doKafkaAbort(
             long traceId)
         {
             if (kafka != null && !StreamState.initialClosed(state))
