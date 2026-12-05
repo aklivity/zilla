@@ -105,6 +105,159 @@ public class FacadeBudgetDebitTest
     }
 
     @Test
+    public void shouldChargeDeferredBytesWithFirstClaim()
+    {
+        final BudgetDebitor debitor = mock(BudgetDebitor.class);
+        final BudgetFlusher onResume = mock(BudgetFlusher.class);
+        when(debitor.acquire(eq(BUDGET_ID), eq(WATCHER_ID), any())).thenReturn(BUDGET_INDEX);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 4008, 4008, 3000)).thenReturn(4008);
+
+        final FacadeBudgetDebit debit = new FacadeBudgetDebit(debitor, BUDGET_ID, WATCHER_ID, onResume);
+        debit.declare(TRACE_ID, 8, 0);
+        final int granted = debit.claim(TRACE_ID, 100, 1000, 3000);
+
+        assertEquals(1000, granted);
+        verify(debitor).claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 4008, 4008, 3000);
+    }
+
+    @Test
+    public void shouldParkWhenOnlyMinimumPlusDeferredIsAvailable()
+    {
+        final BudgetDebitor debitor = mock(BudgetDebitor.class);
+        final BudgetFlusher onResume = mock(BudgetFlusher.class);
+        when(debitor.acquire(eq(BUDGET_ID), eq(WATCHER_ID), any())).thenReturn(BUDGET_INDEX);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 4008, 4008, 3000)).thenReturn(0);
+
+        final FacadeBudgetDebit debit = new FacadeBudgetDebit(debitor, BUDGET_ID, WATCHER_ID, onResume);
+        debit.declare(TRACE_ID, 8, 0);
+        final int granted = debit.claim(TRACE_ID, 100, 1000, 3000);
+
+        assertEquals(0, granted);
+    }
+
+    @Test
+    public void shouldChargeEveryCopyOfTheMessageWithFirstClaim()
+    {
+        final BudgetDebitor debitor = mock(BudgetDebitor.class);
+        final BudgetFlusher onResume = mock(BudgetFlusher.class);
+        when(debitor.acquire(eq(BUDGET_ID), eq(WATCHER_ID), any())).thenReturn(BUDGET_INDEX);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 2016, 2016, 0)).thenReturn(2016);
+
+        final FacadeBudgetDebit debit = new FacadeBudgetDebit(debitor, BUDGET_ID, WATCHER_ID, onResume);
+        debit.declare(TRACE_ID, 8, 0);
+        final int granted = debit.claim(TRACE_ID, 100, 1000, 0, 2);
+
+        assertEquals(1000, granted);
+    }
+
+    @Test
+    public void shouldParkWhenEveryCopyOfTheMessageIsNotAvailable()
+    {
+        final BudgetDebitor debitor = mock(BudgetDebitor.class);
+        final BudgetFlusher onResume = mock(BudgetFlusher.class);
+        when(debitor.acquire(eq(BUDGET_ID), eq(WATCHER_ID), any())).thenReturn(BUDGET_INDEX);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 2016, 2016, 0)).thenReturn(0);
+
+        final FacadeBudgetDebit debit = new FacadeBudgetDebit(debitor, BUDGET_ID, WATCHER_ID, onResume);
+        debit.declare(TRACE_ID, 8, 0);
+        final int granted = debit.claim(TRACE_ID, 100, 1000, 0, 2);
+
+        assertEquals(0, granted);
+    }
+
+    @Test
+    public void shouldDrawContinuationsOfAMessageWithCopiesFromOneCopyOfDeferredBytes()
+    {
+        final BudgetDebitor debitor = mock(BudgetDebitor.class);
+        final BudgetFlusher onResume = mock(BudgetFlusher.class);
+        when(debitor.acquire(eq(BUDGET_ID), eq(WATCHER_ID), any())).thenReturn(BUDGET_INDEX);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 6016, 6016, 2000)).thenReturn(6016);
+
+        final FacadeBudgetDebit debit = new FacadeBudgetDebit(debitor, BUDGET_ID, WATCHER_ID, onResume);
+        debit.declare(TRACE_ID, 8, 0);
+        final int first = debit.claim(TRACE_ID, 100, 1000, 2000, 2);
+        final int second = debit.claim(TRACE_ID, 100, 1000, 1000, 2);
+        final int third = debit.claim(TRACE_ID, 100, 1000, 0, 2);
+
+        assertEquals(1000, first);
+        assertEquals(1000, second);
+        assertEquals(1000, third);
+        verify(debitor, times(1)).claim(anyLong(), anyLong(), anyLong(), anyInt(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void shouldNotClaimContinuationsOfAnEntryAlreadyCharged()
+    {
+        final BudgetDebitor debitor = mock(BudgetDebitor.class);
+        final BudgetFlusher onResume = mock(BudgetFlusher.class);
+        when(debitor.acquire(eq(BUDGET_ID), eq(WATCHER_ID), any())).thenReturn(BUDGET_INDEX);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 3008, 3008, 2000)).thenReturn(3008);
+
+        final FacadeBudgetDebit debit = new FacadeBudgetDebit(debitor, BUDGET_ID, WATCHER_ID, onResume);
+        debit.declare(TRACE_ID, 8, 0);
+        final int first = debit.claim(TRACE_ID, 100, 1000, 2000);
+        final int second = debit.claim(TRACE_ID, 100, 1000, 1000);
+        final int third = debit.claim(TRACE_ID, 100, 1000, 0);
+
+        assertEquals(1000, first);
+        assertEquals(1000, second);
+        assertEquals(1000, third);
+        verify(debitor, times(1)).claim(anyLong(), anyLong(), anyLong(), anyInt(), anyInt(), anyInt());
+    }
+
+    @Test
+    public void shouldClaimTheNextEntryAfterTheDeferredBytesAreSent()
+    {
+        final BudgetDebitor debitor = mock(BudgetDebitor.class);
+        final BudgetFlusher onResume = mock(BudgetFlusher.class);
+        when(debitor.acquire(eq(BUDGET_ID), eq(WATCHER_ID), any())).thenReturn(BUDGET_INDEX);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 1108, 2008, 1000)).thenReturn(2008);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 108, 508, 0)).thenReturn(508);
+
+        final FacadeBudgetDebit debit = new FacadeBudgetDebit(debitor, BUDGET_ID, WATCHER_ID, onResume);
+        debit.declare(TRACE_ID, 8, 0);
+        debit.claim(TRACE_ID, 100, 1000, 1000);
+        debit.claim(TRACE_ID, 100, 1000, 0);
+        final int next = debit.claim(TRACE_ID, 100, 500, 0);
+
+        assertEquals(500, next);
+        verify(debitor).claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 108, 508, 0);
+    }
+
+    @Test
+    public void shouldNotReserveDeferredBytesWhenTheFirstClaimParks()
+    {
+        final BudgetDebitor debitor = mock(BudgetDebitor.class);
+        final BudgetFlusher onResume = mock(BudgetFlusher.class);
+        when(debitor.acquire(eq(BUDGET_ID), eq(WATCHER_ID), any())).thenReturn(BUDGET_INDEX);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 4008, 4008, 3000)).thenReturn(0);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 108, 1008, 0)).thenReturn(1008);
+
+        final FacadeBudgetDebit debit = new FacadeBudgetDebit(debitor, BUDGET_ID, WATCHER_ID, onResume);
+        debit.declare(TRACE_ID, 8, 0);
+        final int parked = debit.claim(TRACE_ID, 100, 1000, 3000);
+        final int other = debit.claim(TRACE_ID, 100, 1000, 0);
+
+        assertEquals(0, parked);
+        assertEquals(1000, other);
+    }
+
+    @Test
+    public void shouldClaimFromDebitorWhenMinimumIsZeroAndNothingIsDeferred()
+    {
+        final BudgetDebitor debitor = mock(BudgetDebitor.class);
+        final BudgetFlusher onResume = mock(BudgetFlusher.class);
+        when(debitor.acquire(eq(BUDGET_ID), eq(WATCHER_ID), any())).thenReturn(BUDGET_INDEX);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 0, 512, 0)).thenReturn(512);
+
+        final FacadeBudgetDebit debit = new FacadeBudgetDebit(debitor, BUDGET_ID, WATCHER_ID, onResume);
+        final int granted = debit.claim(TRACE_ID, 0, 512);
+
+        assertEquals(512, granted);
+        verify(debitor).claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 0, 512, 0);
+    }
+
+    @Test
     public void shouldReturnZeroWhenClaimParks()
     {
         final BudgetDebitor debitor = mock(BudgetDebitor.class);
@@ -186,13 +339,13 @@ public class FacadeBudgetDebitTest
         final BudgetDebitor debitor = mock(BudgetDebitor.class);
         final BudgetFlusher onResume = mock(BudgetFlusher.class);
         when(debitor.acquire(eq(BUDGET_ID), eq(WATCHER_ID), any())).thenReturn(BUDGET_INDEX);
-        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 100, 1000, 64)).thenReturn(1000);
+        when(debitor.claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 1064, 1064, 64)).thenReturn(1064);
 
         final FacadeBudgetDebit debit = new FacadeBudgetDebit(debitor, BUDGET_ID, WATCHER_ID, onResume);
         final int granted = debit.claim(TRACE_ID, 100, 1000, 64);
 
         assertEquals(1000, granted);
-        verify(debitor).claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 100, 1000, 64);
+        verify(debitor).claim(TRACE_ID, BUDGET_INDEX, WATCHER_ID, 1064, 1064, 64);
     }
 
     @Test
