@@ -80,4 +80,31 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.fragmented/client",
+        "${kafka}/send.message.reply.fragmented/server"})
+    public void shouldSendMessageReplyFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.too.large/client",
+        "${kafka}/send.message.reply.too.large/server"})
+    public void shouldSendMessageReplyTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.request.100k/client",
+        "${kafka}/send.message.request.100k/server"})
+    public void shouldSendMessageRequest100k() throws Exception
+    {
+        k3po.finish();
+    }
 }
