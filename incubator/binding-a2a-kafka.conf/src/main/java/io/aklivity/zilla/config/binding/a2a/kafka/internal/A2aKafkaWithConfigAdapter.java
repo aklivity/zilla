@@ -41,17 +41,14 @@ public final class A2aKafkaWithConfigAdapter extends ConfigAdapter<WithConfig, J
         object.add(CAPABILITY_NAME, a2aKafkaWith.capability.asString());
         object.add(TOPIC_NAME, a2aKafkaWith.topic);
 
-        if (a2aKafkaWith.capability == A2aKafkaCapability.PRODUCE)
+        if (!A2aKafkaWithConfig.ACKS_DEFAULT.equals(a2aKafkaWith.acks))
         {
-            if (!A2aKafkaWithConfig.ACKS_DEFAULT.equals(a2aKafkaWith.acks))
-            {
-                object.add(ACKS_NAME, a2aKafkaWith.acks);
-            }
+            object.add(ACKS_NAME, a2aKafkaWith.acks);
+        }
 
-            if (a2aKafkaWith.replyTo != null)
-            {
-                object.add(REPLY_TO_NAME, a2aKafkaWith.replyTo);
-            }
+        if (a2aKafkaWith.replyTo != null)
+        {
+            object.add(REPLY_TO_NAME, a2aKafkaWith.replyTo);
         }
 
         return object.build();

@@ -74,4 +74,24 @@ public class A2aKafkaProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.message.error/client",
+        "${kafka}/send.message.error/server"})
+    public void shouldSendMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.message.rejected/client",
+        "${kafka}/send.message.rejected/server"})
+    public void shouldSendMessageRejected() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -22,5 +22,6 @@ bindings:
     routes:
       - exit: kafka0
         with:
-          capability: fetch
-          topic: a2a-events
+          capability: produce
+          topic: a2a-requests
+          reply-to: a2a-replies
