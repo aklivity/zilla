@@ -1,0 +1,10 @@
+{
+  "name": "a2a-proxy-jwt-clients",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "A2A client and a JWT minter for exercising the Zilla a2a proxy",
+  "dependencies": {
+    "jose": "6.2.14"
+  }
+}
