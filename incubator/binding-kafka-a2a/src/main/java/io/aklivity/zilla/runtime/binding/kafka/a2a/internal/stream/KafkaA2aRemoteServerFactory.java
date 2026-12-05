@@ -1073,7 +1073,6 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             {
                 final A2aErrorResetExFW error = a2aResetEx.error();
 
-                doA2aReset(traceId, authorization);
                 doKafkaReply(traceId, authorization, KafkaA2aError.json(error.code(), error.message().asString()));
                 server.onRequestFailed(this, traceId, authorization);
             }
