@@ -35,6 +35,7 @@ final class KafkaA2aFetchHeaderHelper
     long partitionOffset;
     int deferred;
 
+    String key;
     String operation;
     String agent;
     String extensions;
@@ -56,6 +57,7 @@ final class KafkaA2aFetchHeaderHelper
     void visit(
         KafkaDataExFW dataEx)
     {
+        key = null;
         operation = null;
         agent = null;
         extensions = null;
@@ -71,6 +73,7 @@ final class KafkaA2aFetchHeaderHelper
             partitionId = partition.partitionId();
             partitionOffset = partition.partitionOffset();
             deferred = fetch.deferred();
+            key = fetch.key().value() != null ? string(fetch.key().value()) : null;
 
             headers.forEach(this::dispatch);
         }

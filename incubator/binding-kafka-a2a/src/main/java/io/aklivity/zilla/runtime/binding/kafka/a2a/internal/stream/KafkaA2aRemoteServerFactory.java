@@ -76,6 +76,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private static final String A2A_TYPE_NAME = "a2a";
     private static final String KAFKA_TYPE_NAME = "kafka";
     private static final String OPERATION_MESSAGE_SEND = "messageSend";
+    private static final String OPERATION_TASKS_GET = "tasksGet";
+    private static final String OPERATION_TASKS_CANCEL = "tasksCancel";
 
     private static final int SIGNAL_INITIATE_KAFKA_STREAM = 1;
 
@@ -105,7 +107,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final KafkaFlushExFW.Builder kafkaFlushExRW = new KafkaFlushExFW.Builder();
 
     private final KafkaRequestDecoder decodeRecord = this::decodeRecord;
-    private final KafkaRequestDecoder decodeMessageSend = this::decodeMessageSend;
+    private final KafkaRequestDecoder decodeRequestBody = this::decodeRequestBody;
     private final KafkaRequestDecoder decodeInvalidRequest = this::decodeInvalidRequest;
     private final KafkaRequestDecoder decodeIgnore = this::decodeIgnore;
 
@@ -542,8 +544,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private A2aClient newA2aClient(
             int size)
         {
-            return new A2aClient(this, helper.operation, helper.agent, helper.extensions, helper.replyTo, helper.correlationId,
-                helper.partitionId, helper.partitionOffset, size + helper.deferred);
+            return new A2aClient(this, helper.operation, helper.agent, helper.extensions, helper.key, helper.replyTo,
+                helper.correlationId, helper.partitionId, helper.partitionOffset, size + helper.deferred);
         }
 
         private void flushRequests(
@@ -699,6 +701,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final String operation;
         private final String agent;
         private final String extensions;
+        private final String taskId;
         private final String replyTo;
         private final String correlationId;
         private final int partitionId;
@@ -734,6 +737,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             String operation,
             String agent,
             String extensions,
+            String taskId,
             String replyTo,
             String correlationId,
             int partitionId,
@@ -744,6 +748,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.operation = operation;
             this.agent = agent;
             this.extensions = extensions;
+            this.taskId = taskId;
             this.replyTo = replyTo;
             this.correlationId = correlationId;
             this.partitionId = partitionId;
@@ -760,6 +765,21 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             return replyTo != null && correlationId != null;
         }
 
+        private boolean requiresTaskId()
+        {
+            return OPERATION_TASKS_GET.equals(operation) || OPERATION_TASKS_CANCEL.equals(operation);
+        }
+
+        private boolean requestable()
+        {
+            return OPERATION_MESSAGE_SEND.equals(operation) || requiresTaskId() && taskId != null;
+        }
+
+        private boolean invalid()
+        {
+            return operation == null || requiresTaskId() && taskId == null;
+        }
+
         private int initialCredit()
         {
             return Math.max(initialMax - (int) (initialSeq - initialAck) - initialPad, 0);
@@ -773,13 +793,34 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             replyId = supplyReplyId.applyAsLong(initialId);
             state = StreamState.openingInitial(state);
 
-            final A2aBeginExFW beginEx = a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
-                .typeId(a2aTypeId)
-                .messageSend(m -> m
+            final A2aBeginExFW.Builder beginExRW = a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(a2aTypeId);
+
+            if (OPERATION_TASKS_GET.equals(operation))
+            {
+                beginExRW.tasksGet(t -> t
                     .agent(agent)
                     .extensions(extensions)
-                    .contentLength(contentLength))
-                .build();
+                    .taskId(taskId)
+                    .contentLength(contentLength));
+            }
+            else if (OPERATION_TASKS_CANCEL.equals(operation))
+            {
+                beginExRW.tasksCancel(t -> t
+                    .agent(agent)
+                    .extensions(extensions)
+                    .taskId(taskId)
+                    .contentLength(contentLength));
+            }
+            else
+            {
+                beginExRW.messageSend(m -> m
+                    .agent(agent)
+                    .extensions(extensions)
+                    .contentLength(contentLength));
+            }
+
+            final A2aBeginExFW beginEx = beginExRW.build();
 
             a2a = newStream(this::onA2aMessage, originId, routedId, initialId, initialSeq, initialAck, state,
                 initialMax, traceId, authorization, 0L, beginEx);
@@ -1433,12 +1474,12 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         if (request != null)
         {
-            if (request.replyable() && OPERATION_MESSAGE_SEND.equals(request.operation))
+            if (request.replyable() && request.requestable())
             {
-                server.decoder = decodeMessageSend;
+                server.decoder = decodeRequestBody;
                 request.doA2aBegin(traceId, authorization);
             }
-            else if (request.replyable() && request.operation == null)
+            else if (request.replyable() && request.invalid())
             {
                 server.decoder = decodeInvalidRequest;
             }
@@ -1451,7 +1492,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         return offset;
     }
 
-    private int decodeMessageSend(
+    private int decodeRequestBody(
         KafkaRemoteServer server,
         long traceId,
         long authorization,

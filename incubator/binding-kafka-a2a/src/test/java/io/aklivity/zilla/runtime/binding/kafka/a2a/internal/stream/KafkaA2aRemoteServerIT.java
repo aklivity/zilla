@@ -65,6 +65,26 @@ public class KafkaA2aRemoteServerIT
     @Test
     @Configuration("remote.server.yaml")
     @Specification({
+        "${kafka}/get.task/server",
+        "${app}/get.task/server"})
+    public void shouldGetTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/cancel.task/server",
+        "${app}/cancel.task/server"})
+    public void shouldCancelTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
         "${kafka}/send.message.extensions/server",
         "${app}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception
@@ -78,6 +98,15 @@ public class KafkaA2aRemoteServerIT
         "${kafka}/send.message.error/server",
         "${app}/send.message.error/server"})
     public void shouldSendMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/get.task.missing.task.id/server"})
+    public void shouldGetTaskMissingTaskId() throws Exception
     {
         k3po.finish();
     }

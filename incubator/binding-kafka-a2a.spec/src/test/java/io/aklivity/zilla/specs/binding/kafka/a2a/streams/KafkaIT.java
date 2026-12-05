@@ -47,6 +47,24 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/get.task/client",
+        "${kafka}/get.task/server"})
+    public void shouldGetTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/cancel.task/client",
+        "${kafka}/cancel.task/server"})
+    public void shouldCancelTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.extensions/client",
         "${kafka}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception
@@ -59,6 +77,15 @@ public class KafkaIT
         "${kafka}/send.message.error/client",
         "${kafka}/send.message.error/server"})
     public void shouldSendMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/get.task.missing.task.id/client",
+        "${kafka}/get.task.missing.task.id/server"})
+    public void shouldGetTaskMissingTaskId() throws Exception
     {
         k3po.finish();
     }
