@@ -41,11 +41,12 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .key("id-1")
                                .header("zilla:operation", "tasksGet")
                                .header("zilla:agent", "weather")
+                               .header("zilla:history-length", "2")
                                .header("zilla:reply-to", "a2a-replies")
                                .header("zilla:correlation-id", "corr-1")
                                .build()
                            .build()}
-read '{"id":"id-1","historyLength":2}'
+read zilla:data.null
 
 read closed
 write close
