@@ -42,12 +42,12 @@ write flush
 write zilla:data.ext ${a2a:dataEx()
                           .typeId(zilla:id("a2a"))
                           .task()
-                              .taskId("id-1")
+                              .taskId("t-1")
                               .contextId("c-1")
                               .state("COMPLETED")
                               .build()
                           .build()}
-write '{"task":{"id":"id-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
+write '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
 write flush
 
 write close

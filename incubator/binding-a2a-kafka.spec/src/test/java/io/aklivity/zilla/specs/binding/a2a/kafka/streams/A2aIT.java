@@ -65,6 +65,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/send.message.extensions/client",
+        "${app}/send.message.extensions/server"})
+    public void shouldSendMessageExtensions() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/subscribe.task/client",
         "${app}/subscribe.task/server"})
     public void shouldSubscribeTask() throws Exception

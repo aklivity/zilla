@@ -65,6 +65,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.extensions/client",
+        "${kafka}/send.message.extensions/server"})
+    public void shouldSendMessageExtensions() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/subscribe.task/client",
         "${kafka}/subscribe.task/server"})
     public void shouldSubscribeTask() throws Exception
