@@ -18,6 +18,9 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromBuffer;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromFlyweight;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyWholeArray;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.UNSAFE_BUFFER_EX_TYPE;
@@ -55,7 +58,7 @@ public final class OctetsFlyweightGenerator extends ClassSpecGenerator
 
         this.visitorRawType = flyweightType.nestedClass("Visitor");
         this.classBuilder = classBuilder(thisName).superclass(flyweightType).addModifiers(PUBLIC, FINAL);
-        this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType);
+        this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType, accessor);
     }
 
     @Override
@@ -187,11 +190,14 @@ public final class OctetsFlyweightGenerator extends ClassSpecGenerator
         private final ClassName classType;
         private final ClassName octetsType;
         private final ClassName visitorType;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName octetsType,
-            ClassName flyweightType)
+            ClassName flyweightType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             ClassName builderRawType = flyweightType.nestedClass("Builder");
             TypeName builderType = ParameterizedTypeName.get(builderRawType, octetsType);
 
@@ -259,7 +265,7 @@ public final class OctetsFlyweightGenerator extends ClassSpecGenerator
                     .addParameter(octetsType, "value")
                     .addStatement("int newLimit = offset() + value.sizeof()")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putBytes(offset(), value.buffer(), value.offset(), value.sizeof())")
+                    .addStatement("$L", copyFromFlyweight(accessor, "offset()", "value"))
                     .addStatement("limit(newLimit)")
                     .addStatement("return this")
                     .build();
@@ -275,7 +281,7 @@ public final class OctetsFlyweightGenerator extends ClassSpecGenerator
                     .addParameter(int.class, "length")
                     .addStatement("int newLimit = offset() + length")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putBytes(offset(), value, offset, length)")
+                    .addStatement("$L", copyFromBuffer(accessor, "offset()", "value", "offset", "length"))
                     .addStatement("limit(newLimit)")
                     .addStatement("return this")
                     .build();
@@ -289,7 +295,7 @@ public final class OctetsFlyweightGenerator extends ClassSpecGenerator
                     .addParameter(byte[].class, "value")
                     .addStatement("int newLimit = offset() + value.length")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putBytes(offset(), value)")
+                    .addStatement("$L", copyWholeArray(accessor, "offset()", "value"))
                     .addStatement("limit(newLimit)")
                     .addStatement("return this")
                     .build();
@@ -329,7 +335,7 @@ public final class OctetsFlyweightGenerator extends ClassSpecGenerator
                     .addParameter(octetsType, "value")
                     .addStatement("int newLimit = limit() + value.sizeof()")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putBytes(limit(), value.buffer(), value.offset(), value.sizeof())")
+                    .addStatement("$L", copyFromFlyweight(accessor, "limit()", "value"))
                     .addStatement("limit(newLimit)")
                     .addStatement("return this")
                     .build();
@@ -345,7 +351,7 @@ public final class OctetsFlyweightGenerator extends ClassSpecGenerator
                     .addParameter(int.class, "length")
                     .addStatement("int newLimit = limit() + length")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putBytes(limit(), value, offset, length)")
+                    .addStatement("$L", copyFromBuffer(accessor, "limit()", "value", "offset", "length"))
                     .addStatement("limit(newLimit)")
                     .addStatement("return this")
                     .build();
@@ -359,7 +365,7 @@ public final class OctetsFlyweightGenerator extends ClassSpecGenerator
                     .addParameter(byte[].class, "value")
                     .addStatement("int newLimit = limit() + value.length")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putBytes(limit(), value)")
+                    .addStatement("$L", copyWholeArray(accessor, "limit()", "value"))
                     .addStatement("limit(newLimit)")
                     .addStatement("return this")
                     .build();
