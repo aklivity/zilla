@@ -1217,7 +1217,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                 while (!inboundUnackedSeqs.isEmpty() && inboundUnackedSeqs.getLong(0) <= initialAck)
                 {
                     inboundUnackedSeqs.removeAt(0);
-                    inboundUnackedOffsets.remove(0).unackedPacketIds.removeInt(inboundUnackedPacketIds.removeAt(0));
+                    inboundUnackedOffsets.remove(0).removeUnackedPacketId(inboundUnackedPacketIds.removeAt(0));
                 }
 
                 int minimum = 0;
@@ -1275,7 +1275,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         {
             final long offsetKey = offsetKey(topic, partitionId);
             final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
-            metadata.packetIds.add(packetId);
+            metadata.addPacketId(packetId);
             partitions.add(packetId, topic, partitionId);
 
             if (offsetCommit != null)
@@ -1294,7 +1294,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             }
             else
             {
-                metadata.unackedPacketIds.addInt(packetId);
+                metadata.addUnackedPacketId(packetId);
                 inboundUnackedSeqs.addLong(initialSeq);
                 inboundUnackedPacketIds.addInt(packetId);
                 inboundUnackedOffsets.add(metadata);
@@ -2504,9 +2504,9 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         mqttOffsetMetadataRW.producerId(metadata.producerId);
         mqttOffsetMetadataRW.producerEpoch(metadata.producerEpoch);
 
-        if (metadata.packetIds != null)
+        for (int i = 0, size = metadata.packetIdCount(); i < size; i++)
         {
-            metadata.packetIds.forEach(p -> mqttOffsetMetadataRW.appendPacketIds(p.shortValue()));
+            mqttOffsetMetadataRW.appendPacketIds((short) metadata.packetIdAt(i));
         }
         final MqttPublishOffsetMetadataFW offsetMetadata = mqttOffsetMetadataRW.build();
         return offsetHex.toHex(offsetMetadata.buffer(), offsetMetadata.offset(), offsetMetadata.sizeof());

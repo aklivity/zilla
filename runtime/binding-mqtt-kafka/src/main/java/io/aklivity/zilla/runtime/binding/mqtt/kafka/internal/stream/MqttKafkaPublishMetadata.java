@@ -93,20 +93,21 @@ public class MqttKafkaPublishMetadata
     {
         public final long producerId;
         public final short producerEpoch;
-        public final IntArrayList packetIds;
-        public final IntArrayList unackedPacketIds = new IntArrayList();
 
         public long sequence;
         public String topic;
         public int partitionId;
         public int producerSequence;
 
+        private IntArrayList packetIds;
+        private IntArrayList unackedPacketIds;
+
         KafkaOffsetMetadata(
             String topic,
             long producerId,
             short producerEpoch)
         {
-            this(topic, producerId, producerEpoch, new IntArrayList());
+            this(topic, producerId, producerEpoch, null);
         }
 
         KafkaOffsetMetadata(
@@ -117,7 +118,7 @@ public class MqttKafkaPublishMetadata
             this.sequence = 1;
             this.producerId = producerId;
             this.producerEpoch = producerEpoch;
-            this.packetIds = packetIds;
+            this.packetIds = packetIds != null && !packetIds.isEmpty() ? packetIds : null;
         }
 
         KafkaOffsetMetadata(
@@ -126,17 +127,69 @@ public class MqttKafkaPublishMetadata
             short producerEpoch,
             IntArrayList packetIds)
         {
-            this.sequence = 1;
+            this(producerId, producerEpoch, packetIds);
             this.topic = topic.intern();
-            this.producerId = producerId;
-            this.producerEpoch = producerEpoch;
-            this.packetIds = packetIds;
         }
 
         // sequence counts released packets, each unreleased packet in flight has already consumed one more
         long nextSequence()
         {
-            return sequence + packetIds.size();
+            return sequence + packetIdCount();
+        }
+
+        public int packetIdCount()
+        {
+            return packetIds != null ? packetIds.size() : 0;
+        }
+
+        public int packetIdAt(
+            int index)
+        {
+            return packetIds.getInt(index);
+        }
+
+        public void addPacketId(
+            int packetId)
+        {
+            if (packetIds == null)
+            {
+                packetIds = new IntArrayList();
+            }
+            packetIds.addInt(packetId);
+        }
+
+        public void removePacketId(
+            int packetId)
+        {
+            if (packetIds != null)
+            {
+                packetIds.remove((Integer) packetId);
+            }
+        }
+
+        public void addUnackedPacketId(
+            int packetId)
+        {
+            if (unackedPacketIds == null)
+            {
+                unackedPacketIds = new IntArrayList();
+            }
+            unackedPacketIds.addInt(packetId);
+        }
+
+        public void removeUnackedPacketId(
+            int packetId)
+        {
+            if (unackedPacketIds != null)
+            {
+                unackedPacketIds.removeInt(packetId);
+            }
+        }
+
+        public boolean isUnackedPacketId(
+            int packetId)
+        {
+            return unackedPacketIds != null && unackedPacketIds.containsInt(packetId);
         }
     }
 
@@ -176,9 +229,9 @@ public class MqttKafkaPublishMetadata
             mqttOffsetMetadataRW.producerId(metadata.producerId);
             mqttOffsetMetadataRW.producerEpoch(metadata.producerEpoch);
 
-            if (metadata.packetIds != null)
+            for (int i = 0, size = metadata.packetIdCount(); i < size; i++)
             {
-                metadata.packetIds.forEach(p -> mqttOffsetMetadataRW.appendPacketIds(p.shortValue()));
+                mqttOffsetMetadataRW.appendPacketIds((short) metadata.packetIdAt(i));
             }
             final MqttPublishOffsetMetadataFW offsetMetadata = mqttOffsetMetadataRW.build();
             return offsetHex.toHex(offsetMetadata.buffer(), offsetMetadata.offset(), offsetMetadata.sizeof());
@@ -193,7 +246,6 @@ public class MqttKafkaPublishMetadata
         private final MutableDirectBufferEx offsetBuffer;
         private final Consumer<MqttKafkaSessionOffsetMetadataFW.Builder> encodeEntry = this::encodeEntry;
         private final Consumer<MqttKafkaSessionOffsetMetadataFW.Builder> encodeAcknowledgedEntry = this::encodeAcknowledgedEntry;
-        private final IntConsumer appendPacketId = this::appendPacketId;
         private final Map<String, String16FW> encodedTopics = new HashMap<>();
         private final Function<String, String16FW> encodeTopic = String16FW::new;
 
@@ -270,9 +322,9 @@ public class MqttKafkaPublishMetadata
             item.producerId(metadata.producerId);
             item.producerEpoch(metadata.producerEpoch);
             item.producerSequence(metadata.producerSequence);
-            if (metadata.packetIds != null)
+            for (int i = 0, size = metadata.packetIdCount(); i < size; i++)
             {
-                metadata.packetIds.forEachInt(appendPacketId);
+                appendPacketId(metadata.packetIdAt(i));
             }
         }
 
@@ -287,10 +339,10 @@ public class MqttKafkaPublishMetadata
             item.producerId(metadata.producerId);
             item.producerEpoch(metadata.producerEpoch);
             item.producerSequence(metadata.producerSequence);
-            for (int i = 0, size = metadata.packetIds.size(); i < size; i++)
+            for (int i = 0, size = metadata.packetIdCount(); i < size; i++)
             {
-                final int packetId = metadata.packetIds.getInt(i);
-                if (!metadata.unackedPacketIds.containsInt(packetId))
+                final int packetId = metadata.packetIdAt(i);
+                if (!metadata.isUnackedPacketId(packetId))
                 {
                     appendPacketId(packetId);
                 }

@@ -15,12 +15,16 @@
 package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.agrona.collections.IntArrayList;
 import org.junit.Test;
+
+import com.sun.management.ThreadMXBean;
 
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaOffsetMetadata;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaSessionOffsetsHelper;
@@ -83,7 +87,39 @@ public class MqttKafkaSessionOffsetsHelperTest
             assertEquals(expected.producerId, actual.producerId);
             assertEquals(expected.producerEpoch, actual.producerEpoch);
             assertEquals(expected.producerSequence, actual.producerSequence);
-            assertEquals(expected.packetIds, actual.packetIds);
+            assertEquals(expected.packetIdCount(), actual.packetIdCount());
+            for (int p = 0; p < expected.packetIdCount(); p++)
+            {
+                assertEquals(expected.packetIdAt(p), actual.packetIdAt(p));
+            }
         }
+    }
+
+    @Test
+    public void shouldAllocateNoPacketStateUntilPacketRecorded()
+    {
+        final int count = 1000;
+        final KafkaOffsetMetadata[] entries = new KafkaOffsetMetadata[count];
+        final ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        final long threadId = Thread.currentThread().getId();
+
+        final long before = threads.getThreadAllocatedBytes(threadId);
+        for (int i = 0; i < count; i++)
+        {
+            entries[i] = new KafkaOffsetMetadata("sensor/one", 100L, (short) 5);
+        }
+        final long allocated = threads.getThreadAllocatedBytes(threadId) - before;
+
+        assertEquals(0, entries[0].packetIdCount());
+        assertTrue("allocated " + allocated + " bytes for " + count + " entries", allocated < count * 72L);
+
+        entries[0].addPacketId(7);
+        entries[0].addUnackedPacketId(7);
+        assertEquals(1, entries[0].packetIdCount());
+        assertEquals(7, entries[0].packetIdAt(0));
+        assertTrue(entries[0].isUnackedPacketId(7));
+        entries[0].removeUnackedPacketId(7);
+        entries[0].removePacketId(7);
+        assertEquals(0, entries[0].packetIdCount());
     }
 }

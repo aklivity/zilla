@@ -1789,7 +1789,12 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                     if (metadata != null)
                     {
                         metadata.offsets.values().forEach(o ->
-                            o.packetIds.forEach(p -> sessionBuilder.appendPacketIds(p.shortValue())));
+                        {
+                            for (int i = 0, size = o.packetIdCount(); i < size; i++)
+                            {
+                                sessionBuilder.appendPacketIds((short) o.packetIdAt(i));
+                            }
+                        });
                     }
                 }).build();
 
@@ -1856,7 +1861,10 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             final long partitionKey = partitionKey(entry.topic, entry.partitionId);
             this.metadata.offsets.put(partitionKey, entry);
             this.metadata.orderedOffsets.add(entry);
-            entry.packetIds.forEach(p -> this.metadata.partitions.add(p, entry.topic, entry.partitionId));
+            for (int i = 0, size = entry.packetIdCount(); i < size; i++)
+            {
+                this.metadata.partitions.add(entry.packetIdAt(i), entry.topic, entry.partitionId);
+            }
         }
 
         private void onProducerInit(
@@ -2119,7 +2127,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         {
             final long partitionKey = partitionKey(topic, partitionId);
             final KafkaOffsetMetadata offsetMetadata = metadata.offsets.get(partitionKey);
-            offsetMetadata.packetIds.remove((Integer) packetId);
+            offsetMetadata.removePacketId(packetId);
             offsetMetadata.sequence++;
 
             if (isInboundStored())
