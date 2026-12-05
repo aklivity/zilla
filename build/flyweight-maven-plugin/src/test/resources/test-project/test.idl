@@ -605,6 +605,11 @@ scope test
             case TYPE2: ListWithEnumAndVariantWithDefault listValue;
         }
 
+        union UnionWithEnumOfStruct switch (EnumWithInt8)
+        {
+            case ONE: Integers integers;
+        }
+
         struct StructWithNonPrimitiveFields
         {
             string8 stringField;
