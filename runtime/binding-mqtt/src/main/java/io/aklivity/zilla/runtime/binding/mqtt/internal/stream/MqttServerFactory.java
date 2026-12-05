@@ -1852,18 +1852,21 @@ public final class MqttServerFactory implements MqttStreamFactory
             // would advance initialSeq past the window the publish stream has been granted
             final int sizeMax = Math.min(lengthMax, initialBudget - publisher.initialPad);
 
-            final int maximum = sizeMax + publisher.initialPad;
-            final int minimum = Math.min(maximum, Math.max(publisher.initialMin, 1024) + publisher.initialPad);
-
-            int reserved = maximum;
+            int payloadSize = sizeMax;
 
             if (ready && reasonCode == SUCCESS && sizeMax >= 0 &&
                 canPublish && publisher.debit != null && lengthMax != 0)
             {
-                reserved = publisher.debit.claim(traceId, minimum, maximum);
+                final int minimum = Math.min(sizeMax, Math.max(publisher.initialMin, 1024));
+                final int deferred = server.decodeablePublishPayloadBytes - sizeMax;
+                final int copies = server.decodedRetained && retainAvailable(server.capabilities) ? 2 : 1;
+
+                final int claimed = sizeMax == 0 ? 0 : publisher.debit.claim(traceId, minimum, sizeMax, deferred, copies);
+
+                payloadSize = claimed != 0 ? claimed : -1;
             }
 
-            final int payloadSize = reserved - publisher.initialPad;
+            final int reserved = payloadSize + publisher.initialPad;
 
             if (ready && reasonCode == SUCCESS && payloadSize >= 0)
             {
@@ -3216,6 +3219,11 @@ public final class MqttServerFactory implements MqttStreamFactory
         {
             final long traceId = abort.traceId();
             final long authorization = abort.authorization();
+
+            if (!willPayloadPending())
+            {
+                cleanupDecodeSlot();
+            }
 
             if (decodeSlot == NO_SLOT)
             {
@@ -8979,7 +8987,11 @@ public final class MqttServerFactory implements MqttStreamFactory
                 if (budgetId != 0L && debit == null)
                 {
                     debit = context.supplyDebit(initialId, budgetId, MqttServer.this::decodeNetwork);
-                    debit.declare(traceId, 0, 0);
+                }
+
+                if (debit != null)
+                {
+                    debit.declare(traceId, padding, 0);
                 }
 
                 if (StreamState.initialClosing(state))
