@@ -990,8 +990,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 KafkaA2aError.json(KafkaA2aError.INTERNAL_ERROR_CODE, KafkaA2aError.REPLY_TOO_LARGE_MESSAGE));
             server.onRequestFailed(this, traceId, authorization);
 
-            replyAck = replySeq;
-            doA2aWindow(traceId, authorization);
+            doA2aReset(traceId, authorization);
         }
 
         private void onA2aEnd(
@@ -1552,15 +1551,6 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         OctetsFW payload)
     {
         client.replyAck = client.replySeq;
-
-        if (hasFin(flags))
-        {
-            client.doA2aReset(traceId, authorization);
-        }
-        else
-        {
-            client.doA2aWindow(traceId, authorization);
-        }
     }
 
     private void onKafkaStreamInitializationSignal(
