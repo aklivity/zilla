@@ -94,4 +94,24 @@ public class A2aKafkaProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.message.request.100k/client",
+        "${kafka}/send.message.request.100k/server"})
+    public void shouldSendMessageRequest100k() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.message.request.aborted/client",
+        "${kafka}/send.message.request.aborted/server"})
+    public void shouldSendMessageRequestAborted() throws Exception
+    {
+        k3po.finish();
+    }
 }
