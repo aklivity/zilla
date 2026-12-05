@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaEventInspector.KIND_ERROR;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_ARTIFACT_UPDATE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_STATUS_UPDATE;
@@ -102,6 +103,53 @@ public class A2aKafkaEventInspectorTest
         assertTrue(inspect(true, "{\"task\":{\"id\":\"t-1\",\"status\":{\"state\":\"TASK_STATE_UNKNOWN\"}}}"));
 
         assertEquals(A2aTaskState.UNSPECIFIED, inspector.state);
+    }
+
+    @Test
+    public void shouldInspectError()
+    {
+        assertTrue(inspect(true, "{\"code\":-32602,\"message\":\"Invalid params\"}"));
+
+        assertEquals(KIND_ERROR, inspector.kind);
+        assertEquals(-32602, inspector.errorCode);
+        assertEquals("Invalid params", inspector.errorMessage);
+    }
+
+    @Test
+    public void shouldInspectErrorWithData()
+    {
+        assertTrue(inspect(true,
+            "{\"message\":\"Invalid params\",\"data\":{\"code\":1,\"message\":\"nested\"},\"code\":-32602}"));
+
+        assertEquals(KIND_ERROR, inspector.kind);
+        assertEquals(-32602, inspector.errorCode);
+        assertEquals("Invalid params", inspector.errorMessage);
+    }
+
+    @Test
+    public void shouldNotInspectErrorWithoutCode()
+    {
+        assertTrue(inspect(true, "{\"message\":\"Invalid params\"}"));
+
+        assertEquals(KIND_MESSAGE, inspector.kind);
+        assertEquals(A2aKafkaEventInspector.NO_CODE, inspector.errorCode);
+    }
+
+    @Test
+    public void shouldNotInspectNestedMessageAsError()
+    {
+        assertTrue(inspect(true, "{\"message\":{\"messageId\":\"m-1\"},\"code\":1}"));
+
+        assertEquals(KIND_MESSAGE, inspector.kind);
+        assertNull(inspector.errorMessage);
+    }
+
+    @Test
+    public void shouldNotInspectUnwrappedError()
+    {
+        assertTrue(inspect(false, "{\"code\":-32602,\"message\":\"Invalid params\"}"));
+
+        assertEquals(KIND_TASK, inspector.kind);
     }
 
     @Test
