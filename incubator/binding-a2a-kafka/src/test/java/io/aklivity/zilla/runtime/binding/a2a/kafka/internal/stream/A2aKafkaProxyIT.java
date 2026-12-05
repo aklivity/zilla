@@ -78,6 +78,16 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
+        "${app}/get.task.error/client",
+        "${kafka}/get.task.error/server"})
+    public void shouldGetTaskError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
         "${app}/cancel.task/client",
         "${kafka}/cancel.task/server"})
     public void shouldCancelTask() throws Exception

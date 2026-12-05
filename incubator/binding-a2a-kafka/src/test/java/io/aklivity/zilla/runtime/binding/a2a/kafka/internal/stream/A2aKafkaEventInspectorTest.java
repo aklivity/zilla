@@ -145,9 +145,19 @@ public class A2aKafkaEventInspectorTest
     }
 
     @Test
-    public void shouldNotInspectUnwrappedError()
+    public void shouldInspectUnwrappedError()
     {
-        assertTrue(inspect(false, "{\"code\":-32602,\"message\":\"Invalid params\"}"));
+        assertTrue(inspect(false, "{\"code\":-32001,\"message\":\"Task not found\"}"));
+
+        assertEquals(KIND_ERROR, inspector.kind);
+        assertEquals(-32001, inspector.errorCode);
+        assertEquals("Task not found", inspector.errorMessage);
+    }
+
+    @Test
+    public void shouldNotInspectUnwrappedTaskAsError()
+    {
+        assertTrue(inspect(false, "{\"id\":\"t-1\",\"contextId\":\"c-1\",\"status\":{\"state\":\"TASK_STATE_WORKING\"}}"));
 
         assertEquals(KIND_TASK, inspector.kind);
     }

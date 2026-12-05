@@ -62,6 +62,8 @@ final class A2aKafkaEventInspector
     private static final int LEAF_NONE = 0;
     private static final int LEAF_MESSAGE_ID = 1;
 
+    private static final int ERROR_DEPTH = 1;
+
     private static final int ROOT_NONE = 0;
     private static final int ROOT_CODE = 1;
     private static final int ROOT_MESSAGE = 2;
@@ -149,7 +151,7 @@ final class A2aKafkaEventInspector
             kind = NO_KIND;
         }
 
-        kind = wrapped && errorCode != NO_CODE && errorMessage != null ? KIND_ERROR : kind;
+        kind = errorCode != NO_CODE && errorMessage != null ? KIND_ERROR : kind;
 
         parser.reset();
 
@@ -170,11 +172,12 @@ final class A2aKafkaEventInspector
     {
         final JsonStringView key = parser.getStringView();
 
+        root = depth == ERROR_DEPTH ? rootOf(key) : root;
+
         if (depth == memberDepth - 1)
         {
             final int candidate = kindOf(key);
             kind = candidate != NO_KIND ? candidate : kind;
-            root = rootOf(key);
         }
         else if (depth == memberDepth)
         {
@@ -197,7 +200,7 @@ final class A2aKafkaEventInspector
         int depth,
         int memberDepth)
     {
-        if (depth == memberDepth - 1 && root == ROOT_CODE)
+        if (depth == ERROR_DEPTH && root == ROOT_CODE)
         {
             errorCode = parser.getInt();
         }
@@ -207,9 +210,9 @@ final class A2aKafkaEventInspector
         int depth,
         int memberDepth)
     {
-        if (depth == memberDepth - 1)
+        if (depth == ERROR_DEPTH && root == ROOT_MESSAGE)
         {
-            errorMessage = root == ROOT_MESSAGE ? parser.getString() : errorMessage;
+            errorMessage = parser.getString();
         }
         else if (depth == memberDepth)
         {

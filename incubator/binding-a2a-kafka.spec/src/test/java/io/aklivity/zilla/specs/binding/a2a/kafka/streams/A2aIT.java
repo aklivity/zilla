@@ -56,6 +56,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/get.task.error/client",
+        "${app}/get.task.error/server"})
+    public void shouldGetTaskError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/cancel.task/client",
         "${app}/cancel.task/server"})
     public void shouldCancelTask() throws Exception
