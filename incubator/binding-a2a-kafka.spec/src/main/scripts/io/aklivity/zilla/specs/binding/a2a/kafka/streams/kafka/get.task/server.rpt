@@ -74,7 +74,7 @@ write zilla:data.ext ${kafka:dataEx()
                                 .timestamp(kafka:timestamp())
                                 .partition(0, 1, 2)
                                 .progress(0, 2)
-                                .key("id-1")
+                                .key("corr-1")
                                 .build()
                             .build()}
 write '{"id":"id-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}'

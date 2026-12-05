@@ -72,7 +72,7 @@ read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
                              .fetch()
-                               .key("t-1")
+                               .key("corr-1")
                                .build()
                            .build()}
 read '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
