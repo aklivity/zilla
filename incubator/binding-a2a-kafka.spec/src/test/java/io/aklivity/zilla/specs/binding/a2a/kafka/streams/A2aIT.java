@@ -62,4 +62,22 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.message.error/client",
+        "${app}/send.message.error/server"})
+    public void shouldSendMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.rejected/client",
+        "${app}/send.message.rejected/server"})
+    public void shouldSendMessageRejected() throws Exception
+    {
+        k3po.finish();
+    }
 }
