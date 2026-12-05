@@ -27,6 +27,13 @@ scope a2a
         AUTH_REQUIRED(8)
     }
 
+    enum A2aFlag (uint8)
+    {
+        UNSPECIFIED(0),
+        FALSE(1),
+        TRUE(2)
+    }
+
     scope stream
     {
         union A2aBeginEx switch (uint8) extends core::stream::Extension
@@ -178,6 +185,7 @@ scope a2a
             string16 taskId;
             string16 contextId = null;
             A2aTaskState state = UNSPECIFIED;
+            string16 messageId = null;
             int32 deferred = 0;
         }
 
@@ -185,6 +193,7 @@ scope a2a
         {
             string16 taskId = null;
             string16 contextId = null;
+            string16 messageId = null;
             int32 deferred = 0;
         }
 
@@ -193,6 +202,7 @@ scope a2a
             string16 taskId;
             string16 contextId = null;
             A2aTaskState state = UNSPECIFIED;
+            string16 messageId = null;
             int32 deferred = 0;
         }
 
@@ -201,6 +211,8 @@ scope a2a
             string16 taskId;
             string16 contextId = null;
             string16 artifactId = null;
+            A2aFlag append = UNSPECIFIED;
+            A2aFlag lastChunk = UNSPECIFIED;
             int32 deferred = 0;
         }
 
