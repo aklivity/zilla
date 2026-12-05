@@ -453,6 +453,18 @@ public class ClientProduceIT
     @Test
     @Configuration("client.yaml")
     @Specification({
+        "${app}/message.value.10k/client",
+        "${net}/message.value.10k/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_BYTES_NAME, value = "7680")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "16384")
+    public void shouldSendMessageValue10kWithSlotLargerThanProduceMaxBytes() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
         "${app}/message.value.100k/client",
         "${net}/message.value.100k/server"})
     public void shouldSendMessageValue100k() throws Exception
