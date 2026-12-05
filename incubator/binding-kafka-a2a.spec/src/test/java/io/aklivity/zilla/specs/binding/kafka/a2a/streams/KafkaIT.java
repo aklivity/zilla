@@ -182,6 +182,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.reply.known.length.aborted/client",
+        "${kafka}/send.message.reply.known.length.aborted/server"})
+    public void shouldSendMessageReplyKnownLengthAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.reply.too.large/client",
         "${kafka}/send.message.reply.too.large/server"})
     public void shouldSendMessageReplyTooLarge() throws Exception

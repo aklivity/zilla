@@ -888,6 +888,13 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         {
             cleanupEncodeSlot();
 
+            replyDecoder = decodeReplyIgnore;
+
+            if (producer != null)
+            {
+                producer.cleanup(traceId, authorization);
+            }
+
             producer = new KafkaProducer(this);
             encodeSlot = encodePool.acquire(producer.initialId);
 
@@ -1130,8 +1137,6 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             long traceId,
             long authorization)
         {
-            replyDecoder = decodeReplyIgnore;
-
             doKafkaReply(traceId, authorization,
                 KafkaA2aError.json(KafkaA2aError.INTERNAL_ERROR_CODE, KafkaA2aError.REPLY_TOO_LARGE_MESSAGE));
             server.onRequestFailed(this, traceId, authorization);

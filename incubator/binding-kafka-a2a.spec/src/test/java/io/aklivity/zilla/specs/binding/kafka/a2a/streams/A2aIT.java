@@ -155,6 +155,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/send.message.reply.known.length.aborted/client",
+        "${app}/send.message.reply.known.length.aborted/server"})
+    public void shouldSendMessageReplyKnownLengthAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.reply.too.large/client",
         "${app}/send.message.reply.too.large/server"})
     public void shouldSendMessageReplyTooLarge() throws Exception
