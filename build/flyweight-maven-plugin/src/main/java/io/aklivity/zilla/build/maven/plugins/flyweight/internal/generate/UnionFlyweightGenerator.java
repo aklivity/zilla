@@ -1735,9 +1735,10 @@ public final class UnionFlyweightGenerator extends ClassSpecGenerator
 
                     code = CodeBlock.builder();
                     code.addStatement("kind($L)", kind(name))
-                        .addStatement("int newLimit = limit() + field.sizeof()")
+                        .addStatement("int fieldOffset = offset() + $L", offset(name))
+                        .addStatement("int newLimit = fieldOffset + field.sizeof()")
                         .addStatement("checkLimit(newLimit, maxLimit())")
-                        .addStatement("buffer().putBytes(limit(), field.buffer(), field.offset(), field.sizeof())")
+                        .addStatement("buffer().putBytes(fieldOffset, field.buffer(), field.offset(), field.sizeof())")
                         .addStatement("limit(newLimit)")
                         .addStatement("return this");
                     builder.addMethod(methodBuilder(methodName(name))
