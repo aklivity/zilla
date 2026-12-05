@@ -76,7 +76,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -1791,7 +1790,7 @@ public final class MqttClientFactory implements MqttStreamFactory
                     .typeId(mqttTypeId)
                     .session(sessionBuilder -> sessionBuilder
                         .flags(flags)
-                        .expiry((int) TimeUnit.MILLISECONDS.toSeconds(sessionExpiry))
+                        .expiry(sessionExpiry)
                         .subscribeQosMax(SUBSCRIBE_QOS_MAX)
                         .publishQosMax(maximumQos)
                         .packetSizeMax(maximumPacketSize)
