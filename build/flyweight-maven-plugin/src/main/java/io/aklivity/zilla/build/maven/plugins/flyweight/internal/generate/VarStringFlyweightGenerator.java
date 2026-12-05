@@ -18,6 +18,8 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromBuffer;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyWholeArray;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
@@ -58,7 +60,7 @@ public final class VarStringFlyweightGenerator extends ClassSpecGenerator
         this.varintType = stringType.peerClass("Varuint32nFW");
         this.classBuilder = classBuilder(thisName).superclass(stringType).addModifiers(PUBLIC, FINAL);
         this.builderClassBuilder = new BuilderClassBuilder(stringType, thisName,
-                stringType.nestedClass("Builder"), varintType, varintType.nestedClass("Builder"));
+                stringType.nestedClass("Builder"), varintType, varintType.nestedClass("Builder"), accessor);
     }
 
     @Override
@@ -266,6 +268,7 @@ public final class VarStringFlyweightGenerator extends ClassSpecGenerator
         private final ClassName stringType;
         private final ClassName varStringType;
         private final ClassName varintType;
+        private final Accessor accessor;
         private final ClassName varintBuilderType;
 
         private BuilderClassBuilder(
@@ -273,8 +276,10 @@ public final class VarStringFlyweightGenerator extends ClassSpecGenerator
             ClassName varStringType,
             ClassName builderRawType,
             ClassName varintType,
-            ClassName varintBuilderType)
+            ClassName varintBuilderType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             TypeName builderType = ParameterizedTypeName.get(builderRawType, varStringType);
 
             this.stringType = stringType;
@@ -354,8 +359,8 @@ public final class VarStringFlyweightGenerator extends ClassSpecGenerator
                     .addStatement("$T length = lengthRW.set(len).build()", varintType)
                     .addStatement("int newLimit = length.limit() + length.value()")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putBytes(length.limit(), value.buffer(), " +
-                            "value.offset() + value.fieldSizeLength(), len)")
+                    .addStatement("$L", copyFromBuffer(accessor, "length.limit()", "value.buffer()",
+                            "value.offset() + value.fieldSizeLength()", "len"))
                     .addStatement("limit(newLimit)")
                     .endControlFlow()
                     .addStatement("valueSet = true")
@@ -376,7 +381,7 @@ public final class VarStringFlyweightGenerator extends ClassSpecGenerator
                     .addStatement("$T length = lengthRW.set(srcLength).build()", varintType)
                     .addStatement("int newLimit = length.limit() + length.value()")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putBytes(length.limit(), srcBuffer, srcOffset, srcLength)")
+                    .addStatement("$L", copyFromBuffer(accessor, "length.limit()", "srcBuffer", "srcOffset", "srcLength"))
                     .addStatement("limit(newLimit)")
                     .addStatement("valueSet = true")
                     .addStatement("return this")
@@ -399,7 +404,7 @@ public final class VarStringFlyweightGenerator extends ClassSpecGenerator
                     .addStatement("$T length = lengthRW.set(charBytes.length).build()", varintType)
                     .addStatement("int newLimit = length.limit() + length.value()")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putBytes(length.limit(), charBytes)")
+                    .addStatement("$L", copyWholeArray(accessor, "length.limit()", "charBytes"))
                     .addStatement("limit(newLimit)")
                     .endControlFlow()
                     .addStatement("valueSet = true")
