@@ -56,6 +56,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheProduceI
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheProduceLog;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTopic;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTrailerEnvelope;
+import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTrailerWorkBuffers;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaBindingConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaRouteConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaTopicType;
@@ -180,6 +181,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
     private final MutableDirectBufferEx extBuffer;
     private final MutableDirectBufferEx transformBuffer;
     private final MutableDirectBufferEx trailersMergeBuffer;
+    private final KafkaCacheTrailerWorkBuffers trailerWorkBuffers;
+    private final KafkaCacheTrailerEnvelope noTransformEnvelope;
     private final LongUnaryOperator supplyReplyId;
     private final LongSupplier supplyTraceId;
     private final LongSupplier supplyBudgetId;
@@ -216,6 +219,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         this.extBuffer = context.writeBuffer("extension");
         this.transformBuffer = context.writeBuffer("transform");
         this.trailersMergeBuffer = context.writeBuffer("trailersMerge");
+        this.trailerWorkBuffers = new KafkaCacheTrailerWorkBuffers();
+        this.noTransformEnvelope = new KafkaCacheTrailerEnvelope(trailerWorkBuffers);
         this.bufferPool = context.bufferPool();
         this.creditor = context.creditor();
         this.clock = context.clock();
@@ -1448,7 +1453,9 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.leaderId = leaderId;
             this.authorization = authorization;
-            this.transformValueEnvelope = new KafkaCacheTrailerEnvelope();
+            this.transformValueEnvelope = topicType.valueModel != null
+                ? new KafkaCacheTrailerEnvelope(trailerWorkBuffers)
+                : noTransformEnvelope;
             this.transformKey = KafkaCacheModel.encoder(topicType.keyModel, ModelEnvelope.NONE, transformBuffer);
             this.transformValue =
                 KafkaCacheModel.encoder(topicType.valueModel, transformValueEnvelope, transformBuffer);
