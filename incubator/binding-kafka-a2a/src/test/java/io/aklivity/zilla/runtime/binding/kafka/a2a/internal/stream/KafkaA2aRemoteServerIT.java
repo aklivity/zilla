@@ -99,4 +99,34 @@ public class KafkaA2aRemoteServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.fragmented/server",
+        "${app}/send.message.reply.fragmented/server"})
+    public void shouldSendMessageReplyFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.too.large/server",
+        "${app}/send.message.reply.too.large/server"})
+    public void shouldSendMessageReplyTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.request.100k/server",
+        "${app}/send.message.request.100k/server"})
+    public void shouldSendMessageRequest100k() throws Exception
+    {
+        k3po.finish();
+    }
 }

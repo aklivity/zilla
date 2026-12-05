@@ -62,4 +62,31 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.message.reply.fragmented/client",
+        "${app}/send.message.reply.fragmented/server"})
+    public void shouldSendMessageReplyFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.reply.too.large/client",
+        "${app}/send.message.reply.too.large/server"})
+    public void shouldSendMessageReplyTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.request.100k/client",
+        "${app}/send.message.request.100k/server"})
+    public void shouldSendMessageRequest100k() throws Exception
+    {
+        k3po.finish();
+    }
 }
