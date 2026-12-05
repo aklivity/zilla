@@ -45,4 +45,14 @@ public class ClientStreamRpcIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/message.exchange.shared.budget/client",
+        "${app}/message.exchange.shared.budget/server",
+    })
+    public void shouldEstablishClientStreamRpcWithSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
 }
