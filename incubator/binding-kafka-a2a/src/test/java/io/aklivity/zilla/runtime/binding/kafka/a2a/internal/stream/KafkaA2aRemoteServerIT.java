@@ -71,4 +71,32 @@ public class KafkaA2aRemoteServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.error/server",
+        "${app}/send.message.error/server"})
+    public void shouldSendMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.missing.operation/server"})
+    public void shouldSendMessageMissingOperation() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.missing.correlation.id/server"})
+    public void shouldSendMessageMissingCorrelationId() throws Exception
+    {
+        k3po.finish();
+    }
 }

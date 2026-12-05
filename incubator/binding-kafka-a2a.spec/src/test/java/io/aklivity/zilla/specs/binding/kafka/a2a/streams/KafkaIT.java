@@ -53,4 +53,31 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.error/client",
+        "${kafka}/send.message.error/server"})
+    public void shouldSendMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.missing.operation/client",
+        "${kafka}/send.message.missing.operation/server"})
+    public void shouldSendMessageMissingOperation() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.missing.correlation.id/client",
+        "${kafka}/send.message.missing.correlation.id/server"})
+    public void shouldSendMessageMissingCorrelationId() throws Exception
+    {
+        k3po.finish();
+    }
 }
