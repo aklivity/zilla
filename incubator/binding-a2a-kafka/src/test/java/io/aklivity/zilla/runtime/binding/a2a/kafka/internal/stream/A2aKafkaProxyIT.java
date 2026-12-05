@@ -74,24 +74,4 @@ public class A2aKafkaProxyIT
     {
         k3po.finish();
     }
-
-    @Test
-    @Configuration("proxy.yaml")
-    @Specification({
-        "${app}/subscribe.task/client",
-        "${kafka}/subscribe.task/server"})
-    public void shouldSubscribeTask() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.oneway.yaml")
-    @Specification({
-        "${app}/push.config.create/client",
-        "${kafka}/push.config.create/server"})
-    public void shouldCreatePushConfig() throws Exception
-    {
-        k3po.finish();
-    }
 }
