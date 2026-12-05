@@ -478,24 +478,4 @@ public class A2aServerIT
     {
         k3po.finish();
     }
-
-    @Test
-    @Configuration("server.push.yaml")
-    @Specification({
-        "${net}/push.notify/client",
-        "${app}/push.notify/server"})
-    public void shouldNotifyPush() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("server.push.yaml")
-    @Specification({
-        "${net}/push.notify.rejected/client",
-        "${app}/push.notify.rejected/server"})
-    public void shouldRejectPushNotify() throws Exception
-    {
-        k3po.finish();
-    }
 }

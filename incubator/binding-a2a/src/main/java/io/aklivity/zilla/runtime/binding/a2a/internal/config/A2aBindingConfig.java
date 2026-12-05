@@ -47,7 +47,6 @@ public final class A2aBindingConfig
     public final A2aDialects dialects;
     public final String url;
     public final String basePath;
-    public final String pushPath;
 
     private final List<A2aRouteConfig> routes;
     private final Pattern credentialsPattern;
@@ -80,11 +79,6 @@ public final class A2aBindingConfig
 
         this.url = options != null ? options.url : null;
         this.basePath = url != null ? normalize(URI.create(url).getPath()) : null;
-        this.pushPath = Optional.ofNullable(options)
-            .map(o -> o.serverPush)
-            .map(p -> p.path)
-            .map(A2aBindingConfig::normalize)
-            .orElse(null);
     }
 
     public A2aRouteConfig resolve(
@@ -137,23 +131,6 @@ public final class A2aBindingConfig
     public boolean secured()
     {
         return guard != null;
-    }
-
-    public boolean pushConfigured()
-    {
-        return options != null && options.serverPush != null;
-    }
-
-    public boolean isPushPath(
-        String path)
-    {
-        return pushPath != null && path != null && path.startsWith(pushPath + PATH_ROOT);
-    }
-
-    public String pushConfigId(
-        String path)
-    {
-        return path.substring(pushPath.length() + 1);
     }
 
     public static boolean isCardPath(

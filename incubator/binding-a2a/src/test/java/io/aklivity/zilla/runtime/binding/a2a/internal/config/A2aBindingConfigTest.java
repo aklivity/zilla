@@ -56,8 +56,6 @@ public class A2aBindingConfigTest
 
         assertThat(binding.url, nullValue());
         assertThat(binding.basePath, nullValue());
-        assertThat(binding.pushPath, nullValue());
-        assertThat(binding.isPushPath("/a2a/push/c-1"), equalTo(false));
         assertThat(binding.dialects.resolve("1.0", "SendMessage"), notNullValue());
         assertThat(binding.dialects.resolve("0.3", "message/send"), notNullValue());
     }
@@ -71,23 +69,6 @@ public class A2aBindingConfigTest
 
         assertThat(binding.dialects.resolve("1.0", "SendMessage"), notNullValue());
         assertThat(binding.dialects.resolve("0.3", "message/send"), nullValue());
-    }
-
-    @Test
-    public void shouldMatchPushPath()
-    {
-        final A2aBindingConfig binding = new A2aBindingConfig(server(A2aOptionsConfig.builder()
-            .serverPush()
-                .url("http://localhost:8080/a2a/push")
-                .path("/a2a/push/")
-                .build()
-            .build()), context);
-
-        assertThat(binding.pushPath, equalTo("/a2a/push"));
-        assertThat(binding.isPushPath("/a2a/push/sealed-1"), equalTo(true));
-        assertThat(binding.isPushPath("/a2a/push"), equalTo(false));
-        assertThat(binding.isPushPath(null), equalTo(false));
-        assertThat(binding.pushConfigId("/a2a/push/sealed-1"), equalTo("sealed-1"));
     }
 
     @Test

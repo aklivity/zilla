@@ -15,32 +15,12 @@
 
 ---
 name: test
-vaults:
-  secrets0:
-    type: test
-    options:
-      wrap:
-        - alias: a2a-push
-          entry: |
-            -----BEGIN SECRET KEY-----
-            jOl3tg1ZDuqTrzB7WOVaUOEoezst8sz/ywPPbsGE8bA=
-            -----END SECRET KEY-----
 bindings:
-  app0:
+  net0:
     type: a2a
-    kind: proxy
+    kind: server
     options:
       push:
-        url: http://localhost:8080/a2a/push
-        vault: secrets0
-        key: a2a-push
-        ttl: PT24H
-        maxLength: 128
-        allow:
-          - https://*.example.com/hooks/*
-          - https://*.example.com/webhook
-        exit: app2
-    routes:
-      - when:
-          - agent: weather
-        exit: app1
+        url: https://gateway.example.com/agents/push
+        path: /agents/push
+    exit: app0

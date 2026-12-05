@@ -22,7 +22,6 @@ import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeg
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_DELETE;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_GET;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_NOTIFY;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
@@ -113,7 +112,6 @@ public final class A2aProxyFactory implements A2aStreamFactory
     private final Long2ObjectHashMap<A2aProxyBindingConfig> bindings = new Long2ObjectHashMap<>();
     private final Long2ObjectHashMap<A2aAgentCache> caches = new Long2ObjectHashMap<>();
     private final A2aDiscoveryFactory discovery;
-    private final A2aProxyPushFactory push;
 
     public A2aProxyFactory(
         A2aConfiguration config,
@@ -131,7 +129,6 @@ public final class A2aProxyFactory implements A2aStreamFactory
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.decodeMax = decodePool.slotCapacity();
         this.discovery = new A2aDiscoveryFactory(config, context);
-        this.push = new A2aProxyPushFactory(this, context);
     }
 
     public A2aAgentCards cards(
@@ -197,15 +194,7 @@ public final class A2aProxyFactory implements A2aStreamFactory
         {
             final A2aBeginExFW beginEx = a2aBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
 
-            final MessageConsumer pushStream = beginEx != null
-                ? push.newStream(binding, beginEx, authorization, sender, originId, routedId, initialId)
-                : null;
-
-            if (pushStream != null)
-            {
-                newStream = pushStream;
-            }
-            else if (beginEx != null)
+            if (beginEx != null)
             {
                 final String agent = agentOf(beginEx);
 
@@ -253,7 +242,6 @@ public final class A2aProxyFactory implements A2aStreamFactory
         case KIND_PUSH_CONFIG_LIST -> beginEx.pushConfigList().agent().asString();
         case KIND_PUSH_CONFIG_DELETE -> beginEx.pushConfigDelete().agent().asString();
         case KIND_EXTENDED_AGENT_CARD -> beginEx.extendedAgentCard().agent().asString();
-        case KIND_PUSH_NOTIFY -> beginEx.pushNotify().agent().asString();
         default -> null;
         };
     }
@@ -273,7 +261,6 @@ public final class A2aProxyFactory implements A2aStreamFactory
         case KIND_PUSH_CONFIG_GET -> beginEx.pushConfigGet().contentLength();
         case KIND_PUSH_CONFIG_LIST -> beginEx.pushConfigList().contentLength();
         case KIND_PUSH_CONFIG_DELETE -> beginEx.pushConfigDelete().contentLength();
-        case KIND_PUSH_NOTIFY -> beginEx.pushNotify().contentLength();
         default -> 0;
         };
     }

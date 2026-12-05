@@ -33,19 +33,15 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
     private static final String URL_NAME = "url";
     private static final String SERVER_NAME = "server";
     private static final String VERSIONS_NAME = "versions";
-    private static final String PUSH_NAME = "push";
     private static final String AUTHORIZATION_NAME = "authorization";
     private static final String AUTHORIZATION_CREDENTIALS_DEFAULT = "Bearer {credentials}";
     private static final String CACHE_NAME = "cache";
     private static final String DISCOVERY_NAME = "discovery";
 
-    private final A2aServerPushConfigAdapter serverPush = new A2aServerPushConfigAdapter();
     private final A2aAuthorizationConfigAdapter authorization =
         new A2aAuthorizationConfigAdapter(AUTHORIZATION_CREDENTIALS_DEFAULT);
     private final A2aCacheConfigAdapter cache = new A2aCacheConfigAdapter();
     private final A2aDiscoveryConfigAdapter discovery;
-    private final A2aProxyPushConfigAdapter proxyPush = new A2aProxyPushConfigAdapter();
-    private final A2aClientPushConfigAdapter clientPush = new A2aClientPushConfigAdapter();
 
     public A2aOptionsConfigAdapter()
     {
@@ -83,11 +79,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
             object.add(VERSIONS_NAME, versions);
         }
 
-        if (a2aOptions.serverPush != null)
-        {
-            object.add(PUSH_NAME, serverPush.adaptToJson(a2aOptions.serverPush));
-        }
-
         if (a2aOptions.authorization != null)
         {
             object.add(AUTHORIZATION_NAME, authorization.adaptToJson(a2aOptions.authorization));
@@ -101,16 +92,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         if (a2aOptions.discovery != null)
         {
             object.add(DISCOVERY_NAME, discovery.adaptToJson(a2aOptions.discovery));
-        }
-
-        if (a2aOptions.proxyPush != null)
-        {
-            object.add(PUSH_NAME, proxyPush.adaptToJson(a2aOptions.proxyPush));
-        }
-
-        if (a2aOptions.clientPush != null)
-        {
-            object.add(PUSH_NAME, clientPush.adaptToJson(a2aOptions.clientPush));
         }
 
         return object.build();
@@ -137,24 +118,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
             builder.versions(object.getJsonArray(VERSIONS_NAME).getValuesAs(JsonString.class).stream()
                 .map(JsonString::getString)
                 .toList());
-        }
-
-        if (object.containsKey(PUSH_NAME))
-        {
-            JsonObject push = object.getJsonObject(PUSH_NAME);
-            if (push.containsKey(A2aProxyPushConfigAdapter.VAULT_NAME))
-            {
-                builder.proxyPush(proxyPush.adaptFromJson(push));
-            }
-            else if (push.containsKey(A2aClientPushConfigAdapter.ALLOW_NAME) ||
-                push.containsKey(A2aClientPushConfigAdapter.MAX_LENGTH_NAME))
-            {
-                builder.clientPush(clientPush.adaptFromJson(push));
-            }
-            else
-            {
-                builder.serverPush(serverPush.adaptFromJson(push));
-            }
         }
 
         if (object.containsKey(AUTHORIZATION_NAME))

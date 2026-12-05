@@ -61,9 +61,6 @@ public class A2aOptionsConfigAdapterTest
             versions:
               - "1.0"
               - "0.3"
-            push:
-              url: "https://gateway.example.com/agents/push"
-              path: /agents/push
             authorization:
               test0:
                 credentials: "Bearer {credentials}"
@@ -74,14 +71,11 @@ public class A2aOptionsConfigAdapterTest
         assertThat(options, not(nullValue()));
         assertThat(options.url, equalTo("https://gateway.example.com/agents"));
         assertThat(options.versions, contains("1.0", "0.3"));
-        assertThat(options.serverPush.url, equalTo("https://gateway.example.com/agents/push"));
-        assertThat(options.serverPush.path, equalTo("/agents/push"));
         assertThat(options.authorization.name, equalTo("test0"));
         assertThat(options.authorization.credentials, equalTo("Bearer {credentials}"));
         assertThat(options.server, nullValue());
         assertThat(options.cache, nullValue());
         assertThat(options.discovery, nullValue());
-        assertThat(options.proxyPush, nullValue());
     }
 
     @Test
@@ -90,10 +84,6 @@ public class A2aOptionsConfigAdapterTest
         A2aOptionsConfig options = A2aOptionsConfig.builder()
             .url("https://gateway.example.com/agents")
             .versions(List.of("1.0", "0.3"))
-            .serverPush()
-                .url("https://gateway.example.com/agents/push")
-                .path("/agents/push")
-                .build()
             .authorization()
                 .name("test0")
                 .credentials("Bearer {credentials}")
@@ -108,9 +98,6 @@ public class A2aOptionsConfigAdapterTest
             versions:
               - "1.0"
               - "0.3"
-            push:
-              url: "https://gateway.example.com/agents/push"
-              path: /agents/push
             authorization:
               test0:
                 credentials: "Bearer {credentials}"
@@ -158,35 +145,10 @@ public class A2aOptionsConfigAdapterTest
         assertThat(options, not(nullValue()));
         assertThat(options.url, nullValue());
         assertThat(options.versions, nullValue());
-        assertThat(options.serverPush, nullValue());
         assertThat(options.authorization, nullValue());
         assertThat(options.server, nullValue());
         assertThat(options.cache, nullValue());
         assertThat(options.discovery, nullValue());
-        assertThat(options.proxyPush, nullValue());
-        assertThat(options.clientPush, nullValue());
-    }
-
-    @Test
-    public void shouldReadClientPushOptions()
-    {
-        String text =
-            """
-            server: "http://localhost:8080/a2a"
-            push:
-              allow:
-                - https://*.example.com/hooks/*
-              maxLength: 4096
-            """;
-
-        A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
-
-        assertThat(options.clientPush.allow, contains("https://*.example.com/hooks/*"));
-        assertThat(options.clientPush.maxLength, equalTo(4096));
-        assertThat(options.serverPush, nullValue());
-        assertThat(options.proxyPush, nullValue());
-        assertThat(jsonb.toJson(options), equalTo(
-            text.replace("- https://*.example.com/hooks/*", "- \"https://*.example.com/hooks/*\"")));
     }
 
     @Test
@@ -272,17 +234,6 @@ public class A2aOptionsConfigAdapterTest
                   skills: 2
                   description: 1
                 type: keyword
-            push:
-              vault: secrets0
-              key: a2a-push
-              ttl: PT24H
-              maxLength: 2048
-              allow:
-                - "https://*.example.com/hooks/*"
-              exit: app2
-              authorization:
-                test1:
-                  credentials: push-token
             """;
 
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
@@ -299,15 +250,6 @@ public class A2aOptionsConfigAdapterTest
         assertThat(options.discovery.search.weights.get("description"), equalTo(1.0));
         assertThat(options.discovery.search.indexes, hasSize(1));
         assertThat(options.discovery.search.indexes.get(0), instanceOf(A2aKeywordSearchIndexConfig.class));
-        assertThat(options.proxyPush.vault, equalTo("secrets0"));
-        assertThat(options.proxyPush.key, equalTo("a2a-push"));
-        assertThat(options.proxyPush.ttl, equalTo(Duration.ofHours(24)));
-        assertThat(options.proxyPush.maxLength, equalTo(2048));
-        assertThat(options.proxyPush.allow, contains("https://*.example.com/hooks/*"));
-        assertThat(options.proxyPush.exit, equalTo("app2"));
-        assertThat(options.proxyPush.authorization.name, equalTo("test1"));
-        assertThat(options.proxyPush.authorization.credentials, equalTo("push-token"));
-        assertThat(options.serverPush, nullValue());
     }
 
     @Test
@@ -334,17 +276,6 @@ public class A2aOptionsConfigAdapterTest
                   skills: 2
                   description: 1
                 type: keyword
-            push:
-              vault: secrets0
-              key: a2a-push
-              ttl: PT24H
-              maxLength: 2048
-              allow:
-                - "https://*.example.com/hooks/*"
-              exit: app2
-              authorization:
-                test1:
-                  credentials: push-token
             """;
 
         OptionsConfig options = jsonb.fromJson(text, OptionsConfig.class);
@@ -361,10 +292,6 @@ public class A2aOptionsConfigAdapterTest
               store: memory0
             discovery:
               search: {}
-            push:
-              vault: secrets0
-              key: a2a-push
-              exit: app2
             """;
 
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
@@ -376,10 +303,6 @@ public class A2aOptionsConfigAdapterTest
         assertThat(options.discovery.search.fields, contains("name", "description", "skills"));
         assertThat(options.discovery.search.weights, nullValue());
         assertThat(options.discovery.search.indexes, hasSize(1));
-        assertThat(options.proxyPush.ttl, equalTo(Duration.ofHours(24)));
-        assertThat(options.proxyPush.maxLength, equalTo(2048));
-        assertThat(options.proxyPush.allow, nullValue());
-        assertThat(options.proxyPush.authorization, nullValue());
     }
 
     @Test
