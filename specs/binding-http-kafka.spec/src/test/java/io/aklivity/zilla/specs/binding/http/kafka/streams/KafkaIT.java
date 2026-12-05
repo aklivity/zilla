@@ -524,6 +524,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/post.items.reject.key.headers.too.large/client",
+        "${kafka}/post.items.reject.key.headers.too.large/server"})
+    public void shouldRejectPostItemsKeyHeadersTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/post.items.async/client",
         "${kafka}/post.items.async/server"})
     public void shouldPostItemsAsync() throws Exception
