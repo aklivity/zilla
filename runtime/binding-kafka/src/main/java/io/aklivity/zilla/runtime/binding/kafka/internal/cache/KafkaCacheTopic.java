@@ -21,6 +21,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntFunction;
 
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration;
@@ -39,6 +40,7 @@ public final class KafkaCacheTopic
     private final Map<Long, KafkaCachePartition> partitionsByIndex;
     private IntFunction<long[]> sortSpaceRef;
     private final Map<Long, KafkaCacheDoorbell> produceDoorbellsByIndex = new ConcurrentHashMap<>();
+    private final AtomicInteger produceGroups = new AtomicInteger();
 
     public KafkaCacheTopic(
         Path location,
@@ -98,11 +100,33 @@ public final class KafkaCacheTopic
         return new KafkaCachePartition(clock, location, stagingConfig, cache, name, staging, appendCapacity, sortSpaceRef);
     }
 
+    // the number of drain groups per partition is chosen once, when the topic is first produced to,
+    // so that every worker keys placement and doorbells the same way even if the partition count later grows
+    public int supplyProduceGroups(
+        int configured,
+        int workers,
+        int partitions)
+    {
+        produceGroups.compareAndSet(0, produceGroups(configured, workers, partitions));
+
+        return produceGroups.get();
+    }
+
+    public static int produceGroups(
+        int configured,
+        int workers,
+        int partitions)
+    {
+        final int automatic = Math.max(1, Math.floorDiv(workers + Math.max(partitions, 1) - 1, Math.max(partitions, 1)));
+
+        return configured > 0 ? Math.min(configured, workers) : Math.min(automatic, workers);
+    }
+
     public KafkaCacheDoorbell supplyProduceDoorbell(
         int id,
-        int writerIndex)
+        int group)
     {
-        return produceDoorbellsByIndex.computeIfAbsent(partitionIndexKey(id, writerIndex), i -> new KafkaCacheDoorbell());
+        return produceDoorbellsByIndex.computeIfAbsent(partitionIndexKey(id, group), i -> new KafkaCacheDoorbell());
     }
 
     public KafkaCachePartition supplyProducePartition(
