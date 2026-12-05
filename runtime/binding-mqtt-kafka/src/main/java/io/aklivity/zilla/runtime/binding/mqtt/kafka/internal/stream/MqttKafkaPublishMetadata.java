@@ -44,7 +44,7 @@ public class MqttKafkaPublishMetadata
 
     final List<OffsetsListener> offsetsListeners = new ArrayList<>();
 
-    private List<KafkaTopicPartition> seededPartitions;
+    private List<KafkaTopicPartitions> seededPartitions;
     private long seededProducerId;
     private short seededProducerEpoch;
 
@@ -63,7 +63,7 @@ public class MqttKafkaPublishMetadata
     }
 
     void seed(
-        List<KafkaTopicPartition> partitions,
+        List<KafkaTopicPartitions> partitions,
         long producerId,
         short producerEpoch)
     {
@@ -126,17 +126,47 @@ public class MqttKafkaPublishMetadata
         listeners.forEach(listener -> listener.onOffsetsAvailable(traceId, authorization));
     }
 
-    public static final class KafkaTopicPartition
+    public static final class KafkaTopicPartitions
     {
         public final String topic;
-        public final int partitionId;
 
-        KafkaTopicPartition(
+        private final long[] present;
+
+        KafkaTopicPartitions(
             String topic,
-            int partitionId)
+            int partitionCount)
         {
             this.topic = topic;
-            this.partitionId = partitionId;
+            this.present = new long[(partitionCount + Long.SIZE - 1) / Long.SIZE];
+        }
+
+        void add(
+            int partitionId)
+        {
+            present[partitionId / Long.SIZE] |= 1L << partitionId;
+        }
+
+        // ascending partition id at or after the given id, or -1 when there is none
+        int next(
+            int partitionId)
+        {
+            int next = -1;
+            int word = partitionId / Long.SIZE;
+            long bits = word < present.length ? present[word] & -1L << partitionId : 0L;
+
+            while (next == -1 && word < present.length)
+            {
+                if (bits != 0L)
+                {
+                    next = word * Long.SIZE + Long.numberOfTrailingZeros(bits);
+                }
+                else if (++word < present.length)
+                {
+                    bits = present[word];
+                }
+            }
+
+            return next;
         }
     }
 
@@ -306,7 +336,8 @@ public class MqttKafkaPublishMetadata
         private final Consumer<MqttKafkaSessionOffsetMetadataFW.Builder> encodeDefaultEntry = this::encodeDefaultEntry;
 
         private KafkaOffsetMetadata encodingMetadata;
-        private KafkaTopicPartition encodingPartition;
+        private String encodingTopic;
+        private int encodingPartitionId;
         private long encodingProducerId;
         private short encodingProducerEpoch;
         private MqttKafkaSessionOffsetMetadataFW.Builder encodingItem;
@@ -394,30 +425,34 @@ public class MqttKafkaPublishMetadata
                 sessionOffsetsRW.entriesItem(entryEncoder);
             }
 
-            final List<KafkaTopicPartition> seeded = metadata.seededPartitions;
+            final List<KafkaTopicPartitions> seeded = metadata.seededPartitions;
             if (seeded != null)
             {
                 encodingProducerId = metadata.seededProducerId;
                 encodingProducerEpoch = metadata.seededProducerEpoch;
                 for (int i = 0, size = seeded.size(); i < size; i++)
                 {
-                    final KafkaTopicPartition partition = seeded.get(i);
-                    final KafkaOffsetMetadata entry =
-                        metadata.offsets.get(offsetKey(partition.topic, partition.partitionId));
-                    if (entry == null)
+                    final KafkaTopicPartitions topicPartitions = seeded.get(i);
+                    encodingTopic = topicPartitions.topic;
+                    for (int partitionId = topicPartitions.next(0); partitionId != -1;
+                         partitionId = topicPartitions.next(partitionId + 1))
                     {
-                        encodingPartition = partition;
-                        sessionOffsetsRW.entriesItem(encodeDefaultEntry);
-                    }
-                    else if (!entry.restored)
-                    {
-                        encodingMetadata = entry;
-                        sessionOffsetsRW.entriesItem(entryEncoder);
+                        final KafkaOffsetMetadata entry = metadata.offsets.get(offsetKey(encodingTopic, partitionId));
+                        if (entry == null)
+                        {
+                            encodingPartitionId = partitionId;
+                            sessionOffsetsRW.entriesItem(encodeDefaultEntry);
+                        }
+                        else if (!entry.restored)
+                        {
+                            encodingMetadata = entry;
+                            sessionOffsetsRW.entriesItem(entryEncoder);
+                        }
                     }
                 }
             }
             encodingMetadata = null;
-            encodingPartition = null;
+            encodingTopic = null;
             encodingItem = null;
             return sessionOffsetsRW.build();
         }
@@ -425,8 +460,8 @@ public class MqttKafkaPublishMetadata
         private void encodeDefaultEntry(
             MqttKafkaSessionOffsetMetadataFW.Builder item)
         {
-            item.topic(encodedTopics.computeIfAbsent(encodingPartition.topic, encodeTopic));
-            item.partitionId(encodingPartition.partitionId);
+            item.topic(encodedTopics.computeIfAbsent(encodingTopic, encodeTopic));
+            item.partitionId(encodingPartitionId);
             item.consumedOffset(DEFAULT_SEQUENCE);
             item.producerId(encodingProducerId);
             item.producerEpoch(encodingProducerEpoch);

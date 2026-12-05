@@ -32,7 +32,7 @@ import com.sun.management.ThreadMXBean;
 
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaOffsetMetadata;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaSessionOffsetsHelper;
-import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaTopicPartition;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaTopicPartitions;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttKafkaSessionOffsetsFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 
@@ -129,14 +129,20 @@ public class MqttKafkaSessionOffsetsHelperTest
     }
 
     @Test
-    public void shouldEncodeSeededPartitionsIdenticallyWithoutRetainingEntries()
+    public void shouldEncodeSeededPartitionsInAscendingOrderWithoutRetainingEntries()
     {
         final KafkaSessionOffsetsHelper helper = new KafkaSessionOffsetsHelper(new UnsafeBufferEx(new byte[4096]));
-        final List<KafkaTopicPartition> partitions = new ArrayList<>();
-        final List<KafkaOffsetMetadata> seeded = new ArrayList<>();
-        for (int partitionId = 0; partitionId < 4; partitionId++)
+        final int[] ascendingIds = {0, 2, 3, 5, 64, 70};
+        final KafkaTopicPartitions topicPartitions = new KafkaTopicPartitions("sensor/one", 71);
+        for (int partitionId : new int[] {70, 3, 64, 0, 5, 2})
         {
-            partitions.add(new KafkaTopicPartition("sensor/one", partitionId));
+            topicPartitions.add(partitionId);
+        }
+        final List<KafkaTopicPartitions> partitions = new ArrayList<>();
+        partitions.add(topicPartitions);
+        final List<KafkaOffsetMetadata> seeded = new ArrayList<>();
+        for (int partitionId : ascendingIds)
+        {
             final KafkaOffsetMetadata entry = new KafkaOffsetMetadata("sensor/one", 100L, (short) 5);
             entry.partitionId = partitionId;
             seeded.add(entry);
@@ -152,15 +158,15 @@ public class MqttKafkaSessionOffsetsHelperTest
 
         assertEquals(0, metadata.offsets.size());
 
-        final long key = MqttKafkaPublishMetadata.offsetKey("sensor/one", 2);
-        final KafkaOffsetMetadata retained = metadata.offset(key, "sensor/one", 2);
+        final long key = MqttKafkaPublishMetadata.offsetKey("sensor/one", 3);
+        final KafkaOffsetMetadata retained = metadata.offset(key, "sensor/one", 3);
         retained.addPacketId(5);
         retained.sequence = 3L;
         retained.producerSequence = 2;
 
         assertEquals(1, metadata.offsets.size());
         assertNotNull(retained);
-        assertEquals(retained, metadata.offset(key, "sensor/one", 2));
+        assertEquals(retained, metadata.offset(key, "sensor/one", 3));
         assertArrayEquals(toBytes(helper.encode(seeded)), toBytes(helper.encode(metadata)));
         assertArrayEquals(toBytes(helper.encodeAcknowledged(seeded)), toBytes(helper.encodeAcknowledged(metadata)));
     }

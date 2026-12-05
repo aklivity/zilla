@@ -67,7 +67,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.config.MqttKafkaHea
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaOffsetMetadata;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaOffsetMetadataHelper;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaSessionOffsetsHelper;
-import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaTopicPartition;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaTopicPartitions;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.Array32FW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaAckMode;
@@ -595,7 +595,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         private final String16FW sessionId;
         private final String16FW sessionsTopic;
         private final List<KafkaMetaStream> metas;
-        private final List<KafkaTopicPartition> fetchedPartitions;
+        private final List<KafkaTopicPartitions> fetchedPartitions;
         private final Long2LongHashMap leaderEpochs;
 
         private IntArrayQueue unackedPacketIds;
@@ -1810,9 +1810,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             Array32FW<KafkaPartitionFW> partitions,
             KafkaMetaStream meta)
         {
-            final String topic0 = topic.asString();
-            partitions.forEach(partition ->
-                fetchedPartitions.add(new KafkaTopicPartition(topic0, partition.partitionId())));
+            fetchedPartitions.add(topicPartitions(topic.asString(), partitions));
 
             doAdvanceSession(traceId, authorization);
         }
@@ -3659,6 +3657,18 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             }
         }
         return byteAt;
+    }
+
+    private static KafkaTopicPartitions topicPartitions(
+        String topic,
+        Array32FW<KafkaPartitionFW> partitions)
+    {
+        final int[] partitionCount = {0};
+        partitions.forEach(partition -> partitionCount[0] = Math.max(partitionCount[0], partition.partitionId() + 1));
+
+        final KafkaTopicPartitions topicPartitions = new KafkaTopicPartitions(topic, partitionCount[0]);
+        partitions.forEach(partition -> topicPartitions.add(partition.partitionId()));
+        return topicPartitions;
     }
 
     private static boolean isSetWillFlag(
@@ -5815,7 +5825,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         private final Set<String16FW> messagesTopics;
         private final String16FW retainedTopic;
         private final List<KafkaMetaStream> metas;
-        private final List<KafkaTopicPartition> fetchedPartitions;
+        private final List<KafkaTopicPartitions> fetchedPartitions;
         private final List<MqttSessionProxy> awaiting;
 
         private KafkaFindCoordinatorStream findCoordinator;
@@ -5867,9 +5877,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             Array32FW<KafkaPartitionFW> partitions,
             KafkaMetaStream meta)
         {
-            final String topic0 = topic.asString();
-            partitions.forEach(partition ->
-                fetchedPartitions.add(new KafkaTopicPartition(topic0, partition.partitionId())));
+            fetchedPartitions.add(topicPartitions(topic.asString(), partitions));
 
             doAdvance(traceId, authorization);
         }
