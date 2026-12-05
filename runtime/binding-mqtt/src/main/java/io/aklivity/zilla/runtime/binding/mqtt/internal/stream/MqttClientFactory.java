@@ -76,7 +76,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -219,6 +218,7 @@ public final class MqttClientFactory implements MqttStreamFactory
     private static final int CONNACK_SHARED_SUBSCRIPTION_AVAILABLE_MASK = 0b0000_1000_0000;
     private static final int CONNACK_KEEP_ALIVE_MASK = 0b0001_0000_0000;
     private static final int CONNACK_TOPIC_ALIAS_MAXIMUM_MASK = 0b0010_0000_0000;
+    private static final int CONNACK_RECEIVE_MAXIMUM_MASK = 0b0100_0000_0000;
 
     private static final int DISCONNECT_REASON_STRING_MASK = 0b0100_0000_0000;
     private static final int DISCONNECT_SERVER_REFERENCE_MASK = 0b1000_0000_0000;
@@ -1790,7 +1790,7 @@ public final class MqttClientFactory implements MqttStreamFactory
                     .typeId(mqttTypeId)
                     .session(sessionBuilder -> sessionBuilder
                         .flags(flags)
-                        .expiry((int) TimeUnit.MILLISECONDS.toSeconds(sessionExpiry))
+                        .expiry(sessionExpiry)
                         .subscribeQosMax(SUBSCRIBE_QOS_MAX)
                         .publishQosMax(maximumQos)
                         .packetSizeMax(maximumPacketSize)
@@ -1897,6 +1897,13 @@ public final class MqttClientFactory implements MqttStreamFactory
                     this.maximumQos = (byte) mqttProperty.maximumQoS();
                     break;
                 case KIND_RECEIVE_MAXIMUM:
+                    if (mqttProperty.receiveMaximum() == 0 || isSetReceiveMaximum(decodablePropertyMask))
+                    {
+                        reasonCode = PROTOCOL_ERROR;
+                        break decode;
+                    }
+                    this.decodablePropertyMask |= CONNACK_RECEIVE_MAXIMUM_MASK;
+                    break;
                 case KIND_MAXIMUM_PACKET_SIZE:
                     final int maxConnackPacketSize = (int) mqttProperty.maximumPacketSize();
                     if (maxConnackPacketSize == 0 || isSetMaximumPacketSize(decodablePropertyMask))
@@ -4654,6 +4661,12 @@ public final class MqttClientFactory implements MqttStreamFactory
         int flags)
     {
         return (flags & CONNACK_MAXIMUM_PACKET_SIZE_MASK) != 0;
+    }
+
+    private static boolean isSetReceiveMaximum(
+        int flags)
+    {
+        return (flags & CONNACK_RECEIVE_MAXIMUM_MASK) != 0;
     }
 
     private static boolean isSetRetainAvailable(
