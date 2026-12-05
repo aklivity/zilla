@@ -35,6 +35,8 @@ import io.aklivity.zilla.runtime.common.json.view.JsonStringView;
 final class A2aKafkaEventInspector
 {
     static final int NO_KIND = -1;
+    static final int KIND_ERROR = -2;
+    static final int NO_CODE = Integer.MIN_VALUE;
 
     private static final String STATE_PREFIX = "TASK_STATE_";
     private static final A2aTaskState[] STATES = A2aTaskState.values();
@@ -60,6 +62,10 @@ final class A2aKafkaEventInspector
     private static final int LEAF_NONE = 0;
     private static final int LEAF_MESSAGE_ID = 1;
 
+    private static final int ROOT_NONE = 0;
+    private static final int ROOT_CODE = 1;
+    private static final int ROOT_MESSAGE = 2;
+
     private final JsonParserEx parser = JsonEx.createParser(Map.of());
 
     int kind;
@@ -70,7 +76,10 @@ final class A2aKafkaEventInspector
     String artifactId;
     A2aFlag append;
     A2aFlag lastChunk;
+    int errorCode;
+    String errorMessage;
 
+    private int root;
     private int member;
     private int sub;
     private int leaf;
@@ -89,6 +98,9 @@ final class A2aKafkaEventInspector
         artifactId = null;
         append = A2aFlag.UNSPECIFIED;
         lastChunk = A2aFlag.UNSPECIFIED;
+        errorCode = NO_CODE;
+        errorMessage = null;
+        root = ROOT_NONE;
         member = MEMBER_NONE;
         sub = SUB_NONE;
         leaf = LEAF_NONE;
@@ -120,6 +132,9 @@ final class A2aKafkaEventInspector
                 case VALUE_STRING:
                     onString(depth, memberDepth);
                     break;
+                case VALUE_NUMBER:
+                    onNumber(depth, memberDepth);
+                    break;
                 case VALUE_TRUE:
                 case VALUE_FALSE:
                     onFlag(depth, memberDepth, event == JsonEvent.VALUE_TRUE);
@@ -133,6 +148,8 @@ final class A2aKafkaEventInspector
         {
             kind = NO_KIND;
         }
+
+        kind = wrapped && errorCode != NO_CODE && errorMessage != null ? KIND_ERROR : kind;
 
         parser.reset();
 
@@ -157,6 +174,7 @@ final class A2aKafkaEventInspector
         {
             final int candidate = kindOf(key);
             kind = candidate != NO_KIND ? candidate : kind;
+            root = rootOf(key);
         }
         else if (depth == memberDepth)
         {
@@ -175,11 +193,25 @@ final class A2aKafkaEventInspector
         }
     }
 
+    private void onNumber(
+        int depth,
+        int memberDepth)
+    {
+        if (depth == memberDepth - 1 && root == ROOT_CODE)
+        {
+            errorCode = parser.getInt();
+        }
+    }
+
     private void onString(
         int depth,
         int memberDepth)
     {
-        if (depth == memberDepth)
+        if (depth == memberDepth - 1)
+        {
+            errorMessage = root == ROOT_MESSAGE ? parser.getString() : errorMessage;
+        }
+        else if (depth == memberDepth)
         {
             onMemberString();
         }
@@ -272,6 +304,23 @@ final class A2aKafkaEventInspector
         }
 
         return kind;
+    }
+
+    private static int rootOf(
+        CharSequence key)
+    {
+        int root = ROOT_NONE;
+
+        if (matches(key, "code"))
+        {
+            root = ROOT_CODE;
+        }
+        else if (matches(key, "message"))
+        {
+            root = ROOT_MESSAGE;
+        }
+
+        return root;
     }
 
     private static int memberOf(

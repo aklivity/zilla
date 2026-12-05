@@ -35,14 +35,4 @@ read zilla:begin.ext ${a2a:matchBeginEx()
 
 connected
 
-read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
-
-write zilla:reset.ext ${a2a:resetEx()
-                           .typeId(zilla:id("a2a"))
-                           .error()
-                               .code(-32603)
-                               .message("Internal error")
-                               .build()
-                           .build()}
-
-read abort
+write abort

@@ -74,9 +74,9 @@ public class A2aIT
 
     @Test
     @Specification({
-        "${app}/send.message.rejected/client",
-        "${app}/send.message.rejected/server"})
-    public void shouldSendMessageRejected() throws Exception
+        "${app}/send.message.write.abort.before.begin/client",
+        "${app}/send.message.write.abort.before.begin/server"})
+    public void shouldSendMessageWriteAbortBeforeBegin() throws Exception
     {
         k3po.finish();
     }
