@@ -484,10 +484,11 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
         private ClientHighWaterMarks clientHighWaterMarks;
         private int qos;
         private boolean retainAvailable;
-        private final Map<String, Long2LongHashMap> resumeOffsetsByTopic = new HashMap<>();
-        private final Map<String, Long2LongHashMap> deliveredOffsetsByTopic = new HashMap<>();
+        private final Long2ObjectHashMap<Long2LongHashMap> resumeOffsetsByTopicKey = new Long2ObjectHashMap<>();
+        private final Long2ObjectHashMap<Long2LongHashMap> deliveredOffsetsByTopicKey = new Long2ObjectHashMap<>();
         private final IntArrayList pubrelResendPacketIds = new IntArrayList();
-        private final Map<String, Int2ObjectHashMap<Long2LongHashMap>> unackedPacketIdsByTopic = new HashMap<>();
+        private final Long2ObjectHashMap<Int2ObjectHashMap<Long2LongHashMap>> unackedPacketIdsByTopicKey =
+            new Long2ObjectHashMap<>();
 
         private MqttSubscribeProxy(
             MessageConsumer mqtt,
@@ -624,11 +625,12 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
                 {
                     if (p.qos() == qos)
                     {
-                        resumeOffsetsByTopic
-                            .computeIfAbsent(p.topic().asString(), t -> new Long2LongHashMap(NO_RESUME_OFFSET))
+                        final long topicKey = topicKey(p.topic().asString());
+                        resumeOffsetsByTopicKey
+                            .computeIfAbsent(topicKey, t -> new Long2LongHashMap(NO_RESUME_OFFSET))
                             .put(p.partitionId(), p.nextOffset());
-                        deliveredOffsetsByTopic
-                            .computeIfAbsent(p.topic().asString(), t -> new Long2LongHashMap(NO_RESUME_OFFSET))
+                        deliveredOffsetsByTopicKey
+                            .computeIfAbsent(topicKey, t -> new Long2LongHashMap(NO_RESUME_OFFSET))
                             .put(p.partitionId(), p.nextOffset());
                     }
                 });
@@ -636,25 +638,26 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
                 resumed.outboundV1().packets().forEach(p ->
                 {
                     final String topicName = p.topic().asString();
+                    final long topicKey = topicKey(topicName);
                     if (p.qos() == qos)
                     {
                         reservePacket(p, topicName);
                     }
-                    final Long2LongHashMap resume = resumeOffsetsByTopic.get(topicName);
+                    final Long2LongHashMap resume = resumeOffsetsByTopicKey.get(topicKey);
                     if (p.qos() == qos && p.state() == PUBLISH_SENT && resume != null &&
                         !topicName.equals(retained.topic.asString()) &&
                         p.partitionOffset() < resume.get((long) p.partitionId()))
                     {
-                        unackedPacketIdsByTopic
-                            .computeIfAbsent(topicName, t -> new Int2ObjectHashMap<>())
+                        unackedPacketIdsByTopicKey
+                            .computeIfAbsent(topicKey, t -> new Int2ObjectHashMap<>())
                             .computeIfAbsent(p.partitionId(), id -> new Long2LongHashMap(NO_PACKET_ID))
                             .put(p.partitionOffset(), p.packetId());
                     }
                 });
 
-                unackedPacketIdsByTopic.forEach((topicName, byPartition) ->
+                unackedPacketIdsByTopicKey.forEach((topicKey, byPartition) ->
                 {
-                    final Long2LongHashMap resume = resumeOffsetsByTopic.get(topicName);
+                    final Long2LongHashMap resume = resumeOffsetsByTopicKey.get(topicKey.longValue());
                     byPartition.forEach((partitionId, unacked) ->
                     {
                         final long partitionKey = partitionId.longValue();
@@ -730,16 +733,22 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
         }
 
         private Long2LongHashMap resumeOffsets(
-            String16FW topic)
+            long topicKey)
         {
-            return resumeOffsetsByTopic.get(topic.asString());
+            return resumeOffsetsByTopicKey.get(topicKey);
+        }
+
+        private long topicKey(
+            String topicName)
+        {
+            return System.identityHashCode(topicName.intern());
         }
 
         private void reservePacket(
             MqttSubscribeOutboundPacketV1FW packet,
             String topicName)
         {
-            final long topicKey = System.identityHashCode(topicName.intern());
+            final long topicKey = topicKey(topicName);
             final MqttKafkaPacketIds inflight = clientHighWaterMarks.inflight;
 
             clientHighWaterMarks.topicNames.put(topicKey, topicName);
@@ -768,38 +777,38 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
         }
 
         private int unackedPacketId(
-            String16FW topic,
+            long topicKey,
             int partitionId,
             long offset)
         {
-            final Int2ObjectHashMap<Long2LongHashMap> byPartition = unackedPacketIdsByTopic.get(topic.asString());
+            final Int2ObjectHashMap<Long2LongHashMap> byPartition = unackedPacketIdsByTopicKey.get(topicKey);
             final Long2LongHashMap unacked = byPartition != null ? byPartition.get(partitionId) : null;
 
             return unacked != null ? (int) unacked.get(offset) : NO_PACKET_ID;
         }
 
         private boolean deliveredBeforeResume(
-            String16FW topic,
+            long topicKey,
             int partitionId,
             long offset)
         {
-            final Long2LongHashMap delivered = deliveredOffsetsByTopic.get(topic.asString());
+            final Long2LongHashMap delivered = deliveredOffsetsByTopicKey.get(topicKey);
 
             return delivered != null && offset < delivered.get(partitionId);
         }
 
         private boolean resumeStale(
-            String16FW topic,
+            long topicKey,
             KafkaMergedBeginExFW kafkaMergedBeginEx)
         {
-            final Long2LongHashMap resume = resumeOffsets(topic);
+            final Long2LongHashMap resume = resumeOffsets(topicKey);
             final boolean stale = resume != null &&
                 kafkaMergedBeginEx.partitions().anyMatch(p -> staleResumeOffset(resume, p));
 
             if (stale)
             {
-                deliveredOffsetsByTopic.remove(topic.asString());
-                unackedPacketIdsByTopic.remove(topic.asString());
+                deliveredOffsetsByTopicKey.remove(topicKey);
+                unackedPacketIdsByTopicKey.remove(topicKey);
                 kafkaMergedBeginEx.partitions().forEach(p ->
                 {
                     if (staleResumeOffset(resume, p))
@@ -1804,7 +1813,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
 
             assert replyAck <= replySeq;
 
-            if (kafkaMergedBeginEx != null && mqtt.resumeStale(topic, kafkaMergedBeginEx))
+            if (kafkaMergedBeginEx != null && mqtt.resumeStale(topicKey, kafkaMergedBeginEx))
             {
                 doKafkaReplaced(traceId, authorization);
                 mqtt.reopenMessages(this, traceId, authorization, affinity);
@@ -1813,7 +1822,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
             {
                 if (kafkaMergedBeginEx != null && sessionStateStored && mqtt.qos > 0)
                 {
-                    final Long2LongHashMap resume = mqtt.resumeOffsets(topic);
+                    final Long2LongHashMap resume = mqtt.resumeOffsets(topicKey);
                     kafkaMergedBeginEx.partitions().forEach(p ->
                         nextOffsets.put(p.partitionId(), startOffset(resume, p)));
                 }
@@ -1905,10 +1914,10 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
                     final boolean acknowledged = messageQos >= MqttQoS.AT_LEAST_ONCE.value();
                     final boolean replayable = acknowledged && sessionStateStored && mqtt.qos > 0;
                     final int unackedPacketId = replayable ?
-                        mqtt.unackedPacketId(topic, partition.partitionId(), partition.partitionOffset()) : NO_PACKET_ID;
+                        mqtt.unackedPacketId(topicKey, partition.partitionId(), partition.partitionOffset()) : NO_PACKET_ID;
 
                     if (replayable && unackedPacketId == NO_PACKET_ID &&
-                        mqtt.deliveredBeforeResume(topic, partition.partitionId(), partition.partitionOffset()))
+                        mqtt.deliveredBeforeResume(topicKey, partition.partitionId(), partition.partitionOffset()))
                     {
                         nextOffsets.put(partition.partitionId(), partition.partitionOffset() + 1);
                         expiredMessage = !hasFin(flags);
@@ -2175,7 +2184,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
                 kafka = newKafkaStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck, state,
                         initialMax,
                     traceId, authorization, affinity, mqtt.clientId, topic, filterBuilder.build(), mqtt.qos,
-                    KafkaOffsetType.LIVE, mqtt.resumeOffsets(topic));
+                    KafkaOffsetType.LIVE, mqtt.resumeOffsets(topicKey));
             }
         }
 
@@ -2553,7 +2562,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
 
             assert replyAck <= replySeq;
 
-            if (kafkaMergedBeginEx != null && mqtt.resumeStale(topic, kafkaMergedBeginEx))
+            if (kafkaMergedBeginEx != null && mqtt.resumeStale(topicKey, kafkaMergedBeginEx))
             {
                 doKafkaReplaced(traceId, authorization);
                 mqtt.reopenRetained(this, traceId, authorization, affinity);
@@ -2932,7 +2941,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
             kafka =
                 newKafkaStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
                     traceId, authorization, affinity, mqtt.clientId, topic, retainedFilters, mqtt.qos,
-                    KafkaOffsetType.HISTORICAL, mqtt.resumeOffsets(topic));
+                    KafkaOffsetType.HISTORICAL, mqtt.resumeOffsets(topicKey));
         }
 
         @Override
