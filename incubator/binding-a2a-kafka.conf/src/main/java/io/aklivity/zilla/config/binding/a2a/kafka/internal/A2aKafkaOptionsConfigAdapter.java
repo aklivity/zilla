@@ -31,6 +31,7 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     private static final String CORRELATION_HEADERS_AGENT_NAME = "agent";
     private static final String CORRELATION_HEADERS_CORRELATION_ID_NAME = "correlation-id";
     private static final String CORRELATION_HEADERS_REPLY_TO_NAME = "reply-to";
+    private static final String CORRELATION_HEADERS_EXTENSIONS_NAME = "extensions";
 
     private static final A2aKafkaCorrelationConfig CORRELATION_DEFAULT = A2aKafkaOptionsConfig.DEFAULT.correlation;
 
@@ -68,6 +69,11 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
                 newHeaders.add(CORRELATION_HEADERS_REPLY_TO_NAME, correlation.replyTo);
             }
 
+            if (!CORRELATION_DEFAULT.extensions.equals(correlation.extensions))
+            {
+                newHeaders.add(CORRELATION_HEADERS_EXTENSIONS_NAME, correlation.extensions);
+            }
+
             JsonObjectBuilder newCorrelation = Json.createObjectBuilder();
             newCorrelation.add(CORRELATION_HEADERS_NAME, newHeaders);
 
@@ -96,6 +102,7 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
                     .correlationId(headers.getString(CORRELATION_HEADERS_CORRELATION_ID_NAME,
                         CORRELATION_DEFAULT.correlationId))
                     .replyTo(headers.getString(CORRELATION_HEADERS_REPLY_TO_NAME, CORRELATION_DEFAULT.replyTo))
+                    .extensions(headers.getString(CORRELATION_HEADERS_EXTENSIONS_NAME, CORRELATION_DEFAULT.extensions))
                     .build();
             }
         }

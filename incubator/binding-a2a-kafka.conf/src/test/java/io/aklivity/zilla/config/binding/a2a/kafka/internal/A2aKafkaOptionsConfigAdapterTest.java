@@ -56,6 +56,7 @@ public class A2aKafkaOptionsConfigAdapterTest
                 agent: x-agent
                 correlation-id: x-correlation-id
                 reply-to: x-reply-to
+                extensions: x-extensions
             """;
 
         A2aKafkaOptionsConfig options = jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
@@ -65,6 +66,7 @@ public class A2aKafkaOptionsConfigAdapterTest
         assertThat(options.correlation.agent, equalTo("x-agent"));
         assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
+        assertThat(options.correlation.extensions, equalTo("x-extensions"));
     }
 
     @Test
@@ -83,6 +85,7 @@ public class A2aKafkaOptionsConfigAdapterTest
         assertThat(options.correlation.agent, equalTo("x-agent"));
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
+        assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
     }
 
     @Test
@@ -115,6 +118,7 @@ public class A2aKafkaOptionsConfigAdapterTest
                 .agent("x-agent")
                 .correlationId("x-correlation-id")
                 .replyTo("x-reply-to")
+                .extensions("x-extensions")
                 .build())
             .build();
 
@@ -128,6 +132,7 @@ public class A2aKafkaOptionsConfigAdapterTest
                 agent: x-agent
                 correlation-id: x-correlation-id
                 reply-to: x-reply-to
+                extensions: x-extensions
             """));
     }
 

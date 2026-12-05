@@ -24,11 +24,13 @@ public final class A2aKafkaCorrelationConfig extends Config
     public static final String AGENT_DEFAULT = "zilla:agent";
     public static final String CORRELATION_ID_DEFAULT = "zilla:correlation-id";
     public static final String REPLY_TO_DEFAULT = "zilla:reply-to";
+    public static final String EXTENSIONS_DEFAULT = "zilla:extensions";
 
     public final String operation;
     public final String agent;
     public final String correlationId;
     public final String replyTo;
+    public final String extensions;
 
     public static A2aKafkaCorrelationConfigBuilder<A2aKafkaCorrelationConfig> builder()
     {
@@ -45,11 +47,13 @@ public final class A2aKafkaCorrelationConfig extends Config
         String operation,
         String agent,
         String correlationId,
-        String replyTo)
+        String replyTo,
+        String extensions)
     {
         this.operation = operation;
         this.agent = agent;
         this.correlationId = correlationId;
         this.replyTo = replyTo;
+        this.extensions = extensions;
     }
 }

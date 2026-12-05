@@ -15,7 +15,6 @@
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal;
 
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.A2aKafkaConfiguration.A2A_KAFKA_CORRELATION_ID;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.A2aKafkaConfiguration.A2A_KAFKA_TASK_ID;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
@@ -28,20 +27,12 @@ import io.aklivity.zilla.runtime.engine.Configuration;
 
 public class A2aKafkaConfigurationTest
 {
-    public static final String A2A_KAFKA_TASK_ID_NAME = "zilla.binding.a2a.kafka.task.id";
     public static final String A2A_KAFKA_CORRELATION_ID_NAME = "zilla.binding.a2a.kafka.correlation.id";
 
     @Test
     public void shouldVerifyConstants() throws Exception
     {
-        assertEquals(A2A_KAFKA_TASK_ID.name(), A2A_KAFKA_TASK_ID_NAME);
         assertEquals(A2A_KAFKA_CORRELATION_ID.name(), A2A_KAFKA_CORRELATION_ID_NAME);
-    }
-
-    public static String taskId(
-        long affinity)
-    {
-        return "task-" + affinity;
     }
 
     public static String correlationId()
@@ -54,7 +45,6 @@ public class A2aKafkaConfigurationTest
     {
         final A2aKafkaConfiguration config = new A2aKafkaConfiguration();
 
-        assertNotNull(config.taskIdSupplier().apply(0x1234L));
         assertNotNull(config.correlationIdSupplier().get());
         assertNotEquals(config.correlationIdSupplier().get(), config.correlationIdSupplier().get());
     }
@@ -63,22 +53,11 @@ public class A2aKafkaConfigurationTest
     public void shouldDecodeIdSupplierReferences() throws Exception
     {
         final Properties properties = new Properties();
-        properties.setProperty(A2A_KAFKA_TASK_ID_NAME, "%s::taskId".formatted(A2aKafkaConfigurationTest.class.getName()));
         properties.setProperty(A2A_KAFKA_CORRELATION_ID_NAME,
             "%s::correlationId".formatted(A2aKafkaConfigurationTest.class.getName()));
         final A2aKafkaConfiguration config = new A2aKafkaConfiguration(new Configuration(properties));
 
-        assertEquals("task-7", config.taskIdSupplier().apply(7L));
         assertEquals("correlation-1", config.correlationIdSupplier().get());
-    }
-
-    @Test(expected = Throwable.class)
-    public void shouldRejectUnresolvableTaskIdSupplierReference() throws Exception
-    {
-        final Properties properties = new Properties();
-        properties.setProperty(A2A_KAFKA_TASK_ID_NAME, "not-a-valid-reference");
-
-        new A2aKafkaConfiguration(new Configuration(properties)).taskIdSupplier();
     }
 
     @Test(expected = Throwable.class)
