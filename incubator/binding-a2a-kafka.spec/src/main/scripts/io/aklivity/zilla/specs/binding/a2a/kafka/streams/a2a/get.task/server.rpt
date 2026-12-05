@@ -29,24 +29,26 @@ read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
                           .tasksGet()
                               .agent("weather")
-                              .taskId("id-1")
-                              .historyLength(2)
+                              .taskId("t-1")
+                              .contentLength(30)
                               .build()
                           .build()}
 
 connected
+
+read '{"id":"t-1","historyLength":2}'
 
 write flush
 
 write zilla:data.ext ${a2a:dataEx()
                           .typeId(zilla:id("a2a"))
                           .task()
-                              .taskId("id-1")
+                              .taskId("t-1")
                               .contextId("c-1")
                               .state("WORKING")
                               .build()
                           .build()}
-write '{"id":"id-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}'
+write '{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}'
 write flush
 
 write close

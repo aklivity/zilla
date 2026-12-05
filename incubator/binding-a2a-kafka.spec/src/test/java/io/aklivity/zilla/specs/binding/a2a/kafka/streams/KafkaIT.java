@@ -56,6 +56,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/cancel.task/client",
+        "${kafka}/cancel.task/server"})
+    public void shouldCancelTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.extensions/client",
         "${kafka}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception

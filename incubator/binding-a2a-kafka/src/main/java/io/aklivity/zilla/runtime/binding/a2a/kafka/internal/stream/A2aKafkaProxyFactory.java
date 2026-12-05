@@ -18,6 +18,8 @@ import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKaf
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.FETCH_ONLY;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.PRODUCE_ONLY;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_ARTIFACT_UPDATE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_STATUS_UPDATE;
@@ -174,7 +176,28 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             switch (beginEx.kind())
             {
             case KIND_MESSAGE_SEND:
-                newStream = newMessageSend(binding, beginEx, sender, originId, routedId, initialId, authorization, affinity);
+                newStream = newBodyOperation(binding, A2aKafkaOperation.MESSAGE_SEND,
+                    beginEx.messageSend().agent().asString(),
+                    beginEx.messageSend().extensions().asString(),
+                    null,
+                    beginEx.messageSend().contentLength(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_TASKS_GET:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.TASKS_GET,
+                    beginEx.tasksGet().agent().asString(),
+                    beginEx.tasksGet().extensions().asString(),
+                    beginEx.tasksGet().taskId().asString(),
+                    beginEx.tasksGet().contentLength(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_TASKS_CANCEL:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.TASKS_CANCEL,
+                    beginEx.tasksCancel().agent().asString(),
+                    beginEx.tasksCancel().extensions().asString(),
+                    beginEx.tasksCancel().taskId().asString(),
+                    beginEx.tasksCancel().contentLength(),
+                    sender, originId, routedId, initialId, authorization, affinity);
                 break;
             default:
                 break;
@@ -184,9 +207,13 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         return newStream;
     }
 
-    private MessageConsumer newMessageSend(
+    private MessageConsumer newBodyOperation(
         A2aKafkaBindingConfig binding,
-        A2aBeginExFW beginEx,
+        A2aKafkaOperation operation,
+        String agent,
+        String extensions,
+        String taskId,
+        int contentLength,
         MessageConsumer sender,
         long originId,
         long routedId,
@@ -194,10 +221,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         long authorization,
         long affinity)
     {
-        final String agent = beginEx.messageSend().agent().asString();
-        final String extensions = beginEx.messageSend().extensions().asString();
-        final int contentLength = beginEx.messageSend().contentLength();
-        final A2aKafkaRouteConfig route = binding.resolve(agent, A2aKafkaOperation.MESSAGE_SEND);
+        final A2aKafkaRouteConfig route = binding.resolve(agent, operation);
 
         MessageConsumer newStream = null;
 
@@ -206,8 +230,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             final A2aKafkaCorrelationConfig correlation = binding.options.correlation;
             final String correlationId = supplyCorrelationId.get();
 
-            final A2aKafkaRecord request = new A2aKafkaRecord(correlationId)
-                .header(correlation.operation, A2aKafkaOperation.MESSAGE_SEND.named)
+            final A2aKafkaRecord request = new A2aKafkaRecord(taskId != null ? taskId : correlationId)
+                .header(correlation.operation, operation.named)
                 .header(correlation.agent, agent)
                 .header(correlation.extensions, extensions != null && !extensions.isEmpty() ? extensions : null)
                 .header(correlation.replyTo, route.with.replyTo)
@@ -216,7 +240,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 .header(correlation.correlationId, correlationId);
 
             newStream = new A2aProduceReplyProxy(sender, originId, routedId, initialId, route.id, authorization, affinity,
-                contentLength, route.with, request, reply)::onA2aMessage;
+                taskId, operation, contentLength, route.with, request, reply)::onA2aMessage;
         }
 
         return newStream;
@@ -243,6 +267,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected final long authorization;
         protected final long affinity;
         protected final String taskId;
+        protected final A2aKafkaOperation operation;
 
         protected int state;
 
@@ -267,7 +292,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             long resolvedId,
             long authorization,
             long affinity,
-            String taskId)
+            String taskId,
+            A2aKafkaOperation operation)
         {
             this.sender = sender;
             this.originId = originId;
@@ -278,6 +304,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             this.authorization = authorization;
             this.affinity = affinity;
             this.taskId = taskId;
+            this.operation = operation;
         }
 
         protected abstract void onA2aOpened(
@@ -606,11 +633,12 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             long authorization,
             long affinity,
             String taskId,
+            A2aKafkaOperation operation,
             int contentLength,
             A2aKafkaWithConfig with,
             A2aKafkaRecord request)
         {
-            super(sender, originId, routedId, initialId, resolvedId, authorization, affinity, taskId);
+            super(sender, originId, routedId, initialId, resolvedId, authorization, affinity, taskId, operation);
             this.contentLength = contentLength;
             this.producer = new KafkaProduceProxy(routedId, resolvedId, this, with, request);
         }
@@ -714,12 +742,15 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             long resolvedId,
             long authorization,
             long affinity,
+            String taskId,
+            A2aKafkaOperation operation,
             int contentLength,
             A2aKafkaWithConfig with,
             A2aKafkaRecord request,
             A2aKafkaRecord reply)
         {
-            super(sender, originId, routedId, initialId, resolvedId, authorization, affinity, null, contentLength, with, request);
+            super(sender, originId, routedId, initialId, resolvedId, authorization, affinity,
+                taskId, operation, contentLength, with, request);
             this.correlater = new KafkaCorrelateProxy(routedId, resolvedId, this, with.replyTo, reply);
         }
 
@@ -1349,7 +1380,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         {
             final boolean first = decodeRecordDrained == 0;
             final MutableDirectBufferEx slot = decodePool.buffer(decodeSlot);
-            final boolean valid = !first || eventInspector.inspect(true, slot, RECORD_HEADER, RECORD_HEADER + length);
+            final boolean valid = !first ||
+                eventInspector.inspect(delegate.operation.wrapped, slot, RECORD_HEADER, RECORD_HEADER + length);
 
             if (valid && first && eventInspector.kind == KIND_ERROR)
             {

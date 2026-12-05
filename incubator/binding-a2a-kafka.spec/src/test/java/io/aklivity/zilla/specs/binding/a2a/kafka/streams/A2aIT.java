@@ -56,6 +56,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/cancel.task/client",
+        "${app}/cancel.task/server"})
+    public void shouldCancelTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.extensions/client",
         "${app}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception

@@ -38,15 +38,14 @@ read zilla:data.ext ${kafka:matchDataEx()
                              .produce()
                                .deferred(0)
                                .partition(-1, -1)
-                               .key("id-1")
+                               .key("t-1")
                                .header("zilla:operation", "tasksGet")
                                .header("zilla:agent", "weather")
-                               .header("zilla:history-length", "2")
                                .header("zilla:reply-to", "a2a-replies")
                                .header("zilla:correlation-id", "corr-1")
                                .build()
                            .build()}
-read zilla:data.null
+read '{"id":"t-1","historyLength":2}'
 
 read closed
 write close
@@ -77,7 +76,7 @@ write zilla:data.ext ${kafka:dataEx()
                                 .key("corr-1")
                                 .build()
                             .build()}
-write '{"id":"id-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}'
+write '{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}'
 write flush
 
 read closed

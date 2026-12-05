@@ -29,9 +29,9 @@ public enum A2aKafkaOperation
 {
     MESSAGE_SEND("messageSend", KIND_MESSAGE_SEND),
     MESSAGE_STREAM("messageStream", KIND_MESSAGE_STREAM),
-    TASKS_GET("tasksGet", KIND_TASKS_GET),
+    TASKS_GET("tasksGet", KIND_TASKS_GET, false),
     TASKS_LIST("tasksList", KIND_TASKS_LIST),
-    TASKS_CANCEL("tasksCancel", KIND_TASKS_CANCEL),
+    TASKS_CANCEL("tasksCancel", KIND_TASKS_CANCEL, false),
     TASKS_SUBSCRIBE("tasksSubscribe", KIND_TASKS_SUBSCRIBE),
     PUSH_CONFIG_CREATE("pushConfigCreate", KIND_PUSH_CONFIG_CREATE),
     PUSH_CONFIG_GET("pushConfigGet", KIND_PUSH_CONFIG_GET),
@@ -40,13 +40,23 @@ public enum A2aKafkaOperation
 
     public final String named;
     public final int kind;
+    public final boolean wrapped;
 
     A2aKafkaOperation(
         String named,
         int kind)
     {
+        this(named, kind, true);
+    }
+
+    A2aKafkaOperation(
+        String named,
+        int kind,
+        boolean wrapped)
+    {
         this.named = named;
         this.kind = kind;
+        this.wrapped = wrapped;
     }
 
     public static A2aKafkaOperation ofKind(
