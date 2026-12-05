@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaEventInspector.KIND_ERROR;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.FETCH_ONLY;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.PRODUCE_ONLY;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
@@ -1244,6 +1245,18 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             doKafkaEnd(traceId);
         }
 
+        private void reject(
+            long traceId,
+            int code,
+            String message)
+        {
+            decoder = decodeRecordIgnore;
+            cleanupDecodeSlot();
+            delegate.doA2aReset(traceId, code, message);
+            delegate.doA2aAbort(traceId);
+            doKafkaEnd(traceId);
+        }
+
         private boolean reserve(
             int size)
         {
@@ -1320,7 +1333,11 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             final MutableDirectBufferEx slot = decodePool.buffer(decodeSlot);
             final boolean valid = !first || eventInspector.inspect(true, slot, RECORD_HEADER, RECORD_HEADER + length);
 
-            if (valid)
+            if (valid && first && eventInspector.kind == KIND_ERROR)
+            {
+                reject(traceId, eventInspector.errorCode, eventInspector.errorMessage);
+            }
+            else if (valid)
             {
                 final Flyweight extension = first ? a2aDataEx(delegate.taskId) : emptyRO;
                 final int chunk = Math.min(delegate.replyCredit(), length - decodeRecordDrained);
