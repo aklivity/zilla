@@ -502,6 +502,44 @@ public class KafkaCachePartitionTest
     }
 
     @Test
+    public void shouldAbortOnlyUnacknowledgedEntriesOfOwner() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(64 * 1024);
+        MutableDirectBufferEx buffer = new UnsafeBufferEx(new byte[1024]);
+        KafkaKeyFW key = key(buffer, "k1");
+        Array32FW<KafkaHeaderFW> headers = noHeaders(buffer, key.limit());
+        MutableDirectBufferEx trailersBuffer = new UnsafeBufferEx(new byte[64]);
+        Array32FW<KafkaHeaderFW> noTrailers = noHeaders(trailersBuffer, 0);
+        MutableDirectBufferEx valueBuffer = new UnsafeBufferEx(new byte[] {1, 2, 3});
+        OctetsFW value = new OctetsFW().wrap(valueBuffer, 0, valueBuffer.capacity());
+        int trailersSizeMax = 256;
+
+        for (long offset = 0L; offset < 4L; offset++)
+        {
+            final long ownerId = offset % 2 == 0 ? 7L : 8L;
+            Node head = partition.newProduceHeadIfNecessary(offset, key, value.sizeof(), 0, headers.sizeof(), trailersSizeMax);
+            MutableInteger entryMark = new MutableInteger(0);
+            MutableInteger valueMark = new MutableInteger(0);
+            MutableInteger valueLimit = new MutableInteger(0);
+            MutableInteger trailersClaimMark = new MutableInteger(0);
+            partition.writeProduceEntryStart(1L, 1L, 0L, offset, head, entryMark, valueMark, valueLimit, trailersClaimMark,
+                1234L, ownerId, -1L, (short) 0, 0, KafkaAckMode.LEADER_ONLY, key, value.sizeof(), 0, headers,
+                trailersSizeMax, value, KafkaCacheModel.NONE, KafkaCacheModel.NONE);
+            partition.writeProduceEntryContinue(1L, 1L, 0L, COMPLETE, head, entryMark, valueMark, valueLimit, value,
+                KafkaCacheModel.NONE, 0);
+            partition.writeProduceEntryFin(head, entryMark, valueLimit, 0L, noTrailers, false);
+        }
+
+        partition.markAbortedByOwner(entryRO, 1L, 4L, 7L);
+
+        assertEquals(0, partition.seekNotAfter(0L).findEntry(entryRO, 0L).flags() & CACHE_ENTRY_FLAGS_ABORTED);
+        assertEquals(0, partition.seekNotAfter(1L).findEntry(entryRO, 1L).flags() & CACHE_ENTRY_FLAGS_ABORTED);
+        assertEquals(CACHE_ENTRY_FLAGS_ABORTED,
+            partition.seekNotAfter(2L).findEntry(entryRO, 2L).flags() & CACHE_ENTRY_FLAGS_ABORTED);
+        assertEquals(0, partition.seekNotAfter(3L).findEntry(entryRO, 3L).flags() & CACHE_ENTRY_FLAGS_ABORTED);
+    }
+
+    @Test
     public void shouldRejectProduceEntryThatCannotFitFreshSegment() throws Exception
     {
         KafkaCachePartition partition = newProducePartition(1024);
