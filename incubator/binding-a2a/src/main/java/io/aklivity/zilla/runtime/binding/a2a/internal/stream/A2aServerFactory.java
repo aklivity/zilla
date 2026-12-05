@@ -53,7 +53,6 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aDialect;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aOperation;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aRequestParams;
-import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushCapabilities;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerError;
@@ -106,11 +105,9 @@ public final class A2aServerFactory implements A2aStreamFactory
     private static final String HTTP_HEADER_STATUS = ":status";
     private static final String HTTP_HEADER_CONTENT_TYPE = "content-type";
     private static final String HTTP_HEADER_CONTENT_LENGTH = "content-length";
-    private static final String HTTP_HEADER_AUTHORIZATION = "authorization";
     private static final String HTTP_HEADER_WWW_AUTHENTICATE = "www-authenticate";
     private static final String HTTP_HEADER_A2A_VERSION = "a2a-version";
     private static final String HTTP_HEADER_A2A_EXTENSIONS = "a2a-extensions";
-    private static final String HTTP_HEADER_NOTIFICATION_TOKEN = "x-a2a-notification-token";
     private static final String CONTENT_TYPE_JSON = "application/json";
     private static final String CONTENT_TYPE_EVENT_STREAM = "text/event-stream";
     private static final String STATUS_200 = "200";
@@ -179,7 +176,6 @@ public final class A2aServerFactory implements A2aStreamFactory
     private final A2aServerDecoder decodeJsonRpcParamsBuffer = this::decodeJsonRpcParamsBuffer;
     private final A2aServerDecoder decodeJsonRpcParamsEnd = this::decodeJsonRpcParamsEnd;
     private final A2aServerDecoder decodeJsonRpcEnd = this::decodeJsonRpcEnd;
-    private final A2aServerDecoder decodePushBody = this::decodePushBody;
     private final A2aServerDecoder decodeDone = this::decodeIgnore;
     private final A2aServerDecoder decodeIgnore = this::decodeIgnore;
 
@@ -193,11 +189,9 @@ public final class A2aServerFactory implements A2aStreamFactory
     private final A2aReplyEnd endReplyJson = this::endReplyJson;
     private final A2aReplyEnd endReplyEvents = this::endReplyEvents;
     private final A2aReplyEnd endReplyTranslated = this::endReplyTranslated;
-    private final A2aReplyEnd endReplyPush = this::endReplyPush;
 
     private final A2aServerStart startRpc = this::startRpc;
     private final A2aServerStart startCard = this::startCard;
-    private final A2aServerStart startPush = this::startPush;
 
     private final A2aConfiguration config;
     private final Long2ObjectHashMap<A2aBindingConfig> bindings;
@@ -268,26 +262,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 .map(Integer::parseInt)
                 .orElse(-1);
 
-            if (HTTP_METHOD_POST.equals(method) && binding.isPushPath(path))
-            {
-                final String credentials = header(httpBeginEx, HTTP_HEADER_AUTHORIZATION);
-                final int separator = credentials != null ? credentials.indexOf(' ') : -1;
-                final A2aServerRequest request = new A2aServerRequest(
-                    null,
-                    null,
-                    version,
-                    contentLength,
-                    null,
-                    binding.pushConfigId(path),
-                    header(httpBeginEx, HTTP_HEADER_NOTIFICATION_TOKEN),
-                    separator > 0 ? credentials.substring(0, separator) : null,
-                    separator > 0 ? credentials.substring(separator + 1) : null,
-                    null);
-
-                newStream = new A2aServer(sender, originId, routedId, initialId, authorization, NOOP,
-                    route.id, binding, request, startPush, decodePushBody)::onNetMessage;
-            }
-            else if (HTTP_METHOD_POST.equals(method))
+            if (HTTP_METHOD_POST.equals(method))
             {
                 final A2aTarget target = targetOf(binding, path);
 
@@ -312,10 +287,6 @@ public final class A2aServerFactory implements A2aStreamFactory
                             version,
                             contentLength,
                             urlOf(binding, httpBeginEx, target, path),
-                            null,
-                            null,
-                            null,
-                            null,
                             null);
 
                         newStream = new A2aServer(sender, originId, routedId, initialId, authResult.authorization(),
@@ -340,7 +311,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     final String url = urlOf(binding, httpBeginEx, target, prefix);
 
                     final A2aServerRequest request = new A2aServerRequest(
-                        target.agent(), null, version, -1, url, null, null, null, null, dialect);
+                        target.agent(), null, version, -1, url, dialect);
 
                     newStream = new A2aServer(sender, originId, routedId, initialId, authorization, NOOP,
                         route.id, binding, request, startCard, decodeDone)::onNetMessage;
@@ -428,10 +399,6 @@ public final class A2aServerFactory implements A2aStreamFactory
         String version,
         int contentLength,
         String url,
-        String configId,
-        String token,
-        String scheme,
-        String credentials,
         A2aDialect dialect)
     {
     }
@@ -900,20 +867,6 @@ public final class A2aServerFactory implements A2aStreamFactory
         return progress;
     }
 
-    private int decodePushBody(
-        A2aServer server,
-        long traceId,
-        long authorization,
-        long budgetId,
-        int reserved,
-        DirectBufferEx buffer,
-        int offset,
-        int progress,
-        int limit)
-    {
-        return server.stream.doAppData(traceId, authorization, buffer, progress, limit);
-    }
-
     private int decodeIgnore(
         A2aServer server,
         long traceId,
@@ -1129,15 +1082,10 @@ public final class A2aServerFactory implements A2aStreamFactory
             long authorization)
         {
             final boolean forwarding = decodeSlot != NO_SLOT &&
-                (decoder == decodeJsonRpcParamsEnd || decoder == decodePushBody);
+                decoder == decodeJsonRpcParamsEnd;
 
             if (StreamState.initialClosing(state) && !StreamState.initialClosed(state) && !forwarding)
             {
-                if (decoder == decodePushBody)
-                {
-                    decoder = decodeDone;
-                }
-
                 if (decoder != decodeDone && decoder != decodeIgnore)
                 {
                     onDecodeParseError(traceId, authorization);
@@ -1986,28 +1934,6 @@ public final class A2aServerFactory implements A2aStreamFactory
             .build());
     }
 
-    private void startPush(
-        A2aServer server,
-        long traceId,
-        long authorization)
-    {
-        final A2aServerRequest request = server.request;
-
-        server.stream = new A2aStream(server);
-        server.stream.doAppBegin(traceId, authorization, a2aBeginExRW
-            .wrap(codecBuffer, 0, codecBuffer.capacity())
-            .typeId(a2aTypeId)
-            .pushNotify(b ->
-            {
-                b.configId(request.configId());
-                ifPresent(request.token(), b::token);
-                ifPresent(request.scheme(), b::scheme);
-                ifPresent(request.credentials(), b::credentials);
-                b.contentLength(request.contentLength());
-            })
-            .build());
-    }
-
     private static void ifPresent(
         String value,
         Consumer<String> setter)
@@ -2064,12 +1990,7 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             JsonParserEx parser = null;
 
-            if (server.start == startPush)
-            {
-                this.decoder = decodeReplyIgnore;
-                this.replyEnd = endReplyPush;
-            }
-            else if (server.operation == null || server.operation == A2aOperation.EXTENDED_AGENT_CARD ||
+            if (server.operation == null || server.operation == A2aOperation.EXTENDED_AGENT_CARD ||
                 !server.dialect.verbatim())
             {
                 parser = createReplyParser();
@@ -2869,11 +2790,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             final JsonValue rendered = card
                 ? server.dialect.card(canonical.asJsonObject(), server.request.url(), secured)
                 : server.dialect.result(operation, canonical);
-            final JsonValue translated = card && server.binding.pushConfigured()
-                ? A2aPushCapabilities.advertise(rendered.asJsonObject())
-                : rendered;
-
-            final byte[] json = translated.toString().getBytes(UTF_8);
+            final byte[] json = rendered.toString().getBytes(UTF_8);
 
             if (operation == null)
             {
@@ -2941,14 +2858,6 @@ public final class A2aServerFactory implements A2aStreamFactory
         int limit)
     {
         return limit;
-    }
-
-    private void endReplyPush(
-        A2aStream stream,
-        long traceId,
-        long authorization)
-    {
-        stream.server.doEncodeResponseStatus(traceId, authorization, STATUS_200);
     }
 
     private final class A2aRejectHandler

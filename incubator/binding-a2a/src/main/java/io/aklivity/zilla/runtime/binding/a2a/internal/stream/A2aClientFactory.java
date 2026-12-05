@@ -22,7 +22,6 @@ import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeg
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_DELETE;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_GET;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_NOTIFY;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
@@ -32,12 +31,7 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 
 import java.io.ByteArrayInputStream;
-import java.net.InetAddress;
-import java.net.URI;
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayDeque;
-import java.util.Deque;
-import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
@@ -96,7 +90,6 @@ import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
-import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
 public final class A2aClientFactory implements A2aStreamFactory
@@ -116,11 +109,9 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final String HTTP_HEADER_WWW_AUTHENTICATE = "www-authenticate";
     private static final String HTTP_HEADER_A2A_VERSION = "a2a-version";
     private static final String HTTP_HEADER_A2A_EXTENSIONS = "a2a-extensions";
-    private static final String HTTP_HEADER_NOTIFICATION_TOKEN = "x-a2a-notification-token";
     private static final String HTTP_METHOD_GET = "GET";
     private static final String HTTP_METHOD_POST = "POST";
     private static final String CONTENT_TYPE_JSON = "application/json";
-    private static final String CONTENT_TYPE_A2A_JSON = "application/a2a+json";
     private static final String CONTENT_TYPE_EVENT_STREAM = "text/event-stream";
     private static final String STATUS_NOT_FOUND = "404";
     private static final String STATUS_UNAUTHORIZED = "401";
@@ -128,14 +119,12 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final String STATUS_SUCCESSFUL_PREFIX = "2";
     private static final String CARD_PATH_WELL_KNOWN = "/.well-known/agent-card.json";
     private static final String CARD_PATH_WELL_KNOWN_LEGACY = "/.well-known/agent.json";
-    private static final String PUSH_SCHEME_DEFAULT = "Bearer";
     private static final String BEARER_REALM = "a2a";
     private static final String JSON_RPC_VERSION = "2.0";
     private static final String JSON_RPC_END = "}";
     private static final String VERSION_CANONICAL = "1.0";
     private static final String VERSION_LEGACY = "0.3";
     private static final String JSON_NULL = "null";
-    private static final int ERROR_CODE_FORBIDDEN = 403;
     private static final String MEMBER_MESSAGE = "message";
     private static final String MEMBER_MESSAGE_ID = "messageId";
     private static final String MEMBER_TASK_ID = "taskId";
@@ -207,7 +196,6 @@ public final class A2aClientFactory implements A2aStreamFactory
     private final int encodeMax;
 
     private final Long2ObjectHashMap<A2aClientBindingConfig> bindings = new Long2ObjectHashMap<>();
-    private final Map<String, Deque<A2aDeliverStream>> deliveries = new HashMap<>();
     private final A2aDialects dialects = new A2aDialects(null);
     private final A2aRequestEncoder requestEncoder = new A2aRequestEncoder();
     private final A2aAgentCardParser cardParser = new A2aAgentCardParser();
@@ -839,7 +827,6 @@ public final class A2aClientFactory implements A2aStreamFactory
                 final A2aStream stream = switch (kind)
                 {
                 case KIND_AGENT_CARD -> new A2aCardStream(sender, originId, routedId, initialId, route.id, binding);
-                case KIND_PUSH_NOTIFY -> new A2aDeliverStream(sender, originId, routedId, initialId, route.id, binding);
                 default -> new A2aCallStream(sender, originId, routedId, initialId, route.id, binding, kind);
                 };
                 newStream = stream::onAppMessage;
@@ -1911,375 +1898,6 @@ public final class A2aClientFactory implements A2aStreamFactory
                 cardSlotLimit = 0;
             }
         }
-    }
-
-    private final class A2aDeliverStream extends A2aStream
-    {
-        private String configId;
-        private String url;
-        private String token;
-        private String scheme;
-        private String pushCredentials;
-        private int contentLength;
-        private int attempts;
-        private int bodyReceived;
-        private long retryId = Signaler.NO_CANCEL_ID;
-        private Deque<A2aDeliverStream> turn;
-
-        A2aDeliverStream(
-            MessageConsumer sender,
-            long originId,
-            long routedId,
-            long initialId,
-            long resolvedId,
-            A2aClientBindingConfig binding)
-        {
-            super(sender, originId, routedId, initialId, resolvedId, binding);
-        }
-
-        @Override
-        void onAppBeginEx(
-            long traceId,
-            long authorization,
-            A2aBeginExFW beginEx)
-        {
-            final var pushNotify = beginEx.pushNotify();
-
-            this.configId = pushNotify.configId().asString();
-            this.url = pushNotify.url().asString();
-            this.token = pushNotify.token().asString();
-            this.scheme = pushNotify.scheme().asString();
-            this.pushCredentials = pushNotify.credentials().asString();
-            this.contentLength = pushNotify.contentLength();
-
-            if (url == null || contentLength < 0 || hostOf(url) == null)
-            {
-                doAppResetError(traceId, authorization, ERROR_CODE_INVALID_PARAMS, ERROR_MESSAGE_INVALID_PARAMS);
-            }
-            else if (retains() && !acquireDecodeSlot())
-            {
-                doAppResetError(traceId, authorization, ERROR_CODE_BAD_GATEWAY, ERROR_MESSAGE_BAD_GATEWAY);
-            }
-            else
-            {
-                doAppBegin(traceId, authorization);
-
-                if (configId != null)
-                {
-                    turn = deliveries.computeIfAbsent(deliveryKey(), key -> new ArrayDeque<>());
-                    turn.addLast(this);
-                }
-
-                if (retains())
-                {
-                    doAppWindow(traceId, authorization);
-                }
-
-                if (inTurn())
-                {
-                    onTurn(traceId, authorization);
-                }
-            }
-        }
-
-        @Override
-        void onAppPayload(
-            long traceId,
-            long authorization,
-            OctetsFW payload)
-        {
-            bodyReceived += payload.sizeof();
-
-            if (bodyReceived > contentLength)
-            {
-                cleanupApp(traceId, authorization);
-            }
-            else if (retains())
-            {
-                final MutableDirectBufferEx slotBuffer = decodePool.buffer(decodeSlot);
-                slotBuffer.putBytes(decodeSlotOffset, payload.buffer(), payload.offset(), payload.sizeof());
-                decodeSlotOffset += payload.sizeof();
-
-                if (bodyReceived == contentLength && inTurn())
-                {
-                    onTurn(traceId, authorization);
-                }
-            }
-            else if (http != null)
-            {
-                http.doEncodeRequestData(traceId, authorization, payload.buffer(), payload.offset(), payload.limit());
-
-                if (bodyReceived == contentLength)
-                {
-                    http.doEncodeRequestEnd(traceId, authorization);
-                }
-            }
-        }
-
-        String authorizationOfPush()
-        {
-            return pushCredentials != null
-                ? (scheme != null ? scheme : PUSH_SCHEME_DEFAULT) + " " + pushCredentials
-                : null;
-        }
-
-        String token()
-        {
-            return token;
-        }
-
-        @Override
-        void onNetEnd(
-            long traceId,
-            long authorization)
-        {
-            cleanupDecodeSlot();
-            doAppEnd(traceId, authorization);
-            releaseTurn(traceId, authorization);
-        }
-
-        @Override
-        void onNetRejected(
-            long traceId,
-            long authorization,
-            int status,
-            String challenge)
-        {
-            if (status >= 500 || status == 0)
-            {
-                onDeliveryFailed(traceId, authorization, status);
-            }
-            else
-            {
-                giveUp(traceId, authorization, status);
-            }
-        }
-
-        @Override
-        void onNetAbort(
-            long traceId,
-            long authorization)
-        {
-            onDeliveryFailed(traceId, authorization, 0);
-        }
-
-        @Override
-        void onNetReset(
-            long traceId,
-            long authorization)
-        {
-            onDeliveryFailed(traceId, authorization, 0);
-        }
-
-        @Override
-        void onAppClosed(
-            long traceId,
-            long authorization)
-        {
-            cancelRetry();
-            releaseTurn(traceId, authorization);
-        }
-
-        @Override
-        void cleanupApp(
-            long traceId,
-            long authorization)
-        {
-            if (http != null)
-            {
-                http.doNetAbort(traceId, authorization);
-                http.doNetReset(traceId, authorization);
-            }
-
-            super.cleanupApp(traceId, authorization);
-            onAppClosed(traceId, authorization);
-        }
-
-        private boolean retains()
-        {
-            return contentLength <= retainedMax(binding, decodeMax);
-        }
-
-        private boolean inTurn()
-        {
-            return turn == null || turn.peekFirst() == this;
-        }
-
-        private String deliveryKey()
-        {
-            return binding.id + "/" + configId;
-        }
-
-        private boolean acquireDecodeSlot()
-        {
-            if (decodeSlot == NO_SLOT)
-            {
-                decodeSlot = decodePool.acquire(initialId);
-            }
-
-            return decodeSlot != NO_SLOT;
-        }
-
-        private void onTurn(
-            long traceId,
-            long authorization)
-        {
-            if (!retains())
-            {
-                attempt(traceId, authorization);
-                doAppWindow(traceId, authorization);
-            }
-            else if (bodyReceived == contentLength)
-            {
-                attempt(traceId, authorization);
-            }
-        }
-
-        private void attempt(
-            long traceId,
-            long authorization)
-        {
-            InetAddress[] addresses = null;
-
-            try
-            {
-                addresses = context.resolveHost(hostOf(url));
-            }
-            catch (Exception ex)
-            {
-                addresses = null;
-            }
-
-            if (addresses == null)
-            {
-                onDeliveryFailed(traceId, authorization, 0);
-            }
-            else if (!binding.pushPolicy.permits(url, addresses))
-            {
-                giveUp(traceId, authorization, ERROR_CODE_FORBIDDEN);
-            }
-            else
-            {
-                deliver(traceId, authorization);
-            }
-        }
-
-        private void deliver(
-            long traceId,
-            long authorization)
-        {
-            final HttpDeliverStream delivery = new HttpDeliverStream(this, url);
-            this.http = delivery;
-
-            delivery.doEncodeRequestBegin(traceId, authorization, contentLength);
-
-            if (retains())
-            {
-                if (decodeSlotOffset > 0)
-                {
-                    delivery.doEncodeRequestData(traceId, authorization, decodePool.buffer(decodeSlot), 0, decodeSlotOffset);
-                }
-
-                delivery.doEncodeRequestEnd(traceId, authorization);
-            }
-            else if (bodyReceived == contentLength)
-            {
-                delivery.doEncodeRequestEnd(traceId, authorization);
-            }
-        }
-
-        private void onDeliveryFailed(
-            long traceId,
-            long authorization,
-            int status)
-        {
-            http = null;
-
-            if (retains() && attempts < config.pushDeliveryRetries())
-            {
-                final long delay = config.pushDeliveryBackoff().toMillis() << attempts;
-
-                attempts++;
-                retryId = context.signaler().signalAt(context.clock().millis() + delay, 0, id -> onRetry());
-            }
-            else
-            {
-                giveUp(traceId, authorization, status);
-            }
-        }
-
-        private void onRetry()
-        {
-            retryId = Signaler.NO_CANCEL_ID;
-            attempt(context.supplyTraceId(), authorization);
-        }
-
-        private void giveUp(
-            long traceId,
-            long authorization,
-            int status)
-        {
-            cleanupDecodeSlot();
-            doAppRejected(traceId, authorization, status, null, null);
-            releaseTurn(traceId, authorization);
-        }
-
-        private void cancelRetry()
-        {
-            if (retryId != Signaler.NO_CANCEL_ID)
-            {
-                context.signaler().cancel(retryId);
-                retryId = Signaler.NO_CANCEL_ID;
-            }
-        }
-
-        private void releaseTurn(
-            long traceId,
-            long authorization)
-        {
-            final Deque<A2aDeliverStream> queue = turn;
-
-            if (queue != null)
-            {
-                final boolean head = queue.peekFirst() == this;
-
-                turn = null;
-                queue.remove(this);
-
-                if (queue.isEmpty())
-                {
-                    deliveries.remove(deliveryKey());
-                }
-                else if (head)
-                {
-                    queue.peekFirst().onTurn(traceId, authorization);
-                }
-            }
-        }
-    }
-
-    private static int retainedMax(
-        A2aClientBindingConfig binding,
-        int decodeMax)
-    {
-        return binding.pushMaxLength > 0 ? Math.min(binding.pushMaxLength, decodeMax) : decodeMax;
-    }
-
-    private static String hostOf(
-        String url)
-    {
-        String host = null;
-
-        try
-        {
-            host = URI.create(url).getHost();
-        }
-        catch (IllegalArgumentException ex)
-        {
-            host = null;
-        }
-
-        return host;
     }
 
     private void fetchCard(
@@ -3400,130 +3018,6 @@ public final class A2aClientFactory implements A2aStreamFactory
             doNetAbort(traceId, authorization);
             doNetReset(traceId, authorization);
             consumer.onCardRejected(traceId, authorization, 0, null);
-        }
-    }
-
-    private final class HttpDeliverStream extends HttpStream
-    {
-        private final A2aDeliverStream delivery;
-        private final String url;
-
-        HttpDeliverStream(
-            A2aDeliverStream delivery,
-            String url)
-        {
-            super(delivery.binding.id, delivery.resolvedId);
-            this.delivery = delivery;
-            this.url = url;
-        }
-
-        @Override
-        void doEncodeRequestBegin(
-            long traceId,
-            long authorization,
-            int contentLength)
-        {
-            final URI uri = URI.create(url);
-            final String authority = String.format("%s:%d", uri.getHost(),
-                uri.getPort() != -1 ? uri.getPort() : "https".equals(uri.getScheme()) ? 443 : 80);
-            final String path = uri.getRawPath() == null || uri.getRawPath().isEmpty() ? "/" : uri.getRawPath();
-            final String token = delivery.token();
-            final String authorizationHeader = delivery.authorizationOfPush();
-            final String length = Integer.toString(contentLength);
-
-            final HttpBeginExFW.Builder builder = httpBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
-                .typeId(httpTypeId)
-                .headersItem(h -> h.name(HTTP_HEADER_METHOD).value(HTTP_METHOD_POST))
-                .headersItem(h -> h.name(HTTP_HEADER_SCHEME).value(uri.getScheme()))
-                .headersItem(h -> h.name(HTTP_HEADER_AUTHORITY).value(authority))
-                .headersItem(h -> h.name(HTTP_HEADER_PATH).value(path))
-                .headersItem(h -> h.name(HTTP_HEADER_CONTENT_TYPE).value(CONTENT_TYPE_A2A_JSON))
-                .headersItem(h -> h.name(HTTP_HEADER_A2A_VERSION).value(VERSION_CANONICAL));
-
-            if (token != null)
-            {
-                builder.headersItem(h -> h.name(HTTP_HEADER_NOTIFICATION_TOKEN).value(token));
-            }
-
-            if (authorizationHeader != null)
-            {
-                builder.headersItem(h -> h.name(HTTP_HEADER_AUTHORIZATION).value(authorizationHeader));
-            }
-
-            doNetBegin(traceId, authorization,
-                builder.headersItem(h -> h.name(HTTP_HEADER_CONTENT_LENGTH).value(length)).build());
-        }
-
-        @Override
-        void onNetAccepted(
-            long traceId,
-            long authorization,
-            String extensions)
-        {
-        }
-
-        @Override
-        void onNetRejected(
-            long traceId,
-            long authorization,
-            int status,
-            String challenge)
-        {
-            doNetReset(traceId, authorization);
-
-            if (delivery.http == this)
-            {
-                delivery.onNetRejected(traceId, authorization, status, challenge);
-            }
-        }
-
-        @Override
-        void onNetCompleted(
-            long traceId,
-            long authorization)
-        {
-            if (delivery.http == this)
-            {
-                delivery.onNetEnd(traceId, authorization);
-            }
-        }
-
-        @Override
-        void onNetAborted(
-            long traceId,
-            long authorization)
-        {
-            if (delivery.http == this)
-            {
-                delivery.onNetAbort(traceId, authorization);
-            }
-        }
-
-        @Override
-        void onNetResetted(
-            long traceId,
-            long authorization)
-        {
-            if (delivery.http == this)
-            {
-                delivery.onNetReset(traceId, authorization);
-            }
-        }
-
-        @Override
-        void onNetWindowed(
-            long traceId,
-            long authorization)
-        {
-            delivery.flushAppWindow(traceId, authorization);
-        }
-
-        @Override
-        void onDecodeParseError(
-            long traceId,
-            long authorization)
-        {
-            cleanupNet(traceId, authorization);
         }
     }
 

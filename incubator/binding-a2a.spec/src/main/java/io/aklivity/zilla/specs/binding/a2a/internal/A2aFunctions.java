@@ -44,7 +44,6 @@ import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigCr
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigDeleteBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigGetBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigListBeginExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushNotifyBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aResetExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aStatusUpdateDataExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aTaskDataExFW;
@@ -191,12 +190,6 @@ public final class A2aFunctions
         {
             return new A2aExtendedAgentCardBeginExBuilder();
         }
-
-        public A2aPushNotifyBeginExBuilder pushNotify()
-        {
-            return new A2aPushNotifyBeginExBuilder();
-        }
-
         public byte[] build()
         {
             final byte[] array = new byte[beginExRW.limit()];
@@ -752,97 +745,6 @@ public final class A2aFunctions
                 return A2aBeginExBuilder.this;
             }
         }
-
-        public final class A2aPushNotifyBeginExBuilder
-        {
-            private String agent;
-            private String configId;
-            private String taskId;
-            private String url;
-            private String token;
-            private String scheme;
-            private String credentials;
-            private int contentLength = -1;
-            private long timeout;
-
-            public A2aPushNotifyBeginExBuilder agent(
-                String agent)
-            {
-                this.agent = agent;
-                return this;
-            }
-
-            public A2aPushNotifyBeginExBuilder configId(
-                String configId)
-            {
-                this.configId = configId;
-                return this;
-            }
-
-            public A2aPushNotifyBeginExBuilder taskId(
-                String taskId)
-            {
-                this.taskId = taskId;
-                return this;
-            }
-
-            public A2aPushNotifyBeginExBuilder url(
-                String url)
-            {
-                this.url = url;
-                return this;
-            }
-
-            public A2aPushNotifyBeginExBuilder token(
-                String token)
-            {
-                this.token = token;
-                return this;
-            }
-
-            public A2aPushNotifyBeginExBuilder scheme(
-                String scheme)
-            {
-                this.scheme = scheme;
-                return this;
-            }
-
-            public A2aPushNotifyBeginExBuilder credentials(
-                String credentials)
-            {
-                this.credentials = credentials;
-                return this;
-            }
-
-            public A2aPushNotifyBeginExBuilder contentLength(
-                int contentLength)
-            {
-                this.contentLength = contentLength;
-                return this;
-            }
-
-            public A2aPushNotifyBeginExBuilder timeout(
-                long timeout)
-            {
-                this.timeout = timeout;
-                return this;
-            }
-
-            public A2aBeginExBuilder build()
-            {
-                beginExRW.pushNotify(b -> b
-                    .agent(agent)
-                    .configId(configId)
-                    .taskId(taskId)
-                    .url(url)
-                    .token(token)
-                    .scheme(scheme)
-                    .credentials(credentials)
-                    .contentLength(contentLength)
-                    .timeout(timeout));
-                return A2aBeginExBuilder.this;
-            }
-        }
     }
 
     public static final class A2aBeginExMatcherBuilder
@@ -956,15 +858,6 @@ public final class A2aFunctions
             this.caseMatcher = matcher::match;
             return matcher;
         }
-
-        public A2aPushNotifyBeginExMatcherBuilder pushNotify()
-        {
-            this.kind = A2aBeginExFW.KIND_PUSH_NOTIFY;
-            final A2aPushNotifyBeginExMatcherBuilder matcher = new A2aPushNotifyBeginExMatcherBuilder();
-            this.caseMatcher = matcher::match;
-            return matcher;
-        }
-
         public BytesMatcher build()
         {
             return typeId != null || kind != null ? this::match : buf -> null;
@@ -1910,150 +1803,6 @@ public final class A2aFunctions
                 A2aExtendedAgentCardBeginExFW extendedAgentCard)
             {
                 return timeout == null || timeout == extendedAgentCard.timeout();
-            }
-        }
-
-        public final class A2aPushNotifyBeginExMatcherBuilder
-        {
-            private String16FW agent;
-            private String16FW configId;
-            private String16FW taskId;
-            private String16FW url;
-            private String16FW token;
-            private String16FW scheme;
-            private String16FW credentials;
-            private Integer contentLength;
-            private Long timeout;
-
-            public A2aPushNotifyBeginExMatcherBuilder agent(
-                String agent)
-            {
-                this.agent = new String16FW(agent);
-                return this;
-            }
-
-            public A2aPushNotifyBeginExMatcherBuilder configId(
-                String configId)
-            {
-                this.configId = new String16FW(configId);
-                return this;
-            }
-
-            public A2aPushNotifyBeginExMatcherBuilder taskId(
-                String taskId)
-            {
-                this.taskId = new String16FW(taskId);
-                return this;
-            }
-
-            public A2aPushNotifyBeginExMatcherBuilder url(
-                String url)
-            {
-                this.url = new String16FW(url);
-                return this;
-            }
-
-            public A2aPushNotifyBeginExMatcherBuilder token(
-                String token)
-            {
-                this.token = new String16FW(token);
-                return this;
-            }
-
-            public A2aPushNotifyBeginExMatcherBuilder scheme(
-                String scheme)
-            {
-                this.scheme = new String16FW(scheme);
-                return this;
-            }
-
-            public A2aPushNotifyBeginExMatcherBuilder credentials(
-                String credentials)
-            {
-                this.credentials = new String16FW(credentials);
-                return this;
-            }
-
-            public A2aPushNotifyBeginExMatcherBuilder contentLength(
-                int contentLength)
-            {
-                this.contentLength = contentLength;
-                return this;
-            }
-
-            public A2aPushNotifyBeginExMatcherBuilder timeout(
-                long timeout)
-            {
-                this.timeout = timeout;
-                return this;
-            }
-
-            public A2aBeginExMatcherBuilder build()
-            {
-                return A2aBeginExMatcherBuilder.this;
-            }
-
-            private boolean match(
-                A2aBeginExFW beginEx)
-            {
-                final A2aPushNotifyBeginExFW pushNotify = beginEx.pushNotify();
-                return matchAgent(pushNotify) && matchConfigId(pushNotify) && matchTaskId(pushNotify) &&
-                    matchUrl(pushNotify) && matchToken(pushNotify) && matchScheme(pushNotify) &&
-                    matchCredentials(pushNotify) && matchContentLength(pushNotify) && matchTimeout(pushNotify);
-            }
-
-            private boolean matchAgent(
-                A2aPushNotifyBeginExFW pushNotify)
-            {
-                return agent == null || agent.equals(pushNotify.agent());
-            }
-
-            private boolean matchConfigId(
-                A2aPushNotifyBeginExFW pushNotify)
-            {
-                return configId == null || configId.equals(pushNotify.configId());
-            }
-
-            private boolean matchTaskId(
-                A2aPushNotifyBeginExFW pushNotify)
-            {
-                return taskId == null || taskId.equals(pushNotify.taskId());
-            }
-
-            private boolean matchUrl(
-                A2aPushNotifyBeginExFW pushNotify)
-            {
-                return url == null || url.equals(pushNotify.url());
-            }
-
-            private boolean matchToken(
-                A2aPushNotifyBeginExFW pushNotify)
-            {
-                return token == null || token.equals(pushNotify.token());
-            }
-
-            private boolean matchScheme(
-                A2aPushNotifyBeginExFW pushNotify)
-            {
-                return scheme == null || scheme.equals(pushNotify.scheme());
-            }
-
-            private boolean matchCredentials(
-                A2aPushNotifyBeginExFW pushNotify)
-            {
-                return credentials == null || credentials.equals(pushNotify.credentials());
-            }
-
-            private boolean matchContentLength(
-                A2aPushNotifyBeginExFW pushNotify)
-            {
-                return contentLength == null || contentLength == pushNotify.contentLength();
-            }
-
-            private boolean matchTimeout(
-                A2aPushNotifyBeginExFW pushNotify)
-            {
-                return timeout == null || timeout == pushNotify.timeout();
             }
         }
     }

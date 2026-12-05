@@ -36,14 +36,6 @@ public class SchemaTest
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config");
 
     @Test
-    public void shouldValidateClientDeliver()
-    {
-        JsonObject config = schema.validate("client.deliver.yaml");
-
-        assertThat(config, not(nullValue()));
-    }
-
-    @Test
     public void shouldValidateClientGuarded()
     {
         JsonObject config = schema.validate("client.guarded.yaml");
@@ -127,14 +119,6 @@ public class SchemaTest
     public void shouldValidateProxyOptions()
     {
         JsonObject config = schema.validate("proxy.options.yaml");
-
-        assertThat(config, not(nullValue()));
-    }
-
-    @Test
-    public void shouldValidateProxyPush()
-    {
-        JsonObject config = schema.validate("proxy.push.yaml");
 
         assertThat(config, not(nullValue()));
     }
@@ -270,18 +254,6 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectProxyPushAllowEmpty()
-    {
-        schema.validate("proxy.push.allow.empty.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
-    public void shouldRejectProxyPushVaultMissing()
-    {
-        schema.validate("proxy.push.vault.missing.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
     public void shouldRejectProxyRoutesAgentMissing()
     {
         schema.validate("proxy.routes.agent.missing.invalid.yaml");
@@ -312,9 +284,21 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectServerPushUnknown()
+    public void shouldRejectServerPushRemoved()
     {
-        schema.validate("server.push.unknown.invalid.yaml");
+        schema.validate("server.push.removed.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientPushRemoved()
+    {
+        schema.validate("client.push.removed.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyPushRemoved()
+    {
+        schema.validate("proxy.push.removed.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

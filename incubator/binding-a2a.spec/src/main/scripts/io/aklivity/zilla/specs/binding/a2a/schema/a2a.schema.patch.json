@@ -76,28 +76,6 @@
                                             "uniqueItems": true,
                                             "default": [ "1.0", "0.3" ]
                                         },
-                                        "push":
-                                        {
-                                            "title": "Push",
-                                            "type": "object",
-                                            "properties":
-                                            {
-                                                "url":
-                                                {
-                                                    "title": "URL",
-                                                    "type": "string",
-                                                    "format": "uri",
-                                                    "pattern": "^https?://"
-                                                },
-                                                "path":
-                                                {
-                                                    "title": "Path",
-                                                    "type": "string",
-                                                    "pattern": "^/"
-                                                }
-                                            },
-                                            "additionalProperties": false
-                                        },
                                         "authorization":
                                         {
                                             "title": "Authorization",
@@ -169,31 +147,6 @@
                                             "minItems": 1,
                                             "uniqueItems": true,
                                             "default": [ "1.0", "0.3" ]
-                                        },
-                                        "push":
-                                        {
-                                            "title": "Push",
-                                            "type": "object",
-                                            "properties":
-                                            {
-                                                "allow":
-                                                {
-                                                    "title": "Allow",
-                                                    "type": "array",
-                                                    "items":
-                                                    {
-                                                        "type": "string"
-                                                    },
-                                                    "minItems": 1
-                                                },
-                                                "maxLength":
-                                                {
-                                                    "title": "Maximum Length",
-                                                    "type": "integer",
-                                                    "minimum": 1
-                                                }
-                                            },
-                                            "additionalProperties": false
                                         },
                                         "authorization":
                                         {
@@ -421,85 +374,6 @@
                                                     "additionalProperties": false
                                                 }
                                             },
-                                            "additionalProperties": false
-                                        },
-                                        "push":
-                                        {
-                                            "title": "Push",
-                                            "type": "object",
-                                            "properties":
-                                            {
-                                                "url":
-                                                {
-                                                    "title": "URL",
-                                                    "type": "string",
-                                                    "format": "uri",
-                                                    "pattern": "^https?://"
-                                                },
-                                                "vault":
-                                                {
-                                                    "title": "Vault",
-                                                    "type": "string"
-                                                },
-                                                "key":
-                                                {
-                                                    "title": "Key",
-                                                    "type": "string"
-                                                },
-                                                "ttl":
-                                                {
-                                                    "title": "Time To Live",
-                                                    "type": "string",
-                                                    "format": "duration",
-                                                    "default": "PT24H"
-                                                },
-                                                "maxLength":
-                                                {
-                                                    "title": "Maximum Length",
-                                                    "type": "integer",
-                                                    "minimum": 1,
-                                                    "default": 2048
-                                                },
-                                                "allow":
-                                                {
-                                                    "title": "Allow",
-                                                    "type": "array",
-                                                    "items":
-                                                    {
-                                                        "type": "string"
-                                                    },
-                                                    "minItems": 1
-                                                },
-                                                "exit":
-                                                {
-                                                    "title": "Exit",
-                                                    "type": "string"
-                                                },
-                                                "authorization":
-                                                {
-                                                    "title": "Authorization",
-                                                    "type": "object",
-                                                    "patternProperties":
-                                                    {
-                                                        "^[A-Za-z0-9_-]+$":
-                                                        {
-                                                            "type": "object",
-                                                            "properties":
-                                                            {
-                                                                "credentials":
-                                                                {
-                                                                    "title": "Credentials",
-                                                                    "type": "string"
-                                                                }
-                                                            },
-                                                            "additionalProperties": false
-                                                        }
-                                                    },
-                                                    "additionalProperties": false,
-                                                    "maxProperties": 1
-                                                }
-                                            },
-                                            "required": [ "vault", "key", "exit" ],
                                             "additionalProperties": false
                                         }
                                     },
