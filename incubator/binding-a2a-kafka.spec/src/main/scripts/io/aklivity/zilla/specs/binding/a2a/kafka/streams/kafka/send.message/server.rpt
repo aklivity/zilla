@@ -38,7 +38,7 @@ read zilla:data.ext ${kafka:matchDataEx()
                              .produce()
                                .deferred(0)
                                .partition(-1, -1)
-                               .key("id-1")
+                               .key("corr-1")
                                .header("zilla:operation", "messageSend")
                                .header("zilla:agent", "weather")
                                .header("zilla:reply-to", "a2a-replies")
@@ -73,10 +73,10 @@ write zilla:data.ext ${kafka:dataEx()
                                 .timestamp(kafka:timestamp())
                                 .partition(0, 1, 2)
                                 .progress(0, 2)
-                                .key("id-1")
+                                .key("t-1")
                                 .build()
                             .build()}
-write '{"task":{"id":"id-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
+write '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
 write flush
 
 read closed

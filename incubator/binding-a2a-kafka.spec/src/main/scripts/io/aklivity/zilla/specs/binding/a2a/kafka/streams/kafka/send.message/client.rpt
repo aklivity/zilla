@@ -36,7 +36,7 @@ write zilla:data.ext ${kafka:dataEx()
                               .produce()
                                 .deferred(0)
                                 .partition(-1, -1)
-                                .key("id-1")
+                                .key("corr-1")
                                 .header("zilla:operation", "messageSend")
                                 .header("zilla:agent", "weather")
                                 .header("zilla:reply-to", "a2a-replies")
@@ -71,10 +71,10 @@ read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
                              .fetch()
-                               .key("id-1")
+                               .key("t-1")
                                .build()
                            .build()}
-read '{"task":{"id":"id-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
+read '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
 
 write close
 read closed
