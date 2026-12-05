@@ -45,6 +45,7 @@ public class HttpConfiguration extends Configuration
     public static final IntPropertyDef HTTP_SSE_MAXIMUM_IDLE_TIME;
     public static final BooleanPropertyDef HTTP_VERBOSE;
     public static final IntPropertyDef HTTP_CLIENT_BREAKER_FAILURE_THRESHOLD;
+    public static final PropertyDef<Duration> HTTP_CLIENT_RESPONSE_TIMEOUT;
     public static final PropertyDef<Duration> HTTP_CLIENT_BREAKER_COOLDOWN;
     public static final PropertyDef<Duration> HTTP_CLIENT_BREAKER_RETRY_AFTER_MAXIMUM;
     public static final IntPropertyDef HTTP_CLIENT_BREAKER_CIRCUITS_MAXIMUM;
@@ -73,6 +74,8 @@ public class HttpConfiguration extends Configuration
         HTTP_SSE_MAXIMUM_IDLE_TIME = config.property("sse.maximum.idle.time", sseMaximumIdleTime::getAsInt);
         HTTP_VERBOSE = config.property("verbose", HttpConfiguration::verboseDefault);
         HTTP_CLIENT_BREAKER_FAILURE_THRESHOLD = config.property("client.breaker.failure.threshold", 5);
+        HTTP_CLIENT_RESPONSE_TIMEOUT = config.property(Duration.class, "client.response.timeout",
+            (c, v) -> Duration.parse(v), "PT0S");
         HTTP_CLIENT_BREAKER_COOLDOWN = config.property(Duration.class, "client.breaker.cooldown",
             (c, v) -> Duration.parse(v), "PT30S");
         HTTP_CLIENT_BREAKER_RETRY_AFTER_MAXIMUM = config.property(Duration.class, "client.breaker.retry.after.maximum",
@@ -147,6 +150,11 @@ public class HttpConfiguration extends Configuration
     public int clientBreakerFailureThreshold()
     {
         return HTTP_CLIENT_BREAKER_FAILURE_THRESHOLD.getAsInt(this);
+    }
+
+    public Duration clientResponseTimeout()
+    {
+        return HTTP_CLIENT_RESPONSE_TIMEOUT.get(this);
     }
 
     public Duration clientBreakerCooldown()

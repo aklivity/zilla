@@ -19,6 +19,7 @@ import static io.aklivity.zilla.runtime.binding.http.internal.HttpConfiguration.
 import static io.aklivity.zilla.runtime.binding.http.internal.HttpConfiguration.HTTP_CLIENT_BREAKER_COOLDOWN;
 import static io.aklivity.zilla.runtime.binding.http.internal.HttpConfiguration.HTTP_CLIENT_BREAKER_FAILURE_THRESHOLD;
 import static io.aklivity.zilla.runtime.binding.http.internal.HttpConfiguration.HTTP_CLIENT_BREAKER_RETRY_AFTER_MAXIMUM;
+import static io.aklivity.zilla.runtime.binding.http.internal.HttpConfiguration.HTTP_CLIENT_RESPONSE_TIMEOUT;
 import static io.aklivity.zilla.runtime.binding.http.internal.HttpConfiguration.HTTP_CONCURRENT_STREAMS;
 import static io.aklivity.zilla.runtime.binding.http.internal.HttpConfiguration.HTTP_CONNECTION_WINDOW;
 import static io.aklivity.zilla.runtime.binding.http.internal.HttpConfiguration.HTTP_MAXIMUM_CONNECTIONS;
@@ -57,6 +58,7 @@ public class HttpConfigurationTest
     public static final String HTTP_SSE_INITIAL_COMMENT_ENABLED_NAME =
         "zilla.binding.http.sse.initial.comment.enabled";
     public static final String HTTP_SSE_MAXIMUM_IDLE_TIME_NAME = "zilla.binding.http.sse.maximum.idle.time";
+    public static final String HTTP_CLIENT_RESPONSE_TIMEOUT_NAME = "zilla.binding.http.client.response.timeout";
     public static final String HTTP_CLIENT_BREAKER_FAILURE_THRESHOLD_NAME = "zilla.binding.http.client.breaker.failure.threshold";
     public static final String HTTP_CLIENT_BREAKER_COOLDOWN_NAME = "zilla.binding.http.client.breaker.cooldown";
     public static final String HTTP_CLIENT_BREAKER_RETRY_AFTER_MAXIMUM_NAME =
@@ -78,6 +80,7 @@ public class HttpConfigurationTest
         assertEquals(HTTP_STREAMS_CLEANUP_DELAY.name(), HTTP_STREAMS_CLEANUP_DELAY_NAME);
         assertEquals(HTTP_SSE_INITIAL_COMMENT_ENABLED.name(), HTTP_SSE_INITIAL_COMMENT_ENABLED_NAME);
         assertEquals(HTTP_SSE_MAXIMUM_IDLE_TIME.name(), HTTP_SSE_MAXIMUM_IDLE_TIME_NAME);
+        assertEquals(HTTP_CLIENT_RESPONSE_TIMEOUT.name(), HTTP_CLIENT_RESPONSE_TIMEOUT_NAME);
         assertEquals(HTTP_CLIENT_BREAKER_FAILURE_THRESHOLD.name(), HTTP_CLIENT_BREAKER_FAILURE_THRESHOLD_NAME);
         assertEquals(HTTP_CLIENT_BREAKER_COOLDOWN.name(), HTTP_CLIENT_BREAKER_COOLDOWN_NAME);
         assertEquals(HTTP_CLIENT_BREAKER_RETRY_AFTER_MAXIMUM.name(), HTTP_CLIENT_BREAKER_RETRY_AFTER_MAXIMUM_NAME);
@@ -89,6 +92,7 @@ public class HttpConfigurationTest
     {
         final HttpConfiguration config = new HttpConfiguration(new Configuration());
 
+        assertEquals(Duration.ZERO, config.clientResponseTimeout());
         assertEquals(5, config.clientBreakerFailureThreshold());
         assertEquals(Duration.ofSeconds(30), config.clientBreakerCooldown());
         assertEquals(Duration.ofMinutes(1), config.clientBreakerRetryAfterMaximum());

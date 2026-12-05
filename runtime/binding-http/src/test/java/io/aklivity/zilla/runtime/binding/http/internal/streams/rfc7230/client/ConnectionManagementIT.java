@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.binding.http.internal.streams.rfc7230.client;
 
+import static io.aklivity.zilla.runtime.binding.http.internal.HttpConfigurationTest.HTTP_CLIENT_RESPONSE_TIMEOUT_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_POOL_CAPACITY_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_SLOT_CAPACITY_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
@@ -317,6 +318,17 @@ public class ConnectionManagementIT
         "${app}/buffer.pool.exhausted.and.503.response/client",
         "${net}/buffer.pool.exhausted.and.503.response/server" })
     public void shouldGive503ResponseWhenBufferPoolExhausted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Configure(name = HTTP_CLIENT_RESPONSE_TIMEOUT_NAME, value = "PT1S")
+    @Specification({
+        "${app}/response.timeout.and.504.response/client",
+        "${net}/response.timeout.and.504.response/server" })
+    public void shouldGive504ResponseWhenResponseTimeoutElapsed() throws Exception
     {
         k3po.finish();
     }

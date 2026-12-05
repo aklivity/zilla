@@ -402,4 +402,13 @@ public class ConnectionManagementIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/response.timeout.and.504.response/client",
+        "${app}/response.timeout.and.504.response/server" })
+    public void shouldGive504ResponseWhenResponseTimeoutElapsed() throws Exception
+    {
+        k3po.finish();
+    }
 }

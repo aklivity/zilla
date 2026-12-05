@@ -26,6 +26,7 @@ import static io.aklivity.zilla.runtime.binding.http.internal.types.ProxyAddress
 import static io.aklivity.zilla.runtime.binding.http.internal.types.ProxyInfoType.ALPN;
 import static io.aklivity.zilla.runtime.binding.http.internal.util.BufferUtil.limitOfBytes;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
+import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
@@ -129,6 +130,7 @@ import io.aklivity.zilla.runtime.binding.http.internal.types.stream.HttpEndExFW;
 import io.aklivity.zilla.runtime.binding.http.internal.types.stream.HttpFlushExFW;
 import io.aklivity.zilla.runtime.binding.http.internal.types.stream.ProxyBeginExFW;
 import io.aklivity.zilla.runtime.binding.http.internal.types.stream.ResetFW;
+import io.aklivity.zilla.runtime.binding.http.internal.types.stream.SignalFW;
 import io.aklivity.zilla.runtime.binding.http.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.binding.http.internal.util.HttpUtil;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
@@ -143,6 +145,7 @@ import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.budget.BudgetCredit;
 import io.aklivity.zilla.runtime.engine.budget.BudgetDebit;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
+import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
 public final class HttpClientFactory implements HttpStreamFactory
@@ -207,6 +210,14 @@ public final class HttpClientFactory implements HttpStreamFactory
                     .wrap(new UnsafeBufferEx(new byte[64]), 0, 64)
                     .item(h -> h.name(":status").value("502"))
                     .build();
+
+    private static final Array32FW<HttpHeaderFW> HEADERS_504 =
+            new Array32FW.Builder<>(new HttpHeaderFW.Builder(), new HttpHeaderFW())
+                    .wrap(new UnsafeBufferEx(new byte[64]), 0, 64)
+                    .item(h -> h.name(":status").value("504"))
+                    .build();
+
+    private static final int RESPONSE_TIMEOUT_SIGNAL = 1;
 
     private static final String GET_METHOD = "GET";
     private static final String HEAD_METHOD = "HEAD";
@@ -456,6 +467,9 @@ public final class HttpClientFactory implements HttpStreamFactory
     private final LongFunction<MessageConsumer> supplySender;
     private final LongSupplier supplyTraceId;
     private final Clock clock;
+    private final Signaler signaler;
+    private final long responseTimeoutMillis;
+    private final SignalFW signalRO = new SignalFW();
     private final HttpEventContext event;
     private final HttpCircuitTable circuits;
     private final LongSupplier supplyBudgetId;
@@ -511,6 +525,8 @@ public final class HttpClientFactory implements HttpStreamFactory
         this.supplySender = context::supplySender;
         this.supplyTraceId = context::supplyTraceId;
         this.clock = context.clock();
+        this.signaler = context.signaler();
+        this.responseTimeoutMillis = config.clientResponseTimeout().toMillis();
         this.event = new HttpEventContext(context);
         this.circuits = new HttpCircuitTable(config.clientBreakerCircuitsMaximum(), config.clientBreakerFailureThreshold(),
             config.clientBreakerCooldown().toMillis(), config.clientBreakerRetryAfterMaximum().toMillis(),
@@ -2908,6 +2924,23 @@ public final class HttpClientFactory implements HttpStreamFactory
                 final WindowFW window = windowRO.wrap(buffer, index, index + length);
                 onNetworkWindow(window);
                 break;
+            case SignalFW.TYPE_ID:
+                final SignalFW signal = signalRO.wrap(buffer, index, index + length);
+                onNetworkSignal(signal);
+                break;
+            }
+        }
+
+        private void onNetworkSignal(
+            SignalFW signal)
+        {
+            if (signal.signalId() == RESPONSE_TIMEOUT_SIGNAL && encoder == HttpEncoder.HTTP_1_1)
+            {
+                final HttpExchange exchange = exchanges.get(signal.contextId());
+                if (exchange != null)
+                {
+                    exchange.onResponseTimeout(signal.traceId(), signal.authorization());
+                }
             }
         }
 
@@ -5206,6 +5239,7 @@ public final class HttpClientFactory implements HttpStreamFactory
         private final long sessionId;
         private final long circuitId;
         private final long probe;
+        private long responseTimeoutId = NO_CANCEL_ID;
         private int requestContentLength;
         private int requestContentObserved;
 
@@ -5340,6 +5374,28 @@ public final class HttpClientFactory implements HttpStreamFactory
             }
         }
 
+        private void onResponseTimeout(
+            long traceId,
+            long authorization)
+        {
+            responseTimeoutId = NO_CANCEL_ID;
+
+            if (!StreamState.replyClosed(state))
+            {
+                doResponseAbort(traceId, authorization, EMPTY_OCTETS, HEADERS_504);
+                client.cleanupNetwork(traceId, authorization);
+            }
+        }
+
+        private void cancelResponseTimeout()
+        {
+            if (responseTimeoutId != NO_CANCEL_ID)
+            {
+                signaler.cancel(responseTimeoutId);
+                responseTimeoutId = NO_CANCEL_ID;
+            }
+        }
+
         private void onRequestBegin(
             BeginFW begin)
         {
@@ -5363,6 +5419,7 @@ public final class HttpClientFactory implements HttpStreamFactory
 
             if ((streamId & 0x01) == 0x01)
             {
+
                 final HttpHeaderFW method = headers.matchFirst(header ->
                     HEADER_METHOD.equals(header.name()));
 
@@ -5382,6 +5439,12 @@ public final class HttpClientFactory implements HttpStreamFactory
                 final String authority = authorityHeader != null ? authorityHeader.value().asString() : null;
 
                 client.doNetworkBegin(traceId, authorization, 0, authority);
+
+                if (responseTimeoutMillis > 0L)
+                {
+                    responseTimeoutId = signaler.signalAt(clock.millis() + responseTimeoutMillis,
+                        client.originId, client.routedId, client.initialId, traceId, RESPONSE_TIMEOUT_SIGNAL, streamId);
+                }
 
                 if (StreamState.replyOpened(client.state))
                 {
@@ -5670,6 +5733,7 @@ public final class HttpClientFactory implements HttpStreamFactory
             long authorization,
             HttpBeginExFW beginEx)
         {
+            cancelResponseTimeout();
             state = StreamState.openingReply(state);
 
             if (circuitId != 0L)
@@ -5870,6 +5934,8 @@ public final class HttpClientFactory implements HttpStreamFactory
             Flyweight extension,
             Array32FW<HttpHeaderFW> unopenedHeaders)
         {
+            cancelResponseTimeout();
+
             if (!StreamState.replyClosed(state))
             {
                 cleanupEventSlot();
