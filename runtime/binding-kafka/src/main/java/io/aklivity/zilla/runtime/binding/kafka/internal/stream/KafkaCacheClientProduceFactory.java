@@ -194,6 +194,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
     private final int framePadding;
     private final int keyHeadersSizeMax;
     private final int localIndex;
+    private final boolean placeByWriter;
     private final int cleanupDelay;
     private final int trailersSizeMax;
     private final int reconnectDelay;
@@ -234,6 +235,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             keyHeadersSizeMax + INDEX_RECORD_BYTES;
         this.memberWindowMax = initialBudgetMax + framePadding;
         this.localIndex = context.index();
+        this.placeByWriter = config.cacheProducePlacementByWriter();
         this.cleanupDelay = config.cacheClientCleanupDelay();
         this.cursorFactory = new KafkaCacheCursorFactory(context.writeBuffer().capacity());
         this.trailersSizeMax = config.cacheClientTrailersSizeMax();
@@ -736,7 +738,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             final int leaderId = KafkaCacheRoute.resolveLeaderId(leadersByPartitionId.get(partitionId), memberLeaderId);
 
             this.initialId = context.supplyInitialId(routedId,
-                context.resolveAffinityId(KafkaCacheRoute.partitionPlacementKey(topicName, partitionId)));
+                context.resolveAffinityId(
+                    KafkaCacheRoute.produceWriterPlacementKey(topicName, partitionId, localIndex, placeByWriter)));
             this.replyId = supplyReplyId.applyAsLong(initialId);
             state = StreamState.openingInitial(state);
             this.receiver = newStream(this::onClientFanMessage, originId, routedId, initialId, initialSeq, initialAck, state,
