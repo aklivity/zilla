@@ -42,6 +42,7 @@ import java.util.function.LongUnaryOperator;
 import org.agrona.collections.Int2IntHashMap;
 import org.agrona.collections.Int2ObjectHashMap;
 import org.agrona.collections.Long2LongHashMap;
+import org.agrona.collections.LongLongConsumer;
 import org.agrona.collections.MutableInteger;
 import org.agrona.collections.MutableLong;
 import org.agrona.collections.MutableReference;
@@ -92,6 +93,8 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaFetchF
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaFlushExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedBeginExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedConsumerFlushExFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedDataExFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedFetchDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedFlushExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedProduceDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedProduceFlushExFW;
@@ -1060,6 +1063,27 @@ public final class KafkaMergedFactory implements BindingHandler
         private final KafkaIsolation isolation;
         private final KafkaDeltaType deltaType;
         private final KafkaAckMode ackMode;
+
+        private int dataDeferred;
+        private long dataTimestamp;
+        private long dataFilters;
+        private int dataPartitionId;
+        private long dataPartitionOffset;
+        private long dataLatestOffset;
+        private KafkaKeyFW dataKey;
+        private KafkaDeltaFW dataDelta;
+        private Array32FW<KafkaHeaderFW> dataHeaders;
+        private Array32FW.Builder<KafkaOffsetFW.Builder, KafkaOffsetFW> dataProgressBuilder;
+        private int dataProgressPartitionId;
+        private long dataProgressOffset;
+
+        private final Consumer<KafkaOffsetFW.Builder> dataPartitionWriter = this::writeDataPartition;
+        private final LongLongConsumer dataProgressCopier = this::copyDataProgress;
+        private final Consumer<KafkaOffsetFW.Builder> dataProgressWriter = this::writeDataProgress;
+        private final Consumer<Array32FW.Builder<KafkaOffsetFW.Builder, KafkaOffsetFW>> dataProgressesWriter =
+            this::writeDataProgresses;
+        private final Consumer<KafkaMergedFetchDataExFW.Builder> dataFetchWriter = this::writeDataFetch;
+        private final Consumer<KafkaMergedDataExFW.Builder> dataMergedWriter = m -> m.fetch(dataFetchWriter);
         private final Object2ObjectHashMap<String16FW, String> configs;
 
         private KafkaOffsetType maximumOffset;
@@ -1771,34 +1795,22 @@ public final class KafkaMergedFactory implements BindingHandler
                 final KafkaOffsetFW partition = kafkaFetchDataEx.partition();
                 final int partitionId = partition.partitionId();
                 final long partitionOffset = partition.partitionOffset();
-                final long latestOffset = partition.latestOffset();
-                final int deferred = kafkaFetchDataEx.deferred();
-                final long timestamp = kafkaFetchDataEx.timestamp();
-                final KafkaKeyFW key = kafkaFetchDataEx.key();
-                final ArrayFW<KafkaHeaderFW> headers = kafkaFetchDataEx.headers();
-                final KafkaDeltaFW delta = kafkaFetchDataEx.delta();
-                final long filters = kafkaFetchDataEx.filters();
+
+                dataPartitionId = partitionId;
+                dataPartitionOffset = partitionOffset;
+                dataLatestOffset = partition.latestOffset();
+                dataDeferred = kafkaFetchDataEx.deferred();
+                dataTimestamp = kafkaFetchDataEx.timestamp();
+                dataKey = kafkaFetchDataEx.key();
+                dataHeaders = kafkaFetchDataEx.headers();
+                dataDelta = kafkaFetchDataEx.delta();
+                dataFilters = kafkaFetchDataEx.filters();
 
                 nextOffsetsById.put(partitionId, partitionOffset + 1);
 
                 newKafkaDataEx = kafkaDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
                      .typeId(kafkaTypeId)
-                     .merged(m -> m.fetch(f -> f
-                         .deferred(deferred)
-                         .timestamp(timestamp)
-                         .filters(filters)
-                         .partition(p -> p.partitionId(partitionId)
-                             .partitionOffset(partitionOffset)
-                             .latestOffset(latestOffset))
-                         .progress(ps -> nextOffsetsById.longForEach((p, o) -> ps.item(i -> i.partitionId((int) p)
-                             .partitionOffset(o))))
-                         .key(k -> k.length(key.length())
-                             .value(key.value()))
-                         .delta(d -> d.type(t -> t.set(delta.type())).ancestorOffset(delta.ancestorOffset()))
-                         .headers(hs -> headers.forEach(h -> hs.item(i -> i.nameLen(h.nameLen())
-                             .name(h.name())
-                             .valueLen(h.valueLen())
-                             .value(h.value()))))))
+                     .merged(dataMergedWriter)
                      .build();
             }
 
@@ -1808,6 +1820,50 @@ public final class KafkaMergedFactory implements BindingHandler
             replySeq += reserved;
 
             assert replyAck <= replySeq;
+        }
+
+        private void writeDataFetch(
+            KafkaMergedFetchDataExFW.Builder fetch)
+        {
+            fetch.deferred(dataDeferred)
+                .timestamp(dataTimestamp)
+                .filters(dataFilters)
+                .partition(dataPartitionWriter)
+                .progress(dataProgressesWriter)
+                .key(dataKey)
+                .delta(dataDelta)
+                .headers(dataHeaders);
+        }
+
+        private void writeDataPartition(
+            KafkaOffsetFW.Builder partition)
+        {
+            partition.partitionId(dataPartitionId)
+                .partitionOffset(dataPartitionOffset)
+                .latestOffset(dataLatestOffset);
+        }
+
+        private void writeDataProgresses(
+            Array32FW.Builder<KafkaOffsetFW.Builder, KafkaOffsetFW> progresses)
+        {
+            dataProgressBuilder = progresses;
+            nextOffsetsById.longForEach(dataProgressCopier);
+        }
+
+        private void copyDataProgress(
+            long partitionId,
+            long offset)
+        {
+            dataProgressPartitionId = (int) partitionId;
+            dataProgressOffset = offset;
+            dataProgressBuilder.item(dataProgressWriter);
+        }
+
+        private void writeDataProgress(
+            KafkaOffsetFW.Builder progress)
+        {
+            progress.partitionId(dataProgressPartitionId)
+                .partitionOffset(dataProgressOffset);
         }
 
         private void doMergedReplyEnd(
