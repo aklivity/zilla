@@ -21,6 +21,7 @@ final class KafkaA2aError
     static final int INVALID_REQUEST_CODE = -32600;
     static final String INVALID_REQUEST_MESSAGE = "Invalid Request";
     static final int INTERNAL_ERROR_CODE = -32603;
+    static final String INTERNAL_ERROR_MESSAGE = "Internal error";
     static final String REPLY_TOO_LARGE_MESSAGE = "Reply too large";
 
     private static final int FIRST_PRINTABLE = 0x20;

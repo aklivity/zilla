@@ -74,6 +74,33 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/send.message.reply.aborted/client",
+        "${app}/send.message.reply.aborted/server"})
+    public void shouldSendMessageReplyAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.reply.aborted.mid.fragment/client",
+        "${app}/send.message.reply.aborted.mid.fragment/server"})
+    public void shouldSendMessageReplyAbortedMidFragment() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.reply.aborted.no.reason/client",
+        "${app}/send.message.reply.aborted.no.reason/server"})
+    public void shouldSendMessageReplyAbortedNoReason() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.reply.exact.capacity/client",
         "${app}/send.message.reply.exact.capacity/server"})
     public void shouldSendMessageReplyExactCapacity() throws Exception

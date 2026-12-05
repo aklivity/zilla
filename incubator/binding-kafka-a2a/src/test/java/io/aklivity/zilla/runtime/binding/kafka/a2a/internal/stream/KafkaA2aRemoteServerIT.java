@@ -113,6 +113,36 @@ public class KafkaA2aRemoteServerIT
     @Test
     @Configuration("remote.server.yaml")
     @Specification({
+        "${kafka}/send.message.reply.aborted/server",
+        "${app}/send.message.reply.aborted/server"})
+    public void shouldSendMessageReplyAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.aborted.mid.fragment/server",
+        "${app}/send.message.reply.aborted.mid.fragment/server"})
+    public void shouldSendMessageReplyAbortedMidFragment() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.aborted.no.reason/server",
+        "${app}/send.message.reply.aborted.no.reason/server"})
+    public void shouldSendMessageReplyAbortedNoReason() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
         "${kafka}/send.message.reply.exact.capacity/server",
         "${app}/send.message.reply.exact.capacity/server"})
     public void shouldSendMessageReplyExactCapacity() throws Exception

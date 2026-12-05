@@ -46,6 +46,7 @@ import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.config.KafkaA2aBindi
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.KafkaAckMode;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.OctetsFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aAbortExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aBeginExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aErrorResetExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aResetExFW;
@@ -87,6 +88,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final WindowFW windowRO = new WindowFW();
     private final ResetFW resetRO = new ResetFW();
     private final ExtensionFW extensionRO = new ExtensionFW();
+    private final A2aAbortExFW a2aAbortExRO = new A2aAbortExFW();
     private final A2aResetExFW a2aResetExRO = new A2aResetExFW();
     private final KafkaDataExFW kafkaDataExRO = new KafkaDataExFW();
 
@@ -1025,6 +1027,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             final long acknowledge = abort.acknowledge();
             final long traceId = abort.traceId();
             final long authorization = abort.authorization();
+            final OctetsFW extension = abort.extension();
 
             assert acknowledge <= sequence;
             assert sequence >= replySeq;
@@ -1034,7 +1037,15 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             assert replyAck <= replySeq;
 
-            cleanup(traceId, authorization);
+            final ExtensionFW abortEx = extension.get(extensionRO::tryWrap);
+            final A2aAbortExFW a2aAbortEx = abortEx != null && abortEx.typeId() == a2aTypeId
+                ? extension.get(a2aAbortExRO::tryWrap)
+                : null;
+            final String reason = a2aAbortEx != null ? a2aAbortEx.reason().asString() : null;
+
+            doKafkaReply(traceId, authorization, KafkaA2aError.json(KafkaA2aError.INTERNAL_ERROR_CODE,
+                reason != null ? reason : KafkaA2aError.INTERNAL_ERROR_MESSAGE));
+            server.onRequestFailed(this, traceId, authorization);
         }
 
         private void onA2aWindow(
