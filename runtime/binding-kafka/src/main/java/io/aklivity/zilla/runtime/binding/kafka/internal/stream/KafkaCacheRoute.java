@@ -97,6 +97,23 @@ public final class KafkaCacheRoute
         String topic,
         int partitionId)
     {
+        return topicPlacementKey(topic) + partitionId;
+    }
+
+    // each partition owns a run of consecutive keys, one per drain group, so the groups of
+    // different partitions spread over workers without overlapping
+    public static long produceGroupPlacementKey(
+        String topic,
+        int partitionId,
+        int writerIndex,
+        int groups)
+    {
+        return topicPlacementKey(topic) + (long) partitionId * groups + writerIndex % groups;
+    }
+
+    private static long topicPlacementKey(
+        String topic)
+    {
         long hash = FNV_OFFSET_BASIS;
         for (int index = 0; index < topic.length(); index++)
         {
@@ -109,17 +126,6 @@ public final class KafkaCacheRoute
         hash *= MIX_MULTIPLIER_2;
         hash ^= hash >>> 33;
 
-        return (hash >>> 2) + partitionId;
-    }
-
-    public static long produceWriterPlacementKey(
-        String topic,
-        int partitionId,
-        int writerIndex,
-        boolean placeByWriter)
-    {
-        final long placementKey = partitionPlacementKey(topic, partitionId);
-
-        return placeByWriter ? placementKey + writerIndex : placementKey;
+        return hash >>> 2;
     }
 }
