@@ -436,6 +436,24 @@ public final class KafkaCachePartition
         }
     }
 
+    public void markAbortedByOwner(
+        KafkaCacheEntryFW entry,
+        long fromOffset,
+        long toOffset,
+        long ownerId)
+    {
+        for (long offset = fromOffset; offset < toOffset; offset++)
+        {
+            final Node node = seekNotAfter(offset);
+            final KafkaCacheEntryFW present = node.findEntry(entry, offset);
+
+            if (present != null && present.ownerId() == ownerId)
+            {
+                node.markAbortedIfPresent(entry, offset);
+            }
+        }
+    }
+
     public Node seekNotAfter(
         long offset)
     {
