@@ -14,16 +14,25 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
+import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
+import static org.junit.Assert.assertTrue;
 
+import java.lang.management.ManagementFactory;
 import java.util.ArrayList;
 import java.util.List;
 
 import org.agrona.collections.IntArrayList;
+import org.agrona.collections.Long2LongHashMap;
+import org.agrona.collections.Long2ObjectHashMap;
 import org.junit.Test;
+
+import com.sun.management.ThreadMXBean;
 
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaOffsetMetadata;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaSessionOffsetsHelper;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaTopicPartitions;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttKafkaSessionOffsetsFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 
@@ -83,7 +92,90 @@ public class MqttKafkaSessionOffsetsHelperTest
             assertEquals(expected.producerId, actual.producerId);
             assertEquals(expected.producerEpoch, actual.producerEpoch);
             assertEquals(expected.producerSequence, actual.producerSequence);
-            assertEquals(expected.packetIds, actual.packetIds);
+            assertEquals(expected.packetIdCount(), actual.packetIdCount());
+            for (int p = 0; p < expected.packetIdCount(); p++)
+            {
+                assertEquals(expected.packetIdAt(p), actual.packetIdAt(p));
+            }
         }
+    }
+
+    @Test
+    public void shouldAllocateNoPacketStateUntilPacketRecorded()
+    {
+        final int count = 1000;
+        final KafkaOffsetMetadata[] entries = new KafkaOffsetMetadata[count];
+        final ThreadMXBean threads = (ThreadMXBean) ManagementFactory.getThreadMXBean();
+        final long threadId = Thread.currentThread().getId();
+
+        final long before = threads.getThreadAllocatedBytes(threadId);
+        for (int i = 0; i < count; i++)
+        {
+            entries[i] = new KafkaOffsetMetadata("sensor/one", 100L, (short) 5);
+        }
+        final long allocated = threads.getThreadAllocatedBytes(threadId) - before;
+
+        assertEquals(0, entries[0].packetIdCount());
+        assertTrue("allocated " + allocated + " bytes for " + count + " entries", allocated < count * 72L);
+
+        entries[0].addPacketId(7);
+        entries[0].addUnackedPacketId(7);
+        assertEquals(1, entries[0].packetIdCount());
+        assertEquals(7, entries[0].packetIdAt(0));
+        assertTrue(entries[0].isUnackedPacketId(7));
+        entries[0].removeUnackedPacketId(7);
+        entries[0].removePacketId(7);
+        assertEquals(0, entries[0].packetIdCount());
+    }
+
+    @Test
+    public void shouldEncodeSeededPartitionsInAscendingOrderWithoutRetainingEntries()
+    {
+        final KafkaSessionOffsetsHelper helper = new KafkaSessionOffsetsHelper(new UnsafeBufferEx(new byte[4096]));
+        final int[] ascendingIds = {0, 2, 3, 5, 64, 70};
+        final KafkaTopicPartitions topicPartitions = new KafkaTopicPartitions("sensor/one", 71);
+        for (int partitionId : new int[] {70, 3, 64, 0, 5, 2})
+        {
+            topicPartitions.add(partitionId);
+        }
+        final List<KafkaTopicPartitions> partitions = new ArrayList<>();
+        partitions.add(topicPartitions);
+        final List<KafkaOffsetMetadata> seeded = new ArrayList<>();
+        for (int partitionId : ascendingIds)
+        {
+            final KafkaOffsetMetadata entry = new KafkaOffsetMetadata("sensor/one", 100L, (short) 5);
+            entry.partitionId = partitionId;
+            seeded.add(entry);
+        }
+        final KafkaOffsetMetadata touched = seeded.get(2);
+        touched.addPacketId(5);
+        touched.sequence = 3L;
+        touched.producerSequence = 2;
+
+        final MqttKafkaPublishMetadata metadata =
+            new MqttKafkaPublishMetadata(new Long2ObjectHashMap<>(), null, new Long2LongHashMap(-1L));
+        metadata.seed(partitions, 100L, (short) 5);
+
+        assertEquals(0, metadata.offsets.size());
+
+        final long key = MqttKafkaPublishMetadata.offsetKey("sensor/one", 3);
+        final KafkaOffsetMetadata retained = metadata.offset(key, "sensor/one", 3);
+        retained.addPacketId(5);
+        retained.sequence = 3L;
+        retained.producerSequence = 2;
+
+        assertEquals(1, metadata.offsets.size());
+        assertNotNull(retained);
+        assertEquals(retained, metadata.offset(key, "sensor/one", 3));
+        assertArrayEquals(toBytes(helper.encode(seeded)), toBytes(helper.encode(metadata)));
+        assertArrayEquals(toBytes(helper.encodeAcknowledged(seeded)), toBytes(helper.encodeAcknowledged(metadata)));
+    }
+
+    private static byte[] toBytes(
+        MqttKafkaSessionOffsetsFW offsets)
+    {
+        final byte[] bytes = new byte[offsets.sizeof()];
+        offsets.buffer().getBytes(offsets.offset(), bytes);
+        return bytes;
     }
 }

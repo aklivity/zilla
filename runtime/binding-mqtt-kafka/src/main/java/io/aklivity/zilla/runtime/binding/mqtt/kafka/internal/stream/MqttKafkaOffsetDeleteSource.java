@@ -22,7 +22,7 @@ import java.util.function.IntConsumer;
 import org.agrona.collections.IntArrayList;
 
 import io.aklivity.zilla.runtime.binding.kafka.api.KafkaOffsetDeleteRequest;
-import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaTopicPartition;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.KafkaTopicPartitions;
 
 final class MqttKafkaOffsetDeleteSource implements KafkaOffsetDeleteRequest.Source
 {
@@ -31,12 +31,18 @@ final class MqttKafkaOffsetDeleteSource implements KafkaOffsetDeleteRequest.Sour
 
     MqttKafkaOffsetDeleteSource(
         String groupId,
-        List<KafkaTopicPartition> topicPartitions)
+        List<KafkaTopicPartitions> topicPartitions)
     {
         this.groupId = groupId;
         this.partitionsByTopic = new LinkedHashMap<>();
         topicPartitions.forEach(tp ->
-            partitionsByTopic.computeIfAbsent(tp.topic, t -> new IntArrayList()).addInt(tp.partitionId));
+        {
+            final IntArrayList partitions = partitionsByTopic.computeIfAbsent(tp.topic, t -> new IntArrayList());
+            for (int partitionId = tp.next(0); partitionId != -1; partitionId = tp.next(partitionId + 1))
+            {
+                partitions.addInt(partitionId);
+            }
+        });
     }
 
     @Override
