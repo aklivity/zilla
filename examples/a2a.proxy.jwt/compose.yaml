@@ -1,0 +1,100 @@
+name: ${NAMESPACE:-zilla-a2a-proxy-jwt}
+services:
+  zilla:
+    image: ghcr.io/aklivity/zilla:${ZILLA_VERSION:-latest}
+    restart: unless-stopped
+    hostname: zilla.examples.dev
+    ports:
+      - 7119:7119
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 15s
+      start_interval: 250ms
+      test: ["CMD", "sh", "-c", "test -f /var/run/zilla/ready"]
+    environment:
+      ZILLA_INCUBATOR_ENABLED: "true"
+    volumes:
+      - ./etc:/etc/zilla
+    command: start -v -e
+    depends_on:
+      weather-agent:
+        condition: service_healthy
+      travel-agent:
+        condition: service_healthy
+
+  weather-agent:
+    image: node:20-alpine
+    hostname: weather-agent
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      PORT: "8080"
+    volumes:
+      - ./weather-agent:/app:ro
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+      start_interval: 250ms
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8080"]
+
+  travel-agent:
+    image: node:20-alpine
+    hostname: travel-agent
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      PORT: "8080"
+    volumes:
+      - ./travel-agent:/app:ro
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+      start_interval: 250ms
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8080"]
+
+  # Run on demand, e.g. `docker compose run --rm client mint "agents:weather"`
+  client:
+    image: node:20-alpine
+    deploy:
+      replicas: 0
+    working_dir: /app
+    environment:
+      A2A_URL: "http://zilla:7119/a2a"
+    volumes:
+      - ./clients:/app
+      - ./private.pem:/private.pem:ro
+    entrypoint: ["sh", "/app/run.sh"]
+
+  verify:
+    image: node:20-alpine
+    profiles: ["test"]
+    working_dir: /work
+    depends_on:
+      zilla:
+        condition: service_healthy
+    volumes:
+      - ./etc/test:/test:ro
+      - ../.github/test-lib.sh:/test-lib.sh:ro
+      - ./clients:/work/clients
+      - ./private.pem:/private.pem:ro
+    environment:
+      FAIL_FAST: "${FAIL_FAST:-1}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        apk add --no-cache curl > /dev/null
+        npm install --prefix /work/clients --no-audit --no-fund --silent
+        exec sh /test/verify.sh
+
+networks:
+  default:
+    driver: bridge
