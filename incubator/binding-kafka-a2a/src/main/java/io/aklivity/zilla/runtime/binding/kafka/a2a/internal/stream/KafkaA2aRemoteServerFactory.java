@@ -993,6 +993,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             server.onRequestFailed(this, traceId, authorization);
 
             doA2aReset(traceId, authorization);
+            doA2aAbort(traceId, authorization);
         }
 
         private void onA2aEnd(
@@ -1045,6 +1046,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             doKafkaReply(traceId, authorization, KafkaA2aError.json(KafkaA2aError.INTERNAL_ERROR_CODE,
                 reason != null ? reason : KafkaA2aError.INTERNAL_ERROR_MESSAGE));
+            doA2aAbort(traceId, authorization);
             server.onRequestFailed(this, traceId, authorization);
         }
 
