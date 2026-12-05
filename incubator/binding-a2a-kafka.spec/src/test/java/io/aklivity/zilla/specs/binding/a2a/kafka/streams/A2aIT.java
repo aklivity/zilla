@@ -98,4 +98,13 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.message.reply.repeated/client",
+        "${app}/send.message.reply.repeated/server"})
+    public void shouldSendMessageReplyRepeated() throws Exception
+    {
+        k3po.finish();
+    }
 }
