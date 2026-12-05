@@ -6394,19 +6394,25 @@ public final class MqttServerFactory implements MqttStreamFactory
         {
             MqttSubscribeStream delivering = null;
 
-            for (Int2ObjectHashMap<MqttSubscribeStream> routeSubscribes : subscribes.values())
+            if (!subscribes.isEmpty())
             {
-                for (MqttSubscribeStream stream : routeSubscribes.values())
+                for (Int2ObjectHashMap<MqttSubscribeStream> routeSubscribes : subscribes.values())
                 {
-                    delivering = delivering == null && stream.deliveringMessage() ? stream : delivering;
+                    for (MqttSubscribeStream stream : routeSubscribes.values())
+                    {
+                        delivering = delivering == null && stream.deliveringMessage() ? stream : delivering;
+                    }
                 }
             }
 
-            for (Map<String, MqttSubscribeStream> routeShared : sharedSubscribes.values())
+            if (!sharedSubscribes.isEmpty())
             {
-                for (MqttSubscribeStream stream : routeShared.values())
+                for (Map<String, MqttSubscribeStream> routeShared : sharedSubscribes.values())
                 {
-                    delivering = delivering == null && stream.deliveringMessage() ? stream : delivering;
+                    for (MqttSubscribeStream stream : routeShared.values())
+                    {
+                        delivering = delivering == null && stream.deliveringMessage() ? stream : delivering;
+                    }
                 }
             }
 
