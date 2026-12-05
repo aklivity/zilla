@@ -67,6 +67,15 @@ public class MessageFormatIT
 
     @Test
     @Specification({
+        "${app}/request.with.content.length.shared.budget/client",
+        "${app}/request.with.content.length.shared.budget/server" })
+    public void requestWithContentLengthSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/response.with.headers/client",
         "${app}/response.with.headers/server" })
     public void responseWithHeaders() throws Exception

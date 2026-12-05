@@ -96,6 +96,16 @@ public class FlowControlIT
     @Test
     @Configuration("server.yaml")
     @Specification({
+        "${net}/message.format/request.with.content.length/client",
+        "${app}/message.format/request.with.content.length.shared.budget/server" })
+    public void shouldClaimRequestContentFromSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
         "${net}/flow.control/request.fragmented.with.content.length/client",
         "${app}/message.format/request.with.content.length/server" })
     public void shouldAcceptFragmentedRequestWithContentLength() throws Exception
