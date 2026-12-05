@@ -98,7 +98,10 @@ public class KafkaCacheTopicTest
     @Test
     public void shouldNotApplyDescribeConfigToProduceStaging() throws Exception
     {
-        KafkaConfiguration config = new KafkaConfiguration();
+        Properties properties = new Properties();
+        properties.setProperty("zilla.engine.workers", "1");
+        properties.setProperty("zilla.binding.kafka.cache.produce.capacity", Long.toString(64L * 64 * 1024 * 1024));
+        KafkaConfiguration config = new KafkaConfiguration(new Configuration(properties));
         Path location = tempFolder.newFolder().toPath().resolve("cache");
         KafkaCacheTopic topic =
             new KafkaCacheTopic(location, location, config, "cache", "test", long[]::new);
