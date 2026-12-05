@@ -2786,6 +2786,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
             }
             else
             {
+                state = StreamState.closingInitial(state);
+
                 incompletePacketIds.forEach((partitionId, metadata) ->
                     metadata.forEach(packetId ->
                     {
@@ -2796,7 +2798,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
                     }));
             }
 
-            if (unAckedPackets == 0 && incompletePacketIds.isEmpty())
+            if (StreamState.initialClosing(state) && unAckedPackets == 0 && incompletePacketIds.isEmpty())
             {
                 doKafkaEnd(traceId, authorization);
             }
@@ -2808,7 +2810,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
         {
             unAckedPackets--;
 
-            if (unAckedPackets == 0 && incompletePacketIds.isEmpty())
+            if (StreamState.initialClosing(state) && unAckedPackets == 0 && incompletePacketIds.isEmpty())
             {
                 doKafkaEnd(traceId, authorization);
             }
