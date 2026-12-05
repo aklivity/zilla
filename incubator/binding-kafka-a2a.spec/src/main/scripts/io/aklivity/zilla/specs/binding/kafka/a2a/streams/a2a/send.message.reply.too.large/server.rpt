@@ -52,11 +52,7 @@ write ${core:randomBase64(6000)}
 write flush
 
 write option zilla:flags "none"
-write ${core:randomBase64(6000)}
-write flush
-
-write option zilla:flags "fin"
-write ${core:randomBase64(6000)}
+write ${core:randomBase64(144)}
 write flush
 
 write aborted

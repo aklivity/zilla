@@ -45,6 +45,6 @@ read zilla:data.ext ${a2a:matchDataEx()
 read ${core:randomBase64(6000)}
 
 read option zilla:flags "none"
-read ${core:randomBase64(6000)}
+read ${core:randomBase64(144)}
 
 read abort
