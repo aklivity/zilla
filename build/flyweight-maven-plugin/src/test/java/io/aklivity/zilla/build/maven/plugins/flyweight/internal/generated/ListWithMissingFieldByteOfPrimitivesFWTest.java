@@ -21,6 +21,7 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
+import static org.junit.Assert.fail;
 
 import org.junit.Test;
 
@@ -127,6 +128,24 @@ public class ListWithMissingFieldByteOfPrimitivesFWTest
         for (int maxLimit = 10; maxLimit < limit; maxLimit++)
         {
             assertNull(listRO.tryWrap(buffer, 10, maxLimit));
+        }
+    }
+
+    @Test
+    public void shouldNotWriteMissingFieldByteBeyondMaxLimit()
+    {
+        int maxLimit = 10 + 2 * Integer.BYTES + Short.BYTES;
+
+        try
+        {
+            listRW.wrap(buffer, 10, maxLimit)
+                .field0(0x1234)
+                .field2(0x1234);
+            fail("Exception not thrown");
+        }
+        catch (IndexOutOfBoundsException ex)
+        {
+            assertEquals((byte) 0xab, buffer.getByte(maxLimit));
         }
     }
 
