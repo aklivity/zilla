@@ -61,16 +61,6 @@
                                                 "title": "A2A Extensions Kafka Header",
                                                 "type": "string",
                                                 "default": "zilla:extensions"
-                                            },
-                                            "history-length": {
-                                                "title": "A2A History Length Kafka Header",
-                                                "type": "string",
-                                                "default": "zilla:history-length"
-                                            },
-                                            "config-id": {
-                                                "title": "A2A Push Config Id Kafka Header",
-                                                "type": "string",
-                                                "default": "zilla:config-id"
                                             }
                                         },
                                         "additionalProperties": false
