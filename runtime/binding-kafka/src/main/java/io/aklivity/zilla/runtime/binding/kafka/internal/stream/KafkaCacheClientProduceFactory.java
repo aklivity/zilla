@@ -295,7 +295,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 final KafkaCache cache = supplyCache.apply(cacheName);
                 final KafkaCacheTopic topic = cache.supplyTopic(topicName);
                 final KafkaCachePartition partition = topic.supplyProducePartition(clock, partitionId, localIndex);
-                final KafkaCacheDoorbell initialDoorbell = topic.supplyProduceDoorbell(partitionId);
+                final KafkaCacheDoorbell initialDoorbell =
+                    topic.supplyProduceDoorbell(partitionId, placeByWriter ? localIndex : 0);
                 final boolean undersized = produceBudget.capacity() < (long) partition.entryBytesMax() + framePadding;
                 if (undersized && undersizedTopics.add(topicName))
                 {
