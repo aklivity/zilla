@@ -736,13 +736,9 @@ public final class AguiServerFactory implements AguiStreamFactory
         {
             final long traceId = abort.traceId();
 
-            cleanupDecodeSlot();
+            state = StreamState.closeInitial(state);
 
-            if (stream != null)
-            {
-                stream.doAppAbort(traceId, authorization);
-                stream.doAppReset(traceId, authorization);
-            }
+            cleanupNet(traceId, authorization);
         }
 
         private void onNetFlush(
@@ -808,13 +804,9 @@ public final class AguiServerFactory implements AguiStreamFactory
         {
             final long traceId = reset.traceId();
 
-            if (stream != null)
-            {
-                stream.doAppAbort(traceId, authorization);
-                stream.doAppReset(traceId, authorization);
-            }
+            state = StreamState.closeReply(state);
 
-            cleanupEncodeSlot();
+            cleanupNet(traceId, authorization);
         }
 
         private boolean identifier(
@@ -1367,7 +1359,20 @@ public final class AguiServerFactory implements AguiStreamFactory
             long traceId,
             long authorization)
         {
+            decoder = decodeIgnore;
+
             doNetReset(traceId, authorization);
+
+            if (!StreamState.replyOpening(state) && !StreamState.replyClosed(state))
+            {
+                doNetBegin(traceId, authorization, httpBeginExRW
+                    .wrap(codecBuffer, 0, codecBuffer.capacity())
+                    .typeId(httpTypeId)
+                    .headersItem(h -> h.name(HTTP_HEADER_STATUS).value(STATUS_500))
+                    .headersItem(h -> h.name(HTTP_HEADER_CONTENT_TYPE).value(CONTENT_TYPE_JSON))
+                    .build());
+            }
+
             doNetAbort(traceId, authorization);
 
             if (stream != null)
@@ -1375,6 +1380,8 @@ public final class AguiServerFactory implements AguiStreamFactory
                 stream.doAppAbort(traceId, authorization);
                 stream.doAppReset(traceId, authorization);
             }
+
+            cleanupDecodeSlot();
         }
     }
 
@@ -1606,6 +1613,8 @@ public final class AguiServerFactory implements AguiStreamFactory
             replyAck = acknowledge;
 
             assert replyAck <= replySeq;
+
+            state = StreamState.openingReply(state);
 
             final AguiBeginExFW beginEx = extension.sizeof() > 0 ? extension.get(aguiBeginExRO::tryWrap) : null;
 
@@ -1930,7 +1939,7 @@ public final class AguiServerFactory implements AguiStreamFactory
 
             state = StreamState.closeReply(state);
 
-            if (replying && encoder != null)
+            if (replying && StreamState.replyOpening(state))
             {
                 final AguiEndExFW endEx = extension.sizeof() > 0 ? extension.get(aguiEndExRO::tryWrap) : null;
 
@@ -1965,7 +1974,7 @@ public final class AguiServerFactory implements AguiStreamFactory
 
             state = StreamState.closeReply(state);
 
-            if (replying && encoder != null)
+            if (replying && StreamState.replyOpening(state))
             {
                 final AguiAbortExFW abortEx = extension.sizeof() > 0 ? extension.get(aguiAbortExRO::tryWrap) : null;
                 final String message = abortEx != null && abortEx.error().message().asString() != null
