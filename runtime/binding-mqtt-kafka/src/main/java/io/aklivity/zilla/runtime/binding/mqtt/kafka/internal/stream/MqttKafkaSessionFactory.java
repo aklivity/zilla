@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.offsetKey;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaAckMode.IN_SYNC_REPLICAS;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaAckMode.NONE;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
@@ -1556,7 +1557,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         {
             if (isInboundStored() && sessionExpiry != 0 && StreamState.replyOpening(state) && !StreamState.replyClosed(state))
             {
-                final MqttKafkaSessionOffsetsFW inbound = sessionOffsetsHelper.encodeAcknowledged(metadata.orderedOffsets);
+                final MqttKafkaSessionOffsetsFW inbound = sessionOffsetsHelper.encodeAcknowledged(metadata);
 
                 final MqttFlushExFW mqttFlushEx =
                     mqttFlushExRW.wrap(extBuffer, FlushFW.FIELD_OFFSET_EXTENSION, extBuffer.capacity())
@@ -1858,9 +1859,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         private void restoreOffsets(
             KafkaOffsetMetadata entry)
         {
-            final long partitionKey = partitionKey(entry.topic, entry.partitionId);
-            this.metadata.offsets.put(partitionKey, entry);
-            this.metadata.orderedOffsets.add(entry);
+            this.metadata.restore(offsetKey(entry.topic, entry.partitionId), entry);
             for (int i = 0, size = entry.packetIdCount(); i < size; i++)
             {
                 this.metadata.partitions.add(entry.packetIdAt(i), entry.topic, entry.partitionId);
@@ -2088,17 +2087,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 
         private void seedProducerOffsets()
         {
-            fetchedPartitions.forEach(kp ->
-            {
-                final long partitionKey = partitionKey(kp.topic, kp.partitionId);
-                if (!this.metadata.offsets.containsKey(partitionKey))
-                {
-                    final KafkaOffsetMetadata metadata = new KafkaOffsetMetadata(kp.topic, producerId, producerEpoch);
-                    metadata.partitionId = kp.partitionId;
-                    this.metadata.offsets.put(partitionKey, metadata);
-                    this.metadata.orderedOffsets.add(metadata);
-                }
-            });
+            this.metadata.seed(fetchedPartitions, producerId, producerEpoch);
         }
 
         private void doProduceSessionOffsets(
@@ -2106,7 +2095,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             long authorization,
             long budgetId)
         {
-            final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encode(metadata.orderedOffsets);
+            final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encode(metadata);
 
             final Flyweight offsetsDataEx = kafkaDataExRW
                 .wrap(extBuffer, 0, extBuffer.capacity())
@@ -2125,7 +2114,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             int partitionId,
             int packetId)
         {
-            final long partitionKey = partitionKey(topic, partitionId);
+            final long partitionKey = offsetKey(topic, partitionId);
             final KafkaOffsetMetadata offsetMetadata = metadata.offsets.get(partitionKey);
             offsetMetadata.removePacketId(packetId);
             offsetMetadata.sequence++;
@@ -3670,14 +3659,6 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             }
         }
         return byteAt;
-    }
-
-    private static long partitionKey(
-        String topic,
-        int partitionId)
-    {
-        final int topicHashCode = System.identityHashCode(topic.intern());
-        return ((long) topicHashCode << 32) | (partitionId & 0xFFFFFFFFL);
     }
 
     private static boolean isSetWillFlag(

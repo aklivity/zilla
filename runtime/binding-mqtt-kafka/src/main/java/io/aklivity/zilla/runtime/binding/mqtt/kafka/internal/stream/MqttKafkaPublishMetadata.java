@@ -38,11 +38,15 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 public class MqttKafkaPublishMetadata
 {
     final Long2ObjectHashMap<KafkaOffsetMetadata> offsets;
-    final List<KafkaOffsetMetadata> orderedOffsets;
+    final List<KafkaOffsetMetadata> restoredOffsets;
     final MqttKafkaPacketPartitions partitions;
     final Long2LongHashMap leaderEpochs;
 
     final List<OffsetsListener> offsetsListeners = new ArrayList<>();
+
+    private List<KafkaTopicPartition> seededPartitions;
+    private long seededProducerId;
+    private short seededProducerEpoch;
 
     String16FW sessionsTopic;
     String16FW clientId;
@@ -53,9 +57,56 @@ public class MqttKafkaPublishMetadata
         Long2LongHashMap leaderEpochs)
     {
         this.offsets = offsets;
-        this.orderedOffsets = new ArrayList<>();
+        this.restoredOffsets = new ArrayList<>();
         this.partitions = partitions;
         this.leaderEpochs = leaderEpochs;
+    }
+
+    void seed(
+        List<KafkaTopicPartition> partitions,
+        long producerId,
+        short producerEpoch)
+    {
+        this.seededPartitions = partitions;
+        this.seededProducerId = producerId;
+        this.seededProducerEpoch = producerEpoch;
+    }
+
+    boolean isSeeded()
+    {
+        return seededPartitions != null;
+    }
+
+    void restore(
+        long key,
+        KafkaOffsetMetadata entry)
+    {
+        entry.restored = true;
+        offsets.put(key, entry);
+        restoredOffsets.add(entry);
+    }
+
+    KafkaOffsetMetadata offset(
+        long key,
+        String topic,
+        int partitionId)
+    {
+        KafkaOffsetMetadata entry = offsets.get(key);
+        if (entry == null && seededPartitions != null)
+        {
+            entry = new KafkaOffsetMetadata(topic, seededProducerId, seededProducerEpoch);
+            entry.partitionId = partitionId;
+            offsets.put(key, entry);
+        }
+        return entry;
+    }
+
+    static long offsetKey(
+        String topic,
+        int partitionId)
+    {
+        final int topicHashCode = System.identityHashCode(topic.intern());
+        return ((long) topicHashCode << 32) | (partitionId & 0xFFFFFFFFL);
     }
 
     @FunctionalInterface
@@ -98,6 +149,8 @@ public class MqttKafkaPublishMetadata
         public String topic;
         public int partitionId;
         public int producerSequence;
+
+        boolean restored;
 
         private IntArrayList packetIds;
         private IntArrayList unackedPacketIds;
@@ -241,6 +294,7 @@ public class MqttKafkaPublishMetadata
     public static final class KafkaSessionOffsetsHelper
     {
         private static final int SESSION_OFFSETS_VERSION = 1;
+        private static final long DEFAULT_SEQUENCE = 1L;
 
         private final MqttKafkaSessionOffsetsFW.Builder sessionOffsetsRW = new MqttKafkaSessionOffsetsFW.Builder();
         private final MutableDirectBufferEx offsetBuffer;
@@ -249,7 +303,12 @@ public class MqttKafkaPublishMetadata
         private final Map<String, String16FW> encodedTopics = new HashMap<>();
         private final Function<String, String16FW> encodeTopic = String16FW::new;
 
+        private final Consumer<MqttKafkaSessionOffsetMetadataFW.Builder> encodeDefaultEntry = this::encodeDefaultEntry;
+
         private KafkaOffsetMetadata encodingMetadata;
+        private KafkaTopicPartition encodingPartition;
+        private long encodingProducerId;
+        private short encodingProducerEpoch;
         private MqttKafkaSessionOffsetMetadataFW.Builder encodingItem;
 
         KafkaSessionOffsetsHelper(
@@ -288,6 +347,18 @@ public class MqttKafkaPublishMetadata
             return sessionOffsetsRW.build();
         }
 
+        public MqttKafkaSessionOffsetsFW encode(
+            MqttKafkaPublishMetadata metadata)
+        {
+            return encode(metadata, encodeEntry);
+        }
+
+        public MqttKafkaSessionOffsetsFW encodeAcknowledged(
+            MqttKafkaPublishMetadata metadata)
+        {
+            return encode(metadata, encodeAcknowledgedEntry);
+        }
+
         public List<KafkaOffsetMetadata> decode(
             MqttKafkaSessionOffsetsFW offsets)
         {
@@ -309,6 +380,57 @@ public class MqttKafkaPublishMetadata
                 entries.add(metadata);
             });
             return entries;
+        }
+
+        private MqttKafkaSessionOffsetsFW encode(
+            MqttKafkaPublishMetadata metadata,
+            Consumer<MqttKafkaSessionOffsetMetadataFW.Builder> entryEncoder)
+        {
+            sessionOffsetsRW.wrap(offsetBuffer, 0, offsetBuffer.capacity());
+            sessionOffsetsRW.version(SESSION_OFFSETS_VERSION);
+            for (int i = 0, size = metadata.restoredOffsets.size(); i < size; i++)
+            {
+                encodingMetadata = metadata.restoredOffsets.get(i);
+                sessionOffsetsRW.entriesItem(entryEncoder);
+            }
+
+            final List<KafkaTopicPartition> seeded = metadata.seededPartitions;
+            if (seeded != null)
+            {
+                encodingProducerId = metadata.seededProducerId;
+                encodingProducerEpoch = metadata.seededProducerEpoch;
+                for (int i = 0, size = seeded.size(); i < size; i++)
+                {
+                    final KafkaTopicPartition partition = seeded.get(i);
+                    final KafkaOffsetMetadata entry =
+                        metadata.offsets.get(offsetKey(partition.topic, partition.partitionId));
+                    if (entry == null)
+                    {
+                        encodingPartition = partition;
+                        sessionOffsetsRW.entriesItem(encodeDefaultEntry);
+                    }
+                    else if (!entry.restored)
+                    {
+                        encodingMetadata = entry;
+                        sessionOffsetsRW.entriesItem(entryEncoder);
+                    }
+                }
+            }
+            encodingMetadata = null;
+            encodingPartition = null;
+            encodingItem = null;
+            return sessionOffsetsRW.build();
+        }
+
+        private void encodeDefaultEntry(
+            MqttKafkaSessionOffsetMetadataFW.Builder item)
+        {
+            item.topic(encodedTopics.computeIfAbsent(encodingPartition.topic, encodeTopic));
+            item.partitionId(encodingPartition.partitionId);
+            item.consumedOffset(DEFAULT_SEQUENCE);
+            item.producerId(encodingProducerId);
+            item.producerEpoch(encodingProducerEpoch);
+            item.producerSequence(0);
         }
 
         private void encodeEntry(

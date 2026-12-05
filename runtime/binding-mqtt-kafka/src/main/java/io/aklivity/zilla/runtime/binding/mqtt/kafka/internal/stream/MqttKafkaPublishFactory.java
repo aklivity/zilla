@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.offsetKey;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaAckMode.IN_SYNC_REPLICAS;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaAckMode.NONE;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
@@ -339,7 +340,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         private KafkaOffsetCommitStream offsetCommit;
         private MqttKafkaPublishMetadata clientMetadata;
         private Long2ObjectHashMap<KafkaOffsetMetadata> offsets;
-        private List<KafkaOffsetMetadata> orderedOffsets;
         private MqttKafkaPacketPartitions partitions;
         private Long2LongHashMap leaderEpochs;
 
@@ -523,7 +523,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             {
                 this.clientMetadata = supplyClientMetadata.apply(affinity);
                 this.offsets = clientMetadata.offsets;
-                this.orderedOffsets = clientMetadata.orderedOffsets;
                 this.partitions = clientMetadata.partitions;
                 this.leaderEpochs = clientMetadata.leaderEpochs;
                 this.clientId = clientMetadata.clientId;
@@ -652,7 +651,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
         private boolean offsetsReady()
         {
-            return offsets.get(offsetKey(messages.topicString, messages.qos2PartitionId)) != null;
+            return clientMetadata.isSeeded() || offsets.containsKey(offsetKey(messages.topicString, messages.qos2PartitionId));
         }
 
         private void onKafkaFinished(
@@ -834,7 +833,8 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                 {
                     kafkaFlags = releasableFlags(flags);
                     final long offsetKey = offsetKey(messages.topicString, messages.qos2PartitionId);
-                    final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
+                    final KafkaOffsetMetadata metadata =
+                        clientMetadata.offset(offsetKey, messages.topicString, messages.qos2PartitionId);
                     producerId = metadata.producerId;
                     producerEpoch = metadata.producerEpoch;
                     producerSequence = metadata.nextSequence();
@@ -891,7 +891,8 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                     {
                         kafkaFlags = releasableFlags(flags);
                         final long offsetKey = offsetKey(retained.topicString, retained.qos2PartitionId);
-                        final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
+                        final KafkaOffsetMetadata metadata =
+                            clientMetadata.offset(offsetKey, retained.topicString, retained.qos2PartitionId);
                         producerId = metadata.producerId;
                         producerEpoch = metadata.producerEpoch;
                         producerSequence = metadata.nextSequence();
@@ -1274,13 +1275,13 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             KafkaProxy kafka)
         {
             final long offsetKey = offsetKey(topic, partitionId);
-            final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
+            final KafkaOffsetMetadata metadata = clientMetadata.offset(offsetKey, topic, partitionId);
             metadata.addPacketId(packetId);
             partitions.add(packetId, topic, partitionId);
 
             if (offsetCommit != null)
             {
-                final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encode(orderedOffsets);
+                final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encode(clientMetadata);
 
                 final Flyweight offsetsDataEx = kafkaDataExRW
                     .wrap(extBuffer, 0, extBuffer.capacity())
@@ -2510,14 +2511,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         }
         final MqttPublishOffsetMetadataFW offsetMetadata = mqttOffsetMetadataRW.build();
         return offsetHex.toHex(offsetMetadata.buffer(), offsetMetadata.offset(), offsetMetadata.sizeof());
-    }
-
-    private static long offsetKey(
-        String topic,
-        int partitionId)
-    {
-        final int topicHashCode = System.identityHashCode(topic.intern());
-        return ((long) topicHashCode << 32) | (partitionId & 0xFFFFFFFFL);
     }
 
     private void doBegin(
