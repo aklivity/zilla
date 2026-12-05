@@ -18,6 +18,8 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromFlyweight;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.valueAt;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
@@ -34,6 +36,7 @@ import java.util.HashMap;
 import java.util.Map;
 
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
@@ -78,7 +81,7 @@ public final class EnumFlyweightGenerator extends ClassSpecGenerator
         this.enumTypeName = enumTypeName;
         this.classBuilder = classBuilder(thisName).superclass(flyweightName).addModifiers(PUBLIC, FINAL);
         this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightName.nestedClass("Builder"), enumTypeName,
-            valueTypeName, valueVariantOfTypeName, unsignedValueTypeName);
+            valueTypeName, valueVariantOfTypeName, unsignedValueTypeName, accessor);
         this.valueTypeName = valueTypeName;
         this.unsignedValueTypeName = unsignedValueTypeName;
     }
@@ -293,6 +296,7 @@ public final class EnumFlyweightGenerator extends ClassSpecGenerator
         private final TypeName valueTypeName;
         private final TypeName valueVariantOfTypeName;
         private final TypeName unsignedValueTypeName;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName enumName,
@@ -300,7 +304,8 @@ public final class EnumFlyweightGenerator extends ClassSpecGenerator
             ClassName enumTypeName,
             TypeName valueTypeName,
             TypeName valueVariantOfTypeName,
-            TypeName unsignedValueTypeName)
+            TypeName unsignedValueTypeName,
+            Accessor accessor)
         {
             TypeName builderType = ParameterizedTypeName.get(builderRawType, enumName);
 
@@ -313,6 +318,7 @@ public final class EnumFlyweightGenerator extends ClassSpecGenerator
             this.valueTypeName = valueTypeName;
             this.valueVariantOfTypeName = valueVariantOfTypeName;
             this.unsignedValueTypeName = unsignedValueTypeName;
+            this.accessor = accessor;
         }
 
         public TypeSpec build()
@@ -405,7 +411,7 @@ public final class EnumFlyweightGenerator extends ClassSpecGenerator
             {
                 builder.addStatement("int newLimit = offset() + value.sizeof()")
                        .addStatement("checkLimit(newLimit, maxLimit())")
-                       .addStatement("buffer().putBytes(offset(), value.buffer(), value.offset(), value.sizeof())")
+                       .addStatement("$L", copyFromFlyweight(accessor, "offset()", "value"))
                        .addStatement("limit(newLimit)");
             }
             return builder.addStatement("valueSet = true")
@@ -469,13 +475,25 @@ public final class EnumFlyweightGenerator extends ClassSpecGenerator
                         castType = "(int) (";
                     }
                 }
-                builder.addStatement("MutableDirectBufferEx buffer = buffer()")
-                       .addStatement("int offset = offset()")
-                       .addStatement("int newLimit = offset + FIELD_SIZE_VALUE")
-                       .addStatement("checkLimit(newLimit, maxLimit())")
-                       .addStatement(String.format("buffer.put%s(offset, %svalue.%s()%s)", bufferType, castType, methodName,
-                           unsignedHex))
-                       .addStatement("limit(newLimit)");
+                if (accessor == Accessor.SEGMENT)
+                {
+                    builder.addStatement("int offset = offset()")
+                           .addStatement("int newLimit = offset + FIELD_SIZE_VALUE")
+                           .addStatement("checkLimit(newLimit, maxLimit())")
+                           .addStatement("$L", valueAt(CodeBlock.of("$T.$L", VALUE_LAYOUT_TYPE, layoutName(valueTypeName)),
+                               "offset", String.format("%svalue.%s()%s", castType, methodName, unsignedHex)))
+                           .addStatement("limit(newLimit)");
+                }
+                else
+                {
+                    builder.addStatement("MutableDirectBufferEx buffer = buffer()")
+                           .addStatement("int offset = offset()")
+                           .addStatement("int newLimit = offset + FIELD_SIZE_VALUE")
+                           .addStatement("checkLimit(newLimit, maxLimit())")
+                           .addStatement(String.format("buffer.put%s(offset, %svalue.%s()%s)", bufferType, castType,
+                               methodName, unsignedHex))
+                           .addStatement("limit(newLimit)");
+                }
             }
             return builder.addStatement("valueSet = true")
                           .addStatement("return this")
