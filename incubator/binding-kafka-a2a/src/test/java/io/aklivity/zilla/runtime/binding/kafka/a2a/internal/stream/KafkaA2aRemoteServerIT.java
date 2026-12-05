@@ -85,6 +85,26 @@ public class KafkaA2aRemoteServerIT
     @Test
     @Configuration("remote.server.yaml")
     @Specification({
+        "${kafka}/list.tasks/server",
+        "${app}/list.tasks/server"})
+    public void shouldListTasks() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/push.config.get/server",
+        "${app}/push.config.get/server"})
+    public void shouldGetPushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
         "${kafka}/send.message.extensions/server",
         "${app}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception

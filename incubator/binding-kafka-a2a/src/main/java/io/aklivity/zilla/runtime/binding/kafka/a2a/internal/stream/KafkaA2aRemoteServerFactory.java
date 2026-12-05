@@ -78,6 +78,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private static final String OPERATION_MESSAGE_SEND = "messageSend";
     private static final String OPERATION_TASKS_GET = "tasksGet";
     private static final String OPERATION_TASKS_CANCEL = "tasksCancel";
+    private static final String OPERATION_TASKS_LIST = "tasksList";
+    private static final String OPERATION_PUSH_CONFIG_GET = "pushConfigGet";
 
     private static final int SIGNAL_INITIATE_KAFKA_STREAM = 1;
 
@@ -767,12 +769,14 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         private boolean requiresTaskId()
         {
-            return OPERATION_TASKS_GET.equals(operation) || OPERATION_TASKS_CANCEL.equals(operation);
+            return OPERATION_TASKS_GET.equals(operation) || OPERATION_TASKS_CANCEL.equals(operation) ||
+                OPERATION_PUSH_CONFIG_GET.equals(operation);
         }
 
         private boolean requestable()
         {
-            return OPERATION_MESSAGE_SEND.equals(operation) || requiresTaskId() && taskId != null;
+            return OPERATION_MESSAGE_SEND.equals(operation) || OPERATION_TASKS_LIST.equals(operation) ||
+                requiresTaskId() && taskId != null;
         }
 
         private boolean invalid()
@@ -807,6 +811,21 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             else if (OPERATION_TASKS_CANCEL.equals(operation))
             {
                 beginExRW.tasksCancel(t -> t
+                    .agent(agent)
+                    .extensions(extensions)
+                    .taskId(taskId)
+                    .contentLength(contentLength));
+            }
+            else if (OPERATION_TASKS_LIST.equals(operation))
+            {
+                beginExRW.tasksList(t -> t
+                    .agent(agent)
+                    .extensions(extensions)
+                    .contentLength(contentLength));
+            }
+            else if (OPERATION_PUSH_CONFIG_GET.equals(operation))
+            {
+                beginExRW.pushConfigGet(t -> t
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)

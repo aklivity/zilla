@@ -65,6 +65,24 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/list.tasks/client",
+        "${app}/list.tasks/server"})
+    public void shouldListTasks() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.get/client",
+        "${app}/push.config.get/server"})
+    public void shouldGetPushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.extensions/client",
         "${app}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception
