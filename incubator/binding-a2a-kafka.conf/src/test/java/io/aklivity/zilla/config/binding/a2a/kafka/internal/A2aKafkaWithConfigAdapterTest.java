@@ -16,7 +16,6 @@ package io.aklivity.zilla.config.binding.a2a.kafka.internal;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
 import jakarta.json.bind.Jsonb;
@@ -43,23 +42,6 @@ public class A2aKafkaWithConfigAdapterTest
             .withProvider(YamlJson.provider())
             .withConfig(config)
             .build();
-    }
-
-    @Test
-    public void shouldReadFetch()
-    {
-        String yaml =
-            """
-            capability: fetch
-            topic: a2a-events
-            """;
-
-        A2aKafkaWithConfig with = jsonb.fromJson(yaml, A2aKafkaWithConfig.class);
-
-        assertThat(with, not(nullValue()));
-        assertThat(with.capability, equalTo(A2aKafkaCapability.FETCH));
-        assertThat(with.topic, equalTo("a2a-events"));
-        assertThat(with.replyTo, nullValue());
     }
 
     @Test
@@ -94,21 +76,6 @@ public class A2aKafkaWithConfigAdapterTest
         A2aKafkaWithConfig with = jsonb.fromJson(yaml, A2aKafkaWithConfig.class);
 
         assertThat(with.acks, equalTo("in_sync_replicas"));
-    }
-
-    @Test
-    public void shouldWriteFetch()
-    {
-        A2aKafkaWithConfig with = A2aKafkaWithConfig.builder()
-            .capability(A2aKafkaCapability.FETCH)
-            .topic("a2a-events")
-            .build();
-
-        assertThat(jsonb.toJson(with), equalTo(
-            """
-            capability: fetch
-            topic: a2a-events
-            """));
     }
 
     @Test
@@ -150,10 +117,8 @@ public class A2aKafkaWithConfigAdapterTest
     @Test
     public void shouldResolveCapabilityByName()
     {
-        assertThat(A2aKafkaCapability.of("fetch"), equalTo(A2aKafkaCapability.FETCH));
         assertThat(A2aKafkaCapability.of("produce"), equalTo(A2aKafkaCapability.PRODUCE));
         assertThat(A2aKafkaCapability.of("unknown"), nullValue());
-        assertThat(A2aKafkaCapability.FETCH.asString(), equalTo("fetch"));
         assertThat(A2aKafkaCapability.PRODUCE.asString(), equalTo("produce"));
     }
 }

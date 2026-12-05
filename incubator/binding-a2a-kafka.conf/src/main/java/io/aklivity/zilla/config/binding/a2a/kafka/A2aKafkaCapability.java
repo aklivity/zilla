@@ -16,7 +16,6 @@ package io.aklivity.zilla.config.binding.a2a.kafka;
 
 public enum A2aKafkaCapability
 {
-    FETCH("fetch"),
     PRODUCE("produce");
 
     private final String name;
@@ -39,9 +38,6 @@ public enum A2aKafkaCapability
 
         switch (name)
         {
-        case "fetch":
-            capability = FETCH;
-            break;
         case "produce":
             capability = PRODUCE;
             break;
