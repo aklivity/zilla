@@ -21,6 +21,10 @@ bindings:
     kind: proxy
     routes:
       - exit: kafka0
+        when:
+          - agent: weather
+            operation: pushConfigCreate
         with:
           capability: produce
           topic: a2a-requests
+          acks: leader_only
