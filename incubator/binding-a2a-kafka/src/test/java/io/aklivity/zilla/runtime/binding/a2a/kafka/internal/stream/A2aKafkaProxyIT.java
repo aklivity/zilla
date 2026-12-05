@@ -114,4 +114,14 @@ public class A2aKafkaProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.message.reply.repeated/client",
+        "${kafka}/send.message.reply.repeated/server"})
+    public void shouldSendMessageReplyRepeated() throws Exception
+    {
+        k3po.finish();
+    }
 }

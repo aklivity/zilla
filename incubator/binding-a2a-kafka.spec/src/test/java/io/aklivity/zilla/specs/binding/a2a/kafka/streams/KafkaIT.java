@@ -98,4 +98,13 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.repeated/client",
+        "${kafka}/send.message.reply.repeated/server"})
+    public void shouldSendMessageReplyRepeated() throws Exception
+    {
+        k3po.finish();
+    }
 }
