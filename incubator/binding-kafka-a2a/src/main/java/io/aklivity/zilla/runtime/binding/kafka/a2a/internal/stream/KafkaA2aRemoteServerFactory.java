@@ -21,6 +21,7 @@ import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.NONE;
+import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
 
 import java.time.Clock;
@@ -105,6 +106,9 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final KafkaRequestDecoder decodeMessageSend = this::decodeMessageSend;
     private final KafkaRequestDecoder decodeInvalidRequest = this::decodeInvalidRequest;
     private final KafkaRequestDecoder decodeIgnore = this::decodeIgnore;
+
+    private final A2aReplyDecoder decodeReplyMessage = this::decodeReplyMessage;
+    private final A2aReplyDecoder decodeReplyIgnore = this::decodeReplyIgnore;
 
     private final Long2ObjectHashMap<KafkaA2aBindingConfig> bindings;
     private final Long2LongHashMap reconnects;
@@ -214,6 +218,17 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             DirectBufferEx buffer,
             int offset,
             int limit);
+    }
+
+    @FunctionalInterface
+    private interface A2aReplyDecoder
+    {
+        void decode(
+            A2aClient client,
+            long traceId,
+            long authorization,
+            int flags,
+            OctetsFW payload);
     }
 
     private final class KafkaRemoteServer
@@ -707,6 +722,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private long replyAck;
         private int replyMax;
 
+        private A2aReplyDecoder replyDecoder;
+
         private int encodeSlot = NO_SLOT;
         private int encodeSlotOffset;
 
@@ -731,6 +748,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.partitionOffset = partitionOffset;
             this.contentLength = contentLength;
             this.remaining = contentLength;
+            this.replyDecoder = decodeReplyMessage;
             this.originId = server.originId;
             this.routedId = server.exitId;
         }
@@ -947,6 +965,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             final long acknowledge = data.acknowledge();
             final long traceId = data.traceId();
             final long authorization = data.authorization();
+            final int flags = data.flags();
             final int reserved = data.reserved();
             final OctetsFW payload = data.payload();
 
@@ -958,25 +977,21 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             assert replyAck <= replySeq;
             assert replySeq <= replyAck + replyMax;
 
-            final int size = payload != null ? payload.sizeof() : 0;
+            replyDecoder.decode(this, traceId, authorization, flags, payload);
+        }
 
-            if (size > 0)
-            {
-                if (encodeSlot == NO_SLOT)
-                {
-                    encodeSlot = encodePool.acquire(replyId);
-                }
+        private void onReplyTooLarge(
+            long traceId,
+            long authorization)
+        {
+            replyDecoder = decodeReplyIgnore;
 
-                if (encodeSlot == NO_SLOT)
-                {
-                    cleanup(traceId, authorization);
-                }
-                else
-                {
-                    encodePool.buffer(encodeSlot).putBytes(encodeSlotOffset, payload.buffer(), payload.offset(), size);
-                    encodeSlotOffset += size;
-                }
-            }
+            doKafkaReply(traceId, authorization,
+                KafkaA2aError.json(KafkaA2aError.INTERNAL_ERROR_CODE, KafkaA2aError.REPLY_TOO_LARGE_MESSAGE));
+            server.onRequestFailed(this, traceId, authorization);
+
+            replyAck = replySeq;
+            doA2aWindow(traceId, authorization);
         }
 
         private void onA2aEnd(
@@ -997,8 +1012,11 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             doA2aEnd(traceId, authorization);
 
-            producer = new KafkaProducer(this);
-            producer.doKafkaBegin(traceId, authorization);
+            if (producer == null)
+            {
+                producer = new KafkaProducer(this);
+                producer.doKafkaBegin(traceId, authorization);
+            }
         }
 
         private void onA2aAbort(
@@ -1491,6 +1509,58 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         }
 
         return offset + chunk;
+    }
+
+    private void decodeReplyMessage(
+        A2aClient client,
+        long traceId,
+        long authorization,
+        int flags,
+        OctetsFW payload)
+    {
+        final int size = payload != null ? payload.sizeof() : 0;
+
+        if (size > 0)
+        {
+            if (client.encodeSlot == NO_SLOT)
+            {
+                client.encodeSlot = encodePool.acquire(client.replyId);
+            }
+
+            if (client.encodeSlot == NO_SLOT)
+            {
+                client.cleanup(traceId, authorization);
+            }
+            else
+            {
+                encodePool.buffer(client.encodeSlot).putBytes(client.encodeSlotOffset, payload.buffer(), payload.offset(), size);
+                client.encodeSlotOffset += size;
+
+                if (!hasFin(flags) && client.encodeSlotOffset == encodePool.slotCapacity())
+                {
+                    client.onReplyTooLarge(traceId, authorization);
+                }
+            }
+        }
+    }
+
+    private void decodeReplyIgnore(
+        A2aClient client,
+        long traceId,
+        long authorization,
+        int flags,
+        OctetsFW payload)
+    {
+        client.replyAck = client.replySeq;
+
+        if (hasFin(flags))
+        {
+            client.doA2aReset(traceId, authorization);
+        }
+        else
+        {
+            client.doA2aWindow(traceId, authorization);
+        }
     }
 
     private void onKafkaStreamInitializationSignal(
