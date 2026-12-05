@@ -23,8 +23,15 @@ bindings:
       - exit: kafka0
         when:
           - agent: weather
+            operation: tasksSubscribe
         with:
+          capability: fetch
+          topic: a2a-events
+      - exit: kafka0
+        when:
+          - agent: weather
+        with:
+          capability: produce
           topic: a2a-requests
-          events: a2a-events
-          reply-to: a2a-replies
           acks: leader_only
+          reply-to: a2a-replies

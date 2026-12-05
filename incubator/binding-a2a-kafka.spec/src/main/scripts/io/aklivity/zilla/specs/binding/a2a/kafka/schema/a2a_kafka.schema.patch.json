@@ -1,0 +1,208 @@
+[
+    {
+        "op": "add",
+        "path": "/$defs/binding/properties/type/enum/-",
+        "value": "a2a-kafka"
+    },
+    {
+        "op": "add",
+        "path": "/$defs/binding/allOf/-",
+        "value": {
+            "if": {
+                "properties": {
+                    "type": {
+                        "const": "a2a-kafka"
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "type": {
+                        "const": "a2a-kafka"
+                    },
+                    "kind": {
+                        "enum": [
+                            "proxy"
+                        ]
+                    },
+                    "catalog": false,
+                    "vault": false,
+                    "options": {
+                        "properties": {
+                            "correlation": {
+                                "title": "Correlation",
+                                "type": "object",
+                                "properties": {
+                                    "headers": {
+                                        "title": "Correlation Kafka Headers",
+                                        "type": "object",
+                                        "properties": {
+                                            "operation": {
+                                                "title": "A2A Operation Kafka Header",
+                                                "type": "string",
+                                                "default": "zilla:operation"
+                                            },
+                                            "agent": {
+                                                "title": "A2A Agent Kafka Header",
+                                                "type": "string",
+                                                "default": "zilla:agent"
+                                            },
+                                            "correlation-id": {
+                                                "title": "Correlation-Id Kafka Header",
+                                                "type": "string",
+                                                "default": "zilla:correlation-id"
+                                            },
+                                            "reply-to": {
+                                                "title": "Reply to Topic",
+                                                "type": "string",
+                                                "default": "zilla:reply-to"
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "headers"
+                                ],
+                                "additionalProperties": false
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "entry": false,
+                    "routes": {
+                        "title": "Routes",
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "when": {
+                                    "title": "When",
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "agent": {
+                                                "title": "Agent",
+                                                "oneOf": [
+                                                    {
+                                                        "type": "string"
+                                                    },
+                                                    {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    }
+                                                ]
+                                            },
+                                            "operation": {
+                                                "title": "Operation",
+                                                "oneOf": [
+                                                    {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "messageSend",
+                                                            "messageStream",
+                                                            "tasksGet",
+                                                            "tasksList",
+                                                            "tasksCancel",
+                                                            "tasksSubscribe",
+                                                            "pushConfigCreate",
+                                                            "pushConfigGet",
+                                                            "pushConfigList",
+                                                            "pushConfigDelete"
+                                                        ]
+                                                    },
+                                                    {
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "messageSend",
+                                                                "messageStream",
+                                                                "tasksGet",
+                                                                "tasksList",
+                                                                "tasksCancel",
+                                                                "tasksSubscribe",
+                                                                "pushConfigCreate",
+                                                                "pushConfigGet",
+                                                                "pushConfigList",
+                                                                "pushConfigDelete"
+                                                            ]
+                                                        }
+                                                    }
+                                                ]
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "with": {
+                                    "oneOf": [
+                                        {
+                                            "properties": {
+                                                "capability": {
+                                                    "title": "Capability",
+                                                    "type": "string",
+                                                    "const": "fetch"
+                                                },
+                                                "topic": {
+                                                    "title": "Topic",
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        },
+                                        {
+                                            "properties": {
+                                                "capability": {
+                                                    "title": "Capability",
+                                                    "type": "string",
+                                                    "const": "produce"
+                                                },
+                                                "topic": {
+                                                    "title": "Topic",
+                                                    "type": "string"
+                                                },
+                                                "acks": {
+                                                    "title": "Acks",
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "none",
+                                                        "leader_only",
+                                                        "in_sync_replicas"
+                                                    ],
+                                                    "default": "in_sync_replicas"
+                                                },
+                                                "reply-to": {
+                                                    "title": "Reply-To topic",
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "required": [
+                                                "reply-to"
+                                            ],
+                                            "additionalProperties": false
+                                        }
+                                    ],
+                                    "required": [
+                                        "capability",
+                                        "topic"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "with"
+                            ]
+                        }
+                    },
+                    "exit": false
+                },
+                "required": [
+                    "routes"
+                ]
+            }
+        }
+    }
+]
