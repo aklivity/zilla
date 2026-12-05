@@ -1494,6 +1494,15 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/subscribe.retained.messages.qos1.ack.before.caught.up/client",
+        "${mqtt}/subscribe.retained.messages.qos1.ack.before.caught.up/server"})
+    public void shouldSubscribeRetainedMessagesQoS1AckBeforeCaughtUp() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/subscribe.close.qos1.outbound/client",
         "${mqtt}/subscribe.close.qos1.outbound/server"})
     public void shouldCloseSubscribeQoS1Outbound() throws Exception
