@@ -49,14 +49,6 @@ public class SchemaTest
         assertThat(config, not(nullValue()));
     }
 
-    @Test
-    public void shouldValidateProxyOneway()
-    {
-        JsonObject config = schema.validate("proxy.oneway.yaml");
-
-        assertThat(config, not(nullValue()));
-    }
-
     @Test(expected = JsonException.class)
     public void shouldRejectProxyKind()
     {
@@ -73,6 +65,12 @@ public class SchemaTest
     public void shouldRejectProxyRouteTopicMissing()
     {
         schema.validate("proxy.route.topic.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyRouteReplyToMissing()
+    {
+        schema.validate("proxy.route.reply-to.required.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

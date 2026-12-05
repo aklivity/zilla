@@ -94,8 +94,9 @@ public class A2aKafkaBindingConfigBuilderTest
             .route()
                 .exit("kafka0")
                 .with()
-                    .capability(A2aKafkaCapability.FETCH)
-                    .topic("a2a-events")
+                    .capability(A2aKafkaCapability.PRODUCE)
+                    .topic("a2a-requests")
+                    .replyTo("a2a-replies")
                     .build()
                 .build()
             .build();

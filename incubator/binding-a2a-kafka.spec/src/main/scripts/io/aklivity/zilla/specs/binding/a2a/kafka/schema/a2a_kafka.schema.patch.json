@@ -144,53 +144,36 @@
                                     }
                                 },
                                 "with": {
-                                    "oneOf": [
-                                        {
-                                            "properties": {
-                                                "capability": {
-                                                    "title": "Capability",
-                                                    "type": "string",
-                                                    "const": "fetch"
-                                                },
-                                                "topic": {
-                                                    "title": "Topic",
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "additionalProperties": false
+                                    "properties": {
+                                        "capability": {
+                                            "title": "Capability",
+                                            "type": "string",
+                                            "const": "produce"
                                         },
-                                        {
-                                            "properties": {
-                                                "capability": {
-                                                    "title": "Capability",
-                                                    "type": "string",
-                                                    "const": "produce"
-                                                },
-                                                "topic": {
-                                                    "title": "Topic",
-                                                    "type": "string"
-                                                },
-                                                "acks": {
-                                                    "title": "Acks",
-                                                    "type": "string",
-                                                    "enum": [
-                                                        "none",
-                                                        "leader_only",
-                                                        "in_sync_replicas"
-                                                    ],
-                                                    "default": "in_sync_replicas"
-                                                },
-                                                "reply-to": {
-                                                    "title": "Reply-To topic",
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "additionalProperties": false
+                                        "topic": {
+                                            "title": "Topic",
+                                            "type": "string"
+                                        },
+                                        "acks": {
+                                            "title": "Acks",
+                                            "type": "string",
+                                            "enum": [
+                                                "none",
+                                                "leader_only",
+                                                "in_sync_replicas"
+                                            ],
+                                            "default": "in_sync_replicas"
+                                        },
+                                        "reply-to": {
+                                            "title": "Reply-To topic",
+                                            "type": "string"
                                         }
-                                    ],
+                                    },
+                                    "additionalProperties": false,
                                     "required": [
                                         "capability",
-                                        "topic"
+                                        "topic",
+                                        "reply-to"
                                     ]
                                 }
                             },
