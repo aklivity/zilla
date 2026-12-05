@@ -74,9 +74,9 @@ public class KafkaIT
 
     @Test
     @Specification({
-        "${kafka}/send.message.rejected/client",
-        "${kafka}/send.message.rejected/server"})
-    public void shouldSendMessageRejected() throws Exception
+        "${kafka}/send.message.write.abort.before.begin/client",
+        "${kafka}/send.message.write.abort.before.begin/server"})
+    public void shouldSendMessageWriteAbortBeforeBegin() throws Exception
     {
         k3po.finish();
     }

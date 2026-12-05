@@ -18,7 +18,7 @@ property authorization 0L
 
 connect "zilla://streams/app0"
         option zilla:window 8192
-        option zilla:transmission "half-duplex"
+        option zilla:transmission "duplex"
         option zilla:authorization ${authorization}
 
 write zilla:begin.ext ${a2a:beginEx()
@@ -29,16 +29,4 @@ write zilla:begin.ext ${a2a:beginEx()
                                .build()
                            .build()}
 
-connected
-
-write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
-
-read zilla:reset.ext ${a2a:matchResetEx()
-                          .typeId(zilla:id("a2a"))
-                          .error()
-                              .code(-32603)
-                              .message("Internal error")
-                              .build()
-                          .build()}
-
-write aborted
+connect aborted

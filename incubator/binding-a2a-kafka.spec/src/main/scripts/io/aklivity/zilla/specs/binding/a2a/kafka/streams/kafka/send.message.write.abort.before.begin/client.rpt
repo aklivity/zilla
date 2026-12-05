@@ -28,31 +28,7 @@ write zilla:begin.ext ${kafka:beginEx()
                                   .build()
                               .build()}
 
-connected
-
-write zilla:data.ext ${kafka:dataEx()
-                            .typeId(zilla:id("kafka"))
-                            .merged()
-                              .produce()
-                                .deferred(0)
-                                .partition(-1, -1)
-                                .key("corr-1")
-                                .header("zilla:operation", "messageSend")
-                                .header("zilla:agent", "weather")
-                                .header("zilla:reply-to", "a2a-replies")
-                                .header("zilla:correlation-id", "corr-1")
-                                .build()
-                            .build()}
-write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
-write flush
-
-read zilla:reset.ext ${kafka:matchResetEx()
-                          .typeId(zilla:id("kafka"))
-                          .error(2)
-                          .build()}
-
-write aborted
-read abort
+connect aborted
 
 connect "zilla://streams/kafka0"
     option zilla:window 8192

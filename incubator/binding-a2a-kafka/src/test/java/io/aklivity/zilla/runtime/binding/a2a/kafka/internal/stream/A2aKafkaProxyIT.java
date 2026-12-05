@@ -88,9 +88,9 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/send.message.rejected/client",
-        "${kafka}/send.message.rejected/server"})
-    public void shouldSendMessageRejected() throws Exception
+        "${app}/send.message.write.abort.before.begin/client",
+        "${kafka}/send.message.write.abort.before.begin/server"})
+    public void shouldSendMessageWriteAbortBeforeBegin() throws Exception
     {
         k3po.finish();
     }
