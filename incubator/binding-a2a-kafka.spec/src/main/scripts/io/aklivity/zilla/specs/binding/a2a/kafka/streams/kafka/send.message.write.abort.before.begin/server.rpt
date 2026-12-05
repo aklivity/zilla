@@ -16,7 +16,7 @@
 
 accept "zilla://streams/kafka0"
     option zilla:window 8192
-    option zilla:transmission "duplex"
+    option zilla:transmission "half-duplex"
 
 accepted
 
@@ -32,28 +32,7 @@ read zilla:begin.ext ${kafka:beginEx()
 
 connected
 
-read zilla:data.ext ${kafka:matchDataEx()
-                           .typeId(zilla:id("kafka"))
-                           .merged()
-                             .produce()
-                               .deferred(0)
-                               .partition(-1, -1)
-                               .key("corr-1")
-                               .header("zilla:operation", "messageSend")
-                               .header("zilla:agent", "weather")
-                               .header("zilla:reply-to", "a2a-replies")
-                               .header("zilla:correlation-id", "corr-1")
-                               .build()
-                           .build()}
-read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
-
-write zilla:reset.ext ${kafka:resetEx()
-                           .typeId(zilla:id("kafka"))
-                           .error(2)
-                           .build()}
-
-read abort
-write aborted
+write abort
 
 accepted
 
