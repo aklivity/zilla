@@ -26,7 +26,8 @@ public final class A2aKafkaOptionsConfig extends OptionsConfig
                 A2aKafkaCorrelationConfig.OPERATION_DEFAULT,
                 A2aKafkaCorrelationConfig.AGENT_DEFAULT,
                 A2aKafkaCorrelationConfig.CORRELATION_ID_DEFAULT,
-                A2aKafkaCorrelationConfig.REPLY_TO_DEFAULT));
+                A2aKafkaCorrelationConfig.REPLY_TO_DEFAULT,
+                A2aKafkaCorrelationConfig.EXTENSIONS_DEFAULT));
 
     public final A2aKafkaCorrelationConfig correlation;
 

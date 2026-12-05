@@ -15,7 +15,6 @@
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream;
 
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.A2aKafkaConfigurationTest.A2A_KAFKA_CORRELATION_ID_NAME;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.A2aKafkaConfigurationTest.A2A_KAFKA_TASK_ID_NAME;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.rules.RuleChain.outerRule;
@@ -43,7 +42,6 @@ public class A2aKafkaProxyIT
         .directory("target/zilla-itests")
         .countersBufferCapacity(8192)
         .configure(ENGINE_BUFFER_SLOT_CAPACITY, 8192)
-        .configure(A2A_KAFKA_TASK_ID_NAME, "%s::taskId".formatted(A2aKafkaProxyIT.class.getName()))
         .configure(A2A_KAFKA_CORRELATION_ID_NAME, "%s::correlationId".formatted(A2aKafkaProxyIT.class.getName()))
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/kafka/config")
         .external("kafka0")
@@ -51,12 +49,6 @@ public class A2aKafkaProxyIT
 
     @Rule
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
-
-    public static String taskId(
-        long affinity)
-    {
-        return "id-1";
-    }
 
     public static String correlationId()
     {
@@ -79,16 +71,6 @@ public class A2aKafkaProxyIT
         "${app}/send.message.extensions/client",
         "${kafka}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.yaml")
-    @Specification({
-        "${app}/get.task/client",
-        "${kafka}/get.task/server"})
-    public void shouldGetTask() throws Exception
     {
         k3po.finish();
     }
