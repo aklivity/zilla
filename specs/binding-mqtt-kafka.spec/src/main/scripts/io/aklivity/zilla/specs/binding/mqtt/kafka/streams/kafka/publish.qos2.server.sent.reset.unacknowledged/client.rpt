@@ -104,6 +104,7 @@ write zilla:begin.ext ${kafka:beginEx()
                             .merged()
                                 .capabilities("PRODUCE_ONLY")
                                 .topic("mqtt-sessions")
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
@@ -272,6 +273,7 @@ write zilla:begin.ext ${kafka:beginEx()
                                 .filter()
                                     .key("client")
                                     .build()
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
@@ -325,6 +327,7 @@ write zilla:begin.ext ${kafka:beginEx()
                             .merged()
                                 .capabilities("PRODUCE_ONLY")
                                 .topic("mqtt-sessions")
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
