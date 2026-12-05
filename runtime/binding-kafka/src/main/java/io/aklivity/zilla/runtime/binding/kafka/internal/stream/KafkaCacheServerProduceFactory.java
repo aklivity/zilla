@@ -18,6 +18,7 @@ package io.aklivity.zilla.runtime.binding.kafka.internal.stream;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCachePartition.CACHE_ENTRY_FLAGS_ABORTED;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheRoute.LEADER_UNKNOWN;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaOffsetFW.Builder.DEFAULT_LATEST_OFFSET;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_WORKERS;
 import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
@@ -161,7 +162,8 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
     private final KafkaCacheCursorFactory cursorFactory;
     private final CRC32C crc32c;
     private final int reconnectDelay;
-    private final boolean placeByWriter;
+    private final int placementGroups;
+    private final int workers;
     private static final int SIGNAL_RECONNECT = 1;
     private static final int SIGNAL_REPLY_FLUSH = 2;
 
@@ -240,7 +242,8 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         this.supplyRemoteIndex = context::supplyClientIndex;
         this.crc32c = new CRC32C();
         this.reconnectDelay = config.cacheServerReconnect();
-        this.placeByWriter = config.cacheProducePlacementByWriter();
+        this.placementGroups = config.cacheProducePlacementGroups();
+        this.workers = ENGINE_WORKERS.getAsInt(config);
     }
 
     private void copyProduceHeader(
@@ -358,6 +361,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             final KafkaCache cache = supplyCache.apply(cacheName);
             final KafkaCacheTopic topic = cache.supplyTopic(topicName);
             final KafkaCachePartition partition = topic.supplyProducePartition(clock, partitionId, remoteIndex);
+            final int groups = topic.supplyProduceGroups(placementGroups, workers, leadersByPartitionId.size());
 
             newStream = new KafkaCacheServerProduceStream(
                     fan,
@@ -368,7 +372,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                     leaderId,
                     authorization,
                     partition,
-                    topic.supplyProduceDoorbell(partitionId, placeByWriter ? remoteIndex : 0))::onServerMessage;
+                    topic.supplyProduceDoorbell(partitionId, remoteIndex % groups))::onServerMessage;
         }
 
         return newStream;
