@@ -15,6 +15,7 @@
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream;
 
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaEventInspector.KIND_ERROR;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaEventInspector.NO_KIND;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_ARTIFACT_UPDATE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_STATUS_UPDATE;
@@ -27,6 +28,7 @@ import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
+import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaReplyShape;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.A2aFlag;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.A2aTaskState;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
@@ -174,11 +176,89 @@ public class A2aKafkaEventInspectorTest
         assertFalse(inspect(true, "{\"task\":{\"id\":"));
     }
 
+    @Test
+    public void shouldPassThroughListTasksResponse()
+    {
+        assertTrue(inspectPlain("{\"tasks\":[{\"id\":\"t-1\",\"contextId\":\"c-1\"," +
+            "\"status\":{\"state\":\"TASK_STATE_COMPLETED\"}}],\"nextPageToken\":\"\",\"pageSize\":10,\"totalSize\":1}"));
+
+        assertEquals(NO_KIND, inspector.kind);
+        assertNull(inspector.taskId);
+    }
+
+    @Test
+    public void shouldPassThroughPushConfig()
+    {
+        assertTrue(inspectPlain("{\"id\":\"cfg-1\",\"taskId\":\"t-1\",\"url\":\"https://example.com/hook\"}"));
+
+        assertEquals(NO_KIND, inspector.kind);
+        assertNull(inspector.taskId);
+    }
+
+    @Test
+    public void shouldInspectPlainError()
+    {
+        assertTrue(inspectPlain("{\"code\":-32001,\"message\":\"Task not found\"}"));
+
+        assertEquals(KIND_ERROR, inspector.kind);
+        assertEquals(-32001, inspector.errorCode);
+        assertEquals("Task not found", inspector.errorMessage);
+    }
+
+    @Test
+    public void shouldNotInspectPlainBodyAsError()
+    {
+        assertTrue(inspectPlain("{\"tasks\":[],\"nextPageToken\":\"\",\"pageSize\":10,\"totalSize\":0}"));
+        assertEquals(NO_KIND, inspector.kind);
+
+        assertTrue(inspectPlain("{\"id\":\"cfg-1\",\"taskId\":\"t-1\",\"url\":\"https://example.com/hook\"}"));
+        assertEquals(NO_KIND, inspector.kind);
+    }
+
+    @Test
+    public void shouldNotInspectNonIntegerCodeAsError()
+    {
+        assertTrue(inspectPlain("{\"code\":1.5,\"message\":\"Task not found\"}"));
+        assertEquals(NO_KIND, inspector.kind);
+
+        assertTrue(inspect(false, "{\"code\":1.5,\"message\":\"Task not found\"}"));
+        assertEquals(KIND_TASK, inspector.kind);
+    }
+
+    @Test
+    public void shouldNotInspectNonStringMessageAsError()
+    {
+        assertTrue(inspectPlain("{\"code\":-32001,\"message\":{\"text\":\"Task not found\"}}"));
+        assertEquals(NO_KIND, inspector.kind);
+
+        assertTrue(inspectPlain("{\"code\":\"-32001\",\"message\":\"Task not found\"}"));
+        assertEquals(NO_KIND, inspector.kind);
+    }
+
+    @Test
+    public void shouldRejectMalformedPlain()
+    {
+        assertFalse(inspectPlain("{\"tasks\":["));
+    }
+
     private boolean inspect(
         boolean wrapped,
         String json)
     {
+        return inspect(wrapped ? A2aKafkaReplyShape.WRAPPED : A2aKafkaReplyShape.DIRECT, json);
+    }
+
+    private boolean inspectPlain(
+        String json)
+    {
+        return inspect(A2aKafkaReplyShape.PLAIN, json);
+    }
+
+    private boolean inspect(
+        A2aKafkaReplyShape shape,
+        String json)
+    {
         final byte[] bytes = json.getBytes(UTF_8);
-        return inspector.inspect(wrapped, new UnsafeBufferEx(bytes), 0, bytes.length);
+        return inspector.inspect(shape, new UnsafeBufferEx(bytes), 0, bytes.length);
     }
 }

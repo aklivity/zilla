@@ -98,6 +98,26 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
+        "${app}/list.tasks/client",
+        "${kafka}/list.tasks/server"})
+    public void shouldListTasks() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/push.config.get/client",
+        "${kafka}/push.config.get/server"})
+    public void shouldGetPushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
         "${app}/send.message.extensions/client",
         "${kafka}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception

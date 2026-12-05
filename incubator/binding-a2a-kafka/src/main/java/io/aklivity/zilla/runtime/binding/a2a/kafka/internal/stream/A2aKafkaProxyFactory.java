@@ -15,11 +15,14 @@
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream;
 
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaEventInspector.KIND_ERROR;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaEventInspector.NO_KIND;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.FETCH_ONLY;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.PRODUCE_ONLY;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_GET;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_ARTIFACT_UPDATE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_STATUS_UPDATE;
@@ -197,6 +200,22 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.tasksCancel().extensions().asString(),
                     beginEx.tasksCancel().taskId().asString(),
                     beginEx.tasksCancel().contentLength(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_TASKS_LIST:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.TASKS_LIST,
+                    beginEx.tasksList().agent().asString(),
+                    beginEx.tasksList().extensions().asString(),
+                    null,
+                    beginEx.tasksList().contentLength(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_PUSH_CONFIG_GET:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.PUSH_CONFIG_GET,
+                    beginEx.pushConfigGet().agent().asString(),
+                    beginEx.pushConfigGet().extensions().asString(),
+                    beginEx.pushConfigGet().taskId().asString(),
+                    beginEx.pushConfigGet().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
             default:
@@ -1381,7 +1400,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             final boolean first = decodeRecordDrained == 0;
             final MutableDirectBufferEx slot = decodePool.buffer(decodeSlot);
             final boolean valid = !first ||
-                eventInspector.inspect(delegate.operation.wrapped, slot, RECORD_HEADER, RECORD_HEADER + length);
+                eventInspector.inspect(delegate.operation.reply, slot, RECORD_HEADER, RECORD_HEADER + length);
 
             if (valid && first && eventInspector.kind == KIND_ERROR)
             {
@@ -1389,7 +1408,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             }
             else if (valid)
             {
-                final Flyweight extension = first ? a2aDataEx(delegate.taskId) : emptyRO;
+                final Flyweight extension = first && eventInspector.kind != NO_KIND ? a2aDataEx(delegate.taskId) : emptyRO;
                 final int chunk = Math.min(delegate.replyCredit(), length - decodeRecordDrained);
                 final int flags = (first ? INIT : NONE) | (decodeRecordDrained + chunk == length ? FIN : NONE);
 

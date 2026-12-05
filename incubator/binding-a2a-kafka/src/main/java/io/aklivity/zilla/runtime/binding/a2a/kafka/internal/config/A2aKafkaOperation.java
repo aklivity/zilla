@@ -14,6 +14,9 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config;
 
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaReplyShape.DIRECT;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaReplyShape.PLAIN;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaReplyShape.WRAPPED;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_STREAM;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_CREATE;
@@ -29,34 +32,34 @@ public enum A2aKafkaOperation
 {
     MESSAGE_SEND("messageSend", KIND_MESSAGE_SEND),
     MESSAGE_STREAM("messageStream", KIND_MESSAGE_STREAM),
-    TASKS_GET("tasksGet", KIND_TASKS_GET, false),
-    TASKS_LIST("tasksList", KIND_TASKS_LIST),
-    TASKS_CANCEL("tasksCancel", KIND_TASKS_CANCEL, false),
+    TASKS_GET("tasksGet", KIND_TASKS_GET, DIRECT),
+    TASKS_LIST("tasksList", KIND_TASKS_LIST, PLAIN),
+    TASKS_CANCEL("tasksCancel", KIND_TASKS_CANCEL, DIRECT),
     TASKS_SUBSCRIBE("tasksSubscribe", KIND_TASKS_SUBSCRIBE),
-    PUSH_CONFIG_CREATE("pushConfigCreate", KIND_PUSH_CONFIG_CREATE),
-    PUSH_CONFIG_GET("pushConfigGet", KIND_PUSH_CONFIG_GET),
-    PUSH_CONFIG_LIST("pushConfigList", KIND_PUSH_CONFIG_LIST),
-    PUSH_CONFIG_DELETE("pushConfigDelete", KIND_PUSH_CONFIG_DELETE);
+    PUSH_CONFIG_CREATE("pushConfigCreate", KIND_PUSH_CONFIG_CREATE, PLAIN),
+    PUSH_CONFIG_GET("pushConfigGet", KIND_PUSH_CONFIG_GET, PLAIN),
+    PUSH_CONFIG_LIST("pushConfigList", KIND_PUSH_CONFIG_LIST, PLAIN),
+    PUSH_CONFIG_DELETE("pushConfigDelete", KIND_PUSH_CONFIG_DELETE, PLAIN);
 
     public final String named;
     public final int kind;
-    public final boolean wrapped;
+    public final A2aKafkaReplyShape reply;
 
     A2aKafkaOperation(
         String named,
         int kind)
     {
-        this(named, kind, true);
+        this(named, kind, WRAPPED);
     }
 
     A2aKafkaOperation(
         String named,
         int kind,
-        boolean wrapped)
+        A2aKafkaReplyShape reply)
     {
         this.named = named;
         this.kind = kind;
-        this.wrapped = wrapped;
+        this.reply = reply;
     }
 
     public static A2aKafkaOperation ofKind(

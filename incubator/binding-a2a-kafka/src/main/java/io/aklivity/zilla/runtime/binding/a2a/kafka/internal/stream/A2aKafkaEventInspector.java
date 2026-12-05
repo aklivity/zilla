@@ -19,11 +19,13 @@ import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_STATUS_UPDATE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_TASK;
 
+import java.math.BigDecimal;
 import java.util.Arrays;
 import java.util.Map;
 
 import jakarta.json.JsonException;
 
+import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaReplyShape;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.A2aFlag;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.A2aTaskState;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
@@ -63,6 +65,9 @@ final class A2aKafkaEventInspector
     private static final int LEAF_MESSAGE_ID = 1;
 
     private static final int ERROR_DEPTH = 1;
+    private static final int WRAPPED_MEMBER_DEPTH = 2;
+    private static final int DIRECT_MEMBER_DEPTH = 1;
+    private static final int NO_MEMBER_DEPTH = 1 << 20;
 
     private static final int ROOT_NONE = 0;
     private static final int ROOT_CODE = 1;
@@ -87,12 +92,12 @@ final class A2aKafkaEventInspector
     private int leaf;
 
     boolean inspect(
-        boolean wrapped,
+        A2aKafkaReplyShape shape,
         DirectBufferEx buffer,
         int offset,
         int limit)
     {
-        kind = wrapped ? NO_KIND : KIND_TASK;
+        kind = shape == A2aKafkaReplyShape.DIRECT ? KIND_TASK : NO_KIND;
         taskId = null;
         contextId = null;
         state = A2aTaskState.UNSPECIFIED;
@@ -107,7 +112,12 @@ final class A2aKafkaEventInspector
         sub = SUB_NONE;
         leaf = LEAF_NONE;
 
-        final int memberDepth = wrapped ? 2 : 1;
+        final int memberDepth = switch (shape)
+        {
+        case WRAPPED -> WRAPPED_MEMBER_DEPTH;
+        case DIRECT -> DIRECT_MEMBER_DEPTH;
+        case PLAIN -> NO_MEMBER_DEPTH;
+        };
         int depth = 0;
 
         try
@@ -149,13 +159,14 @@ final class A2aKafkaEventInspector
         catch (JsonException ex)
         {
             kind = NO_KIND;
+            depth = -1;
         }
 
         kind = errorCode != NO_CODE && errorMessage != null ? KIND_ERROR : kind;
 
         parser.reset();
 
-        return kind != NO_KIND && depth == 0;
+        return (kind != NO_KIND || shape == A2aKafkaReplyShape.PLAIN) && depth == 0;
     }
 
     boolean terminal()
@@ -202,7 +213,9 @@ final class A2aKafkaEventInspector
     {
         if (depth == ERROR_DEPTH && root == ROOT_CODE)
         {
-            errorCode = parser.getInt();
+            final BigDecimal number = parser.getBigDecimal();
+            final int code = number.intValue();
+            errorCode = number.compareTo(BigDecimal.valueOf(code)) == 0 ? code : errorCode;
         }
     }
 
