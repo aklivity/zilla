@@ -141,7 +141,7 @@ public class KafkaCacheCursorTest
     }
 
     @Test(timeout = 60_000L)
-    public void shouldNeverSkipSegmentNodeWhileItsSegmentIsReplaced() throws Exception
+    public void shouldVisitEverySegmentNodeWhenSegmentReplaced() throws Exception
     {
         final int swaps = 1_000;
         final KafkaCacheTopicConfig config = new KafkaCacheTopicConfig(new KafkaConfiguration());

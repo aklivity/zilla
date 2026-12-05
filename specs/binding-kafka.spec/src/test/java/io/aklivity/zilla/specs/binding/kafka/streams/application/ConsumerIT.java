@@ -111,9 +111,9 @@ public class ConsumerIT
 
     @Test
     @Specification({
-        "${app}/acknowledge.message.offsets.queued/client",
-        "${app}/acknowledge.message.offsets.queued/server"})
-    public void shouldAcknowledgeMessageOffsetsQueued() throws Exception
+        "${app}/acknowledge.message.offsets.ordered/client",
+        "${app}/acknowledge.message.offsets.ordered/server"})
+    public void shouldAcknowledgeMessageOffsetsOrdered() throws Exception
     {
         k3po.finish();
     }
