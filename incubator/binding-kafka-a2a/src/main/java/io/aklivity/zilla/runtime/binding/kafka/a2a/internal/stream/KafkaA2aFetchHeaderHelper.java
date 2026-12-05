@@ -76,13 +76,6 @@ final class KafkaA2aFetchHeaderHelper
         }
     }
 
-    boolean resolved()
-    {
-        return operation != null &&
-            replyTo != null &&
-            correlationId != null;
-    }
-
     private void dispatch(
         KafkaHeaderFW header)
     {
