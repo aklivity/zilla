@@ -14,22 +14,113 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.a2a.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.KafkaCapabilities.FETCH_ONLY;
+import static io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.KafkaCapabilities.PRODUCE_ONLY;
+import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
+import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
+import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
+import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
+import static io.aklivity.zilla.runtime.engine.util.Flags.NONE;
+import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
+
+import java.time.Clock;
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
+import java.util.List;
+import java.util.Locale;
 import java.util.function.LongConsumer;
 import java.util.function.LongPredicate;
+import java.util.function.LongSupplier;
+import java.util.function.LongUnaryOperator;
 
+import org.agrona.collections.Long2LongHashMap;
 import org.agrona.collections.Long2ObjectHashMap;
 
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aConditionConfig;
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aCorrelationConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.KafkaA2aConfiguration;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.config.KafkaA2aBindingConfig;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.Flyweight;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.KafkaAckMode;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.OctetsFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aBeginExFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.AbortFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.BeginFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.DataFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.EndFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.ExtensionFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.FlushFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaBeginExFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaDataExFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaFlushExFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.ResetFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
+import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
+import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
+import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
+import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
+import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 
 public final class KafkaA2aRemoteServerFactory implements BindingHandler
 {
+    private static final String A2A_TYPE_NAME = "a2a";
+    private static final String KAFKA_TYPE_NAME = "kafka";
+    private static final String OPERATION_MESSAGE_SEND = "messageSend";
+
+    private static final int SIGNAL_INITIATE_KAFKA_STREAM = 1;
+
+    private final OctetsFW emptyRO = new OctetsFW().wrap(new UnsafeBufferEx(0L, 0), 0, 0);
+
+    private final BeginFW beginRO = new BeginFW();
+    private final DataFW dataRO = new DataFW();
+    private final EndFW endRO = new EndFW();
+    private final AbortFW abortRO = new AbortFW();
+    private final WindowFW windowRO = new WindowFW();
+    private final ResetFW resetRO = new ResetFW();
+    private final ExtensionFW extensionRO = new ExtensionFW();
+    private final KafkaDataExFW kafkaDataExRO = new KafkaDataExFW();
+
+    private final BeginFW.Builder beginRW = new BeginFW.Builder();
+    private final DataFW.Builder dataRW = new DataFW.Builder();
+    private final EndFW.Builder endRW = new EndFW.Builder();
+    private final AbortFW.Builder abortRW = new AbortFW.Builder();
+    private final FlushFW.Builder flushRW = new FlushFW.Builder();
+    private final WindowFW.Builder windowRW = new WindowFW.Builder();
+    private final ResetFW.Builder resetRW = new ResetFW.Builder();
+    private final A2aBeginExFW.Builder a2aBeginExRW = new A2aBeginExFW.Builder();
+    private final KafkaBeginExFW.Builder kafkaBeginExRW = new KafkaBeginExFW.Builder();
+    private final KafkaDataExFW.Builder kafkaDataExRW = new KafkaDataExFW.Builder();
+    private final KafkaFlushExFW.Builder kafkaFlushExRW = new KafkaFlushExFW.Builder();
+
+    private final KafkaRequestDecoder decodeRecord = this::decodeRecord;
+    private final KafkaRequestDecoder decodeMessageSend = this::decodeMessageSend;
+    private final KafkaRequestDecoder decodeIgnore = this::decodeIgnore;
+
     private final Long2ObjectHashMap<KafkaA2aBindingConfig> bindings;
+    private final Long2LongHashMap reconnects;
+    private final List<KafkaRemoteServer> servers;
+    private final BufferPool decodePool;
+    private final BufferPool encodePool;
+    private final MutableDirectBufferEx writeBuffer;
+    private final MutableDirectBufferEx extBuffer;
+    private final BindingHandler streamFactory;
+    private final LongUnaryOperator supplyInitialId;
+    private final LongUnaryOperator supplyReplyId;
+    private final LongSupplier supplyTraceId;
+    private final EngineContext context;
+    private final LongPredicate activate;
+    private final LongConsumer deactivate;
+    private final Signaler signaler;
+    private final Clock clock;
+    private final String groupIdFormat;
+    private final int a2aTypeId;
+    private final int kafkaTypeId;
 
     public KafkaA2aRemoteServerFactory(
         KafkaA2aConfiguration config,
@@ -37,19 +128,65 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         LongPredicate activate,
         LongConsumer deactivate)
     {
+        this.decodePool = context.bufferPool();
+        this.encodePool = context.bufferPool().duplicate();
+        this.writeBuffer = context.writeBuffer();
+        this.extBuffer = context.writeBuffer("extension");
+        this.streamFactory = context.streamFactory();
+        this.supplyInitialId = context::supplyInitialId;
+        this.supplyReplyId = context::supplyReplyId;
+        this.supplyTraceId = context::supplyTraceId;
+        this.signaler = context.signaler();
+        this.clock = context.clock();
+        this.context = context;
+        this.activate = activate;
+        this.deactivate = deactivate;
         this.bindings = new Long2ObjectHashMap<>();
+        this.reconnects = new Long2LongHashMap(NO_CANCEL_ID);
+        this.servers = new ArrayList<>();
+        this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
+        this.kafkaTypeId = context.supplyTypeId(KAFKA_TYPE_NAME);
+        this.groupIdFormat = config.groupIdFormat();
     }
 
     public void attach(
         BindingConfig binding)
     {
-        bindings.put(binding.id, new KafkaA2aBindingConfig(binding));
+        final KafkaA2aBindingConfig newBinding = new KafkaA2aBindingConfig(binding);
+        bindings.put(binding.id, newBinding);
+
+        if (activate.test(binding.id))
+        {
+            final String groupId = String.format(groupIdFormat, context.supplyNamespace(binding.id), binding.name);
+
+            newBinding.routes.forEach(r ->
+                r.when.forEach(c ->
+                    servers.add(new KafkaRemoteServer(newBinding, r.id, c, groupId))));
+
+            reconnects.put(binding.id, signaler.signalAt(
+                clock.millis(),
+                SIGNAL_INITIATE_KAFKA_STREAM,
+                signalId -> onKafkaStreamInitializationSignal(binding.id, signalId)));
+        }
     }
 
     public void detach(
         long bindingId)
     {
         bindings.remove(bindingId);
+        deactivate.accept(bindingId);
+
+        final long reconnectAt = reconnects.remove(bindingId);
+        if (reconnectAt != NO_CANCEL_ID)
+        {
+            signaler.cancel(reconnectAt);
+        }
+
+        final long traceId = supplyTraceId.getAsLong();
+        servers.stream()
+            .filter(s -> s.originId == bindingId)
+            .forEach(s -> s.cleanup(traceId, 0L));
+        servers.removeIf(s -> s.originId == bindingId);
     }
 
     @Override
@@ -61,5 +198,1474 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         MessageConsumer sender)
     {
         return null;
+    }
+
+    @FunctionalInterface
+    private interface KafkaRequestDecoder
+    {
+        int decode(
+            KafkaRemoteServer server,
+            long traceId,
+            long authorization,
+            DirectBufferEx buffer,
+            int offset,
+            int limit);
+    }
+
+    private final class KafkaRemoteServer
+    {
+        private final Deque<A2aClient> requests;
+        private final KafkaA2aCorrelationConfig correlation;
+        private final KafkaA2aFetchHeaderHelper helper;
+        private final KafkaA2aRecord filter;
+        private final KafkaAckMode acks;
+        private final String topic;
+        private final String groupId;
+        private final long originId;
+        private final long routedId;
+        private final long exitId;
+        private final long initialId;
+        private final long replyId;
+
+        private MessageConsumer kafka;
+        private KafkaRequestDecoder decoder;
+        private int state;
+
+        private long initialSeq;
+        private long initialAck;
+        private int initialMax;
+
+        private long replySeq;
+        private long replyAck;
+        private int replyMax;
+
+        private int decodeSlot = NO_SLOT;
+        private int decodeSlotOffset;
+
+        private KafkaRemoteServer(
+            KafkaA2aBindingConfig binding,
+            long exitId,
+            KafkaA2aConditionConfig condition,
+            String groupId)
+        {
+            this.originId = binding.id;
+            this.routedId = binding.entryId;
+            this.exitId = exitId;
+            this.initialId = supplyInitialId.applyAsLong(routedId);
+            this.replyId = supplyReplyId.applyAsLong(initialId);
+            this.correlation = binding.options.correlation;
+            this.acks = KafkaAckMode.valueOf(binding.options.acks.toUpperCase(Locale.ROOT));
+            this.helper = new KafkaA2aFetchHeaderHelper(correlation);
+            this.filter = new KafkaA2aRecord(null)
+                .header(correlation.replyTo, condition.replyTo)
+                .header(correlation.agent, condition.agent)
+                .header(correlation.operation, condition.operation);
+            this.topic = condition.topic;
+            this.groupId = groupId;
+            this.requests = new ArrayDeque<>();
+            this.decoder = decodeRecord;
+        }
+
+        private void initiate(
+            long traceId)
+        {
+            doKafkaBegin(traceId, 0L, 0L);
+        }
+
+        private void doKafkaBegin(
+            long traceId,
+            long authorization,
+            long affinity)
+        {
+            if (!StreamState.initialOpening(state))
+            {
+                state = StreamState.openingInitial(state);
+
+                final KafkaBeginExFW beginEx = kafkaBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(kafkaTypeId)
+                    .merged(m -> m
+                        .capabilities(c -> c.set(FETCH_ONLY))
+                        .topic(topic)
+                        .groupId(groupId)
+                        .partitionsItem(p -> p.partitionId(-1).partitionOffset(-2L))
+                        .filtersItem(filter::filterHeaders))
+                    .build();
+
+                kafka = newStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck, state,
+                    initialMax, traceId, authorization, affinity, beginEx);
+            }
+        }
+
+        private void doKafkaAbort(
+            long traceId,
+            long authorization)
+        {
+            if (kafka != null && !StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(StreamState.abortingInitial(state));
+
+                doAbort(kafka, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization);
+            }
+        }
+
+        private void doKafkaReset(
+            long traceId,
+            long authorization)
+        {
+            if (kafka != null && !StreamState.replyClosed(state))
+            {
+                state = StreamState.closeReply(state);
+
+                doReset(kafka, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                    traceId, authorization, emptyRO);
+            }
+        }
+
+        private void doKafkaWindow(
+            long traceId,
+            long authorization)
+        {
+            if (kafka != null && !StreamState.replyClosed(state))
+            {
+                state = StreamState.openReply(state);
+
+                doWindow(kafka, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                    traceId, authorization, 0L, 0);
+            }
+        }
+
+        private void flushKafkaWindow(
+            long traceId,
+            long authorization)
+        {
+            final long newReplyAck = Math.max(replyAck, replySeq - decodeSlotOffset);
+
+            if (newReplyAck > replyAck)
+            {
+                replyAck = newReplyAck;
+                doKafkaWindow(traceId, authorization);
+            }
+        }
+
+        private void doKafkaCommitOffset(
+            long traceId,
+            long authorization,
+            int partitionId,
+            long partitionOffset)
+        {
+            final long nextPartitionOffset = partitionOffset + 1L;
+
+            final KafkaFlushExFW commitEx = kafkaFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(kafkaTypeId)
+                .merged(m -> m.consumer(c -> c
+                    .progress(p -> p
+                        .partitionId(partitionId)
+                        .partitionOffset(nextPartitionOffset))))
+                .build();
+
+            doFlush(kafka, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                traceId, authorization, 0L, 0, commitEx);
+        }
+
+        private void cleanup(
+            long traceId,
+            long authorization)
+        {
+            final List<A2aClient> failed = new ArrayList<>(requests);
+
+            requests.clear();
+            decoder = decodeIgnore;
+            failed.forEach(r -> r.cleanup(traceId, authorization));
+            doKafkaAbort(traceId, authorization);
+            doKafkaReset(traceId, authorization);
+            cleanupDecodeSlot();
+        }
+
+        private void cleanupDecodeSlot()
+        {
+            if (decodeSlot != NO_SLOT)
+            {
+                decodePool.release(decodeSlot);
+                decodeSlot = NO_SLOT;
+                decodeSlotOffset = 0;
+            }
+        }
+
+        private void onKafkaMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            switch (msgTypeId)
+            {
+            case BeginFW.TYPE_ID:
+                final BeginFW begin = beginRO.wrap(buffer, index, index + length);
+                onKafkaBegin(begin);
+                break;
+            case DataFW.TYPE_ID:
+                final DataFW data = dataRO.wrap(buffer, index, index + length);
+                onKafkaData(data);
+                break;
+            case EndFW.TYPE_ID:
+                final EndFW end = endRO.wrap(buffer, index, index + length);
+                onKafkaEnd(end);
+                break;
+            case AbortFW.TYPE_ID:
+                final AbortFW abort = abortRO.wrap(buffer, index, index + length);
+                onKafkaAbort(abort);
+                break;
+            case WindowFW.TYPE_ID:
+                final WindowFW window = windowRO.wrap(buffer, index, index + length);
+                onKafkaWindow(window);
+                break;
+            case ResetFW.TYPE_ID:
+                final ResetFW reset = resetRO.wrap(buffer, index, index + length);
+                onKafkaReset(reset);
+                break;
+            default:
+                break;
+            }
+        }
+
+        private void onKafkaBegin(
+            BeginFW begin)
+        {
+            final long sequence = begin.sequence();
+            final long acknowledge = begin.acknowledge();
+            final long traceId = begin.traceId();
+            final long authorization = begin.authorization();
+
+            assert acknowledge <= sequence;
+            assert sequence >= replySeq;
+            assert acknowledge >= replyAck;
+
+            replySeq = sequence;
+            replyAck = acknowledge;
+            replyMax = decodePool.slotCapacity();
+            state = StreamState.openingReply(state);
+
+            assert replyAck <= replySeq;
+
+            doKafkaWindow(traceId, authorization);
+        }
+
+        private void onKafkaData(
+            DataFW data)
+        {
+            final long sequence = data.sequence();
+            final long acknowledge = data.acknowledge();
+            final long traceId = data.traceId();
+            final long authorization = data.authorization();
+            final int reserved = data.reserved();
+            final int flags = data.flags();
+            final OctetsFW payload = data.payload();
+            final OctetsFW extension = data.extension();
+
+            assert acknowledge <= sequence;
+            assert sequence >= replySeq;
+
+            replySeq = sequence + reserved;
+
+            assert replyAck <= replySeq;
+            assert replySeq <= replyAck + replyMax;
+
+            if (!StreamState.replyClosed(state))
+            {
+                final int size = payload != null ? payload.sizeof() : 0;
+
+                if (hasInit(flags))
+                {
+                    final ExtensionFW dataEx = extension.get(extensionRO::tryWrap);
+                    final KafkaDataExFW kafkaDataEx = dataEx != null && dataEx.typeId() == kafkaTypeId
+                        ? extension.get(kafkaDataExRO::tryWrap)
+                        : null;
+
+                    if (kafkaDataEx != null)
+                    {
+                        helper.visit(kafkaDataEx);
+                        requests.addLast(newA2aClient(size));
+                    }
+                    else
+                    {
+                        cleanup(traceId, authorization);
+                    }
+                }
+
+                if (requests.isEmpty())
+                {
+                    cleanup(traceId, authorization);
+                }
+                else if (decodeSlot != NO_SLOT)
+                {
+                    if (size > 0)
+                    {
+                        decodePool.buffer(decodeSlot).putBytes(decodeSlotOffset, payload.buffer(), payload.offset(), size);
+                        decodeSlotOffset += size;
+                    }
+
+                    flushRequests(traceId, authorization);
+                }
+                else if (size > 0)
+                {
+                    decodeNetwork(traceId, authorization, payload.buffer(), payload.offset(), payload.limit());
+                }
+                else
+                {
+                    flushRequests(traceId, authorization);
+                }
+            }
+        }
+
+        private A2aClient newA2aClient(
+            int size)
+        {
+            final String operation = helper.resolved() ? helper.operation : null;
+
+            return new A2aClient(this, operation, helper.agent, helper.extensions, helper.replyTo, helper.correlationId,
+                helper.partitionId, helper.partitionOffset, size + helper.deferred);
+        }
+
+        private void flushRequests(
+            long traceId,
+            long authorization)
+        {
+            final DirectBufferEx buffer = decodeSlot != NO_SLOT ? decodePool.buffer(decodeSlot) : emptyRO.buffer();
+
+            decodeNetwork(traceId, authorization, buffer, 0, decodeSlotOffset);
+        }
+
+        private void decodeNetwork(
+            long traceId,
+            long authorization,
+            DirectBufferEx buffer,
+            int offset,
+            int limit)
+        {
+            KafkaRequestDecoder previous = null;
+            int progress = offset;
+            while (progress <= limit && previous != decoder)
+            {
+                previous = decoder;
+                progress = decoder.decode(this, traceId, authorization, buffer, progress, limit);
+            }
+
+            if (progress < limit)
+            {
+                if (decodeSlot == NO_SLOT)
+                {
+                    decodeSlot = decodePool.acquire(replyId);
+                }
+
+                if (decodeSlot == NO_SLOT)
+                {
+                    cleanup(traceId, authorization);
+                }
+                else
+                {
+                    final int remaining = limit - progress;
+
+                    decodePool.buffer(decodeSlot).putBytes(0, buffer, progress, remaining);
+                    decodeSlotOffset = remaining;
+                }
+            }
+            else
+            {
+                cleanupDecodeSlot();
+            }
+
+            flushKafkaWindow(traceId, authorization);
+        }
+
+        private void completeRequest(
+            long traceId,
+            long authorization)
+        {
+            final A2aClient request = requests.removeFirst();
+
+            decoder = decodeRecord;
+
+            doKafkaCommitOffset(traceId, authorization, request.partitionId, request.partitionOffset);
+        }
+
+        private void onRequestFailed(
+            A2aClient request,
+            long traceId,
+            long authorization)
+        {
+            if (requests.peekFirst() == request)
+            {
+                decoder = decodeIgnore;
+
+                flushRequests(traceId, authorization);
+            }
+        }
+
+        private void onKafkaEnd(
+            EndFW end)
+        {
+            final long sequence = end.sequence();
+            final long acknowledge = end.acknowledge();
+
+            assert acknowledge <= sequence;
+            assert sequence >= replySeq;
+
+            replySeq = sequence;
+            state = StreamState.closeReply(state);
+
+            assert replyAck <= replySeq;
+        }
+
+        private void onKafkaAbort(
+            AbortFW abort)
+        {
+            final long sequence = abort.sequence();
+            final long acknowledge = abort.acknowledge();
+            final long traceId = abort.traceId();
+            final long authorization = abort.authorization();
+
+            assert acknowledge <= sequence;
+            assert sequence >= replySeq;
+
+            replySeq = sequence;
+            state = StreamState.closeReply(state);
+
+            assert replyAck <= replySeq;
+
+            cleanup(traceId, authorization);
+        }
+
+        private void onKafkaWindow(
+            WindowFW window)
+        {
+            final long sequence = window.sequence();
+            final long acknowledge = window.acknowledge();
+            final int maximum = window.maximum();
+
+            assert acknowledge <= sequence;
+            assert acknowledge >= initialAck;
+            assert maximum >= initialMax;
+
+            initialAck = acknowledge;
+            initialMax = maximum;
+            state = StreamState.openInitial(state);
+
+            assert initialAck <= initialSeq;
+        }
+
+        private void onKafkaReset(
+            ResetFW reset)
+        {
+            final long sequence = reset.sequence();
+            final long acknowledge = reset.acknowledge();
+            final long traceId = reset.traceId();
+            final long authorization = reset.authorization();
+
+            assert acknowledge <= sequence;
+            assert acknowledge >= initialAck;
+
+            initialAck = acknowledge;
+            state = StreamState.closeInitial(state);
+
+            assert initialAck <= initialSeq;
+
+            cleanup(traceId, authorization);
+        }
+    }
+
+    private final class A2aClient
+    {
+        private final KafkaRemoteServer server;
+        private final String operation;
+        private final String agent;
+        private final String extensions;
+        private final String replyTo;
+        private final String correlationId;
+        private final int partitionId;
+        private final long partitionOffset;
+        private final int contentLength;
+        private final long originId;
+        private final long routedId;
+
+        private MessageConsumer a2a;
+        private KafkaProducer producer;
+        private long initialId;
+        private long replyId;
+        private int state;
+        private int remaining;
+
+        private long initialSeq;
+        private long initialAck;
+        private int initialMax;
+        private long initialBud;
+        private int initialPad;
+
+        private long replySeq;
+        private long replyAck;
+        private int replyMax;
+
+        private int encodeSlot = NO_SLOT;
+        private int encodeSlotOffset;
+
+        private A2aClient(
+            KafkaRemoteServer server,
+            String operation,
+            String agent,
+            String extensions,
+            String replyTo,
+            String correlationId,
+            int partitionId,
+            long partitionOffset,
+            int contentLength)
+        {
+            this.server = server;
+            this.operation = operation;
+            this.agent = agent;
+            this.extensions = extensions;
+            this.replyTo = replyTo;
+            this.correlationId = correlationId;
+            this.partitionId = partitionId;
+            this.partitionOffset = partitionOffset;
+            this.contentLength = contentLength;
+            this.remaining = contentLength;
+            this.originId = server.originId;
+            this.routedId = server.exitId;
+        }
+
+        private int initialCredit()
+        {
+            return Math.max(initialMax - (int) (initialSeq - initialAck) - initialPad, 0);
+        }
+
+        private void doA2aBegin(
+            long traceId,
+            long authorization)
+        {
+            initialId = supplyInitialId.applyAsLong(routedId);
+            replyId = supplyReplyId.applyAsLong(initialId);
+            state = StreamState.openingInitial(state);
+
+            final A2aBeginExFW beginEx = a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(a2aTypeId)
+                .messageSend(m -> m
+                    .agent(agent)
+                    .extensions(extensions)
+                    .contentLength(contentLength))
+                .build();
+
+            a2a = newStream(this::onA2aMessage, originId, routedId, initialId, initialSeq, initialAck, state,
+                initialMax, traceId, authorization, 0L, beginEx);
+        }
+
+        private void doA2aData(
+            long traceId,
+            long authorization,
+            int flags,
+            DirectBufferEx buffer,
+            int offset,
+            int length)
+        {
+            final int reserved = length + initialPad;
+
+            doData(a2a, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                traceId, authorization, flags, initialBud, reserved, buffer, offset, length, emptyRO);
+
+            initialSeq += reserved;
+
+            assert initialSeq <= initialAck + initialMax;
+        }
+
+        private void doA2aEnd(
+            long traceId,
+            long authorization)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+
+                doEnd(a2a, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization);
+            }
+        }
+
+        private void doA2aAbort(
+            long traceId,
+            long authorization)
+        {
+            if (a2a != null && !StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(StreamState.abortingInitial(state));
+
+                doAbort(a2a, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization);
+            }
+        }
+
+        private void doA2aReset(
+            long traceId,
+            long authorization)
+        {
+            if (a2a != null && !StreamState.replyClosed(state))
+            {
+                state = StreamState.closeReply(state);
+
+                doReset(a2a, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                    traceId, authorization, emptyRO);
+            }
+        }
+
+        private void doA2aWindow(
+            long traceId,
+            long authorization)
+        {
+            state = StreamState.openReply(state);
+
+            doWindow(a2a, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                traceId, authorization, 0L, 0);
+        }
+
+        private void cleanup(
+            long traceId,
+            long authorization)
+        {
+            doA2aAbort(traceId, authorization);
+            doA2aReset(traceId, authorization);
+
+            if (producer != null)
+            {
+                producer.cleanup(traceId, authorization);
+            }
+
+            cleanupEncodeSlot();
+            server.onRequestFailed(this, traceId, authorization);
+        }
+
+        private void cleanupEncodeSlot()
+        {
+            if (encodeSlot != NO_SLOT)
+            {
+                encodePool.release(encodeSlot);
+                encodeSlot = NO_SLOT;
+                encodeSlotOffset = 0;
+            }
+        }
+
+        private void onA2aMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            switch (msgTypeId)
+            {
+            case BeginFW.TYPE_ID:
+                final BeginFW begin = beginRO.wrap(buffer, index, index + length);
+                onA2aBegin(begin);
+                break;
+            case DataFW.TYPE_ID:
+                final DataFW data = dataRO.wrap(buffer, index, index + length);
+                onA2aData(data);
+                break;
+            case EndFW.TYPE_ID:
+                final EndFW end = endRO.wrap(buffer, index, index + length);
+                onA2aEnd(end);
+                break;
+            case AbortFW.TYPE_ID:
+                final AbortFW abort = abortRO.wrap(buffer, index, index + length);
+                onA2aAbort(abort);
+                break;
+            case WindowFW.TYPE_ID:
+                final WindowFW window = windowRO.wrap(buffer, index, index + length);
+                onA2aWindow(window);
+                break;
+            case ResetFW.TYPE_ID:
+                final ResetFW reset = resetRO.wrap(buffer, index, index + length);
+                onA2aReset(reset);
+                break;
+            default:
+                break;
+            }
+        }
+
+        private void onA2aBegin(
+            BeginFW begin)
+        {
+            final long sequence = begin.sequence();
+            final long acknowledge = begin.acknowledge();
+            final long traceId = begin.traceId();
+            final long authorization = begin.authorization();
+
+            assert acknowledge <= sequence;
+            assert sequence >= replySeq;
+            assert acknowledge >= replyAck;
+
+            replySeq = sequence;
+            replyAck = acknowledge;
+            replyMax = encodePool.slotCapacity();
+            state = StreamState.openingReply(state);
+
+            assert replyAck <= replySeq;
+
+            doA2aWindow(traceId, authorization);
+        }
+
+        private void onA2aData(
+            DataFW data)
+        {
+            final long sequence = data.sequence();
+            final long acknowledge = data.acknowledge();
+            final long traceId = data.traceId();
+            final long authorization = data.authorization();
+            final int reserved = data.reserved();
+            final OctetsFW payload = data.payload();
+
+            assert acknowledge <= sequence;
+            assert sequence >= replySeq;
+
+            replySeq = sequence + reserved;
+
+            assert replyAck <= replySeq;
+            assert replySeq <= replyAck + replyMax;
+
+            final int size = payload != null ? payload.sizeof() : 0;
+
+            if (size > 0)
+            {
+                if (encodeSlot == NO_SLOT)
+                {
+                    encodeSlot = encodePool.acquire(replyId);
+                }
+
+                if (encodeSlot == NO_SLOT)
+                {
+                    cleanup(traceId, authorization);
+                }
+                else
+                {
+                    encodePool.buffer(encodeSlot).putBytes(encodeSlotOffset, payload.buffer(), payload.offset(), size);
+                    encodeSlotOffset += size;
+                }
+            }
+        }
+
+        private void onA2aEnd(
+            EndFW end)
+        {
+            final long sequence = end.sequence();
+            final long acknowledge = end.acknowledge();
+            final long traceId = end.traceId();
+            final long authorization = end.authorization();
+
+            assert acknowledge <= sequence;
+            assert sequence >= replySeq;
+
+            replySeq = sequence;
+            state = StreamState.closeReply(state);
+
+            assert replyAck <= replySeq;
+
+            producer = new KafkaProducer(this);
+            producer.doKafkaBegin(traceId, authorization);
+        }
+
+        private void onA2aAbort(
+            AbortFW abort)
+        {
+            final long sequence = abort.sequence();
+            final long acknowledge = abort.acknowledge();
+            final long traceId = abort.traceId();
+            final long authorization = abort.authorization();
+
+            assert acknowledge <= sequence;
+            assert sequence >= replySeq;
+
+            replySeq = sequence;
+            state = StreamState.closeReply(state);
+
+            assert replyAck <= replySeq;
+
+            cleanup(traceId, authorization);
+        }
+
+        private void onA2aWindow(
+            WindowFW window)
+        {
+            final long sequence = window.sequence();
+            final long acknowledge = window.acknowledge();
+            final int maximum = window.maximum();
+            final long traceId = window.traceId();
+            final long authorization = window.authorization();
+
+            assert acknowledge <= sequence;
+            assert acknowledge >= initialAck;
+            assert maximum >= initialMax;
+
+            initialAck = acknowledge;
+            initialMax = maximum;
+            initialBud = window.budgetId();
+            initialPad = window.padding();
+            state = StreamState.openInitial(state);
+
+            assert initialAck <= initialSeq;
+
+            if (!StreamState.initialClosed(state))
+            {
+                server.flushRequests(traceId, authorization);
+            }
+        }
+
+        private void onA2aReset(
+            ResetFW reset)
+        {
+            final long sequence = reset.sequence();
+            final long acknowledge = reset.acknowledge();
+            final long traceId = reset.traceId();
+            final long authorization = reset.authorization();
+
+            assert acknowledge <= sequence;
+            assert acknowledge >= initialAck;
+
+            initialAck = acknowledge;
+            state = StreamState.closeInitial(state);
+
+            assert initialAck <= initialSeq;
+
+            cleanup(traceId, authorization);
+        }
+    }
+
+    private final class KafkaProducer
+    {
+        private final A2aClient delegate;
+        private final long originId;
+        private final long routedId;
+        private final long initialId;
+        private final long replyId;
+
+        private MessageConsumer kafka;
+        private int state;
+        private int produced;
+
+        private long initialSeq;
+        private long initialAck;
+        private int initialMax;
+        private long initialBud;
+        private int initialPad;
+
+        private long replySeq;
+        private long replyAck;
+        private int replyMax;
+
+        private KafkaProducer(
+            A2aClient delegate)
+        {
+            this.delegate = delegate;
+            this.originId = delegate.server.originId;
+            this.routedId = delegate.server.routedId;
+            this.initialId = supplyInitialId.applyAsLong(routedId);
+            this.replyId = supplyReplyId.applyAsLong(initialId);
+        }
+
+        private void doKafkaBegin(
+            long traceId,
+            long authorization)
+        {
+            state = StreamState.openingInitial(state);
+
+            final KafkaAckMode acks = delegate.server.acks;
+            final KafkaBeginExFW beginEx = kafkaBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(kafkaTypeId)
+                .merged(m -> m
+                    .capabilities(c -> c.set(PRODUCE_ONLY))
+                    .topic(delegate.replyTo)
+                    .partitionsItem(p -> p.partitionId(-1).partitionOffset(-2L))
+                    .ackMode(a -> a.set(acks)))
+                .build();
+
+            kafka = newStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck, state,
+                initialMax, traceId, authorization, 0L, beginEx);
+        }
+
+        private Flyweight produceDataEx(
+            int deferred)
+        {
+            final KafkaA2aRecord record = new KafkaA2aRecord(delegate.correlationId)
+                .header(delegate.server.correlation.correlationId, delegate.correlationId);
+
+            return kafkaDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(kafkaTypeId)
+                .merged(m -> m.produce(mp -> mp
+                    .deferred(deferred)
+                    .timestamp(clock.millis())
+                    .partition(p -> p.partitionId(-1).partitionOffset(-1))
+                    .key(record::key)
+                    .headers(record::headers)))
+                .build();
+        }
+
+        private void flushKafkaData(
+            long traceId,
+            long authorization)
+        {
+            final int length = delegate.encodeSlotOffset;
+            int available = initialMax - (int) (initialSeq - initialAck);
+            int chunk = Math.min(length - produced, Math.max(available - initialPad, 0));
+
+            while (StreamState.initialOpened(state) &&
+                !StreamState.initialClosing(state) &&
+                (chunk > 0 || length == 0 && available >= initialPad))
+            {
+                final boolean first = produced == 0;
+                final boolean last = produced + chunk == length;
+                final int flags = (first ? INIT : NONE) | (last ? FIN : NONE);
+                final Flyweight extension = first ? produceDataEx(length - chunk) : emptyRO;
+                final int reserved = chunk + initialPad;
+
+                doData(kafka, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization, flags, initialBud, reserved,
+                    chunk > 0 ? encodePool.buffer(delegate.encodeSlot) : null, produced, chunk, extension);
+
+                initialSeq += reserved;
+                produced += chunk;
+
+                assert initialSeq <= initialAck + initialMax;
+
+                if (last)
+                {
+                    state = StreamState.closingInitial(state);
+                    delegate.cleanupEncodeSlot();
+                }
+
+                available = initialMax - (int) (initialSeq - initialAck);
+                chunk = Math.min(length - produced, Math.max(available - initialPad, 0));
+            }
+
+            doKafkaEndAck(traceId, authorization);
+        }
+
+        private void doKafkaEndAck(
+            long traceId,
+            long authorization)
+        {
+            if (StreamState.initialClosing(state) && initialSeq == initialAck)
+            {
+                doKafkaEnd(traceId, authorization);
+            }
+        }
+
+        private void doKafkaEnd(
+            long traceId,
+            long authorization)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+
+                doEnd(kafka, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization);
+            }
+        }
+
+        private void doKafkaAbort(
+            long traceId,
+            long authorization)
+        {
+            if (kafka != null && !StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(StreamState.abortingInitial(state));
+
+                doAbort(kafka, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization);
+            }
+        }
+
+        private void doKafkaReset(
+            long traceId,
+            long authorization)
+        {
+            if (kafka != null && !StreamState.replyClosed(state))
+            {
+                state = StreamState.closeReply(state);
+
+                doReset(kafka, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                    traceId, authorization, emptyRO);
+            }
+        }
+
+        private void doKafkaWindow(
+            long traceId,
+            long authorization)
+        {
+            state = StreamState.openReply(state);
+
+            doWindow(kafka, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                traceId, authorization, 0L, 0);
+        }
+
+        private void cleanup(
+            long traceId,
+            long authorization)
+        {
+            doKafkaAbort(traceId, authorization);
+            doKafkaReset(traceId, authorization);
+        }
+
+        private void onKafkaMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            switch (msgTypeId)
+            {
+            case BeginFW.TYPE_ID:
+                final BeginFW begin = beginRO.wrap(buffer, index, index + length);
+                onKafkaBegin(begin);
+                break;
+            case EndFW.TYPE_ID:
+                final EndFW end = endRO.wrap(buffer, index, index + length);
+                onKafkaEnd(end);
+                break;
+            case AbortFW.TYPE_ID:
+                final AbortFW abort = abortRO.wrap(buffer, index, index + length);
+                onKafkaAbort(abort);
+                break;
+            case WindowFW.TYPE_ID:
+                final WindowFW window = windowRO.wrap(buffer, index, index + length);
+                onKafkaWindow(window);
+                break;
+            case ResetFW.TYPE_ID:
+                final ResetFW reset = resetRO.wrap(buffer, index, index + length);
+                onKafkaReset(reset);
+                break;
+            default:
+                break;
+            }
+        }
+
+        private void onKafkaBegin(
+            BeginFW begin)
+        {
+            final long sequence = begin.sequence();
+            final long acknowledge = begin.acknowledge();
+            final long traceId = begin.traceId();
+            final long authorization = begin.authorization();
+
+            assert acknowledge <= sequence;
+            assert sequence >= replySeq;
+            assert acknowledge >= replyAck;
+
+            replySeq = sequence;
+            replyAck = acknowledge;
+            state = StreamState.openingReply(state);
+
+            assert replyAck <= replySeq;
+
+            doKafkaWindow(traceId, authorization);
+        }
+
+        private void onKafkaEnd(
+            EndFW end)
+        {
+            final long sequence = end.sequence();
+            final long acknowledge = end.acknowledge();
+
+            assert acknowledge <= sequence;
+            assert sequence >= replySeq;
+
+            replySeq = sequence;
+            state = StreamState.closeReply(state);
+
+            assert replyAck <= replySeq;
+        }
+
+        private void onKafkaAbort(
+            AbortFW abort)
+        {
+            final long sequence = abort.sequence();
+            final long acknowledge = abort.acknowledge();
+            final long traceId = abort.traceId();
+            final long authorization = abort.authorization();
+
+            assert acknowledge <= sequence;
+            assert sequence >= replySeq;
+
+            replySeq = sequence;
+            state = StreamState.closeReply(state);
+
+            assert replyAck <= replySeq;
+
+            delegate.cleanup(traceId, authorization);
+        }
+
+        private void onKafkaWindow(
+            WindowFW window)
+        {
+            final long sequence = window.sequence();
+            final long acknowledge = window.acknowledge();
+            final int maximum = window.maximum();
+            final long traceId = window.traceId();
+            final long authorization = window.authorization();
+
+            assert acknowledge <= sequence;
+            assert acknowledge >= initialAck;
+            assert maximum >= initialMax;
+
+            initialAck = acknowledge;
+            initialMax = maximum;
+            initialBud = window.budgetId();
+            initialPad = window.padding();
+            state = StreamState.openInitial(state);
+
+            assert initialAck <= initialSeq;
+
+            flushKafkaData(traceId, authorization);
+        }
+
+        private void onKafkaReset(
+            ResetFW reset)
+        {
+            final long sequence = reset.sequence();
+            final long acknowledge = reset.acknowledge();
+            final long traceId = reset.traceId();
+            final long authorization = reset.authorization();
+
+            assert acknowledge <= sequence;
+            assert acknowledge >= initialAck;
+
+            initialAck = acknowledge;
+            state = StreamState.closeInitial(state);
+
+            assert initialAck <= initialSeq;
+
+            delegate.cleanup(traceId, authorization);
+        }
+    }
+
+    private int decodeRecord(
+        KafkaRemoteServer server,
+        long traceId,
+        long authorization,
+        DirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        final A2aClient request = server.requests.peekFirst();
+
+        if (request != null)
+        {
+            if (OPERATION_MESSAGE_SEND.equals(request.operation))
+            {
+                server.decoder = decodeMessageSend;
+                request.doA2aBegin(traceId, authorization);
+            }
+            else
+            {
+                server.decoder = decodeIgnore;
+            }
+        }
+
+        return offset;
+    }
+
+    private int decodeMessageSend(
+        KafkaRemoteServer server,
+        long traceId,
+        long authorization,
+        DirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        final A2aClient request = server.requests.peekFirst();
+        final int chunk = Math.min(Math.min(limit - offset, request.remaining), request.initialCredit());
+
+        if (chunk > 0)
+        {
+            final int flags = (request.remaining == request.contentLength ? INIT : NONE) |
+                (chunk == request.remaining ? FIN : NONE);
+
+            request.doA2aData(traceId, authorization, flags, buffer, offset, chunk);
+            request.remaining -= chunk;
+        }
+
+        if (request.remaining == 0)
+        {
+            request.doA2aEnd(traceId, authorization);
+            server.completeRequest(traceId, authorization);
+        }
+
+        return offset + chunk;
+    }
+
+    private int decodeIgnore(
+        KafkaRemoteServer server,
+        long traceId,
+        long authorization,
+        DirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        final A2aClient request = server.requests.peekFirst();
+        final int chunk = request != null ? Math.min(limit - offset, request.remaining) : limit - offset;
+
+        if (request != null)
+        {
+            request.remaining -= chunk;
+
+            if (request.remaining == 0)
+            {
+                server.completeRequest(traceId, authorization);
+            }
+        }
+
+        return offset + chunk;
+    }
+
+    private void onKafkaStreamInitializationSignal(
+        long bindingId,
+        int signalId)
+    {
+        assert signalId == SIGNAL_INITIATE_KAFKA_STREAM;
+
+        reconnects.remove(bindingId);
+
+        final long traceId = supplyTraceId.getAsLong();
+
+        servers.stream()
+            .filter(s -> s.originId == bindingId)
+            .forEach(s -> s.initiate(traceId));
+    }
+
+    private MessageConsumer newStream(
+        MessageConsumer sender,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        long affinity,
+        Flyweight extension)
+    {
+        final BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .affinity(affinity)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
+            .build();
+
+        final MessageConsumer receiver =
+            streamFactory.newStream(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof(), sender);
+
+        receiver.accept(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof());
+
+        return receiver;
+    }
+
+    private void doData(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        int flags,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int length,
+        Flyweight extension)
+    {
+        final DataFW.Builder builder = dataRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .flags(flags)
+            .budgetId(budgetId)
+            .reserved(reserved);
+
+        if (buffer != null)
+        {
+            builder.payload(buffer, offset, length);
+        }
+        else
+        {
+            builder.payload((OctetsFW) null);
+        }
+
+        final DataFW data = builder
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
+            .build();
+
+        receiver.accept(data.typeId(), data.buffer(), data.offset(), data.sizeof());
+    }
+
+    private void doEnd(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization)
+    {
+        final EndFW end = endRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .build();
+
+        receiver.accept(end.typeId(), end.buffer(), end.offset(), end.sizeof());
+    }
+
+    private void doAbort(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization)
+    {
+        final AbortFW abort = abortRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .build();
+
+        receiver.accept(abort.typeId(), abort.buffer(), abort.offset(), abort.sizeof());
+    }
+
+    private void doFlush(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        Flyweight extension)
+    {
+        final FlushFW flush = flushRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .budgetId(budgetId)
+            .reserved(reserved)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
+            .build();
+
+        receiver.accept(flush.typeId(), flush.buffer(), flush.offset(), flush.sizeof());
+    }
+
+    private void doWindow(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int padding)
+    {
+        final WindowFW window = windowRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .budgetId(budgetId)
+            .padding(padding)
+            .build();
+
+        receiver.accept(window.typeId(), window.buffer(), window.offset(), window.sizeof());
+    }
+
+    private void doReset(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        Flyweight extension)
+    {
+        final ResetFW reset = resetRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
+            .build();
+
+        receiver.accept(reset.typeId(), reset.buffer(), reset.offset(), reset.sizeof());
     }
 }
