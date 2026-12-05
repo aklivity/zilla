@@ -27,8 +27,6 @@ bindings:
           correlation-id: x-correlation-id
           reply-to: x-reply-to
           extensions: x-extensions
-          history-length: x-history-length
-          config-id: x-config-id
     routes:
       - exit: kafka0
         when:
