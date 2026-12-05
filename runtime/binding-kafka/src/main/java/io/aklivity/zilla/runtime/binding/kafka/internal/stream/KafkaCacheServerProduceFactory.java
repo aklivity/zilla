@@ -160,6 +160,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
     private final KafkaCacheCursorFactory cursorFactory;
     private final CRC32C crc32c;
     private final int reconnectDelay;
+    private final boolean placeByWriter;
     private static final int SIGNAL_RECONNECT = 1;
     private static final int SIGNAL_REPLY_FLUSH = 2;
 
@@ -238,6 +239,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         this.supplyRemoteIndex = context::supplyClientIndex;
         this.crc32c = new CRC32C();
         this.reconnectDelay = config.cacheServerReconnect();
+        this.placeByWriter = config.cacheClientProducePlacementByWriter();
     }
 
     private void copyProduceHeader(
@@ -365,7 +367,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                     leaderId,
                     authorization,
                     partition,
-                    topic.supplyProduceDoorbell(partitionId))::onServerMessage;
+                    topic.supplyProduceDoorbell(partitionId, placeByWriter ? remoteIndex : 0))::onServerMessage;
         }
 
         return newStream;

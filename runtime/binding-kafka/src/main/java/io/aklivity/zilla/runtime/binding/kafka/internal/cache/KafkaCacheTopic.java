@@ -39,7 +39,7 @@ public final class KafkaCacheTopic
     private final Map<Integer, KafkaCachePartition> partitionsById;
     private final Map<Long, KafkaCachePartition> partitionsByIndex;
     private IntFunction<long[]> sortSpaceRef;
-    private final Map<Integer, KafkaCacheDoorbell> produceDoorbellsById = new ConcurrentHashMap<>();
+    private final Map<Long, KafkaCacheDoorbell> produceDoorbellsByIndex = new ConcurrentHashMap<>();
 
     public KafkaCacheTopic(
         Path location,
@@ -100,9 +100,11 @@ public final class KafkaCacheTopic
     }
 
     public KafkaCacheDoorbell supplyProduceDoorbell(
-        int id)
+        int id,
+        int index)
     {
-        return produceDoorbellsById.computeIfAbsent(id, i -> new KafkaCacheDoorbell());
+        final long uniqueId = (((long) id) << Integer.SIZE) | index;
+        return produceDoorbellsByIndex.computeIfAbsent(uniqueId, i -> new KafkaCacheDoorbell());
     }
 
     public KafkaCachePartition supplyProducePartition(

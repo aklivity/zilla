@@ -298,7 +298,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 final KafkaCache cache = supplyCache.apply(cacheName);
                 final KafkaCacheTopic topic = cache.supplyTopic(topicName);
                 final KafkaCachePartition partition = topic.supplyProducePartition(clock, partitionId, localIndex);
-                final KafkaCacheDoorbell initialDoorbell = topic.supplyProduceDoorbell(partitionId);
+                final KafkaCacheDoorbell initialDoorbell =
+                    topic.supplyProduceDoorbell(partitionId, placeByWriter ? localIndex : 0);
                 final boolean cannotHoldEntry = produceWorkerBudget < (long) partition.entryBytesMax() + framePadding;
                 if (cannotHoldEntry && undersizedTopics.add(topicName))
                 {
