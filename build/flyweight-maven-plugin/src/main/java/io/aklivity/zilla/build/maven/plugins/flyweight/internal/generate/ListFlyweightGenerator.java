@@ -2689,7 +2689,7 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
                 {
                     defaultNullMethod
                         .addStatement("int newLimit = limit() + $T.SIZE_OF_BYTE", BIT_UTIL_TYPE)
-                        .addStatement("checkLimit(limit(), newLimit)")
+                        .addStatement("checkLimit(newLimit, maxLimit())")
                         .addStatement("buffer().putByte(limit(), MISSING_FIELD_BYTE)")
                         .addStatement("lastFieldSet = $L", fieldIndex(name))
                         .addStatement("limit(newLimit)");
