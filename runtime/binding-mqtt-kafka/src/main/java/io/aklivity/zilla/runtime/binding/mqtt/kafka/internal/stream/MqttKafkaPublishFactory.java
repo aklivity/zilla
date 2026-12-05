@@ -550,7 +550,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
         private boolean offsetsReady()
         {
-            return offsets.get(offsetKey(messages.topicString, messages.qos2PartitionId)) != null;
+            return offsets.get(offsetKey(messages.topicKey, messages.qos2PartitionId)) != null;
         }
 
         private void cleanupOffsetsListener()
@@ -667,7 +667,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
                 if (qos == MqttQoS.EXACTLY_ONCE.value())
                 {
-                    final long offsetKey = offsetKey(messages.topicString, messages.qos2PartitionId);
+                    final long offsetKey = offsetKey(messages.topicKey, messages.qos2PartitionId);
                     final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
                     producerId = metadata.producerId;
                     producerEpoch = metadata.producerEpoch;
@@ -776,7 +776,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             if (hasFin(flags) && qos == MqttQoS.EXACTLY_ONCE.value())
             {
-                recordPacket(messages.topicString, messages.qos2PartitionId, packetId);
+                recordPacket(messages, packetId);
             }
 
             if (retainAvailable)
@@ -789,7 +789,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
                     if (qos == MqttQoS.EXACTLY_ONCE.value())
                     {
-                        final long offsetKey = offsetKey(retained.topicString, retained.qos2PartitionId);
+                        final long offsetKey = offsetKey(retained.topicKey, retained.qos2PartitionId);
                         final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
                         producerId = metadata.producerId;
                         producerEpoch = metadata.producerEpoch;
@@ -812,7 +812,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
                     if (hasFin(flags) && qos == MqttQoS.EXACTLY_ONCE.value())
                     {
-                        recordPacket(retained.topicString, retained.qos2PartitionId, packetId);
+                        recordPacket(retained, packetId);
                     }
                 }
                 else
@@ -1041,10 +1041,10 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             long authorization)
         {
             final KafkaOffsetMetadata messagesOffsets = offsets != null
-                ? offsets.get(offsetKey(messages.topicString, messages.qos2PartitionId))
+                ? offsets.get(offsetKey(messages.topicKey, messages.qos2PartitionId))
                 : null;
             final KafkaOffsetMetadata retainedOffsets = messagesOffsets != null && retainAvailable
-                ? offsets.get(offsetKey(retained.topicString, retained.qos2PartitionId))
+                ? offsets.get(offsetKey(retained.topicKey, retained.qos2PartitionId))
                 : null;
 
             final int rolledBack = messagesOffsets != null
@@ -1198,14 +1198,13 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         }
 
         private void recordPacket(
-            String topic,
-            int partitionId,
+            KafkaProxy proxy,
             int packetId)
         {
-            final long offsetKey = offsetKey(topic, partitionId);
+            final long offsetKey = offsetKey(proxy.topicKey, proxy.qos2PartitionId);
             final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
             metadata.packetIds.add(packetId);
-            partitions.add(packetId, topic, partitionId);
+            partitions.add(packetId, proxy.topicString, proxy.qos2PartitionId);
 
             metadata.unackedPacketIds.addInt(packetId);
             inboundUnackedSeqs.addLong(initialSeq);
@@ -1407,6 +1406,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         protected final long replyId;
         protected final String16FW topic;
         protected final String topicString;
+        protected final int topicKey;
 
         protected MqttPublishProxy delegate;
         protected int state;
@@ -1438,6 +1438,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.topic = topic;
             this.topicString = topic.asString().intern();
+            this.topicKey = System.identityHashCode(topicString);
         }
 
         abstract void doKafkaData(
@@ -2483,11 +2484,10 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
     }
 
     private static long offsetKey(
-        String topic,
+        int topicKey,
         int partitionId)
     {
-        final int topicHashCode = System.identityHashCode(topic.intern());
-        return ((long) topicHashCode << 32) | (partitionId & 0xFFFFFFFFL);
+        return ((long) topicKey << 32) | (partitionId & 0xFFFFFFFFL);
     }
 
     private void doBegin(
