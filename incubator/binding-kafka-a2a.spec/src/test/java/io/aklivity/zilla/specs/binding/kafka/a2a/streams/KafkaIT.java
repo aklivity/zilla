@@ -92,6 +92,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.reply.exact.capacity/client",
+        "${kafka}/send.message.reply.exact.capacity/server"})
+    public void shouldSendMessageReplyExactCapacity() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.reply.too.large/client",
         "${kafka}/send.message.reply.too.large/server"})
     public void shouldSendMessageReplyTooLarge() throws Exception

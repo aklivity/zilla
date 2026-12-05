@@ -113,6 +113,16 @@ public class KafkaA2aRemoteServerIT
     @Test
     @Configuration("remote.server.yaml")
     @Specification({
+        "${kafka}/send.message.reply.exact.capacity/server",
+        "${app}/send.message.reply.exact.capacity/server"})
+    public void shouldSendMessageReplyExactCapacity() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
         "${kafka}/send.message.reply.too.large/server",
         "${app}/send.message.reply.too.large/server"})
     public void shouldSendMessageReplyTooLarge() throws Exception
