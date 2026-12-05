@@ -23,6 +23,7 @@ import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertSame;
 import static org.junit.Assert.fail;
 
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 
@@ -226,6 +227,56 @@ public class Map16FWTest
         final Map16FW<TypedefStringFW, VariantEnumKindOfStringFW> map = flyweightRO.wrap(buffer,  0,  limit);
 
         assertAllTestValuesRead(map, 0);
+    }
+
+    @Test
+    public void shouldBuildAndReadInNativeByteOrder() throws Exception
+    {
+        assertBuiltInByteOrder(ByteOrder.nativeOrder());
+    }
+
+    @Test
+    public void shouldBuildAndReadInNetworkByteOrder() throws Exception
+    {
+        assertBuiltInByteOrder(ByteOrder.BIG_ENDIAN);
+    }
+
+    @Test
+    public void shouldBuildAndReadInNonNativeByteOrder() throws Exception
+    {
+        assertBuiltInByteOrder(ByteOrder.nativeOrder() == ByteOrder.BIG_ENDIAN ? ByteOrder.LITTLE_ENDIAN : ByteOrder.BIG_ENDIAN);
+    }
+
+    private void assertBuiltInByteOrder(
+        ByteOrder byteOrder)
+    {
+        Map16FW.Builder<TypedefStringFW, VariantEnumKindOfStringFW, TypedefStringFW.Builder,
+            VariantEnumKindOfStringFW.Builder> mapRW =
+            new Map16FW.Builder<>(
+                new TypedefStringFW(),
+                new VariantEnumKindOfStringFW(),
+                new TypedefStringFW.Builder(),
+                new VariantEnumKindOfStringFW.Builder(),
+                byteOrder);
+        Map16FW<TypedefStringFW, VariantEnumKindOfStringFW> mapRO =
+            new Map16FW<>(new TypedefStringFW(), new VariantEnumKindOfStringFW(), byteOrder);
+
+        final int offset = 10;
+        Map16FW<TypedefStringFW, VariantEnumKindOfStringFW> built = mapRW.wrap(buffer, offset, buffer.capacity())
+            .entry(k -> k.set(asStringFW("entry1Key")), v -> v.set(asStringFW("entry1Value")))
+            .entry(k -> k.set(asStringFW("entry2Key")), v -> v.set(asStringFW("entry2Value")))
+            .build();
+        final int limit = built.limit();
+
+        assertEquals(limit - offset - lengthSize, buffer.getShort(offset, byteOrder));
+        assertEquals(2 * 2, buffer.getShort(offset + lengthSize, byteOrder));
+        assertEquals(limit - offset - lengthSize, built.length());
+        assertEquals(2 * 2, built.fieldCount());
+
+        final Map16FW<TypedefStringFW, VariantEnumKindOfStringFW> map = mapRO.wrap(buffer, offset, limit);
+        assertEquals(built.length(), map.length());
+        assertEquals(built.fieldCount(), map.fieldCount());
+        assertAllTestValuesRead(map, offset);
     }
 
     @Test
