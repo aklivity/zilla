@@ -625,6 +625,26 @@ scope test
     {
         option byteorder network;
 
+        struct IntegerArrays
+        {
+            int16[2] signed16Array;
+            uint16[2] unsigned16Array;
+            int32[2] signed32Array;
+            uint32[2] unsigned32Array;
+            int64[2] signed64Array;
+            uint64[2] unsigned64Array;
+        }
+
+        struct IntegerVariableArrays
+        {
+            uint8 lengthSigned16;
+            int16[lengthSigned16] signed16Array;
+            uint8 lengthUnsigned32;
+            uint32[lengthUnsigned32] unsigned32Array;
+            uint8 lengthSigned64;
+            int64[lengthSigned64] signed64Array;
+        }
+
         struct Integer24
         {
             uint24 unsigned24;
