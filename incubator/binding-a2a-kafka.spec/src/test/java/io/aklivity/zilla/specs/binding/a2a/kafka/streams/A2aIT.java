@@ -80,4 +80,22 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.message.request.100k/client",
+        "${app}/send.message.request.100k/server"})
+    public void shouldSendMessageRequest100k() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.request.aborted/client",
+        "${app}/send.message.request.aborted/server"})
+    public void shouldSendMessageRequestAborted() throws Exception
+    {
+        k3po.finish();
+    }
 }
