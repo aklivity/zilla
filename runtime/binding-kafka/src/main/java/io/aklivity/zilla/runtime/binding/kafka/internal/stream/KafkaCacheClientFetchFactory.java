@@ -68,7 +68,9 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaTopicType;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.Array32FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.ArrayFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.Flyweight;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaDeltaFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaDeltaType;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaDeltaTypeFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaEvaluation;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaFilterFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaHeaderFW;
@@ -77,6 +79,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaKeyFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaOffsetFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaOffsetType;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaTimestampType;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaTimestampTypeFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaTransactionResult;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.String16FW;
@@ -90,6 +93,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.FlushFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaBeginExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaFetchBeginExFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaFetchDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaFetchFlushExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaFlushExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaResetExFW;
@@ -1233,6 +1237,33 @@ public final class KafkaCacheClientFetchFactory implements BindingHandler
         private final MutableDirectBufferEx transformBuffer;
         private final OctetsFW decodedValueRO = new OctetsFW();
 
+        private long dataTimestamp;
+        private KafkaTimestampType dataTimestampType;
+        private long dataProducerId;
+        private long dataFilters;
+        private KafkaKeyFW dataKey;
+        private ArrayFW<KafkaHeaderFW> dataHeaders;
+        private ArrayFW<KafkaHeaderFW> dataTrailers;
+        private long dataAncestorOffset;
+        private int dataPartitionId;
+        private long dataPartitionOffset;
+        private long dataStableOffset;
+        private long dataLatestOffset;
+        private Array32FW.Builder<KafkaHeaderFW.Builder, KafkaHeaderFW> dataHeadersBuilder;
+        private KafkaHeaderFW dataHeader;
+
+        private final Consumer<KafkaTimestampTypeFW.Builder> dataTimestampTypeWriter = this::writeDataTimestampType;
+        private final Consumer<KafkaOffsetFW.Builder> dataPartitionWriter = this::writeDataPartition;
+        private final Consumer<KafkaDeltaTypeFW.Builder> dataDeltaTypeWriter = this::writeDataDeltaType;
+        private final Consumer<KafkaDeltaFW.Builder> dataDeltaWriter = this::writeDataDelta;
+        private final Consumer<KafkaHeaderFW> dataHeaderCopier = this::copyDataHeader;
+        private final Consumer<KafkaHeaderFW.Builder> dataHeaderWriter = this::writeDataHeader;
+        private final Consumer<Array32FW.Builder<KafkaHeaderFW.Builder, KafkaHeaderFW>> dataHeadersWriter =
+            this::writeDataHeaders;
+        private final Consumer<KafkaFetchDataExFW.Builder> dataFetchWriter = this::writeDataFetch;
+        private final Flyweight.Builder.Visitor dataExtensionVisitor = this::writeDataExtension;
+        private final Consumer<OctetsFW.Builder> dataExtension = ex -> ex.set(dataExtensionVisitor);
+
         private KafkaCacheCursor cursor;
         private KafkaCacheCursor nextCursor;
         private int state;
@@ -1693,8 +1724,7 @@ public final class KafkaCacheClientFetchFactory implements BindingHandler
                 {
                 case COMPLETE:
                     doClientReplyDataFull(traceId, timestamp, timestampType, ownerId, filters, key, headers, trailers,
-                        deltaType, ancestor, fragment, reserved, flags, partitionId, partitionOffset, stableOffset,
-                        latestOffset);
+                        ancestor, fragment, reserved, flags, partitionId, partitionOffset, stableOffset, latestOffset);
                     break;
                 case INIT:
                     doClientReplyDataInit(traceId, headers, trailers, deferred, timestamp, timestampType, ownerId, filters,
@@ -1765,7 +1795,6 @@ public final class KafkaCacheClientFetchFactory implements BindingHandler
             KafkaKeyFW key,
             ArrayFW<KafkaHeaderFW> headers,
             ArrayFW<KafkaHeaderFW> trailers,
-            KafkaDeltaType deltaType,
             long ancestorOffset,
             OctetsFW value,
             int reserved,
@@ -1775,33 +1804,99 @@ public final class KafkaCacheClientFetchFactory implements BindingHandler
             long stableOffset,
             long latestOffset)
         {
+            dataTimestamp = timestamp;
+            dataTimestampType = timestampType;
+            dataProducerId = producerId;
+            dataFilters = filters;
+            dataKey = key;
+            dataHeaders = headers;
+            dataTrailers = trailers;
+            dataAncestorOffset = ancestorOffset;
+            dataPartitionId = partitionId;
+            dataPartitionOffset = partitionOffset;
+            dataStableOffset = stableOffset;
+            dataLatestOffset = latestOffset;
+
             doData(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
-                    traceId, authorization, flags, replyBud, reserved, value,
-                ex -> ex.set((b, o, l) -> kafkaDataExRW.wrap(b, o, l)
-                        .typeId(kafkaTypeId)
-                        .fetch(f -> f.timestamp(timestamp)
-                                     .producerId(producerId)
-                                     .filters(filters)
-                                     .timestampType(t -> t.set(timestampType))
-                                     .partition(p -> p.partitionId(partitionId)
-                                                      .partitionOffset(partitionOffset)
-                                                      .stableOffset(stableOffset)
-                                                      .latestOffset(latestOffset))
-                                     .key(k -> k.length(key.length())
-                                                .value(key.value()))
-                                     .delta(d -> d.type(t -> t.set(deltaType))
-                                                              .ancestorOffset(ancestorOffset))
-                                     .headers(hs ->
-                                     {
-                                         headers.forEach(h -> hs.item(i -> i.set(h)));
-                                         trailers.forEach(t -> hs.item(i -> i.set(t)));
-                                     }))
-                        .build()
-                        .sizeof()));
+                    traceId, authorization, flags, replyBud, reserved, value, dataExtension);
 
             replySeq += reserved;
 
             assert replyAck <= replySeq;
+        }
+
+        private int writeDataExtension(
+            MutableDirectBufferEx buffer,
+            int offset,
+            int limit)
+        {
+            return kafkaDataExRW.wrap(buffer, offset, limit)
+                .typeId(kafkaTypeId)
+                .fetch(dataFetchWriter)
+                .build()
+                .sizeof();
+        }
+
+        private void writeDataFetch(
+            KafkaFetchDataExFW.Builder fetch)
+        {
+            fetch.timestamp(dataTimestamp)
+                .producerId(dataProducerId)
+                .filters(dataFilters)
+                .timestampType(dataTimestampTypeWriter)
+                .partition(dataPartitionWriter)
+                .key(dataKey)
+                .delta(dataDeltaWriter)
+                .headers(dataHeadersWriter);
+        }
+
+        private void writeDataTimestampType(
+            KafkaTimestampTypeFW.Builder timestampType)
+        {
+            timestampType.set(dataTimestampType);
+        }
+
+        private void writeDataPartition(
+            KafkaOffsetFW.Builder partition)
+        {
+            partition.partitionId(dataPartitionId)
+                .partitionOffset(dataPartitionOffset)
+                .stableOffset(dataStableOffset)
+                .latestOffset(dataLatestOffset);
+        }
+
+        private void writeDataDeltaType(
+            KafkaDeltaTypeFW.Builder type)
+        {
+            type.set(deltaType);
+        }
+
+        private void writeDataDelta(
+            KafkaDeltaFW.Builder delta)
+        {
+            delta.type(dataDeltaTypeWriter)
+                .ancestorOffset(dataAncestorOffset);
+        }
+
+        private void writeDataHeaders(
+            Array32FW.Builder<KafkaHeaderFW.Builder, KafkaHeaderFW> headers)
+        {
+            dataHeadersBuilder = headers;
+            dataHeaders.forEach(dataHeaderCopier);
+            dataTrailers.forEach(dataHeaderCopier);
+        }
+
+        private void copyDataHeader(
+            KafkaHeaderFW header)
+        {
+            dataHeader = header;
+            dataHeadersBuilder.item(dataHeaderWriter);
+        }
+
+        private void writeDataHeader(
+            KafkaHeaderFW.Builder header)
+        {
+            header.set(dataHeader);
         }
 
         private void doClientReplyDataInit(
