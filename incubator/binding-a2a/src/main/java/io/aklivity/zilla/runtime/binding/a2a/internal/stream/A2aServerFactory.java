@@ -1146,7 +1146,6 @@ public final class A2aServerFactory implements A2aStreamFactory
             if (stream != null)
             {
                 stream.doAppAbort(traceId, authorization);
-                stream.doAppReset(traceId, authorization);
             }
         }
 
@@ -1216,8 +1215,8 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             if (stream != null)
             {
-                stream.doAppAbort(traceId, authorization);
                 stream.doAppReset(traceId, authorization);
+                stream.doAppEnd(traceId, authorization);
             }
 
             cleanupEncodeSlot();
@@ -2259,6 +2258,8 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             assert replyAck <= replySeq;
 
+            state = StreamState.openingReply(state);
+
             flushAppWindow(traceId, authorization, 0L, 0, 0, encodeMax);
         }
 
@@ -2336,8 +2337,6 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 server.doEncodeResponseAbort(traceId, authorization);
             }
-
-            doAppAbort(traceId, authorization);
         }
 
         private void onAppWindow(
@@ -2408,8 +2407,13 @@ public final class A2aServerFactory implements A2aStreamFactory
                 server.doEncodeResponseStatus(traceId, authorization, STATUS_502);
             }
 
-            state = StreamState.closeReply(state);
-            doAppAbort(traceId, authorization);
+            state = StreamState.closeInitial(state);
+
+            if (!StreamState.replyOpening(state))
+            {
+                state = StreamState.closeReply(state);
+                cleanupDecodeSlot();
+            }
         }
 
         private void cleanupDecodeSlot()
