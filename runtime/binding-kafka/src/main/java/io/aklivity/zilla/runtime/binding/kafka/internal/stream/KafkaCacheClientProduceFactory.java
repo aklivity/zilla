@@ -18,6 +18,7 @@ package io.aklivity.zilla.runtime.binding.kafka.internal.stream;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCachePartition.CACHE_ENTRY_FLAGS_ABORTED;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCachePartition.CACHE_ENTRY_FLAGS_ADVANCE;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaOffsetFW.Builder.DEFAULT_LATEST_OFFSET;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_WORKERS;
 import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
@@ -210,7 +211,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
     private final int framePadding;
     private final int keyHeadersSizeMax;
     private final int localIndex;
-    private final boolean placeByWriter;
+    private final int placementGroups;
+    private final int workers;
     private final int cleanupDelay;
     private final int trailersSizeMax;
     private final int reconnectDelay;
@@ -253,7 +255,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             keyHeadersSizeMax + INDEX_RECORD_BYTES;
         this.memberWindowMax = initialBudgetMax + framePadding;
         this.localIndex = context.index();
-        this.placeByWriter = config.cacheProducePlacementByWriter();
+        this.placementGroups = config.cacheProducePlacementGroups();
+        this.workers = ENGINE_WORKERS.getAsInt(config);
         this.cleanupDelay = config.cacheClientCleanupDelay();
         this.cursorFactory = new KafkaCacheCursorFactory(context.writeBuffer().capacity());
         this.trailersSizeMax = config.cacheClientTrailersSizeMax();
@@ -313,8 +316,9 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 final KafkaCache cache = supplyCache.apply(cacheName);
                 final KafkaCacheTopic topic = cache.supplyTopic(topicName);
                 final KafkaCachePartition partition = topic.supplyProducePartition(clock, partitionId, localIndex);
-                final KafkaCacheDoorbell initialDoorbell =
-                    topic.supplyProduceDoorbell(partitionId, placeByWriter ? localIndex : 0);
+                final int groups = topic.supplyProduceGroups(placementGroups, workers,
+                    cacheRoute.supplyLeadersByPartitionId(topicName).size());
+                final KafkaCacheDoorbell initialDoorbell = topic.supplyProduceDoorbell(partitionId, localIndex % groups);
                 final boolean undersized = produceBudget.capacity() < (long) partition.entryBytesMax() + framePadding;
                 if (undersized && undersizedTopics.add(topicName))
                 {
@@ -323,7 +327,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 }
                 final KafkaCacheClientProduceFan newFan =
                         new KafkaCacheClientProduceFan(routedId, resolvedId, authorization,
-                            partition, initialDoorbell, cacheRoute, topicName);
+                            partition, initialDoorbell, groups, cacheRoute, topicName);
 
                 cacheRoute.clientProduceFansByTopicPartition.put(partitionKey, newFan);
                 produceBudget.register(newFan);
@@ -587,6 +591,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
     {
         private final KafkaCachePartition partition;
         private final KafkaCacheDoorbell initialDoorbell;
+        private final int groups;
         private final KafkaCacheAckRecord.Snapshot ackSnapshot = new KafkaCacheAckRecord.Snapshot();
         private final KafkaCacheCursor cursor;
         private final KafkaOffsetType defaultOffset;
@@ -633,10 +638,12 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             long authorization,
             KafkaCachePartition partition,
             KafkaCacheDoorbell initialDoorbell,
+            int groups,
             KafkaCacheRoute cacheRoute,
             String topicName)
         {
             this.initialDoorbell = initialDoorbell;
+            this.groups = groups;
             this.originId = originId;
             this.routedId = routedId;
             this.authorization = authorization;
@@ -776,7 +783,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
             this.initialId = context.supplyInitialId(routedId,
                 context.resolveAffinityId(
-                    KafkaCacheRoute.produceWriterPlacementKey(topicName, partitionId, localIndex, placeByWriter)));
+                    KafkaCacheRoute.produceGroupPlacementKey(topicName, partitionId, localIndex, groups)));
             this.replyId = supplyReplyId.applyAsLong(initialId);
             state = StreamState.openingInitial(state);
             this.receiver = newStream(this::onClientFanMessage, originId, routedId, initialId, initialSeq, initialAck, state,

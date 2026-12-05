@@ -17,7 +17,7 @@ package io.aklivity.zilla.runtime.binding.kafka.internal.stream;
 
 import static io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheRoute.LEADER_UNKNOWN;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheRoute.partitionPlacementKey;
-import static io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheRoute.produceWriterPlacementKey;
+import static io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheRoute.produceGroupPlacementKey;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.stream.KafkaCacheRoute.resolveLeaderId;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
@@ -196,48 +196,102 @@ public class KafkaCacheRouteTest
     }
 
     @Test
-    public void shouldPlaceProduceLogsOfOnePartitionOnDistinctWorkersPerWriter()
+    public void shouldPlaceEveryWorkerOnceWhenGroupsFillWorkers()
+    {
+        final int workers = 32;
+        final int[][] partitionsAndGroups = {{4, 8}, {8, 4}, {16, 2}, {32, 1}};
+
+        for (int[] pg : partitionsAndGroups)
+        {
+            final int[] drainsPerWorker = new int[workers];
+
+            for (int partition = 0; partition < pg[0]; partition++)
+            {
+                for (int group = 0; group < pg[1]; group++)
+                {
+                    final long key = produceGroupPlacementKey("mqtt-messages", partition, group, pg[1]);
+                    drainsPerWorker[(int) Math.floorMod(key, (long) workers)]++;
+                }
+            }
+
+            for (int worker = 0; worker < workers; worker++)
+            {
+                assertEquals(String.format("partitions %d groups %d worker %d", pg[0], pg[1], worker),
+                    1, drainsPerWorker[worker]);
+            }
+        }
+    }
+
+    @Test
+    public void shouldKeepPartitionPlacementWhenOneGroup()
+    {
+        for (int partition = 0; partition < 16; partition++)
+        {
+            for (int writer = 0; writer < 32; writer++)
+            {
+                assertEquals(partitionPlacementKey("mqtt-messages", partition),
+                    produceGroupPlacementKey("mqtt-messages", partition, writer, 1));
+            }
+        }
+    }
+
+    @Test
+    public void shouldPlaceProduceLogsOfOnePartitionOnDistinctWorkersWhenGroupsEqualWorkers()
     {
         final int workers = 32;
         final Set<Long> placed = new HashSet<>();
 
         for (int writer = 0; writer < workers; writer++)
         {
-            placed.add(Math.floorMod(produceWriterPlacementKey("mqtt-messages", 5, writer, true), (long) workers));
+            placed.add(Math.floorMod(produceGroupPlacementKey("mqtt-messages", 5, writer, workers), (long) workers));
         }
 
         assertEquals(workers, placed.size());
     }
 
     @Test
-    public void shouldSpreadProduceLogsEvenlyAcrossWorkersByPartitionAndWriter()
+    public void shouldPlaceWritersOfOneGroupOnOneWorker()
     {
         final int workers = 32;
-        final int partitions = 16;
-        final int[] logsPerWorker = new int[workers];
+        final int groups = 4;
 
-        for (int partition = 0; partition < partitions; partition++)
+        for (int first = 0; first < workers; first++)
         {
-            for (int writer = 0; writer < workers; writer++)
+            for (int second = 0; second < workers; second++)
             {
-                final long key = produceWriterPlacementKey("mqtt-messages", partition, writer, true);
-                logsPerWorker[(int) Math.floorMod(key, (long) workers)]++;
-            }
-        }
+                final long firstOwner =
+                    Math.floorMod(produceGroupPlacementKey("mqtt-messages", 3, first, groups), (long) workers);
+                final long secondOwner =
+                    Math.floorMod(produceGroupPlacementKey("mqtt-messages", 3, second, groups), (long) workers);
 
-        for (int worker = 0; worker < workers; worker++)
-        {
-            assertEquals(partitions, logsPerWorker[worker]);
+                assertEquals(first % groups == second % groups, firstOwner == secondOwner);
+            }
         }
     }
 
     @Test
-    public void shouldKeepPartitionPlacementWhenProduceLogsAreNotPlacedByWriter()
+    public void shouldPlaceOneExtraGroupOnOneWorkerWhenGroupsExceedWorkers()
     {
-        for (int writer = 0; writer < 32; writer++)
+        final int workers = 32;
+        final int partitions = 3;
+        final int groups = 11;
+        final int[] drainsPerWorker = new int[workers];
+
+        for (int partition = 0; partition < partitions; partition++)
         {
-            assertEquals(partitionPlacementKey("mqtt-messages", 5),
-                produceWriterPlacementKey("mqtt-messages", 5, writer, false));
+            for (int group = 0; group < groups; group++)
+            {
+                final long key = produceGroupPlacementKey("mqtt-messages", partition, group, groups);
+                drainsPerWorker[(int) Math.floorMod(key, (long) workers)]++;
+            }
         }
+
+        int doubled = 0;
+        for (int worker = 0; worker < workers; worker++)
+        {
+            assertTrue(drainsPerWorker[worker] >= 1 && drainsPerWorker[worker] <= 2);
+            doubled += drainsPerWorker[worker] == 2 ? 1 : 0;
+        }
+        assertEquals(1, doubled);
     }
 }
