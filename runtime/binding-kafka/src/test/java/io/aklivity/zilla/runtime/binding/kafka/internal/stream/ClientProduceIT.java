@@ -306,6 +306,72 @@ public class ClientProduceIT
     @Test
     @Configuration("client.yaml")
     @Specification({
+        "${app}/message.values.producer.id.pipelined/client",
+        "${net}/message.values.producer.id.pipelined.responses.coalesced/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldDecodeCoalescedPipelinedResponses() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.producer.id.pipelined/client",
+        "${net}/message.values.producer.id.pipelined.responses.split/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldDecodeSplitPipelinedResponses() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.producer.id.pipelined.response.pending/client",
+        "${net}/message.values.producer.id.pipelined.response.pending.after.topic.count/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldDecodeResponseSplitAfterTopicCountWhileNextRequestEncoded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.producer.id.pipelined.response.pending/client",
+        "${net}/message.values.producer.id.pipelined.response.pending.inside.topic.name/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldDecodeResponseSplitInsideTopicNameWhileNextRequestEncoded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.producer.id.pipelined.response.pending/client",
+        "${net}/message.values.producer.id.pipelined.response.pending.after.partition.count/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldDecodeResponseSplitAfterPartitionCountWhileNextRequestEncoded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/message.values.producer.id.pipelined.response.pending/client",
+        "${net}/message.values.producer.id.pipelined.response.pending.before.trailer/server"})
+    @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "2")
+    public void shouldDecodeResponseSplitBeforeTrailerWhileNextRequestEncoded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
         "${app}/message.values.producer.id.pipelined.error/client",
         "${net}/message.values.producer.id.pipelined.error/server"})
     @Configure(name = KafkaConfigurationTest.KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT_NAME, value = "3")
