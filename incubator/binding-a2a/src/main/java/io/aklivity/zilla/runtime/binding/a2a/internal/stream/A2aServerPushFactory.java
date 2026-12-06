@@ -999,6 +999,36 @@ final class A2aServerPushFactory
             int offset,
             int length)
         {
+            boolean written;
+
+            if (retainedSlot != NO_SLOT && retainedLimit + length <= decodeMax)
+            {
+                retainPool.buffer(retainedSlot).putBytes(retainedLimit, buffer, offset, length);
+                retainedLimit += length;
+                deliveries.forEach(d -> d.pump(traceId));
+                written = true;
+            }
+            else
+            {
+                if (retainedSlot != NO_SLOT && deliveries.stream().allMatch(A2aPushDelivery::caughtUp))
+                {
+                    retainPool.release(retainedSlot);
+                    retainedSlot = NO_SLOT;
+                    deliveries.forEach(A2aPushDelivery::onRetentionLost);
+                }
+
+                written = retainedSlot == NO_SLOT && streamLockstep(traceId, buffer, offset, length);
+            }
+
+            return written;
+        }
+
+        private boolean streamLockstep(
+            long traceId,
+            DirectBufferEx buffer,
+            int offset,
+            int length)
+        {
             boolean written = true;
 
             for (A2aPushDelivery delivery : deliveries)
@@ -1008,32 +1038,10 @@ final class A2aServerPushFactory
 
             if (written)
             {
-                retain(buffer, offset, length);
                 deliveries.forEach(d -> d.progress = 0);
             }
 
             return written;
-        }
-
-        private void retain(
-            DirectBufferEx buffer,
-            int offset,
-            int length)
-        {
-            if (retainedSlot != NO_SLOT)
-            {
-                if (retainedLimit + length <= decodeMax)
-                {
-                    retainPool.buffer(retainedSlot).putBytes(retainedLimit, buffer, offset, length);
-                    retainedLimit += length;
-                }
-                else
-                {
-                    retainPool.release(retainedSlot);
-                    retainedSlot = NO_SLOT;
-                    deliveries.forEach(A2aPushDelivery::onRetentionLost);
-                }
-            }
         }
 
         private void seal(
@@ -1085,7 +1093,7 @@ final class A2aServerPushFactory
         private int state = DELIVERY_ACTIVE;
         private int attempts;
         private int progress;
-        private int replayed;
+        private int sent;
         private long retryId = Signaler.NO_CANCEL_ID;
 
         private A2aPushDelivery(
@@ -1126,6 +1134,7 @@ final class A2aServerPushFactory
             else
             {
                 state = DELIVERY_ACTIVE;
+                sent = 0;
                 attempt = new A2aPushAttempt(this);
                 attempt.doBegin(traceId);
             }
@@ -1148,13 +1157,38 @@ final class A2aServerPushFactory
         private void onSealed(
             long traceId)
         {
-            if (state == DELIVERY_ACTIVE && attempt != null)
+            if (state == DELIVERY_READY)
+            {
+                replay(traceId);
+            }
+            else if (event.retainedSlot != NO_SLOT)
+            {
+                pump(traceId);
+            }
+            else if (state == DELIVERY_ACTIVE && attempt != null)
             {
                 attempt.doEnd(traceId);
             }
-            else if (state == DELIVERY_READY)
+        }
+
+        private boolean caughtUp()
+        {
+            return state != DELIVERY_ACTIVE || attempt == null || sent == event.retainedLimit;
+        }
+
+        private void pump(
+            long traceId)
+        {
+            if (attempt != null && state == DELIVERY_ACTIVE && event.retainedSlot != NO_SLOT)
             {
-                replay(traceId);
+                final MutableDirectBufferEx retained = retainPool.buffer(event.retainedSlot);
+
+                sent += attempt.doData(retained, sent, event.retainedLimit - sent);
+
+                if (sent == event.retainedLimit && event.sealed())
+                {
+                    attempt.doEnd(traceId);
+                }
             }
         }
 
@@ -1224,39 +1258,16 @@ final class A2aServerPushFactory
         private void replay(
             long traceId)
         {
-            replayed = 0;
             start(traceId);
-
-            if (state == DELIVERY_ACTIVE && attempt != null)
-            {
-                replayMore(traceId);
-            }
-        }
-
-        private void replayMore(
-            long traceId)
-        {
-            if (attempt != null && state == DELIVERY_ACTIVE && event.sealed())
-            {
-                final MutableDirectBufferEx retained = retainPool.buffer(event.retainedSlot);
-
-                replayed += attempt.doData(retained, replayed, event.retainedLimit - replayed);
-
-                if (replayed == event.retainedLimit)
-                {
-                    attempt.doEnd(traceId);
-                }
-            }
+            pump(traceId);
         }
 
         private void onAttemptWindow(
             long traceId)
         {
-            if (event.sealed())
-            {
-                replayMore(traceId);
-            }
-            else
+            pump(traceId);
+
+            if (!event.sealed())
             {
                 event.subscribe.drain(traceId);
             }
