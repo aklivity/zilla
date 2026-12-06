@@ -890,4 +890,22 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.config.delete.streaming/client",
+        "${app}/push.config.delete.streaming/server"})
+    public void shouldDeletePushConfigStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.delete.forwarded/client",
+        "${app}/push.config.delete.forwarded/server"})
+    public void shouldDeletePushConfigForwarded() throws Exception
+    {
+        k3po.finish();
+    }
 }
