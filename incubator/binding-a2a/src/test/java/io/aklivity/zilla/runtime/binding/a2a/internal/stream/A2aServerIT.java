@@ -419,6 +419,15 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.allow.yaml")
+    @Specification({
+        "${net}/push.config.create.blocked/client"})
+    public void shouldRejectPushConfigCreateBlocked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.get/client",

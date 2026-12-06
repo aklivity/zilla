@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 import io.aklivity.zilla.config.binding.a2a.A2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aDialects;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushPolicy;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpBeginExFW;
 import io.aklivity.zilla.runtime.engine.EngineContext;
@@ -47,6 +48,7 @@ public final class A2aBindingConfig
     public final A2aDialects dialects;
     public final String url;
     public final String basePath;
+    public final A2aPushPolicy pushPolicy;
 
     private final List<A2aRouteConfig> routes;
     private final Pattern credentialsPattern;
@@ -75,6 +77,7 @@ public final class A2aBindingConfig
             .map(c -> Pattern.compile(c.replace(CREDENTIALS_PLACEHOLDER, "(?<credentials>[^\\s]+)")))
             .orElse(null);
 
+        this.pushPolicy = options != null && options.push != null ? new A2aPushPolicy(options.push.allow) : null;
         this.dialects = new A2aDialects(options != null ? options.versions : null);
 
         this.url = options != null ? options.url : null;

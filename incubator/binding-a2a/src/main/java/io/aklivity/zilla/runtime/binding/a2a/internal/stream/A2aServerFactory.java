@@ -1306,7 +1306,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 ? dialect.request(operation, params)
                 : null;
 
-            if (routed == null)
+            if (routed == null || !pushRegistrable(routed, params))
             {
                 onDecodeInvalidParams(traceId, authorization);
             }
@@ -1330,6 +1330,25 @@ public final class A2aServerFactory implements A2aStreamFactory
                 stream.pending = body != null ? new UnsafeBufferEx(body) : null;
                 stream.doAppBegin(traceId, authorization, beginEx(routed, body != null ? body.length : -1));
             }
+        }
+
+        private boolean pushRegistrable(
+            A2aRequestParams routed,
+            JsonObject params)
+        {
+            boolean registrable = operation != A2aOperation.PUSH_CONFIG_CREATE;
+
+            if (!registrable)
+            {
+                final JsonObject registration = routed.body() instanceof JsonObject body ? body : params;
+                final String webhook = registration != null && registration.get("config") instanceof JsonObject config
+                    ? config.getString("url", null)
+                    : null;
+
+                registrable = webhook != null && binding.pushPolicy.permits(webhook);
+            }
+
+            return registrable;
         }
 
         private A2aBeginExFW beginEx(
