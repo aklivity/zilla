@@ -334,4 +334,59 @@ public class A2aProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/push.config.create.guarded/client",
+        "${app}/push.config.create.guarded/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
+    public void shouldCreatePushConfigByAgentWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/push.config.get.guarded/client",
+        "${app}/push.config.get.guarded/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
+    public void shouldGetPushConfigByAgentWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/push.config.list.guarded/client",
+        "${app}/push.config.list.guarded/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
+    public void shouldListPushConfigsByAgentWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/push.config.delete.guarded/client",
+        "${app}/push.config.delete.guarded/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
+    public void shouldDeletePushConfigByAgentWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/subscribe.task.guarded/client",
+        "${app}/subscribe.task.guarded/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
+    public void shouldSubscribeTaskByAgentWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
 }

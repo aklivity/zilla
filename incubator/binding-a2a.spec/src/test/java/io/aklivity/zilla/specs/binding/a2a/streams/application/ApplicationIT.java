@@ -737,4 +737,49 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.guarded/client",
+        "${app}/push.config.create.guarded/server"})
+    public void shouldCreatePushConfigGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.get.guarded/client",
+        "${app}/push.config.get.guarded/server"})
+    public void shouldGetPushConfigGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.list.guarded/client",
+        "${app}/push.config.list.guarded/server"})
+    public void shouldListPushConfigsGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.delete.guarded/client",
+        "${app}/push.config.delete.guarded/server"})
+    public void shouldDeletePushConfigGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.task.guarded/client",
+        "${app}/subscribe.task.guarded/server"})
+    public void shouldSubscribeTaskGuarded() throws Exception
+    {
+        k3po.finish();
+    }
 }
