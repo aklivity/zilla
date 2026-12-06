@@ -25,6 +25,7 @@ public final class TestStoreOptionsConfig extends OptionsConfig
 {
     public final Map<String, String> entries;
     public final Map<String, Duration> ttls;
+    public final Map<String, Duration> locks;
     public final List<Assertion> assertions;
 
     public static TestStoreOptionsConfigBuilder<TestStoreOptionsConfig> builder()
@@ -41,11 +42,13 @@ public final class TestStoreOptionsConfig extends OptionsConfig
     TestStoreOptionsConfig(
         Map<String, String> entries,
         Map<String, Duration> ttls,
+        Map<String, Duration> locks,
         List<Assertion> assertions)
     {
         super(null, null);
         this.entries = entries;
         this.ttls = ttls;
+        this.locks = locks;
         this.assertions = assertions;
     }
 

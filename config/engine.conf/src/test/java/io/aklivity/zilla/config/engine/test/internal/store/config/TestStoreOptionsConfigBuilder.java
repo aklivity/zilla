@@ -31,6 +31,7 @@ public final class TestStoreOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
 
     private Map<String, String> entries;
     private Map<String, Duration> ttls;
+    private Map<String, Duration> locks;
     private List<Assertion> assertions;
 
     TestStoreOptionsConfigBuilder(
@@ -67,6 +68,18 @@ public final class TestStoreOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
             ttls = new LinkedHashMap<>();
         }
         ttls.put(key, ttl);
+        return this;
+    }
+
+    public TestStoreOptionsConfigBuilder<T> lock(
+        String key,
+        Duration lease)
+    {
+        if (locks == null)
+        {
+            locks = new LinkedHashMap<>();
+        }
+        locks.put(key, lease);
         return this;
     }
 
@@ -129,6 +142,6 @@ public final class TestStoreOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
     @Override
     public T build()
     {
-        return mapper.apply(new TestStoreOptionsConfig(entries, ttls, assertions));
+        return mapper.apply(new TestStoreOptionsConfig(entries, ttls, locks, assertions));
     }
 }

@@ -40,6 +40,16 @@
                                     "type": "string"
                                 }
                             },
+                            "locks":
+                            {
+                                "title": "Initially held locks",
+                                "type": "object",
+                                "additionalProperties":
+                                {
+                                    "type": "string",
+                                    "format": "duration"
+                                }
+                            },
                             "ttls":
                             {
                                 "title": "Initial entry lifetimes",

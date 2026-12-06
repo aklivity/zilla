@@ -100,6 +100,40 @@ public class TestStoreHandlerTest
     }
 
     @Test
+    public void shouldAcceptOperationWithValueMatchingRegex()
+    {
+        TestStoreHandler handler = newHandler(new ConcurrentLinkedQueue<>(List.of(
+            new Assertion("put", "key", "regex:\\{\"token\":\"[0-9a-f-]+\"\\}", null))));
+
+        handler.put("key", "{\"token\":\"0a1b-2c\"}", null, v -> {});
+
+        assertEquals("{\"token\":\"0a1b-2c\"}", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldRejectOperationWithValueNotMatchingRegex()
+    {
+        TestStoreHandler handler = newHandler(new ConcurrentLinkedQueue<>(List.of(
+            new Assertion("put", "key", "regex:[0-9]+", null))));
+
+        assertThrows(AssertionError.class, () -> handler.put("key", "abc", null, v -> {}));
+    }
+
+    @Test
+    public void shouldNotLockWhileSeededLockHeld()
+    {
+        TestStoreHandler handler = newHandler(null);
+        final List<String> tokens = new ArrayList<>();
+
+        handler.holdLock("held", Duration.ofMinutes(1));
+        handler.lock("held", Duration.ofMinutes(1), (key, token) -> tokens.add(token));
+        tasks.forEach(Runnable::run);
+
+        assertEquals(1, tokens.size());
+        assertNull(tokens.get(0));
+    }
+
+    @Test
     public void shouldRejectOperationWithUnexpectedValue()
     {
         TestStoreHandler handler = newHandler(new ConcurrentLinkedQueue<>(List.of(

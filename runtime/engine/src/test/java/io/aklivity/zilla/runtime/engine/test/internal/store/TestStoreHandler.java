@@ -38,6 +38,8 @@ import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 public final class TestStoreHandler implements StoreHandler
 {
+    private static final String REGEX_PREFIX = "regex:";
+
     private static final String INCREMENT = "increment";
     private static final String REPLACE = "replace";
     private static final String TRACKED_NAME = "tracked";
@@ -269,6 +271,13 @@ public final class TestStoreHandler implements StoreHandler
         }
         final boolean result = replaced;
         defer(() -> completion.accept(result));
+    }
+
+    public void holdLock(
+        String key,
+        Duration lease)
+    {
+        locks.putIfAbsent(key, new TestLockEntry(UUID.randomUUID().toString(), System.currentTimeMillis() + lease.toMillis()));
     }
 
     public void expireIn(
@@ -524,11 +533,20 @@ public final class TestStoreHandler implements StoreHandler
         return expected.op.equals(actual.op) &&
             Objects.equals(expected.key, actual.key) &&
             Objects.equals(expected.keys, actual.keys) &&
-            (INCREMENT.equals(expected.op) && expected.value == null || Objects.equals(expected.value, actual.value)) &&
+            (INCREMENT.equals(expected.op) && expected.value == null || valueMatches(expected.value, actual.value)) &&
             Objects.equals(expected.expected, actual.expected) &&
             expected.delta == actual.delta &&
             Objects.equals(expected.ttl, actual.ttl) &&
             tracked(expected) == tracked(actual);
+    }
+
+    private static boolean valueMatches(
+        String expected,
+        String actual)
+    {
+        return expected != null && expected.startsWith(REGEX_PREFIX) && actual != null
+            ? actual.matches(expected.substring(REGEX_PREFIX.length()))
+            : Objects.equals(expected, actual);
     }
 
     private static String describe(

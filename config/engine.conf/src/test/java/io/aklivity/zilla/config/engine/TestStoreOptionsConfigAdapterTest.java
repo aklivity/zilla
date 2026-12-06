@@ -219,4 +219,20 @@ public class TestStoreOptionsConfigAdapterTest
 
         assertThat(read.ttls.get("seed"), equalTo(Duration.ofSeconds(2)));
     }
+
+    @Test
+    public void shouldRoundTripLocks()
+    {
+        TestStoreOptionsConfig options = TestStoreOptionsConfig.builder()
+            .lock("held", Duration.ofSeconds(30))
+            .build();
+
+        JsonObject object = adapter.adaptToJson(options);
+
+        assertThat(object.toString(), equalTo("{\"locks\":{\"held\":\"PT30S\"}}"));
+
+        TestStoreOptionsConfig read = (TestStoreOptionsConfig) adapter.adaptFromJson(object);
+
+        assertThat(read.locks.get("held"), equalTo(Duration.ofSeconds(30)));
+    }
 }
