@@ -1424,6 +1424,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         private int requestReceived;
         private int requestForwarded;
         private String pushId;
+        private String pushMintedKey;
         private RequestSink requestSink;
         private int pushSlot = NO_SLOT;
         private int pushSlotLimit;
@@ -1601,8 +1602,14 @@ public final class A2aClientFactory implements A2aStreamFactory
             else if (binding.pushStore != null && kind == KIND_PUSH_CONFIG_CREATE)
             {
                 final String minted = supplyPushId.get();
-                binding.pushStore.putIfAbsent(pushTaskKey(), minted, pushLeaseTtl,
-                    existing -> onPushConfigId(traceId, authorization, existing != null ? existing : minted));
+                final String key = pushTaskKey();
+                binding.pushStore.putIfAbsent(key, minted, pushLeaseTtl,
+                    existing -> onPushConfigMinted(traceId, authorization, key, minted, existing));
+            }
+            else if (binding.pushStore != null && kind == KIND_PUSH_CONFIG_DELETE && card.streaming)
+            {
+                requestSink = this::answerPushDelete;
+                onRequestBuffered(traceId, authorization);
             }
             else if (binding.pushStore != null && kind == KIND_TASKS_SUBSCRIBE && !card.streaming)
             {
@@ -1636,16 +1643,64 @@ public final class A2aClientFactory implements A2aStreamFactory
             return String.format(PUSH_TASK_KEY_FORMAT, agent != null ? agent : "", taskId);
         }
 
-        private void onPushConfigId(
+        private void onPushConfigMinted(
             long traceId,
             long authorization,
-            String id)
+            String key,
+            String minted,
+            String existing)
         {
             if (!StreamState.replyClosed(state))
             {
-                this.pushId = id;
-                onDialect(traceId, authorization);
+                if (existing == null)
+                {
+                    this.pushId = minted;
+                    this.pushMintedKey = key;
+                    onDialect(traceId, authorization);
+                }
+                else
+                {
+                    requestSink = this::answerPushConfig;
+                    onRequestBuffered(traceId, authorization);
+                }
             }
+        }
+
+        private void answerPushDelete(
+            long traceId,
+            long authorization)
+        {
+            cleanupDecodeSlot();
+            doAppBegin(traceId, authorization);
+            doAppEnd(traceId, authorization);
+        }
+
+        private void releasePushTask()
+        {
+            if (pushMintedKey != null)
+            {
+                binding.pushStore.delete(pushMintedKey, ignored -> {});
+                pushMintedKey = null;
+            }
+        }
+
+        @Override
+        void doAppReset(
+            long traceId,
+            long authorization,
+            Flyweight extension)
+        {
+            releasePushTask();
+            super.doAppReset(traceId, authorization, extension);
+        }
+
+        @Override
+        void doAppEnd(
+            long traceId,
+            long authorization)
+        {
+            pushMintedKey = null;
+            super.doAppEnd(traceId, authorization);
         }
 
         private void answerPushConfig(
@@ -1841,6 +1896,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
+            releasePushTask();
             closeCarrier(traceId, authorization);
         }
 
