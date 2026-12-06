@@ -107,6 +107,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
     private final KafkaReplyDecoder decodeRecordStart = this::decodeRecordStart;
     private final KafkaReplyDecoder decodeRecordFragment = this::decodeRecordFragment;
+    private final KafkaReplyDecoder decodeRecordStream = this::decodeRecordStream;
+    private final KafkaReplyDecoder decodeRecordStreamDrain = this::decodeRecordStreamDrain;
     private final KafkaReplyDecoder decodeRecordIgnore = this::decodeRecordIgnore;
 
     private final MutableDirectBufferEx writeBuffer;
@@ -1382,15 +1384,68 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void flushRecords(
             long traceId)
         {
-            int length = headRecordLength();
-
-            while (length >= 0 && delegate.replyCredit() > 0)
+            if (decoder == decodeRecordStream || decoder == decodeRecordStreamDrain)
             {
-                drainRecord(traceId, length);
-                length = headRecordLength();
+                flushStream(traceId);
+            }
+            else
+            {
+                int length = headRecordLength();
+
+                while (length >= 0 && delegate.replyCredit() > 0)
+                {
+                    drainRecord(traceId, length);
+                    length = headRecordLength();
+                }
+
+                flushKafkaWindow(traceId);
+            }
+        }
+
+        private void stageStream(
+            OctetsFW payload)
+        {
+            if (payload != null)
+            {
+                final int size = payload.sizeof();
+
+                decodePool.buffer(decodeSlot).putBytes(decodeSlotOffset, payload.buffer(), payload.offset(), size);
+                decodeSlotOffset += size;
+            }
+        }
+
+        private void flushStream(
+            long traceId)
+        {
+            final MutableDirectBufferEx slot = decodeSlot != NO_SLOT ? decodePool.buffer(decodeSlot) : null;
+
+            while (decoder != decodeRecordIgnore &&
+                (decodeSlotOffset > 0 || decoder == decodeRecordStreamDrain) &&
+                delegate.replyCredit() > 0)
+            {
+                final boolean first = decodeRecordDrained == 0;
+                final int chunk = Math.min(delegate.replyCredit(), decodeSlotOffset);
+                final boolean last = decoder == decodeRecordStreamDrain && chunk == decodeSlotOffset;
+                final int flags = (first ? INIT : NONE) | (last ? FIN : NONE);
+
+                delegate.state = first && terminal() ? StreamState.closingReply(delegate.state) : delegate.state;
+
+                delegate.doA2aData(traceId, flags, chunk + delegate.replyPad, slot, 0, chunk, emptyRO);
+
+                decodeRecordDrained += chunk;
+                slot.putBytes(0, slot, chunk, decodeSlotOffset - chunk);
+                decodeSlotOffset -= chunk;
+
+                if (last)
+                {
+                    finish(traceId);
+                }
             }
 
-            flushKafkaWindow(traceId);
+            if (decoder != decodeRecordIgnore)
+            {
+                flushKafkaWindow(traceId);
+            }
         }
 
         private void drainRecord(
@@ -1547,7 +1602,15 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
             assert replyAck <= replySeq;
 
-            if (decodeSlotOffset == 0)
+            if (decoder == decodeRecordStream)
+            {
+                delegate.cleanup(traceId);
+            }
+            else if (decoder == decodeRecordStreamDrain)
+            {
+                flushStream(traceId);
+            }
+            else if (decodeSlotOffset == 0)
             {
                 finish(traceId);
             }
@@ -1662,6 +1725,19 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         {
             proxy.delegate.cleanup(traceId);
         }
+        else if (!hasFin(flags) && proxy.decodeSlotOffset == 0)
+        {
+            if (proxy.reserve(size))
+            {
+                proxy.decoder = decodeRecordStream;
+                proxy.stageStream(payload);
+                proxy.flushStream(traceId);
+            }
+            else
+            {
+                proxy.delegate.cleanup(traceId);
+            }
+        }
         else if (size > 0 || !hasFin(flags))
         {
             if (proxy.reserve(RECORD_HEADER + size))
@@ -1703,6 +1779,39 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 proxy.sealRecord(traceId);
             }
         }
+    }
+
+    private void decodeRecordStream(
+        KafkaReplyProxy proxy,
+        long traceId,
+        int flags,
+        OctetsFW payload)
+    {
+        final int size = payload != null ? payload.sizeof() : 0;
+
+        if (hasInit(flags) || !proxy.reserve(size))
+        {
+            proxy.delegate.cleanup(traceId);
+        }
+        else
+        {
+            proxy.stageStream(payload);
+
+            if (hasFin(flags))
+            {
+                proxy.decoder = decodeRecordStreamDrain;
+            }
+
+            proxy.flushStream(traceId);
+        }
+    }
+
+    private void decodeRecordStreamDrain(
+        KafkaReplyProxy proxy,
+        long traceId,
+        int flags,
+        OctetsFW payload)
+    {
     }
 
     private void decodeRecordIgnore(

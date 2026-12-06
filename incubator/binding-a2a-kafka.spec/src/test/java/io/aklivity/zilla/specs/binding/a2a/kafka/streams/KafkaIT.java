@@ -47,6 +47,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.reply.streamed/client",
+        "${kafka}/send.message.reply.streamed/server"})
+    public void shouldSendMessageReplyStreamed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/get.task/client",
         "${kafka}/get.task/server"})
     public void shouldGetTask() throws Exception
