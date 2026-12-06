@@ -283,6 +283,32 @@ public class SchemaTest
         schema.validate("server.option.unknown.invalid.yaml");
     }
 
+    @Test
+    public void shouldValidateServerPush()
+    {
+        JsonObject config = schema.validate("server.push.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerPushStoreMissing()
+    {
+        schema.validate("server.push.store.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerPushExitMissing()
+    {
+        schema.validate("server.push.exit.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerPushAllowEmpty()
+    {
+        schema.validate("server.push.allow.empty.invalid.yaml");
+    }
+
     @Test(expected = JsonException.class)
     public void shouldRejectServerPushRemoved()
     {

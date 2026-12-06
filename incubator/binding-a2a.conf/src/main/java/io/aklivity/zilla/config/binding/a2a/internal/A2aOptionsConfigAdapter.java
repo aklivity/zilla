@@ -37,10 +37,12 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
     private static final String AUTHORIZATION_CREDENTIALS_DEFAULT = "Bearer {credentials}";
     private static final String CACHE_NAME = "cache";
     private static final String DISCOVERY_NAME = "discovery";
+    private static final String PUSH_NAME = "push";
 
     private final A2aAuthorizationConfigAdapter authorization =
         new A2aAuthorizationConfigAdapter(AUTHORIZATION_CREDENTIALS_DEFAULT);
     private final A2aCacheConfigAdapter cache = new A2aCacheConfigAdapter();
+    private final A2aServerPushConfigAdapter push = new A2aServerPushConfigAdapter();
     private final A2aDiscoveryConfigAdapter discovery;
 
     public A2aOptionsConfigAdapter()
@@ -84,6 +86,11 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
             object.add(AUTHORIZATION_NAME, authorization.adaptToJson(a2aOptions.authorization));
         }
 
+        if (a2aOptions.push != null)
+        {
+            object.add(PUSH_NAME, push.adaptToJson(a2aOptions.push));
+        }
+
         if (a2aOptions.cache != null)
         {
             object.add(CACHE_NAME, cache.adaptToJson(a2aOptions.cache));
@@ -123,6 +130,11 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         if (object.containsKey(AUTHORIZATION_NAME))
         {
             builder.authorization(authorization.adaptFromJson(object.getJsonObject(AUTHORIZATION_NAME)));
+        }
+
+        if (object.containsKey(PUSH_NAME))
+        {
+            builder.push(push.adaptFromJson(object.getJsonObject(PUSH_NAME)));
         }
 
         if (object.containsKey(CACHE_NAME))
