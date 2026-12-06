@@ -53,6 +53,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aDialect;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aOperation;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aRequestParams;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistration;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerError;
@@ -195,6 +196,7 @@ public final class A2aServerFactory implements A2aStreamFactory
 
     private final A2aConfiguration config;
     private final Long2ObjectHashMap<A2aBindingConfig> bindings;
+    private final A2aServerPushFactory push;
 
     public A2aServerFactory(
         A2aConfiguration config,
@@ -215,6 +217,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         this.decodeMax = decodePool.slotCapacity();
         this.encodeMax = encodePool.slotCapacity();
         this.bindings = new Long2ObjectHashMap<>();
+        this.push = new A2aServerPushFactory(this, config, context);
     }
 
     @Override
@@ -229,6 +232,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         long bindingId)
     {
         bindings.remove(bindingId);
+        push.detach(bindingId);
     }
 
     @Override
@@ -902,6 +906,7 @@ public final class A2aServerFactory implements A2aStreamFactory
 
         private A2aDialect dialect;
         private A2aOperation operation;
+        private A2aPushRegistration pushRegistration;
 
         private long initialSeq;
         private long initialAck;
@@ -1306,7 +1311,12 @@ public final class A2aServerFactory implements A2aStreamFactory
                 ? dialect.request(operation, params)
                 : null;
 
-            if (routed == null || !pushRegistrable(routed, params))
+            final A2aPushRegistration registration = routed != null && operation == A2aOperation.PUSH_CONFIG_CREATE
+                ? pushRegistrationOf(routed, params)
+                : null;
+
+            if (routed == null || operation == A2aOperation.PUSH_CONFIG_CREATE &&
+                (registration == null || !binding.pushPolicy.permits(registration.webhook())))
             {
                 onDecodeInvalidParams(traceId, authorization);
             }
@@ -1326,29 +1336,37 @@ public final class A2aServerFactory implements A2aStreamFactory
                     }
                 }
 
+                pushRegistration = registration;
                 stream = new A2aStream(this);
                 stream.pending = body != null ? new UnsafeBufferEx(body) : null;
                 stream.doAppBegin(traceId, authorization, beginEx(routed, body != null ? body.length : -1));
             }
         }
 
-        private boolean pushRegistrable(
+        private A2aPushRegistration pushRegistrationOf(
             A2aRequestParams routed,
             JsonObject params)
         {
-            boolean registrable = operation != A2aOperation.PUSH_CONFIG_CREATE;
+            final JsonObject registration = routed.body() instanceof JsonObject body ? body : params;
+            final JsonObject config = registration != null && registration.get("config") instanceof JsonObject object
+                ? object
+                : null;
+            final JsonObject authentication = config != null && config.get("authentication") instanceof JsonObject object
+                ? object
+                : null;
+            final String webhook = config != null ? config.getString("url", null) : null;
+            final String configId = registration != null ? registration.getString("configId", null) : null;
 
-            if (!registrable)
-            {
-                final JsonObject registration = routed.body() instanceof JsonObject body ? body : params;
-                final String webhook = registration != null && registration.get("config") instanceof JsonObject config
-                    ? config.getString("url", null)
-                    : null;
-
-                registrable = webhook != null && binding.pushPolicy.permits(webhook);
-            }
-
-            return registrable;
+            return webhook != null && configId != null
+                ? new A2aPushRegistration(
+                    request.agent(),
+                    routed.taskId(),
+                    configId,
+                    webhook,
+                    config.getString("token", null),
+                    authentication != null ? authentication.getString("scheme", null) : null,
+                    authentication != null ? authentication.getString("credentials", null) : null)
+                : null;
         }
 
         private A2aBeginExFW beginEx(
@@ -2622,6 +2640,11 @@ public final class A2aServerFactory implements A2aStreamFactory
 
         server.doNetBytes(traceId, authorization, "}".getBytes(UTF_8));
         server.doEncodeResponseEnd(traceId, authorization);
+
+        if (server.pushRegistration != null)
+        {
+            push.register(server.binding, server.pushRegistration);
+        }
     }
 
     private int decodeReplyEventStart(
@@ -3177,7 +3200,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         return progress - offset;
     }
 
-    private MessageConsumer newStream(
+    MessageConsumer newStream(
         MessageConsumer sender,
         long originId,
         long routedId,
@@ -3247,7 +3270,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         receiver.accept(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof());
     }
 
-    private void doData(
+    void doData(
         MessageConsumer receiver,
         long originId,
         long routedId,
@@ -3293,7 +3316,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         receiver.accept(data.typeId(), data.buffer(), data.offset(), data.sizeof());
     }
 
-    private void doEnd(
+    void doEnd(
         MessageConsumer receiver,
         long originId,
         long routedId,
@@ -3320,7 +3343,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         receiver.accept(end.typeId(), end.buffer(), end.offset(), end.sizeof());
     }
 
-    private void doAbort(
+    void doAbort(
         MessageConsumer receiver,
         long originId,
         long routedId,
@@ -3347,7 +3370,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         receiver.accept(abort.typeId(), abort.buffer(), abort.offset(), abort.sizeof());
     }
 
-    private void doReset(
+    void doReset(
         MessageConsumer receiver,
         long originId,
         long routedId,
@@ -3376,7 +3399,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         receiver.accept(reset.typeId(), reset.buffer(), reset.offset(), reset.sizeof());
     }
 
-    private void doWindow(
+    void doWindow(
         MessageConsumer receiver,
         long originId,
         long routedId,

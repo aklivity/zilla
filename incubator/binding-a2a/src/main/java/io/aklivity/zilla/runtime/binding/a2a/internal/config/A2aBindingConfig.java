@@ -28,6 +28,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerErro
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpBeginExFW;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 public final class A2aBindingConfig
 {
@@ -49,6 +50,8 @@ public final class A2aBindingConfig
     public final String url;
     public final String basePath;
     public final A2aPushPolicy pushPolicy;
+    public final StoreHandler pushStore;
+    public final long pushExitId;
 
     private final List<A2aRouteConfig> routes;
     private final Pattern credentialsPattern;
@@ -78,10 +81,21 @@ public final class A2aBindingConfig
             .orElse(null);
 
         this.pushPolicy = options != null && options.push != null ? new A2aPushPolicy(options.push.allow) : null;
+        this.pushStore = options != null && options.push != null
+            ? context.supplyStore(binding.resolveId.applyAsLong(options.push.store))
+            : null;
+        this.pushExitId = options != null && options.push != null ? binding.resolveId.applyAsLong(options.push.exit) : 0L;
         this.dialects = new A2aDialects(options != null ? options.versions : null);
 
         this.url = options != null ? options.url : null;
         this.basePath = url != null ? normalize(URI.create(url).getPath()) : null;
+    }
+
+    public long pushRouteId()
+    {
+        final A2aRouteConfig route = resolve(0L);
+
+        return route != null ? route.id : 0L;
     }
 
     public A2aRouteConfig resolve(

@@ -403,7 +403,7 @@ public class A2aServerIT
     @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.create/client",
-        "${app}/push.config.create/server"})
+        "${app}/push.config.create.subscribe/server"})
     public void shouldCreatePushConfig() throws Exception
     {
         k3po.finish();
