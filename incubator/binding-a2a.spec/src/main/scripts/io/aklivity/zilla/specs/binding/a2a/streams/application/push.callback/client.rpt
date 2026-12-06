@@ -33,6 +33,14 @@ connected
 
 write '{"id":"t-1"}'
 write flush
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .tasksSubscribe()
+                              .taskId("t-1")
+                              .build()
+                          .build()}
+
 write notify CARRIER_OPENED
 
 read zilla:data.ext ${a2a:matchDataEx()
@@ -45,9 +53,9 @@ read zilla:data.ext ${a2a:matchDataEx()
                          .build()}
 read '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
 
-write close
-
 read closed
+
+write close
 
 connect await CARRIER_OPENED
         "zilla://streams/app0"

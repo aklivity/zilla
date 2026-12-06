@@ -20,10 +20,12 @@ import java.net.URI;
 import java.util.List;
 
 import io.aklivity.zilla.config.binding.a2a.A2aAuthorizationConfig;
+import io.aklivity.zilla.config.binding.a2a.A2aClientPushConfig;
 import io.aklivity.zilla.config.binding.a2a.A2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 public final class A2aClientBindingConfig
 {
@@ -39,6 +41,9 @@ public final class A2aClientBindingConfig
     public final String serverScheme;
     public final String serverAuthority;
     public final String serverPath;
+    public final String pushUrl;
+    public final String pushPath;
+    public final StoreHandler pushStore;
 
     private final List<A2aClientRouteConfig> routes;
 
@@ -63,6 +68,11 @@ public final class A2aClientBindingConfig
         this.serverScheme = server != null ? server.getScheme() : null;
         this.serverAuthority = server != null ? authorityOf(server) : null;
         this.serverPath = server != null ? pathOf(server) : null;
+
+        final A2aClientPushConfig push = options != null ? options.clientPush : null;
+        this.pushUrl = push != null ? trimTrailingSlash(push.url) : null;
+        this.pushPath = push != null ? trimTrailingSlash(push.path) : null;
+        this.pushStore = push != null ? context.supplyStore(binding.resolveId.applyAsLong(push.store)) : null;
 
         this.routes = binding.routes.stream()
             .map(A2aClientRouteConfig::new)
@@ -156,5 +166,25 @@ public final class A2aClientBindingConfig
     {
         final String path = uri.getRawPath();
         return path == null || "/".equals(path) ? "" : path.endsWith("/") ? path.substring(0, path.length() - 1) : path;
+    }
+
+    public String pushIdOf(
+        String path)
+    {
+        String id = null;
+
+        if (pushPath != null && path != null && path.startsWith(pushPath + "/"))
+        {
+            final int start = pushPath.length() + 1;
+            id = path.indexOf('/', start) < 0 ? path.substring(start) : null;
+        }
+
+        return id;
+    }
+
+    private static String trimTrailingSlash(
+        String value)
+    {
+        return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
     }
 }

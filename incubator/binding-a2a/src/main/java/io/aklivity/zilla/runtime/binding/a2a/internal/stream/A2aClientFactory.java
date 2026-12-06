@@ -27,6 +27,7 @@ import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeg
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_SUBSCRIBE;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
+import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
@@ -34,15 +35,19 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
+import java.time.Duration;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.LongUnaryOperator;
+import java.util.function.Supplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonObjectBuilder;
 import jakarta.json.JsonValue;
 import jakarta.json.stream.JsonParser;
 
@@ -80,6 +85,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.EndFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.FlushFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpBeginExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpDataExFW;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.RedirectFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
@@ -92,6 +98,7 @@ import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
+import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
 public final class A2aClientFactory implements A2aStreamFactory
@@ -115,8 +122,15 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final String HTTP_METHOD_POST = "POST";
     private static final String CONTENT_TYPE_JSON = "application/json";
     private static final String CONTENT_TYPE_EVENT_STREAM = "text/event-stream";
+    private static final String STATUS_ACCEPTED = "202";
     private static final String STATUS_NOT_FOUND = "404";
+    private static final String STATUS_GONE = "410";
+    private static final String STATUS_PAYLOAD_TOO_LARGE = "413";
+    private static final String STATUS_SERVICE_UNAVAILABLE = "503";
     private static final String STATUS_UNAUTHORIZED = "401";
+    private static final String PUSH_TASK_KEY_FORMAT = "a2a/push/task/%s/%s";
+    private static final String PUSH_ID_KEY_PREFIX = "a2a/push/id/";
+    private static final String PUSH_GONE_KEY_PREFIX = "a2a/push/gone/";
     private static final String STATUS_FORBIDDEN = "403";
     private static final String STATUS_SUCCESSFUL_PREFIX = "2";
     private static final String CARD_PATH_WELL_KNOWN = "/.well-known/agent-card.json";
@@ -173,6 +187,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     private final AbortFW.Builder abortRW = new AbortFW.Builder();
     private final WindowFW.Builder windowRW = new WindowFW.Builder();
     private final ResetFW.Builder resetRW = new ResetFW.Builder();
+    private final RedirectFW.Builder redirectRW = new RedirectFW.Builder();
     private final HttpBeginExFW.Builder httpBeginExRW = new HttpBeginExFW.Builder();
     private final A2aBeginExFW.Builder a2aBeginExRW = new A2aBeginExFW.Builder();
     private final A2aDataExFW.Builder a2aDataExRW = new A2aDataExFW.Builder();
@@ -191,13 +206,17 @@ public final class A2aClientFactory implements A2aStreamFactory
     private final BindingHandler streamFactory;
     private final LongUnaryOperator supplyInitialId;
     private final LongUnaryOperator supplyReplyId;
+    private final Signaler signaler;
     private final long affinity;
+    private final Supplier<String> supplyPushId;
+    private final Duration pushLeaseTtl;
     private final int httpTypeId;
     private final int a2aTypeId;
     private final int decodeMax;
     private final int encodeMax;
 
     private final Long2ObjectHashMap<A2aClientBindingConfig> bindings = new Long2ObjectHashMap<>();
+    private final Map<String, A2aCallStream> carriers = new HashMap<>();
     private final A2aDialects dialects = new A2aDialects(null);
     private final A2aRequestEncoder requestEncoder = new A2aRequestEncoder();
     private final A2aAgentCardParser cardParser = new A2aAgentCardParser();
@@ -219,7 +238,10 @@ public final class A2aClientFactory implements A2aStreamFactory
         this.streamFactory = context.streamFactory();
         this.supplyInitialId = context::supplyInitialId;
         this.supplyReplyId = context::supplyReplyId;
+        this.signaler = context.signaler();
         this.affinity = context.affinity();
+        this.supplyPushId = config.pushIdSupplier();
+        this.pushLeaseTtl = config.pushLeaseTtl();
         this.httpTypeId = context.supplyTypeId(HTTP_TYPE_NAME);
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.decodeMax = decodePool.slotCapacity();
@@ -239,6 +261,14 @@ public final class A2aClientFactory implements A2aStreamFactory
             int offset,
             int progress,
             int limit);
+    }
+
+    @FunctionalInterface
+    private interface RequestSink
+    {
+        void accept(
+            long traceId,
+            long authorization);
     }
 
     private final HttpResponseDecoder decodeEvent = this::decodeEvent;
@@ -818,7 +848,15 @@ public final class A2aClientFactory implements A2aStreamFactory
 
         MessageConsumer newStream = null;
 
-        if (binding != null && extension.sizeof() > 0)
+        final HttpBeginExFW httpBeginEx = extension.sizeof() > 0
+            ? httpBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit())
+            : null;
+
+        if (binding != null && binding.pushStore != null && httpBeginEx != null && httpBeginEx.typeId() == httpTypeId)
+        {
+            newStream = new A2aCallbackStream(sender, originId, routedId, initialId, begin.redirectedId(), binding)::onMessage;
+        }
+        else if (binding != null && extension.sizeof() > 0)
         {
             final A2aBeginExFW beginEx = a2aBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
             final A2aClientRouteConfig route = beginEx != null ? binding.resolve(authorization) : null;
@@ -1385,6 +1423,13 @@ public final class A2aClientFactory implements A2aStreamFactory
         private A2aAgentInterface selected;
         private int requestReceived;
         private int requestForwarded;
+        private String pushId;
+        private RequestSink requestSink;
+        private int pushSlot = NO_SLOT;
+        private int pushSlotLimit;
+        private int pushDelivered;
+        private A2aCallbackStream pushCallback;
+        private long pushLeaseId = NO_CANCEL_ID;
 
         A2aCallStream(
             MessageConsumer sender,
@@ -1539,8 +1584,264 @@ public final class A2aClientFactory implements A2aStreamFactory
             else
             {
                 this.dialect = dialects.resolveCard(A2aAgentCard.versionOf(selected.version));
+                onCardAccepted(traceId, authorization, card);
+            }
+        }
+
+        private void onCardAccepted(
+            long traceId,
+            long authorization,
+            A2aAgentCard card)
+        {
+            if (binding.pushStore != null && kind == KIND_PUSH_CONFIG_CREATE && card.streaming)
+            {
+                requestSink = this::answerPushConfig;
+                onRequestBuffered(traceId, authorization);
+            }
+            else if (binding.pushStore != null && kind == KIND_PUSH_CONFIG_CREATE)
+            {
+                final String minted = supplyPushId.get();
+                binding.pushStore.putIfAbsent(pushTaskKey(), minted, pushLeaseTtl,
+                    existing -> onPushConfigId(traceId, authorization, existing != null ? existing : minted));
+            }
+            else if (binding.pushStore != null && kind == KIND_TASKS_SUBSCRIBE && !card.streaming)
+            {
+                final String minted = supplyPushId.get();
+                binding.pushStore.putIfAbsent(pushTaskKey(), minted, pushLeaseTtl,
+                    existing -> onCarrierId(traceId, authorization, existing != null ? existing : minted));
+            }
+            else
+            {
                 onDialect(traceId, authorization);
             }
+        }
+
+        private void onRequestBuffered(
+            long traceId,
+            long authorization)
+        {
+            if (requestReceived == contentLength && requestSink != null)
+            {
+                requestSink.accept(traceId, authorization);
+            }
+        }
+
+        private String pushTaskKey()
+        {
+            final A2aBeginExFW beginEx = a2aBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity());
+            final String taskId = kind == KIND_PUSH_CONFIG_CREATE
+                ? beginEx.pushConfigCreate().taskId().asString()
+                : paramsOf(beginEx).taskId();
+
+            return String.format(PUSH_TASK_KEY_FORMAT, agent != null ? agent : "", taskId);
+        }
+
+        private void onPushConfigId(
+            long traceId,
+            long authorization,
+            String id)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                this.pushId = id;
+                onDialect(traceId, authorization);
+            }
+        }
+
+        private void answerPushConfig(
+            long traceId,
+            long authorization)
+        {
+            try
+            {
+                final JsonObject request = readValue(decodePool.buffer(decodeSlot), 0, decodeSlotOffset).asJsonObject();
+                final JsonObjectBuilder reply = Json.createObjectBuilder()
+                    .add("id", request.getString("configId"))
+                    .add("taskId", request.getString("taskId"));
+                request.getJsonObject("config").forEach(reply::add);
+
+                final byte[] bytes = reply.build().toString().getBytes(StandardCharsets.UTF_8);
+
+                cleanupDecodeSlot();
+                pushSlot = encodePool.acquire(initialId);
+
+                if (pushSlot == NO_SLOT)
+                {
+                    cleanupApp(traceId, authorization);
+                }
+                else
+                {
+                    encodePool.buffer(pushSlot).putBytes(0, bytes);
+                    pushSlotLimit = bytes.length;
+                    doAppBegin(traceId, authorization);
+                    flushPush(traceId, authorization);
+                }
+            }
+            catch (RuntimeException ex)
+            {
+                cleanupApp(traceId, authorization);
+            }
+        }
+
+        private void onCarrierId(
+            long traceId,
+            long authorization,
+            String id)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                this.pushId = id;
+                this.requestSink = this::onCarrierRequest;
+
+                binding.pushStore.put(pushIdKey(id), pushRecord(), pushLeaseTtl,
+                    ignored -> onCarrierRegistered(traceId, authorization));
+            }
+        }
+
+        private String pushRecord()
+        {
+            final A2aBeginExFW beginEx = a2aBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity());
+
+            return Json.createObjectBuilder()
+                .add("agent", agent != null ? agent : "")
+                .add("taskId", paramsOf(beginEx).taskId())
+                .add("affinity", affinity)
+                .build()
+                .toString();
+        }
+
+        private void onCarrierRegistered(
+            long traceId,
+            long authorization)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                carriers.put(pushId, this);
+                pushLeaseId = signaler.signalAt(context.clock().millis() + pushLeaseTtl.toMillis() / 2, 0,
+                    id -> onCarrierLeaseRefresh(traceId, authorization));
+                doAppBegin(traceId, authorization, replyBeginEx(null));
+                onRequestBuffered(traceId, authorization);
+            }
+        }
+
+        private void onCarrierLeaseRefresh(
+            long traceId,
+            long authorization)
+        {
+            if (carriers.get(pushId) == this)
+            {
+                binding.pushStore.touch(pushIdKey(pushId), pushLeaseTtl, ignored -> {});
+                binding.pushStore.touch(pushTaskKey(), pushLeaseTtl, ignored -> {});
+                pushLeaseId = signaler.signalAt(context.clock().millis() + pushLeaseTtl.toMillis() / 2, 0,
+                    id -> onCarrierLeaseRefresh(traceId, authorization));
+            }
+        }
+
+        private void onCarrierRequest(
+            long traceId,
+            long authorization)
+        {
+            cleanupDecodeSlot();
+        }
+
+        void onPush(
+            long traceId,
+            long authorization,
+            DirectBufferEx buffer,
+            int offset,
+            int limit,
+            A2aCallbackStream callback)
+        {
+            pushSlot = encodePool.acquire(initialId);
+
+            if (pushSlot == NO_SLOT)
+            {
+                callback.doReject(traceId, authorization, STATUS_SERVICE_UNAVAILABLE);
+            }
+            else
+            {
+                encodePool.buffer(pushSlot).putBytes(0, buffer, offset, limit - offset);
+                pushSlotLimit = limit - offset;
+                pushDelivered = 0;
+                pushCallback = callback;
+                flushPush(traceId, authorization);
+            }
+        }
+
+        private void flushPush(
+            long traceId,
+            long authorization)
+        {
+            final MutableDirectBufferEx slotBuffer = encodePool.buffer(pushSlot);
+            final int available = pushSlotLimit - pushDelivered;
+            final int slice = replySlice(available);
+            final boolean init = pushDelivered == 0;
+            final int flags = (init ? INIT : 0) | (slice == available ? FIN : 0);
+
+            final A2aDataExFW dataEx = init && kind == KIND_TASKS_SUBSCRIBE &&
+                resultInspector.inspect(kind, slotBuffer, 0, pushSlotLimit)
+                ? dataExOf(resultInspector, available - slice)
+                : null;
+
+            pushDelivered = doAppData(traceId, authorization, flags, dataEx, slotBuffer, pushDelivered, pushSlotLimit);
+
+            if (pushDelivered == pushSlotLimit)
+            {
+                final boolean terminal = kind == KIND_TASKS_SUBSCRIBE && terminalOf(resultInspector.state);
+
+                encodePool.release(pushSlot);
+                pushSlot = NO_SLOT;
+                pushSlotLimit = 0;
+                pushDelivered = 0;
+
+                if (pushCallback != null)
+                {
+                    pushCallback.doAccepted(traceId, authorization);
+                    pushCallback = null;
+                }
+
+                if (kind == KIND_PUSH_CONFIG_CREATE || terminal)
+                {
+                    closeCarrier(traceId, authorization);
+                    doAppEnd(traceId, authorization);
+                }
+            }
+        }
+
+        private void closeCarrier(
+            long traceId,
+            long authorization)
+        {
+            if (pushId != null && carriers.remove(pushId, this))
+            {
+                signaler.cancel(pushLeaseId);
+                pushLeaseId = NO_CANCEL_ID;
+                binding.pushStore.delete(pushIdKey(pushId), ignored -> {});
+            }
+        }
+
+        @Override
+        void onAppWindowed(
+            long traceId,
+            long authorization,
+            long budgetId)
+        {
+            if (pushSlot != NO_SLOT)
+            {
+                flushPush(traceId, authorization);
+            }
+            else
+            {
+                super.onAppWindowed(traceId, authorization, budgetId);
+            }
+        }
+
+        @Override
+        void onAppClosed(
+            long traceId,
+            long authorization)
+        {
+            closeCarrier(traceId, authorization);
         }
 
         private int encodeRequest(
@@ -1569,7 +1870,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
         private boolean translatesRequest()
         {
-            return !dialect.verbatim() || selected.tenant != null;
+            return !dialect.verbatim() || selected.tenant != null || pushId != null && kind == KIND_PUSH_CONFIG_CREATE;
         }
 
         private void onDialect(
@@ -1659,7 +1960,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 cleanupApp(traceId, authorization);
             }
-            else if (http == null || translatesRequest())
+            else if (http == null || requestSink != null || translatesRequest())
             {
                 bufferRequest(traceId, authorization, payload);
             }
@@ -1712,6 +2013,10 @@ public final class A2aClientFactory implements A2aStreamFactory
                 {
                     translateRequest(traceId, authorization, slotBuffer);
                 }
+                else
+                {
+                    onRequestBuffered(traceId, authorization);
+                }
             }
         }
 
@@ -1723,8 +2028,11 @@ public final class A2aClientFactory implements A2aStreamFactory
             try
             {
                 final int prefix = encodeRequest(translateBuffer);
-                final JsonObject params = dialect.requestParams(operation,
+                final JsonObject requested = dialect.requestParams(operation,
                     new A2aRequestParams(null, readValue(body, 0, decodeSlotOffset)), selected.tenant);
+                final JsonObject params = pushId != null && kind == KIND_PUSH_CONFIG_CREATE
+                    ? pushParams(requested, binding.pushUrl + "/" + pushId)
+                    : requested;
                 final int translated = prefix + translateBuffer.putStringWithoutLengthUtf8(prefix, params.toString());
                 final int limit = translated + translateBuffer.putStringWithoutLengthAscii(translated, JSON_RPC_END);
 
@@ -1755,7 +2063,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         @Override
         int pendingAppBytes()
         {
-            return decodeSlotOffset + (http != null ? http.encodeSlotOffset : 0);
+            return decodeSlotOffset + (http != null ? http.encodeSlotOffset : 0) + (pushSlot != NO_SLOT ? pushSlotLimit : 0);
         }
 
         @Override
@@ -1769,7 +2077,326 @@ public final class A2aClientFactory implements A2aStreamFactory
                 http.doNetReset(traceId, authorization);
             }
 
+            closeCarrier(traceId, authorization);
+            cleanupPushSlot();
             super.cleanupApp(traceId, authorization);
+        }
+
+        private void cleanupPushSlot()
+        {
+            if (pushSlot != NO_SLOT)
+            {
+                encodePool.release(pushSlot);
+                pushSlot = NO_SLOT;
+                pushSlotLimit = 0;
+                pushDelivered = 0;
+            }
+        }
+    }
+
+    private final class A2aCallbackStream
+    {
+        private final MessageConsumer sender;
+        private final long originId;
+        private final long routedId;
+        private final long initialId;
+        private final long replyId;
+        private final long redirectedId;
+        private final A2aClientBindingConfig binding;
+
+        private int state;
+        private long initialSeq;
+        private long initialAck;
+        private int initialMax;
+        private long replySeq;
+        private long replyAck;
+        private int replyMax;
+
+        private String id;
+        private A2aCallStream carrier;
+        private UnsafeBufferEx beginExBuffer;
+        private int contentLength;
+        private int requestReceived;
+        private int decodeSlot = NO_SLOT;
+
+        A2aCallbackStream(
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            long redirectedId,
+            A2aClientBindingConfig binding)
+        {
+            this.sender = sender;
+            this.originId = originId;
+            this.routedId = routedId;
+            this.initialId = initialId;
+            this.replyId = supplyReplyId.applyAsLong(initialId);
+            this.redirectedId = redirectedId;
+            this.binding = binding;
+        }
+
+        void onMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            switch (msgTypeId)
+            {
+            case BeginFW.TYPE_ID:
+                final BeginFW begin = beginRO.wrap(buffer, index, index + length);
+                onBegin(begin);
+                break;
+            case DataFW.TYPE_ID:
+                final DataFW data = dataRO.wrap(buffer, index, index + length);
+                onData(data);
+                break;
+            case EndFW.TYPE_ID:
+                final EndFW end = endRO.wrap(buffer, index, index + length);
+                onEnd(end);
+                break;
+            case AbortFW.TYPE_ID:
+                final AbortFW abort = abortRO.wrap(buffer, index, index + length);
+                onAbort(abort);
+                break;
+            case WindowFW.TYPE_ID:
+                final WindowFW window = windowRO.wrap(buffer, index, index + length);
+                onWindow(window);
+                break;
+            case ResetFW.TYPE_ID:
+                final ResetFW reset = resetRO.wrap(buffer, index, index + length);
+                onReset(reset);
+                break;
+            default:
+                break;
+            }
+        }
+
+        private void onBegin(
+            BeginFW begin)
+        {
+            final long traceId = begin.traceId();
+            final long authorization = begin.authorization();
+
+            state = StreamState.openingInitial(state);
+            initialSeq = begin.sequence();
+            initialAck = begin.acknowledge();
+            initialMax = decodeMax;
+
+            final OctetsFW extension = begin.extension();
+            final byte[] copy = new byte[extension.sizeof()];
+            extension.buffer().getBytes(extension.offset(), copy);
+            this.beginExBuffer = new UnsafeBufferEx(copy);
+
+            final HttpBeginExFW beginEx = httpBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity());
+            final String[] path = new String[1];
+            final String[] length = new String[1];
+            beginEx.headers().forEach(h ->
+            {
+                if (HTTP_HEADER_PATH.equals(h.name().asString()))
+                {
+                    path[0] = h.value().asString();
+                }
+                else if (HTTP_HEADER_CONTENT_LENGTH.equals(h.name().asString()))
+                {
+                    length[0] = h.value().asString();
+                }
+            });
+
+            this.id = binding.pushIdOf(path[0]);
+            this.contentLength = length[0] != null ? Integer.parseInt(length[0]) : -1;
+
+            if (id == null)
+            {
+                doReject(traceId, authorization, STATUS_NOT_FOUND);
+            }
+            else
+            {
+                binding.pushStore.get(PUSH_ID_KEY_PREFIX + id,
+                    (key, value) -> onRecord(traceId, authorization, value));
+            }
+        }
+
+        private void onRecord(
+            long traceId,
+            long authorization,
+            String value)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                if (value == null)
+                {
+                    binding.pushStore.get(PUSH_GONE_KEY_PREFIX + id,
+                        (key, gone) -> onGone(traceId, authorization, gone != null));
+                }
+                else
+                {
+                    final byte[] record = value.getBytes(StandardCharsets.UTF_8);
+                    final long owner = readValue(new UnsafeBufferEx(record), 0, record.length)
+                        .asJsonObject().getJsonNumber("affinity").longValue();
+
+                    if (owner != affinity && redirectedId == 0L)
+                    {
+                        final HttpBeginExFW extension = httpBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity());
+                        doRedirect(sender, originId, routedId, initialId, initialSeq, initialAck,
+                            StreamState.closeInitial(StreamState.openingInitial(0)), traceId, authorization, owner, extension);
+                        state = StreamState.closeInitial(state);
+                    }
+                    else
+                    {
+                        carrier = owner == affinity ? carriers.get(id) : null;
+
+                        if (carrier == null)
+                        {
+                            doReject(traceId, authorization, STATUS_NOT_FOUND);
+                        }
+                        else if (contentLength < 0 || contentLength > decodeMax)
+                        {
+                            doReject(traceId, authorization, STATUS_PAYLOAD_TOO_LARGE);
+                        }
+                        else
+                        {
+                            doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state,
+                                initialMax = decodeMax, traceId, authorization, 0L, 0);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void onGone(
+            long traceId,
+            long authorization,
+            boolean gone)
+        {
+            doReject(traceId, authorization, gone ? STATUS_GONE : STATUS_NOT_FOUND);
+        }
+
+        private void onData(
+            DataFW data)
+        {
+            final long traceId = data.traceId();
+            final long authorization = data.authorization();
+
+            initialSeq = data.sequence() + data.reserved();
+
+            final OctetsFW payload = data.payload();
+            if (payload != null && payload.sizeof() > 0)
+            {
+                if (decodeSlot == NO_SLOT)
+                {
+                    decodeSlot = decodePool.acquire(initialId);
+                }
+
+                if (decodeSlot == NO_SLOT)
+                {
+                    doReject(traceId, authorization, STATUS_SERVICE_UNAVAILABLE);
+                }
+                else
+                {
+                    decodePool.buffer(decodeSlot).putBytes(requestReceived, payload.buffer(), payload.offset(), payload.sizeof());
+                    requestReceived += payload.sizeof();
+                }
+            }
+        }
+
+        private void onEnd(
+            EndFW end)
+        {
+            final long traceId = end.traceId();
+            final long authorization = end.authorization();
+
+            state = StreamState.closeInitial(state);
+            initialSeq = end.sequence();
+
+            if (carrier != null && decodeSlot != NO_SLOT && requestReceived == contentLength)
+            {
+                carrier.onPush(traceId, authorization, decodePool.buffer(decodeSlot), 0, requestReceived, this);
+                cleanupDecodeSlot();
+            }
+            else
+            {
+                doReject(traceId, authorization, STATUS_NOT_FOUND);
+            }
+        }
+
+        private void onAbort(
+            AbortFW abort)
+        {
+            state = StreamState.closeInitial(state);
+            cleanupDecodeSlot();
+        }
+
+        private void onWindow(
+            WindowFW window)
+        {
+            replyAck = window.acknowledge();
+            replyMax = window.maximum();
+            state = StreamState.openReply(state);
+        }
+
+        private void onReset(
+            ResetFW reset)
+        {
+            state = StreamState.closeReply(state);
+            cleanupDecodeSlot();
+        }
+
+        void doAccepted(
+            long traceId,
+            long authorization)
+        {
+            doResponse(traceId, authorization, STATUS_ACCEPTED);
+        }
+
+        private void doResponse(
+            long traceId,
+            long authorization,
+            String status)
+        {
+            final HttpBeginExFW httpBeginEx = httpBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(httpTypeId)
+                .headersItem(h -> h.name(HTTP_HEADER_STATUS).value(status))
+                .build();
+
+            state = StreamState.openingReply(state);
+            doBegin(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                traceId, authorization, affinity, httpBeginEx);
+
+            state = StreamState.closeReply(state);
+            doEnd(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization);
+        }
+
+        void doReject(
+            long traceId,
+            long authorization,
+            String status)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state,
+                    initialMax, traceId, authorization, 0L, 0);
+                doResponse(traceId, authorization, status);
+            }
+
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+                doReset(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization, null);
+            }
+
+            cleanupDecodeSlot();
+        }
+
+        private void cleanupDecodeSlot()
+        {
+            if (decodeSlot != NO_SLOT)
+            {
+                decodePool.release(decodeSlot);
+                decodeSlot = NO_SLOT;
+            }
         }
     }
 
@@ -2018,6 +2645,27 @@ public final class A2aClientFactory implements A2aStreamFactory
         case KIND_PUSH_CONFIG_DELETE -> new A2aRequestParams(beginEx.pushConfigDelete().taskId().asString(), null);
         default -> new A2aRequestParams(null, null);
         };
+    }
+
+    private static String pushIdKey(
+        String id)
+    {
+        return PUSH_ID_KEY_PREFIX + id;
+    }
+
+    private static boolean terminalOf(
+        String state)
+    {
+        return "COMPLETED".equals(state) || "FAILED".equals(state) || "CANCELED".equals(state) || "REJECTED".equals(state);
+    }
+
+    private static JsonObject pushParams(
+        JsonObject params,
+        String url)
+    {
+        final JsonObjectBuilder config = Json.createObjectBuilder(params.getJsonObject("config")).add("url", url);
+
+        return Json.createObjectBuilder(params).add("config", config).build();
     }
 
     private static JsonValue readValue(
@@ -3420,6 +4068,36 @@ public final class A2aClientFactory implements A2aStreamFactory
         final ResetFW reset = builder.build();
 
         receiver.accept(reset.typeId(), reset.buffer(), reset.offset(), reset.sizeof());
+    }
+
+    private void doRedirect(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        long traceId,
+        long authorization,
+        long affinity,
+        Flyweight extension)
+    {
+        final RedirectFW redirect = redirectRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(0)
+            .traceId(traceId)
+            .authorization(authorization)
+            .affinity(affinity)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
+            .build();
+
+        receiver.accept(redirect.typeId(), redirect.buffer(), redirect.offset(), redirect.sizeof());
     }
 
     private void doWindow(

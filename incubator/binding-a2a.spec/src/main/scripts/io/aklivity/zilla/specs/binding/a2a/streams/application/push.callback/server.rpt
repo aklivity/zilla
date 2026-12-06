@@ -35,6 +35,14 @@ read zilla:begin.ext ${a2a:matchBeginEx()
 
 connected
 
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .tasksSubscribe()
+                               .taskId("t-1")
+                               .build()
+                           .build()}
+write flush
+
 read '{"id":"t-1"}'
 
 write await CALLBACK_RECEIVED
@@ -51,9 +59,9 @@ write '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK
 write flush
 write notify CARRIER_DELIVERED
 
-read closed
-
 write close
+
+read closed
 
 accepted
 

@@ -33,9 +33,12 @@ read zilla:begin.ext ${http:matchBeginEx()
 
 connected
 
-write zilla:reset.ext ${http:resetEx()
-                           .typeId(zilla:id("http"))
-                           .header(":status", "404")
-                           .build()}
+write zilla:begin.ext ${http:beginEx()
+                            .typeId(zilla:id("http"))
+                            .header(":status", "404")
+                            .build()}
+write flush
+
+write close
 
 read abort
