@@ -884,6 +884,42 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/push.config.create.fanout/client",
+        "${net}/push.config.create.fanout/server"})
+    public void shouldPushConfigCreateFanout() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver.fanout/client",
+        "${net}/push.deliver.fanout/server"})
+    public void shouldPushDeliverFanout() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.create.internal/client",
+        "${net}/push.config.create.internal/server"})
+    public void shouldPushConfigCreateInternal() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.create.delete/client",
+        "${net}/push.config.create.delete/server"})
+    public void shouldPushConfigCreateDelete() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/push.config.create.not.supported/client",
         "${net}/push.config.create.not.supported/server"})
     public void shouldPushConfigCreateNotSupported() throws Exception

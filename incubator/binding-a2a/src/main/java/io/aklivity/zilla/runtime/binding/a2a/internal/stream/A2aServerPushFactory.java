@@ -39,6 +39,7 @@ import jakarta.json.JsonValue;
 
 import io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aBindingConfig;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushDeletion;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistration;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushTarget;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.A2aTaskState;
@@ -167,6 +168,42 @@ final class A2aServerPushFactory
         });
     }
 
+    void unregister(
+        A2aBindingConfig binding,
+        A2aPushDeletion deletion)
+    {
+        final StoreHandler store = binding.pushStore;
+        final String cfgKey = cfgKey(deletion.agent(), deletion.taskId());
+
+        store.get(cfgKey, (key, value) ->
+        {
+            final JsonArray remaining = remove(value, deletion.configId());
+            final A2aPushTask task = tasks.get(cfgKey);
+
+            if (value != null && remaining.isEmpty())
+            {
+                if (task != null)
+                {
+                    task.onFinished(context.supplyTraceId());
+                }
+                else
+                {
+                    withdraw(binding, cfgKey);
+                }
+            }
+            else if (value != null)
+            {
+                store.put(cfgKey, remaining.toString(), null, k ->
+                {
+                    if (task != null)
+                    {
+                        task.targets = targetsOf(remaining);
+                    }
+                });
+            }
+        });
+    }
+
     void attach(
         A2aBindingConfig binding)
     {
@@ -174,6 +211,17 @@ final class A2aServerPushFactory
         {
             context.signaler().signalAt(context.clock().millis(), 0, id -> replay(binding));
         }
+    }
+
+    private void withdraw(
+        A2aBindingConfig binding,
+        String cfgKey)
+    {
+        final StoreHandler store = binding.pushStore;
+
+        store.delete(cfgKey, k ->
+            store.get(rosterKey, (key, value) ->
+                store.put(rosterKey, withdrawn(value, cfgKey).toString(), null, r -> {})));
     }
 
     private void replay(
@@ -288,6 +336,23 @@ final class A2aServerPushFactory
         }
 
         return configs.add(entry).build();
+    }
+
+    private static JsonArray remove(
+        String value,
+        String configId)
+    {
+        final JsonArrayBuilder configs = Json.createArrayBuilder();
+
+        for (JsonValue existing : arrayOf(value))
+        {
+            if (!(existing instanceof JsonObject config) || !configId.equals(config.getString("id", null)))
+            {
+                configs.add(existing);
+            }
+        }
+
+        return configs.build();
     }
 
     private static List<A2aPushTarget> targetsOf(
@@ -472,20 +537,28 @@ final class A2aServerPushFactory
         private void onFinished(
             long traceId)
         {
-            cancelRetry();
-            tasks.remove(cfgKey);
-
             if (subscribe != null)
             {
                 subscribe.cleanup(traceId);
-                subscribe = null;
             }
 
-            final StoreHandler store = binding.pushStore;
+            onCompleted(traceId);
+        }
 
-            store.delete(cfgKey, k ->
-                store.get(rosterKey, (key, value) ->
-                    store.put(rosterKey, withdrawn(value, cfgKey).toString(), null, r -> {})));
+        private void onCompleted(
+            long traceId)
+        {
+            cancelRetry();
+            tasks.remove(cfgKey);
+
+            if (subscribe != null && StreamState.replyClosed(subscribe.state))
+            {
+                subscribe.cleanup(traceId);
+            }
+
+            subscribe = null;
+
+            withdraw(binding, cfgKey);
         }
     }
 
@@ -699,6 +772,23 @@ final class A2aServerPushFactory
 
             replySeq = data.sequence() + data.reserved();
 
+            if (task.subscribe != this)
+            {
+                onClosed(traceId);
+            }
+            else
+            {
+                enqueue(data, payload, length);
+            }
+        }
+
+        private void enqueue(
+            DataFW data,
+            OctetsFW payload,
+            int length)
+        {
+            final long traceId = data.traceId();
+
             if (backlogSlot == NO_SLOT)
             {
                 backlogSlot = decodePool.acquire(replyId);
@@ -798,7 +888,7 @@ final class A2aServerPushFactory
 
             if (terminal)
             {
-                task.onFinished(traceId);
+                task.onCompleted(traceId);
             }
             else
             {

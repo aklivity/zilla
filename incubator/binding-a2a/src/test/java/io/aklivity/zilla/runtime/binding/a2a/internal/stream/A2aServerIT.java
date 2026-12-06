@@ -605,4 +605,41 @@ public class A2aServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.push.store.yaml")
+    @Specification({
+        "${net}/push.config.create.delete/client",
+        "${app}/push.config.create.delete/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldDeletePersistedPushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.fanout.yaml")
+    @Specification({
+        "${net}/push.config.create.fanout/client",
+        "${app}/push.deliver.fanout/server",
+        "${net}/push.deliver.fanout/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPushFanout() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.url.yaml")
+    @Specification({
+        "${net}/push.config.create.internal/client",
+        "${app}/push.deliver.blocked.resolved/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPushBlockedResolved() throws Exception
+    {
+        k3po.finish();
+    }
 }

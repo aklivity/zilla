@@ -272,6 +272,33 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/push.deliver.fanout/client",
+        "${app}/push.deliver.fanout/server"})
+    public void shouldPushDeliverFanout() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.deliver.blocked.resolved/client",
+        "${app}/push.deliver.blocked.resolved/server"})
+    public void shouldPushDeliverBlockedResolved() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.delete/client",
+        "${app}/push.config.create.delete/server"})
+    public void shouldPushConfigCreateDelete() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/push.config.create.slug/client",
         "${app}/push.config.create.slug/server"})
     public void shouldPushConfigCreateSlug() throws Exception

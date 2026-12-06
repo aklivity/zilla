@@ -53,6 +53,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aDialect;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aOperation;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aRequestParams;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushDeletion;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistration;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.OctetsFW;
@@ -910,6 +911,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         private A2aDialect dialect;
         private A2aOperation operation;
         private A2aPushRegistration pushRegistration;
+        private A2aPushDeletion pushDeletion;
 
         private long initialSeq;
         private long initialAck;
@@ -1340,6 +1342,9 @@ public final class A2aServerFactory implements A2aStreamFactory
                 }
 
                 pushRegistration = registration;
+                pushDeletion = operation == A2aOperation.PUSH_CONFIG_DELETE && binding.pushSupported()
+                    ? pushDeletionOf(routed, params)
+                    : null;
                 stream = new A2aStream(this);
                 stream.pending = body != null ? new UnsafeBufferEx(body) : null;
                 stream.doAppBegin(traceId, authorization, beginEx(routed, body != null ? body.length : -1));
@@ -1370,6 +1375,16 @@ public final class A2aServerFactory implements A2aStreamFactory
                     authentication != null ? authentication.getString("scheme", null) : null,
                     authentication != null ? authentication.getString("credentials", null) : null)
                 : null;
+        }
+
+        private A2aPushDeletion pushDeletionOf(
+            A2aRequestParams routed,
+            JsonObject params)
+        {
+            final JsonObject deletion = routed.body() instanceof JsonObject body ? body : params;
+            final String configId = deletion != null ? deletion.getString("id", null) : null;
+
+            return configId != null ? new A2aPushDeletion(request.agent(), routed.taskId(), configId) : null;
         }
 
         private A2aBeginExFW beginEx(
@@ -2647,6 +2662,11 @@ public final class A2aServerFactory implements A2aStreamFactory
         if (server.pushRegistration != null)
         {
             push.register(server.binding, server.pushRegistration);
+        }
+
+        if (server.pushDeletion != null)
+        {
+            push.unregister(server.binding, server.pushDeletion);
         }
     }
 
