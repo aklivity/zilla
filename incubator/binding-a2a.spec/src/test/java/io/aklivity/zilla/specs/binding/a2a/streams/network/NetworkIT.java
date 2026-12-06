@@ -1484,4 +1484,40 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.config.create.streaming/client",
+        "${net}/discover.push.config.create.streaming/server"})
+    public void shouldDiscoverCreatePushConfigStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.config.create.forwarded/client",
+        "${net}/discover.push.config.create.forwarded/server"})
+    public void shouldDiscoverCreatePushConfigForwarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.config.create.contended/client",
+        "${net}/discover.push.config.create.contended/server"})
+    public void shouldDiscoverCreatePushConfigContended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.subscribe.task.carrier/client",
+        "${net}/discover.subscribe.task.carrier/server"})
+    public void shouldDiscoverSubscribeTaskCarrier() throws Exception
+    {
+        k3po.finish();
+    }
 }

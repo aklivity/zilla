@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfigurationTest.A2A_PUSH_ID_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.rules.RuleChain.outerRule;
 
@@ -28,11 +29,11 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 
 public class A2aClientIT
 {
-    private static final String HOST_RESOLVER =
-        "io.aklivity.zilla.runtime.binding.a2a.internal.stream.A2aPushFixtures::resolveHost";
+    private static final String ENGINE_WORKERS_NAME = "zilla.engine.workers";
 
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("net", "io/aklivity/zilla/specs/binding/a2a/streams/network")
@@ -43,6 +44,7 @@ public class A2aClientIT
     private final EngineRule engine = new EngineRule()
         .directory("target/zilla-itests")
         .countersBufferCapacity(8192)
+        .configure(A2A_PUSH_ID_NAME, "%s::pushId".formatted(A2aClientIT.class.getName()))
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config")
         .external("net0")
         .clean();
@@ -630,5 +632,78 @@ public class A2aClientIT
     public void shouldAgentCardGuarded() throws Exception
     {
         k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.config.create.slug/client",
+        "${net}/discover.push.config.create.streaming/server"})
+    public void shouldCreatePushConfigStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.mint.yaml")
+    @Specification({
+        "${app}/push.config.create.forwarded/client",
+        "${net}/discover.push.config.create.forwarded/server"})
+    public void shouldCreatePushConfigForwarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.contended.yaml")
+    @Specification({
+        "${app}/push.config.create.contended/client",
+        "${net}/discover.push.config.create.contended/server"})
+    public void shouldCreatePushConfigContended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback/client",
+        "${net}/discover.subscribe.task.carrier/server"})
+    public void shouldCallbackPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.unknown/client"})
+    public void shouldRejectCallbackUnknown() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.expired.yaml")
+    @Specification({
+        "${app}/push.callback.expired/client"})
+    public void shouldRejectCallbackExpired() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.redirect.yaml")
+    @Specification({
+        "${app}/push.callback.redirect/client"})
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    public void shouldRedirectCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    public static String pushId()
+    {
+        return "c0ffee00c0ffee00c0ffee00c0ffee00";
     }
 }

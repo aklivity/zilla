@@ -836,4 +836,58 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.forwarded/client",
+        "${app}/push.config.create.forwarded/server"})
+    public void shouldCreatePushConfigForwarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.contended/client",
+        "${app}/push.config.create.contended/server"})
+    public void shouldCreatePushConfigContended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.callback/client",
+        "${app}/push.callback/server"})
+    public void shouldCallbackPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.callback.unknown/client",
+        "${app}/push.callback.unknown/server"})
+    public void shouldRejectCallbackUnknown() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.callback.expired/client",
+        "${app}/push.callback.expired/server"})
+    public void shouldRejectCallbackExpired() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.callback.redirect/client",
+        "${app}/push.callback.redirect/server"})
+    public void shouldRedirectCallback() throws Exception
+    {
+        k3po.finish();
+    }
 }
