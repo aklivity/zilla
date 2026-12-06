@@ -78,6 +78,16 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
+        "${app}/send.message.reply.streamed.aborted/client",
+        "${kafka}/send.message.reply.streamed.aborted/server"})
+    public void shouldSendMessageReplyStreamedAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
         "${app}/get.task/client",
         "${kafka}/get.task/server"})
     public void shouldGetTask() throws Exception

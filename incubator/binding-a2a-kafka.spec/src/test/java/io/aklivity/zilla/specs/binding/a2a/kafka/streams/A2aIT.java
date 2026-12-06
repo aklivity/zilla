@@ -56,6 +56,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/send.message.reply.streamed.aborted/client",
+        "${app}/send.message.reply.streamed.aborted/server"})
+    public void shouldSendMessageReplyStreamedAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/get.task/client",
         "${app}/get.task/server"})
     public void shouldGetTask() throws Exception
