@@ -1538,4 +1538,22 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.config.create.again/client",
+        "${net}/discover.push.config.create.again/server"})
+    public void shouldDiscoverCreatePushConfigAgain() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.config.create.failed/client",
+        "${net}/discover.push.config.create.failed/server"})
+    public void shouldDiscoverCreatePushConfigFailed() throws Exception
+    {
+        k3po.finish();
+    }
 }

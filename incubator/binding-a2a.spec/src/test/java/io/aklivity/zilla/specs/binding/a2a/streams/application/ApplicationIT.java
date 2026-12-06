@@ -848,15 +848,6 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.config.create.contended/client",
-        "${app}/push.config.create.contended/server"})
-    public void shouldCreatePushConfigContended() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/push.callback/client",
         "${app}/push.callback/server"})
     public void shouldCallbackPush() throws Exception
@@ -905,6 +896,24 @@ public class ApplicationIT
         "${app}/push.config.delete.forwarded/client",
         "${app}/push.config.delete.forwarded/server"})
     public void shouldDeletePushConfigForwarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.again/client",
+        "${app}/push.config.create.again/server"})
+    public void shouldCreatePushConfigAgain() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.failed/client",
+        "${app}/push.config.create.failed/server"})
+    public void shouldFailPushConfigCreate() throws Exception
     {
         k3po.finish();
     }

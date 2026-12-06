@@ -657,7 +657,7 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.contended.yaml")
     @Specification({
-        "${app}/push.config.create.contended/client",
+        "${app}/push.config.create.slug/client",
         "${net}/discover.push.config.create.contended/server"})
     public void shouldCreatePushConfigContended() throws Exception
     {
@@ -698,6 +698,46 @@ public class A2aClientIT
         "${app}/push.callback.redirect/client"})
     @Configure(name = ENGINE_WORKERS_NAME, value = "2")
     public void shouldRedirectCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.again.yaml")
+    @Specification({
+        "${app}/push.config.create.again/client",
+        "${net}/discover.push.config.create.again/server"})
+    public void shouldCreatePushConfigAgain() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.failed.yaml")
+    @Specification({
+        "${app}/push.config.create.failed/client",
+        "${net}/discover.push.config.create.failed/server"})
+    public void shouldReleasePushTaskWhenCreateFails() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.config.delete.streaming/client",
+        "${net}/discover.push.config.delete.streaming/server"})
+    public void shouldDeletePushConfigStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.config.delete.forwarded/client",
+        "${net}/discover.push.config.delete.forwarded/server"})
+    public void shouldDeletePushConfigForwarded() throws Exception
     {
         k3po.finish();
     }

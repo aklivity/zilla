@@ -39,7 +39,31 @@ read '{"taskId":"t-1","configId":"c-1","config":{"url":"https://client.example.c
 
 write flush
 
-write '{"id":"c-1","taskId":"t-1","url":"https://gateway.example.com/agents/push/5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}'
+write '{"id":"c-1","taskId":"t-1","url":"https://gateway.example.com/agents/push/c0ffee00c0ffee00c0ffee00c0ffee00","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}'
+write flush
+
+write close
+
+read closed
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .pushConfigCreate()
+                              .agent("weather")
+                              .taskId("t-1")
+                              .contentLength(163)
+                              .build()
+                          .build()}
+
+connected
+
+read '{"taskId":"t-1","configId":"c-1","config":{"url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}}'
+
+write flush
+
+write '{"id":"c-1","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}'
 write flush
 
 write close

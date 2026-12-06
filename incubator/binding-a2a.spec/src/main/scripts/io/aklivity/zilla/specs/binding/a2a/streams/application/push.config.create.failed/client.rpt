@@ -33,8 +33,12 @@ connected
 
 write '{"taskId":"t-1","configId":"c-1","config":{"url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}}'
 
-read '{"id":"c-1","taskId":"t-1","url":"https://gateway.example.com/agents/push/5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}'
+read zilla:reset.ext ${a2a:matchResetEx()
+                          .typeId(zilla:id("a2a"))
+                          .error()
+                              .code(-32602)
+                              .message("Invalid params")
+                              .build()
+                          .build()}
 
-read closed
-
-write close
+write aborted
