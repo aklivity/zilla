@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPublishMetadata.offsetKey;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaAckMode.IN_SYNC_REPLICAS;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaAckMode.NONE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
@@ -325,7 +326,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         private KafkaOffsetCommitStream offsetCommit;
         private MqttKafkaPublishMetadata clientMetadata;
         private Long2ObjectHashMap<KafkaOffsetMetadata> offsets;
-        private List<KafkaOffsetMetadata> orderedOffsets;
         private MqttKafkaPacketPartitions partitions;
         private Long2LongHashMap leaderEpochs;
 
@@ -509,7 +509,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             {
                 this.clientMetadata = supplyClientMetadata.apply(affinity);
                 this.offsets = clientMetadata.offsets;
-                this.orderedOffsets = clientMetadata.orderedOffsets;
                 this.partitions = clientMetadata.partitions;
                 this.leaderEpochs = clientMetadata.leaderEpochs;
                 this.clientId = clientMetadata.clientId;
@@ -550,7 +549,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
         private boolean offsetsReady()
         {
-            return offsets.get(offsetKey(messages.topicKey, messages.qos2PartitionId)) != null;
+            return clientMetadata.isSeeded() || offsets.containsKey(offsetKey(messages.topicKey, messages.qos2PartitionId));
         }
 
         private void cleanupOffsetsListener()
@@ -668,7 +667,8 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                 if (qos == MqttQoS.EXACTLY_ONCE.value())
                 {
                     final long offsetKey = offsetKey(messages.topicKey, messages.qos2PartitionId);
-                    final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
+                    final KafkaOffsetMetadata metadata =
+                        clientMetadata.offset(offsetKey, messages.topicString, messages.qos2PartitionId);
                     producerId = metadata.producerId;
                     producerEpoch = metadata.producerEpoch;
                     producerSequence = metadata.nextSeq();
@@ -790,7 +790,8 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                     if (qos == MqttQoS.EXACTLY_ONCE.value())
                     {
                         final long offsetKey = offsetKey(retained.topicKey, retained.qos2PartitionId);
-                        final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
+                        final KafkaOffsetMetadata metadata =
+                            clientMetadata.offset(offsetKey, retained.topicString, retained.qos2PartitionId);
                         producerId = metadata.producerId;
                         producerEpoch = metadata.producerEpoch;
                         producerSequence = metadata.nextSeq();
@@ -1147,7 +1148,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                 while (!inboundUnackedSeqs.isEmpty() && inboundUnackedSeqs.getLong(0) <= initialAck)
                 {
                     inboundUnackedSeqs.removeAt(0);
-                    inboundUnackedOffsets.remove(0).unackedPacketIds.removeInt(inboundUnackedPacketIds.removeAt(0));
+                    inboundUnackedOffsets.remove(0).acknowledgePacketId(inboundUnackedPacketIds.removeAt(0));
                 }
 
                 int minimum = 0;
@@ -1202,11 +1203,11 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             int packetId)
         {
             final long offsetKey = offsetKey(proxy.topicKey, proxy.qos2PartitionId);
-            final KafkaOffsetMetadata metadata = offsets.get(offsetKey);
-            metadata.packetIds.add(packetId);
+            final KafkaOffsetMetadata metadata =
+                clientMetadata.offset(offsetKey, proxy.topicString, proxy.qos2PartitionId);
+            metadata.addPacketId(packetId);
             partitions.add(packetId, proxy.topicString, proxy.qos2PartitionId);
 
-            metadata.unackedPacketIds.addInt(packetId);
             inboundUnackedSeqs.addLong(initialSeq);
             inboundUnackedPacketIds.addInt(packetId);
             inboundUnackedOffsets.add(metadata);
@@ -1223,12 +1224,12 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             {
                 acknowledgedSeq = inboundUnackedSeqs.getLong(0);
                 inboundUnackedSeqs.removeAt(0);
-                inboundUnackedOffsets.remove(0).unackedPacketIds.removeInt(inboundUnackedPacketIds.removeAt(0));
+                inboundUnackedOffsets.remove(0).acknowledgePacketId(inboundUnackedPacketIds.removeAt(0));
             }
 
             if (acknowledgedSeq != -1L)
             {
-                final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encodeAcknowledged(orderedOffsets);
+                final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encodeAcknowledged(clientMetadata);
 
                 final Flyweight offsetsDataEx = kafkaDataExRW
                     .wrap(extBuffer, 0, extBuffer.capacity())
@@ -2475,10 +2476,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         mqttOffsetMetadataRW.producerId(metadata.producerId);
         mqttOffsetMetadataRW.producerEpoch(metadata.producerEpoch);
 
-        if (metadata.packetIds != null)
-        {
-            metadata.packetIds.forEach(p -> mqttOffsetMetadataRW.appendPacketIds(p.shortValue()));
-        }
+        metadata.forEachPacketId(packetId -> mqttOffsetMetadataRW.appendPacketIds((short) packetId));
         final MqttPublishOffsetMetadataFW offsetMetadata = mqttOffsetMetadataRW.build();
         return offsetHex.toHex(offsetMetadata.buffer(), offsetMetadata.offset(), offsetMetadata.sizeof());
     }
