@@ -227,6 +227,15 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/push.deliver/client",
+        "${app}/push.deliver/server"})
+    public void shouldPushDeliver() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/push.config.create.slug/client",
         "${app}/push.config.create.slug/server"})
     public void shouldPushConfigCreateSlug() throws Exception

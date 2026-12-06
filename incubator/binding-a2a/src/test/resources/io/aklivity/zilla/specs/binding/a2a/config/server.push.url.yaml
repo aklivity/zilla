@@ -25,6 +25,6 @@ bindings:
     options:
       url: http://localhost:8080/a2a
       push:
-        exit: app1
+        exit: net1
         store: memory0
     exit: app0

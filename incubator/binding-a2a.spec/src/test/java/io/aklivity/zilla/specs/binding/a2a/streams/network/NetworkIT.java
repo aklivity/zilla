@@ -839,6 +839,15 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/push.deliver/client",
+        "${net}/push.deliver/server"})
+    public void shouldPushDeliver() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/push.config.create.not.supported/client",
         "${net}/push.config.create.not.supported/server"})
     public void shouldPushConfigCreateNotSupported() throws Exception

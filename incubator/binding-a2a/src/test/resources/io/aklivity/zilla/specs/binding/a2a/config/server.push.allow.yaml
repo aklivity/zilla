@@ -25,7 +25,7 @@ bindings:
     options:
       url: http://localhost:8080/a2a
       push:
-        exit: app1
+        exit: net1
         allow:
           - https://allowed.example.com/*
         store: memory0

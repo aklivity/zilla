@@ -27,9 +27,13 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 
 public class A2aServerIT
 {
+    private static final String HOST_RESOLVER =
+        "io.aklivity.zilla.runtime.binding.a2a.internal.stream.A2aPushFixtures::resolveHost";
+
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("net", "io/aklivity/zilla/specs/binding/a2a/streams/network")
         .addScriptRoot("app", "io/aklivity/zilla/specs/binding/a2a/streams/application");
@@ -41,6 +45,7 @@ public class A2aServerIT
         .countersBufferCapacity(8192)
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config")
         .external("app0")
+        .external("net1")
         .clean();
 
     @Rule
@@ -493,6 +498,19 @@ public class A2aServerIT
         "${net}/extended.agent.card.not.configured/client",
         "${app}/extended.agent.card.not.configured/server"})
     public void shouldRejectExtendedAgentCardNotConfigured() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.url.yaml")
+    @Specification({
+        "${net}/push.config.create/client",
+        "${app}/push.deliver/server",
+        "${net}/push.deliver/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPush() throws Exception
     {
         k3po.finish();
     }

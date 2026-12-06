@@ -33,6 +33,6 @@ bindings:
         test0:
           credentials: "Bearer {credentials}"
       push:
-        exit: app1
+        exit: net1
         store: memory0
     exit: app0
