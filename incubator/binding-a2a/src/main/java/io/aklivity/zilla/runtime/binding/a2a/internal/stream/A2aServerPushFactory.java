@@ -20,6 +20,8 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import java.io.Closeable;
+import java.io.IOException;
 import java.io.StringReader;
 import java.net.InetAddress;
 import java.net.URI;
@@ -73,6 +75,7 @@ final class A2aServerPushFactory
     private static final String HTTP_TYPE_NAME = "http";
     private static final String CFG_KEY_PREFIX = "a2a/push/cfg/";
     private static final String NODE_KEY_PREFIX = "a2a/push/node/";
+    private static final String OWN_KEY_PREFIX = "a2a/push/own/";
     private static final String KEY_SEPARATOR = "/";
 
     private static final String HTTP_HEADER_METHOD = ":method";
@@ -98,6 +101,10 @@ final class A2aServerPushFactory
     private static final int RECORD_LENGTH = 3 * Integer.BYTES;
 
     private static final int EVENT_SEALED = 1;
+
+    private static final int OWNERSHIP_IDLE = 0;
+    private static final int OWNERSHIP_CLAIMING = 1;
+    private static final int OWNERSHIP_OWNED = 2;
 
     private static final int DELIVERY_ACTIVE = 0;
     private static final int DELIVERY_WAITING = 1;
@@ -131,7 +138,9 @@ final class A2aServerPushFactory
     private final int a2aTypeId;
     private final int httpTypeId;
     private final int decodeMax;
+    private final String instanceId;
     private final String rosterKey;
+    private final Map<Long, Closeable> adopters = new HashMap<>();
     private final Map<String, A2aPushTask> tasks = new HashMap<>();
 
     A2aServerPushFactory(
@@ -150,12 +159,14 @@ final class A2aServerPushFactory
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.httpTypeId = context.supplyTypeId(HTTP_TYPE_NAME);
         this.decodeMax = decodePool.slotCapacity();
-        this.rosterKey = NODE_KEY_PREFIX + new EngineConfiguration(config).nodeInstanceId() + KEY_SEPARATOR + context.index();
+        this.instanceId = new EngineConfiguration(config).nodeInstanceId();
+        this.rosterKey = NODE_KEY_PREFIX + instanceId + KEY_SEPARATOR + context.index();
     }
 
     void register(
         A2aBindingConfig binding,
-        A2aPushRegistration registration)
+        A2aPushRegistration registration,
+        Runnable registered)
     {
         final StoreHandler store = binding.pushStore;
         final String cfgKey = cfgKey(registration.agent(), registration.taskId());
@@ -164,13 +175,14 @@ final class A2aServerPushFactory
         {
             final JsonArray configs = merge(value, registration);
 
-            store.put(cfgKey, configs.toString(), null, k -> enroll(binding, registration, cfgKey, configs));
+            store.put(cfgKey, configs.toString(), null, k -> enroll(binding, registration, cfgKey, configs, registered));
         });
     }
 
     void unregister(
         A2aBindingConfig binding,
-        A2aPushDeletion deletion)
+        A2aPushDeletion deletion,
+        Runnable unregistered)
     {
         final StoreHandler store = binding.pushStore;
         final String cfgKey = cfgKey(deletion.agent(), deletion.taskId());
@@ -178,17 +190,17 @@ final class A2aServerPushFactory
         store.get(cfgKey, (key, value) ->
         {
             final JsonArray remaining = remove(value, deletion.configId());
-            final A2aPushTask task = tasks.get(cfgKey);
+            final A2aPushTask task = tasks.get(taskKey(binding, cfgKey));
 
             if (value != null && remaining.isEmpty())
             {
                 if (task != null)
                 {
-                    task.onFinished(context.supplyTraceId());
+                    task.onFinished(context.supplyTraceId(), unregistered);
                 }
                 else
                 {
-                    withdraw(binding, cfgKey);
+                    withdraw(binding, cfgKey, unregistered);
                 }
             }
             else if (value != null)
@@ -199,7 +211,13 @@ final class A2aServerPushFactory
                     {
                         task.targets = targetsOf(remaining);
                     }
+
+                    unregistered.run();
                 });
+            }
+            else
+            {
+                unregistered.run();
             }
         });
     }
@@ -209,38 +227,155 @@ final class A2aServerPushFactory
     {
         if (binding.pushStore != null)
         {
+            adopters.put(binding.id, binding.pushStore.expire(OWN_KEY_PREFIX, (key, value) -> onOwnerExpired(binding, value)));
             context.signaler().signalAt(context.clock().millis(), 0, id -> replay(binding));
         }
-    }
-
-    private void withdraw(
-        A2aBindingConfig binding,
-        String cfgKey)
-    {
-        final StoreHandler store = binding.pushStore;
-
-        store.delete(cfgKey, k ->
-            store.get(rosterKey, (key, value) ->
-                store.put(rosterKey, withdrawn(value, cfgKey).toString(), null, r -> {})));
-    }
-
-    private void replay(
-        A2aBindingConfig binding)
-    {
-        binding.pushStore.get(rosterKey, (key, value) ->
-            arrayOf(value).forEach(entry ->
-            {
-                if (entry instanceof JsonString cfgKey)
-                {
-                    replay(binding, cfgKey.getString());
-                }
-            }));
     }
 
     void detach(
         long bindingId)
     {
         tasks.values().removeIf(task -> task.close(bindingId));
+
+        final Closeable adopter = adopters.remove(bindingId);
+
+        if (adopter != null)
+        {
+            try
+            {
+                adopter.close();
+            }
+            catch (IOException ex)
+            {
+                adopters.remove(bindingId);
+            }
+        }
+    }
+
+    private void withdraw(
+        A2aBindingConfig binding,
+        String cfgKey,
+        Runnable completion)
+    {
+        final StoreHandler store = binding.pushStore;
+
+        store.delete(cfgKey, k ->
+            store.get(rosterKey, (key, value) ->
+                store.put(rosterKey, withdrawn(value, cfgKey).toString(), null, r -> completion.run())));
+    }
+
+    private void replay(
+        A2aBindingConfig binding)
+    {
+        final StoreHandler store = binding.pushStore;
+
+        store.lock(rosterKey, config.pushLeaseTtl(), (lockKey, token) ->
+        {
+            if (token != null)
+            {
+                store.get(rosterKey, (key, value) ->
+                {
+                    arrayOf(value).forEach(entry ->
+                    {
+                        if (entry instanceof JsonString cfgKey)
+                        {
+                            replay(binding, cfgKey.getString());
+                        }
+                    });
+
+                    store.unlock(rosterKey, token, unlocked -> {});
+                });
+            }
+        });
+    }
+
+    private void onOwnerExpired(
+        A2aBindingConfig binding,
+        String value)
+    {
+        JsonObject record = null;
+
+        try
+        {
+            record = value != null ? Json.createReader(new StringReader(value)).readObject() : null;
+        }
+        catch (JsonException | IllegalStateException ex)
+        {
+            record = null;
+        }
+
+        if (record != null && record.get("rosters") instanceof JsonArray rosters)
+        {
+            for (JsonValue roster : rosters)
+            {
+                if (roster instanceof JsonString deadRoster && !rosterKey.equals(deadRoster.getString()))
+                {
+                    adopt(binding, deadRoster.getString());
+                }
+            }
+        }
+    }
+
+    private void adopt(
+        A2aBindingConfig binding,
+        String deadRosterKey)
+    {
+        final StoreHandler store = binding.pushStore;
+
+        store.lock(deadRosterKey, config.pushLeaseTtl(), (lockKey, token) ->
+        {
+            if (token != null)
+            {
+                store.get(deadRosterKey, (key, value) ->
+                {
+                    final JsonArray adopted = arrayOf(value);
+
+                    if (adopted.isEmpty())
+                    {
+                        store.unlock(deadRosterKey, token, unlocked -> {});
+                    }
+                    else
+                    {
+                        adopt(binding, deadRosterKey, token, adopted);
+                    }
+                });
+            }
+        });
+    }
+
+    private void adopt(
+        A2aBindingConfig binding,
+        String deadRosterKey,
+        String token,
+        JsonArray adopted)
+    {
+        final StoreHandler store = binding.pushStore;
+
+        store.get(rosterKey, (key, value) ->
+        {
+            JsonArray roster = arrayOf(value);
+
+            for (JsonValue entry : adopted)
+            {
+                if (entry instanceof JsonString cfgKey)
+                {
+                    roster = enrolled(roster.toString(), cfgKey.getString());
+                }
+            }
+
+            store.put(rosterKey, roster.toString(), null, put ->
+                store.delete(deadRosterKey, deleted ->
+                {
+                    store.unlock(deadRosterKey, token, unlocked -> {});
+                    adopted.forEach(entry ->
+                    {
+                        if (entry instanceof JsonString cfgKey)
+                        {
+                            replay(binding, cfgKey.getString());
+                        }
+                    });
+                }));
+        });
     }
 
     private void replay(
@@ -259,7 +394,7 @@ final class A2aServerPushFactory
             {
                 if (value != null)
                 {
-                    open(binding, agent.isEmpty() ? null : agent, taskId, cfgKey, arrayOf(value));
+                    open(binding, agent.isEmpty() ? null : agent, taskId, cfgKey, arrayOf(value), false);
                 }
             });
         }
@@ -269,7 +404,8 @@ final class A2aServerPushFactory
         A2aBindingConfig binding,
         A2aPushRegistration registration,
         String cfgKey,
-        JsonArray configs)
+        JsonArray configs,
+        Runnable registered)
     {
         final StoreHandler store = binding.pushStore;
 
@@ -277,8 +413,11 @@ final class A2aServerPushFactory
         {
             final JsonArray roster = enrolled(value, cfgKey);
 
-            store.put(rosterKey, roster.toString(), null,
-                k -> open(binding, registration.agent(), registration.taskId(), cfgKey, configs));
+            store.put(rosterKey, roster.toString(), null, k ->
+            {
+                open(binding, registration.agent(), registration.taskId(), cfgKey, configs, true);
+                registered.run();
+            });
         });
     }
 
@@ -287,12 +426,21 @@ final class A2aServerPushFactory
         String agent,
         String taskId,
         String cfgKey,
-        JsonArray configs)
+        JsonArray configs,
+        boolean takeover)
     {
-        final A2aPushTask task = tasks.computeIfAbsent(cfgKey, k -> new A2aPushTask(binding, agent, taskId, cfgKey));
+        final A2aPushTask task = tasks.computeIfAbsent(taskKey(binding, cfgKey),
+            k -> new A2aPushTask(binding, agent, taskId, cfgKey));
 
         task.targets = targetsOf(configs);
-        task.open();
+        task.open(takeover);
+    }
+
+    private static String taskKey(
+        A2aBindingConfig binding,
+        String cfgKey)
+    {
+        return binding.id + KEY_SEPARATOR + cfgKey;
     }
 
     private static String cfgKey(
@@ -434,6 +582,23 @@ final class A2aServerPushFactory
         return array;
     }
 
+    private static String publishedToken(
+        String value)
+    {
+        String token = null;
+
+        try
+        {
+            token = value != null ? Json.createReader(new StringReader(value)).readObject().getString("token", null) : null;
+        }
+        catch (JsonException | IllegalStateException ex)
+        {
+            token = null;
+        }
+
+        return token;
+    }
+
     private static boolean terminal(
         A2aTaskState state)
     {
@@ -464,11 +629,17 @@ final class A2aServerPushFactory
         private final String agent;
         private final String taskId;
         private final String cfgKey;
+        private final String ownKey;
 
         private List<A2aPushTarget> targets = List.of();
         private A2aPushSubscribe subscribe;
         private int attempts;
         private long retryId = Signaler.NO_CANCEL_ID;
+        private int ownership = OWNERSHIP_IDLE;
+        private String ownerToken;
+        private long renewId = Signaler.NO_CANCEL_ID;
+        private long claimId = Signaler.NO_CANCEL_ID;
+        private long claimDelay;
 
         private A2aPushTask(
             A2aBindingConfig binding,
@@ -480,11 +651,174 @@ final class A2aServerPushFactory
             this.agent = agent;
             this.taskId = taskId;
             this.cfgKey = cfgKey;
+            this.ownKey = OWN_KEY_PREFIX + cfgKey.substring(CFG_KEY_PREFIX.length());
         }
 
-        private void open()
+        private void open(
+            boolean takeover)
         {
-            if (subscribe == null && retryId == Signaler.NO_CANCEL_ID)
+            if (ownership == OWNERSHIP_IDLE)
+            {
+                ownership = OWNERSHIP_CLAIMING;
+                claim(takeover);
+            }
+        }
+
+        private void claim(
+            boolean takeover)
+        {
+            claimId = Signaler.NO_CANCEL_ID;
+            binding.pushStore.lock(ownKey, config.pushLeaseTtl(), (key, token) ->
+            {
+                if (token != null)
+                {
+                    onOwned(token);
+                }
+                else if (takeover)
+                {
+                    binding.pushStore.get(ownKey, (k, value) -> takeOver(value));
+                }
+                else
+                {
+                    retryClaim(false);
+                }
+            });
+        }
+
+        private void takeOver(
+            String value)
+        {
+            final String published = publishedToken(value);
+
+            if (published != null)
+            {
+                binding.pushStore.unlock(ownKey, published, unlocked ->
+                    binding.pushStore.lock(ownKey, config.pushLeaseTtl(), (key, token) ->
+                    {
+                        if (token != null)
+                        {
+                            onOwned(token);
+                        }
+                        else
+                        {
+                            retryClaim(true);
+                        }
+                    }));
+            }
+            else
+            {
+                retryClaim(true);
+            }
+        }
+
+        private void retryClaim(
+            boolean takeover)
+        {
+            claimDelay = claimDelay == 0L
+                ? config.pushLeaseRetry().toMillis()
+                : Math.min(claimDelay * 2L, config.pushLeaseTtl().toMillis());
+            claimId = context.signaler().signalAt(context.clock().millis() + claimDelay, 0, id -> claim(takeover));
+        }
+
+        private void onOwned(
+            String token)
+        {
+            if (tasks.get(taskKey(binding, cfgKey)) == this)
+            {
+                ownership = OWNERSHIP_OWNED;
+                ownerToken = token;
+                claimDelay = 0L;
+                binding.pushStore.put(ownKey, ownerRecord(token), config.pushLeaseTtl(), put -> beginSubscribe());
+                scheduleRenew();
+            }
+            else
+            {
+                binding.pushStore.unlock(ownKey, token, unlocked -> {});
+            }
+        }
+
+        private String ownerRecord(
+            String token)
+        {
+            return Json.createObjectBuilder()
+                .add("instanceId", instanceId)
+                .add("worker", context.index())
+                .add("affinity", affinity)
+                .add("token", token)
+                .add("rosters", Json.createArrayBuilder().add(rosterKey))
+                .build()
+                .toString();
+        }
+
+        private void scheduleRenew()
+        {
+            renewId = context.signaler().signalAt(
+                context.clock().millis() + config.pushLeaseTtl().dividedBy(3).toMillis(), 0, id -> onRenew());
+        }
+
+        private void onRenew()
+        {
+            renewId = Signaler.NO_CANCEL_ID;
+
+            if (ownerToken != null)
+            {
+                binding.pushStore.renew(ownKey, ownerToken, config.pushLeaseTtl(), renewed ->
+                {
+                    if (renewed != null)
+                    {
+                        binding.pushStore.touch(ownKey, config.pushLeaseTtl(), touched -> {});
+                        scheduleRenew();
+                    }
+                    else
+                    {
+                        onOwnershipLost();
+                    }
+                });
+            }
+        }
+
+        private void onOwnershipLost()
+        {
+            final long traceId = context.supplyTraceId();
+
+            tasks.remove(taskKey(binding, cfgKey));
+            stop(traceId);
+            ownerToken = null;
+            ownership = OWNERSHIP_IDLE;
+
+            final StoreHandler store = binding.pushStore;
+
+            store.get(rosterKey, (key, value) ->
+                store.put(rosterKey, withdrawn(value, cfgKey).toString(), null, put -> {}));
+        }
+
+        private void stop(
+            long traceId)
+        {
+            cancelRetry();
+
+            if (renewId != Signaler.NO_CANCEL_ID)
+            {
+                context.signaler().cancel(renewId);
+                renewId = Signaler.NO_CANCEL_ID;
+            }
+
+            if (claimId != Signaler.NO_CANCEL_ID)
+            {
+                context.signaler().cancel(claimId);
+                claimId = Signaler.NO_CANCEL_ID;
+            }
+
+            if (subscribe != null)
+            {
+                subscribe.cleanup(traceId);
+                subscribe = null;
+            }
+        }
+
+        private void beginSubscribe()
+        {
+            if (subscribe == null && retryId == Signaler.NO_CANCEL_ID && ownership == OWNERSHIP_OWNED)
             {
                 subscribe = new A2aPushSubscribe(this);
                 subscribe.doAppBegin(context.supplyTraceId());
@@ -498,11 +832,15 @@ final class A2aServerPushFactory
 
             if (closing)
             {
-                cancelRetry();
+                stop(context.supplyTraceId());
 
-                if (subscribe != null)
+                if (ownerToken != null)
                 {
-                    subscribe.cleanup(context.supplyTraceId());
+                    final String token = ownerToken;
+
+                    ownerToken = null;
+                    binding.pushStore.unlock(ownKey, token, unlocked -> {});
+                    binding.pushStore.touch(ownKey, config.pushLeaseRetry(), touched -> {});
                 }
             }
 
@@ -522,7 +860,7 @@ final class A2aServerPushFactory
         private void onRetry()
         {
             retryId = Signaler.NO_CANCEL_ID;
-            open();
+            beginSubscribe();
         }
 
         private void cancelRetry()
@@ -535,21 +873,23 @@ final class A2aServerPushFactory
         }
 
         private void onFinished(
-            long traceId)
+            long traceId,
+            Runnable finished)
         {
             if (subscribe != null)
             {
                 subscribe.cleanup(traceId);
             }
 
-            onCompleted(traceId);
+            onCompleted(traceId, finished);
         }
 
         private void onCompleted(
-            long traceId)
+            long traceId,
+            Runnable completed)
         {
             cancelRetry();
-            tasks.remove(cfgKey);
+            tasks.remove(taskKey(binding, cfgKey));
 
             if (subscribe != null && StreamState.replyClosed(subscribe.state))
             {
@@ -558,7 +898,27 @@ final class A2aServerPushFactory
 
             subscribe = null;
 
-            withdraw(binding, cfgKey);
+            if (renewId != Signaler.NO_CANCEL_ID)
+            {
+                context.signaler().cancel(renewId);
+                renewId = Signaler.NO_CANCEL_ID;
+            }
+
+            final String token = ownerToken;
+
+            ownerToken = null;
+            ownership = OWNERSHIP_IDLE;
+
+            withdraw(binding, cfgKey, () ->
+            {
+                if (token != null)
+                {
+                    binding.pushStore.delete(ownKey, deleted ->
+                        binding.pushStore.unlock(ownKey, token, unlocked -> {}));
+                }
+
+                completed.run();
+            });
         }
     }
 
@@ -888,7 +1248,7 @@ final class A2aServerPushFactory
 
             if (terminal)
             {
-                task.onCompleted(traceId);
+                task.onCompleted(traceId, () -> {});
             }
             else
             {
@@ -953,7 +1313,7 @@ final class A2aServerPushFactory
 
             if (stale)
             {
-                task.onFinished(traceId);
+                task.onFinished(traceId, () -> {});
             }
             else
             {

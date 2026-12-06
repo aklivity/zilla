@@ -2657,16 +2657,20 @@ public final class A2aServerFactory implements A2aStreamFactory
         }
 
         server.doNetBytes(traceId, authorization, "}".getBytes(UTF_8));
-        server.doEncodeResponseEnd(traceId, authorization);
+
+        final Runnable respond = () -> server.doEncodeResponseEnd(traceId, authorization);
 
         if (server.pushRegistration != null)
         {
-            push.register(server.binding, server.pushRegistration);
+            push.register(server.binding, server.pushRegistration, respond);
         }
-
-        if (server.pushDeletion != null)
+        else if (server.pushDeletion != null)
         {
-            push.unregister(server.binding, server.pushDeletion);
+            push.unregister(server.binding, server.pushDeletion, respond);
+        }
+        else
+        {
+            respond.run();
         }
     }
 

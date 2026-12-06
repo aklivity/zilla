@@ -920,6 +920,15 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/push.config.create.takeover/client",
+        "${net}/push.config.create.takeover/server"})
+    public void shouldPushConfigCreateTakeover() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/push.config.create.not.supported/client",
         "${net}/push.config.create.not.supported/server"})
     public void shouldPushConfigCreateNotSupported() throws Exception

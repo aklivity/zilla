@@ -46,6 +46,7 @@ public class A2aServerIT
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config")
         .external("app0")
         .external("net1")
+        .external("net2")
         .clean();
 
     @Rule
@@ -639,6 +640,78 @@ public class A2aServerIT
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
     @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
     public void shouldDeliverPushBlockedResolved() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.graceful.yaml")
+    @Specification({
+        "${net}/push.config.create/client",
+        "${app}/push.config.create.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldReleasePushOwnershipOnShutdown() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.takeover.yaml")
+    @Specification({
+        "${net}/push.config.create.takeover/client",
+        "${app}/push.config.create.takeover/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT0.6S")
+    public void shouldTakeOverPushOwnership() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.adopt.yaml")
+    @Specification({
+        "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
+    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
+    public void shouldAdoptPushRosterAfterOwnerExpires() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.orphan.yaml")
+    @Specification({
+        "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
+    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
+    public void shouldAdoptOrphanedWorkerRoster() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.changed.yaml")
+    @Specification({
+        "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-2")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
+    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
+    public void shouldAdoptRosterOfChangedInstanceId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.returning.yaml")
+    @Specification({
+        "${net}/push.config.get/client",
+        "${app}/push.config.get/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
+    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
+    public void shouldStartEmptyWhenRosterLocked() throws Exception
     {
         k3po.finish();
     }
