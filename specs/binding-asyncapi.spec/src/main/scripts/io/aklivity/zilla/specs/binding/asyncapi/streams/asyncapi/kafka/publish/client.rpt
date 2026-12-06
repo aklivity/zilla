@@ -38,7 +38,7 @@ write zilla:begin.ext ${asyncapi:beginEx()
                                                 .evaluation("LAZY")
                                                 .isolation("READ_COMMITTED")
                                                 .deltaType("NONE")
-                                                .ackMode("LEADER_ONLY")
+                                                .ackMode("IN_SYNC_REPLICAS")
                                                 .build()
                                             .build())
                              .build()}
