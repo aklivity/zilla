@@ -17,6 +17,7 @@ package io.aklivity.zilla.runtime.binding.a2a.internal;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_CACHE_LEASE_TTL;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_DELIVERY_BACKOFF;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_DELIVERY_RETRIES;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_GONE_TTL;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_ID;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_LEASE_TTL;
 import static org.hamcrest.MatcherAssert.assertThat;
@@ -45,12 +46,19 @@ public class A2aConfigurationTest
     {
         assertThat(A2A_PUSH_ID.name(), equalTo(A2A_PUSH_ID_NAME));
         assertThat(A2A_PUSH_LEASE_TTL.name(), equalTo("zilla.binding.a2a.push.lease.ttl"));
+        assertThat(A2A_PUSH_GONE_TTL.name(), equalTo("zilla.binding.a2a.push.gone.ttl"));
     }
 
     @Test
     public void shouldDefaultPushLeaseTtl()
     {
         assertThat(new A2aConfiguration(new Configuration()).pushLeaseTtl(), equalTo(Duration.ofSeconds(30)));
+    }
+
+    @Test
+    public void shouldDefaultPushGoneTtl()
+    {
+        assertThat(new A2aConfiguration(new Configuration()).pushGoneTtl(), equalTo(Duration.ofMinutes(5)));
     }
 
     @Test

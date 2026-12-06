@@ -34,6 +34,7 @@ public class A2aConfiguration extends Configuration
     public static final PropertyDef<PushIdSupplier> A2A_PUSH_ID;
     public static final PropertyDef<Duration> A2A_PUSH_LEASE_TTL;
     public static final PropertyDef<Duration> A2A_PUSH_LEASE_RETRY;
+    public static final PropertyDef<Duration> A2A_PUSH_GONE_TTL;
     public static final IntPropertyDef A2A_PUSH_DELIVERY_RETRIES;
     public static final PropertyDef<Duration> A2A_PUSH_DELIVERY_BACKOFF;
 
@@ -48,6 +49,8 @@ public class A2aConfiguration extends Configuration
             (c, v) -> Duration.parse(v), "PT0.1S");
         A2A_PUSH_ID = config.property(PushIdSupplier.class, "push.id",
             A2aConfiguration::decodePushIdSupplier, A2aConfiguration::newPushId);
+        A2A_PUSH_GONE_TTL = config.property(Duration.class, "push.gone.ttl",
+            (c, v) -> Duration.parse(v), "PT5M");
         A2A_PUSH_DELIVERY_RETRIES = config.property("push.delivery.retries", 2);
         A2A_PUSH_DELIVERY_BACKOFF = config.property(Duration.class, "push.delivery.backoff",
             (c, v) -> Duration.parse(v), "PT1S");
@@ -78,6 +81,11 @@ public class A2aConfiguration extends Configuration
     public Duration pushLeaseRetry()
     {
         return A2A_PUSH_LEASE_RETRY.get(this);
+    }
+
+    public Duration pushGoneTtl()
+    {
+        return A2A_PUSH_GONE_TTL.get(this);
     }
 
     public int pushDeliveryRetries()

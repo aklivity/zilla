@@ -34,6 +34,8 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 
 import java.io.ByteArrayInputStream;
+import java.io.Closeable;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.time.Duration;
 import java.util.HashMap;
@@ -51,6 +53,7 @@ import jakarta.json.JsonObjectBuilder;
 import jakarta.json.JsonValue;
 import jakarta.json.stream.JsonParser;
 
+import org.agrona.LangUtil;
 import org.agrona.collections.Long2ObjectHashMap;
 
 import io.aklivity.zilla.config.engine.BindingConfig;
@@ -210,6 +213,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     private final long affinity;
     private final Supplier<String> supplyPushId;
     private final Duration pushLeaseTtl;
+    private final Duration pushGoneTtl;
     private final int httpTypeId;
     private final int a2aTypeId;
     private final int decodeMax;
@@ -217,6 +221,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
     private final Long2ObjectHashMap<A2aClientBindingConfig> bindings = new Long2ObjectHashMap<>();
     private final Map<String, A2aCallStream> carriers = new HashMap<>();
+    private final Long2ObjectHashMap<Closeable> pushExpirers = new Long2ObjectHashMap<>();
     private final A2aDialects dialects = new A2aDialects(null);
     private final A2aRequestEncoder requestEncoder = new A2aRequestEncoder();
     private final A2aAgentCardParser cardParser = new A2aAgentCardParser();
@@ -242,6 +247,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         this.affinity = context.affinity();
         this.supplyPushId = config.pushIdSupplier();
         this.pushLeaseTtl = config.pushLeaseTtl();
+        this.pushGoneTtl = config.pushGoneTtl();
         this.httpTypeId = context.supplyTypeId(HTTP_TYPE_NAME);
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.decodeMax = decodePool.slotCapacity();
@@ -819,7 +825,14 @@ public final class A2aClientFactory implements A2aStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        bindings.put(binding.id, new A2aClientBindingConfig(binding, context));
+        final A2aClientBindingConfig attached = new A2aClientBindingConfig(binding, context);
+        bindings.put(binding.id, attached);
+
+        if (attached.pushStore != null && context.index() == 0)
+        {
+            pushExpirers.put(binding.id, new A2aPushExpirer(attached.pushStore, PUSH_ID_KEY_PREFIX,
+                PUSH_GONE_KEY_PREFIX, pushGoneTtl).attach());
+        }
     }
 
     @Override
@@ -827,6 +840,19 @@ public final class A2aClientFactory implements A2aStreamFactory
         long bindingId)
     {
         bindings.remove(bindingId);
+
+        final Closeable expirer = pushExpirers.remove(bindingId);
+        if (expirer != null)
+        {
+            try
+            {
+                expirer.close();
+            }
+            catch (IOException ex)
+            {
+                LangUtil.rethrowUnchecked(ex);
+            }
+        }
     }
 
     @Override
@@ -1772,8 +1798,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             if (!StreamState.replyClosed(state))
             {
                 carriers.put(pushId, this);
-                pushLeaseId = signaler.signalAt(context.clock().millis() + pushLeaseTtl.toMillis() / 2, 0,
-                    id -> onCarrierLeaseRefresh(traceId, authorization));
+                scheduleCarrierLeaseRefresh(traceId, authorization);
                 doAppBegin(traceId, authorization, replyBeginEx(null));
                 onRequestBuffered(traceId, authorization);
             }
@@ -1787,9 +1812,16 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 binding.pushStore.touch(pushIdKey(pushId), pushLeaseTtl, ignored -> {});
                 binding.pushStore.touch(pushTaskKey(), pushLeaseTtl, ignored -> {});
-                pushLeaseId = signaler.signalAt(context.clock().millis() + pushLeaseTtl.toMillis() / 2, 0,
-                    id -> onCarrierLeaseRefresh(traceId, authorization));
+                scheduleCarrierLeaseRefresh(traceId, authorization);
             }
+        }
+
+        private void scheduleCarrierLeaseRefresh(
+            long traceId,
+            long authorization)
+        {
+            pushLeaseId = signaler.signalAt(context.clock().millis() + pushLeaseTtl.toMillis() / 2, 0,
+                id -> onCarrierLeaseRefresh(traceId, authorization));
         }
 
         private void onCarrierRequest(
