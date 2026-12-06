@@ -47,7 +47,7 @@ public class A2aServerCardIT
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/agent.card/client",
         "${app}/agent.card/server"})
@@ -57,7 +57,7 @@ public class A2aServerCardIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/agent.card.slug/client",
         "${app}/agent.card.slug/server"})
@@ -67,7 +67,7 @@ public class A2aServerCardIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/agent.card.v0.3/client",
         "${app}/agent.card/server"})
@@ -77,11 +77,21 @@ public class A2aServerCardIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/agent.card.legacy.agent.json/client",
         "${app}/agent.card/server"})
     public void shouldGetAgentCardLegacyAgentJson() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.url.yaml")
+    @Specification({
+        "${net}/agent.card.push.unsupported/client",
+        "${app}/agent.card/server"})
+    public void shouldGetAgentCardPushUnsupported() throws Exception
     {
         k3po.finish();
     }

@@ -830,6 +830,24 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/push.config.create.not.supported/client",
+        "${net}/push.config.create.not.supported/server"})
+    public void shouldPushConfigCreateNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/agent.card.push.unsupported/client",
+        "${net}/agent.card.push.unsupported/server"})
+    public void shouldGetAgentCardPushUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/push.config.create.slug/client",
         "${net}/push.config.create.slug/server"})
     public void shouldPushConfigCreateSlug() throws Exception

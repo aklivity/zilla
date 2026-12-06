@@ -128,6 +128,11 @@ public final class A2aBindingConfig
         return result;
     }
 
+    public boolean pushSupported()
+    {
+        return options != null && options.push != null;
+    }
+
     public boolean secured()
     {
         return guard != null;

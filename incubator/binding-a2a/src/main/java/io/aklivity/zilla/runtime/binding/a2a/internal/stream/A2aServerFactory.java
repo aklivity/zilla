@@ -663,6 +663,11 @@ public final class A2aServerFactory implements A2aStreamFactory
                 server.onDecodeMethodNotFound(traceId, authorization);
                 break decode;
             }
+            else if (operation.pushConfig() && !server.binding.pushSupported())
+            {
+                server.onDecodePushNotificationNotSupported(traceId, authorization);
+                break decode;
+            }
 
             server.dialect = dialect;
             server.operation = operation;
@@ -1213,6 +1218,13 @@ public final class A2aServerFactory implements A2aStreamFactory
             long authorization)
         {
             doEncodeResponseError(traceId, authorization, A2aError.METHOD_NOT_FOUND.code(), null, idOrNull());
+        }
+
+        private void onDecodePushNotificationNotSupported(
+            long traceId,
+            long authorization)
+        {
+            doEncodeResponseError(traceId, authorization, A2aError.PUSH_NOTIFICATION_NOT_SUPPORTED.code(), null, idOrNull());
         }
 
         private void onDecodeVersionNotSupported(
@@ -2789,7 +2801,10 @@ public final class A2aServerFactory implements A2aStreamFactory
             final JsonValue rendered = card
                 ? server.dialect.card(canonical.asJsonObject(), server.request.url(), secured)
                 : server.dialect.result(operation, canonical);
-            final byte[] json = rendered.toString().getBytes(UTF_8);
+            final JsonValue advertised = card && !server.binding.pushSupported()
+                ? retractPush(rendered.asJsonObject())
+                : rendered;
+            final byte[] json = advertised.toString().getBytes(UTF_8);
 
             if (operation == null)
             {
@@ -2809,6 +2824,18 @@ public final class A2aServerFactory implements A2aStreamFactory
                 server.doNetBytes(traceId, authorization, "}".getBytes(UTF_8));
             }
         }
+    }
+
+    private static JsonObject retractPush(
+        JsonObject card)
+    {
+        final JsonObject capabilities = card.getJsonObject("capabilities");
+
+        return capabilities != null && capabilities.getBoolean("pushNotifications", false)
+            ? Json.createObjectBuilder(card)
+                .add("capabilities", Json.createObjectBuilder(capabilities).add("pushNotifications", false))
+                .build()
+            : card;
     }
 
     private void endReplyTranslated(

@@ -400,7 +400,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.create/client",
         "${app}/push.config.create/server"})
@@ -412,6 +412,15 @@ public class A2aServerIT
     @Test
     @Configuration("server.url.yaml")
     @Specification({
+        "${net}/push.config.create.not.supported/client"})
+    public void shouldRejectPushConfigCreateNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.url.yaml")
+    @Specification({
         "${net}/push.config.get/client",
         "${app}/push.config.get/server"})
     public void shouldGetPushConfig() throws Exception
@@ -420,7 +429,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.list/client",
         "${app}/push.config.list/server"})
@@ -450,7 +459,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.delete/client",
         "${app}/push.config.delete/server"})
@@ -460,7 +469,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.guard.yaml")
+    @Configuration("server.guard.push.yaml")
     @Specification({
         "${net}/extended.agent.card/client",
         "${app}/extended.agent.card/server"})
