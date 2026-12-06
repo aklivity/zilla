@@ -58,5 +58,3 @@ read zilla:begin.ext ${a2a:matchBeginEx()
 connected
 
 read '{"id":"t-1"}'
-
-read closed

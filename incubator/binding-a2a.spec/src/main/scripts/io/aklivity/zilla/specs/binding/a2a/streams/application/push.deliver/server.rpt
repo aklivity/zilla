@@ -59,8 +59,6 @@ connected
 
 read '{"id":"t-1"}'
 
-read closed
-
 write flush
 
 write zilla:data.ext ${a2a:dataEx()
@@ -75,3 +73,5 @@ write '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK
 write flush
 
 write close
+
+read closed

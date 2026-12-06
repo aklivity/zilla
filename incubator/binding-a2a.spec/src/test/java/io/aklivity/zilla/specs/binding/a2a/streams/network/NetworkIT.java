@@ -848,6 +848,42 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/push.deliver.retry/client",
+        "${net}/push.deliver.retry/server"})
+    public void shouldPushDeliverRetry() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver.unreachable/client",
+        "${net}/push.deliver.unreachable/server"})
+    public void shouldPushDeliverUnreachable() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver.ordered/client",
+        "${net}/push.deliver.ordered/server"})
+    public void shouldPushDeliverOrdered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver.100k/client",
+        "${net}/push.deliver.100k/server"})
+    public void shouldPushDeliver100k() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/push.config.create.not.supported/client",
         "${net}/push.config.create.not.supported/server"})
     public void shouldPushConfigCreateNotSupported() throws Exception

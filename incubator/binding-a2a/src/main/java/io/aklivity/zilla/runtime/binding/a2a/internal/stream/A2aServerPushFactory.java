@@ -123,7 +123,9 @@ final class A2aServerPushFactory
     private final A2aConfiguration config;
     private final EngineContext context;
     private final MutableDirectBufferEx extBuffer;
+    private final MutableDirectBufferEx compactBuffer;
     private final BufferPool decodePool;
+    private final BufferPool retainPool;
     private final long affinity;
     private final int a2aTypeId;
     private final int httpTypeId;
@@ -141,6 +143,8 @@ final class A2aServerPushFactory
         this.context = context;
         this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
         this.decodePool = context.bufferPool();
+        this.retainPool = context.bufferPool().duplicate();
+        this.compactBuffer = new UnsafeBufferEx(new byte[context.bufferPool().slotCapacity()]);
         this.affinity = context.affinity();
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.httpTypeId = context.supplyTypeId(HTTP_TYPE_NAME);
@@ -163,10 +167,54 @@ final class A2aServerPushFactory
         });
     }
 
+    void attach(
+        A2aBindingConfig binding)
+    {
+        if (binding.pushStore != null)
+        {
+            context.signaler().signalAt(context.clock().millis(), 0, id -> replay(binding));
+        }
+    }
+
+    private void replay(
+        A2aBindingConfig binding)
+    {
+        binding.pushStore.get(rosterKey, (key, value) ->
+            arrayOf(value).forEach(entry ->
+            {
+                if (entry instanceof JsonString cfgKey)
+                {
+                    replay(binding, cfgKey.getString());
+                }
+            }));
+    }
+
     void detach(
         long bindingId)
     {
         tasks.values().removeIf(task -> task.close(bindingId));
+    }
+
+    private void replay(
+        A2aBindingConfig binding,
+        String cfgKey)
+    {
+        final String task = cfgKey.startsWith(CFG_KEY_PREFIX) ? cfgKey.substring(CFG_KEY_PREFIX.length()) : cfgKey;
+        final int separator = task.indexOf(KEY_SEPARATOR);
+
+        if (separator >= 0)
+        {
+            final String agent = task.substring(0, separator);
+            final String taskId = task.substring(separator + 1);
+
+            binding.pushStore.get(cfgKey, (key, value) ->
+            {
+                if (value != null)
+                {
+                    open(binding, agent.isEmpty() ? null : agent, taskId, cfgKey, arrayOf(value));
+                }
+            });
+        }
     }
 
     private void enroll(
@@ -193,8 +241,7 @@ final class A2aServerPushFactory
         String cfgKey,
         JsonArray configs)
     {
-        final String taskKey = binding.id + KEY_SEPARATOR + cfgKey;
-        final A2aPushTask task = tasks.computeIfAbsent(taskKey, k -> new A2aPushTask(binding, agent, taskId, cfgKey, taskKey));
+        final A2aPushTask task = tasks.computeIfAbsent(cfgKey, k -> new A2aPushTask(binding, agent, taskId, cfgKey));
 
         task.targets = targetsOf(configs);
         task.open();
@@ -352,7 +399,6 @@ final class A2aServerPushFactory
         private final String agent;
         private final String taskId;
         private final String cfgKey;
-        private final String taskKey;
 
         private List<A2aPushTarget> targets = List.of();
         private A2aPushSubscribe subscribe;
@@ -363,14 +409,12 @@ final class A2aServerPushFactory
             A2aBindingConfig binding,
             String agent,
             String taskId,
-            String cfgKey,
-            String taskKey)
+            String cfgKey)
         {
             this.binding = binding;
             this.agent = agent;
             this.taskId = taskId;
             this.cfgKey = cfgKey;
-            this.taskKey = taskKey;
         }
 
         private void open()
@@ -429,7 +473,7 @@ final class A2aServerPushFactory
             long traceId)
         {
             cancelRetry();
-            tasks.remove(taskKey);
+            tasks.remove(cfgKey);
 
             if (subscribe != null)
             {
@@ -528,11 +572,6 @@ final class A2aServerPushFactory
                 assert initialSeq <= initialAck + initialMax;
             }
 
-            if (bodyProgress == body.length && !StreamState.initialClosed(state))
-            {
-                state = StreamState.closeInitial(state);
-                server.doEnd(app, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L);
-            }
         }
 
         private void doAppWindow(
@@ -548,9 +587,19 @@ final class A2aServerPushFactory
         {
             if (app != null && !StreamState.initialClosed(state))
             {
+                final boolean graceful = StreamState.replyClosed(state) && !StreamState.replyAborting(state);
+
                 state = StreamState.closeInitial(state);
-                state = StreamState.abortingInitial(state);
-                server.doAbort(app, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L);
+
+                if (graceful)
+                {
+                    server.doEnd(app, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L);
+                }
+                else
+                {
+                    state = StreamState.abortingInitial(state);
+                    server.doAbort(app, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L);
+                }
             }
 
             if (app != null && !StreamState.replyClosed(state))
@@ -715,7 +764,8 @@ final class A2aServerPushFactory
                         final int reserved = backlog.getInt(RECORD_RESERVED);
                         final int consumed = RECORD_HEADER + length;
 
-                        backlog.putBytes(0, backlog, consumed, backlogLimit - consumed);
+                        compactBuffer.putBytes(0, backlog, consumed, backlogLimit - consumed);
+                        backlog.putBytes(0, compactBuffer, 0, backlogLimit - consumed);
                         backlogLimit -= consumed;
                         replyAck += reserved;
 
@@ -786,6 +836,7 @@ final class A2aServerPushFactory
         private void onAppAbort(
             AbortFW abort)
         {
+            state = StreamState.abortingReply(state);
             state = StreamState.closeReply(state);
             closeIfDrained(abort.traceId());
         }
@@ -809,8 +860,6 @@ final class A2aServerPushFactory
             final A2aResetExFW resetEx = extension.sizeof() > 0 ? extension.get(a2aResetExRO::tryWrap) : null;
             final boolean stale = resetEx != null && resetEx.kind() == A2aResetExFW.KIND_ERROR &&
                 resetEx.error().code() == ERROR_CODE_TERMINAL;
-
-            state = StreamState.closeInitial(state);
 
             if (stale)
             {
@@ -844,7 +893,7 @@ final class A2aServerPushFactory
         private void begin(
             long traceId)
         {
-            retainedSlot = decodePool.acquire(subscribe.replyId);
+            retainedSlot = retainPool.acquire(subscribe.replyId);
 
             for (A2aPushTarget target : subscribe.task.targets)
             {
@@ -885,12 +934,12 @@ final class A2aServerPushFactory
             {
                 if (retainedLimit + length <= decodeMax)
                 {
-                    decodePool.buffer(retainedSlot).putBytes(retainedLimit, buffer, offset, length);
+                    retainPool.buffer(retainedSlot).putBytes(retainedLimit, buffer, offset, length);
                     retainedLimit += length;
                 }
                 else
                 {
-                    decodePool.release(retainedSlot);
+                    retainPool.release(retainedSlot);
                     retainedSlot = NO_SLOT;
                     deliveries.forEach(A2aPushDelivery::onRetentionLost);
                 }
@@ -931,7 +980,7 @@ final class A2aServerPushFactory
         {
             if (retainedSlot != NO_SLOT)
             {
-                decodePool.release(retainedSlot);
+                retainPool.release(retainedSlot);
                 retainedSlot = NO_SLOT;
             }
         }
@@ -1099,7 +1148,7 @@ final class A2aServerPushFactory
         {
             if (attempt != null && state == DELIVERY_ACTIVE && event.sealed())
             {
-                final MutableDirectBufferEx retained = decodePool.buffer(event.retainedSlot);
+                final MutableDirectBufferEx retained = retainPool.buffer(event.retainedSlot);
 
                 replayed += attempt.doData(retained, replayed, event.retainedLimit - replayed);
 
@@ -1347,7 +1396,7 @@ final class A2aServerPushFactory
             state = StreamState.openReply(state);
             server.doWindow(http, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, 0L, 0L, 0);
 
-            if (!value.startsWith(STATUS_SUCCESSFUL_PREFIX))
+            if (value != null && !value.startsWith(STATUS_SUCCESSFUL_PREFIX) && current())
             {
                 delivery.onRejected(traceId, status);
             }
@@ -1368,7 +1417,11 @@ final class A2aServerPushFactory
         {
             state = StreamState.closeReply(state);
 
-            if (status >= 200 && status < 300)
+            if (!current())
+            {
+                cleanup(end.traceId());
+            }
+            else if (status >= 200 && status < 300)
             {
                 delivery.onAccepted(end.traceId());
             }
@@ -1382,7 +1435,11 @@ final class A2aServerPushFactory
             AbortFW abort)
         {
             state = StreamState.closeReply(state);
-            delivery.onRejected(abort.traceId(), 0);
+
+            if (current())
+            {
+                delivery.onRejected(abort.traceId(), 0);
+            }
         }
 
         private void onHttpWindow(
@@ -1393,14 +1450,26 @@ final class A2aServerPushFactory
             initialMax = window.maximum();
             initialPad = window.padding();
 
-            delivery.onAttemptWindow(window.traceId());
+            if (current())
+            {
+                delivery.onAttemptWindow(window.traceId());
+            }
+        }
+
+        private boolean current()
+        {
+            return delivery.attempt == this;
         }
 
         private void onHttpReset(
             ResetFW reset)
         {
             state = StreamState.closeInitial(state);
-            delivery.onRejected(reset.traceId(), 0);
+
+            if (current())
+            {
+                delivery.onRejected(reset.traceId(), 0);
+            }
         }
     }
 }

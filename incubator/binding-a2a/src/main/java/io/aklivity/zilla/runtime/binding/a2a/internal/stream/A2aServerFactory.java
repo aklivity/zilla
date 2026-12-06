@@ -224,7 +224,10 @@ public final class A2aServerFactory implements A2aStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        bindings.put(binding.id, new A2aBindingConfig(binding, context));
+        final A2aBindingConfig attached = new A2aBindingConfig(binding, context);
+
+        bindings.put(binding.id, attached);
+        push.attach(attached);
     }
 
     @Override
