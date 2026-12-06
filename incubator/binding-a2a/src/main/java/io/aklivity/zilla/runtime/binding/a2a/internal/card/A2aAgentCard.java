@@ -19,15 +19,18 @@ import java.util.List;
 public final class A2aAgentCard
 {
     public final boolean legacy;
+    public final boolean streaming;
     public final List<A2aAgentInterface> interfaces;
     public final List<String> skills;
 
     A2aAgentCard(
         boolean legacy,
+        boolean streaming,
         List<A2aAgentInterface> interfaces,
         List<String> skills)
     {
         this.legacy = legacy;
+        this.streaming = streaming;
         this.interfaces = interfaces;
         this.skills = skills;
     }
