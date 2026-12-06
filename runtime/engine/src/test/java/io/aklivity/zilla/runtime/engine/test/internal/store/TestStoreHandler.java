@@ -271,6 +271,21 @@ public final class TestStoreHandler implements StoreHandler
         defer(() -> completion.accept(result));
     }
 
+    public void expireIn(
+        String key,
+        Duration ttl)
+    {
+        final TestEntry existing = entries.get(key);
+
+        if (existing != null)
+        {
+            final TestEntry next = new TestEntry(existing.value(), expiresAt(ttl), true);
+
+            entries.put(key, next);
+            scheduleExpiry(key, next);
+        }
+    }
+
     @Override
     public void touch(
         String key,

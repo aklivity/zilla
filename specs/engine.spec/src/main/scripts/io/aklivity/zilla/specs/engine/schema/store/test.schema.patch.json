@@ -40,6 +40,16 @@
                                     "type": "string"
                                 }
                             },
+                            "ttls":
+                            {
+                                "title": "Initial entry lifetimes",
+                                "type": "object",
+                                "additionalProperties":
+                                {
+                                    "type": "string",
+                                    "format": "duration"
+                                }
+                            },
                             "assertions":
                             {
                                 "title": "Expected operations",

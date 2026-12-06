@@ -79,6 +79,10 @@ public final class TestStoreContext implements StoreContext
         final TestStoreHandler handler = new TestStoreHandler(store, dispatcher, clock, scheduler, entries, listeners,
             supplyExpirers.apply(store.id), locks, assertions);
         handlers.put(store.id, handler);
+        if (options != null && options.ttls != null)
+        {
+            options.ttls.forEach(handler::expireIn);
+        }
         return handler;
     }
 
