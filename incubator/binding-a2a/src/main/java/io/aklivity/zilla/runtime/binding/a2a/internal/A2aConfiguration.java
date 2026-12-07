@@ -25,7 +25,6 @@ public class A2aConfiguration extends Configuration
     public static final PropertyDef<Duration> A2A_CACHE_LEASE_TTL;
     public static final PropertyDef<Duration> A2A_PUSH_LEASE_TTL;
     public static final PropertyDef<Duration> A2A_PUSH_LEASE_RETRY;
-    public static final PropertyDef<Duration> A2A_PUSH_REPLAY_DELAY;
     public static final IntPropertyDef A2A_PUSH_DELIVERY_RETRIES;
     public static final PropertyDef<Duration> A2A_PUSH_DELIVERY_BACKOFF;
 
@@ -38,8 +37,6 @@ public class A2aConfiguration extends Configuration
             (c, v) -> Duration.parse(v), "PT30S");
         A2A_PUSH_LEASE_RETRY = config.property(Duration.class, "push.lease.retry",
             (c, v) -> Duration.parse(v), "PT0.1S");
-        A2A_PUSH_REPLAY_DELAY = config.property(Duration.class, "push.replay.delay",
-            (c, v) -> Duration.parse(v), "PT0S");
         A2A_PUSH_DELIVERY_RETRIES = config.property("push.delivery.retries", 2);
         A2A_PUSH_DELIVERY_BACKOFF = config.property(Duration.class, "push.delivery.backoff",
             (c, v) -> Duration.parse(v), "PT1S");
@@ -65,11 +62,6 @@ public class A2aConfiguration extends Configuration
     public Duration pushLeaseRetry()
     {
         return A2A_PUSH_LEASE_RETRY.get(this);
-    }
-
-    public Duration pushReplayDelay()
-    {
-        return A2A_PUSH_REPLAY_DELAY.get(this);
     }
 
     public int pushDeliveryRetries()
