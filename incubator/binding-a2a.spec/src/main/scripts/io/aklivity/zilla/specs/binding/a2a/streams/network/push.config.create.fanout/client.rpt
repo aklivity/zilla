@@ -76,3 +76,4 @@ read zilla:begin.ext ${http:matchBeginEx()
 read '{"jsonrpc":"2.0","id":1,"result":{"id":"c-2","taskId":"t-1","url":"https://client.example.com/hooks/2","token":"tok-2","authentication":{"scheme":"Bearer","credentials":"cred-2"}}}'
 
 read closed
+read notify SECOND_CREATED

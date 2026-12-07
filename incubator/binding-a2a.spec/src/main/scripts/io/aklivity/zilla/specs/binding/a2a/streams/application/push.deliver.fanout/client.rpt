@@ -56,7 +56,7 @@ connected
 
 write '{"id":"t-1"}'
 
-read await CLIENT_SECOND_CREATED
+read await SECOND_CREATED
 read zilla:data.ext ${a2a:matchDataEx()
                          .typeId(zilla:id("a2a"))
                          .statusUpdate()
@@ -94,4 +94,4 @@ read '{"id":"c-2","taskId":"t-1","url":"https://client.example.com/hooks/2","tok
 read closed
 
 write close
-write notify CLIENT_SECOND_CREATED
+write notify SECOND_CREATED
