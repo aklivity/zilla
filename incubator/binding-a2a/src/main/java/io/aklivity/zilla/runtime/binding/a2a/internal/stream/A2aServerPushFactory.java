@@ -228,7 +228,7 @@ final class A2aServerPushFactory
         if (binding.pushStore != null)
         {
             adopters.put(binding.id, binding.pushStore.expire(OWN_KEY_PREFIX, (key, value) -> onOwnerExpired(binding, value)));
-            context.signaler().signalAt(context.clock().millis(), 0, id -> replay(binding));
+            context.signaler().signalAt(context.clock().millis() + config.pushReplayDelay().toMillis(), 0, id -> replay(binding));
         }
     }
 

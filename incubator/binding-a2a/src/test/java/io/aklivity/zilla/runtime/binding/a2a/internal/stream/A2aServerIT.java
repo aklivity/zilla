@@ -574,6 +574,7 @@ public class A2aServerIT
     @Specification({
         "${app}/push.replay/server",
         "${net}/push.deliver/server"})
+    @Configure(name = "zilla.binding.a2a.push.replay.delay", value = "PT0.5S")
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
@@ -586,6 +587,7 @@ public class A2aServerIT
     @Configuration("server.push.replay.yaml")
     @Specification({
         "${app}/subscribe.task.terminal.unsupported/server"})
+    @Configure(name = "zilla.binding.a2a.push.replay.delay", value = "PT0.5S")
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
@@ -599,6 +601,7 @@ public class A2aServerIT
     @Specification({
         "${app}/push.replay.retry/server",
         "${net}/push.deliver/server"})
+    @Configure(name = "zilla.binding.a2a.push.replay.delay", value = "PT0.5S")
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
@@ -671,6 +674,7 @@ public class A2aServerIT
     @Configuration("server.push.adopt.yaml")
     @Specification({
         "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.binding.a2a.push.replay.delay", value = "PT0.5S")
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
     @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
@@ -683,6 +687,7 @@ public class A2aServerIT
     @Configuration("server.push.orphan.yaml")
     @Specification({
         "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.binding.a2a.push.replay.delay", value = "PT0.5S")
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
     @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
@@ -695,6 +700,7 @@ public class A2aServerIT
     @Configuration("server.push.changed.yaml")
     @Specification({
         "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.binding.a2a.push.replay.delay", value = "PT0.5S")
     @Configure(name = "zilla.engine.node.instance.id", value = "node-2")
     @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
     @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
@@ -708,6 +714,7 @@ public class A2aServerIT
     @Specification({
         "${net}/push.config.get/client",
         "${app}/push.config.get/server"})
+    @Configure(name = "zilla.binding.a2a.push.replay.delay", value = "PT0.5S")
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
     @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
