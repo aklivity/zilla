@@ -47,6 +47,7 @@ public class A2aServerIT
         .external("app0")
         .external("net1")
         .external("net2")
+        .aroundStart(k3po::deferStartable)
         .clean();
 
     @Rule
