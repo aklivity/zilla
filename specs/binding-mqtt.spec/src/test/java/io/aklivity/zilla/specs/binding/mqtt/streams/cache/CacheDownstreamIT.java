@@ -90,4 +90,94 @@ public class CacheDownstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.end.client/client",
+        "${downstream}/publish.end.client/server"})
+    public void shouldPublishEndClient() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.abort.mid.stream/client",
+        "${downstream}/publish.abort.mid.stream/server"})
+    public void shouldPublishAbortMidStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/subscribe.end.client/client",
+        "${downstream}/subscribe.end.client/server"})
+    public void shouldSubscribeEndClient() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/subscribe.end.server/client",
+        "${downstream}/subscribe.end.server/server"})
+    public void shouldSubscribeEndServer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/subscribe.topic.filter.multi.level.wildcard/client",
+        "${downstream}/subscribe.topic.filter.multi.level.wildcard/server"})
+    public void shouldSubscribeTopicFilterMultiLevelWildcard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.retained.replace.on.subscribe/client",
+        "${downstream}/publish.retained.replace.on.subscribe/server"})
+    public void shouldPublishRetainedReplaceOnSubscribe() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.retained.clear.empty.payload/client",
+        "${downstream}/publish.retained.clear.empty.payload/server"})
+    public void shouldPublishRetainedClearEmptyPayload() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/subscribe.shared.round.robin/client",
+        "${downstream}/subscribe.shared.round.robin/server"})
+    public void shouldSubscribeSharedRoundRobin() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/session.will.message.deliver.on.abort/client",
+        "${downstream}/session.will.message.deliver.on.abort/server"})
+    public void shouldSessionWillMessageDeliverOnAbort() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/session.will.message.normal.disconnect.not.delivered/client",
+        "${downstream}/session.will.message.normal.disconnect.not.delivered/server"})
+    public void shouldSessionWillMessageNormalDisconnectNotDelivered() throws Exception
+    {
+        k3po.finish();
+    }
 }
