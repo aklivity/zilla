@@ -75,81 +75,81 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
-        "${downstream}/subscribe.topic.filter.single.level.wildcard/client",
-        "${downstream}/subscribe.topic.filter.single.level.wildcard/server"})
-    public void shouldSubscribeTopicFilterSingleLevelWildcard() throws Exception
+        "${downstream}/subscribe.receive.message.single.level.wildcard/client",
+        "${downstream}/subscribe.receive.message.single.level.wildcard/server"})
+    public void shouldSubscribeReceiveMessageSingleLevelWildcard() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${downstream}/publish.retained.replay.on.subscribe/client",
-        "${downstream}/publish.retained.replay.on.subscribe/server"})
-    public void shouldPublishRetainedReplayOnSubscribe() throws Exception
+        "${downstream}/subscribe.get.retained/client",
+        "${downstream}/subscribe.get.retained/server"})
+    public void shouldSubscribeGetRetained() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${downstream}/publish.end.client/client",
-        "${downstream}/publish.end.client/server"})
-    public void shouldPublishEndClient() throws Exception
+        "${downstream}/publish.client.sent.end/client",
+        "${downstream}/publish.client.sent.end/server"})
+    public void shouldPublishClientSentEnd() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${downstream}/publish.abort.mid.stream/client",
-        "${downstream}/publish.abort.mid.stream/server"})
-    public void shouldPublishAbortMidStream() throws Exception
+        "${downstream}/publish.client.sent.abort.mid.payload/client",
+        "${downstream}/publish.client.sent.abort.mid.payload/server"})
+    public void shouldPublishClientSentAbortMidPayload() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${downstream}/subscribe.end.client/client",
-        "${downstream}/subscribe.end.client/server"})
-    public void shouldSubscribeEndClient() throws Exception
+        "${downstream}/subscribe.client.sent.end/client",
+        "${downstream}/subscribe.client.sent.end/server"})
+    public void shouldSubscribeClientSentEnd() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${downstream}/subscribe.end.server/client",
-        "${downstream}/subscribe.end.server/server"})
-    public void shouldSubscribeEndServer() throws Exception
+        "${downstream}/subscribe.server.sent.end/client",
+        "${downstream}/subscribe.server.sent.end/server"})
+    public void shouldSubscribeServerSentEnd() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${downstream}/subscribe.topic.filter.multi.level.wildcard/client",
-        "${downstream}/subscribe.topic.filter.multi.level.wildcard/server"})
-    public void shouldSubscribeTopicFilterMultiLevelWildcard() throws Exception
+        "${downstream}/subscribe.receive.message.multi.level.wildcard/client",
+        "${downstream}/subscribe.receive.message.multi.level.wildcard/server"})
+    public void shouldSubscribeReceiveMessageMultiLevelWildcard() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${downstream}/publish.retained.replace.on.subscribe/client",
-        "${downstream}/publish.retained.replace.on.subscribe/server"})
-    public void shouldPublishRetainedReplaceOnSubscribe() throws Exception
+        "${downstream}/subscribe.get.retained.replaced/client",
+        "${downstream}/subscribe.get.retained.replaced/server"})
+    public void shouldSubscribeGetRetainedReplaced() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${downstream}/publish.retained.clear.empty.payload/client",
-        "${downstream}/publish.retained.clear.empty.payload/server"})
-    public void shouldPublishRetainedClearEmptyPayload() throws Exception
+        "${downstream}/publish.empty.retained.message/client",
+        "${downstream}/publish.empty.retained.message/server"})
+    public void shouldPublishEmptyRetainedMessage() throws Exception
     {
         k3po.finish();
     }
@@ -165,18 +165,18 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
-        "${downstream}/session.will.message.deliver.on.abort/client",
-        "${downstream}/session.will.message.deliver.on.abort/server"})
-    public void shouldSessionWillMessageDeliverOnAbort() throws Exception
+        "${downstream}/session.will.message.abort/client",
+        "${downstream}/session.will.message.abort/server"})
+    public void shouldSessionWillMessageAbort() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${downstream}/session.will.message.normal.disconnect.not.delivered/client",
-        "${downstream}/session.will.message.normal.disconnect.not.delivered/server"})
-    public void shouldSessionWillMessageNormalDisconnectNotDelivered() throws Exception
+        "${downstream}/session.will.message.normal.disconnect/client",
+        "${downstream}/session.will.message.normal.disconnect/server"})
+    public void shouldSessionWillMessageNormalDisconnect() throws Exception
     {
         k3po.finish();
     }
