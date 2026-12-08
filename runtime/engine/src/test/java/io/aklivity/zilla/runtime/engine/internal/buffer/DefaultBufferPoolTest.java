@@ -136,9 +136,9 @@ public class DefaultBufferPoolTest
     private final List<Long> exhausted = new ArrayList<>();
 
     private DefaultBufferPool newPool(
-        int maxRunCapacity)
+        int maxSpanCapacity)
     {
-        return new DefaultBufferPool(POOL_CAPACITY, SLOT_CAPACITY, maxRunCapacity,
+        return new DefaultBufferPool(POOL_CAPACITY, SLOT_CAPACITY, maxSpanCapacity,
             exhausted::add);
     }
 
@@ -157,7 +157,7 @@ public class DefaultBufferPoolTest
     }
 
     @Test
-    public void acquireShouldCoverContiguousRunOfSlots()
+    public void acquireShouldCoverContiguousSpanOfSlots()
     {
         DefaultBufferPool pool = newPool(POOL_CAPACITY);
 
@@ -211,7 +211,7 @@ public class DefaultBufferPoolTest
     }
 
     @Test
-    public void acquireShouldRejectAboveMaximumRunCapacity()
+    public void acquireShouldRejectAboveMaximumSpanCapacity()
     {
         DefaultBufferPool pool = newPool(64);
 
@@ -222,7 +222,7 @@ public class DefaultBufferPoolTest
     }
 
     @Test
-    public void acquireShouldClampMaximumRunCapacityToSlotAndPoolCapacity()
+    public void acquireShouldClampMaximumSpanCapacityToSlotAndPoolCapacity()
     {
         assertTrue(newPool(1).acquire(1L, SLOT_CAPACITY) >= 0);
         assertEquals(BufferPool.NO_SLOT, newPool(1).acquire(1L, SLOT_CAPACITY + 1));
@@ -324,7 +324,7 @@ public class DefaultBufferPoolTest
     }
 
     @Test
-    public void reacquireShouldRejectAboveMaximumRunCapacity()
+    public void reacquireShouldRejectAboveMaximumSpanCapacity()
     {
         DefaultBufferPool pool = newPool(64);
         int slot = pool.acquire(1L, 32);
@@ -342,10 +342,10 @@ public class DefaultBufferPoolTest
     {
         DefaultBufferPool pool = newPool(POOL_CAPACITY);
         int single = pool.acquire(1L);
-        int run = pool.acquire(2L, 48);
+        int span = pool.acquire(2L, 48);
 
         assertEquals(SLOT_CAPACITY - 4, pool.buffer(single, 4).capacity());
-        assertEquals(48 - 16, pool.buffer(run, 16).capacity());
+        assertEquals(48 - 16, pool.buffer(span, 16).capacity());
     }
 
     @Test

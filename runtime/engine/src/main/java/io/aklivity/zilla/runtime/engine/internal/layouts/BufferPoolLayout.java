@@ -54,7 +54,7 @@ public final class BufferPoolLayout implements AutoCloseable
     {
         private int slotCount;
         private int slotCapacity;
-        private int maxRunCapacity = DefaultBufferPool.DEFAULT_MAX_RUN_CAPACITY;
+        private int maxSpanCapacity = DefaultBufferPool.DEFAULT_MAX_SPAN_CAPACITY;
         private LongConsumer exhausted = value -> {};
         private Path path;
         private boolean readonly;
@@ -73,10 +73,10 @@ public final class BufferPoolLayout implements AutoCloseable
             return this;
         }
 
-        public Builder maxRunCapacity(
-            int maxRunCapacity)
+        public Builder maxSpanCapacity(
+            int maxSpanCapacity)
         {
-            this.maxRunCapacity = maxRunCapacity;
+            this.maxSpanCapacity = maxSpanCapacity;
             return this;
         }
 
@@ -130,7 +130,7 @@ public final class BufferPoolLayout implements AutoCloseable
                 slotCapacity = slotCountIndex / slotCount - DefaultBufferPool.TRAILER_ENTRY_LENGTH;
             }
 
-            return new BufferPoolLayout(new DefaultBufferPool(slotCapacity, slotCount, maxRunCapacity, mapped, exhausted));
+            return new BufferPoolLayout(new DefaultBufferPool(slotCapacity, slotCount, maxSpanCapacity, mapped, exhausted));
         }
     }
 }

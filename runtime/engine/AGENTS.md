@@ -130,13 +130,13 @@ needed.
 
 Each worker owns one `BufferPool` backed by a file in the engine directory, so its
 size is not free. The pool is a set of equal slots (`buffer.slot.capacity`, default
-32 KiB); a handle covers a contiguous run of one or more slots, and every slot of a
-run counts against the pool.
+32 KiB); a handle covers a contiguous span of one or more slots, and every slot of a
+span counts against the pool.
 
 - `buffer.pool.capacity` defaults to `buffer.slot.capacity * worker.capacity`, that
   is one slot per stream the worker can hold. That default does not leave room for
-  runs of more than one slot: size the pool to cover one slot per stream **plus**
-  the slots of the runs held concurrently, or raise `buffer.pool.capacity`.
+  spans of more than one slot: size the pool to cover one slot per stream **plus**
+  the slots of the spans held concurrently, or raise `buffer.pool.capacity`.
 - `worker.capacity` is the largest power of two of entries that fit in
   `memory.percentage` (default 0.25) of total memory and `disk.percentage` (default
   0.75) of usable disk in the engine directory, split across workers. An entry is
@@ -146,7 +146,7 @@ run counts against the pool.
   about 8,180 entries and `worker.capacity` is 4096. The pool is then 4096 slots,
   128 MiB per worker. This assumes the disk limit is not lower.
 - The slot count must be a power of two, so grow `buffer.pool.capacity` by doubling.
-- `buffer.run.capacity` (default 1 MiB) is the maximum capacity of a single run. It is
+- `buffer.span.capacity` (default 1 MiB) is the maximum capacity of a single span. It is
   never below `buffer.slot.capacity` and never above the pool capacity. Requests above
   it fail without a search.
 - A failed sized `acquire` or `reacquire` increments the `engine.buffer.pool.exhausted`

@@ -401,7 +401,7 @@ public class EngineWorker implements EngineContext, Agent
                 .path(config.directory().resolve(String.format("buffers%d", index)))
                 .slotCapacity(config.bufferSlotCapacity())
                 .slotCount(config.bufferPoolCapacity() / config.bufferSlotCapacity())
-                .maxRunCapacity(config.bufferRunCapacity())
+                .maxSpanCapacity(config.bufferSpanCapacity())
                 .exhausted(this::onBufferPoolExhausted)
                 .readonly(readonly)
                 .build();

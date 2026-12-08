@@ -80,7 +80,7 @@ public class EngineConfiguration extends Configuration
     public static final DoublePropertyDef ENGINE_DISK_PERCENTAGE;
     public static final IntPropertyDef ENGINE_BUFFER_POOL_CAPACITY;
     public static final IntPropertyDef ENGINE_BUFFER_SLOT_CAPACITY;
-    public static final IntPropertyDef ENGINE_BUFFER_RUN_CAPACITY;
+    public static final IntPropertyDef ENGINE_BUFFER_SPAN_CAPACITY;
     public static final IntPropertyDef ENGINE_STREAMS_BUFFER_CAPACITY;
     public static final IntPropertyDef ENGINE_EVENTS_BUFFER_CAPACITY;
     public static final IntPropertyDef ENGINE_COUNTERS_BUFFER_CAPACITY;
@@ -155,7 +155,7 @@ public class EngineConfiguration extends Configuration
         ENGINE_WORKER_CAPACITY_LIMIT = config.property("worker.capacity.limit", EngineConfiguration::defaultWorkerCapacityLimit);
         ENGINE_BUFFER_POOL_CAPACITY = config.property("buffer.pool.capacity", EngineConfiguration::defaultBufferPoolCapacity);
         ENGINE_BUFFER_SLOT_CAPACITY = config.property("buffer.slot.capacity", 32 * 1024);
-        ENGINE_BUFFER_RUN_CAPACITY = config.property("buffer.run.capacity", DefaultBufferPool.DEFAULT_MAX_RUN_CAPACITY);
+        ENGINE_BUFFER_SPAN_CAPACITY = config.property("buffer.span.capacity", DefaultBufferPool.DEFAULT_MAX_SPAN_CAPACITY);
         ENGINE_STREAMS_BUFFER_CAPACITY = config.property("streams.buffer.capacity",
                 EngineConfiguration::defaultStreamsBufferCapacity);
         ENGINE_EVENTS_BUFFER_CAPACITY = config.property("events.buffer.capacity", 4 * 64 * 1024);
@@ -292,9 +292,9 @@ public class EngineConfiguration extends Configuration
         return ENGINE_BUFFER_POOL_CAPACITY.getAsInt(this);
     }
 
-    public int bufferRunCapacity()
+    public int bufferSpanCapacity()
     {
-        return ENGINE_BUFFER_RUN_CAPACITY.getAsInt(this);
+        return ENGINE_BUFFER_SPAN_CAPACITY.getAsInt(this);
     }
 
     public int bufferSlotCapacity()

@@ -76,7 +76,7 @@ public final class EngineRule implements TestRule
     // needed by test annotations
     public static final String ENGINE_BUFFER_POOL_CAPACITY_NAME = "zilla.engine.buffer.pool.capacity";
     public static final String ENGINE_BUFFER_SLOT_CAPACITY_NAME = "zilla.engine.buffer.slot.capacity";
-    public static final String ENGINE_BUFFER_RUN_CAPACITY_NAME = "zilla.engine.buffer.run.capacity";
+    public static final String ENGINE_BUFFER_SPAN_CAPACITY_NAME = "zilla.engine.buffer.span.capacity";
     public static final String ENGINE_CACERTS_STORE_TYPE_NAME = "zilla.engine.cacerts.store.type";
     public static final String ENGINE_CACERTS_STORE_NAME = "zilla.engine.cacerts.store";
     public static final String ENGINE_CACERTS_STORE_PASS_NAME = "zilla.engine.cacerts.store.pass";
