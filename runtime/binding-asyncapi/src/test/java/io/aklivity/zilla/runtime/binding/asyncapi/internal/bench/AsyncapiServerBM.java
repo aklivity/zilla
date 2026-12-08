@@ -129,7 +129,8 @@ public class AsyncapiServerBM
 
             final byte[] tag = new byte[Math.max(size - 40, 1)];
             Arrays.fill(tag, (byte) 'x');
-            final byte[] body = ("{\"id\":1,\"name\":\"Snoopy\",\"tag\":\"" + new String(tag, US_ASCII) + "\"}").getBytes(US_ASCII);
+            final String json = "{\"id\":1,\"name\":\"Snoopy\",\"tag\":\"" + new String(tag, US_ASCII) + "\"}";
+            final byte[] body = json.getBytes(US_ASCII);
             bodyLength = body.length;
 
             final byte[] head = ("POST /pets HTTP/1.1\r\n" +
