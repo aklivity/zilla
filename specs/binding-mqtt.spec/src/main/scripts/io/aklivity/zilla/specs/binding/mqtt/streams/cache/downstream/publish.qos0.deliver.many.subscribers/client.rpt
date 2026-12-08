@@ -176,6 +176,7 @@ connected
 write zilla:data.ext ${mqtt:dataEx()
                              .typeId(zilla:id("mqtt"))
                              .publish()
+                                .format("TEXT")
                                 .build()
                              .build()}
 write "message"
