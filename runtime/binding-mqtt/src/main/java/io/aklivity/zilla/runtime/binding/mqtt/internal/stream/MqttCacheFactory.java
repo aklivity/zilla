@@ -88,6 +88,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int NO_PACKET_ID = 0;
     private static final int WILL_SIGNAL_ID = 1;
     private static final int PEER_PUBLISH_MAXIMUM = 1024;
+    private static final int UPSTREAM_PUBLISH_SLOTS = 6;
     private static final byte[] LIVE_RETAINED = {1};
     private static final String PEER_CLIENT_ID_PREFIX = "zilla:peer:";
     private static final int SESSION_STATE_STORED_MASK = 1 << 6;
@@ -104,6 +105,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final ExtensionFW extensionRO = new ExtensionFW();
     private final MqttBeginExFW mqttBeginExRO = new MqttBeginExFW();
     private final MqttDataExFW mqttDataExRO = new MqttDataExFW();
+    private final MqttDataExFW messageExRO = new MqttDataExFW();
     private final MqttFlushExFW mqttFlushExRO = new MqttFlushExFW();
     private final OctetsFW emptyRO = new OctetsFW().wrap(new UnsafeBufferEx(new byte[0]), 0, 0);
 
@@ -526,6 +528,13 @@ public final class MqttCacheFactory implements MqttStreamFactory
         }
     }
 
+    private static int publishSlot(
+        int qos,
+        int retain)
+    {
+        return qos * 2 + (retain != 0 ? 1 : 0);
+    }
+
     private static boolean isWildcard(
         String pattern)
     {
@@ -607,7 +616,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private MqttPublishDataExFW publish()
         {
-            return new MqttDataExFW().wrap(buffer, offset, offset + extensionLength).publish();
+            return messageExRO.wrap(buffer, offset, offset + extensionLength).publish();
         }
 
         private Message heap()
@@ -1487,7 +1496,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final class UpstreamSessionStream extends CacheStream
     {
         private final CacheBinding cache;
-        private final Map<String, UpstreamPublishStream> publishes = new HashMap<>();
+        private final Map<String, UpstreamPublishStream[]> publishes = new HashMap<>();
         private final List<Message> pending = new ArrayList<>();
         private final Map<Message, Runnable> pendingAcks = new IdentityHashMap<>();
         private final Int2ObjectHashMap<Runnable> inFlight = new Int2ObjectHashMap<>();
@@ -1563,16 +1572,36 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final int qos = message.publish().qos();
             final int retain = message.flags & RETAIN_FLAG;
-            final String key = message.topic + "|" + qos + "|" + retain;
 
-            final UpstreamPublishStream stream = publishes.computeIfAbsent(key, k ->
+            UpstreamPublishStream[] streams = publishes.get(message.topic);
+            if (streams == null)
             {
-                final UpstreamPublishStream s = new UpstreamPublishStream(this, message.topic, qos, retain);
-                s.doInitialBegin();
-                return s;
-            });
+                streams = new UpstreamPublishStream[UPSTREAM_PUBLISH_SLOTS];
+                publishes.put(message.topic, streams);
+            }
+
+            final int slot = publishSlot(qos, retain);
+            UpstreamPublishStream stream = streams[slot];
+            if (stream == null)
+            {
+                stream = new UpstreamPublishStream(this, message.topic, qos, retain);
+                stream.doInitialBegin();
+                streams[slot] = stream;
+            }
 
             stream.enqueue(message, qos == 0 ? NO_PACKET_ID : allocatePacketId(), pendingAcks.remove(message));
+        }
+
+        private void release(
+            UpstreamPublishStream stream)
+        {
+            final UpstreamPublishStream[] streams = publishes.get(stream.topic);
+            final int slot = publishSlot(stream.qos, stream.retain);
+
+            if (streams != null && streams[slot] == stream)
+            {
+                streams[slot] = null;
+            }
         }
 
         private int allocatePacketId()
@@ -1682,7 +1711,16 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void close(
             long traceId)
         {
-            publishes.values().forEach(p -> p.doInitialAbort(traceId));
+            publishes.values().forEach(streams ->
+            {
+                for (UpstreamPublishStream stream : streams)
+                {
+                    if (stream != null)
+                    {
+                        stream.doInitialAbort(traceId);
+                    }
+                }
+            });
             publishes.clear();
             pendingAcks.values().forEach(Runnable::run);
             pendingAcks.clear();
@@ -1887,7 +1925,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             ResetFW reset)
         {
             state = StreamState.closeInitial(state);
-            session.publishes.values().remove(this);
+            session.release(this);
             queue.forEach(Outbound::complete);
             unacknowledged.forEach(Outbound::complete);
             queue.clear();
