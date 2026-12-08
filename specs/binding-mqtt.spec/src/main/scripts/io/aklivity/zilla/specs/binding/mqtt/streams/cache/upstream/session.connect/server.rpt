@@ -14,7 +14,7 @@
 # under the License.
 #
 
-accept "zilla://streams/app0"
+accept "zilla://streams/app1"
         option zilla:window 8192
         option zilla:transmission "duplex"
 
@@ -24,7 +24,7 @@ read zilla:begin.ext ${mqtt:matchBeginEx()
                              .typeId(zilla:id("mqtt"))
                              .session()
                                 .flags("CLEAN_START")
-                                .clientId("zilla-cache-0")
+                                .clientId("zilla:6d5a3f0e-2b7c-4c1a-9e0d-3f4b8a7c1d52")
                                 .build()
                              .build()}
 
@@ -36,7 +36,7 @@ write zilla:begin.ext ${mqtt:beginEx()
                                 .publishQosMax(2)
                                 .packetSizeMax(33792)
                                 .capabilities("RETAIN", "WILDCARD", "SUBSCRIPTION_IDS", "SHARED_SUBSCRIPTIONS")
-                                .clientId("zilla-cache-0")
+                                .clientId("zilla:6d5a3f0e-2b7c-4c1a-9e0d-3f4b8a7c1d52")
                                 .build()
                               .build()}
 
