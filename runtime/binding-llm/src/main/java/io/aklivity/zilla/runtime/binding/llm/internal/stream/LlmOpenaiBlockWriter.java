@@ -31,6 +31,7 @@ final class LlmOpenaiBlockWriter
     static final int REJECT = 2;
     static final int STALL = 3;
     static final int RETRY = 4;
+    static final int OVERSIZE = 5;
 
     static final int ACTION_DROP = 0;
     static final int ACTION_COPY = 1;
@@ -129,6 +130,22 @@ final class LlmOpenaiBlockWriter
         generator.reset();
         wrap(buffer, origin, buffer.capacity());
         generator.writeStartObject();
+    }
+
+    void beginRaw(
+        MutableDirectBufferEx buffer,
+        int origin)
+    {
+        this.buffer = buffer;
+        this.origin = origin;
+        this.carried = 0;
+        this.flushed = 0;
+        this.closing = null;
+        this.closingTaken = 0;
+        this.depth = 0;
+
+        generator.reset();
+        wrap(buffer, origin, buffer.capacity());
     }
 
     void beginMember(

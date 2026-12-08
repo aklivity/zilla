@@ -53,7 +53,6 @@ final class LlmReasoningScanner
     private final char[][] closeDelimiters;
     private final char[] held;
     private final JsonStringView heldChars;
-    private final int minBlock;
 
     private int heldLength;
     private int inside;
@@ -71,15 +70,9 @@ final class LlmReasoningScanner
         this.tags = delimiters.tags;
         this.openDelimiters = delimiters.open;
         this.closeDelimiters = delimiters.close;
-        this.minBlock = delimiters.minBlock;
         this.held = new char[delimiters.capacity];
         this.heldChars = new HeldChars();
         this.inside = OUTSIDE;
-    }
-
-    int minBlock()
-    {
-        return minBlock;
     }
 
     int pending()
@@ -436,7 +429,6 @@ final class LlmReasoningScanner
         private final char[][] open;
         private final char[][] close;
         private final int capacity;
-        private final int minBlock;
 
         private Delimiters(
             Collection<String> tags)
@@ -446,17 +438,14 @@ final class LlmReasoningScanner
             this.close = new char[this.tags.length][];
 
             int capacity = 0;
-            int minBlock = Integer.MAX_VALUE;
             for (int index = 0; index < this.tags.length; index++)
             {
                 open[index] = ("<" + this.tags[index] + ">").toCharArray();
                 close[index] = ("</" + this.tags[index] + ">").toCharArray();
                 capacity = Math.max(capacity, close[index].length);
-                minBlock = Math.min(minBlock, open[index].length + close[index].length);
             }
 
             this.capacity = capacity;
-            this.minBlock = minBlock;
         }
     }
 }

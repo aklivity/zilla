@@ -283,12 +283,6 @@ public class LlmReasoningScannerTest
     }
 
     @Test
-    public void shouldReportShortestBlockLength()
-    {
-        assertThat(new LlmReasoningScanner(Set.of("think", "ab")).minBlock(), equalTo(9));
-    }
-
-    @Test
     public void shouldEmitEmptyBlock()
     {
         scanner.begin();

@@ -131,7 +131,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private static final int ARGS_DONE = 2;
     private static final int ARGS_HELD = 3;
     private static final int ARGS_WAIT = 4;
-    private static final int MIN_TEXT_INPUT = "\"content\":\"\"".length();
     private static final String MEMBER_TEXT = "text";
     private static final byte[] REASONING_PREFIX = "{\"text\":\"".getBytes(UTF_8);
     private static final byte[] REASONING_SUFFIX = "\"}".getBytes(UTF_8);
@@ -149,8 +148,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private static final DirectBufferEx CONTROL_CONTINUE = new UnsafeBufferEx(",".getBytes(UTF_8));
     private static final String SHARED_PREFIX = "x:";
 
-    private static final int MIN_WINDOW = 64;
-    private static final int CONTROL_GROWTH = 3;
 
 
     private static final String MEMBER_STREAM = "stream";
@@ -241,14 +238,11 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private final LlmOpenaiServerDecoder decodeToolCallsStart = this::decodeToolCallsStart;
     private final LlmOpenaiServerDecoder decodeToolCalls = this::decodeToolCalls;
     private final LlmOpenaiServerDecoder decodeAnnotationsStart = this::decodeAnnotationsStart;
-    private final LlmOpenaiServerDecoder decodeAnnotations = this::decodeAnnotations;
     private final LlmOpenaiServerDecoder decodeToolsStart = this::decodeToolsStart;
     private final LlmOpenaiServerDecoder decodeTools = this::decodeTools;
     private final LlmOpenaiServerDecoder decodeParts = this::decodeParts;
+    private final LlmOpenaiServerDecoder decodeCapture = this::decodeCapture;
     private final LlmOpenaiServerDecoder decodePart = this::decodePart;
-    private final LlmOpenaiServerDecoder decodeImageBlock = this::decodeImageBlock;
-    private final LlmOpenaiServerDecoder decodeAudioBlock = this::decodeAudioBlock;
-    private final LlmOpenaiServerDecoder decodeDocumentBlock = this::decodeDocumentBlock;
     private final LlmOpenaiServerDecoder decodeBlockKey = this::decodeBlockKey;
     private final LlmOpenaiServerDecoder decodeBlockFunction = this::decodeBlockFunction;
     private final LlmOpenaiServerDecoder decodeBlockFunctionKey = this::decodeBlockFunctionKey;
@@ -281,8 +275,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private final LlmBlockHandler controlStopText = this::onControlStopText;
     private final LlmBlockHandler controlTier = this::onControlTier;
     private final LlmBlockHandler controlValue = this::onControlValue;
+    private final LlmBlockHandler captureValue = this::onCaptureValue;
     private final LlmBlockHandler rootControl = this::onRootControl;
-    private final LlmOpenaiServerDecoder decodeTool = this::decodeTool;
     private final LlmOpenaiServerDecoder decodeBlockStart = this::decodeBlockStart;
     private final LlmOpenaiServerDecoder decodeBlockFlush = this::decodeBlockFlush;
     private final LlmOpenaiServerDecoder decodeText = this::decodeText;
@@ -1605,7 +1599,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             {
             case START_ARRAY:
                 server.capture(LlmSectionType.CITATIONS, server.message, decodeMessage);
-                server.decoder = decodeAnnotations;
+                server.decoder = decodeCapture;
                 break;
             case VALUE_NULL:
                 server.decoder = decodeMessage;
@@ -1615,53 +1609,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                 break decode;
             }
 
-        }
-
-        return server.position();
-    }
-
-    private int decodeAnnotations(
-        LlmOpenaiServer server,
-        long traceId,
-        long authorization,
-        long budgetId,
-        int reserved,
-        DirectBufferEx buffer,
-        int offset,
-        int progress,
-        int limit)
-    {
-        final JsonParserEx parser = server.parser;
-
-        while (server.decoder == decodeAnnotations && parser.hasNextEvent())
-        {
-            final JsonEvent event = parser.nextEvent();
-            final boolean deferred = event == JsonEvent.VALUE_STRING && parser.deferredBytes();
-
-            switch (event)
-            {
-            case START_OBJECT:
-            case START_ARRAY:
-                server.captureDepth++;
-                break;
-            case END_OBJECT:
-            case END_ARRAY:
-                server.captureDepth--;
-                break;
-            case VALUE_STRING:
-                if (deferred)
-                {
-                    parser.consumed(parser.getStringView().length());
-                }
-                break;
-            default:
-                break;
-            }
-
-            if (server.captureDepth == 0 && !deferred)
-            {
-                server.endCapture(traceId, authorization);
-            }
         }
 
         return server.position();
@@ -1762,6 +1709,10 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                 if (outcome == LlmOpenaiBlockWriter.REJECT)
                 {
                     server.onDecodeParseError(traceId);
+                }
+                else if (outcome == LlmOpenaiBlockWriter.OVERSIZE)
+                {
+                    server.onDecodeInvalidRequest(traceId, MESSAGE_ATTRIBUTE_TOO_LARGE);
                 }
                 else if (outcome == LlmOpenaiBlockWriter.STALL)
                 {
@@ -2343,7 +2294,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                 server.probe.begin(LlmSectionType.TOOL_DEFINITION);
                 server.capture(LlmSectionType.TOOL_DEFINITION, -1, decodeTools);
                 server.probing = true;
-                server.decoder = decodeTool;
+                server.decoder = decodeCapture;
                 break;
             case END_ARRAY:
                 server.decoder = decodeRoot;
@@ -2527,12 +2478,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             server.capture(blockType, server.message, decodeParts);
             server.probing = true;
-            server.decoder = switch (blockType)
-            {
-            case USER_IMAGE -> decodeImageBlock;
-            case USER_AUDIO -> decodeAudioBlock;
-            default -> decodeDocumentBlock;
-            };
+            server.decoder = decodeCapture;
         }
 
         return server.position();
@@ -2587,7 +2533,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         return server.position();
     }
 
-    private int decodeImageBlock(
+    private int decodeCapture(
         LlmOpenaiServer server,
         long traceId,
         long authorization,
@@ -2598,119 +2544,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         int progress,
         int limit)
     {
-        final JsonParserEx parser = server.parser;
-
-        while (server.decoder == decodeImageBlock && parser.hasNextEvent())
-        {
-            final JsonEvent event = parser.nextEvent();
-            final boolean deferred = event == JsonEvent.VALUE_STRING && parser.deferredBytes();
-
-            server.probe.onEvent(event, parser);
-            server.captureDepth = server.probe.depth();
-
-            if (server.captureDepth == 0 && !deferred)
-            {
-                server.endCapture(traceId, authorization);
-            }
-        }
-
-        return server.position();
-    }
-
-    private int decodeAudioBlock(
-        LlmOpenaiServer server,
-        long traceId,
-        long authorization,
-        long budgetId,
-        int reserved,
-        DirectBufferEx buffer,
-        int offset,
-        int progress,
-        int limit)
-    {
-        final JsonParserEx parser = server.parser;
-
-        while (server.decoder == decodeAudioBlock && parser.hasNextEvent())
-        {
-            final JsonEvent event = parser.nextEvent();
-            final boolean deferred = event == JsonEvent.VALUE_STRING && parser.deferredBytes();
-
-            server.probe.onEvent(event, parser);
-            server.captureDepth = server.probe.depth();
-
-            if (server.captureDepth == 0 && !deferred)
-            {
-                server.endCapture(traceId, authorization);
-            }
-        }
-
-        return server.position();
-    }
-
-    private int decodeDocumentBlock(
-        LlmOpenaiServer server,
-        long traceId,
-        long authorization,
-        long budgetId,
-        int reserved,
-        DirectBufferEx buffer,
-        int offset,
-        int progress,
-        int limit)
-    {
-        final JsonParserEx parser = server.parser;
-
-        while (server.decoder == decodeDocumentBlock && parser.hasNextEvent())
-        {
-            final JsonEvent event = parser.nextEvent();
-            final boolean deferred = event == JsonEvent.VALUE_STRING && parser.deferredBytes();
-
-            server.probe.onEvent(event, parser);
-            server.captureDepth = server.probe.depth();
-
-            if (server.captureDepth == 0 && !deferred)
-            {
-                server.endCapture(traceId, authorization);
-            }
-        }
-
-        return server.position();
-    }
-
-    private int decodeTool(
-        LlmOpenaiServer server,
-        long traceId,
-        long authorization,
-        long budgetId,
-        int reserved,
-        DirectBufferEx buffer,
-        int offset,
-        int progress,
-        int limit)
-    {
-        final JsonParserEx parser = server.parser;
-
-        while (server.decoder == decodeTool && parser.hasNextEvent())
-        {
-            final JsonEvent event = parser.nextEvent();
-            final boolean deferred = event == JsonEvent.VALUE_STRING && parser.deferredBytes();
-
-            if (server.probe.onEvent(event, parser) == LlmAttributeProbe.Status.REJECTED)
-            {
-                server.onDecodeInvalidRequest(traceId, MESSAGE_ATTRIBUTE_TOO_LARGE);
-            }
-            else
-            {
-                server.captureDepth = server.probe.depth();
-
-                if (server.captureDepth == 0 && !deferred)
-                {
-                    server.endCapture(traceId, authorization);
-                }
-            }
-        }
-
-        return server.position();
+        return decodeBlock(server, traceId, authorization, decodeCapture, captureValue);
     }
 
     private int decodeText(
@@ -2977,6 +2811,32 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         JsonEvent event,
         JsonParserEx parser)
     {
+        if (stageRaw(server, event, parser))
+        {
+            server.endControlCapture();
+        }
+
+        return LlmOpenaiBlockWriter.MORE;
+    }
+
+    private int onCaptureValue(
+        LlmOpenaiServer server,
+        JsonEvent event,
+        JsonParserEx parser)
+    {
+        if (stageRaw(server, event, parser))
+        {
+            server.endCapture();
+        }
+
+        return LlmOpenaiBlockWriter.MORE;
+    }
+
+    private boolean stageRaw(
+        LlmOpenaiServer server,
+        JsonEvent event,
+        JsonParserEx parser)
+    {
         final boolean deferred = event == JsonEvent.VALUE_STRING && parser.deferredBytes();
         final int length = deferred ? parser.getStringView().length() : 0;
 
@@ -2999,12 +2859,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             break;
         }
 
-        if (server.captureDepth == 0 && !deferred)
-        {
-            server.endControlCapture();
-        }
-
-        return LlmOpenaiBlockWriter.MORE;
+        return server.captureDepth == 0 && !deferred;
     }
 
     private int decodeSkip(
@@ -3225,7 +3080,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private int optionsTaken;
 
         private LlmOpenaiServerDecoder captureThen;
-        private boolean captureOpen;
         private int captureDepth;
         private int captureFrom;
 
@@ -3465,54 +3319,37 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             }
             else
             {
-                final int window = stream == null ? limit - offset
-                    : exact() ? limit - offset
-                    : (int) Math.min(limit - offset, decodeRoom());
+                final boolean held = decoder == decodeTextHeld;
+                final int windowLimit = held ? decodedWindowLimit : limit;
+                final boolean windowLast = decodedLast && windowLimit == limit;
 
-                if (window >= Math.min(MIN_WINDOW, limit - offset) || exact())
+                decodedWindowLast = windowLast;
+                final LlmOpenaiServerDecoder previous = decoder;
+
+                decodedWindowLimit = windowLimit;
+                decodeTraceId = traceId;
+                decodeAuthorization = authorization;
+
+                if (!held)
                 {
-                    final boolean held = decoder == decodeTextHeld;
-                    final int windowLimit = held ? decodedWindowLimit : offset + window;
-                    final boolean windowLast = decodedLast && windowLimit == limit;
+                    parser.wrap(buffer, offset, windowLimit, windowLast);
+                }
 
-                    decodedWindowLast = windowLast;
-                    final LlmOpenaiServerDecoder previous = decoder;
+                try
+                {
+                    progress = decoder.decode(this, traceId, authorization, budgetId, reserved,
+                        buffer, offset, progress, limit);
+                }
+                catch (JsonException ex)
+                {
+                    onDecodeParseError(traceId);
+                }
 
-                    decodedWindowLimit = windowLimit;
-                    decodeTraceId = traceId;
-                    decodeAuthorization = authorization;
+                final boolean stalled = decoder == previous;
 
-                    if (!held)
-                    {
-                        parser.wrap(buffer, offset, windowLimit, windowLast);
-                    }
-
-                    try
-                    {
-                        progress = decoder.decode(this, traceId, authorization, budgetId, reserved,
-                            buffer, offset, progress, limit);
-                    }
-                    catch (JsonException ex)
-                    {
-                        onDecodeParseError(traceId);
-                    }
-
-                    final boolean stalled = decoder == previous;
-
-                    if (captureOpen)
-                    {
-                        if (stalled)
-                        {
-                            flushCapture(traceId, authorization, false);
-                            progress = position();
-                        }
-                    }
-
-                    if (stalled && windowLast && decoder != decodeEnd && decoder != decodeIgnore &&
-                        !(exact() && available() == 0))
-                    {
-                        onDecodeParseError(traceId);
-                    }
+                if (stalled && windowLast && decoder != decodeEnd && decoder != decodeIgnore && available() != 0)
+                {
+                    onDecodeParseError(traceId);
                 }
             }
 
@@ -3546,56 +3383,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             int from)
         {
             return from == 0 && decodeSlot != NO_SLOT;
-        }
-
-        private boolean exact()
-        {
-            return decoder == decodeText || decoder == decodeTextContinue || decoder == decodeTextHeld ||
-                decoder == decodeTextTail || block() || structure() || decoder == decodeRootEnd;
-        }
-
-        private boolean block()
-        {
-            return decoder == decodeRootControl || decoder == decodeControlSeparator || decoder == decodeControlValue ||
-                decoder == decodeControlStream || decoder == decodeControlOptions || decoder == decodeControlOptionsKey ||
-                decoder == decodeControlUsage || decoder == decodeControlObfuscation || decoder == decodeControlStop ||
-                decoder == decodeControlStopText || decoder == decodeControlTier || decoder == decodeControlMember ||
-                decoder == decodeToolCallsStart || decoder == decodeToolCalls ||
-                decoder == decodeBlockKey || decoder == decodeBlockFunction || decoder == decodeBlockFunctionKey ||
-                decoder == decodeBlockDrop || decoder == decodeBlockCopy || decoder == decodeBlockUnescape ||
-                decoder == decodeBlockUnescaped || decoder == decodeBlockFlush;
-        }
-
-        private boolean structure()
-        {
-            return decoder == decodeLookahead || decoder == decodeStart || decoder == decodeRootStart ||
-                decoder == decodeRootControlEnd ||
-                decoder == decodeRoot || decoder == decodeMessagesStart || decoder == decodeMessages ||
-                decoder == decodeMessage || decoder == decodeRole || decoder == decodeToolCallId ||
-                decoder == decodeContent || decoder == decodeSkip || decoder == decodeMaxOutputTokensValue ||
-                decoder == decodeEnd || decoder == decodeIgnore;
-        }
-
-        private int decodeRoom()
-        {
-            return decoder == decodeTools || decoder == decodeTool ? available() : decodeTransformRoom();
-        }
-
-        private int decodeTransformRoom()
-        {
-            final int framing = REASONING_PREFIX.length + REASONING_SUFFIX.length;
-            final boolean inside = decoder == decodeText && scanType != null;
-            final boolean assistant = decoder == decodeText
-                ? textType == LlmSectionType.ASSISTANT_TEXT
-                : "assistant".equals(role);
-            final int minBlock = scanner.minBlock();
-            final int reserve = inside ? REASONING_SUFFIX.length : framing;
-            final int sections = 1 + (framing + MIN_TEXT_INPUT - 1) / MIN_TEXT_INPUT;
-            final int blocks = 1 + (2 * framing + minBlock - 1) / minBlock;
-            final int textGrowth = assistant ? Math.max(sections, blocks) : sections;
-            final int growth = decoder == decodeText ? textGrowth : Math.max(textGrowth, CONTROL_GROWTH);
-
-            return Math.max(available() - reserve, 0) / growth;
         }
 
         private int credit()
@@ -3654,14 +3441,16 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             int blockMessage,
             LlmOpenaiServerDecoder then)
         {
-            final int from = position() - 1;
-
             onDecodeBlock(type, blockMessage, null);
 
             captureThen = then;
-            captureOpen = true;
             captureDepth = 1;
-            captureFrom = from;
+            captureFrom = position() - 1;
+
+            writing = writer();
+            writing.beginRaw(blockBuffer(), 0);
+            probe.consuming(false);
+            stageCapture();
         }
 
         private void onDecodeRootKey(
@@ -3826,30 +3615,10 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             }
         }
 
-        private void endCapture(
-            long traceId,
-            long authorization)
+        private void endCapture()
         {
-            flushCapture(traceId, authorization, captureThen != decodeRootControl);
-
-            captureOpen = false;
-            probing = false;
-            decoder = decoder == decodeIgnore ? decoder : captureThen;
-        }
-
-        private void flushCapture(
-            long traceId,
-            long authorization,
-            boolean fin)
-        {
-            final int end = position();
-
-            if (end > captureFrom || fin)
-            {
-                onDecodeData(traceId, authorization, decodedInput, captureFrom, end - captureFrom, fin);
-            }
-
-            captureFrom = end;
+            blockThen = captureThen;
+            decoder = decoder == decodeIgnore ? decoder : decodeBlockFlush;
         }
 
         private void onDecodeModel(
@@ -4243,12 +4012,12 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                     }
                     else if (probing)
                     {
-                        probe.onEvent(event, parser);
+                        outcome = probed(event, parser, outcome);
                     }
                 }
                 else if (probing && outcome != LlmOpenaiBlockWriter.REJECT)
                 {
-                    probe.onEvent(event, parser);
+                    outcome = probed(event, parser, outcome);
                 }
             }
             catch (JsonException ex)
@@ -4271,6 +4040,16 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             }
 
             return outcome;
+        }
+
+        private int probed(
+            JsonEvent event,
+            JsonParserEx parser,
+            int outcome)
+        {
+            return probe.onEvent(event, parser) == LlmAttributeProbe.Status.REJECTED
+                ? LlmOpenaiBlockWriter.OVERSIZE
+                : outcome;
         }
 
         private int restageBlock(
