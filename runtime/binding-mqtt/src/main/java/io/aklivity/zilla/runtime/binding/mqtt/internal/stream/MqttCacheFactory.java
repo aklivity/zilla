@@ -15,39 +15,130 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.internal.stream;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Deque;
+import java.util.HashMap;
+import java.util.IdentityHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.UUID;
+
+import org.agrona.collections.Int2ObjectHashMap;
+import org.agrona.collections.Long2ObjectHashMap;
+
+import io.aklivity.zilla.config.binding.mqtt.MqttCachePublish;
 import io.aklivity.zilla.config.engine.BindingConfig;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttBinding;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttTopicFilterTrie;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttBindingConfig;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttRouteConfig;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Flyweight;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttWillMessageFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.OctetsFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.BeginFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.DataFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.EndFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.ExtensionFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.FlushFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttBeginExFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttDataExFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttFlushExFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttPublishBeginExFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttPublishDataExFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttSessionBeginExFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttSessionDataKind;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttSubscribeBeginExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.ResetFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
+import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.engine.EngineContext;
+import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
+import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 
 public final class MqttCacheFactory implements MqttStreamFactory
 {
+    private static final int INITIAL_MAX = 65536;
+    private static final int SUBSCRIBE_QOS_MAX = 2;
+    private static final int PUBLISH_QOS_MAX = 2;
+    private static final int PACKET_SIZE_MAX = 33792;
+    private static final int CAPABILITIES = 0b1111;
+    private static final int SEND_RETAINED_FLAG = 1;
+    private static final int RETAIN_AS_PUBLISHED_FLAG = 1 << 1;
+    private static final int RETAIN_FLAG = 1;
+    private static final int FLAG_FIN = 0x01;
+    private static final int FLAG_INIT = 0x02;
+    private static final int WILL_FLAG = 0b0000_0100;
+    private static final int NO_PACKET_ID = 0;
+    private static final int CLEAN_START_FLAG = 0b0000_0010;
+    private static final int MAXIMUM_QUEUED_BYTES = 1 << 20;
+
     private final BeginFW beginRO = new BeginFW();
+    private final DataFW dataRO = new DataFW();
+    private final EndFW endRO = new EndFW();
+    private final AbortFW abortRO = new AbortFW();
+    private final FlushFW flushRO = new FlushFW();
+    private final ResetFW resetRO = new ResetFW();
+    private final WindowFW windowRO = new WindowFW();
+    private final ExtensionFW extensionRO = new ExtensionFW();
+    private final MqttBeginExFW mqttBeginExRO = new MqttBeginExFW();
+    private final MqttDataExFW mqttDataExRO = new MqttDataExFW();
+    private final MqttFlushExFW mqttFlushExRO = new MqttFlushExFW();
+    private final OctetsFW emptyRO = new OctetsFW().wrap(new UnsafeBufferEx(new byte[0]), 0, 0);
+
+    private final BeginFW.Builder beginRW = new BeginFW.Builder();
+    private final DataFW.Builder dataRW = new DataFW.Builder();
+    private final EndFW.Builder endRW = new EndFW.Builder();
+    private final AbortFW.Builder abortRW = new AbortFW.Builder();
+    private final FlushFW.Builder flushRW = new FlushFW.Builder();
     private final ResetFW.Builder resetRW = new ResetFW.Builder();
+    private final WindowFW.Builder windowRW = new WindowFW.Builder();
+    private final MqttBeginExFW.Builder mqttBeginExRW = new MqttBeginExFW.Builder();
+    private final MqttDataExFW.Builder mqttDataExRW = new MqttDataExFW.Builder();
+    private final MqttFlushExFW.Builder mqttFlushExRW = new MqttFlushExFW.Builder();
 
     private final MutableDirectBufferEx writeBuffer;
+    private final MutableDirectBufferEx extBuffer;
+    private final MutableDirectBufferEx dataExtBuffer;
+    private final BindingHandler streamFactory;
+    private final EngineContext context;
+    private final int mqttTypeId;
+
+    private final Long2ObjectHashMap<MqttBindingConfig> bindings = new Long2ObjectHashMap<>();
+    private final Long2ObjectHashMap<CacheBinding> caches = new Long2ObjectHashMap<>();
 
     public MqttCacheFactory(
         MqttConfiguration config,
         EngineContext context)
     {
         this.writeBuffer = context.writeBuffer();
+        this.extBuffer = context.writeBuffer("extension");
+        this.dataExtBuffer = context.writeBuffer("dataExtension");
+        this.streamFactory = context.streamFactory();
+        this.context = context;
+        this.mqttTypeId = context.supplyTypeId(MqttBinding.NAME);
     }
 
     @Override
     public void attach(
         BindingConfig binding)
     {
+        bindings.put(binding.id, new MqttBindingConfig(binding, context));
+        caches.put(binding.id, new CacheBinding(binding.id));
     }
 
     @Override
     public void detach(
         long bindingId)
     {
+        bindings.remove(bindingId);
+        caches.remove(bindingId);
     }
 
     @Override
@@ -59,20 +150,1619 @@ public final class MqttCacheFactory implements MqttStreamFactory
         MessageConsumer sender)
     {
         final BeginFW begin = beginRO.wrap(buffer, index, index + length);
+        final long originId = begin.originId();
+        final long routedId = begin.routedId();
+        final long initialId = begin.streamId();
+        final long affinity = begin.affinity();
+        final long authorization = begin.authorization();
 
-        final ResetFW reset = resetRW.wrap(writeBuffer, 0, writeBuffer.capacity())
-            .originId(begin.originId())
-            .routedId(begin.routedId())
-            .streamId(begin.streamId())
-            .sequence(begin.sequence())
-            .acknowledge(begin.acknowledge())
-            .maximum(0)
-            .traceId(begin.traceId())
-            .authorization(begin.authorization())
+        final MqttBeginExFW beginEx = begin.extension().get(mqttBeginExRO::tryWrap);
+        final CacheBinding cache = caches.get(routedId);
+
+        CacheStream stream = null;
+
+        if (beginEx != null && cache != null)
+        {
+            switch (beginEx.kind())
+            {
+            case MqttBeginExFW.KIND_SESSION:
+                stream = new CacheSessionStream(cache, sender, originId, routedId, initialId, affinity, authorization,
+                    beginEx.session());
+                break;
+            case MqttBeginExFW.KIND_PUBLISH:
+                stream = new CachePublishStream(cache, sender, originId, routedId, initialId, affinity, authorization,
+                    beginEx.publish());
+                break;
+            case MqttBeginExFW.KIND_SUBSCRIBE:
+                stream = new CacheSubscribeStream(cache, sender, originId, routedId, initialId, affinity, authorization,
+                    beginEx.subscribe());
+                break;
+            default:
+                break;
+            }
+        }
+
+        return stream != null ? stream::onMessage : null;
+    }
+
+    private final class CacheBinding
+    {
+        private final long id;
+        private final MqttTopicFilterTrie<Subscription> subscriptions = new MqttTopicFilterTrie<>();
+        private final Map<String, Message> retained = new HashMap<>();
+        private final Map<String, Integer> sharedCounters = new HashMap<>();
+        private final String upstreamClientId = "zilla:" + UUID.randomUUID();
+        private UpstreamSessionStream upstream;
+
+        private CacheBinding(
+            long id)
+        {
+            this.id = id;
+        }
+
+        private MqttBindingConfig config()
+        {
+            return bindings.get(id);
+        }
+
+        private boolean sync()
+        {
+            final MqttBindingConfig config = config();
+            return config != null && config.cache != null && config.cache.publish == MqttCachePublish.SYNC;
+        }
+
+        private void route(
+            Message message)
+        {
+            final Map<CacheSubscribeStream, Delivery> deliveries = new IdentityHashMap<>();
+            final Map<String, List<Subscription>> shared = new HashMap<>();
+
+            subscriptions.match(message.topic, subscription ->
+            {
+                if (subscription.shareName != null)
+                {
+                    shared.computeIfAbsent(subscription.shareName + "/" + subscription.pattern, k -> new ArrayList<>())
+                        .add(subscription);
+                }
+                else
+                {
+                    deliveries.computeIfAbsent(subscription.stream, s -> new Delivery(message)).add(subscription, false);
+                }
+            });
+
+            shared.forEach((key, members) ->
+            {
+                final int counter = sharedCounters.merge(key, 1, Integer::sum) - 1;
+                final Subscription member = members.get(counter % members.size());
+                deliveries.computeIfAbsent(member.stream, s -> new Delivery(message)).add(member, false);
+            });
+
+            deliveries.forEach((stream, delivery) -> stream.enqueue(delivery));
+        }
+
+        private void retain(
+            Message message)
+        {
+            if ((message.flags & RETAIN_FLAG) != 0)
+            {
+                if (message.payload.length == 0)
+                {
+                    retained.remove(message.topic);
+                }
+                else
+                {
+                    retained.put(message.topic, message);
+                }
+            }
+        }
+
+        private void publish(
+            Message message,
+            Runnable acknowledged)
+        {
+            retain(message);
+
+            if (sync())
+            {
+                publishUpstream(message, () ->
+                {
+                    route(message);
+                    acknowledged.run();
+                });
+            }
+            else
+            {
+                route(message);
+                publishUpstream(message, null);
+                acknowledged.run();
+            }
+        }
+
+        private void publishUpstream(
+            Message message,
+            Runnable acknowledged)
+        {
+            if (upstream == null || upstream.closed())
+            {
+                upstream = new UpstreamSessionStream(this);
+                upstream.doInitialBegin();
+            }
+
+            upstream.publish(message, acknowledged);
+        }
+    }
+
+    private final class Subscription
+    {
+        private final CacheSubscribeStream stream;
+        private final String pattern;
+        private final String shareName;
+        private final int subscriptionId;
+        private final int qos;
+        private final int flags;
+
+        private Subscription(
+            CacheSubscribeStream stream,
+            String pattern,
+            String shareName,
+            int subscriptionId,
+            int qos,
+            int flags)
+        {
+            this.stream = stream;
+            this.pattern = pattern;
+            this.shareName = shareName;
+            this.subscriptionId = subscriptionId;
+            this.qos = qos;
+            this.flags = flags;
+        }
+    }
+
+    private final class Message
+    {
+        private final String topic;
+        private final byte[] payload;
+        private final int flags;
+        private final byte[] extension;
+
+        private Message(
+            String topic,
+            byte[] payload,
+            int flags,
+            byte[] extension)
+        {
+            this.topic = topic;
+            this.payload = payload;
+            this.flags = flags;
+            this.extension = extension;
+        }
+    }
+
+    private final class Delivery
+    {
+        private final Message message;
+        private final List<Subscription> matched = new ArrayList<>();
+        private boolean replay;
+        private int offset;
+
+        private Delivery(
+            Message message)
+        {
+            this.message = message;
+        }
+
+        private void add(
+            Subscription subscription,
+            boolean replay)
+        {
+            this.matched.add(subscription);
+            this.replay |= replay;
+        }
+    }
+
+    private abstract class CacheStream
+    {
+        protected MessageConsumer sender;
+        protected long originId;
+        protected long routedId;
+        protected long initialId;
+        protected long replyId;
+        protected long affinity;
+        protected final long authorization;
+
+        protected int state;
+        protected long initialSeq;
+        protected long initialAck;
+        protected int initialMax;
+        protected long replySeq;
+        protected long replyAck;
+        protected int replyMax;
+        protected int replyPad;
+        protected long replyBud;
+
+        private CacheStream(
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            long affinity,
+            long authorization)
+        {
+            this.sender = sender;
+            this.originId = originId;
+            this.routedId = routedId;
+            this.initialId = initialId;
+            this.replyId = initialId != 0L ? context.supplyReplyId(initialId) : 0L;
+            this.affinity = affinity;
+            this.authorization = authorization;
+        }
+
+        protected void onMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            switch (msgTypeId)
+            {
+            case BeginFW.TYPE_ID:
+                onBegin(beginRO.wrap(buffer, index, index + length));
+                break;
+            case DataFW.TYPE_ID:
+                onData(dataRO.wrap(buffer, index, index + length));
+                break;
+            case EndFW.TYPE_ID:
+                onEnd(endRO.wrap(buffer, index, index + length));
+                break;
+            case AbortFW.TYPE_ID:
+                onAbort(abortRO.wrap(buffer, index, index + length));
+                break;
+            case FlushFW.TYPE_ID:
+                onFlush(flushRO.wrap(buffer, index, index + length));
+                break;
+            case ResetFW.TYPE_ID:
+                onReset(resetRO.wrap(buffer, index, index + length));
+                break;
+            case WindowFW.TYPE_ID:
+                onWindow(windowRO.wrap(buffer, index, index + length));
+                break;
+            default:
+                break;
+            }
+        }
+
+        protected void onBegin(
+            BeginFW begin)
+        {
+        }
+
+        protected void onData(
+            DataFW data)
+        {
+        }
+
+        protected void onEnd(
+            EndFW end)
+        {
+        }
+
+        protected void onAbort(
+            AbortFW abort)
+        {
+        }
+
+        protected void onFlush(
+            FlushFW flush)
+        {
+        }
+
+        protected void onReset(
+            ResetFW reset)
+        {
+        }
+
+        protected void onWindow(
+            WindowFW window)
+        {
+        }
+
+        protected final void doReplyBegin(
+            long traceId,
+            Flyweight extension)
+        {
+            state = StreamState.openingReply(state);
+            doBegin(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization, affinity,
+                extension);
+        }
+
+        protected final void doReplyData(
+            long traceId,
+            int flags,
+            int reserved,
+            DirectBufferEx buffer,
+            int offset,
+            int length,
+            Flyweight extension)
+        {
+            doData(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization, replyBud,
+                flags, reserved, buffer, offset, length, extension);
+            replySeq += reserved;
+        }
+
+        protected final void doReplyFlush(
+            long traceId,
+            Flyweight extension)
+        {
+            doFlush(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization, replyBud,
+                extension);
+        }
+
+        protected final void doReplyEnd(
+            long traceId)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                state = StreamState.closeReply(state);
+                doEnd(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization);
+            }
+        }
+
+        protected final void doReplyAbort(
+            long traceId)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                state = StreamState.closeReply(state);
+                doAbort(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization);
+            }
+        }
+
+        protected final void doInitialWindow(
+            long traceId)
+        {
+            doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                traceId, authorization, 0L, 0);
+        }
+
+        protected final void doInitialReset(
+            long traceId)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+                doReset(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, authorization);
+            }
+        }
+
+        protected final int replyAvailable()
+        {
+            return (int) (replyMax - (replySeq - replyAck));
+        }
+
+        protected final void acceptBegin(
+            BeginFW begin,
+            long traceId)
+        {
+            state = StreamState.openingInitial(state);
+            state = StreamState.openInitial(state);
+            initialMax = INITIAL_MAX;
+            doInitialWindow(traceId);
+        }
+
+        protected final void acceptWindow(
+            WindowFW window)
+        {
+            replyAck = Math.max(replyAck, window.acknowledge());
+            replyMax = window.maximum();
+            replyPad = window.padding();
+            replyBud = window.budgetId();
+            state = StreamState.openReply(state);
+        }
+    }
+
+
+    private final class CacheSessionStream extends CacheStream
+    {
+        private final CacheBinding cache;
+        private final String clientId;
+        private final int flags;
+        private final int expiry;
+
+        private Message will;
+        private byte[] fragment;
+        private int fragmentOffset;
+        private boolean willKind;
+
+        private CacheSessionStream(
+            CacheBinding cache,
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            long affinity,
+            long authorization,
+            MqttSessionBeginExFW session)
+        {
+            super(sender, originId, routedId, initialId, affinity, authorization);
+            this.cache = cache;
+            this.clientId = session.clientId().asString();
+            this.flags = session.flags();
+            this.expiry = session.expiry();
+        }
+
+        @Override
+        protected void onBegin(
+            BeginFW begin)
+        {
+            final long traceId = begin.traceId();
+
+            acceptBegin(begin, traceId);
+
+            final MqttBeginExFW beginEx = mqttBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(mqttTypeId)
+                .session(s -> s
+                    .flags(flags)
+                    .expiry(expiry)
+                    .subscribeQosMax(SUBSCRIBE_QOS_MAX)
+                    .publishQosMax(PUBLISH_QOS_MAX)
+                    .packetSizeMax(PACKET_SIZE_MAX)
+                    .capabilities(CAPABILITIES)
+                    .clientId(clientId))
+                .build();
+
+            doReplyBegin(traceId, beginEx);
+        }
+
+        @Override
+        protected void onWindow(
+            WindowFW window)
+        {
+            final boolean opening = !StreamState.replyOpened(state);
+
+            acceptWindow(window);
+
+            if (opening && (flags & WILL_FLAG) == 0)
+            {
+                doReplyData(window.traceId(), FLAG_INIT | FLAG_FIN, 0, emptyRO.buffer(), 0, 0, emptyRO);
+            }
+        }
+
+        @Override
+        protected void onData(
+            DataFW data)
+        {
+            final long traceId = data.traceId();
+            final int flags = data.flags();
+            final OctetsFW payload = data.payload();
+
+            initialSeq = data.sequence() + data.reserved();
+
+            final MqttDataExFW dataEx = (flags & FLAG_INIT) != 0 ? data.extension().get(mqttDataExRO::tryWrap) : null;
+            if (dataEx != null)
+            {
+                willKind = dataEx.session().kind().get() == MqttSessionDataKind.WILL;
+                fragment = new byte[0];
+                fragmentOffset = 0;
+            }
+
+            if (willKind)
+            {
+                appendWill(payload);
+
+                final Message message = willMessage(fragment, fragmentOffset);
+                if (message != null)
+                {
+                    this.will = message;
+                    fragment = null;
+                    doReplyData(traceId, FLAG_INIT | FLAG_FIN, 0, emptyRO.buffer(), 0, 0, emptyRO);
+                }
+            }
+            else
+            {
+                doReplyData(traceId, flags, payload.sizeof() + replyPad, payload.buffer(), payload.offset(),
+                    payload.sizeof(), emptyRO);
+            }
+
+            initialAck = initialSeq;
+            doInitialWindow(traceId);
+        }
+
+        private void appendWill(
+            OctetsFW payload)
+        {
+            if (fragment != null && payload.sizeof() > 0)
+            {
+                if (fragmentOffset + payload.sizeof() > fragment.length)
+                {
+                    fragment = Arrays.copyOf(fragment, Math.max(fragmentOffset + payload.sizeof(), fragment.length * 2));
+                }
+                payload.buffer().getBytes(payload.offset(), fragment, fragmentOffset, payload.sizeof());
+                fragmentOffset += payload.sizeof();
+            }
+        }
+
+        @Override
+        protected void onFlush(
+            FlushFW flush)
+        {
+            final MqttFlushExFW flushEx = flush.extension().get(mqttFlushExRO::tryWrap);
+            if (flushEx != null && flushEx.kind() == MqttFlushExFW.KIND_SESSION)
+            {
+                final int packetId = flushEx.session().packetId();
+                final MqttFlushExFW ex = mqttFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(mqttTypeId)
+                    .session(s -> s.packetId(packetId))
+                    .build();
+                doReplyFlush(flush.traceId(), ex);
+            }
+        }
+
+        @Override
+        protected void onEnd(
+            EndFW end)
+        {
+            will = null;
+            doReplyEnd(end.traceId());
+        }
+
+        @Override
+        protected void onAbort(
+            AbortFW abort)
+        {
+            final Message message = will;
+            will = null;
+
+            if (message != null)
+            {
+                cache.publish(message, () ->
+                {
+                });
+            }
+
+            doReplyAbort(abort.traceId());
+        }
+
+        @Override
+        protected void onReset(
+            ResetFW reset)
+        {
+            will = null;
+            doInitialReset(reset.traceId());
+        }
+
+        private Message willMessage(
+            byte[] bytes,
+            int length)
+        {
+            Message message = null;
+
+            final UnsafeBufferEx buffer = new UnsafeBufferEx(bytes);
+            final MqttWillMessageFW willRO = new MqttWillMessageFW().tryWrap(buffer, 0, length);
+
+            if (willRO != null && length >= willRO.limit() + willRO.payloadSize())
+            {
+                message = willMessage(willRO, buffer);
+            }
+
+            return message;
+        }
+
+        private Message willMessage(
+            MqttWillMessageFW willRO,
+            UnsafeBufferEx buffer)
+        {
+            final int payloadSize = willRO.payloadSize();
+            final byte[] payload = new byte[payloadSize];
+            buffer.getBytes(willRO.limit(), payload, 0, payloadSize);
+
+            final MqttDataExFW ex = mqttDataExRW.wrap(dataExtBuffer, 0, dataExtBuffer.capacity())
+                .typeId(mqttTypeId)
+                .publish(p -> p
+                    .qos(willRO.qos())
+                    .flags(willRO.flags())
+                    .expiryInterval(willRO.expiryInterval())
+                    .contentType(willRO.contentType())
+                    .format(f -> f.set(willRO.format().get()))
+                    .responseTopic(willRO.responseTopic())
+                    .correlation(c -> c.bytes(willRO.correlation().bytes()))
+                    .properties(ps -> willRO.properties().forEach(
+                        w -> ps.item(i -> i.key(w.key()).value(w.value())))))
+                .build();
+
+            return new Message(willRO.topic().asString(), payload, willRO.flags(), copy(ex));
+        }
+    }
+
+    private final class CachePublishStream extends CacheStream
+    {
+        private final CacheBinding cache;
+        private final String topic;
+
+        private byte[] assembly;
+        private int assemblyOffset;
+        private byte[] assemblyExtension;
+        private int assemblyFlags;
+
+        private CachePublishStream(
+            CacheBinding cache,
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            long affinity,
+            long authorization,
+            MqttPublishBeginExFW publish)
+        {
+            super(sender, originId, routedId, initialId, affinity, authorization);
+            this.cache = cache;
+            this.topic = publish.topic().asString();
+        }
+
+        @Override
+        protected void onBegin(
+            BeginFW begin)
+        {
+            final long traceId = begin.traceId();
+
+            acceptBegin(begin, traceId);
+            doReplyBegin(traceId, emptyRO);
+        }
+
+        @Override
+        protected void onWindow(
+            WindowFW window)
+        {
+            acceptWindow(window);
+        }
+
+        @Override
+        protected void onData(
+            DataFW data)
+        {
+            final long traceId = data.traceId();
+            final int flags = data.flags();
+            final OctetsFW payload = data.payload();
+
+            initialSeq = data.sequence() + data.reserved();
+            final long endSeq = initialSeq;
+
+            if ((flags & FLAG_INIT) != 0)
+            {
+                final MqttDataExFW dataEx = data.extension().get(mqttDataExRO::tryWrap);
+                final int deferred = dataEx != null ? dataEx.publish().deferred() : 0;
+                assembly = new byte[payload.sizeof() + deferred];
+                assemblyOffset = 0;
+                assemblyExtension = dataEx != null ? copy(dataEx) : null;
+                assemblyFlags = dataEx != null ? dataEx.publish().flags() : 0;
+            }
+
+            if (assembly != null && payload.sizeof() > 0)
+            {
+                payload.buffer().getBytes(payload.offset(), assembly, assemblyOffset, payload.sizeof());
+                assemblyOffset += payload.sizeof();
+            }
+
+            if ((flags & FLAG_FIN) != 0 && assembly != null)
+            {
+                final Message message = new Message(topic, assembly, assemblyFlags, assemblyExtension);
+                assembly = null;
+
+                cache.publish(message, () ->
+                {
+                    initialAck = Math.max(initialAck, endSeq);
+                    doInitialWindow(traceId);
+                });
+            }
+            else
+            {
+                initialAck = endSeq;
+                doInitialWindow(traceId);
+            }
+        }
+
+        @Override
+        protected void onEnd(
+            EndFW end)
+        {
+            assembly = null;
+            doReplyEnd(end.traceId());
+        }
+
+        @Override
+        protected void onAbort(
+            AbortFW abort)
+        {
+            assembly = null;
+            doReplyAbort(abort.traceId());
+        }
+
+        @Override
+        protected void onReset(
+            ResetFW reset)
+        {
+            assembly = null;
+            doInitialReset(reset.traceId());
+        }
+    }
+
+    private final class CacheSubscribeStream extends CacheStream
+    {
+        private final CacheBinding cache;
+        private final List<Subscription> filters = new ArrayList<>();
+        private final Deque<Delivery> queue = new ArrayDeque<>();
+        private final UnsafeBufferEx payloadBuffer = new UnsafeBufferEx(new byte[0]);
+
+        private int queuedBytes;
+
+        private CacheSubscribeStream(
+            CacheBinding cache,
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            long affinity,
+            long authorization,
+            MqttSubscribeBeginExFW subscribe)
+        {
+            super(sender, originId, routedId, initialId, affinity, authorization);
+            this.cache = cache;
+            subscribe.filters().forEach(f -> filters.add(new Subscription(
+                this,
+                f.pattern().asString(),
+                f.shareName().asString(),
+                f.subscriptionId(),
+                f.qos(),
+                f.flags())));
+        }
+
+        @Override
+        protected void onBegin(
+            BeginFW begin)
+        {
+            final long traceId = begin.traceId();
+
+            acceptBegin(begin, traceId);
+            doReplyBegin(traceId, emptyRO);
+
+            filters.forEach(f -> cache.subscriptions.add(f.pattern, f));
+            filters.forEach(this::replay);
+        }
+
+        @Override
+        protected void onWindow(
+            WindowFW window)
+        {
+            acceptWindow(window);
+            drain(window.traceId());
+        }
+
+        @Override
+        protected void onEnd(
+            EndFW end)
+        {
+            unsubscribe();
+            doReplyEnd(end.traceId());
+        }
+
+        @Override
+        protected void onAbort(
+            AbortFW abort)
+        {
+            unsubscribe();
+            doReplyAbort(abort.traceId());
+        }
+
+        @Override
+        protected void onReset(
+            ResetFW reset)
+        {
+            unsubscribe();
+            doInitialReset(reset.traceId());
+        }
+
+        private void unsubscribe()
+        {
+            filters.forEach(f -> cache.subscriptions.remove(f.pattern, f));
+            queue.clear();
+            queuedBytes = 0;
+        }
+
+        private void replay(
+            Subscription subscription)
+        {
+            if ((subscription.flags & SEND_RETAINED_FLAG) != 0)
+            {
+                cache.retained.values().stream()
+                    .filter(m -> MqttTopicFilterTrie.matches(subscription.pattern, m.topic))
+                    .forEach(m ->
+                    {
+                        final Delivery delivery = new Delivery(m);
+                        delivery.add(subscription, true);
+                        enqueue(delivery);
+                    });
+            }
+        }
+
+        private void enqueue(
+            Delivery delivery)
+        {
+            if (queuedBytes + delivery.message.payload.length <= MAXIMUM_QUEUED_BYTES)
+            {
+                queue.add(delivery);
+                queuedBytes += delivery.message.payload.length;
+                drain(context.supplyTraceId());
+            }
+        }
+
+        private void drain(
+            long traceId)
+        {
+            boolean progress = true;
+            while (progress && !queue.isEmpty() && StreamState.replyOpened(state) && !StreamState.replyClosed(state))
+            {
+                final Delivery delivery = queue.peek();
+                final byte[] payload = delivery.message.payload;
+                final int remaining = payload.length - delivery.offset;
+                final boolean init = delivery.offset == 0;
+                final int available = replyAvailable() - replyPad;
+                final int length = Math.min(remaining, available);
+
+                progress = available >= 0 && (length > 0 || remaining == 0 && init);
+
+                if (progress)
+                {
+                    final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
+                    final Flyweight extension = init ? subscribeDataEx(delivery, remaining - length) : emptyRO;
+
+                    payloadBuffer.wrap(payload);
+                    doReplyData(traceId, flags, length + replyPad, payloadBuffer, delivery.offset, length, extension);
+
+                    delivery.offset += length;
+                    queuedBytes -= length;
+
+                    if (length == remaining)
+                    {
+                        queue.poll();
+                    }
+                }
+            }
+        }
+
+        private Flyweight subscribeDataEx(
+            Delivery delivery,
+            int deferred)
+        {
+            final Message message = delivery.message;
+            final UnsafeBufferEx extension = new UnsafeBufferEx(message.extension);
+            final MqttPublishDataExFW publish = new MqttDataExFW().wrap(extension, 0, extension.capacity()).publish();
+
+            int matchedFlags = 0;
+            for (Subscription subscription : delivery.matched)
+            {
+                matchedFlags |= subscription.flags;
+            }
+
+            final boolean retainAsPublished = (matchedFlags & RETAIN_AS_PUBLISHED_FLAG) != 0;
+            final int flags = delivery.replay ? RETAIN_FLAG : retainAsPublished ? message.flags & RETAIN_FLAG : 0;
+
+            return mqttDataExRW.wrap(dataExtBuffer, 0, dataExtBuffer.capacity())
+                .typeId(mqttTypeId)
+                .subscribe(b ->
+                {
+                    b.deferred(deferred).topic(message.topic).flags(flags);
+                    b.subscriptionIds(ids -> delivery.matched.forEach(s -> ids.item(i -> i.set(s.subscriptionId))));
+                    b.expiryInterval(publish.expiryInterval());
+                    b.contentType(publish.contentType());
+                    b.format(f -> f.set(publish.format().get()));
+                    b.responseTopic(publish.responseTopic());
+                    b.correlation(c -> c.bytes(publish.correlation().bytes()));
+                    b.properties(ps -> publish.properties().forEach(p -> ps.item(i -> i.key(p.key()).value(p.value()))));
+                })
+                .build();
+        }
+    }
+
+    private final class UpstreamSessionStream extends CacheStream
+    {
+        private final CacheBinding cache;
+        private final Map<String, UpstreamPublishStream> publishes = new HashMap<>();
+        private final List<Message> pending = new ArrayList<>();
+        private final Map<Message, Runnable> pendingAcks = new IdentityHashMap<>();
+        private final Int2ObjectHashMap<Runnable> inFlight = new Int2ObjectHashMap<>();
+
+        private int nextPacketId = 1;
+
+        private UpstreamSessionStream(
+            CacheBinding cache)
+        {
+            super(null, cache.id, 0L, 0L, 0L, 0L);
+            this.cache = cache;
+        }
+
+        private boolean closed()
+        {
+            return StreamState.initialClosed(state) || StreamState.replyClosed(state);
+        }
+
+        private void doInitialBegin()
+        {
+            final List<MqttRouteConfig> routes = cache.config().routes;
+            if (routes.isEmpty())
+            {
+                state = StreamState.closeReply(StreamState.closeInitial(state));
+            }
+            else
+            {
+                this.routedId = routes.get(0).id;
+                this.initialId = context.supplyInitialId(routedId);
+                this.replyId = context.supplyReplyId(initialId);
+                this.state = StreamState.openingInitial(state);
+
+                final MqttBeginExFW beginEx = mqttBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(mqttTypeId)
+                    .session(s -> s
+                        .flags(CLEAN_START_FLAG)
+                        .clientId(cache.upstreamClientId))
+                    .build();
+
+                this.sender = newStream(this::onMessage, originId, routedId, initialId, 0L, 0L, 0, INITIAL_MAX,
+                    context.supplyTraceId(), 0L, 0L, beginEx);
+            }
+        }
+
+        private void publish(
+            Message message,
+            Runnable acknowledged)
+        {
+            if (closed())
+            {
+                if (acknowledged != null)
+                {
+                    acknowledged.run();
+                }
+            }
+            else if (StreamState.replyOpened(state))
+            {
+                dispatch(message);
+            }
+            else
+            {
+                if (acknowledged != null)
+                {
+                    pendingAcks.put(message, acknowledged);
+                }
+                pending.add(message);
+            }
+        }
+
+        private void dispatch(
+            Message message)
+        {
+            final UnsafeBufferEx extension = new UnsafeBufferEx(message.extension);
+            final int qos = new MqttDataExFW().wrap(extension, 0, extension.capacity()).publish().qos();
+            final int retain = message.flags & RETAIN_FLAG;
+            final String key = message.topic + "|" + qos + "|" + retain;
+
+            final UpstreamPublishStream stream = publishes.computeIfAbsent(key, k ->
+            {
+                final UpstreamPublishStream s = new UpstreamPublishStream(this, message.topic, qos, retain);
+                s.doInitialBegin();
+                return s;
+            });
+
+            stream.enqueue(message, qos == 0 ? NO_PACKET_ID : allocatePacketId(), pendingAcks.remove(message));
+        }
+
+        private int allocatePacketId()
+        {
+            while (inFlight.containsKey(nextPacketId))
+            {
+                nextPacketId = nextPacketId == 0xffff ? 1 : nextPacketId + 1;
+            }
+
+            final int packetId = nextPacketId;
+            nextPacketId = nextPacketId == 0xffff ? 1 : nextPacketId + 1;
+            inFlight.put(packetId, () ->
+            {
+            });
+            return packetId;
+        }
+
+        private void releasePacketId(
+            int packetId)
+        {
+            inFlight.remove(packetId);
+        }
+
+        private void doPubrel(
+            int packetId)
+        {
+            final MqttFlushExFW flushEx = mqttFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(mqttTypeId)
+                .session(s -> s.packetId(packetId))
+                .build();
+
+            doFlush(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                context.supplyTraceId(), 0L, 0L,
+                flushEx);
+        }
+
+        @Override
+        protected void onBegin(
+            BeginFW begin)
+        {
+            state = StreamState.openingReply(state);
+            replyMax = INITIAL_MAX;
+            doWindow(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, begin.traceId(), 0L, 0L, 0);
+        }
+
+        @Override
+        protected void onData(
+            DataFW data)
+        {
+            replySeq = data.sequence() + data.reserved();
+            replyAck = replySeq;
+
+            if (!StreamState.replyOpened(state))
+            {
+                state = StreamState.openReply(state);
+                pending.forEach(this::dispatch);
+                pending.clear();
+            }
+
+            doWindow(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, data.traceId(), 0L, 0L, 0);
+        }
+
+        @Override
+        protected void onWindow(
+            WindowFW window)
+        {
+            initialAck = Math.max(initialAck, window.acknowledge());
+            initialMax = window.maximum();
+            state = StreamState.openInitial(state);
+        }
+
+        @Override
+        protected void onFlush(
+            FlushFW flush)
+        {
+            final MqttFlushExFW flushEx = flush.extension().get(mqttFlushExRO::tryWrap);
+            if (flushEx != null && flushEx.kind() == MqttFlushExFW.KIND_SESSION)
+            {
+                releasePacketId(flushEx.session().packetId());
+            }
+        }
+
+        @Override
+        protected void onEnd(
+            EndFW end)
+        {
+            state = StreamState.closeReply(state);
+            close(end.traceId());
+        }
+
+        @Override
+        protected void onAbort(
+            AbortFW abort)
+        {
+            state = StreamState.closeReply(state);
+            close(abort.traceId());
+        }
+
+        @Override
+        protected void onReset(
+            ResetFW reset)
+        {
+            state = StreamState.closeInitial(state);
+            close(reset.traceId());
+        }
+
+        private void close(
+            long traceId)
+        {
+            publishes.values().forEach(p -> p.doInitialAbort(traceId));
+            publishes.clear();
+            pendingAcks.values().forEach(Runnable::run);
+            pendingAcks.clear();
+            pending.clear();
+            inFlight.clear();
+
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+                doAbort(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L);
+            }
+
+            if (!StreamState.replyClosed(state))
+            {
+                state = StreamState.closeReply(state);
+                doReset(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, 0L);
+            }
+        }
+    }
+
+    private final class UpstreamPublishStream extends CacheStream
+    {
+        private final UpstreamSessionStream session;
+        private final String topic;
+        private final int qos;
+        private final int retain;
+        private final UnsafeBufferEx payloadBuffer = new UnsafeBufferEx(new byte[0]);
+        private final Deque<Outbound> queue = new ArrayDeque<>();
+        private final Deque<Outbound> unacknowledged = new ArrayDeque<>();
+
+        private int initialPad;
+
+        private UpstreamPublishStream(
+            UpstreamSessionStream session,
+            String topic,
+            int qos,
+            int retain)
+        {
+            super(null, session.originId, session.routedId, 0L, 0L, 0L);
+            this.session = session;
+            this.topic = topic;
+            this.qos = qos;
+            this.retain = retain;
+        }
+
+        private void doInitialBegin()
+        {
+            final long initialId = context.supplyInitialId(routedId);
+            final long replyId = context.supplyReplyId(initialId);
+            this.initialId = initialId;
+            this.replyId = replyId;
+            this.state = StreamState.openingInitial(state);
+
+            final MqttBeginExFW beginEx = mqttBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(mqttTypeId)
+                .publish(p -> p
+                    .clientId(session.cache.upstreamClientId)
+                    .topic(topic)
+                    .flags(retain)
+                    .qos(qos))
+                .build();
+
+            this.sender = newStream(this::onMessage, originId, routedId, initialId, 0L, 0L, 0, INITIAL_MAX,
+                context.supplyTraceId(), 0L, 0L, beginEx);
+        }
+
+        private void enqueue(
+            Message message,
+            int packetId,
+            Runnable acknowledged)
+        {
+            queue.add(new Outbound(message, packetId, acknowledged));
+            drain(context.supplyTraceId());
+        }
+
+        private void drain(
+            long traceId)
+        {
+            boolean progress = true;
+            while (progress && !queue.isEmpty() && StreamState.initialOpened(state) && !StreamState.initialClosed(state))
+            {
+                final Outbound outbound = queue.peek();
+                final byte[] payload = outbound.message.payload;
+                final int remaining = payload.length - outbound.offset;
+                final boolean init = outbound.offset == 0;
+                final int available = (int) (initialMax - (initialSeq - initialAck)) - initialPad;
+                final int length = Math.min(remaining, available);
+
+                progress = available >= 0 && (length > 0 || remaining == 0 && init);
+
+                if (progress)
+                {
+                    final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
+                    final Flyweight extension = init ? publishDataEx(outbound, remaining - length) : emptyRO;
+
+                    payloadBuffer.wrap(payload);
+                    doData(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L, 0L,
+                        flags, length + initialPad, payloadBuffer, outbound.offset, length, extension);
+                    initialSeq += length + initialPad;
+                    outbound.offset += length;
+
+                    if (length == remaining)
+                    {
+                        queue.poll();
+                        outbound.endSeq = initialSeq;
+                        if (qos == 0)
+                        {
+                            outbound.complete();
+                        }
+                        else
+                        {
+                            unacknowledged.add(outbound);
+                        }
+                    }
+                }
+            }
+        }
+
+        private Flyweight publishDataEx(
+            Outbound outbound,
+            int deferred)
+        {
+            final UnsafeBufferEx extension = new UnsafeBufferEx(outbound.message.extension);
+            final MqttPublishDataExFW publish = new MqttDataExFW().wrap(extension, 0, extension.capacity()).publish();
+
+            return mqttDataExRW.wrap(dataExtBuffer, 0, dataExtBuffer.capacity())
+                .typeId(mqttTypeId)
+                .publish(b ->
+                {
+                    b.deferred(deferred).qos(qos).flags(retain);
+                    if (outbound.packetId != NO_PACKET_ID)
+                    {
+                        b.packetId(outbound.packetId);
+                    }
+                    b.expiryInterval(publish.expiryInterval());
+                    b.contentType(publish.contentType());
+                    b.format(f -> f.set(publish.format().get()));
+                    b.responseTopic(publish.responseTopic());
+                    b.correlation(c -> c.bytes(publish.correlation().bytes()));
+                    b.properties(ps -> publish.properties().forEach(p -> ps.item(i -> i.key(p.key()).value(p.value()))));
+                })
+                .build();
+        }
+
+        private void doInitialAbort(
+            long traceId)
+        {
+            if (!StreamState.initialClosed(state) && sender != null)
+            {
+                state = StreamState.closeInitial(state);
+                doAbort(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L);
+            }
+
+            queue.forEach(Outbound::complete);
+            unacknowledged.forEach(Outbound::complete);
+            queue.clear();
+            unacknowledged.clear();
+        }
+
+        @Override
+        protected void onBegin(
+            BeginFW begin)
+        {
+            state = StreamState.openingReply(state);
+            state = StreamState.openReply(state);
+        }
+
+        @Override
+        protected void onWindow(
+            WindowFW window)
+        {
+            initialAck = Math.max(initialAck, window.acknowledge());
+            initialMax = window.maximum();
+            initialPad = window.padding();
+            state = StreamState.openInitial(state);
+
+            while (!unacknowledged.isEmpty() && unacknowledged.peek().endSeq <= initialAck)
+            {
+                final Outbound outbound = unacknowledged.poll();
+                if (qos == 1)
+                {
+                    session.releasePacketId(outbound.packetId);
+                }
+                else
+                {
+                    session.doPubrel(outbound.packetId);
+                }
+                outbound.complete();
+            }
+
+            drain(window.traceId());
+        }
+
+        @Override
+        protected void onReset(
+            ResetFW reset)
+        {
+            state = StreamState.closeInitial(state);
+            session.publishes.values().remove(this);
+            queue.forEach(Outbound::complete);
+            unacknowledged.forEach(Outbound::complete);
+            queue.clear();
+            unacknowledged.clear();
+        }
+
+        @Override
+        protected void onAbort(
+            AbortFW abort)
+        {
+            onReset(null);
+        }
+
+        @Override
+        protected void onEnd(
+            EndFW end)
+        {
+            state = StreamState.closeReply(state);
+        }
+    }
+
+    private final class Outbound
+    {
+        private final Message message;
+        private final int packetId;
+        private final Runnable acknowledged;
+        private int offset;
+        private long endSeq;
+
+        private Outbound(
+            Message message,
+            int packetId,
+            Runnable acknowledged)
+        {
+            this.message = message;
+            this.packetId = packetId;
+            this.acknowledged = acknowledged;
+        }
+
+        private void complete()
+        {
+            if (acknowledged != null)
+            {
+                acknowledged.run();
+            }
+        }
+    }
+
+    private byte[] copy(
+        Flyweight flyweight)
+    {
+        final byte[] bytes = new byte[flyweight.sizeof()];
+        flyweight.buffer().getBytes(flyweight.offset(), bytes, 0, bytes.length);
+        return bytes;
+    }
+
+    private MessageConsumer newStream(
+        MessageConsumer sender,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        long affinity,
+        Flyweight extension)
+    {
+        final BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .affinity(affinity)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
             .build();
 
-        sender.accept(reset.typeId(), reset.buffer(), reset.offset(), reset.sizeof());
+        final MessageConsumer receiver =
+            streamFactory.newStream(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof(), sender);
 
-        return null;
+        receiver.accept(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof());
+
+        return receiver;
+    }
+
+    private void doBegin(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        long affinity,
+        Flyweight extension)
+    {
+        final BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .affinity(affinity)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
+            .build();
+
+        receiver.accept(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof());
+    }
+
+    private void doData(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int flags,
+        int reserved,
+        DirectBufferEx buffer,
+        int index,
+        int length,
+        Flyweight extension)
+    {
+        final DataFW data = dataRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .flags(flags)
+            .budgetId(budgetId)
+            .reserved(reserved)
+            .payload(buffer, index, length)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
+            .build();
+
+        receiver.accept(data.typeId(), data.buffer(), data.offset(), data.sizeof());
+    }
+
+    private void doFlush(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        long budgetId,
+        Flyweight extension)
+    {
+        final FlushFW flush = flushRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .budgetId(budgetId)
+            .reserved(0)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
+            .build();
+
+        receiver.accept(flush.typeId(), flush.buffer(), flush.offset(), flush.sizeof());
+    }
+
+    private void doEnd(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization)
+    {
+        final EndFW end = endRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .build();
+
+        receiver.accept(end.typeId(), end.buffer(), end.offset(), end.sizeof());
+    }
+
+    private void doAbort(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization)
+    {
+        final AbortFW abort = abortRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .build();
+
+        receiver.accept(abort.typeId(), abort.buffer(), abort.offset(), abort.sizeof());
+    }
+
+    private void doReset(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization)
+    {
+        final ResetFW reset = resetRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .build();
+
+        receiver.accept(reset.typeId(), reset.buffer(), reset.offset(), reset.sizeof());
+    }
+
+    private void doWindow(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int padding)
+    {
+        final WindowFW window = windowRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .budgetId(budgetId)
+            .padding(padding)
+            .build();
+
+        receiver.accept(window.typeId(), window.buffer(), window.offset(), window.sizeof());
     }
 }

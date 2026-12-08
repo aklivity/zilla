@@ -82,6 +82,7 @@ write zilla:data.ext ${mqtt:dataEx()
                              .typeId(zilla:id("mqtt"))
                              .publish()
                                 .flags("RETAIN")
+                                .format("TEXT")
                                 .build()
                              .build()}
 write "message1"
@@ -91,6 +92,7 @@ write zilla:data.ext ${mqtt:dataEx()
                              .typeId(zilla:id("mqtt"))
                              .publish()
                                 .flags("RETAIN")
+                                .format("TEXT")
                                 .build()
                              .build()}
 write "message2"
