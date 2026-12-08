@@ -29,8 +29,10 @@ import io.aklivity.zilla.specs.binding.a2a.internal.types.A2aTaskState;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aAbortExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aBearerError;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aChallengeExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aDataExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aEndExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aFlushExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aOutcome;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aResetExFW;
 
@@ -1448,6 +1450,174 @@ public class A2aFunctionsTest
         ByteBuffer byteBuf = ByteBuffer.allocate(0);
 
         assertNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldGenerateMessageSendBeginExWithAuthorizationCallback()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .messageSend()
+                .agent("agent-1")
+                .authorizationCallback("https://gateway.example.com/agents/auth/callback")
+                .build()
+            .build();
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("https://gateway.example.com/agents/auth/callback",
+            beginEx.messageSend().authorizationCallback().asString());
+    }
+
+    @Test
+    public void shouldMatchMessageSendBeginExWithAuthorizationCallback() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .messageSend()
+                .authorizationCallback("https://gateway.example.com/agents/auth/callback")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .messageSend(b -> b.authorizationCallback("https://gateway.example.com/agents/auth/callback"))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldGenerateMessageStreamBeginExWithAuthorizationCallback()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .messageStream()
+                .agent("agent-1")
+                .authorizationCallback("https://gateway.example.com/agents/auth/callback")
+                .build()
+            .build();
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("https://gateway.example.com/agents/auth/callback",
+            beginEx.messageStream().authorizationCallback().asString());
+    }
+
+    @Test
+    public void shouldMatchMessageStreamBeginExWithAuthorizationCallback() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .messageStream()
+                .authorizationCallback("https://gateway.example.com/agents/auth/callback")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .messageStream(b -> b.authorizationCallback("https://gateway.example.com/agents/auth/callback"))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldGenerateRequestChallengeEx()
+    {
+        byte[] bytes = A2aFunctions.challengeEx()
+            .typeId(0)
+            .request()
+                .id("request-1")
+                .url("https://server.example.com/authorize?state=abc")
+                .build()
+            .build();
+
+        A2aChallengeExFW challengeEx = new A2aChallengeExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("request-1", challengeEx.request().id().asString());
+        assertEquals("https://server.example.com/authorize?state=abc", challengeEx.request().url().asString());
+    }
+
+    @Test
+    public void shouldMatchRequestChallengeEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchChallengeEx()
+            .typeId(0)
+            .request()
+                .id("request-1")
+                .url("https://server.example.com/authorize?state=abc")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aChallengeExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .request(b -> b.id("request-1").url("https://server.example.com/authorize?state=abc"))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchRequestChallengeExWithDifferentId() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchChallengeEx()
+            .typeId(0)
+            .request()
+                .id("request-2")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aChallengeExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .request(b -> b.id("request-1").url("https://server.example.com/authorize"))
+            .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldGenerateCallbackFlushEx()
+    {
+        byte[] bytes = A2aFunctions.flushEx()
+            .typeId(0)
+            .callback()
+                .url("https://gateway.example.com/agents/auth/callback?code=abc")
+                .build()
+            .build();
+
+        A2aFlushExFW flushEx = new A2aFlushExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("https://gateway.example.com/agents/auth/callback?code=abc", flushEx.callback().url().asString());
+    }
+
+    @Test
+    public void shouldMatchCallbackFlushEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchFlushEx()
+            .typeId(0)
+            .callback()
+                .url("https://gateway.example.com/agents/auth/callback?code=abc")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aFlushExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .callback(b -> b.url("https://gateway.example.com/agents/auth/callback?code=abc"))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
     }
 
     @Test

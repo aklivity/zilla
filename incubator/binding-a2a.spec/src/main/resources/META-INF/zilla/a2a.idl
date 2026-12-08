@@ -66,6 +66,27 @@ scope a2a
             case 1: a2a::stream::A2aErrorResetEx error;
         }
 
+        union A2aChallengeEx switch (uint8) extends core::stream::Extension
+        {
+            case 0: a2a::stream::A2aRequestChallengeEx request;
+        }
+
+        union A2aFlushEx switch (uint8) extends core::stream::Extension
+        {
+            case 0: a2a::stream::A2aCallbackFlushEx callback;
+        }
+
+        struct A2aRequestChallengeEx
+        {
+            string16 id;
+            string16 url;
+        }
+
+        struct A2aCallbackFlushEx
+        {
+            string16 url;
+        }
+
         struct A2aAgentCardBeginEx
         {
             string16 agent = null;
@@ -78,6 +99,7 @@ scope a2a
             string16 extensions = null;
             int32 contentLength = -1;
             int64 timeout = 0;
+            string16 authorizationCallback = null;
         }
 
         struct A2aMessageStreamBeginEx
@@ -86,6 +108,7 @@ scope a2a
             string16 extensions = null;
             int32 contentLength = -1;
             int64 timeout = 0;
+            string16 authorizationCallback = null;
         }
 
         struct A2aTasksGetBeginEx

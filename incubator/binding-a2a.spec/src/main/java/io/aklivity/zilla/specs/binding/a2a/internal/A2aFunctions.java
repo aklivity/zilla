@@ -32,10 +32,13 @@ import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aArtifactUpda
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aBearerError;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aBearerResetExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aCallbackFlushExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aChallengeExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aDataExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aEndExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aErrorResetExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aExtendedAgentCardBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aFlushExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aMessageDataExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aMessageSendBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aMessageStreamBeginExFW;
@@ -44,6 +47,7 @@ import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigCr
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigDeleteBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigGetBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigListBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aRequestChallengeExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aResetExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aStatusUpdateDataExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aTaskDataExFW;
@@ -88,6 +92,30 @@ public final class A2aFunctions
     public static A2aResetExMatcherBuilder matchResetEx()
     {
         return new A2aResetExMatcherBuilder();
+    }
+
+    @Function
+    public static A2aChallengeExBuilder challengeEx()
+    {
+        return new A2aChallengeExBuilder();
+    }
+
+    @Function
+    public static A2aChallengeExMatcherBuilder matchChallengeEx()
+    {
+        return new A2aChallengeExMatcherBuilder();
+    }
+
+    @Function
+    public static A2aFlushExBuilder flushEx()
+    {
+        return new A2aFlushExBuilder();
+    }
+
+    @Function
+    public static A2aFlushExMatcherBuilder matchFlushEx()
+    {
+        return new A2aFlushExMatcherBuilder();
     }
 
     @Function
@@ -229,6 +257,7 @@ public final class A2aFunctions
             private String extensions;
             private int contentLength = -1;
             private long timeout;
+            private String authorizationCallback;
 
             public A2aMessageSendBeginExBuilder agent(
                 String agent)
@@ -258,9 +287,21 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aMessageSendBeginExBuilder authorizationCallback(
+                String authorizationCallback)
+            {
+                this.authorizationCallback = authorizationCallback;
+                return this;
+            }
+
             public A2aBeginExBuilder build()
             {
-                beginExRW.messageSend(b -> b.agent(agent).extensions(extensions).contentLength(contentLength).timeout(timeout));
+                beginExRW.messageSend(b -> b
+                    .agent(agent)
+                    .extensions(extensions)
+                    .contentLength(contentLength)
+                    .timeout(timeout)
+                    .authorizationCallback(authorizationCallback));
                 return A2aBeginExBuilder.this;
             }
         }
@@ -271,6 +312,7 @@ public final class A2aFunctions
             private String extensions;
             private int contentLength = -1;
             private long timeout;
+            private String authorizationCallback;
 
             public A2aMessageStreamBeginExBuilder agent(
                 String agent)
@@ -300,13 +342,21 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aMessageStreamBeginExBuilder authorizationCallback(
+                String authorizationCallback)
+            {
+                this.authorizationCallback = authorizationCallback;
+                return this;
+            }
+
             public A2aBeginExBuilder build()
             {
                 beginExRW.messageStream(b -> b
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength)
-                    .timeout(timeout));
+                    .timeout(timeout)
+                    .authorizationCallback(authorizationCallback));
                 return A2aBeginExBuilder.this;
             }
         }
@@ -972,6 +1022,7 @@ public final class A2aFunctions
             private String16FW extensions;
             private Integer contentLength;
             private Long timeout;
+            private String16FW authorizationCallback;
 
             public A2aMessageSendBeginExMatcherBuilder agent(
                 String agent)
@@ -1001,6 +1052,13 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aMessageSendBeginExMatcherBuilder authorizationCallback(
+                String authorizationCallback)
+            {
+                this.authorizationCallback = new String16FW(authorizationCallback);
+                return this;
+            }
+
             public A2aBeginExMatcherBuilder build()
             {
                 return A2aBeginExMatcherBuilder.this;
@@ -1011,7 +1069,7 @@ public final class A2aFunctions
             {
                 final A2aMessageSendBeginExFW messageSend = beginEx.messageSend();
                 return matchAgent(messageSend) && matchExtensions(messageSend) && matchContentLength(messageSend) &&
-                    matchTimeout(messageSend);
+                    matchTimeout(messageSend) && matchAuthorizationCallback(messageSend);
             }
 
             private boolean matchAgent(
@@ -1037,6 +1095,12 @@ public final class A2aFunctions
             {
                 return timeout == null || timeout == messageSend.timeout();
             }
+
+            private boolean matchAuthorizationCallback(
+                A2aMessageSendBeginExFW messageSend)
+            {
+                return authorizationCallback == null || authorizationCallback.equals(messageSend.authorizationCallback());
+            }
         }
 
         public final class A2aMessageStreamBeginExMatcherBuilder
@@ -1045,6 +1109,7 @@ public final class A2aFunctions
             private String16FW extensions;
             private Integer contentLength;
             private Long timeout;
+            private String16FW authorizationCallback;
 
             public A2aMessageStreamBeginExMatcherBuilder agent(
                 String agent)
@@ -1074,6 +1139,13 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aMessageStreamBeginExMatcherBuilder authorizationCallback(
+                String authorizationCallback)
+            {
+                this.authorizationCallback = new String16FW(authorizationCallback);
+                return this;
+            }
+
             public A2aBeginExMatcherBuilder build()
             {
                 return A2aBeginExMatcherBuilder.this;
@@ -1084,7 +1156,7 @@ public final class A2aFunctions
             {
                 final A2aMessageStreamBeginExFW messageStream = beginEx.messageStream();
                 return matchAgent(messageStream) && matchExtensions(messageStream) && matchContentLength(messageStream) &&
-                    matchTimeout(messageStream);
+                    matchTimeout(messageStream) && matchAuthorizationCallback(messageStream);
             }
 
             private boolean matchAgent(
@@ -1109,6 +1181,12 @@ public final class A2aFunctions
                 A2aMessageStreamBeginExFW messageStream)
             {
                 return timeout == null || timeout == messageStream.timeout();
+            }
+
+            private boolean matchAuthorizationCallback(
+                A2aMessageStreamBeginExFW messageStream)
+            {
+                return authorizationCallback == null || authorizationCallback.equals(messageStream.authorizationCallback());
             }
         }
 
@@ -3027,5 +3105,289 @@ public final class A2aFunctions
     private A2aFunctions()
     {
         // utility
+    }
+
+    public static final class A2aChallengeExBuilder
+    {
+        private final MutableDirectBufferEx writeBuffer = new UnsafeBufferEx(new byte[512]);
+        private final A2aChallengeExFW.Builder exRW = new A2aChallengeExFW.Builder();
+
+        private A2aChallengeExBuilder()
+        {
+            exRW.wrap(writeBuffer, 0, writeBuffer.capacity());
+        }
+
+        public A2aChallengeExBuilder typeId(
+            int typeId)
+        {
+            exRW.typeId(typeId);
+            return this;
+        }
+
+        public A2aRequestChallengeExBuilder request()
+        {
+            return new A2aRequestChallengeExBuilder();
+        }
+
+        public byte[] build()
+        {
+            final byte[] array = new byte[exRW.limit()];
+            writeBuffer.getBytes(0, array);
+            return array;
+        }
+
+        public final class A2aRequestChallengeExBuilder
+        {
+            private String id;
+            private String url;
+
+            public A2aRequestChallengeExBuilder id(
+                String id)
+            {
+                this.id = id;
+                return this;
+            }
+
+            public A2aRequestChallengeExBuilder url(
+                String url)
+            {
+                this.url = url;
+                return this;
+            }
+
+            public A2aChallengeExBuilder build()
+            {
+                exRW.request(b -> b.id(id).url(url));
+                return A2aChallengeExBuilder.this;
+            }
+        }
+    }
+
+    public static final class A2aChallengeExMatcherBuilder
+    {
+        private final DirectBufferEx bufferRO = new UnsafeBufferEx();
+        private final A2aChallengeExFW exRO = new A2aChallengeExFW();
+
+        private Integer typeId;
+        private Integer kind;
+        private Predicate<A2aChallengeExFW> caseMatcher;
+
+        public A2aChallengeExMatcherBuilder typeId(
+            int typeId)
+        {
+            this.typeId = typeId;
+            return this;
+        }
+
+        public A2aRequestChallengeExMatcherBuilder request()
+        {
+            this.kind = A2aChallengeExFW.KIND_REQUEST;
+            final A2aRequestChallengeExMatcherBuilder matcher = new A2aRequestChallengeExMatcherBuilder();
+            this.caseMatcher = matcher::match;
+            return matcher;
+        }
+
+        public BytesMatcher build()
+        {
+            return typeId != null || kind != null ? this::match : buf -> null;
+        }
+
+        private A2aChallengeExFW match(
+            ByteBuffer byteBuf) throws Exception
+        {
+            if (!byteBuf.hasRemaining())
+            {
+                return null;
+            }
+
+            bufferRO.wrap(byteBuf);
+            final A2aChallengeExFW ex = exRO.tryWrap(bufferRO, byteBuf.position(), byteBuf.capacity());
+
+            if (ex != null &&
+                (typeId == null || typeId == ex.typeId()) &&
+                (kind == null || kind == ex.kind()) &&
+                (caseMatcher == null || caseMatcher.test(ex)))
+            {
+                byteBuf.position(byteBuf.position() + ex.sizeof());
+                return ex;
+            }
+
+            throw new Exception(ex != null ? ex.toString() : "null");
+        }
+
+        public final class A2aRequestChallengeExMatcherBuilder
+        {
+            private String16FW id;
+            private String16FW url;
+
+            public A2aRequestChallengeExMatcherBuilder id(
+                String id)
+            {
+                this.id = new String16FW(id);
+                return this;
+            }
+
+            public A2aRequestChallengeExMatcherBuilder url(
+                String url)
+            {
+                this.url = new String16FW(url);
+                return this;
+            }
+
+            public A2aChallengeExMatcherBuilder build()
+            {
+                return A2aChallengeExMatcherBuilder.this;
+            }
+
+            private boolean match(
+                A2aChallengeExFW ex)
+            {
+                final A2aRequestChallengeExFW request = ex.request();
+                return matchId(request) && matchUrl(request);
+            }
+
+            private boolean matchId(
+                A2aRequestChallengeExFW request)
+            {
+                return id == null || id.equals(request.id());
+            }
+
+            private boolean matchUrl(
+                A2aRequestChallengeExFW request)
+            {
+                return url == null || url.equals(request.url());
+            }
+        }
+    }
+
+    public static final class A2aFlushExBuilder
+    {
+        private final MutableDirectBufferEx writeBuffer = new UnsafeBufferEx(new byte[512]);
+        private final A2aFlushExFW.Builder exRW = new A2aFlushExFW.Builder();
+
+        private A2aFlushExBuilder()
+        {
+            exRW.wrap(writeBuffer, 0, writeBuffer.capacity());
+        }
+
+        public A2aFlushExBuilder typeId(
+            int typeId)
+        {
+            exRW.typeId(typeId);
+            return this;
+        }
+
+        public A2aCallbackFlushExBuilder callback()
+        {
+            return new A2aCallbackFlushExBuilder();
+        }
+
+        public byte[] build()
+        {
+            final byte[] array = new byte[exRW.limit()];
+            writeBuffer.getBytes(0, array);
+            return array;
+        }
+
+        public final class A2aCallbackFlushExBuilder
+        {
+            private String url;
+
+            public A2aCallbackFlushExBuilder url(
+                String url)
+            {
+                this.url = url;
+                return this;
+            }
+
+            public A2aFlushExBuilder build()
+            {
+                exRW.callback(b -> b.url(url));
+                return A2aFlushExBuilder.this;
+            }
+        }
+    }
+
+    public static final class A2aFlushExMatcherBuilder
+    {
+        private final DirectBufferEx bufferRO = new UnsafeBufferEx();
+        private final A2aFlushExFW exRO = new A2aFlushExFW();
+
+        private Integer typeId;
+        private Integer kind;
+        private Predicate<A2aFlushExFW> caseMatcher;
+
+        public A2aFlushExMatcherBuilder typeId(
+            int typeId)
+        {
+            this.typeId = typeId;
+            return this;
+        }
+
+        public A2aCallbackFlushExMatcherBuilder callback()
+        {
+            this.kind = A2aFlushExFW.KIND_CALLBACK;
+            final A2aCallbackFlushExMatcherBuilder matcher = new A2aCallbackFlushExMatcherBuilder();
+            this.caseMatcher = matcher::match;
+            return matcher;
+        }
+
+        public BytesMatcher build()
+        {
+            return typeId != null || kind != null ? this::match : buf -> null;
+        }
+
+        private A2aFlushExFW match(
+            ByteBuffer byteBuf) throws Exception
+        {
+            if (!byteBuf.hasRemaining())
+            {
+                return null;
+            }
+
+            bufferRO.wrap(byteBuf);
+            final A2aFlushExFW ex = exRO.tryWrap(bufferRO, byteBuf.position(), byteBuf.capacity());
+
+            if (ex != null &&
+                (typeId == null || typeId == ex.typeId()) &&
+                (kind == null || kind == ex.kind()) &&
+                (caseMatcher == null || caseMatcher.test(ex)))
+            {
+                byteBuf.position(byteBuf.position() + ex.sizeof());
+                return ex;
+            }
+
+            throw new Exception(ex != null ? ex.toString() : "null");
+        }
+
+        public final class A2aCallbackFlushExMatcherBuilder
+        {
+            private String16FW url;
+
+            public A2aCallbackFlushExMatcherBuilder url(
+                String url)
+            {
+                this.url = new String16FW(url);
+                return this;
+            }
+
+            public A2aFlushExMatcherBuilder build()
+            {
+                return A2aFlushExMatcherBuilder.this;
+            }
+
+            private boolean match(
+                A2aFlushExFW ex)
+            {
+                final A2aCallbackFlushExFW callback = ex.callback();
+                return matchUrl(callback);
+            }
+
+            private boolean matchUrl(
+                A2aCallbackFlushExFW callback)
+            {
+                return url == null || url.equals(callback.url());
+            }
+        }
     }
 }
