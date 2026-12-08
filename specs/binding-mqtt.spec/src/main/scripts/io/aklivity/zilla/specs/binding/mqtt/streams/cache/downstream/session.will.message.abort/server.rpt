@@ -118,6 +118,7 @@ read zilla:data.ext ${mqtt:dataEx()
 
 read ${mqtt:will()
                .topic("wills/one")
+               .format("TEXT")
                .payloadSize(26)
                .build()}
 read "client one session expired"
