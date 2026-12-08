@@ -20,7 +20,10 @@ import java.lang.invoke.MethodType;
 import java.security.SecureRandom;
 import java.time.Duration;
 import java.util.HexFormat;
+import java.util.UUID;
+import java.util.function.LongFunction;
 import java.util.function.Supplier;
+import java.util.function.ToLongFunction;
 
 import org.agrona.LangUtil;
 
@@ -37,6 +40,9 @@ public class A2aConfiguration extends Configuration
     public static final PropertyDef<Duration> A2A_PUSH_GONE_TTL;
     public static final IntPropertyDef A2A_PUSH_DELIVERY_RETRIES;
     public static final PropertyDef<Duration> A2A_PUSH_DELIVERY_BACKOFF;
+    public static final PropertyDef<LongFunction<String>> A2A_AUTHORIZATION_REQUEST_ID;
+    public static final PropertyDef<ToLongFunction<String>> A2A_AUTHORIZATION_REQUEST_ID_AFFINITY;
+    public static final PropertyDef<Duration> A2A_AUTHORIZATION_TIMEOUT;
 
     static
     {
@@ -54,6 +60,17 @@ public class A2aConfiguration extends Configuration
         A2A_PUSH_DELIVERY_RETRIES = config.property("push.delivery.retries", 2);
         A2A_PUSH_DELIVERY_BACKOFF = config.property(Duration.class, "push.delivery.backoff",
             (c, v) -> Duration.parse(v), "PT1S");
+        @SuppressWarnings("unchecked")
+        final Class<LongFunction<String>> requestIdKind = (Class<LongFunction<String>>) (Class<?>) LongFunction.class;
+        A2A_AUTHORIZATION_REQUEST_ID = config.property(requestIdKind, "authorization.request.id",
+            A2aConfiguration::decodeAuthorizationRequestIdSupplier, A2aConfiguration::newAuthorizationRequestId);
+        @SuppressWarnings("unchecked")
+        final Class<ToLongFunction<String>> requestIdAffinityKind =
+            (Class<ToLongFunction<String>>) (Class<?>) ToLongFunction.class;
+        A2A_AUTHORIZATION_REQUEST_ID_AFFINITY = config.property(requestIdAffinityKind, "authorization.request.id.affinity",
+            A2aConfiguration::decodeAuthorizationRequestIdAffinity, A2aConfiguration::defaultAuthorizationRequestIdAffinity);
+        A2A_AUTHORIZATION_TIMEOUT = config.property(Duration.class, "authorization.timeout",
+            (c, v) -> Duration.parse(v), "PT5M");
         A2A_CONFIG = config;
     }
 
@@ -98,6 +115,21 @@ public class A2aConfiguration extends Configuration
         return A2A_PUSH_DELIVERY_BACKOFF.get(this);
     }
 
+    public LongFunction<String> authorizationRequestIdSupplier()
+    {
+        return A2A_AUTHORIZATION_REQUEST_ID.get(this);
+    }
+
+    public ToLongFunction<String> authorizationRequestIdAffinity()
+    {
+        return A2A_AUTHORIZATION_REQUEST_ID_AFFINITY.get(this);
+    }
+
+    public Duration authorizationTimeout()
+    {
+        return A2A_AUTHORIZATION_TIMEOUT.get(this);
+    }
+
     @FunctionalInterface
     public interface PushIdSupplier
     {
@@ -136,6 +168,93 @@ public class A2aConfiguration extends Configuration
         }
 
         return supplier;
+    }
+
+    private static LongFunction<String> decodeAuthorizationRequestIdSupplier(
+        String value)
+    {
+        LongFunction<String> supplier = null;
+
+        try
+        {
+            MethodType signature = MethodType.methodType(String.class, long.class);
+            String[] parts = value.split("::");
+            Class<?> ownerClass = Class.forName(parts[0]);
+            MethodHandle method = MethodHandles.publicLookup().findStatic(ownerClass, parts[1], signature);
+            supplier = affinity ->
+            {
+                String id = null;
+                try
+                {
+                    id = (String) method.invoke(affinity);
+                }
+                catch (Throwable ex)
+                {
+                    LangUtil.rethrowUnchecked(ex);
+                }
+
+                return id;
+            };
+        }
+        catch (Throwable ex)
+        {
+            LangUtil.rethrowUnchecked(ex);
+        }
+
+        return supplier;
+    }
+
+    private static String newAuthorizationRequestId(
+        long affinity)
+    {
+        final long leastSigBits = (PUSH_ID_RANDOM.nextLong() & 0xffffffff_00000000L) | (affinity & 0xffff_ffffL);
+        final long mostSigBits = PUSH_ID_RANDOM.nextLong();
+        return new UUID(mostSigBits, leastSigBits).toString();
+    }
+
+    private static ToLongFunction<String> decodeAuthorizationRequestIdAffinity(
+        String value)
+    {
+        ToLongFunction<String> extractor = null;
+
+        try
+        {
+            MethodType signature = MethodType.methodType(long.class, String.class);
+            String[] parts = value.split("::");
+            Class<?> ownerClass = Class.forName(parts[0]);
+            MethodHandle method = MethodHandles.publicLookup().findStatic(ownerClass, parts[1], signature);
+            extractor = id ->
+            {
+                long affinity = 0L;
+                try
+                {
+                    affinity = (long) method.invoke(id);
+                }
+                catch (Throwable ex)
+                {
+                    LangUtil.rethrowUnchecked(ex);
+                }
+
+                return affinity;
+            };
+        }
+        catch (Throwable ex)
+        {
+            LangUtil.rethrowUnchecked(ex);
+        }
+
+        return extractor;
+    }
+
+    private static long defaultAuthorizationRequestIdAffinity(
+        String id)
+    {
+        long affinity = 0L;
+        for (int i = 28; i < 36; i++)
+        {
+            affinity = (affinity << 4) | Character.digit(id.charAt(i), 16);
+        }
+        return affinity;
     }
 
     private static String newPushId()
