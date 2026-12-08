@@ -18,6 +18,7 @@ import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aAuthorizationConfig;
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aCorrelationConfig;
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig;
 import io.aklivity.zilla.config.engine.ConfigAdapter;
@@ -26,6 +27,7 @@ import io.aklivity.zilla.config.engine.OptionsConfig;
 public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, JsonObject>
 {
     private static final String ACKS_NAME = "acks";
+    private static final String AUTHORIZATION_NAME = "authorization";
     private static final String CORRELATION_NAME = "correlation";
     private static final String CORRELATION_HEADERS_NAME = "headers";
     private static final String CORRELATION_HEADERS_OPERATION_NAME = "operation";
@@ -33,6 +35,7 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     private static final String CORRELATION_HEADERS_CORRELATION_ID_NAME = "correlation-id";
     private static final String CORRELATION_HEADERS_REPLY_TO_NAME = "reply-to";
     private static final String CORRELATION_HEADERS_EXTENSIONS_NAME = "extensions";
+    private static final String CORRELATION_HEADERS_CREDENTIALS_NAME = "credentials";
 
     private static final String ACKS_DEFAULT = KafkaA2aOptionsConfig.DEFAULT.acks;
     private static final KafkaA2aCorrelationConfig CORRELATION_DEFAULT = KafkaA2aOptionsConfig.DEFAULT.correlation;
@@ -81,10 +84,22 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
                 newHeaders.add(CORRELATION_HEADERS_EXTENSIONS_NAME, correlation.extensions);
             }
 
+            if (!CORRELATION_DEFAULT.credentials.equals(correlation.credentials))
+            {
+                newHeaders.add(CORRELATION_HEADERS_CREDENTIALS_NAME, correlation.credentials);
+            }
+
             JsonObjectBuilder newCorrelation = Json.createObjectBuilder();
             newCorrelation.add(CORRELATION_HEADERS_NAME, newHeaders);
 
             object.add(CORRELATION_NAME, newCorrelation);
+        }
+
+        KafkaA2aAuthorizationConfig authorization = kafkaA2aOptions.authorization;
+        if (authorization != null)
+        {
+            object.add(AUTHORIZATION_NAME, Json.createObjectBuilder()
+                .add(authorization.name, Json.createObjectBuilder()));
         }
 
         return object.build();
@@ -112,11 +127,22 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
                         CORRELATION_DEFAULT.correlationId))
                     .replyTo(headers.getString(CORRELATION_HEADERS_REPLY_TO_NAME, CORRELATION_DEFAULT.replyTo))
                     .extensions(headers.getString(CORRELATION_HEADERS_EXTENSIONS_NAME, CORRELATION_DEFAULT.extensions))
+                    .credentials(headers.getString(CORRELATION_HEADERS_CREDENTIALS_NAME, CORRELATION_DEFAULT.credentials))
                     .build();
             }
         }
 
+        KafkaA2aAuthorizationConfig newAuthorization = null;
+
+        if (object.containsKey(AUTHORIZATION_NAME))
+        {
+            newAuthorization = KafkaA2aAuthorizationConfig.builder()
+                .name(object.getJsonObject(AUTHORIZATION_NAME).keySet().iterator().next())
+                .build();
+        }
+
         return KafkaA2aOptionsConfig.builder()
+            .authorization(newAuthorization)
             .acks(newAcks)
             .correlation(newCorrelation)
             .build();

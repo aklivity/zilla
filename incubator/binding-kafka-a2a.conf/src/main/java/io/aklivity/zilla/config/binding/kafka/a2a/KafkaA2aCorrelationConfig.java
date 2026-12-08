@@ -25,12 +25,14 @@ public final class KafkaA2aCorrelationConfig extends Config
     public static final String CORRELATION_ID_DEFAULT = "zilla:correlation-id";
     public static final String REPLY_TO_DEFAULT = "zilla:reply-to";
     public static final String EXTENSIONS_DEFAULT = "zilla:extensions";
+    public static final String CREDENTIALS_DEFAULT = "zilla:credentials";
 
     public final String operation;
     public final String agent;
     public final String correlationId;
     public final String replyTo;
     public final String extensions;
+    public final String credentials;
 
     public static KafkaA2aCorrelationConfigBuilder<KafkaA2aCorrelationConfig> builder()
     {
@@ -48,12 +50,14 @@ public final class KafkaA2aCorrelationConfig extends Config
         String agent,
         String correlationId,
         String replyTo,
-        String extensions)
+        String extensions,
+        String credentials)
     {
         this.operation = operation;
         this.agent = agent;
         this.correlationId = correlationId;
         this.replyTo = replyTo;
         this.extensions = extensions;
+        this.credentials = credentials;
     }
 }

@@ -13,10 +13,12 @@
 # specific language governing permissions and limitations under the License.
 #
 
+property authorization 0L
 
 accept "zilla://streams/kafka0"
     option zilla:window 8192
     option zilla:transmission "duplex"
+    option zilla:authorization ${authorization}
 
 accepted
 

@@ -23,6 +23,8 @@ import java.util.Optional;
 import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.runtime.engine.EngineContext;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
 public final class A2aKafkaBindingConfig
 {
@@ -30,10 +32,12 @@ public final class A2aKafkaBindingConfig
     public final String name;
     public final KindConfig kind;
     public final A2aKafkaOptionsConfig options;
+    public final GuardHandler guard;
     public final List<A2aKafkaRouteConfig> routes;
 
     public A2aKafkaBindingConfig(
-        BindingConfig binding)
+        BindingConfig binding,
+        EngineContext context)
     {
         this.id = binding.id;
         this.name = binding.name;
@@ -41,6 +45,11 @@ public final class A2aKafkaBindingConfig
         this.options = Optional.ofNullable(binding.options)
             .map(A2aKafkaOptionsConfig.class::cast)
             .orElse(DEFAULT);
+        this.guard = Optional.ofNullable(options.authorization)
+            .map(a -> a.name)
+            .map(binding.resolveId::applyAsLong)
+            .map(context::supplyGuard)
+            .orElse(null);
         this.routes = binding.routes.stream().map(A2aKafkaRouteConfig::new).collect(toList());
     }
 
@@ -53,5 +62,13 @@ public final class A2aKafkaBindingConfig
             .filter(r -> r.matches(agent, operation) && r.authorized(authorization))
             .findFirst()
             .orElse(null);
+    }
+
+    public String credentials(
+        long authorization)
+    {
+        return guard != null && (authorization & GuardHandler.MASK_AUTHORIZED) != 0L
+            ? guard.credentials(authorization)
+            : null;
     }
 }

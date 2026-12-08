@@ -13,11 +13,13 @@
 # specific language governing permissions and limitations under the License.
 #
 
+property authorization 1L
 property credentials "token-1"
 
 accept "zilla://streams/kafka0"
     option zilla:window 8192
     option zilla:transmission "duplex"
+    option zilla:authorization ${authorization}
 
 accepted
 
@@ -44,7 +46,7 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .header("zilla:agent", "weather")
                                .header("zilla:reply-to", "a2a-replies")
                                .header("zilla:correlation-id", "corr-1")
-                               .header("zilla:credentials", "${credentials}")
+                               .header("zilla:credentials", credentials)
                                .build()
                            .build()}
 read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'

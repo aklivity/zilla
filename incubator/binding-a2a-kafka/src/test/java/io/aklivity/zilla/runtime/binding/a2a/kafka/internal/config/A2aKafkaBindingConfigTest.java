@@ -17,12 +17,14 @@ package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.Mockito.mock;
 
 import org.junit.Test;
 
 import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaCapability;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.runtime.engine.EngineContext;
 
 public class A2aKafkaBindingConfigTest
 {
@@ -95,6 +97,6 @@ public class A2aKafkaBindingConfigTest
         config.routes.get(1).id = 12L;
         config.routes.get(1).authorized = (authorization, identity) -> authorization == AUTHORIZED;
 
-        return new A2aKafkaBindingConfig(config);
+        return new A2aKafkaBindingConfig(config, mock(EngineContext.class));
     }
 }

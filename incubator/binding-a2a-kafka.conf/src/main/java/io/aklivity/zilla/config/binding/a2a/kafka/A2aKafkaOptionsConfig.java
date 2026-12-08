@@ -27,9 +27,12 @@ public final class A2aKafkaOptionsConfig extends OptionsConfig
                 A2aKafkaCorrelationConfig.AGENT_DEFAULT,
                 A2aKafkaCorrelationConfig.CORRELATION_ID_DEFAULT,
                 A2aKafkaCorrelationConfig.REPLY_TO_DEFAULT,
-                A2aKafkaCorrelationConfig.EXTENSIONS_DEFAULT));
+                A2aKafkaCorrelationConfig.EXTENSIONS_DEFAULT,
+                A2aKafkaCorrelationConfig.CREDENTIALS_DEFAULT),
+            null);
 
     public final A2aKafkaCorrelationConfig correlation;
+    public final A2aKafkaAuthorizationConfig authorization;
 
     public static A2aKafkaOptionsConfigBuilder<A2aKafkaOptionsConfig> builder()
     {
@@ -43,9 +46,11 @@ public final class A2aKafkaOptionsConfig extends OptionsConfig
     }
 
     A2aKafkaOptionsConfig(
-        A2aKafkaCorrelationConfig correlation)
+        A2aKafkaCorrelationConfig correlation,
+        A2aKafkaAuthorizationConfig authorization)
     {
         super(null, null);
         this.correlation = correlation;
+        this.authorization = authorization;
     }
 }

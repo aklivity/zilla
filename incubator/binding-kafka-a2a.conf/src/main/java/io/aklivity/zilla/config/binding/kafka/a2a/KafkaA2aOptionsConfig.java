@@ -30,10 +30,13 @@ public final class KafkaA2aOptionsConfig extends OptionsConfig
                 KafkaA2aCorrelationConfig.AGENT_DEFAULT,
                 KafkaA2aCorrelationConfig.CORRELATION_ID_DEFAULT,
                 KafkaA2aCorrelationConfig.REPLY_TO_DEFAULT,
-                KafkaA2aCorrelationConfig.EXTENSIONS_DEFAULT));
+                KafkaA2aCorrelationConfig.EXTENSIONS_DEFAULT,
+                KafkaA2aCorrelationConfig.CREDENTIALS_DEFAULT),
+            null);
 
     public final String acks;
     public final KafkaA2aCorrelationConfig correlation;
+    public final KafkaA2aAuthorizationConfig authorization;
 
     public static KafkaA2aOptionsConfigBuilder<KafkaA2aOptionsConfig> builder()
     {
@@ -48,10 +51,12 @@ public final class KafkaA2aOptionsConfig extends OptionsConfig
 
     KafkaA2aOptionsConfig(
         String acks,
-        KafkaA2aCorrelationConfig correlation)
+        KafkaA2aCorrelationConfig correlation,
+        KafkaA2aAuthorizationConfig authorization)
     {
         super(null, null);
         this.acks = acks;
         this.correlation = correlation;
+        this.authorization = authorization;
     }
 }

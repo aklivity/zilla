@@ -24,6 +24,7 @@ public final class A2aKafkaOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aK
     private final Function<OptionsConfig, T> mapper;
 
     private A2aKafkaCorrelationConfig correlation = A2aKafkaOptionsConfig.DEFAULT.correlation;
+    private A2aKafkaAuthorizationConfig authorization;
 
     A2aKafkaOptionsConfigBuilder(
         Function<OptionsConfig, T> mapper)
@@ -50,9 +51,21 @@ public final class A2aKafkaOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aK
         return A2aKafkaCorrelationConfig.builder(this::correlation);
     }
 
+    public A2aKafkaOptionsConfigBuilder<T> authorization(
+        A2aKafkaAuthorizationConfig authorization)
+    {
+        this.authorization = authorization;
+        return this;
+    }
+
+    public A2aKafkaAuthorizationConfigBuilder<A2aKafkaOptionsConfigBuilder<T>> authorization()
+    {
+        return A2aKafkaAuthorizationConfig.builder(this::authorization);
+    }
+
     @Override
     public T build()
     {
-        return mapper.apply(new A2aKafkaOptionsConfig(correlation));
+        return mapper.apply(new A2aKafkaOptionsConfig(correlation, authorization));
     }
 }

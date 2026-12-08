@@ -13,11 +13,13 @@
 # specific language governing permissions and limitations under the License.
 #
 
+property authorization 1L
 property credentials "token-1"
 
 connect "zilla://streams/kafka0"
     option zilla:window 8192
     option zilla:transmission "duplex"
+    option zilla:authorization ${authorization}
 
 write zilla:begin.ext ${kafka:beginEx()
                               .typeId(zilla:id("kafka"))
@@ -42,7 +44,7 @@ write zilla:data.ext ${kafka:dataEx()
                                 .header("zilla:agent", "weather")
                                 .header("zilla:reply-to", "a2a-replies")
                                 .header("zilla:correlation-id", "corr-1")
-                                .header("zilla:credentials", "${credentials}")
+                                .header("zilla:credentials", credentials)
                                 .build()
                             .build()}
 write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
@@ -54,6 +56,7 @@ read closed
 connect "zilla://streams/kafka0"
     option zilla:window 8192
     option zilla:transmission "duplex"
+    option zilla:authorization ${authorization}
 
 write zilla:begin.ext ${kafka:beginEx()
                               .typeId(zilla:id("kafka"))
