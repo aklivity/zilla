@@ -33,7 +33,8 @@ public class EngineMetricGroup implements MetricGroup
         EngineWorkersCountMetric.NAME, EngineWorkersCountMetric::new,
         EngineWorkersListenersBoundMetric.NAME, EngineWorkersListenersBoundMetric::new,
         EngineWorkersListenersUnboundMetric.NAME, EngineWorkersListenersUnboundMetric::new,
-        EngineWorkersUsageRebalancedMetric.NAME, EngineWorkersUsageRebalancedMetric::new
+        EngineWorkersUsageRebalancedMetric.NAME, EngineWorkersUsageRebalancedMetric::new,
+        EngineBufferPoolExhaustedMetric.NAME, EngineBufferPoolExhaustedMetric::new
     );
 
     public EngineMetricGroup(

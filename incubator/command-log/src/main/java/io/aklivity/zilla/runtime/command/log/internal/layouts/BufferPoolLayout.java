@@ -91,7 +91,7 @@ public final class BufferPoolLayout extends Layout
             slotCount = metadata.getInt(metadata.capacity() - Integer.BYTES);
             unmap(metadata);
 
-            slotCapacity = (metadata.capacity() - Integer.BYTES) / slotCount - Long.BYTES;
+            slotCapacity = (metadata.capacity() - Integer.BYTES) / slotCount - DefaultBufferPool.TRAILER_ENTRY_LENGTH;
 
             final MappedByteBuffer mapped = mapExistingFile(layoutFile, "bufferPool");
 

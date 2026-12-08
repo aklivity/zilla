@@ -345,6 +345,69 @@ private void cleanupDecodeSlot()
 - Call the cleanup helper from the stream's `cleanup()` method so slots are
   always returned on both orderly and abortive close paths
 
+### Buffer slot spans
+
+Most bindings stream: they pass data through as it arrives and buffer only a
+partial frame, so a single slot is enough. Those bindings keep
+`acquire(streamId)`, `buffer(slot)` and `slotCapacity()` and need nothing here.
+
+A binding that must hold a whole unit contiguously, because the unit cannot be
+processed incrementally, uses a **span**: a contiguous group of slots behind one
+handle. The handle works with `buffer(slot)`, `byteBuffer(slot)` and `release(slot)`
+as before, and the buffer covers the whole span.
+
+- **One call:** `reacquire(streamId, slot, minCapacity)` acquires when `slot` is
+  `NO_SLOT`, returns the same handle when the span is already large enough, and
+  otherwise extends the span in place or relocates it, preserving the contents.
+  Do not branch on the slot state and do not call `acquire` first.
+- **Assign on success only:** on failure it returns `NO_SLOT` and the slot you
+  held stays acquired and intact, so assign the result to a local, test it, and
+  only then store it in `decodeSlot`. The failure path calls `cleanup()` as for
+  any exhausted pool, and `cleanupDecodeSlot()` releases the span you still hold.
+- **Fetch the buffer again** after a successful `reacquire`; the handle and the
+  memory behind it may have changed.
+- **Ask for the size you need once it is known**, for example when a length prefix
+  arrives. Do not grow in steps: a span that cannot extend in place is copied, and
+  extending in place is unlikely when neighbouring slots belong to other streams.
+
+```java
+final int slot = decodePool.reacquire(initialId, decodeSlot, decodeSlotOffset + length);
+
+if (slot == NO_SLOT)
+{
+    cleanupNetwork(traceId);
+}
+else
+{
+    decodeSlot = slot;
+    final MutableDirectBufferEx buffer = decodePool.buffer(decodeSlot);
+    buffer.putBytes(decodeSlotOffset, payload, offset, length);
+    decodeSlotOffset += length;
+}
+```
+
+Room and credit come from the span, not from `slotCapacity()`:
+
+- Room in the slot is `decodeSlot != NO_SLOT ? decodePool.capacity(decodeSlot) : decodeMax`
+  minus the offset, where `decodeMax` is the window maximum sized from a single slot,
+  typically `decodePool.slotCapacity()`. `capacity(slot)` is only defined for a held slot,
+  so use `decodeMax` while none is held.
+- `decodeMax` and `encodeMax` are typically set once from `slotCapacity()` and shared by
+  every stream of the factory. That is correct while a stream holds a single slot. A stream
+  whose span grows needs a window larger than one slot, so keep a per-stream maximum
+  initialised from the shared value, raise it to at least `capacity(decodeSlot)` after a
+  successful `reacquire`, and send a new WINDOW with the larger maximum, because buffered
+  bytes are not acknowledged until the unit is consumed and the window must cover it. Never
+  shrink it mid-stream, and keep it within the pool's maximum span capacity.
+- Grant upstream credit from the room in your own slot, as described in
+  [Flow control is the contract](#flow-control-is-the-contract).
+
+A request above the maximum span capacity (`buffer.span.capacity`) or with no
+contiguous span free returns `NO_SLOT` and increments the
+`engine.buffer.pool.exhausted` counter. The pool must cover one slot per stream
+plus the spans held at the same time; see
+[engine/AGENTS.md](engine/AGENTS.md#buffer-pool-sizing).
+
 ### Network decode strategy
 
 Server and client bindings that parse a byte-stream protocol implement their
