@@ -46,6 +46,7 @@ public class MqttConfiguration extends Configuration
     public static final BooleanPropertyDef NO_LOCAL;
     public static final BooleanPropertyDef SESSION_STATE_STORE_ENABLED;
     public static final PropertyDef<String> CLIENT_ID;
+    public static final PropertyDef<String> CACHE_CLIENT_ID;
     public static final PropertyDef<MqttQoS> PUBLISH_QOS_MAX;
     public static final PropertyDef<StringSupplier> INSTANCE_ID;
     public static final PropertyDef<Duration> SESSION_LEASE;
@@ -68,6 +69,7 @@ public class MqttConfiguration extends Configuration
         NO_LOCAL = config.property("no.local", true);
         SESSION_STATE_STORE_ENABLED = config.property("session.state.store.enabled", false);
         CLIENT_ID = config.property("client.id");
+        CACHE_CLIENT_ID = config.property("cache.client.id");
         PUBLISH_QOS_MAX = config.property(MqttQoS.class, "publish.qos.max",
             MqttConfiguration::decodePublishQosMax, MqttQoS.EXACTLY_ONCE);
         INSTANCE_ID = config.property(StringSupplier.class, "instance.id",
@@ -148,6 +150,11 @@ public class MqttConfiguration extends Configuration
     public String clientId()
     {
         return CLIENT_ID.get(this);
+    }
+
+    public String cacheClientId()
+    {
+        return CACHE_CLIENT_ID.get(this);
     }
 
     public MqttQoS publishQosMax()

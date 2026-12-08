@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.internal.stream.cache;
 
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.CACHE_CLIENT_ID;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.rules.RuleChain.outerRule;
@@ -42,6 +43,7 @@ public class MqttCacheIT
         .directory("target/zilla-itests")
         .countersBufferCapacity(8192)
         .configure(ENGINE_DRAIN_ON_CLOSE, false)
+        .configure(CACHE_CLIENT_ID, "zilla:6d5a3f0e-2b7c-4c1a-9e0d-3f4b8a7c1d52")
         .configurationRoot("io/aklivity/zilla/specs/binding/mqtt/config")
         .external("app1")
         .clean();
@@ -180,6 +182,74 @@ public class MqttCacheIT
     @Specification({
         "${downstream}/subscribe.shared.round.robin/client"})
     public void shouldSubscribeSharedRoundRobin() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/publish.qos1.acknowledged/client",
+        "${upstream}/publish.qos1.one.message/server"})
+    public void shouldPublishQos1OneMessageUpstreamAsync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.sync.yaml")
+    @Specification({
+        "${downstream}/publish.qos1.acknowledged/client",
+        "${upstream}/publish.qos1.one.message/server"})
+    public void shouldPublishQos1OneMessageUpstreamSync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/publish.qos2.acknowledged/client",
+        "${upstream}/publish.qos2.exchange.complete/server"})
+    public void shouldPublishQos2ExchangeCompleteUpstreamAsync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.sync.yaml")
+    @Specification({
+        "${downstream}/publish.qos2.acknowledged/client",
+        "${upstream}/publish.qos2.exchange.complete/server"})
+    public void shouldPublishQos2ExchangeCompleteUpstreamSync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/publish.qos1.acknowledged/client"})
+    public void shouldPublishQos1Acknowledged() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/publish.qos2.acknowledged/client"})
+    public void shouldPublishQos2Acknowledged() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/publish.qos0.no.subscribers/client",
+        "${upstream}/session.connect/server"})
+    public void shouldSessionConnectUpstream() throws Exception
     {
         k3po.finish();
     }
