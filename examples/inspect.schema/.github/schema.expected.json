@@ -8135,6 +8135,24 @@
                                                 "title": "Store Reference",
                                                 "type": "string"
                                             },
+                                            "cache": {
+                                                "title": "Cache",
+                                                "type": "object",
+                                                "properties": {
+                                                    "publish": {
+                                                        "title": "Upstream Publish",
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "sync",
+                                                            "async"
+                                                        ]
+                                                    }
+                                                },
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "publish"
+                                                ]
+                                            },
                                             "authorization": {
                                                 "$ref": "#/$defs/options/binding/mqtt/authorization"
                                             },
