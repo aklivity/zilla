@@ -147,6 +147,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core http sse mqtt kafka asyncapi</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.asyncapi.internal.types</packageName>
         </configuration>
         <executions>
