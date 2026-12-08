@@ -782,4 +782,49 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.guarded.forbidden/client",
+        "${app}/push.config.create.guarded.forbidden/server"})
+    public void shouldCreatePushConfigGuardedForbidden() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.get.guarded.forbidden/client",
+        "${app}/push.config.get.guarded.forbidden/server"})
+    public void shouldGetPushConfigGuardedForbidden() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.list.guarded.forbidden/client",
+        "${app}/push.config.list.guarded.forbidden/server"})
+    public void shouldListPushConfigsGuardedForbidden() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.delete.guarded.forbidden/client",
+        "${app}/push.config.delete.guarded.forbidden/server"})
+    public void shouldDeletePushConfigGuardedForbidden() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.task.guarded.forbidden/client",
+        "${app}/subscribe.task.guarded.forbidden/server"})
+    public void shouldSubscribeTaskGuardedForbidden() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -872,4 +872,13 @@ public class A2aServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.guard.yaml")
+    @Specification({
+        "${net}/reject.bearer.missing/client"})
+    public void shouldRejectBearerMissing() throws Exception
+    {
+        k3po.finish();
+    }
 }

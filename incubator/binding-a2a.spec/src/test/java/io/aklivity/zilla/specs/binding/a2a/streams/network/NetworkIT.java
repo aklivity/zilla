@@ -1466,4 +1466,13 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/reject.bearer.missing/client",
+        "${net}/reject.bearer.missing/server"})
+    public void shouldRejectBearerMissing() throws Exception
+    {
+        k3po.finish();
+    }
 }

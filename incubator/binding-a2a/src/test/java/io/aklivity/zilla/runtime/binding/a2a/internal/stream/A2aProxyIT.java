@@ -341,7 +341,7 @@ public class A2aProxyIT
         "${app}/push.config.create.guarded/client",
         "${app}/push.config.create.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldCreatePushConfigByAgentWithoutRole() throws Exception
+    public void shouldCreatePushConfigByAgentWithoutSession() throws Exception
     {
         k3po.finish();
     }
@@ -352,7 +352,7 @@ public class A2aProxyIT
         "${app}/push.config.get.guarded/client",
         "${app}/push.config.get.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldGetPushConfigByAgentWithoutRole() throws Exception
+    public void shouldGetPushConfigByAgentWithoutSession() throws Exception
     {
         k3po.finish();
     }
@@ -363,7 +363,7 @@ public class A2aProxyIT
         "${app}/push.config.list.guarded/client",
         "${app}/push.config.list.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldListPushConfigsByAgentWithoutRole() throws Exception
+    public void shouldListPushConfigsByAgentWithoutSession() throws Exception
     {
         k3po.finish();
     }
@@ -374,7 +374,7 @@ public class A2aProxyIT
         "${app}/push.config.delete.guarded/client",
         "${app}/push.config.delete.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldDeletePushConfigByAgentWithoutRole() throws Exception
+    public void shouldDeletePushConfigByAgentWithoutSession() throws Exception
     {
         k3po.finish();
     }
@@ -385,7 +385,52 @@ public class A2aProxyIT
         "${app}/subscribe.task.guarded/client",
         "${app}/subscribe.task.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldSubscribeTaskByAgentWithoutRole() throws Exception
+    public void shouldSubscribeTaskByAgentWithoutSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/push.config.create.guarded.forbidden/client"})
+    public void shouldRejectCreatePushConfigWithSessionWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/push.config.get.guarded.forbidden/client"})
+    public void shouldRejectGetPushConfigWithSessionWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/push.config.list.guarded.forbidden/client"})
+    public void shouldRejectListPushConfigsWithSessionWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/push.config.delete.guarded.forbidden/client"})
+    public void shouldRejectDeletePushConfigWithSessionWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/subscribe.task.guarded.forbidden/client"})
+    public void shouldRejectSubscribeTaskWithSessionWithoutRole() throws Exception
     {
         k3po.finish();
     }
