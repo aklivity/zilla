@@ -43,7 +43,6 @@ public final class EngineSchemaReader
 {
     private static final String X_INCUBATING = "x-incubating";
     private static final String X_INTERNAL = "x-internal";
-    private static final String X_INTERNAL_VALUES = "x-internal-values";
 
     private static final JsonProvider SCHEMA_PROVIDER = JsonProvider.provider();
 
@@ -130,11 +129,6 @@ public final class EngineSchemaReader
             }
         }
 
-        if (X_INTERNAL.equals(marker))
-        {
-            stripInternalValues(entries);
-        }
-
         JsonValue required = entries.get("required");
         if (required != null && required.getValueType() == JsonValue.ValueType.ARRAY && !removedProperties.isEmpty())
         {
@@ -145,29 +139,6 @@ public final class EngineSchemaReader
         entries.forEach(builder::add);
 
         return builder.build();
-    }
-
-    private void stripInternalValues(
-        Map<String, JsonValue> entries)
-    {
-        JsonValue values = entries.remove(X_INTERNAL_VALUES);
-        JsonValue enumeration = entries.get("enum");
-
-        if (values != null && values.getValueType() == JsonValue.ValueType.ARRAY &&
-            enumeration != null && enumeration.getValueType() == JsonValue.ValueType.ARRAY)
-        {
-            JsonArrayBuilder builder = Json.createArrayBuilder();
-
-            for (JsonValue item : enumeration.asJsonArray())
-            {
-                if (!values.asJsonArray().contains(item))
-                {
-                    builder.add(item);
-                }
-            }
-
-            entries.put("enum", builder.build());
-        }
     }
 
     private JsonObject stripProperties(
