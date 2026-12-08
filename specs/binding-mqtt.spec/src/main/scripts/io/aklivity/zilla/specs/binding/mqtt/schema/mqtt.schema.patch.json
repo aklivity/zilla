@@ -29,7 +29,8 @@
                     },
                     "kind":
                     {
-                        "enum": [ "server", "client", "cache" ]
+                        "enum": [ "server", "client", "cache" ],
+                        "x-internal-values": [ "cache" ]
                     },
                     "catalog": false,
                     "vault": false,
@@ -263,6 +264,7 @@
                         ]
                     },
                     {
+                        "x-internal": true,
                         "properties":
                         {
                             "kind":

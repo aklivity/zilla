@@ -491,7 +491,8 @@
                 "kind":
                 {
                     "title": "Kind",
-                    "enum": [ "client", "server", "proxy", "remote_client", "remote_server", "cache_client", "cache_server", "cache"]
+                    "enum": [ "client", "server", "proxy", "remote_client", "remote_server", "cache_client", "cache_server", "cache"],
+                    "x-internal-values": [ "cache" ]
                 },
                 "options":
                 {

@@ -41,6 +41,10 @@ import io.aklivity.zilla.runtime.common.feature.FeatureFilter;
 
 public final class EngineSchemaReader
 {
+    private static final String X_INCUBATING = "x-incubating";
+    private static final String X_INTERNAL = "x-internal";
+    private static final String X_INTERNAL_VALUES = "x-internal-values";
+
     private static final JsonProvider SCHEMA_PROVIDER = JsonProvider.provider();
 
     private final EngineInfo info;
@@ -87,11 +91,26 @@ public final class EngineSchemaReader
     public JsonObject stripIncubating(
         JsonObject schemaObject)
     {
-        return FeatureFilter.isIncubatorEnabled() ? schemaObject : stripIncubatingSchema(schemaObject);
+        final JsonObject incubated = FeatureFilter.isIncubatorEnabled() ? schemaObject : stripIncubatingSchema(schemaObject);
+
+        return FeatureFilter.isInternalEnabled() ? incubated : stripInternalSchema(incubated);
     }
 
     JsonObject stripIncubatingSchema(
         JsonObject schemaObject)
+    {
+        return strip(schemaObject, X_INCUBATING);
+    }
+
+    JsonObject stripInternalSchema(
+        JsonObject schemaObject)
+    {
+        return strip(schemaObject, X_INTERNAL);
+    }
+
+    private JsonObject strip(
+        JsonObject schemaObject,
+        String marker)
     {
         Map<String, JsonValue> entries = new LinkedHashMap<>();
         Set<String> removedProperties = new HashSet<>();
@@ -103,18 +122,23 @@ public final class EngineSchemaReader
 
             if ("properties".equals(name) && value.getValueType() == JsonValue.ValueType.OBJECT)
             {
-                entries.put(name, stripIncubatingProperties(value.asJsonObject(), removedProperties));
+                entries.put(name, stripProperties(value.asJsonObject(), marker, removedProperties));
             }
             else
             {
-                stripIncubatingEntry(entries, name, value);
+                stripEntry(entries, name, value, marker);
             }
+        }
+
+        if (X_INTERNAL.equals(marker))
+        {
+            stripInternalValues(entries);
         }
 
         JsonValue required = entries.get("required");
         if (required != null && required.getValueType() == JsonValue.ValueType.ARRAY && !removedProperties.isEmpty())
         {
-            entries.put("required", stripIncubatingRequired(required.asJsonArray(), removedProperties));
+            entries.put("required", stripRequired(required.asJsonArray(), removedProperties));
         }
 
         JsonObjectBuilder builder = Json.createObjectBuilder();
@@ -123,8 +147,32 @@ public final class EngineSchemaReader
         return builder.build();
     }
 
-    private JsonObject stripIncubatingProperties(
+    private void stripInternalValues(
+        Map<String, JsonValue> entries)
+    {
+        JsonValue values = entries.remove(X_INTERNAL_VALUES);
+        JsonValue enumeration = entries.get("enum");
+
+        if (values != null && values.getValueType() == JsonValue.ValueType.ARRAY &&
+            enumeration != null && enumeration.getValueType() == JsonValue.ValueType.ARRAY)
+        {
+            JsonArrayBuilder builder = Json.createArrayBuilder();
+
+            for (JsonValue item : enumeration.asJsonArray())
+            {
+                if (!values.asJsonArray().contains(item))
+                {
+                    builder.add(item);
+                }
+            }
+
+            entries.put("enum", builder.build());
+        }
+    }
+
+    private JsonObject stripProperties(
         JsonObject properties,
+        String marker,
         Set<String> removedProperties)
     {
         Map<String, JsonValue> entries = new LinkedHashMap<>();
@@ -134,13 +182,13 @@ public final class EngineSchemaReader
             String name = property.getKey();
             JsonValue value = property.getValue();
 
-            if (value.getValueType() == JsonValue.ValueType.OBJECT && isIncubating(value.asJsonObject()))
+            if (value.getValueType() == JsonValue.ValueType.OBJECT && marked(value.asJsonObject(), marker))
             {
                 removedProperties.add(name);
             }
             else
             {
-                stripIncubatingEntry(entries, name, value);
+                stripEntry(entries, name, value, marker);
             }
         }
 
@@ -150,22 +198,23 @@ public final class EngineSchemaReader
         return builder.build();
     }
 
-    private void stripIncubatingEntry(
+    private void stripEntry(
         Map<String, JsonValue> entries,
         String name,
-        JsonValue value)
+        JsonValue value,
+        String marker)
     {
         if (value.getValueType() == JsonValue.ValueType.OBJECT)
         {
             JsonObject child = value.asJsonObject();
-            if (!isIncubating(child))
+            if (!marked(child, marker))
             {
-                entries.put(name, stripIncubatingSchema(child));
+                entries.put(name, strip(child, marker));
             }
         }
         else if (value.getValueType() == JsonValue.ValueType.ARRAY)
         {
-            entries.put(name, stripIncubatingArray(value.asJsonArray()));
+            entries.put(name, stripArray(value.asJsonArray(), marker));
         }
         else
         {
@@ -173,8 +222,9 @@ public final class EngineSchemaReader
         }
     }
 
-    private JsonArray stripIncubatingArray(
-        JsonArray array)
+    private JsonArray stripArray(
+        JsonArray array,
+        String marker)
     {
         JsonArrayBuilder builder = Json.createArrayBuilder();
 
@@ -183,9 +233,9 @@ public final class EngineSchemaReader
             if (item.getValueType() == JsonValue.ValueType.OBJECT)
             {
                 JsonObject child = item.asJsonObject();
-                if (!isIncubating(child))
+                if (!marked(child, marker))
                 {
-                    builder.add(stripIncubatingSchema(child));
+                    builder.add(strip(child, marker));
                 }
             }
             else
@@ -197,7 +247,7 @@ public final class EngineSchemaReader
         return builder.build();
     }
 
-    private JsonArray stripIncubatingRequired(
+    private JsonArray stripRequired(
         JsonArray required,
         Set<String> removedProperties)
     {
@@ -214,9 +264,10 @@ public final class EngineSchemaReader
         return builder.build();
     }
 
-    private boolean isIncubating(
-        JsonObject node)
+    private boolean marked(
+        JsonObject node,
+        String marker)
     {
-        return node.getBoolean("x-incubating", false);
+        return node.getBoolean(marker, false);
     }
 }
