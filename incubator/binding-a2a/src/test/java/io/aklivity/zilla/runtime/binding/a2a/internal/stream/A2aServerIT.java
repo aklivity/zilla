@@ -231,6 +231,26 @@ public class A2aServerIT
     @Test
     @Configuration("server.authorization.yaml")
     @Specification({
+        "${net}/stream.message.authorization.request.alias/client",
+        "${app}/stream.message.authorization.request.alias/server"})
+    public void shouldAliasTaskIdsOnResumedStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/stream.message.authorization.request.oversize/client",
+        "${app}/stream.message.authorization.request.oversize/server"})
+    public void shouldAbortResumedStreamOnOversizeEvent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
         "${net}/send.message.authorization.request/client",
         "${app}/send.message.authorization.request/server"})
     public void shouldRequestAuthorizationOnSendMessage() throws Exception

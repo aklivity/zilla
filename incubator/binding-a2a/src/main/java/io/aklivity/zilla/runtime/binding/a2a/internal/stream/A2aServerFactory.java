@@ -2670,7 +2670,15 @@ public final class A2aServerFactory implements A2aStreamFactory
             else if (payload != null && !StreamState.replyClosed(state))
             {
                 decodeReply(traceId, authorization, payload.buffer(), payload.offset(), payload.limit());
-                flushAppWindow(traceId, authorization, 0L, 0, server.encodeSlotOffset, encodeMax);
+
+                if (server.taskAlias != null && decodeSlot != NO_SLOT && decodeSlotOffset >= encodeMax)
+                {
+                    cleanupApp(traceId, authorization);
+                }
+                else
+                {
+                    flushAppWindow(traceId, authorization, 0L, 0, server.encodeSlotOffset, encodeMax);
+                }
             }
         }
 
@@ -3249,12 +3257,47 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             object.forEach((member, value) -> builder.add(member, switch (member)
             {
-            case "task" -> aliasedMembers(value, alias, "id", "contextId");
-            case "statusUpdate", "artifactUpdate", "message" -> aliasedMembers(value, alias, "taskId", "contextId");
+            case "task" -> aliasedTask(value, alias);
+            case "statusUpdate" -> aliasedStatusHolder(aliasedMembers(value, alias, "taskId", "contextId"), alias);
+            case "artifactUpdate", "message" -> aliasedMembers(value, alias, "taskId", "contextId");
             default -> value;
             }));
 
             result = builder.build();
+        }
+
+        return result;
+    }
+
+    private static JsonValue aliasedTask(
+        JsonValue value,
+        String alias)
+    {
+        JsonValue result = aliasedStatusHolder(aliasedMembers(value, alias, "id", "contextId"), alias);
+
+        if (result instanceof JsonObject task && task.get("history") instanceof JsonArray history)
+        {
+            final JsonArrayBuilder messages = Json.createArrayBuilder();
+            history.forEach(message -> messages.add(aliasedMembers(message, alias, "taskId", "contextId")));
+            result = Json.createObjectBuilder(task).add("history", messages).build();
+        }
+
+        return result;
+    }
+
+    private static JsonValue aliasedStatusHolder(
+        JsonValue value,
+        String alias)
+    {
+        JsonValue result = value;
+
+        if (value instanceof JsonObject holder && holder.get("status") instanceof JsonObject status &&
+            status.containsKey("message"))
+        {
+            result = Json.createObjectBuilder(holder)
+                .add("status", Json.createObjectBuilder(status)
+                    .add("message", aliasedMembers(status.get("message"), alias, "taskId", "contextId")))
+                .build();
         }
 
         return result;
