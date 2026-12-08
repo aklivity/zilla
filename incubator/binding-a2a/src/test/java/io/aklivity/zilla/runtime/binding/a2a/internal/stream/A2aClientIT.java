@@ -833,6 +833,26 @@ public class A2aClientIT
         k3po.finish();
     }
 
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${net}/discover.send.message/server"})
+    public void shouldSendMessageWithPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/stream.message/client",
+        "${net}/discover.stream.message/server"})
+    public void shouldStreamMessageWithPush() throws Exception
+    {
+        k3po.finish();
+    }
+
     public static String pushId()
     {
         return "c0ffee00c0ffee00c0ffee00c0ffee00";
