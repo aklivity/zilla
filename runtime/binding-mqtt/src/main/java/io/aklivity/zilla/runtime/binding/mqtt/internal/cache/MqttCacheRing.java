@@ -38,6 +38,7 @@ public final class MqttCacheRing implements AutoCloseable
     {
         this.file = path.toFile();
         this.capacity = capacity;
+        IoUtil.delete(file, true);
         this.mapped = IoUtil.mapNewFile(file, capacity);
         this.buffer = new UnsafeBufferEx(mapped);
     }
