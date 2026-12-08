@@ -37,7 +37,7 @@ read closed
 write zilla:begin.ext ${http:beginEx()
                             .typeId(zilla:id("http"))
                             .header(":status", "401")
-                            .header("www-authenticate", "Bearer error=\"invalid_request\"")
+                            .header("www-authenticate", "Bearer realm=\"a2a\"")
                             .build()}
 write flush
 

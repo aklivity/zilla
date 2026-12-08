@@ -19,6 +19,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerErro
 public record A2aAuthorizationResult(
     long authorization,
     A2aBearerError error,
+    boolean rejected,
     Runnable deauthorize)
 {
 }

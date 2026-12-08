@@ -118,6 +118,7 @@ public final class A2aServerFactory implements A2aStreamFactory
     private static final String CONTENT_TYPE_JSON = "application/json";
     private static final String CONTENT_TYPE_EVENT_STREAM = "text/event-stream";
     private static final String STATUS_200 = "200";
+    private static final String BEARER_REALM = "a2a";
     private static final String STATUS_401 = "401";
     private static final String STATUS_403 = "403";
     private static final String STATUS_404 = "404";
@@ -288,7 +289,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     final A2aAuthorizationResult authResult =
                         binding.authorize(traceId, routedId, initialId, authorization, httpBeginEx);
 
-                    if (authResult.error() != null)
+                    if (authResult.rejected())
                     {
                         newStream = new A2aBearerRejectHandler(sender, authResult.error())::onNetMessage;
                     }
@@ -3212,7 +3213,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 traceId, authorization, 0L, 0);
 
             final String status = error == A2aBearerError.INSUFFICIENT_SCOPE ? STATUS_403 : STATUS_401;
-            final String wwwAuthenticate = bearerChallenge(null, null, error);
+            final String wwwAuthenticate = bearerChallenge(error != null ? null : BEARER_REALM, null, error);
 
             state = StreamState.openingReply(state);
             doBegin(net, originId, routedId, replyId, 0L, 0L, state, 0, traceId, authorization, 0L, httpBeginExRW
@@ -3267,7 +3268,10 @@ public final class A2aServerFactory implements A2aStreamFactory
             challenge.append(separator).append("scope=\"").append(scopes).append('"');
             separator = ", ";
         }
-        challenge.append(separator).append("error=\"").append(error.name().toLowerCase()).append('"');
+        if (error != null)
+        {
+            challenge.append(separator).append("error=\"").append(error.name().toLowerCase()).append('"');
+        }
         return challenge.toString();
     }
 
