@@ -38,6 +38,7 @@ public class JwtOptionsConfigBuilder<T> extends ConfigBuilder<T, JwtOptionsConfi
     private String identity;
     private String keysURL;
     private Map<String, String> attributes;
+    private JwtDecryptionConfig decryption;
 
     JwtOptionsConfigBuilder(
         Function<OptionsConfig, T> mapper)
@@ -136,11 +137,24 @@ public class JwtOptionsConfigBuilder<T> extends ConfigBuilder<T, JwtOptionsConfi
         return this;
     }
 
+    public JwtDecryptionConfigBuilder<JwtOptionsConfigBuilder<T>> decryption()
+    {
+        return new JwtDecryptionConfigBuilder<>(this::decryption);
+    }
+
+    public JwtOptionsConfigBuilder<T> decryption(
+        JwtDecryptionConfig decryption)
+    {
+        this.decryption = decryption;
+        return this;
+    }
+
     @Override
     public T build()
     {
         String roles = this.roles != null ? this.roles : ROLES_DEFAULT;
 
-        return mapper.apply(new JwtOptionsConfig(issuer, audience, roles, keys, challenge, identity, keysURL, attributes));
+        return mapper.apply(new JwtOptionsConfig(
+            issuer, audience, roles, keys, challenge, identity, keysURL, attributes, decryption));
     }
 }

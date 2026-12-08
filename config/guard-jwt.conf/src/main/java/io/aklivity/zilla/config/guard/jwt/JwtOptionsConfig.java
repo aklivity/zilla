@@ -34,6 +34,7 @@ public class JwtOptionsConfig extends OptionsConfig
     public final String identity;
     public final Optional<String> keysURL;
     public final Map<String, String> attributes;
+    public final JwtDecryptionConfig decryption;
 
     public static JwtOptionsConfigBuilder<JwtOptionsConfig> builder()
     {
@@ -54,9 +55,10 @@ public class JwtOptionsConfig extends OptionsConfig
         Duration challenge,
         String identity,
         String keysURL,
-        Map<String, String> attributes)
+        Map<String, String> attributes,
+        JwtDecryptionConfig decryption)
     {
-        super(null, null);
+        super(null, decryption != null && decryption.vault != null ? List.of(decryption.vault) : null);
         this.issuer = issuer;
         this.audience = audience;
         this.roles = roles;
@@ -65,5 +67,6 @@ public class JwtOptionsConfig extends OptionsConfig
         this.identity = identity;
         this.keysURL = ofNullable(keysURL);
         this.attributes = attributes;
+        this.decryption = decryption;
     }
 }

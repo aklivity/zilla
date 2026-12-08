@@ -41,6 +41,7 @@ import jakarta.json.JsonValue;
 
 import org.agrona.collections.Long2ObjectHashMap;
 
+import io.aklivity.zilla.config.guard.jwt.JwtDecryptionConfig;
 import io.aklivity.zilla.config.guard.jwt.JwtKeyConfig;
 import io.aklivity.zilla.config.guard.jwt.JwtKeySetConfig;
 import io.aklivity.zilla.config.guard.jwt.JwtKeySetConfigReader;
@@ -51,6 +52,9 @@ import io.aklivity.zilla.runtime.common.jwt.JwtClaims;
 import io.aklivity.zilla.runtime.common.jwt.JwtException;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.vault.SecretKeyManager;
+import io.aklivity.zilla.runtime.engine.vault.SecretKeyManagerFactory;
+import io.aklivity.zilla.runtime.engine.vault.VaultHandler;
 
 public class JwtGuardHandler implements GuardHandler
 {
@@ -70,6 +74,7 @@ public class JwtGuardHandler implements GuardHandler
     private final Consumer<Runnable> dispatcher;
     private final LongFunction<String> credentialer;
     private final Clock clock;
+    private final JwtDecryptor decryptor;
 
     public JwtGuardHandler(
         JwtOptionsConfig options,
@@ -118,6 +123,7 @@ public class JwtGuardHandler implements GuardHandler
         this.dispatcher = context::dispatch;
         this.clock = context.clock();
         this.credentialer = credentialer;
+        this.decryptor = newDecryptor(options.decryption, context);
     }
 
     @Override
@@ -141,7 +147,18 @@ public class JwtGuardHandler implements GuardHandler
                 break authorize;
             }
 
-            Jws jws = Jws.parse(credentials);
+            String token = credentials;
+            if (decryptor != null && JwtDecryptor.encrypted(credentials))
+            {
+                token = decryptor.decrypt(credentials);
+                if (token == null)
+                {
+                    reason = "Unable to decrypt credentials.";
+                    break authorize;
+                }
+            }
+
+            Jws jws = Jws.parse(token);
 
             String kid = jws.keyId();
             String alg = jws.algorithm();
@@ -204,7 +221,7 @@ public class JwtGuardHandler implements GuardHandler
             JwtSessionStore sessionStore = supplySessionStore(contextId);
             session = sessionStore.supplySession(identity, roles, attributes);
 
-            session.credentials = credentials;
+            session.credentials = token;
             session.roles = roles;
             session.expiresAt = notAfter != null
                 ? Math.max(session.expiresAt, notAfter.toEpochMilli())
@@ -480,6 +497,23 @@ public class JwtGuardHandler implements GuardHandler
                 unshare.accept(this);
             }
         }
+    }
+
+    private static JwtDecryptor newDecryptor(
+        JwtDecryptionConfig decryption,
+        EngineContext context)
+    {
+        JwtDecryptor decryptor = null;
+
+        if (decryption != null)
+        {
+            VaultHandler vault = context.supplyVault(decryption.vault.id);
+            SecretKeyManagerFactory factory = vault != null ? vault.initSecretKeys(decryption.secrets) : null;
+            SecretKeyManager manager = factory != null ? factory.getSecretKeyManager() : null;
+            decryptor = manager != null ? new JwtDecryptor(manager) : null;
+        }
+
+        return decryptor;
     }
 
     private static JsonObject asJwk(

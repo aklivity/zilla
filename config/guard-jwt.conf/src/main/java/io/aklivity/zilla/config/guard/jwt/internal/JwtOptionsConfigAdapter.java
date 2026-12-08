@@ -29,6 +29,7 @@ import jakarta.json.JsonValue;
 
 import io.aklivity.zilla.config.engine.ConfigAdapter;
 import io.aklivity.zilla.config.engine.OptionsConfig;
+import io.aklivity.zilla.config.guard.jwt.JwtDecryptionConfigBuilder;
 import io.aklivity.zilla.config.guard.jwt.JwtKeyConfig;
 import io.aklivity.zilla.config.guard.jwt.JwtOptionsConfig;
 import io.aklivity.zilla.config.guard.jwt.JwtOptionsConfigBuilder;
@@ -42,6 +43,9 @@ public final class JwtOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
     private static final String CHALLENGE_NAME = "challenge";
     private static final String IDENTITY_NAME = "identity";
     private static final String ATTRIBUTES_NAME = "attributes";
+    private static final String DECRYPTION_NAME = "decryption";
+    private static final String VAULT_NAME = "vault";
+    private static final String SECRETS_NAME = "secrets";
 
     private static final List<JwtKeyConfig> KEYS_DEFAULT = emptyList();
 
@@ -99,6 +103,18 @@ public final class JwtOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
             jwtOptions.attributes.forEach((k, v) -> entries.add(k, v));
 
             object.add(ATTRIBUTES_NAME, entries);
+        }
+
+        if (jwtOptions.decryption != null)
+        {
+            JsonObjectBuilder decryption = Json.createObjectBuilder();
+            decryption.add(VAULT_NAME, jwtOptions.decryption.vault.name);
+
+            JsonArrayBuilder secrets = Json.createArrayBuilder();
+            jwtOptions.decryption.secrets.forEach(secrets::add);
+            decryption.add(SECRETS_NAME, secrets);
+
+            object.add(DECRYPTION_NAME, decryption);
         }
 
         return object.build();
@@ -172,6 +188,17 @@ public final class JwtOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         {
             object.getJsonObject(ATTRIBUTES_NAME)
                 .forEach((key, value) -> jwtOptions.attribute(key, ((JsonString) value).getString()));
+        }
+
+        if (object.containsKey(DECRYPTION_NAME))
+        {
+            JsonObject decryption = object.getJsonObject(DECRYPTION_NAME);
+
+            JwtDecryptionConfigBuilder<JwtOptionsConfigBuilder<JwtOptionsConfig>> decrypting = jwtOptions.decryption()
+                .vault(decryption.getString(VAULT_NAME));
+            decryption.getJsonArray(SECRETS_NAME)
+                .forEach(secret -> decrypting.secret(((JsonString) secret).getString()));
+            decrypting.build();
         }
 
         return jwtOptions.build();

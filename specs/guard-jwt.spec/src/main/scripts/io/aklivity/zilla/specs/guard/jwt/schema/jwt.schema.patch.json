@@ -97,6 +97,35 @@
                                 "type": "string",
                                 "default": "sub"
                             },
+                            "decryption":
+                            {
+                                "title": "Decryption",
+                                "type": "object",
+                                "properties":
+                                {
+                                    "vault":
+                                    {
+                                        "title": "Vault",
+                                        "type": "string"
+                                    },
+                                    "secrets":
+                                    {
+                                        "title": "Secrets",
+                                        "type": "array",
+                                        "items":
+                                        {
+                                            "type": "string"
+                                        },
+                                        "minItems": 1
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "required":
+                                [
+                                    "vault",
+                                    "secrets"
+                                ]
+                            },
                             "attributes":
                             {
                                 "type": "object",
