@@ -32,6 +32,7 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import java.io.StringReader;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.time.Duration;
@@ -132,6 +133,9 @@ public final class A2aServerFactory implements A2aStreamFactory
     private static final String STATUS_200 = "200";
     private static final String STATUS_410 = "410";
     private static final String BEARER_REALM = "a2a";
+    private static final String AUTHORIZATION_TASK_KEY_FORMAT = "a2a/authz/task/%s/%s";
+    private static final String AUTHORIZATION_GONE_KEY_FORMAT = "a2a/authz/gone/%s/%s";
+    private static final Duration AUTHORIZATION_GRACE = Duration.ofMinutes(1);
     private static final String STATUS_401 = "401";
     private static final String STATUS_403 = "403";
     private static final String STATUS_404 = "404";
@@ -987,6 +991,9 @@ public final class A2aServerFactory implements A2aStreamFactory
         private A2aStream stream;
         private Runnable forward;
         private String taskAlias;
+        private String syntheticKey;
+        private JsonObject syntheticRecord;
+        private String realTaskId;
 
         private A2aServer(
             MessageConsumer sender,
@@ -1407,7 +1414,17 @@ public final class A2aServerFactory implements A2aStreamFactory
                 };
                 this.forward = forward;
 
-                if (pushDeletion != null)
+                final String taskId = binding.consent() && pushDeletion == null
+                    ? syntheticCandidateOf(routed, params)
+                    : null;
+
+                if (taskId != null)
+                {
+                    decoder = decodeIgnore;
+                    binding.authorizationStore.get(authorizationTaskKey(taskId), (key, record) ->
+                        onSyntheticTask(traceId, authorization, taskId, record, routed, params, forward));
+                }
+                else if (pushDeletion != null)
                 {
                     decoder = decodeIgnore;
                     push.exists(binding, pushDeletion, found ->
@@ -1425,6 +1442,166 @@ public final class A2aServerFactory implements A2aStreamFactory
                 else
                 {
                     forward.run();
+                }
+            }
+        }
+
+        private String authorizationTaskKey(
+            String taskId)
+        {
+            return String.format(AUTHORIZATION_TASK_KEY_FORMAT, request.agent() != null ? request.agent() : "", taskId);
+        }
+
+        private String authorizationGoneKey(
+            String taskId)
+        {
+            return String.format(AUTHORIZATION_GONE_KEY_FORMAT, request.agent() != null ? request.agent() : "", taskId);
+        }
+
+        private String syntheticCandidateOf(
+            A2aRequestParams routed,
+            JsonObject params)
+        {
+            String taskId = routed.taskId();
+
+            if (taskId == null && operation.message())
+            {
+                final JsonObject body = routed.body() instanceof JsonObject routedBody ? routedBody : params;
+                taskId = body != null && body.get("message") instanceof JsonObject message
+                    ? message.getString("taskId", null)
+                    : null;
+            }
+
+            return taskId;
+        }
+
+        private void onSyntheticTask(
+            long traceId,
+            long authorization,
+            String taskId,
+            String recordValue,
+            A2aRequestParams routed,
+            JsonObject params,
+            Runnable forward)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                if (recordValue == null)
+                {
+                    binding.authorizationStore.get(authorizationGoneKey(taskId), (key, gone) ->
+                    {
+                        if (StreamState.replyClosed(state))
+                        {
+                            return;
+                        }
+
+                        if (gone != null)
+                        {
+                            doEncodeResponseError(traceId, authorization, A2aError.TASK_NOT_FOUND.code(), null, idOrNull());
+                        }
+                        else
+                        {
+                            forward.run();
+                        }
+                    });
+                }
+                else
+                {
+                    final JsonObject record = Json.createReader(new StringReader(recordValue)).readObject();
+                    final String real = record.getString("real", null);
+                    final String url = record.getString("url");
+                    final boolean authorized = "authorized".equals(record.getString("state", null));
+                    final JsonObject base = routed.body() instanceof JsonObject routedBody ? routedBody : params;
+
+                    if (real != null)
+                    {
+                        forwardSynthetic(traceId, authorization, taskId, record, real, routed,
+                            withTaskId(base, taskId, real));
+                    }
+                    else if (operation == A2aOperation.TASKS_CANCEL)
+                    {
+                        final A2aStream held = consents.get(taskId);
+                        if (held != null)
+                        {
+                            held.cancelConsent(traceId, authorization);
+                        }
+                        else
+                        {
+                            dropAuthorizationRecord(taskId);
+                        }
+
+                        doEncodeResult(traceId, authorization, dialect.result(operation, Json.createObjectBuilder()
+                            .add("id", taskId)
+                            .add("contextId", taskId)
+                            .add("status", Json.createObjectBuilder().add("state", "TASK_STATE_CANCELED"))
+                            .build()));
+                    }
+                    else if (operation.message() && authorized)
+                    {
+                        forwardSynthetic(traceId, authorization, taskId, record, null, routed,
+                            withoutTaskId(base));
+                    }
+                    else
+                    {
+                        doEncodeAuthorizationRequest(traceId, authorization, taskId, url);
+                    }
+                }
+            }
+        }
+
+        private void forwardSynthetic(
+            long traceId,
+            long authorization,
+            String taskId,
+            JsonObject record,
+            String real,
+            A2aRequestParams routed,
+            JsonObject rewritten)
+        {
+            final byte[] content = rewritten.toString().getBytes(UTF_8);
+            final A2aRequestParams forwarded = new A2aRequestParams(
+                real != null && routed.taskId() != null ? real : routed.taskId(), rewritten);
+
+            this.taskAlias = taskId;
+            this.syntheticKey = authorizationTaskKey(taskId);
+            this.syntheticRecord = record;
+            this.realTaskId = real;
+
+            final Runnable forwardRewritten = () ->
+            {
+                stream = new A2aStream(this);
+                stream.pending = new UnsafeBufferEx(content);
+                stream.doAppBegin(traceId, authorization, beginEx(forwarded, content.length));
+            };
+            this.forward = forwardRewritten;
+            forwardRewritten.run();
+        }
+
+        private void dropAuthorizationRecord(
+            String taskId)
+        {
+            final Duration tombstone = binding.authorizationTimeout != null
+                ? binding.authorizationTimeout
+                : authorizationTimeout;
+
+            binding.authorizationStore.delete(authorizationTaskKey(taskId), ignored -> {});
+            binding.authorizationStore.put(authorizationGoneKey(taskId), taskId, tombstone, ignored -> {});
+        }
+
+        private void learnRealTaskId(
+            JsonValue canonical)
+        {
+            if (realTaskId == null && syntheticKey != null && canonical instanceof JsonObject object)
+            {
+                final String learned = realTaskIdOf(object);
+
+                if (learned != null)
+                {
+                    this.realTaskId = learned;
+                    binding.authorizationStore.put(syntheticKey, Json.createObjectBuilder(syntheticRecord)
+                        .add("real", learned)
+                        .build()
+                        .toString(), recordTtl(binding), ignored -> {});
                 }
             }
         }
@@ -1803,14 +1980,17 @@ public final class A2aServerFactory implements A2aStreamFactory
             }
             else
             {
-                doEncodeResult(traceId, authorization, dialect.result(operation, Json.createObjectBuilder()
-                    .add("task", Json.createObjectBuilder()
-                        .add("id", taskId)
-                        .add("contextId", taskId)
-                        .add("status", Json.createObjectBuilder()
-                            .add("state", "TASK_STATE_AUTH_REQUIRED")
-                            .add("message", message)))
-                    .build()));
+                final JsonObject task = Json.createObjectBuilder()
+                    .add("id", taskId)
+                    .add("contextId", taskId)
+                    .add("status", Json.createObjectBuilder()
+                        .add("state", "TASK_STATE_AUTH_REQUIRED")
+                        .add("message", message))
+                    .build();
+
+                doEncodeResult(traceId, authorization, dialect.result(operation, operation.message()
+                    ? Json.createObjectBuilder().add("task", task).build()
+                    : task));
             }
         }
 
@@ -2706,7 +2886,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             if (consentId != null)
             {
                 state = StreamState.closeReply(state);
-                releaseConsent();
+                retireConsent();
                 doAppAbort(traceId, authorization);
 
                 if (resume != null)
@@ -2863,8 +3043,18 @@ public final class A2aServerFactory implements A2aStreamFactory
                 resume = server.operation.streaming() ? server.forward : null;
                 server.taskAlias = resume != null ? consentId : null;
 
-                server.doEncodeAuthorizationRequest(traceId, authorization, consentId,
-                    withAuthorizationRequestId(challengeEx.request().url().asString(), consentId));
+                final String url = withAuthorizationRequestId(challengeEx.request().url().asString(), consentId);
+
+                server.syntheticKey = server.authorizationTaskKey(consentId);
+                server.syntheticRecord = Json.createObjectBuilder()
+                    .add("url", url)
+                    .add("state", "held")
+                    .add("affinity", affinity)
+                    .build();
+                server.binding.authorizationStore.put(server.syntheticKey, server.syntheticRecord.toString(),
+                    recordTtl(server.binding), ignored -> {});
+
+                server.doEncodeAuthorizationRequest(traceId, authorization, consentId, url);
             }
             else
             {
@@ -2885,6 +3075,12 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 signaler.cancel(consentTimerId);
                 consentTimerId = NO_CANCEL_ID;
+
+                server.syntheticRecord = Json.createObjectBuilder(server.syntheticRecord)
+                    .add("state", "authorized")
+                    .build();
+                server.binding.authorizationStore.put(server.syntheticKey, server.syntheticRecord.toString(),
+                    recordTtl(server.binding), ignored -> {});
 
                 final A2aFlushExFW flushEx = a2aFlushExRW.wrap(codecBuffer, 0, codecBuffer.capacity())
                     .typeId(a2aTypeId)
@@ -2918,14 +3114,35 @@ public final class A2aServerFactory implements A2aStreamFactory
         {
             if (consentId != null)
             {
-                consents.remove(consentId, this);
-
-                if (consentTimerId != NO_CANCEL_ID)
-                {
-                    signaler.cancel(consentTimerId);
-                    consentTimerId = NO_CANCEL_ID;
-                }
+                server.dropAuthorizationRecord(consentId);
+                retireConsent();
             }
+        }
+
+        private void retireConsent()
+        {
+            consents.remove(consentId, this);
+
+            if (consentTimerId != NO_CANCEL_ID)
+            {
+                signaler.cancel(consentTimerId);
+                consentTimerId = NO_CANCEL_ID;
+            }
+
+            consentId = null;
+        }
+
+        private void cancelConsent(
+            long traceId,
+            long authorization)
+        {
+            if (resume != null)
+            {
+                server.doEncodeResponseAbort(traceId, server.authorization);
+            }
+
+            doAppReset(traceId, server.authorization);
+            doAppAbort(traceId, server.authorization);
         }
 
         private void cleanupApp(
@@ -3216,6 +3433,7 @@ public final class A2aServerFactory implements A2aStreamFactory
 
         if (canonical != null && server.taskAlias != null && operation != null)
         {
+            server.learnRealTaskId(canonical);
             canonical = aliased(canonical, server.taskAlias);
         }
 
@@ -3251,6 +3469,80 @@ public final class A2aServerFactory implements A2aStreamFactory
         }
     }
 
+    private Duration recordTtl(
+        A2aBindingConfig binding)
+    {
+        return (binding.authorizationTimeout != null ? binding.authorizationTimeout : authorizationTimeout)
+            .plus(AUTHORIZATION_GRACE);
+    }
+
+    private static String realTaskIdOf(
+        JsonObject canonical)
+    {
+        String real = null;
+
+        if (canonical.get("task") instanceof JsonObject task)
+        {
+            real = task.getString("id", null);
+        }
+        else if (canonical.get("statusUpdate") instanceof JsonObject update)
+        {
+            real = update.getString("taskId", null);
+        }
+        else if (canonical.get("artifactUpdate") instanceof JsonObject update)
+        {
+            real = update.getString("taskId", null);
+        }
+        else if (canonical.get("message") instanceof JsonObject message)
+        {
+            real = message.getString("taskId", null);
+        }
+        else if (canonical.containsKey("status"))
+        {
+            real = canonical.getString("id", null);
+        }
+
+        return real;
+    }
+
+    private static JsonObject withTaskId(
+        JsonObject body,
+        String from,
+        String to)
+    {
+        final JsonObjectBuilder builder = Json.createObjectBuilder(body);
+
+        for (String member : new String[] {"id", "taskId"})
+        {
+            if (from.equals(body.getString(member, null)))
+            {
+                builder.add(member, to);
+            }
+        }
+
+        if (body.get("message") instanceof JsonObject message && from.equals(message.getString("taskId", null)))
+        {
+            builder.add("message", Json.createObjectBuilder(message).add("taskId", to));
+        }
+
+        return builder.build();
+    }
+
+    private static JsonObject withoutTaskId(
+        JsonObject body)
+    {
+        JsonObject result = body;
+
+        if (body.get("message") instanceof JsonObject message)
+        {
+            result = Json.createObjectBuilder(body)
+                .add("message", Json.createObjectBuilder(message).remove("taskId"))
+                .build();
+        }
+
+        return result;
+    }
+
     private static boolean inlinePushOf(
         JsonObject params)
     {
@@ -3265,7 +3557,11 @@ public final class A2aServerFactory implements A2aStreamFactory
     {
         JsonValue result = canonical;
 
-        if (canonical instanceof JsonObject object)
+        if (canonical instanceof JsonObject unwrapped && unwrapped.containsKey("id") && unwrapped.containsKey("status"))
+        {
+            result = aliasedTask(canonical, alias);
+        }
+        else if (canonical instanceof JsonObject object)
         {
             final JsonObjectBuilder builder = Json.createObjectBuilder();
 

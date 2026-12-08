@@ -251,6 +251,36 @@ public class A2aServerIT
     @Test
     @Configuration("server.authorization.yaml")
     @Specification({
+        "${net}/tasks.get.authorization.request/client",
+        "${app}/tasks.get.authorization.request/server"})
+    public void shouldGetTaskWhileAuthorizationRequested() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/tasks.cancel.authorization.request/client",
+        "${app}/tasks.cancel.authorization.request/server"})
+    public void shouldCancelTaskWhileAuthorizationRequested() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/send.message.authorization.retry/client",
+        "${app}/send.message.authorization.retry/server"})
+    public void shouldRetrySendMessageAfterAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
         "${net}/send.message.authorization.request/client",
         "${app}/send.message.authorization.request/server"})
     public void shouldRequestAuthorizationOnSendMessage() throws Exception
