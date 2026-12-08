@@ -38,6 +38,12 @@ final class LlmReasoningScanner
         void reasoningEnd();
     }
 
+    static final int IDLE = 0;
+    static final int RUN = 1;
+    static final int RELEASE = 2;
+    static final int BEGIN = 3;
+    static final int END = 4;
+
     private static final int OUTSIDE = -1;
     private static final char DELIMITER_START = '<';
     private static final Delimiters DEFAULT_DELIMITERS = new Delimiters(LlmReasoningTags.DEFAULTS);
@@ -51,6 +57,11 @@ final class LlmReasoningScanner
 
     private int heldLength;
     private int inside;
+    private int releasing;
+    private int event;
+    private int eventTag;
+    private int runTo;
+    private int taken;
 
     LlmReasoningScanner(
         Collection<String> tags)
@@ -90,6 +101,91 @@ final class LlmReasoningScanner
     {
         heldLength = 0;
         inside = OUTSIDE;
+        releasing = 0;
+        event = IDLE;
+    }
+
+    boolean reasoning()
+    {
+        return inside != OUTSIDE;
+    }
+
+    int step(
+        JsonStringView chars,
+        int from,
+        int to)
+    {
+        int kind = releasing > 0 ? RELEASE : event;
+
+        taken = 0;
+
+        if (kind == IDLE && from < to)
+        {
+            final char next = chars.charAt(from);
+
+            if (heldLength == 0 && next != DELIMITER_START)
+            {
+                int index = from + 1;
+                while (index < to && chars.charAt(index) != DELIMITER_START)
+                {
+                    index++;
+                }
+
+                runTo = index;
+                kind = RUN;
+            }
+            else
+            {
+                hold(next);
+                kind = releasing > 0 ? RELEASE : event;
+            }
+        }
+
+        return kind;
+    }
+
+    int taken()
+    {
+        return taken;
+    }
+
+    int runTo()
+    {
+        return runTo;
+    }
+
+    int releasing()
+    {
+        return releasing;
+    }
+
+    JsonStringView released()
+    {
+        return heldChars;
+    }
+
+    void released(
+        int count)
+    {
+        heldLength -= count;
+        releasing -= count;
+        System.arraycopy(held, count, held, 0, heldLength);
+    }
+
+    void settled()
+    {
+        heldLength = 0;
+        inside = event == BEGIN ? eventTag : OUTSIDE;
+        event = IDLE;
+    }
+
+    void finish()
+    {
+        if (event == IDLE)
+        {
+            releasing = heldLength;
+            event = inside != OUTSIDE ? END : IDLE;
+        }
     }
 
     void accept(
@@ -138,6 +234,39 @@ final class LlmReasoningScanner
         }
 
         begin();
+    }
+
+    private void hold(
+        char next)
+    {
+        held[heldLength] = next;
+
+        final int length = heldLength + 1;
+        int shift = 0;
+        while (shift < length - 1 && candidate(shift, length) == OUTSIDE)
+        {
+            shift++;
+        }
+
+        final int match = candidate(shift, length);
+        final boolean absorbed = shift < length - 1 || match != OUTSIDE;
+
+        if (absorbed)
+        {
+            taken = 1;
+            heldLength = length;
+            releasing = shift;
+
+            if (length - shift == delimiters()[match].length)
+            {
+                event = inside == OUTSIDE ? BEGIN : END;
+                eventTag = match;
+            }
+        }
+        else
+        {
+            releasing = heldLength;
+        }
     }
 
     private boolean absorb(

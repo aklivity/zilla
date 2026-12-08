@@ -30,6 +30,21 @@ import io.aklivity.zilla.runtime.common.json.view.JsonStringView;
 
 public class LlmReasoningScannerTest
 {
+    private static final String[] STEP_CORPUS =
+    {
+        "plain 1 < 2 > 0",
+        "Sure. <think>plan</think>Done",
+        "ab <t<thinking>x</thinking> c <reas<reason>z</reason>",
+        "<<think>x</think>",
+        "x<thi",
+        "<think>unclosed",
+        "<think>a<b</think>",
+        "</think>stray",
+        "<think></think>",
+        "a</think>b<think>c</think>d<think>e",
+        "<thinking>x</thinking><think>y</think>"
+    };
+
     private final JsonStringView.Decoded decoded = new JsonStringView.Decoded();
 
     private final LlmReasoningScanner scanner = new LlmReasoningScanner(LlmReasoningTags.DEFAULTS);
@@ -370,6 +385,218 @@ public class LlmReasoningScannerTest
         {
             assertThat("size " + size, merged(scan(text, size)), contains(expected.toArray()));
         }
+    }
+
+    @Test
+    public void shouldStepSameSequenceForEveryFrameAndTakeSize()
+    {
+        for (String text : STEP_CORPUS)
+        {
+            final List<String> expected = merged(scan(text, text.length()));
+
+            for (int size = 1; size <= text.length(); size++)
+            {
+                for (int take : new int[] {1, 2, 3, Integer.MAX_VALUE})
+                {
+                    assertThat(text + " size " + size + " take " + take,
+                        merged(step(text, size, take)), contains(expected.toArray()));
+                }
+            }
+        }
+    }
+
+    @Test
+    public void shouldStepRunUpToDelimiterStart()
+    {
+        scanner.begin();
+
+        final JsonStringView chars = decoded.wrap("abc<d");
+
+        assertThat(scanner.step(chars, 0, 5), equalTo(LlmReasoningScanner.RUN));
+        assertThat(scanner.taken(), equalTo(0));
+        assertThat(scanner.runTo(), equalTo(3));
+    }
+
+    @Test
+    public void shouldStepHoldDelimiterCandidateWithoutOutput()
+    {
+        scanner.begin();
+
+        final JsonStringView chars = decoded.wrap("<thi");
+
+        assertThat(scanner.step(chars, 0, 4), equalTo(LlmReasoningScanner.IDLE));
+        assertThat(scanner.taken(), equalTo(1));
+        assertThat(scanner.pending(), equalTo(1));
+        assertThat(scanner.releasing(), equalTo(0));
+    }
+
+    @Test
+    public void shouldStepReleaseHeldCharsBeforeTheirEvent()
+    {
+        scanner.begin();
+
+        final JsonStringView chars = decoded.wrap("<x<think>");
+        int index = 0;
+
+        index += stepTaken(chars, index, LlmReasoningScanner.IDLE);
+        assertThat(scanner.step(chars, index, chars.length()), equalTo(LlmReasoningScanner.RELEASE));
+        assertThat(scanner.releasing(), equalTo(1));
+        assertThat(scanner.released().subSequence(0, 1).toString(), equalTo("<"));
+        assertThat(scanner.taken(), equalTo(0));
+
+        scanner.released(1);
+        assertThat(scanner.step(chars, index, chars.length()), equalTo(LlmReasoningScanner.RUN));
+    }
+
+    @Test
+    public void shouldStepStallWithoutLosingPendingEvent()
+    {
+        scanner.begin();
+
+        final JsonStringView chars = decoded.wrap("<think>x");
+        int index = 0;
+        int kind = LlmReasoningScanner.IDLE;
+        while (kind == LlmReasoningScanner.IDLE)
+        {
+            kind = scanner.step(chars, index, chars.length());
+            index += scanner.taken();
+        }
+
+        assertThat(kind, equalTo(LlmReasoningScanner.BEGIN));
+        assertThat(scanner.step(chars, index, chars.length()), equalTo(LlmReasoningScanner.BEGIN));
+        assertThat(scanner.step(chars, index, chars.length()), equalTo(LlmReasoningScanner.BEGIN));
+        assertThat(scanner.taken(), equalTo(0));
+
+        scanner.settled();
+
+        assertThat(scanner.reasoning(), equalTo(true));
+        assertThat(scanner.tag(), equalTo("think"));
+        assertThat(scanner.step(chars, index, chars.length()), equalTo(LlmReasoningScanner.RUN));
+    }
+
+    @Test
+    public void shouldFinishReleaseHeldCharsAndEndOpenBlock()
+    {
+        scanner.begin();
+
+        final JsonStringView chars = decoded.wrap("<think>a</th");
+        drain(chars, 0, chars.length(), Integer.MAX_VALUE);
+        scanner.finish();
+        drain(chars, chars.length(), chars.length(), Integer.MAX_VALUE);
+
+        assertThat(merged(pieces), contains("begin:think", "reasoning:a</th", "end"));
+        assertThat(scanner.reasoning(), equalTo(false));
+    }
+
+    @Test
+    public void shouldFinishEndBlockOpenedByLastDelimiter()
+    {
+        scanner.begin();
+
+        final JsonStringView chars = decoded.wrap("x<think>");
+        drain(chars, 0, chars.length(), Integer.MAX_VALUE);
+        scanner.finish();
+        drain(chars, chars.length(), chars.length(), Integer.MAX_VALUE);
+
+        assertThat(merged(pieces), contains("text:x", "begin:think", "end"));
+    }
+
+    @Test
+    public void shouldFinishKeepPendingEventAndNotReleaseItsDelimiter()
+    {
+        scanner.begin();
+
+        final JsonStringView chars = decoded.wrap("x<think>");
+        int index = 0;
+        int kind = LlmReasoningScanner.IDLE;
+        while (kind != LlmReasoningScanner.BEGIN)
+        {
+            kind = scanner.step(chars, index, chars.length());
+            index += scanner.taken();
+            index = kind == LlmReasoningScanner.RUN ? scanner.runTo() : index;
+        }
+
+        scanner.finish();
+
+        assertThat(scanner.step(chars, index, chars.length()), equalTo(LlmReasoningScanner.BEGIN));
+        assertThat(scanner.releasing(), equalTo(0));
+
+        scanner.settled();
+
+        assertThat(scanner.step(chars, index, chars.length()), equalTo(LlmReasoningScanner.IDLE));
+        assertThat(scanner.taken(), equalTo(0));
+    }
+
+    private int stepTaken(
+        JsonStringView chars,
+        int index,
+        int expected)
+    {
+        assertThat(scanner.step(chars, index, chars.length()), equalTo(expected));
+
+        return scanner.taken();
+    }
+
+    private List<String> step(
+        String text,
+        int size,
+        int take)
+    {
+        pieces.clear();
+        scanner.begin();
+        final JsonStringView chars = decoded.wrap(text);
+        for (int offset = 0; offset < text.length(); offset += size)
+        {
+            drain(chars, offset, Math.min(offset + size, text.length()), take);
+        }
+        scanner.finish();
+        drain(chars, text.length(), text.length(), take);
+        return new ArrayList<>(pieces);
+    }
+
+    private void drain(
+        JsonStringView chars,
+        int from,
+        int to,
+        int take)
+    {
+        int index = from;
+        int kind;
+        do
+        {
+            kind = scanner.step(chars, index, to);
+            index += scanner.taken();
+
+            switch (kind)
+            {
+            case LlmReasoningScanner.RUN:
+                final int run = (int) Math.min(scanner.runTo() - index, take);
+                pieces.add(kindOf() + chars.subSequence(index, index + run));
+                index += run;
+                break;
+            case LlmReasoningScanner.RELEASE:
+                final int release = Math.min(scanner.releasing(), take);
+                pieces.add(kindOf() + scanner.released().subSequence(0, release));
+                scanner.released(release);
+                break;
+            case LlmReasoningScanner.BEGIN:
+                scanner.settled();
+                pieces.add("begin:" + scanner.tag());
+                break;
+            case LlmReasoningScanner.END:
+                scanner.settled();
+                pieces.add("end");
+                break;
+            default:
+                break;
+            }
+        }
+        while (kind != LlmReasoningScanner.IDLE || scanner.taken() > 0);
+    }
+
+    private String kindOf()
+    {
+        return scanner.reasoning() ? "reasoning:" : "text:";
     }
 
     private List<String> scan(
