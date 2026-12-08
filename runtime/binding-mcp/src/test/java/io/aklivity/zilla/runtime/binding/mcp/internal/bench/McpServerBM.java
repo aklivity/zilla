@@ -22,7 +22,6 @@ import static io.aklivity.zilla.runtime.engine.test.EngineBench.DEFAULT_WINDOW;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
-import java.util.Arrays;
 import java.util.function.BooleanSupplier;
 
 import org.openjdk.jmh.annotations.Benchmark;
@@ -44,11 +43,8 @@ import org.openjdk.jmh.runner.options.Options;
 import org.openjdk.jmh.runner.options.OptionsBuilder;
 
 import io.aklivity.zilla.runtime.binding.mcp.internal.types.stream.HttpBeginExFW;
-import io.aklivity.zilla.runtime.binding.mcp.internal.types.stream.McpBeginExFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
-import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
-import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.engine.internal.types.stream.BeginFW;
@@ -56,13 +52,10 @@ import io.aklivity.zilla.runtime.engine.internal.types.stream.EndFW;
 import io.aklivity.zilla.runtime.engine.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.engine.test.EngineBench;
 import io.aklivity.zilla.runtime.engine.test.EngineBench.Client;
-import io.aklivity.zilla.runtime.engine.test.Responder;
-import io.aklivity.zilla.runtime.engine.test.Responder.Response;
-import io.aklivity.zilla.runtime.engine.test.Responder.Trigger;
 
 /**
  * Drives an mcp server, speaking MCP over HTTP on its network side, through the real engine, in front of a mock
- * application that accepts the session lifecycle and replays a pre-built result for each request. The session is
+ * application that accepts the session lifecycle and answers each request with a pre-built result. The session is
  * initialized before measurement starts. Each {@code request} operation sends one {@code tools/call} or
  * {@code resources/read} request, with arguments or a result of {@code payload} bytes, and completes once the
  * JSON-RPC response has arrived with status 200. The operation waits only until fewer than {@code inflight}
@@ -80,14 +73,6 @@ public class McpServerBM
 {
     private static final String CONFIGURATION = "io/aklivity/zilla/specs/binding/mcp/config/server.yaml";
     private static final int STREAMS_BUFFER_CAPACITY = 16 * 1024 * 1024;
-    private static final String NET_SESSION_ID = "5ca1ab1e-c0de-4a11-b0a7-000100000000";
-    private static final String APP_SESSION_ID = "5ca1ab1e-c0de-4a11-5e55-000100000000";
-    private static final int SMALL_LENGTH = 64;
-    private static final int LARGE_LENGTH = 10_000;
-    private static final String INITIALIZE =
-        "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"initialize\",\"params\":{\"protocolVersion\":\"2025-11-25\"," +
-        "\"capabilities\":{},\"clientInfo\":{\"name\":\"bench\",\"version\":\"1.0\"}}}";
-    private static final String INITIALIZED = "{\"jsonrpc\":\"2.0\",\"method\":\"notifications/initialized\"}";
 
     @Benchmark
     public void request(
@@ -109,16 +94,17 @@ public class McpServerBM
         public int inflight;
 
         private final Reply reply = new Reply();
+        private final BooleanSupplier hasCapacity = this::hasCapacity;
+        private final BooleanSupplier isIdle = this::isIdle;
 
         private EngineBench bench;
-        private Responder requests;
+        private McpApplicationStub application;
         private long netId;
+        private int httpTypeId;
         private UnsafeBufferEx beginEx;
         private UnsafeBufferEx body;
         private int outstanding;
         private boolean failed;
-        private final BooleanSupplier hasCapacity = () -> outstanding < inflight;
-        private final BooleanSupplier isIdle = () -> outstanding == 0;
 
         @Setup(Level.Trial)
         public void init() throws Exception
@@ -133,52 +119,71 @@ public class McpServerBM
                 .start(CONFIGURATION);
 
             final int mcpTypeId = bench.labelId("mcp");
-            final int httpTypeId = bench.labelId("http");
-            final int length = "small".equals(payload) ? SMALL_LENGTH : LARGE_LENGTH;
+            httpTypeId = bench.labelId("http");
+            final int length = McpBenchMessages.length(payload);
             final boolean tools = "toolsCall".equals(operation);
 
-            final Responder lifecycle = new Responder(Trigger.BEGIN, new Response(
-                lifecycleBeginEx(mcpTypeId), new byte[0][], new byte[0][], null, 0));
-            requests = new Responder(Trigger.END, new Response(
-                new byte[0],
-                new byte[][] { new byte[0] },
-                new byte[][] { resultBody(tools, length) },
-                new byte[0],
-                0));
-            bench.newServer("app0", dispatch(mcpTypeId, lifecycle, requests));
+            application = new McpApplicationStub(
+                McpBenchMessages.lifecycleBeginEx(mcpTypeId),
+                McpBenchMessages.resultBody(tools, length));
+            bench.newServer("app0", application);
 
             netId = bench.bindingId("net0");
 
-            final byte[] initialize = INITIALIZE.getBytes(UTF_8);
-            send(requestBeginEx(httpTypeId, null, initialize.length, false), new UnsafeBufferEx(initialize));
+            final byte[] initialize = McpBenchMessages.INITIALIZE.getBytes(UTF_8);
+            send(McpBenchMessages.requestBeginEx(httpTypeId, null, -1), initialize);
             await(isIdle);
 
-            final byte[] initialized = INITIALIZED.getBytes(UTF_8);
-            send(requestBeginEx(httpTypeId, NET_SESSION_ID, initialized.length, false), new UnsafeBufferEx(initialized));
+            final byte[] initialized = McpBenchMessages.INITIALIZED.getBytes(UTF_8);
+            send(McpBenchMessages.requestBeginEx(httpTypeId, McpBenchMessages.NET_SESSION_ID, -1), initialized);
             await(isIdle);
 
-            final byte[] request = requestBody(tools, length);
-            beginEx = new UnsafeBufferEx(requestBeginEx(httpTypeId, NET_SESSION_ID, request.length, true));
+            final byte[] request = McpBenchMessages.requestBody(tools, length);
+            beginEx = new UnsafeBufferEx(
+                McpBenchMessages.requestBeginEx(httpTypeId, McpBenchMessages.NET_SESSION_ID, request.length));
             body = new UnsafeBufferEx(request);
         }
 
         @TearDown(Level.Trial)
         public void destroy() throws Exception
         {
-            final int begins = requests.counter().begins();
+            final int begins = application.counter().begins();
 
+            shutdown();
             bench.close();
 
-            if (begins == 0 || failed)
+            if (begins < 2 || failed)
             {
                 throw new IllegalStateException("requests did not reach the application: " + begins);
             }
+        }
+
+        private void shutdown()
+        {
+            final UnsafeBufferEx shutdownEx = new UnsafeBufferEx(McpBenchMessages.shutdownBeginEx(httpTypeId));
+
+            await(isIdle);
+            outstanding++;
+
+            final Client client = bench.newClient(netId, reply);
+            client.begin(shutdownEx, 0, shutdownEx.capacity());
+            client.replyWindow(DEFAULT_WINDOW);
+            client.end();
+
+            await(isIdle);
         }
 
         void request()
         {
             await(hasCapacity);
             send(beginEx, body);
+        }
+
+        private void send(
+            byte[] extension,
+            byte[] payload)
+        {
+            send(new UnsafeBufferEx(extension), new UnsafeBufferEx(payload));
         }
 
         private void send(
@@ -194,11 +199,14 @@ public class McpServerBM
             client.end();
         }
 
-        private void send(
-            byte[] extension,
-            DirectBufferEx payload)
+        private boolean hasCapacity()
         {
-            send(new UnsafeBufferEx(extension), payload);
+            return outstanding < inflight;
+        }
+
+        private boolean isIdle()
+        {
+            return outstanding == 0;
         }
 
         private void await(
@@ -206,7 +214,9 @@ public class McpServerBM
         {
             if (!bench.pollUntil(condition) || failed)
             {
-                throw new IllegalStateException("request did not complete");
+                throw new IllegalStateException("request %s: outstanding=%d, application begins=%d, ends=%d, aborts=%d"
+                    .formatted(failed ? "failed" : "did not complete", outstanding, application.counter().begins(),
+                        application.counter().ends(), application.counter().aborts()));
             }
         }
 
@@ -249,95 +259,7 @@ public class McpServerBM
     public static String sessionId(
         long affinity)
     {
-        return NET_SESSION_ID;
-    }
-
-    private static BindingHandler dispatch(
-        int mcpTypeId,
-        Responder lifecycle,
-        Responder requests)
-    {
-        final McpBeginExFW mcpBeginExRO = new McpBeginExFW();
-        final BeginFW beginRO = new BeginFW();
-
-        return (msgTypeId, buffer, index, length, sender) ->
-        {
-            final BeginFW begin = beginRO.wrap(buffer, index, index + length);
-            final McpBeginExFW ex = mcpBeginExRO.tryWrap(begin.extension().buffer(),
-                begin.extension().offset(), begin.extension().limit());
-            final Responder responder = ex != null && ex.kind() == McpBeginExFW.KIND_LIFECYCLE ? lifecycle : requests;
-
-            return responder.newStream(msgTypeId, buffer, index, length, sender);
-        };
-    }
-
-    private static byte[] lifecycleBeginEx(
-        int mcpTypeId)
-    {
-        final MutableDirectBufferEx buffer = new UnsafeBufferEx(new byte[256]);
-        final McpBeginExFW beginEx = new McpBeginExFW.Builder().wrap(buffer, 0, buffer.capacity())
-            .typeId(mcpTypeId)
-            .lifecycle(l -> l.sessionId(APP_SESSION_ID))
-            .build();
-
-        return Arrays.copyOf(buffer.byteArray(), beginEx.sizeof());
-    }
-
-    private static byte[] requestBeginEx(
-        int httpTypeId,
-        String sessionId,
-        int contentLength,
-        boolean sized)
-    {
-        final MutableDirectBufferEx buffer = new UnsafeBufferEx(new byte[1024]);
-        final HttpBeginExFW.Builder builder = new HttpBeginExFW.Builder().wrap(buffer, 0, buffer.capacity())
-            .typeId(httpTypeId)
-            .headersItem(h -> h.name(":method").value("POST"))
-            .headersItem(h -> h.name(":scheme").value("http"))
-            .headersItem(h -> h.name(":authority").value("localhost:8080"))
-            .headersItem(h -> h.name(":path").value("/mcp"))
-            .headersItem(h -> h.name("content-type").value("application/json"))
-            .headersItem(h -> h.name("accept").value("application/json, text/event-stream"))
-            .headersItem(h -> h.name("mcp-protocol-version").value("2025-11-25"));
-
-        if (sessionId != null)
-        {
-            builder.headersItem(h -> h.name("mcp-session-id").value(sessionId));
-        }
-
-        if (sized)
-        {
-            builder.headersItem(h -> h.name("content-length").value(Integer.toString(contentLength)));
-        }
-
-        final HttpBeginExFW beginEx = builder.build();
-
-        return Arrays.copyOf(buffer.byteArray(), beginEx.sizeof());
-    }
-
-    private static byte[] requestBody(
-        boolean tools,
-        int length)
-    {
-        final String text = "x".repeat(length);
-
-        return (tools
-            ? "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"tools/call\",\"params\":{\"name\":\"get_weather\"," +
-                "\"arguments\":{\"location\":\"%s\"}}}"
-            : "{\"jsonrpc\":\"2.0\",\"id\":2,\"method\":\"resources/read\",\"params\":{\"uri\":\"file:///data/%s\"}}")
-            .formatted(text).getBytes(UTF_8);
-    }
-
-    private static byte[] resultBody(
-        boolean tools,
-        int length)
-    {
-        final String text = "y".repeat(length);
-
-        return (tools
-            ? "{\"content\":[{\"type\":\"text\",\"text\":\"%s\"}],\"isError\":false}"
-            : "{\"contents\":[{\"uri\":\"file:///data/readme.txt\",\"mimeType\":\"text/plain\",\"text\":\"%s\"}]}")
-            .formatted(text).getBytes(UTF_8);
+        return McpBenchMessages.NET_SESSION_ID;
     }
 
     public static void main(
