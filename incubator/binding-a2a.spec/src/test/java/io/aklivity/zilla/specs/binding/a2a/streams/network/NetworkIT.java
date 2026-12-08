@@ -1523,15 +1523,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.push.config.delete.streaming/client",
-        "${net}/discover.push.config.delete.streaming/server"})
-    public void shouldDiscoverDeletePushConfigStreaming() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.push.config.delete.forwarded/client",
         "${net}/discover.push.config.delete.forwarded/server"})
     public void shouldDiscoverDeletePushConfigForwarded() throws Exception

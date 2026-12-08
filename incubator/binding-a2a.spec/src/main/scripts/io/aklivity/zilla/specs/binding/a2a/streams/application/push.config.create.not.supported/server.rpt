@@ -25,20 +25,21 @@ accept ${serverAddress}
 accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
-                          .typeId(zilla:id("a2a"))
-                          .pushConfigDelete()
-                              .agent("weather")
-                              .taskId("t-1")
-                              .contentLength(27)
-                              .build()
-                          .build()}
+                           .typeId(zilla:id("a2a"))
+                           .pushConfigCreate()
+                               .taskId("t-1")
+                               .contentLength(163)
+                               .build()
+                           .build()}
 
 connected
 
-read '{"taskId":"t-1","id":"c-1"}'
+write zilla:reset.ext ${a2a:resetEx()
+                           .typeId(zilla:id("a2a"))
+                           .error()
+                               .code(-32003)
+                               .message("Push notification is not supported")
+                               .build()
+                           .build()}
 
-write flush
-
-write close
-
-read closed
+read abort

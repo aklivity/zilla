@@ -884,15 +884,6 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.config.delete.streaming/client",
-        "${app}/push.config.delete.streaming/server"})
-    public void shouldDeletePushConfigStreaming() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/push.config.delete.forwarded/client",
         "${app}/push.config.delete.forwarded/server"})
     public void shouldDeletePushConfigForwarded() throws Exception
@@ -914,6 +905,42 @@ public class ApplicationIT
         "${app}/push.config.create.failed/client",
         "${app}/push.config.create.failed/server"})
     public void shouldFailPushConfigCreate() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.not.supported/client",
+        "${app}/push.config.create.not.supported/server"})
+    public void shouldRejectPushConfigCreateNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.get.not.supported/client",
+        "${app}/push.config.get.not.supported/server"})
+    public void shouldRejectPushConfigGetNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.list.not.supported/client",
+        "${app}/push.config.list.not.supported/server"})
+    public void shouldRejectPushConfigListNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.delete.not.supported/client",
+        "${app}/push.config.delete.not.supported/server"})
+    public void shouldRejectPushConfigDeleteNotSupported() throws Exception
     {
         k3po.finish();
     }

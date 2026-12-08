@@ -15,24 +15,31 @@
 
 property authorization 0L
 
-connect "zilla://streams/app0"
-        option zilla:window 8192
-        option zilla:transmission "half-duplex"
-        option zilla:authorization ${authorization}
+property serverAddress "zilla://streams/app0"
 
-write zilla:begin.ext ${a2a:beginEx()
+accept ${serverAddress}
+       option zilla:window 8192
+       option zilla:transmission "half-duplex"
+       option zilla:authorization ${authorization}
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
                            .typeId(zilla:id("a2a"))
-                           .pushConfigDelete()
-                               .agent("weather")
+                           .pushConfigList()
                                .taskId("t-1")
-                               .contentLength(27)
+                               .contentLength(16)
                                .build()
                            .build()}
 
 connected
 
-write '{"taskId":"t-1","id":"c-1"}'
+write zilla:reset.ext ${a2a:resetEx()
+                           .typeId(zilla:id("a2a"))
+                           .error()
+                               .code(-32003)
+                               .message("Push notification is not supported")
+                               .build()
+                           .build()}
 
-read closed
-
-write close
+read abort
