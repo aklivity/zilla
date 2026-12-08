@@ -305,4 +305,23 @@ public class MqttCacheIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/publish.retained.live.as.published/client"})
+    public void shouldPublishRetainedLiveAsPublished() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    @Specification({
+        "${downstream}/publish.retained.live.as.published/client"})
+    public void shouldPublishRetainedLiveAsPublishedAcrossWorkers() throws Exception
+    {
+        k3po.finish();
+    }
 }
