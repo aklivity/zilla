@@ -10981,4 +10981,436 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.byte.tool.definition/client",
+        "${net}/openai.request.window.byte.tool.definition/server"})
+    public void shouldOpenaiRequestWindowByteToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.byte.user.image/client",
+        "${net}/openai.request.window.byte.user.image/server"})
+    public void shouldOpenaiRequestWindowByteUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.byte.user.image.inline/client",
+        "${net}/openai.request.window.byte.user.image.inline/server"})
+    public void shouldOpenaiRequestWindowByteUserImageInline() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.byte.user.audio/client",
+        "${net}/openai.request.window.byte.user.audio/server"})
+    public void shouldOpenaiRequestWindowByteUserAudio() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.byte.user.document/client",
+        "${net}/openai.request.window.byte.user.document/server"})
+    public void shouldOpenaiRequestWindowByteUserDocument() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.byte.user.document.inline/client",
+        "${net}/openai.request.window.byte.user.document.inline/server"})
+    public void shouldOpenaiRequestWindowByteUserDocumentInline() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.byte.assistant.text.annotations/client",
+        "${net}/openai.request.window.byte.assistant.text.annotations/server"})
+    public void shouldOpenaiRequestWindowByteAssistantTextAnnotations() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.1.stall.tool.definition/client",
+        "${net}/openai.request.window.padded.1.stall.tool.definition/server"})
+    public void shouldOpenaiRequestWindowPadded1StallToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.1.progress.tool.definition/client",
+        "${net}/openai.request.window.padded.1.progress.tool.definition/server"})
+    public void shouldOpenaiRequestWindowPadded1ProgressToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.1.stall.user.image/client",
+        "${net}/openai.request.window.padded.1.stall.user.image/server"})
+    public void shouldOpenaiRequestWindowPadded1StallUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.1.progress.user.image/client",
+        "${net}/openai.request.window.padded.1.progress.user.image/server"})
+    public void shouldOpenaiRequestWindowPadded1ProgressUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.1.stall.user.audio/client",
+        "${net}/openai.request.window.padded.1.stall.user.audio/server"})
+    public void shouldOpenaiRequestWindowPadded1StallUserAudio() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.1.progress.user.audio/client",
+        "${net}/openai.request.window.padded.1.progress.user.audio/server"})
+    public void shouldOpenaiRequestWindowPadded1ProgressUserAudio() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.1.stall.user.document/client",
+        "${net}/openai.request.window.padded.1.stall.user.document/server"})
+    public void shouldOpenaiRequestWindowPadded1StallUserDocument() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.1.progress.user.document/client",
+        "${net}/openai.request.window.padded.1.progress.user.document/server"})
+    public void shouldOpenaiRequestWindowPadded1ProgressUserDocument() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.1.stall.assistant.text.annotations/client",
+        "${net}/openai.request.window.padded.1.stall.assistant.text.annotations/server"})
+    public void shouldOpenaiRequestWindowPadded1StallAssistantTextAnnotations() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.1.progress.assistant.text.annotations/client",
+        "${net}/openai.request.window.padded.1.progress.assistant.text.annotations/server"})
+    public void shouldOpenaiRequestWindowPadded1ProgressAssistantTextAnnotations() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.32.stall.tool.definition/client",
+        "${net}/openai.request.window.padded.32.stall.tool.definition/server"})
+    public void shouldOpenaiRequestWindowPadded32StallToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.32.progress.tool.definition/client",
+        "${net}/openai.request.window.padded.32.progress.tool.definition/server"})
+    public void shouldOpenaiRequestWindowPadded32ProgressToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.32.stall.user.image/client",
+        "${net}/openai.request.window.padded.32.stall.user.image/server"})
+    public void shouldOpenaiRequestWindowPadded32StallUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.padded.32.progress.user.image/client",
+        "${net}/openai.request.window.padded.32.progress.user.image/server"})
+    public void shouldOpenaiRequestWindowPadded32ProgressUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.10k.tool.definition.16/client",
+        "${net}/openai.request.window.10k.tool.definition.16/server"})
+    public void shouldOpenaiRequestWindow10kToolDefinition16() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.10k.tool.definition.parameters.16/client",
+        "${net}/openai.request.window.10k.tool.definition.parameters.16/server"})
+    public void shouldOpenaiRequestWindow10kToolDefinitionParameters16() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.10k.user.image.16/client",
+        "${net}/openai.request.window.10k.user.image.16/server"})
+    public void shouldOpenaiRequestWindow10kUserImage16() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.100k.tool.definition.127/client",
+        "${net}/openai.request.window.100k.tool.definition.127/server"})
+    public void shouldOpenaiRequestWindow100kToolDefinition127() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.100k.tool.definition.512/client",
+        "${net}/openai.request.window.100k.tool.definition.512/server"})
+    public void shouldOpenaiRequestWindow100kToolDefinition512() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.100k.tool.definition.parameters.127/client",
+        "${net}/openai.request.window.100k.tool.definition.parameters.127/server"})
+    public void shouldOpenaiRequestWindow100kToolDefinitionParameters127() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.100k.user.image.127/client",
+        "${net}/openai.request.window.100k.user.image.127/server"})
+    public void shouldOpenaiRequestWindow100kUserImage127() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.4096.below.tool.definition/client",
+        "${net}/openai.request.slot.4096.below.tool.definition/server"})
+    public void shouldOpenaiRequestSlot4096BelowToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.4096.at.tool.definition/client",
+        "${net}/openai.request.slot.4096.at.tool.definition/server"})
+    public void shouldOpenaiRequestSlot4096AtToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.4096.above.tool.definition/client",
+        "${net}/openai.request.slot.4096.above.tool.definition/server"})
+    public void shouldOpenaiRequestSlot4096AboveToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.4096.double.tool.definition/client",
+        "${net}/openai.request.slot.4096.double.tool.definition/server"})
+    public void shouldOpenaiRequestSlot4096DoubleToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.4096.below.user.image/client",
+        "${net}/openai.request.slot.4096.below.user.image/server"})
+    public void shouldOpenaiRequestSlot4096BelowUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.4096.at.user.image/client",
+        "${net}/openai.request.slot.4096.at.user.image/server"})
+    public void shouldOpenaiRequestSlot4096AtUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.4096.above.user.image/client",
+        "${net}/openai.request.slot.4096.above.user.image/server"})
+    public void shouldOpenaiRequestSlot4096AboveUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.4096.double.user.image/client",
+        "${net}/openai.request.slot.4096.double.user.image/server"})
+    public void shouldOpenaiRequestSlot4096DoubleUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.8192.below.tool.definition/client",
+        "${net}/openai.request.slot.8192.below.tool.definition/server"})
+    public void shouldOpenaiRequestSlot8192BelowToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.8192.at.tool.definition/client",
+        "${net}/openai.request.slot.8192.at.tool.definition/server"})
+    public void shouldOpenaiRequestSlot8192AtToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.8192.above.tool.definition/client",
+        "${net}/openai.request.slot.8192.above.tool.definition/server"})
+    public void shouldOpenaiRequestSlot8192AboveToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.8192.double.tool.definition/client",
+        "${net}/openai.request.slot.8192.double.tool.definition/server"})
+    public void shouldOpenaiRequestSlot8192DoubleToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.8192.below.user.image/client",
+        "${net}/openai.request.slot.8192.below.user.image/server"})
+    public void shouldOpenaiRequestSlot8192BelowUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.8192.at.user.image/client",
+        "${net}/openai.request.slot.8192.at.user.image/server"})
+    public void shouldOpenaiRequestSlot8192AtUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.8192.above.user.image/client",
+        "${net}/openai.request.slot.8192.above.user.image/server"})
+    public void shouldOpenaiRequestSlot8192AboveUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.slot.8192.double.user.image/client",
+        "${net}/openai.request.slot.8192.double.user.image/server"})
+    public void shouldOpenaiRequestSlot8192DoubleUserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.withheld.slot.4096.tool.definition/client",
+        "${net}/openai.request.window.withheld.slot.4096.tool.definition/server"})
+    public void shouldOpenaiRequestWindowWithheldSlot4096ToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.withheld.slot.4096.user.image/client",
+        "${net}/openai.request.window.withheld.slot.4096.user.image/server"})
+    public void shouldOpenaiRequestWindowWithheldSlot4096UserImage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.withheld.slot.8192.tool.definition/client",
+        "${net}/openai.request.window.withheld.slot.8192.tool.definition/server"})
+    public void shouldOpenaiRequestWindowWithheldSlot8192ToolDefinition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/openai.request.window.withheld.slot.8192.user.image/client",
+        "${net}/openai.request.window.withheld.slot.8192.user.image/server"})
+    public void shouldOpenaiRequestWindowWithheldSlot8192UserImage() throws Exception
+    {
+        k3po.finish();
+    }
 }
