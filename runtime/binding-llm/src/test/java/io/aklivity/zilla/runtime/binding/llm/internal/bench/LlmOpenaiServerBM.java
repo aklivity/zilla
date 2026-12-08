@@ -124,7 +124,7 @@ public class LlmOpenaiServerBM
         @Param({"false", "true"})
         public boolean streaming;
 
-        @Param({"text", "toolCall"})
+        @Param({"text", "toolCall", "assistant", "assistantThink", "tools", "image", "document", "citations"})
         public String request;
 
         @Param({"text", "toolCall"})
@@ -228,13 +228,29 @@ public class LlmOpenaiServerBM
             String text)
         {
             final String stream = streaming ? "\"stream\":true," : "";
+            final String head = String.format("{\"model\":\"gpt-4\",%s\"messages\":[", stream);
 
-            return "toolCall".equals(request)
-                ? String.format("{\"model\":\"gpt-4\",%s\"messages\":[{\"role\":\"assistant\",\"tool_calls\":" +
-                    "[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"lookup\"," +
-                    "\"arguments\":\"{\\\"query\\\":\\\"%s\\\"}\"}}]}]}", stream, text)
-                : String.format("{\"model\":\"gpt-4\",%s\"messages\":[{\"role\":\"user\",\"content\":\"%s\"}]}",
-                    stream, text);
+            return switch (request)
+            {
+            case "toolCall" -> head + String.format("{\"role\":\"assistant\",\"tool_calls\":" +
+                "[{\"id\":\"call_1\",\"type\":\"function\",\"function\":{\"name\":\"lookup\"," +
+                "\"arguments\":\"{\\\"query\\\":\\\"%s\\\"}\"}}]}]}", text);
+            case "assistant" -> head + String.format("{\"role\":\"assistant\",\"content\":\"%s\"}]}", text);
+            case "assistantThink" -> head + String.format("{\"role\":\"assistant\",\"content\":" +
+                "\"Sure. <think>%s</think>%s\"}]}", text.substring(0, text.length() / 2), text.substring(text.length() / 2));
+            case "tools" -> head + String.format("{\"role\":\"user\",\"content\":\"Weather in Paris?\"}]," +
+                "\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\"%s\"," +
+                "\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}}}}}," +
+                "{\"type\":\"function\",\"function\":{\"name\":\"get_time\",\"parameters\":{\"type\":\"object\"}}}]}", text);
+            case "image" -> head + String.format("{\"role\":\"user\",\"content\":[{\"type\":\"image_url\"," +
+                "\"image_url\":{\"url\":\"data:image/png;base64,%s\"}}]}]}", text);
+            case "document" -> head + String.format("{\"role\":\"user\",\"content\":[{\"type\":\"file\"," +
+                "\"file\":{\"file_data\":\"data:application/pdf;base64,%s\",\"filename\":\"contract.pdf\"}}]}]}", text);
+            case "citations" -> head + String.format("{\"role\":\"assistant\",\"content\":\"The sky is blue.\"," +
+                "\"annotations\":[{\"type\":\"url_citation\",\"url_citation\":{\"start_index\":0,\"end_index\":4," +
+                "\"url\":\"https://example.com\",\"title\":\"%s\"}}]}]}", text);
+            default -> head + String.format("{\"role\":\"user\",\"content\":\"%s\"}]}", text);
+            };
         }
 
         private Response response(
