@@ -45,6 +45,11 @@ final class KafkaA2aError
         return json.append("\"}").toString().getBytes(UTF_8);
     }
 
+    static byte[] unauthorized()
+    {
+        return json(UNAUTHORIZED_CODE, UNAUTHORIZED_MESSAGE);
+    }
+
     private static void escape(
         StringBuilder json,
         char ch)

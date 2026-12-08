@@ -1310,6 +1310,12 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 deauthorizeSession();
                 server.onRequestFailed(this, traceId, authorization);
             }
+            else if (a2aResetEx != null && a2aResetEx.kind() == A2aResetExFW.KIND_BEARER)
+            {
+                doKafkaReply(traceId, authorization, KafkaA2aError.unauthorized());
+                deauthorizeSession();
+                server.onRequestFailed(this, traceId, authorization);
+            }
             else
             {
                 cleanup(traceId, authorization);
@@ -1725,8 +1731,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         if (request.remaining == 0)
         {
-            request.doKafkaReply(traceId, authorization,
-                KafkaA2aError.json(KafkaA2aError.UNAUTHORIZED_CODE, KafkaA2aError.UNAUTHORIZED_MESSAGE));
+            request.doKafkaReply(traceId, authorization, KafkaA2aError.unauthorized());
         }
 
         return progress;
