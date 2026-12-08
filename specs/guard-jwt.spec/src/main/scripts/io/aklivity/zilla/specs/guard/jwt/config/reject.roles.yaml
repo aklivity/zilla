@@ -40,3 +40,7 @@ bindings:
           jwt0:
             - "admin"
         exit: app0
+      - guarded:
+          jwt0:
+            - "read"
+        exit: app1

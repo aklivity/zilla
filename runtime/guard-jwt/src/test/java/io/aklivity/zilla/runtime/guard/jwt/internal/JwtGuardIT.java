@@ -35,6 +35,7 @@ public class JwtGuardIT
 
     private final K3poRule k3po = new K3poRule()
             .addScriptRoot("keys", "io/aklivity/zilla/specs/guard/jwt/config/keys")
+            .addScriptRoot("streams", "io/aklivity/zilla/specs/guard/jwt/streams")
             .addScriptRoot("net", "io/aklivity/zilla/specs/engine/streams/network")
             .addScriptRoot("app", "io/aklivity/zilla/specs/engine/streams/application");
 
@@ -46,6 +47,7 @@ public class JwtGuardIT
             .configurationRoot("io/aklivity/zilla/specs/guard/jwt/config")
             .clock(TestClock.of(CLOCK_MILLIS))
             .external("app0")
+            .external("app1")
             .clean();
 
     @Rule
@@ -497,11 +499,12 @@ public class JwtGuardIT
     }
 
     @Test
-    @Configuration("reject.roles.insufficient.yaml")
+    @Configuration("reject.roles.yaml")
     @Specification({
-        "${net}/exchange.rejected/client"
+        "${streams}/reject.roles/client",
+        "${streams}/reject.roles/server"
     })
-    public void shouldRejectRolesInsufficient() throws Exception
+    public void shouldRejectRoles() throws Exception
     {
         k3po.finish();
     }
