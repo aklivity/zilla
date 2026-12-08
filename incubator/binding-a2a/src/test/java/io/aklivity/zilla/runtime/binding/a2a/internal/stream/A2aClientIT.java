@@ -14,10 +14,16 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfigurationTest.A2A_AUTHORIZATION_REQUEST_ID_NAME;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfigurationTest.A2A_PUSH_ID_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.Assert.assertEquals;
 import static org.junit.rules.RuleChain.outerRule;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.DisableOnDebug;
@@ -30,6 +36,7 @@ import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
+import io.aklivity.zilla.runtime.engine.test.internal.guard.TestGuardHandler;
 
 public class A2aClientIT
 {
@@ -45,12 +52,38 @@ public class A2aClientIT
         .directory("target/zilla-itests")
         .countersBufferCapacity(8192)
         .configure(A2A_PUSH_ID_NAME, "%s::pushId".formatted(A2aClientIT.class.getName()))
+        .configure(A2A_AUTHORIZATION_REQUEST_ID_NAME, "%s::authorizationRequestId".formatted(A2aClientIT.class.getName()))
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config")
         .external("net0")
         .clean();
 
+    private final AtomicInteger deauthorized = new AtomicInteger();
+
     @Rule
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
+
+    @Before
+    public void trackDeauthorized()
+    {
+        TestGuardHandler.onDeauthorized = deauthorized::incrementAndGet;
+    }
+
+    @After
+    public void untrackDeauthorized()
+    {
+        TestGuardHandler.onDeauthorized = null;
+    }
+
+    private void awaitDeauthorized(
+        int expected) throws InterruptedException
+    {
+        for (int attempt = 0; attempt < 50 && deauthorized.get() < expected; attempt++)
+        {
+            Thread.sleep(20L);
+        }
+
+        assertEquals(expected, deauthorized.get());
+    }
 
     @Test
     @Configuration("client.yaml")
@@ -366,6 +399,59 @@ public class A2aClientIT
     public void shouldExtensionRequired() throws Exception
     {
         k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.authorization.acquire.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/send.message/client",
+        "${net}/discover.send.message.credentials/server"})
+    public void shouldSendMessageAcquired() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(1);
+    }
+
+    @Test
+    @Configuration("client.authorization.static.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${net}/discover.send.message.credentials/server"})
+    public void shouldSendMessageWithoutCallerCredentials() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(0);
+    }
+
+    @Test
+    @Configuration("client.authorization.consent.yaml")
+    @Specification({
+        "${app}/send.message.authorization.required/client"})
+    public void shouldRequestAuthorizationOnSendMessage() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(1);
+    }
+
+    @Test
+    @Configuration("client.authorization.consent.yaml")
+    @Specification({
+        "${app}/send.message.authorization.unavailable/client"})
+    public void shouldRejectUnauthorizedWithoutCallback() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(0);
+    }
+
+    @Test
+    @Configuration("client.authorization.consent.yaml")
+    @Specification({
+        "${app}/subscribe.task.authorization.unavailable/client"})
+    public void shouldRejectSubscribeTaskAuthorizationUnavailable() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(0);
     }
 
     @Test
@@ -851,6 +937,12 @@ public class A2aClientIT
     public void shouldStreamMessageWithPush() throws Exception
     {
         k3po.finish();
+    }
+
+    public static String authorizationRequestId(
+        long affinity)
+    {
+        return "5ca1ab1e-c0de-4a11-5e55-000100000000";
     }
 
     public static String pushId()

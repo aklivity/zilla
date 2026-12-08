@@ -43,6 +43,7 @@ public class A2aConfigurationTest
     }
 
     public static final String A2A_PUSH_ID_NAME = "zilla.binding.a2a.push.id";
+    public static final String A2A_AUTHORIZATION_REQUEST_ID_NAME = "zilla.binding.a2a.authorization.request.id";
 
     @Test
     public void shouldVerifyPushConstants()

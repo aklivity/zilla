@@ -452,6 +452,15 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/discover.send.message.credentials/client",
+        "${net}/discover.send.message.credentials/server"})
+    public void shouldDiscoverSendMessageCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/discover.send.message.100k/client",
         "${net}/discover.send.message.100k/server"})
     public void shouldDiscoverSendMessage100k() throws Exception

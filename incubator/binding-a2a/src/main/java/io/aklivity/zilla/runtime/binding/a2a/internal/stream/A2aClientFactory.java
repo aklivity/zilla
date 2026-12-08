@@ -42,6 +42,8 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.LongConsumer;
+import java.util.function.LongFunction;
 import java.util.function.LongUnaryOperator;
 import java.util.function.Supplier;
 import java.util.function.UnaryOperator;
@@ -79,11 +81,14 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.String16FW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aChallengeExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aDataExFW;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aFlushExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aResetExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.BeginFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.Capability;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.ChallengeFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.DataFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.EndFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.FlushFW;
@@ -104,6 +109,7 @@ import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
 
 public final class A2aClientFactory implements A2aStreamFactory
 {
@@ -188,6 +194,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     private final HttpBeginExFW httpBeginExRO = new HttpBeginExFW();
     private final HttpDataExFW httpDataExRO = new HttpDataExFW();
     private final A2aBeginExFW a2aBeginExRO = new A2aBeginExFW();
+    private final A2aFlushExFW a2aFlushExRO = new A2aFlushExFW();
 
     private final BeginFW.Builder beginRW = new BeginFW.Builder();
     private final DataFW.Builder dataRW = new DataFW.Builder();
@@ -200,6 +207,8 @@ public final class A2aClientFactory implements A2aStreamFactory
     private final A2aBeginExFW.Builder a2aBeginExRW = new A2aBeginExFW.Builder();
     private final A2aDataExFW.Builder a2aDataExRW = new A2aDataExFW.Builder();
     private final A2aResetExFW.Builder a2aResetExRW = new A2aResetExFW.Builder();
+    private final A2aChallengeExFW.Builder a2aChallengeExRW = new A2aChallengeExFW.Builder();
+    private final ChallengeFW.Builder challengeRW = new ChallengeFW.Builder();
 
     private final Matcher bearerChallengeMatcher = BEARER_CHALLENGE_PATTERN.matcher("");
 
@@ -217,6 +226,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     private final Signaler signaler;
     private final long affinity;
     private final Supplier<String> supplyPushId;
+    private final LongFunction<String> supplyAuthorizationRequestId;
     private final Duration pushLeaseTtl;
     private final Duration pushGoneTtl;
     private final int httpTypeId;
@@ -251,6 +261,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         this.signaler = context.signaler();
         this.affinity = context.affinity();
         this.supplyPushId = config.pushIdSupplier();
+        this.supplyAuthorizationRequestId = config.authorizationRequestIdSupplier();
         this.pushLeaseTtl = config.pushLeaseTtl();
         this.pushGoneTtl = config.pushGoneTtl();
         this.httpTypeId = context.supplyTypeId(HTTP_TYPE_NAME);
@@ -919,6 +930,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
         protected long authorization;
         protected String credentials;
+        protected long guardSessionId = GuardHandler.NOT_AUTHORIZED;
         protected HttpStream http;
         protected int decodeSlot = NO_SLOT;
         protected int decodeSlotOffset;
@@ -933,6 +945,32 @@ public final class A2aClientFactory implements A2aStreamFactory
         protected int replyMax;
         protected long replyBud;
         protected int replyPad;
+
+        private long originAffinity;
+        private long decisionTraceId;
+        private String authorizationCallback;
+        private Runnable acquired;
+        private LongConsumer decision;
+        private ConsentSink consent;
+
+        private final LongCompletionCallback decisionCompletion = new LongCompletionCallback()
+        {
+            @Override
+            public void completed(
+                long contextId,
+                long sessionId)
+            {
+                onDecided(sessionId);
+            }
+
+            @Override
+            public void failed(
+                long contextId,
+                Throwable ex)
+            {
+                onDecided(GuardHandler.NOT_AUTHORIZED);
+            }
+        };
 
         A2aStream(
             MessageConsumer sender,
@@ -1005,6 +1043,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             initialMax = encodeMax;
 
             this.authorization = authorization;
+            this.originAffinity = begin.affinity() != 0L ? begin.affinity() : affinity;
             this.credentials = resolveCredentials(authorization);
 
             final OctetsFW extension = begin.extension();
@@ -1098,6 +1137,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 http.doNetAbort(traceId, authorization);
             }
 
+            releaseGuardSession();
             cleanupDecodeSlot();
             onAppClosed(traceId, authorization);
         }
@@ -1121,6 +1161,16 @@ public final class A2aClientFactory implements A2aStreamFactory
             initialSeq = sequence + flush.reserved();
 
             assert initialAck <= initialSeq;
+
+            final OctetsFW extension = flush.extension();
+            final A2aFlushExFW flushEx = a2aFlushExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
+
+            if (flushEx != null && flushEx.kind() == A2aFlushExFW.KIND_CALLBACK && consent != null)
+            {
+                final ConsentSink sink = consent;
+                consent = null;
+                sink.accept(flush.traceId(), flush.authorization(), flushEx.callback().url().asString());
+            }
         }
 
         private void onAppWindow(
@@ -1182,6 +1232,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 http.doNetReset(traceId, authorization);
             }
 
+            releaseGuardSession();
             cleanupDecodeSlot();
             onAppClosed(traceId, authorization);
         }
@@ -1199,6 +1250,157 @@ public final class A2aClientFactory implements A2aStreamFactory
         final String authorizationHeader()
         {
             return binding.authorizationOf(credentials);
+        }
+
+        final void openApp(
+            long traceId,
+            long authorization)
+        {
+            if (!StreamState.initialOpened(state))
+            {
+                doAppWindow(traceId, authorization);
+            }
+        }
+
+        final void acquire(
+            long traceId,
+            long authorization,
+            Runnable proceed)
+        {
+            final GuardHandler guard = binding.guard;
+
+            if (guard == null || credentials != null)
+            {
+                proceed.run();
+            }
+            else
+            {
+                this.acquired = proceed;
+                this.decisionTraceId = traceId;
+                this.decision = this::onAcquired;
+                guard.reauthorize(traceId, binding.id, authorization, null, decisionCompletion);
+            }
+        }
+
+        private void onDecided(
+            long sessionId)
+        {
+            final LongConsumer next = decision;
+            decision = null;
+
+            if (next != null)
+            {
+                next.accept(sessionId);
+            }
+            else if ((sessionId & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                binding.guard.deauthorize(sessionId);
+            }
+        }
+
+        private void onAcquired(
+            long sessionId)
+        {
+            final Runnable proceed = acquired;
+            acquired = null;
+
+            if ((sessionId & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                guardSessionId = sessionId;
+                credentials = binding.guard.credentials(sessionId);
+                proceed.run();
+            }
+            else if (sessionId == GuardHandler.NEEDS_PREAUTHORIZE && binding.needsCredentials)
+            {
+                onAuthorizationRequired();
+            }
+            else
+            {
+                proceed.run();
+            }
+        }
+
+        private void onAuthorizationRequired()
+        {
+            final long traceId = decisionTraceId;
+            final String url = authorizationCallback != null
+                ? binding.guard.preauthorize(traceId, binding.id, initialId, authorization, authorizationCallback)
+                : null;
+
+            if (url == null)
+            {
+                openApp(traceId, authorization);
+                doAppResetBearer(traceId, authorization, BEARER_REALM, null, A2aBearerError.INVALID_TOKEN);
+            }
+            else
+            {
+                this.consent = this::onConsent;
+                doAppChallengeRequest(traceId, authorization, supplyAuthorizationRequestId.apply(originAffinity), url);
+            }
+        }
+
+        private void onConsent(
+            long traceId,
+            long authorization,
+            String callbackUrl)
+        {
+            this.decisionTraceId = traceId;
+            this.decision = this::onConsented;
+            binding.guard.reauthorize(traceId, binding.id, initialId, callbackUrl, decisionCompletion);
+        }
+
+        private void onConsented(
+            long sessionId)
+        {
+            final long traceId = decisionTraceId;
+
+            if ((sessionId & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                guardSessionId = sessionId;
+                openApp(traceId, authorization);
+                doAppBegin(traceId, authorization);
+                doAppEnd(traceId, authorization);
+            }
+            else
+            {
+                openApp(traceId, authorization);
+                doAppResetBearer(traceId, authorization, BEARER_REALM, null, A2aBearerError.INVALID_TOKEN);
+            }
+        }
+
+        final void releaseGuardSession()
+        {
+            acquired = null;
+            decision = null;
+            consent = null;
+
+            if ((guardSessionId & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                final long sessionId = guardSessionId;
+                guardSessionId = GuardHandler.NOT_AUTHORIZED;
+                binding.guard.deauthorize(sessionId);
+            }
+        }
+
+        final void authorizationCallback(
+            String authorizationCallback)
+        {
+            this.authorizationCallback = authorizationCallback;
+        }
+
+        private void doAppChallengeRequest(
+            long traceId,
+            long authorization,
+            String id,
+            String url)
+        {
+            final A2aChallengeExFW challengeEx = a2aChallengeExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(a2aTypeId)
+                .request(r -> r.id(id).url(url))
+                .build();
+
+            doChallenge(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                traceId, authorization, challengeEx);
         }
 
         void doAppBegin(
@@ -1260,6 +1462,8 @@ public final class A2aClientFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
+            releaseGuardSession();
+
             if (!StreamState.replyClosed(state))
             {
                 state = StreamState.closeReply(state);
@@ -1271,6 +1475,8 @@ public final class A2aClientFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
+            releaseGuardSession();
+
             if (StreamState.replyOpening(state) && !StreamState.replyClosed(state))
             {
                 state = StreamState.closeReply(state);
@@ -1284,6 +1490,8 @@ public final class A2aClientFactory implements A2aStreamFactory
             long authorization,
             Flyweight extension)
         {
+            releaseGuardSession();
+
             if (!StreamState.initialClosed(state))
             {
                 state = StreamState.closeInitial(state);
@@ -1441,6 +1649,15 @@ public final class A2aClientFactory implements A2aStreamFactory
         }
     }
 
+    @FunctionalInterface
+    private interface ConsentSink
+    {
+        void accept(
+            long traceId,
+            long authorization,
+            String callbackUrl);
+    }
+
     private final class A2aCallStream extends A2aStream implements A2aCardConsumer
     {
         private final int kind;
@@ -1493,24 +1710,42 @@ public final class A2aClientFactory implements A2aStreamFactory
             beginEx.buffer().getBytes(beginEx.offset(), copy);
             this.beginExBuffer = new UnsafeBufferEx(copy);
 
-            doAppWindow(traceId, authorization);
+            if (binding.guard == null || credentials != null)
+            {
+                doAppWindow(traceId, authorization);
+            }
 
             if (binding.pushStore == null && pushConfigOf(kind))
             {
-                doAppResetError(traceId, authorization, ERROR_CODE_PUSH_NOT_SUPPORTED, ERROR_MESSAGE_PUSH_NOT_SUPPORTED);
+                rejectApp(traceId, authorization, ERROR_CODE_PUSH_NOT_SUPPORTED, ERROR_MESSAGE_PUSH_NOT_SUPPORTED);
             }
             else if (binding.pushStore != null && messageOf(kind) && contentLength > decodeMax)
             {
-                doAppResetError(traceId, authorization, ERROR_CODE_PAYLOAD_TOO_LARGE, ERROR_MESSAGE_PAYLOAD_TOO_LARGE);
+                rejectApp(traceId, authorization, ERROR_CODE_PAYLOAD_TOO_LARGE, ERROR_MESSAGE_PAYLOAD_TOO_LARGE);
             }
             else if (binding.serverScheme == null)
             {
-                doAppResetError(traceId, authorization, ERROR_CODE_NOT_FOUND, ERROR_MESSAGE_AGENT_NOT_FOUND);
+                rejectApp(traceId, authorization, ERROR_CODE_NOT_FOUND, ERROR_MESSAGE_AGENT_NOT_FOUND);
             }
             else
             {
-                fetchCard(this, binding, agent, resolvedId, traceId, authorization);
+                authorizationCallback(authorizationCallbackOf(beginEx));
+                acquire(traceId, authorization, () ->
+                {
+                    openApp(traceId, authorization);
+                    fetchCard(this, binding, agent, resolvedId, traceId, authorization);
+                });
             }
+        }
+
+        private void rejectApp(
+            long traceId,
+            long authorization,
+            int code,
+            String message)
+        {
+            openApp(traceId, authorization);
+            doAppResetError(traceId, authorization, code, message);
         }
 
         @Override
@@ -2728,6 +2963,17 @@ public final class A2aClientFactory implements A2aStreamFactory
             base + CARD_PATH_WELL_KNOWN, base + CARD_PATH_WELL_KNOWN_LEGACY);
 
         card.doEncodeRequestBegin(traceId, authorization, 0);
+    }
+
+    private String authorizationCallbackOf(
+        A2aBeginExFW beginEx)
+    {
+        return switch (beginEx.kind())
+        {
+        case KIND_MESSAGE_SEND -> beginEx.messageSend().authorizationCallback().asString();
+        case KIND_MESSAGE_STREAM -> beginEx.messageStream().authorizationCallback().asString();
+        default -> null;
+        };
     }
 
     private String agentOf(
@@ -4280,6 +4526,35 @@ public final class A2aClientFactory implements A2aStreamFactory
             .build();
 
         receiver.accept(abort.typeId(), abort.buffer(), abort.offset(), abort.sizeof());
+    }
+
+    private void doChallenge(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        Flyweight extension)
+    {
+        final ChallengeFW challenge = challengeRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
+            .build();
+
+        receiver.accept(challenge.typeId(), challenge.buffer(), challenge.offset(), challenge.sizeof());
     }
 
     private void doReset(
