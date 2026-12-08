@@ -88,6 +88,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core sse kafka</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.sse.kafka.internal.types</packageName>
         </configuration>
         <executions>
