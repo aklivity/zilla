@@ -49,6 +49,16 @@ public class ConnectionManagementIT
 
     @Test
     @Specification({
+        "${net}/request.with.content.rejected/client",
+        "${net}/request.with.content.rejected/server"
+    })
+    public void shouldRejectRequestWithContent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/request.connection.refused/client",
         "${net}/request.connection.refused/server",
     })

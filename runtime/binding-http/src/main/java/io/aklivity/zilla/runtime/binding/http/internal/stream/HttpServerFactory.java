@@ -3827,6 +3827,7 @@ public final class HttpServerFactory implements HttpStreamFactory
                     this.responseState == HttpExchangeState.CLOSED)
                 {
                     exchange = null;
+                    decodeNetworkIfBuffered(traceId, authorization, 0L);
                 }
             }
 
