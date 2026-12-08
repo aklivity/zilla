@@ -61,6 +61,7 @@ import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
+import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 
 public final class MqttCacheFactory implements MqttStreamFactory
 {
@@ -76,6 +77,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int FLAG_INIT = 0x02;
     private static final int WILL_FLAG = 0b0000_0100;
     private static final int NO_PACKET_ID = 0;
+    private static final int WILL_SIGNAL_ID = 1;
     private static final int CLEAN_START_FLAG = 0b0000_0010;
     private static final int MAXIMUM_QUEUED_BYTES = 1 << 20;
 
@@ -110,6 +112,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final EngineContext context;
     private final int mqttTypeId;
     private final String cacheClientId;
+    private final Signaler signaler;
 
     private final Long2ObjectHashMap<MqttBindingConfig> bindings = new Long2ObjectHashMap<>();
     private final Long2ObjectHashMap<CacheBinding> caches = new Long2ObjectHashMap<>();
@@ -125,6 +128,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         this.context = context;
         this.mqttTypeId = context.supplyTypeId(MqttBinding.NAME);
         this.cacheClientId = config.cacheClientId();
+        this.signaler = context.signaler();
     }
 
     @Override
@@ -194,6 +198,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Map<String, Message> retained = new HashMap<>();
         private final Map<String, Integer> sharedCounters = new HashMap<>();
         private final String upstreamClientId = cacheClientId != null ? cacheClientId : "zilla:" + UUID.randomUUID();
+        private final Map<String, Long> pendingWills = new HashMap<>();
         private UpstreamSessionStream upstream;
 
         private CacheBinding(
@@ -240,6 +245,33 @@ public final class MqttCacheFactory implements MqttStreamFactory
             });
 
             deliveries.forEach((stream, delivery) -> stream.enqueue(delivery));
+        }
+
+        private void scheduleWill(
+            String clientId,
+            Message message,
+            long delaySeconds)
+        {
+            cancelWill(clientId);
+
+            final long cancelId = signaler.signalAt(System.currentTimeMillis() + delaySeconds * 1000L, WILL_SIGNAL_ID, id ->
+            {
+                pendingWills.remove(clientId);
+                publish(message, () ->
+                {
+                });
+            });
+            pendingWills.put(clientId, cancelId);
+        }
+
+        private void cancelWill(
+            String clientId)
+        {
+            final Long cancelId = pendingWills.remove(clientId);
+            if (cancelId != null)
+            {
+                signaler.cancel(cancelId);
+            }
         }
 
         private void retain(
@@ -571,6 +603,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final int expiry;
 
         private Message will;
+        private long willDelay;
         private byte[] fragment;
         private int fragmentOffset;
         private boolean willKind;
@@ -599,6 +632,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             final long traceId = begin.traceId();
 
             acceptBegin(begin, traceId);
+            cache.cancelWill(clientId);
 
             final MqttBeginExFW beginEx = mqttBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(mqttTypeId)
@@ -714,7 +748,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
             final Message message = will;
             will = null;
 
-            if (message != null)
+            if (message != null && willDelay > 0)
+            {
+                cache.scheduleWill(clientId, message, willDelay);
+            }
+            else if (message != null)
             {
                 cache.publish(message, () ->
                 {
@@ -753,6 +791,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             MqttWillMessageFW willRO,
             UnsafeBufferEx buffer)
         {
+            this.willDelay = willRO.delay();
             final int payloadSize = willRO.payloadSize();
             final byte[] payload = new byte[payloadSize];
             buffer.getBytes(willRO.limit(), payload, 0, payloadSize);
