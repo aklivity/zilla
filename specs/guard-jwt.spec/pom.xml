@@ -67,6 +67,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core jwt</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.guard.jwt.internal.types</packageName>
         </configuration>
         <executions>
