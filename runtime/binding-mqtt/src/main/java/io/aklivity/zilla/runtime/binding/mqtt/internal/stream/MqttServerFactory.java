@@ -699,9 +699,22 @@ public final class MqttServerFactory implements MqttStreamFactory
     {
         final boolean cached = composites.values().stream().anyMatch(c -> c.cacheId == routedId);
 
+        final long affinity = context.resolveAffinityId(key.hashCode());
+
         return cached
-            ? context.supplyInitialId(routedId, context.resolveAffinityId(key.hashCode()))
+            ? context.supplyInitialId(context.resolveRoutedId(routedId, affinity), affinity)
             : supplyInitialId.applyAsLong(routedId);
+    }
+
+    private long resolveRoutedId(
+        long routedId,
+        String key)
+    {
+        final boolean cached = composites.values().stream().anyMatch(c -> c.cacheId == routedId);
+
+        return cached
+            ? context.resolveRoutedId(routedId, context.resolveAffinityId(key.hashCode()))
+            : routedId;
     }
 
     private boolean sessionStateStoreEnabled(
@@ -7937,7 +7950,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             {
                 this.subscriptions = Collections.emptyList();
                 this.originId = originId;
-                this.routedId = routedId;
+                this.routedId = resolveRoutedId(routedId, clientId().asString());
                 this.initialId = supplyRoutedInitialId(routedId, clientId().asString());
                 this.replyId = supplyReplyId.applyAsLong(initialId);
                 this.packetId = packetId;
@@ -8841,7 +8854,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                 ModelConfig config)
             {
                 this.originId = originId;
-                this.routedId = routedId;
+                this.routedId = resolveRoutedId(routedId, clientId().asString());
                 this.initialId = supplyRoutedInitialId(routedId, clientId().asString());
                 this.replyId = supplyReplyId.applyAsLong(initialId);
                 this.compositeId = compositeId;
@@ -9426,7 +9439,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                 String sharedFilter)
             {
                 this.originId = originId;
-                this.routedId = routedId;
+                this.routedId = resolveRoutedId(routedId, sharedFilter != null ? sharedFilter : clientId().asString());
                 this.initialId = supplyRoutedInitialId(routedId, sharedFilter != null ? sharedFilter : clientId().asString());
                 this.replyId = supplyReplyId.applyAsLong(initialId);
                 this.compositeId = compositeId;
