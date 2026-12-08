@@ -32,7 +32,6 @@ import io.aklivity.zilla.config.binding.mqtt.MqttCachePublish;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttBinding;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration;
-import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttEventContext;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttTopicFilterTrie;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttBindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttRouteConfig;
@@ -80,7 +79,6 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int NO_PACKET_ID = 0;
     private static final int WILL_SIGNAL_ID = 1;
     private static final int SESSION_STATE_STORED_MASK = 1 << 6;
-    private static final String SESSION_STATE_STORE_PROPERTY = "zilla.binding.mqtt.session.state.store.enabled";
     private static final int CLEAN_START_FLAG = 0b0000_0010;
     private static final int MAXIMUM_QUEUED_BYTES = 1 << 20;
 
@@ -116,7 +114,6 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final int mqttTypeId;
     private final String cacheClientId;
     private final Signaler signaler;
-    private final MqttEventContext events;
 
     private final Long2ObjectHashMap<MqttBindingConfig> bindings = new Long2ObjectHashMap<>();
     private final Long2ObjectHashMap<CacheBinding> caches = new Long2ObjectHashMap<>();
@@ -133,7 +130,6 @@ public final class MqttCacheFactory implements MqttStreamFactory
         this.mqttTypeId = context.supplyTypeId(MqttBinding.NAME);
         this.cacheClientId = config.cacheClientId();
         this.signaler = context.signaler();
-        this.events = new MqttEventContext(context);
     }
 
     @Override
@@ -1246,6 +1242,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     .typeId(mqttTypeId)
                     .session(s -> s
                         .flags(CLEAN_START_FLAG)
+                        .capabilities(SESSION_STATE_STORED_MASK)
                         .clientId(cache.upstreamClientId))
                     .build();
 
@@ -1338,13 +1335,6 @@ public final class MqttCacheFactory implements MqttStreamFactory
             state = StreamState.openingReply(state);
             replyMax = INITIAL_MAX;
             doWindow(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, begin.traceId(), 0L, 0L, 0);
-
-            final MqttBeginExFW beginEx = begin.extension().get(mqttBeginExRO::tryWrap);
-            if (beginEx != null && (beginEx.session().capabilities() & SESSION_STATE_STORED_MASK) == 0)
-            {
-                events.onCacheUpstreamUnsupported(begin.traceId(), cache.id, SESSION_STATE_STORE_PROPERTY);
-                close(begin.traceId());
-            }
         }
 
         @Override

@@ -25,6 +25,7 @@ read zilla:begin.ext ${mqtt:matchBeginEx()
                                  .clientId("client")
                                  .qos("AT_MOST_ONCE")
                                  .filter("sensor/one", 1, "AT_LEAST_ONCE", "SEND_RETAINED",  "RETAIN_AS_PUBLISHED")
+                                    .capabilities("SESSION_STATE_STORED")
                                  .build()
                              .build()}
 
@@ -42,6 +43,7 @@ read zilla:begin.ext ${mqtt:matchBeginEx()
                                  .outbound(mqtt_kafka:subscribeOutbound()
                                      .partition(1, "mqtt-retained", 0, 5)
                                      .build())
+                                    .capabilities("SESSION_STATE_STORED")
                                  .build()
                              .build()}
 
