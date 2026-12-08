@@ -253,4 +253,13 @@ public class MqttCacheIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/session.will.message.abort.delay/client"})
+    public void shouldSessionWillMessageAbortDelay() throws Exception
+    {
+        k3po.finish();
+    }
 }
