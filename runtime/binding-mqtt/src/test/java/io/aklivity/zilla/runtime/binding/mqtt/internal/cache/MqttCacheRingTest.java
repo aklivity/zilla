@@ -47,6 +47,18 @@ public class MqttCacheRingTest
     }
 
     @Test
+    public void shouldReplaceStaleRingFile() throws IOException
+    {
+        final Path stale = directory.resolve("stale.ring");
+        Files.write(stale, new byte[8]);
+
+        final MqttCacheRing replaced = new MqttCacheRing(stale, 64);
+
+        assertThat(replaced.capacity(), equalTo(64));
+        replaced.close();
+    }
+
+    @Test
     public void shouldReserveContiguousRegions()
     {
         final long first = ring.reserve(16);
