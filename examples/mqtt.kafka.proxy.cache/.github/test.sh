@@ -72,6 +72,41 @@ else
   EXIT=1
 fi
 
+# GIVEN subscribers at each qos
+for QOS in 1 2; do
+  QOS_INPUT="Hello Qos $QOS"
+  QOS_WORK=$(mktemp -d)
+
+  # WHEN a message is published at the same qos
+  docker compose -p "$PROJECT" exec -T mosquitto-cli \
+    timeout 20s mosquitto_sub -V 5 -q "$QOS" -h zilla.examples.dev -p "$PORT" -t "qos/$QOS" > "$QOS_WORK/subscriber.out" &
+  SUB_PID=$!
+
+  for i in $(seq 1 15); do
+    docker compose -p "$PROJECT" exec -T mosquitto-cli \
+      mosquitto_pub -V 5 -q "$QOS" -h zilla.examples.dev -p "$PORT" -t "qos/$QOS" --message "$QOS_INPUT"
+    grep -qFx "$QOS_INPUT" "$QOS_WORK/subscriber.out" && break
+    sleep 1
+  done
+
+  docker compose -p "$PROJECT" exec -T mosquitto-cli pkill mosquitto_sub
+  wait $SUB_PID
+  QOS_OUTPUT=$(grep -Fx "$QOS_INPUT" "$QOS_WORK/subscriber.out" | head -1)
+  rm -rf "$QOS_WORK"
+
+  # THEN the subscriber receives the message
+  echo QOS="$QOS"
+  echo OUTPUT="$QOS_OUTPUT"
+  echo EXPECTED="$QOS_INPUT"
+  echo
+  if [ "$QOS_OUTPUT" = "$QOS_INPUT" ]; then
+    echo ✅
+  else
+    echo ❌
+    EXIT=1
+  fi
+done
+
 # GIVEN kafka is unavailable
 LOCAL_INPUT='Hello Local!'
 docker compose -p "$PROJECT" pause kafka
