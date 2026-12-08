@@ -142,7 +142,7 @@ public class McpServerBM
             requests = new Responder(Trigger.END, new Response(
                 new byte[0],
                 new byte[][] { new byte[0] },
-                new byte[][] { result(tools, length) },
+                new byte[][] { resultBody(tools, length) },
                 new byte[0],
                 0));
             bench.newServer("app0", dispatch(mcpTypeId, lifecycle, requests));
@@ -157,7 +157,7 @@ public class McpServerBM
             send(requestBeginEx(httpTypeId, NET_SESSION_ID, initialized.length, false), new UnsafeBufferEx(initialized));
             await(isIdle);
 
-            final byte[] request = request(tools, length);
+            final byte[] request = requestBody(tools, length);
             beginEx = new UnsafeBufferEx(requestBeginEx(httpTypeId, NET_SESSION_ID, request.length, true));
             body = new UnsafeBufferEx(request);
         }
@@ -315,7 +315,7 @@ public class McpServerBM
         return Arrays.copyOf(buffer.byteArray(), beginEx.sizeof());
     }
 
-    private static byte[] request(
+    private static byte[] requestBody(
         boolean tools,
         int length)
     {
@@ -328,7 +328,7 @@ public class McpServerBM
             .formatted(text).getBytes(UTF_8);
     }
 
-    private static byte[] result(
+    private static byte[] resultBody(
         boolean tools,
         int length)
     {
