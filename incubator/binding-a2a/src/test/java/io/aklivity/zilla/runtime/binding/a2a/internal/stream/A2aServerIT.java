@@ -488,6 +488,42 @@ public class A2aServerIT
     @Test
     @Configuration("server.url.yaml")
     @Specification({
+        "${net}/send.message.push.inline.unsupported/client"})
+    public void shouldRejectSendMessagePushInlineUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.url.yaml")
+    @Specification({
+        "${net}/stream.message.push.inline.unsupported/client"})
+    public void shouldRejectStreamMessagePushInlineUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.url.yaml")
+    @Specification({
+        "${net}/send.message.push.inline.unsupported.v03/client"})
+    public void shouldRejectSendMessagePushInlineUnsupportedV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.url.yaml")
+    @Specification({
+        "${net}/stream.message.push.inline.unsupported.v03/client"})
+    public void shouldRejectStreamMessagePushInlineUnsupportedV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.url.yaml")
+    @Specification({
         "${net}/push.config.create.not.supported/client"})
     public void shouldRejectPushConfigCreateNotSupported() throws Exception
     {

@@ -751,7 +751,9 @@ public final class A2aServerFactory implements A2aStreamFactory
             server.decodedParamsProgress = (int) parser.getLocation().getStreamOffset() - 1;
             server.decodedSkipObjectDepth = 1;
 
-            if (server.operation.message() && server.dialect.verbatim() && !server.binding.consent())
+            if (server.operation.message() && server.dialect.verbatim() && !server.binding.consent() &&
+                (server.binding.pushSupported() || server.request.contentLength() < 0 ||
+                    server.request.contentLength() > decodeMax))
             {
                 server.onDecodeMessageParams(traceId, authorization);
                 server.decoder = decodeJsonRpcParamsStream;
@@ -1365,6 +1367,10 @@ public final class A2aServerFactory implements A2aStreamFactory
                 (registration == null || !binding.pushPolicy.permits(registration.webhook())))
             {
                 onDecodeInvalidParams(traceId, authorization);
+            }
+            else if (operation.message() && !binding.pushSupported() && inlinePushOf(params))
+            {
+                onDecodePushNotificationNotSupported(traceId, authorization);
             }
             else if (operation.pushConfigRead() && binding.pushSupported())
             {
@@ -3243,6 +3249,14 @@ public final class A2aServerFactory implements A2aStreamFactory
                 server.doNetBytes(traceId, authorization, "}".getBytes(UTF_8));
             }
         }
+    }
+
+    private static boolean inlinePushOf(
+        JsonObject params)
+    {
+        return params != null && params.get("configuration") instanceof JsonObject configuration &&
+            (configuration.containsKey("taskPushNotificationConfig") ||
+                configuration.containsKey("pushNotificationConfig"));
     }
 
     private static JsonValue aliased(
