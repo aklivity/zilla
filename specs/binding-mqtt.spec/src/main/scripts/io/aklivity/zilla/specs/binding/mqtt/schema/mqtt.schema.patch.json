@@ -29,7 +29,7 @@
                     },
                     "kind":
                     {
-                        "enum": [ "server", "client" ]
+                        "enum": [ "server", "client", "cache" ]
                     },
                     "catalog": false,
                     "vault": false,
@@ -254,6 +254,101 @@
                                 "required":
                                 [
                                     "store"
+                                ]
+                            }
+                        },
+                        "required":
+                        [
+                            "options"
+                        ]
+                    },
+                    {
+                        "properties":
+                        {
+                            "kind":
+                            {
+                                "const": "cache"
+                            },
+                            "options":
+                            {
+                                "properties":
+                                {
+                                    "versions":
+                                    {
+                                        "title": "Versions",
+                                        "type": "array",
+                                        "items":
+                                        {
+                                            "type": "string",
+                                            "enum": [ "v3.1.1", "v5" ]
+                                        }
+                                    },
+                                    "store":
+                                    {
+                                        "title": "Store Reference",
+                                        "type": "string"
+                                    },
+                                    "cache":
+                                    {
+                                        "title": "Cache",
+                                        "type": "object",
+                                        "properties":
+                                        {
+                                            "publish":
+                                            {
+                                                "title": "Upstream Publish",
+                                                "type": "string",
+                                                "enum": [ "sync", "async" ]
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required":
+                                        [
+                                            "publish"
+                                        ]
+                                    },
+                                    "authorization":
+                                    {
+                                        "$ref": "#/$defs/options/binding/mqtt/authorization"
+                                    },
+                                    "topics":
+                                    {
+                                        "title": "Topics",
+                                        "type": "array",
+                                        "items":
+                                        {
+                                            "type": "object",
+                                            "additionalProperties": false,
+                                            "properties":
+                                            {
+                                                "name":
+                                                {
+                                                    "type": "string"
+                                                },
+                                                "content":
+                                                {
+                                                    "$ref": "#/$defs/models"
+                                                },
+                                                "user-properties":
+                                                {
+                                                    "type": "object",
+                                                    "patternProperties":
+                                                    {
+                                                        "^[a-zA-Z]+[a-zA-Z0-9\\._\\-]*$":
+                                                        {
+                                                            "$ref": "#/$defs/models"
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "required":
+                                [
+                                    "store",
+                                    "cache"
                                 ]
                             }
                         },
