@@ -44,7 +44,7 @@ read zilla:data.ext ${llm:matchDataEx()
                           .attribute("tool-name", "get_weather")
                           .build()}
 read "{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\""
-     ${core:randomBase64(3027)} "a"
+     ${core:randomBase64(2898)} "a"
      "\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}}}}}"
 
 read advised zilla:flush

@@ -44,7 +44,7 @@ write zilla:data.ext ${llm:dataEx()
                           .attribute("tool-name", "get_weather")
                           .build()}
 write "{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\""
-      ${core:randomBase64(6099)} "a"
+      ${core:randomBase64(5970)} "a"
       "\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}}}}}"
 write flush
 

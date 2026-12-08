@@ -31,7 +31,7 @@ write zilla:begin.ext ${http:beginEx()
 connected
 
 write "{\"model\":\"gpt-4\",\"messages\":[{\"role\":\"user\",\"content\":\"Weather in Paris?\"}],\"tools\":[{\"type\":\"function\",\"function\":{\"name\":\"get_weather\",\"description\":\""
-      ${core:randomBase64(3027)} "a"
+      ${core:randomBase64(2898)} "a"
       "\",\"parameters\":{\"type\":\"object\",\"properties\":{\"city\":{\"type\":\"string\"}}}}}]}"
 write notify REQUEST_BUFFERED
 write close
