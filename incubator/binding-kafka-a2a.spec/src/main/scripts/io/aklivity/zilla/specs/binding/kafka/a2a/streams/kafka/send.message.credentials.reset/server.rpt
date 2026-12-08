@@ -53,3 +53,40 @@ write zilla:data.ext ${kafka:dataEx()
                             .build()}
 write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 write flush
+
+read advised zilla:flush ${kafka:flushEx()
+                              .typeId(zilla:id("kafka"))
+                              .merged()
+                                .consumer()
+                                  .progress(0, 2)
+                                  .build()
+                              .build()}
+
+accepted
+
+read zilla:begin.ext ${kafka:beginEx()
+                              .typeId(zilla:id("kafka"))
+                              .merged()
+                                  .capabilities("PRODUCE_ONLY")
+                                  .topic("a2a-replies")
+                                  .partition(-1, -2)
+                                  .ackMode("LEADER_ONLY")
+                                  .build()
+                              .build()}
+
+connected
+
+read zilla:data.ext ${kafka:matchDataEx()
+                           .typeId(zilla:id("kafka"))
+                           .merged()
+                             .produce()
+                               .deferred(0)
+                               .partition(-1, -1)
+                               .key("corr-1")
+                               .header("zilla:correlation-id", "corr-1")
+                               .build()
+                           .build()}
+read '{"code":-32000,"message":"Unauthorized"}'
+
+read closed
+write close

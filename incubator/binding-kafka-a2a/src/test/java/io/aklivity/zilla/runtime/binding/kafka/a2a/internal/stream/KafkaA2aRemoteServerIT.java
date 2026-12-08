@@ -148,7 +148,7 @@ public class KafkaA2aRemoteServerIT
     @Specification({
         "${kafka}/send.message.credentials.reset/server",
         "${app}/send.message.credentials.reset/server"})
-    public void shouldDeauthorizeWhenRequestReset() throws Exception
+    public void shouldRejectSendMessageWhenAgentChallengesBearer() throws Exception
     {
         finishAndAwaitDeauthorized();
     }
