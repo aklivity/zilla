@@ -25,6 +25,7 @@ import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.ConfigBuilder;
 import io.aklivity.zilla.config.engine.OptionsConfig;
+import io.aklivity.zilla.config.engine.VaultedConfig;
 
 public final class TestGuardOptionsConfigBuilder<T> extends ConfigBuilder<T, TestGuardOptionsConfigBuilder<T>>
 {
@@ -45,6 +46,7 @@ public final class TestGuardOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
     private boolean deferAcquire;
     private Integer maxSessions;
     private TestGuardInjectConfig inject;
+    private VaultedConfig vault;
 
     TestGuardOptionsConfigBuilder(
         Function<OptionsConfig, T> mapper)
@@ -143,6 +145,13 @@ public final class TestGuardOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
         return this;
     }
 
+    public TestGuardOptionsConfigBuilder<T> vault(
+        String name)
+    {
+        this.vault = VaultedConfig.builder().name(name).build();
+        return this;
+    }
+
     @Override
     public T build()
     {
@@ -156,6 +165,7 @@ public final class TestGuardOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
             preauthorize,
             deferAcquire,
             Optional.ofNullable(maxSessions).orElse(DEFAULT_MAX_SESSIONS_UNLIMITED),
-            inject));
+            inject,
+            vault));
     }
 }

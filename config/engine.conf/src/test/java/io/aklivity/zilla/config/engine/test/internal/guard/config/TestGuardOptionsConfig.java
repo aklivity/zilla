@@ -21,6 +21,7 @@ import java.util.Objects;
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.OptionsConfig;
+import io.aklivity.zilla.config.engine.VaultedConfig;
 
 public final class TestGuardOptionsConfig extends OptionsConfig
 {
@@ -34,6 +35,7 @@ public final class TestGuardOptionsConfig extends OptionsConfig
     public final boolean deferAcquire;
     public final int maxSessions;
     public final TestGuardInjectConfig inject;
+    public final VaultedConfig vault;
 
     public static TestGuardOptionsConfigBuilder<TestGuardOptionsConfig> builder()
     {
@@ -56,9 +58,10 @@ public final class TestGuardOptionsConfig extends OptionsConfig
         String preauthorize,
         boolean deferAcquire,
         int maxSessions,
-        TestGuardInjectConfig inject)
+        TestGuardInjectConfig inject,
+        VaultedConfig vault)
     {
-        super(null, null);
+        super(null, vault != null ? List.of(vault) : null);
         this.credentials = credentials;
         this.lifetime = Objects.requireNonNull(lifetime);
         this.challenge = Objects.requireNonNull(challenge);
@@ -69,5 +72,6 @@ public final class TestGuardOptionsConfig extends OptionsConfig
         this.deferAcquire = deferAcquire;
         this.maxSessions = maxSessions;
         this.inject = inject;
+        this.vault = vault;
     }
 }

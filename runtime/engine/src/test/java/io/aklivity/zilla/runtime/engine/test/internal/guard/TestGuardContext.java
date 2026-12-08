@@ -26,6 +26,7 @@ import io.aklivity.zilla.runtime.engine.test.internal.TestContextClosures;
 
 public final class TestGuardContext implements GuardContext
 {
+    private final EngineContext context;
     private final Consumer<Runnable> dispatcher;
 
     private Long2ObjectHashMap<TestGuardHandler> handlersById;
@@ -33,6 +34,7 @@ public final class TestGuardContext implements GuardContext
     public TestGuardContext(
         EngineContext context)
     {
+        this.context = context;
         this.dispatcher = context::dispatch;
         this.handlersById = new Long2ObjectHashMap<>();
     }
@@ -42,6 +44,10 @@ public final class TestGuardContext implements GuardContext
         GuardConfig guard)
     {
         TestGuardConfig config = new TestGuardConfig(guard);
+        if (config.options != null && config.options.vault != null && context.supplyVault(config.options.vault.id) == null)
+        {
+            throw new IllegalStateException("unresolved vault: " + config.options.vault.name);
+        }
         TestGuardHandler handler = new TestGuardHandler(config, dispatcher);
         handlersById.put(guard.id, handler);
         return handler;

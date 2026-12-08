@@ -84,6 +84,10 @@
                                 "type": "integer",
                                 "minimum": 0
                             },
+                            "vault":
+                            {
+                                "type": "string"
+                            },
                             "inject":
                             {
                                 "type": "object",
