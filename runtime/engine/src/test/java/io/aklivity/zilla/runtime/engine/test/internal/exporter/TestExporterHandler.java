@@ -15,6 +15,9 @@
  */
 package io.aklivity.zilla.runtime.engine.test.internal.exporter;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static java.util.stream.Collectors.joining;
+
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -32,6 +35,9 @@ import io.aklivity.zilla.runtime.engine.metrics.Collector;
 
 class TestExporterHandler implements ExporterHandler
 {
+    private static final long DRAIN_TIMEOUT_NANOS = SECONDS.toNanos(3L);
+    private static final String ENGINE_STOPPED_NAME = "ENGINE_STOPPED";
+
     private final EngineContext context;
     private final TestExporterOptionsConfig options;
     private final MessageReader readEvent;
@@ -41,6 +47,8 @@ class TestExporterHandler implements ExporterHandler
     private final List<AttributeConfig> attributes;
 
     private int eventIndex;
+    private boolean engineStopped;
+    private String failure;
 
     TestExporterHandler(
         EngineContext context,
@@ -77,28 +85,71 @@ class TestExporterHandler implements ExporterHandler
     @Override
     public void stop()
     {
-        try
-        {
-            // drain events
-            while (options.events != null &&
-                    eventIndex < options.events.size())
-            {
-                readEvent.read(this::handleEvent, Integer.MAX_VALUE);
-            }
-
-            if (options.events == null ||
-                options.events.isEmpty())
-            {
-                readEvent.read(this::handleEvent, 1);
-            }
-        }
-        catch (Exception ex)
-        {
-            assert options.events == null || eventIndex == options.events.size();
-        }
-
+        drainEvents();
+        verifyEvents();
         verifyMetrics();
         verifyAttributes();
+    }
+
+    private void drainEvents()
+    {
+        final long deadline = System.nanoTime() + DRAIN_TIMEOUT_NANOS;
+
+        try
+        {
+            int read;
+            do
+            {
+                read = readEvent.read(this::handleEvent, Integer.MAX_VALUE);
+
+                if (read == 0)
+                {
+                    Thread.onSpinWait();
+                }
+            }
+            while ((read > 0 || awaitingEvents()) && System.nanoTime() < deadline);
+        }
+        catch (RuntimeException ex)
+        {
+            if (awaitingEvents())
+            {
+                recordFailure(String.format("event read failed: %s", ex));
+            }
+        }
+    }
+
+    private boolean awaitingEvents()
+    {
+        return options.events != null &&
+            eventIndex < options.events.size() &&
+            !engineStopped;
+    }
+
+    private void verifyEvents()
+    {
+        if (failure != null)
+        {
+            throw new AssertionError(failure);
+        }
+
+        if (options.events != null && eventIndex < options.events.size())
+        {
+            final List<TestExporterOptionsConfig.Event> missing = options.events.subList(eventIndex, options.events.size());
+
+            throw new AssertionError(String.format("expected %d events, saw %d, missing: %s",
+                options.events.size(), eventIndex, missing.stream()
+                    .map(e -> String.format("%s %s %s %s", e.qName, e.id, e.name, e.message))
+                    .collect(joining("; "))));
+        }
+    }
+
+    private void recordFailure(
+        String message)
+    {
+        if (failure == null)
+        {
+            failure = message;
+        }
     }
 
     private void verifyAttributes()
@@ -185,6 +236,8 @@ class TestExporterHandler implements ExporterHandler
 
         if (!excluded(qname, id, name, message))
         {
+            engineStopped |= ENGINE_STOPPED_NAME.equals(name);
+
             assertEvent(qname, id, name, message);
         }
     }
@@ -197,18 +250,21 @@ class TestExporterHandler implements ExporterHandler
     {
         if (options.events == null || options.events.isEmpty())
         {
-            throw new IllegalStateException(String.format("event not expected: %s %s %s %s",
-                    qname, id, name, message));
+            recordFailure(String.format("event not expected: %s %s %s %s", qname, id, name, message));
         }
         else if (eventIndex < options.events.size())
         {
             TestExporterOptionsConfig.Event e = options.events.get(eventIndex);
-            if (!qname.equals(e.qName) || !id.equals(e.id) || !name.equals(e.name) || !message.equals(e.message))
+            if (qname.equals(e.qName) && id.equals(e.id) && name.equals(e.name) && message.equals(e.message))
             {
-                throw new IllegalStateException(String.format("event mismatch, expected: %s %s %s %s, actual: %s %s %s %s",
-                    e.qName, e.id, e.name, e.message, qname, id, name, message));
+                eventIndex++;
             }
-            eventIndex++;
+            else if (!ENGINE_STOPPED_NAME.equals(name))
+            {
+                recordFailure(String.format("event mismatch, expected: %s %s %s %s, actual: %s %s %s %s",
+                    e.qName, e.id, e.name, e.message, qname, id, name, message));
+                eventIndex++;
+            }
 
             if (eventIndex == options.events.size())
             {
