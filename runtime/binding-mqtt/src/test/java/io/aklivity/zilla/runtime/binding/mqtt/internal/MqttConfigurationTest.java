@@ -16,6 +16,8 @@
 package io.aklivity.zilla.runtime.binding.mqtt.internal;
 
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.CACHE_CLIENT_ID;
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.CACHE_DIRECTORY;
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.CACHE_RING_CAPACITY;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.CLIENT_ID;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.CONNECT_TIMEOUT;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.INSTANCE_ID;
@@ -58,6 +60,8 @@ public class MqttConfigurationTest
     public static final String NO_LOCAL_NAME = "zilla.binding.mqtt.no.local";
     public static final String CLIENT_ID_NAME = "zilla.binding.mqtt.client.id";
     public static final String CACHE_CLIENT_ID_NAME = "zilla.binding.mqtt.cache.client.id";
+    public static final String CACHE_DIRECTORY_NAME = "zilla.binding.mqtt.cache.directory";
+    public static final String CACHE_RING_CAPACITY_NAME = "zilla.binding.mqtt.cache.ring.capacity";
     public static final String INSTANCE_ID_NAME = "zilla.binding.mqtt.instance.id";
     public static final String SESSION_LEASE_NAME = "zilla.binding.mqtt.session.lease";
     public static final String SESSION_RENEW_NAME = "zilla.binding.mqtt.session.renew";
@@ -79,6 +83,8 @@ public class MqttConfigurationTest
         assertEquals(NO_LOCAL.name(), NO_LOCAL_NAME);
         assertEquals(CLIENT_ID.name(), CLIENT_ID_NAME);
         assertEquals(CACHE_CLIENT_ID.name(), CACHE_CLIENT_ID_NAME);
+        assertEquals(CACHE_DIRECTORY.name(), CACHE_DIRECTORY_NAME);
+        assertEquals(CACHE_RING_CAPACITY.name(), CACHE_RING_CAPACITY_NAME);
         assertEquals(INSTANCE_ID.name(), INSTANCE_ID_NAME);
         assertEquals(SESSION_LEASE.name(), SESSION_LEASE_NAME);
         assertEquals(SESSION_RENEW.name(), SESSION_RENEW_NAME);

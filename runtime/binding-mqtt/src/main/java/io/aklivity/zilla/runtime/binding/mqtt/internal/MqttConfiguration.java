@@ -15,9 +15,12 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.internal;
 
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CACHE_DIRECTORY;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -47,6 +50,8 @@ public class MqttConfiguration extends Configuration
     public static final BooleanPropertyDef SESSION_STATE_STORE_ENABLED;
     public static final PropertyDef<String> CLIENT_ID;
     public static final PropertyDef<String> CACHE_CLIENT_ID;
+    public static final PropertyDef<Path> CACHE_DIRECTORY;
+    public static final IntPropertyDef CACHE_RING_CAPACITY;
     public static final PropertyDef<MqttQoS> PUBLISH_QOS_MAX;
     public static final PropertyDef<StringSupplier> INSTANCE_ID;
     public static final PropertyDef<Duration> SESSION_LEASE;
@@ -70,6 +75,8 @@ public class MqttConfiguration extends Configuration
         SESSION_STATE_STORE_ENABLED = config.property("session.state.store.enabled", false);
         CLIENT_ID = config.property("client.id");
         CACHE_CLIENT_ID = config.property("cache.client.id");
+        CACHE_DIRECTORY = config.property(Path.class, "cache.directory", MqttConfiguration::cacheDirectory, MqttBinding.NAME);
+        CACHE_RING_CAPACITY = config.property("cache.ring.capacity", 16 * 1024 * 1024);
         PUBLISH_QOS_MAX = config.property(MqttQoS.class, "publish.qos.max",
             MqttConfiguration::decodePublishQosMax, MqttQoS.EXACTLY_ONCE);
         INSTANCE_ID = config.property(StringSupplier.class, "instance.id",
@@ -157,6 +164,16 @@ public class MqttConfiguration extends Configuration
         return CACHE_CLIENT_ID.get(this);
     }
 
+    public Path cacheDirectory()
+    {
+        return CACHE_DIRECTORY.get(this);
+    }
+
+    public int cacheRingCapacity()
+    {
+        return CACHE_RING_CAPACITY.get(this);
+    }
+
     public MqttQoS publishQosMax()
     {
         return PUBLISH_QOS_MAX.get(this);
@@ -186,6 +203,13 @@ public class MqttConfiguration extends Configuration
         String value)
     {
         return MqttQoS.valueOf(value.toUpperCase());
+    }
+
+    private static Path cacheDirectory(
+        Configuration config,
+        String cacheDirectory)
+    {
+        return ENGINE_CACHE_DIRECTORY.get(config).resolve(cacheDirectory);
     }
 
     private static StringSupplier decodeStringSupplier(
