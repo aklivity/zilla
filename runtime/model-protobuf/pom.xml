@@ -114,6 +114,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core protobuf_model</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.model.protobuf.internal.types</packageName>
         </configuration>
         <executions>
