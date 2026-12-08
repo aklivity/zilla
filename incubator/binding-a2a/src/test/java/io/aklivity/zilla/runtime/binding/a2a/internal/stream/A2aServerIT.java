@@ -219,6 +219,16 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/stream.message.authorization.request/client",
+        "${app}/stream.message.authorization.request/server"})
+    public void shouldRequestAuthorizationOnStreamMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.guard.yaml")
     @Specification({
         "${net}/reject.bearer.invalid/client"})
