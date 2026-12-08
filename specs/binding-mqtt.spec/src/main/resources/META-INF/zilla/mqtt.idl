@@ -282,7 +282,8 @@ scope mqtt
             SUBSCRIPTION_IDS (2),
             SHARED_SUBSCRIPTIONS (3),
             REDIRECT(4),
-            SHARED_GENERATION (5)
+            SHARED_GENERATION (5),
+            SESSION_STATE_STORED (6)
         }
 
         struct MqttSessionBeginEx
@@ -426,7 +427,8 @@ scope mqtt
     {
         enum MqttEventType (uint8)
         {
-            CLIENT_CONNECTED (1)
+            CLIENT_CONNECTED (1),
+            CACHE_UPSTREAM_UNSUPPORTED (2)
         }
 
         struct MqttClientConnectedEx extends core::stream::Extension
@@ -435,9 +437,15 @@ scope mqtt
             string8 clientId;
         }
 
+        struct MqttCacheUpstreamUnsupportedEx extends core::stream::Extension
+        {
+            string8 property;
+        }
+
         union MqttEventEx switch (MqttEventType)
         {
             case CLIENT_CONNECTED: MqttClientConnectedEx clientConnected;
+            case CACHE_UPSTREAM_UNSUPPORTED: MqttCacheUpstreamUnsupportedEx cacheUpstreamUnsupported;
         }
     }
 }

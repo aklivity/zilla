@@ -179,6 +179,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
     private static final int SIGNAL_EXPIRE_SESSION = 3;
     private static final int SIZE_OF_UUID = 36;
     private static final int SESSION_EXPIRY_NEVER = -1;
+    private static final int SESSION_STATE_STORED_MASK = 1 << MqttServerCapabilities.SESSION_STATE_STORED.value();
     private static final int RETAIN_AVAILABLE_MASK = 1 << MqttServerCapabilities.RETAIN.value();
     private static final int WILDCARD_AVAILABLE_MASK = 1 << MqttServerCapabilities.WILDCARD.value();
     private static final int SUBSCRIPTION_IDS_AVAILABLE_MASK = 1 << MqttServerCapabilities.SUBSCRIPTION_IDS.value();
@@ -1786,7 +1787,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                         .expiry(sessionExpiry)
                         .subscribeQosMax(MQTT_KAFKA_MAX_QOS)
                         .publishQosMax(publishQosMax)
-                        .capabilities(capabilities(binding))
+                        .capabilities(capabilities(binding) | (isSessionStateStored() ? SESSION_STATE_STORED_MASK : 0))
                         .clientId(clientId);
 
                     if (metadata != null)
