@@ -44,12 +44,6 @@ public final class MqttEventFormatter implements EventFormatterSpi
         String result = null;
         switch (extension.kind())
         {
-        case CACHE_UPSTREAM_UNSUPPORTED:
-        {
-            result = String.format("The cache upstream did not report stored session state; enable %s on it.",
-                asString(extension.cacheUpstreamUnsupported().property()));
-            break;
-        }
         case CLIENT_CONNECTED:
         {
             MqttClientConnectedExFW ex = extension.clientConnected();

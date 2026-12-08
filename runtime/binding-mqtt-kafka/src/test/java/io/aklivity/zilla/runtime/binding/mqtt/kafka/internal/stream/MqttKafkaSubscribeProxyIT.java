@@ -14,7 +14,6 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
-import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SESSION_STATE_STORE_ENABLED_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.WILL_AVAILABLE_NAME;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
@@ -596,7 +595,6 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/subscribe.receive.message.qos1/client",
         "${kafka}/subscribe.receive.message.qos1.session.store/server"})
@@ -608,7 +606,6 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/subscribe.resume.qos1.outbound/client",
         "${kafka}/subscribe.resume.qos1.outbound/server"})
@@ -620,7 +617,6 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/subscribe.resume.qos1.outbound.unacked/client",
         "${kafka}/subscribe.resume.qos1.outbound.unacked/server"})
@@ -632,7 +628,6 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/subscribe.resume.qos2.outbound.pubrel/client",
         "${kafka}/subscribe.resume.qos2.outbound.pubrel/server"})
@@ -644,7 +639,6 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/subscribe.resume.qos1.outbound/client",
         "${kafka}/subscribe.resume.qos1.outbound.stale.offset/server"})
@@ -656,7 +650,6 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/subscribe.resume.retained.qos1.outbound.stale.offset/client",
         "${kafka}/subscribe.resume.retained.qos1.outbound.stale.offset/server"})
@@ -679,7 +672,6 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/subscribe.close.qos1.outbound/client",
         "${kafka}/subscribe.close.qos1.outbound/server"})
@@ -691,7 +683,6 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/subscribe.close.qos1.outbound.idle/client",
         "${kafka}/subscribe.close.qos1.outbound.idle/server"})
@@ -703,7 +694,6 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/subscribe.abort.qos1.outbound/client",
         "${kafka}/subscribe.abort.qos1.outbound/server"})
@@ -748,7 +738,6 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/subscribe.receive.message.qos2/client",
         "${kafka}/subscribe.receive.message.qos2.session.store/server"})

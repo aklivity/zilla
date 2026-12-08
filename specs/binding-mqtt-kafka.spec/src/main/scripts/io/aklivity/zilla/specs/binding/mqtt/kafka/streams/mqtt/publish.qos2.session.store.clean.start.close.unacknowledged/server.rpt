@@ -25,7 +25,7 @@ read zilla:begin.ext ${mqtt:matchBeginEx()
                               .flags("CLEAN_START")
                               .expiry(1)
                               .publishQosMax(2)
-                              .capabilities("REDIRECT")
+                              .capabilities("REDIRECT", "SESSION_STATE_STORED")
                               .clientId("client")
                               .build()
                             .build()}

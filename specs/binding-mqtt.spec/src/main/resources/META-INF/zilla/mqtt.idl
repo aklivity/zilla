@@ -310,6 +310,7 @@ scope mqtt
             MqttPacket[] packets;
             int32 outboundLength;
             octets[outboundLength] outbound = null;
+            uint8 capabilities = 0;
         }
 
         struct MqttPublishBeginEx
@@ -427,8 +428,7 @@ scope mqtt
     {
         enum MqttEventType (uint8)
         {
-            CLIENT_CONNECTED (1),
-            CACHE_UPSTREAM_UNSUPPORTED (2)
+            CLIENT_CONNECTED (1)
         }
 
         struct MqttClientConnectedEx extends core::stream::Extension
@@ -437,15 +437,9 @@ scope mqtt
             string8 clientId;
         }
 
-        struct MqttCacheUpstreamUnsupportedEx extends core::stream::Extension
-        {
-            string8 property;
-        }
-
         union MqttEventEx switch (MqttEventType)
         {
             case CLIENT_CONNECTED: MqttClientConnectedEx clientConnected;
-            case CACHE_UPSTREAM_UNSUPPORTED: MqttCacheUpstreamUnsupportedEx cacheUpstreamUnsupported;
         }
     }
 }

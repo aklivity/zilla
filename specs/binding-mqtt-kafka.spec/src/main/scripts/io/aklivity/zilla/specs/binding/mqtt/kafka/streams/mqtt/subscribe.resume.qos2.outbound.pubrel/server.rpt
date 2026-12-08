@@ -25,6 +25,7 @@ read zilla:begin.ext ${mqtt:matchBeginEx()
                                  .clientId("client")
                                  .qos("AT_MOST_ONCE")
                                  .filter("sensor/one", 1, "AT_LEAST_ONCE")
+                                    .capabilities("SESSION_STATE_STORED")
                                  .build()
                              .build()}
 
@@ -58,6 +59,7 @@ read zilla:begin.ext ${mqtt:matchBeginEx()
                                      .packet(1, "PUBREL_PENDING", 2, "mqtt-messages", 0, 3)
                                      .packet(2, "PUBREL_PENDING", 2, "mqtt-messages", 0, 4)
                                      .build())
+                                    .capabilities("SESSION_STATE_STORED")
                                  .build()
                              .build()}
 
