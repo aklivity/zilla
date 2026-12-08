@@ -14,6 +14,9 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
+import java.util.HashSet;
+import java.util.Set;
+
 import org.agrona.collections.Int2ObjectHashMap;
 import org.agrona.collections.Long2ObjectHashMap;
 
@@ -49,15 +52,16 @@ public class MqttKafkaProxyFactory implements MqttKafkaStreamFactory
         final Long2ObjectHashMap<MqttKafkaBindingConfig> bindings = new Long2ObjectHashMap<>();
         final Int2ObjectHashMap<MqttKafkaStreamFactory> factories = new Int2ObjectHashMap<>();
         final Long2ObjectHashMap<MqttKafkaPublishMetadata> clientMetadata = new Long2ObjectHashMap<>();
+        final Set<String> storedSessions = new HashSet<>();
 
         final MqttKafkaPublishFactory publishFactory = new MqttKafkaPublishFactory(config, context, bindings::get,
             clientMetadata::get);
 
         final MqttKafkaSubscribeFactory subscribeFactory = new MqttKafkaSubscribeFactory(
-            config, context, bindings::get);
+            config, context, bindings::get, storedSessions::contains);
 
         final MqttKafkaSessionFactory sessionFactory = new MqttKafkaSessionFactory(
-            config, context, instanceId, bindings::get, clientMetadata);
+            config, context, instanceId, bindings::get, clientMetadata, storedSessions);
 
         factories.put(MqttBeginExFW.KIND_PUBLISH, publishFactory);
         factories.put(MqttBeginExFW.KIND_SUBSCRIBE, subscribeFactory);

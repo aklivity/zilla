@@ -289,6 +289,7 @@ public final class MqttServerFactory implements MqttStreamFactory
     private static final int SHARED_GENERATION_MASK = 1 << MqttServerCapabilities.SHARED_GENERATION.value();
 
     private static final int REDIRECT_MASK = 1 << MqttServerCapabilities.REDIRECT.value();
+    private static final int SESSION_STATE_STORED_MASK = 1 << MqttServerCapabilities.SESSION_STATE_STORED.value();
     private static final int WILL_FLAG_MASK = 0b0000_0100;
     private static final int CLEAN_START_FLAG_MASK = 0b0000_0010;
     private static final int WILL_QOS_MASK = 0b0001_1000;
@@ -3732,8 +3733,8 @@ public final class MqttServerFactory implements MqttStreamFactory
                 this.session = new MqttSessionStream(routedId, pendingSessionRoutedId, 0);
             }
 
-            final int sessionCapabilities = versions.contains(MqttVersion.V_5) && versions.size() == 1
-                ? REDIRECT_MASK : 0;
+            final int sessionCapabilities = (versions.contains(MqttVersion.V_5) && versions.size() == 1
+                ? REDIRECT_MASK : 0) | (sessionStateStoreEnabled(routedId) ? SESSION_STATE_STORED_MASK : 0);
 
             if (resumesInbound())
             {
@@ -9606,6 +9607,10 @@ public final class MqttServerFactory implements MqttStreamFactory
                                 resumedOutbound = resumedOutbound != null ? resumedOutbound : outbound;
                                 subscribeBuilder.outbound(o -> o.set(outbound));
                             }
+                        }
+                        if (sessionStateStoreEnabled(MqttServer.this.routedId))
+                        {
+                            subscribeBuilder.capabilities(SESSION_STATE_STORED_MASK);
                         }
                     })
                     .build();

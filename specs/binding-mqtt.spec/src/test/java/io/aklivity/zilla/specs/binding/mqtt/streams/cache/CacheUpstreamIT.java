@@ -81,13 +81,4 @@ public class CacheUpstreamIT
     {
         k3po.finish();
     }
-
-    @Test
-    @Specification({
-        "${upstream}/session.connect.state.not.stored/client",
-        "${upstream}/session.connect.state.not.stored/server"})
-    public void shouldSessionConnectStateNotStored() throws Exception
-    {
-        k3po.finish();
-    }
 }

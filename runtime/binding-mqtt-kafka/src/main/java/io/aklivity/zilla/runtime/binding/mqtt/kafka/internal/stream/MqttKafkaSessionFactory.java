@@ -341,7 +341,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
     private final InstanceId instanceId;
     private final boolean willAvailable;
     private final boolean sharedSubscriptionAvailable;
-    private final boolean sessionStateStoreEnabled;
+    private final Set<String> storedSessions;
     private final int reconnectDelay;
     private final Int2ObjectHashMap<String16FW> qosLevels;
     private final Long2ObjectHashMap<MqttKafkaPublishMetadata> clientMetadata;
@@ -365,8 +365,10 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         EngineContext context,
         InstanceId instanceId,
         LongFunction<MqttKafkaBindingConfig> supplyBinding,
-        Long2ObjectHashMap<MqttKafkaPublishMetadata> clientMetadata)
+        Long2ObjectHashMap<MqttKafkaPublishMetadata> clientMetadata,
+        Set<String> storedSessions)
     {
+        this.storedSessions = storedSessions;
         this.kafkaTypeId = context.supplyTypeId(KAFKA_TYPE_NAME);
         this.mqttTypeId = context.supplyTypeId(MQTT_TYPE_NAME);
         this.writeBuffer = context.writeBuffer("write");
@@ -395,7 +397,6 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         this.coreIndex = context.index();
         this.willAvailable = config.willAvailable();
         this.sharedSubscriptionAvailable = config.sharedSubscriptionAvailable();
-        this.sessionStateStoreEnabled = config.sessionStateStoreEnabled();
         this.willDeliverIds = new Object2ObjectHashMap<>();
         this.sessionExpiryIds = new Object2LongHashMap<>(-1);
         this.groupOffsetsResets = new Object2ObjectHashMap<>();
@@ -645,6 +646,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 
         private int sessionExpiry;
         private int sessionFlags;
+        private boolean sessionStateStoreEnabled;
         private int willPadding;
         private int sessionPadding;
         private long willSignalSeq = NO_SEQUENCE;
@@ -737,6 +739,14 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             }
         }
 
+        private void releaseStoredSession()
+        {
+            if (sessionStateStoreEnabled && sessionExpiry == 0)
+            {
+                storedSessions.remove(clientId.asString());
+            }
+        }
+
         private boolean isSessionExpiring()
         {
             return sessionExpiry != SESSION_EXPIRY_NEVER;
@@ -809,6 +819,15 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 
             sessionExpiry = mqttSessionBeginEx.expiry();
             sessionFlags = mqttSessionBeginEx.flags();
+            sessionStateStoreEnabled = (mqttSessionBeginEx.capabilities() & SESSION_STATE_STORED_MASK) != 0;
+            if (sessionStateStoreEnabled)
+            {
+                storedSessions.add(clientId0);
+            }
+            else
+            {
+                storedSessions.remove(clientId0);
+            }
             publishQosMax = publishQosMax == -1 ? mqttSessionBeginEx.publishQosMax() : publishQosMax;
 
             if (isSetWillFlag(sessionFlags))
@@ -1175,6 +1194,8 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         private void onMqttEnd(
             EndFW end)
         {
+            releaseStoredSession();
+
             final long sequence = end.sequence();
             final long acknowledge = end.acknowledge();
             final long traceId = end.traceId();
@@ -1284,6 +1305,8 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         private void onMqttAbort(
             AbortFW abort)
         {
+            releaseStoredSession();
+
             final long sequence = abort.sequence();
             final long acknowledge = abort.acknowledge();
             final long traceId = abort.traceId();
@@ -1364,6 +1387,8 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         private void onMqttReset(
             ResetFW reset)
         {
+            releaseStoredSession();
+
             final long sequence = reset.sequence();
             final long acknowledge = reset.acknowledge();
             final int maximum = reset.maximum();
@@ -1787,7 +1812,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                         .expiry(sessionExpiry)
                         .subscribeQosMax(MQTT_KAFKA_MAX_QOS)
                         .publishQosMax(publishQosMax)
-                        .capabilities(capabilities(binding) | (isSessionStateStored() ? SESSION_STATE_STORED_MASK : 0))
+                        .capabilities(capabilities(binding))
                         .clientId(clientId);
 
                     if (metadata != null)
@@ -2652,7 +2677,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             doKafkaTombstone(clientIdOffsets, clientId);
             doKafkaExpirySignalTombstone(clientId);
 
-            if (!sessionStateStoreEnabled)
+            if (!storedSessions.remove(clientId.asString()))
             {
                 newGroupOffsetsReset(originId, routedId, clientId, messagesTopics, retainedTopic)
                     .doOpenMetas(supplyTraceId.get(), 0L);

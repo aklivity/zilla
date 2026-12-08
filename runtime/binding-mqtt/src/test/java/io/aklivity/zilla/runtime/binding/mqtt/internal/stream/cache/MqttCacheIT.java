@@ -262,14 +262,4 @@ public class MqttCacheIT
     {
         k3po.finish();
     }
-
-    @Test
-    @Configuration("cache.publish.async.yaml")
-    @Specification({
-        "${downstream}/publish.qos0.no.subscribers/client",
-        "${upstream}/session.connect.state.not.stored/server"})
-    public void shouldCloseUpstreamSessionWhenStateNotStored() throws Exception
-    {
-        k3po.finish();
-    }
 }
