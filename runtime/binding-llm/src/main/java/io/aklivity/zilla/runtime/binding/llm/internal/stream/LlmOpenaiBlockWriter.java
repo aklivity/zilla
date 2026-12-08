@@ -93,6 +93,11 @@ final class LlmOpenaiBlockWriter
         wraps++;
     }
 
+    JsonGeneratorEx release()
+    {
+        return generator;
+    }
+
     void resume(
         MutableDirectBufferEx buffer,
         int origin)

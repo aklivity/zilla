@@ -20,8 +20,10 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.function.LongUnaryOperator;
 import java.util.function.Predicate;
+import java.util.function.Supplier;
 
 import jakarta.json.Json;
 import jakarta.json.JsonException;
@@ -102,6 +104,13 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private static final int STATUS_INTERNAL_SERVER_ERROR = 500;
     private static final String CONTENT_TYPE_JSON = "application/json";
     private static final String CONTENT_TYPE_EVENT_STREAM = "text/event-stream";
+    private static final DirectBufferEx HEADER_STATUS_BUFFER = new UnsafeBufferEx(HEADER_STATUS.getBytes(UTF_8));
+    private static final DirectBufferEx HEADER_CONTENT_TYPE_BUFFER = new UnsafeBufferEx(HEADER_CONTENT_TYPE.getBytes(UTF_8));
+    private static final DirectBufferEx STATUS_OK_BUFFER = new UnsafeBufferEx(STATUS_OK.getBytes(UTF_8));
+    private static final DirectBufferEx CONTENT_TYPE_JSON_BUFFER = new UnsafeBufferEx(CONTENT_TYPE_JSON.getBytes(UTF_8));
+    private static final DirectBufferEx CONTENT_TYPE_EVENT_STREAM_BUFFER =
+        new UnsafeBufferEx(CONTENT_TYPE_EVENT_STREAM.getBytes(UTF_8));
+    private static final DirectBufferEx DIALECT_BUFFER = new UnsafeBufferEx(NAME.getBytes(UTF_8));
     private static final String UNAUTHORIZED_BODY = "{\"error\":{\"message\":\"Incorrect API key provided.\"," +
         "\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"invalid_api_key\"}}";
 
@@ -158,6 +167,10 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private static final String MEMBER_STOP = "stop";
     private static final String MEMBER_SERVICE_TIER = "service_tier";
     private static final String ROLE_TOOL = "tool";
+    private static final String ROLE_USER = "user";
+    private static final String ROLE_ASSISTANT = "assistant";
+    private static final String ROLE_SYSTEM = "system";
+    private static final String ROLE_DEVELOPER = "developer";
     private static final String TYPE_TEXT = "text";
     private static final String TYPE_REFUSAL = "refusal";
 
@@ -192,7 +205,34 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private final LlmDataExFW llmDataExRO = new LlmDataExFW();
     private final LlmSectionAttributes replyAttributes = new LlmSectionAttributes();
     private final LlmMemberKeys memberKeys = new LlmMemberKeys(NAME);
+    private final LlmRecycler<JsonParserEx> requestParsers =
+        new LlmRecycler<>(() -> JsonEx.createParser(PARSER_CONFIG), JsonParserEx::reset);
+    private final LlmRecycler<JsonParserEx> replyParsers = new LlmRecycler<>(JsonEx::createParser, JsonParserEx::reset);
+    private final LlmRecycler<JsonGeneratorEx> generators = new LlmRecycler<>(JsonEx::createGenerator, JsonGeneratorEx::reset);
+    private final LlmRecycler<JsonGeneratorEx> escapedGenerators =
+        new LlmRecycler<>(() -> JsonEx.createGenerator(ESCAPED_OPTIONS), JsonGeneratorEx::reset);
+    private final LlmRecycler<LlmReasoningScanner> scanners =
+        new LlmRecycler<>(() -> new LlmReasoningScanner(LlmReasoningTags.DEFAULTS), LlmReasoningScanner::begin);
+    private final LlmRecycler<LlmOpenaiAttributeProbe> probes = new LlmRecycler<>(LlmOpenaiAttributeProbe::new, probe -> {});
+    private final LlmRecycler<LlmSectionAttributes> sectionAttributes =
+        new LlmRecycler<>(LlmSectionAttributes::new, LlmSectionAttributes::clear);
+    private final LlmRecycler<LlmControlHold> holds = new LlmRecycler<>(LlmControlHold::new, LlmControlHold::reset);
+    private final StringBuilder controlKey = new StringBuilder();
+    private final LlmDecimal decimal = new LlmDecimal();
+    private DirectBufferEx beginStatus;
+    private DirectBufferEx beginContentType;
+    private final Consumer<HttpHeaderFW.Builder> beginStatusItem =
+        header -> header.name(HEADER_STATUS_BUFFER, 0, HEADER_STATUS_BUFFER.capacity())
+            .value(beginStatus, 0, beginStatus.capacity());
+    private final Consumer<HttpHeaderFW.Builder> beginContentTypeItem =
+        header -> header.name(HEADER_CONTENT_TYPE_BUFFER, 0, HEADER_CONTENT_TYPE_BUFFER.capacity())
+            .value(beginContentType, 0, beginContentType.capacity());
+    private final byte[] obfuscationBytes = new byte[OBFUSCATION_MIN + OBFUSCATION_RANGE];
+    private final UnsafeBufferEx obfuscationBuffer = new UnsafeBufferEx(obfuscationBytes);
     private static final int REPLY_TAIL_MAX = 64;
+    private static final String ZERO = "0";
+    private static final int OBFUSCATION_MIN = 4;
+    private static final int OBFUSCATION_RANGE = 28;
     private static final String MEMBER_ARGUMENTS = "arguments";
     private final LlmDataExFW.Builder llmDataExRW = new LlmDataExFW.Builder();
     private final LlmFlushExFW.Builder llmFlushExRW = new LlmFlushExFW.Builder();
@@ -365,7 +405,10 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         if (binding != null && httpBeginEx != null)
         {
             final LlmRequestHeaders headers = headersRO.wrap(httpBeginEx);
-            final String contentType = header(headers, HEADER_CONTENT_TYPE);
+            final DirectBufferEx contentTypeValue = headers.get(HEADER_CONTENT_TYPE, 0);
+            final DirectBufferEx contentType = LlmHeaderBytes.equalTo(contentTypeValue, CONTENT_TYPE_JSON)
+                ? CONTENT_TYPE_JSON_BUFFER
+                : contentTypeValue != null ? asBuffer(header(headers, HEADER_CONTENT_TYPE)) : null;
 
             if (!LlmHeaderBytes.isMediaType(headers.get(HEADER_CONTENT_TYPE, 0), CONTENT_TYPE_JSON))
             {
@@ -1449,8 +1492,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             if (!parser.deferredBytes())
             {
-                final String role = parser.getString();
-                final LlmSectionType roleType = roleSectionType(role);
+                final String role = roleName(parser.getStringView());
+                final LlmSectionType roleType = role != null ? roleSectionType(role) : null;
 
                 if (roleType != null)
                 {
@@ -3140,14 +3183,25 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         return server.role != null && (!ROLE_TOOL.equals(server.role) || server.toolCallId != null);
     }
 
+    private static String roleName(
+        JsonStringView chars)
+    {
+        return matches(chars, ROLE_USER) ? ROLE_USER
+            : matches(chars, ROLE_ASSISTANT) ? ROLE_ASSISTANT
+            : matches(chars, ROLE_SYSTEM) ? ROLE_SYSTEM
+            : matches(chars, ROLE_DEVELOPER) ? ROLE_DEVELOPER
+            : matches(chars, ROLE_TOOL) ? ROLE_TOOL
+            : null;
+    }
+
     private static LlmSectionType roleSectionType(
         String role)
     {
         return switch (role)
         {
-        case "system", "developer" -> LlmSectionType.SYSTEM_INSTRUCTION;
-        case "user" -> LlmSectionType.USER_TEXT;
-        case "assistant" -> LlmSectionType.ASSISTANT_TEXT;
+        case ROLE_SYSTEM, ROLE_DEVELOPER -> LlmSectionType.SYSTEM_INSTRUCTION;
+        case ROLE_USER -> LlmSectionType.USER_TEXT;
+        case ROLE_ASSISTANT -> LlmSectionType.ASSISTANT_TEXT;
         case ROLE_TOOL -> LlmSectionType.TOOL_RESULT;
         default -> null;
         };
@@ -3237,7 +3291,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         return limit;
     }
 
-    private final class LlmOpenaiServer implements LlmReasoningScanner.Visitor
+    private final class LlmOpenaiServer implements LlmReasoningScanner.Visitor, LlmOutputSink
     {
         private final MessageConsumer network;
         private final long originId;
@@ -3247,9 +3301,9 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private final LlmBindingConfig binding;
         private long exitId;
         private final long initialAuthorization;
-        private final String contentType;
+        private final DirectBufferEx contentType;
         private final Runnable deauthorize;
-        private final JsonParserEx parser;
+        private JsonParserEx parser;
 
         private LlmOpenaiStream stream;
         private LlmOpenaiServerDecoder decoder;
@@ -3310,10 +3364,10 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private int captureDepth;
         private int captureFrom;
 
-        private final LlmOpenaiAttributeProbe probe;
-        private final LlmSectionAttributes blockAttributes;
-        private final LlmSectionAttributes sentAttributes;
-        private final LlmSectionAttributes finAttributes;
+        private LlmOpenaiAttributeProbe probe;
+        private LlmSectionAttributes blockAttributes;
+        private LlmSectionAttributes sentAttributes;
+        private LlmSectionAttributes finAttributes;
         private boolean probing;
 
         private long decodeTraceId;
@@ -3328,16 +3382,12 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private LlmOpenaiServerDecoder decodeBlockDropNext;
         private LlmOpenaiServerDecoder decodeBlockCopyNext;
         private int blockSlot = NO_SLOT;
-        private final StringBuilder controlKey = new StringBuilder();
         private LlmSectionType roleType;
-        private final LlmReasoningScanner scanner;
+        private LlmReasoningScanner scanner;
         private LlmSectionType scanType;
         private int scanSections;
-        private final JsonGeneratorEx generator;
         private long scanTraceId;
         private long scanAuthorization;
-        private final LlmOutputSink blockSink = (buffer, offset, length, last) ->
-            onDecodeSectionData(decodeTraceId, decodeAuthorization, buffer, offset, length, last);
 
         private LlmOpenaiServer(
             MessageConsumer network,
@@ -3346,7 +3396,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             long initialId,
             LlmBindingConfig binding,
             long authorization,
-            String contentType,
+            DirectBufferEx contentType,
             Runnable deauthorize)
         {
             this.network = network;
@@ -3358,13 +3408,12 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             this.initialAuthorization = authorization;
             this.contentType = contentType;
             this.deauthorize = deauthorize;
-            this.parser = JsonEx.createParser(PARSER_CONFIG);
-            this.scanner = new LlmReasoningScanner(LlmReasoningTags.DEFAULTS);
-            this.generator = JsonEx.createGenerator();
-            this.probe = new LlmOpenaiAttributeProbe();
-            this.blockAttributes = new LlmSectionAttributes();
-            this.sentAttributes = new LlmSectionAttributes();
-            this.finAttributes = new LlmSectionAttributes();
+            this.parser = requestParsers.acquire();
+            this.scanner = scanners.acquire();
+            this.probe = probes.acquire();
+            this.blockAttributes = sectionAttributes.acquire();
+            this.sentAttributes = sectionAttributes.acquire();
+            this.finAttributes = sectionAttributes.acquire();
             this.decoder = decodeLookahead;
         }
 
@@ -3672,7 +3721,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             final boolean inside = decoder == decodeText && scanType != null;
             final boolean assistant = decoder == decodeText
                 ? textType == LlmSectionType.ASSISTANT_TEXT
-                : "assistant".equals(role);
+                : ROLE_ASSISTANT.equals(role);
             final int minBlock = scanner.minBlock();
             final int reserve = inside ? REASONING_SUFFIX.length : framing;
             final int sections = 1 + (framing + MIN_TEXT_INPUT - 1) / MIN_TEXT_INPUT;
@@ -3841,7 +3890,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         {
             if (blockWriter == null)
             {
-                blockWriter = new LlmOpenaiBlockWriter(blockSink, JsonEx.createGenerator());
+                blockWriter = new LlmOpenaiBlockWriter(this, generators.acquire());
             }
 
             return blockWriter;
@@ -4765,7 +4814,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             cleanupDecodeSlot();
 
-            doNetBegin(traceId, authorization, 0L, Integer.toString(status), CONTENT_TYPE_JSON);
+            doNetBegin(traceId, authorization, 0L, asBuffer(Integer.toString(status)), CONTENT_TYPE_JSON_BUFFER);
             replyBody = body;
             replyBodySent = 0;
 
@@ -4827,6 +4876,19 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             int index,
             int length)
         {
+            if (parser != null)
+            {
+                onNetFrame(msgTypeId, buffer, index, length);
+                releaseClosed();
+            }
+        }
+
+        private void onNetFrame(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
             switch (msgTypeId)
             {
             case BeginFW.TYPE_ID:
@@ -4852,6 +4914,49 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                 break;
             default:
                 break;
+            }
+        }
+
+        @Override
+        public void put(
+            DirectBufferEx buffer,
+            int offset,
+            int length,
+            boolean last)
+        {
+            onDecodeSectionData(decodeTraceId, decodeAuthorization, buffer, offset, length, last);
+        }
+
+        private void releaseClosed()
+        {
+            if (StreamState.initialClosed(state) && StreamState.replyClosed(state))
+            {
+                requestParsers.release(parser);
+                scanners.release(scanner);
+                probes.release(probe);
+                sectionAttributes.release(blockAttributes);
+                sectionAttributes.release(sentAttributes);
+                sectionAttributes.release(finAttributes);
+
+                if (blockWriter != null)
+                {
+                    generators.release(blockWriter.release());
+                }
+
+                if (stream != null)
+                {
+                    stream.release();
+                }
+
+                parser = null;
+                scanner = null;
+                probe = null;
+                blockAttributes = null;
+                sentAttributes = null;
+                finAttributes = null;
+                blockWriter = null;
+                writing = null;
+                stream = null;
             }
         }
 
@@ -5030,16 +5135,19 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             long traceId,
             long authorization,
             long affinity,
-            String status,
-            String responseContentType)
+            DirectBufferEx status,
+            DirectBufferEx responseContentType)
         {
+            beginStatus = status;
+            beginContentType = responseContentType;
+
             final HttpBeginExFW.Builder httpBeginExBuilder = httpBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(httpTypeId)
-                .headersItem(h -> h.name(HEADER_STATUS).value(status));
+                .headersItem(beginStatusItem);
 
             if (responseContentType != null)
             {
-                httpBeginExBuilder.headersItem(h -> h.name(HEADER_CONTENT_TYPE).value(responseContentType));
+                httpBeginExBuilder.headersItem(beginContentTypeItem);
             }
 
             final HttpBeginExFW httpBeginEx = httpBeginExBuilder.build();
@@ -5100,7 +5208,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         {
             if (!StreamState.replyOpening(state) && !StreamState.replyClosed(state))
             {
-                doNetBegin(traceId, authorization, 0L, Integer.toString(STATUS_INTERNAL_SERVER_ERROR), null);
+                doNetBegin(traceId, authorization, 0L, asBuffer(Integer.toString(STATUS_INTERNAL_SERVER_ERROR)), null);
             }
 
             if (!StreamState.replyClosed(state))
@@ -5193,7 +5301,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         }
     }
 
-    private final class LlmOpenaiStream
+    private final class LlmOpenaiStream implements Supplier<MutableDirectBufferEx>
     {
         private final LlmOpenaiServer server;
 
@@ -5242,7 +5350,9 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             LlmOpenaiServer server)
         {
             this.server = server;
-            this.generator = JsonEx.createGenerator();
+            this.generator = generators.acquire();
+            this.hold = holds.acquire();
+            this.hold.bind(this);
             this.eventStart = NO_EVENT;
             this.eventPhase = EVENT_NONE;
             this.decoder = decodeReplyNext;
@@ -5299,11 +5409,11 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             final LlmBeginExFW.Builder builder = llmBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(llmTypeId)
-                .dialect(NAME);
+                .dialect(DIALECT_BUFFER, 0, DIALECT_BUFFER.capacity());
 
             if (server.contentType != null)
             {
-                builder.contentType(server.contentType);
+                builder.contentType(server.contentType, 0, server.contentType.capacity());
             }
 
             builder.model(model);
@@ -5332,6 +5442,19 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         }
 
         private void onAppMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            if (generator != null)
+            {
+                onAppFrame(msgTypeId, buffer, index, length);
+                server.releaseClosed();
+            }
+        }
+
+        private void onAppFrame(
             int msgTypeId,
             DirectBufferEx buffer,
             int index,
@@ -5385,11 +5508,11 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             responseId = llmBeginEx != null ? llmBeginEx.id().asString() : null;
             responseModel = llmBeginEx != null ? llmBeginEx.model().asString() : null;
-            responseDialect = llmBeginEx != null ? llmBeginEx.dialect().asString() : null;
+            responseNative = llmBeginEx != null && LlmHeaderBytes.equalTo(llmBeginEx.dialect().value(), NAME);
             measureChunk();
 
-            server.doNetBegin(traceId, authorization, affinity, STATUS_OK,
-                server.streaming ? CONTENT_TYPE_EVENT_STREAM : CONTENT_TYPE_JSON);
+            server.doNetBegin(traceId, authorization, affinity, STATUS_OK_BUFFER,
+                server.streaming ? CONTENT_TYPE_EVENT_STREAM_BUFFER : CONTENT_TYPE_JSON_BUFFER);
 
             beginEncode(0L, traceId, authorization);
             doEncodeBegin();
@@ -5659,7 +5782,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         {
             if (replyParser == null)
             {
-                replyParser = JsonEx.createParser();
+                replyParser = replyParsers.acquire();
             }
 
             return replyParser;
@@ -5729,7 +5852,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         {
             if (replyArgs == null)
             {
-                replyArgs = JsonEx.createGenerator();
+                replyArgs = generators.acquire();
             }
 
             return replyArgs;
@@ -5877,7 +6000,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         {
             if (argsGenerator == null)
             {
-                argsGenerator = JsonEx.createGenerator(ESCAPED_OPTIONS);
+                argsGenerator = escapedGenerators.acquire();
             }
 
             return argsGenerator;
@@ -6147,7 +6270,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             closeEncodedReasoning();
             doEncodeEnd();
 
-            finishReasonName = finishReason(llmEndEx != null ? llmEndEx.finishReason().asString() : null);
+            finishReasonName = finishReason(llmEndEx != null ? llmEndEx.finishReason().value() : null);
             finishInputTokens = usage != null ? usage.inputTokens() : -1;
             finishCacheReadTokens = usage != null ? usage.cacheReadTokens() : -1;
             finishOutputTokens = usage != null ? usage.outputTokens() : -1;
@@ -6244,7 +6367,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             {
                 chunkStart();
                 generator.writeStartObject()
-                    .writeKey("index").write(0)
+                    .writeKey("index").writeNumber(ZERO)
                     .writeStartObject("delta");
                 hold.write(generator, KIND_MESSAGE, NOT_LOGPROBS);
                 generator.writeEnd();
@@ -6780,8 +6903,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private static final int CONTROL_DROP = 0;
         private static final int CONTROL_INLINE = 1;
         private static final int CONTROL_HELD = 2;
-        private static final int OBFUSCATION_MIN = 4;
-        private static final int OBFUSCATION_RANGE = 28;
         private static final String MEMBER_USAGE = "usage";
         private static final Predicate<String> ALL_MEMBERS = name -> true;
         private static final Predicate<String> NOT_USAGE = name -> !MEMBER_USAGE.equals(name);
@@ -6809,11 +6930,11 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private static final String OBJECT_COMPLETION = "chat.completion";
         private static final String OBJECT_CHUNK = "chat.completion.chunk";
 
-        private final JsonGeneratorEx generator;
+        private JsonGeneratorEx generator;
 
         private String responseId;
         private String responseModel;
-        private String responseDialect;
+        private boolean responseNative;
 
         private int encodeSlot = NO_SLOT;
         private int encodeSlotOffset;
@@ -6840,9 +6961,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
         private int controlMessage;
         private int controlMode;
-        private final byte[] obfuscationBytes = new byte[OBFUSCATION_MIN + OBFUSCATION_RANGE];
-        private final UnsafeBufferEx obfuscationBuffer = new UnsafeBufferEx(obfuscationBytes);
-        private final LlmControlHold hold = new LlmControlHold(this::heldBuffer);
+        private LlmControlHold hold;
         private boolean usageVerbatim;
 
         private int kind;
@@ -6860,7 +6979,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             {
                 chunkStart();
                 generator.writeStartObject()
-                    .writeKey("index").write(0)
+                    .writeKey("index").writeNumber(ZERO)
                     .writeStartObject("delta").write("role", "assistant").writeEnd()
                     .writeNull("finish_reason")
                     .writeEnd();
@@ -7066,7 +7185,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             writeChunkOpen(probe);
             probe.writeStartArray("choices");
-            probe.writeStartObject().writeKey("index").write(0).writeStartObject("delta").writeEnd();
+            probe.writeStartObject().writeKey("index").writeNumber(ZERO).writeStartObject("delta").writeEnd();
             probe.write("finish_reason", "").writeEnd();
             probe.writeEnd();
             writeObfuscation(probe, OBFUSCATION_MIN + OBFUSCATION_RANGE - 1);
@@ -7077,7 +7196,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             probe.reset();
 
             probe.writeStartObject();
-            probe.writeStartArray("choices").writeStartObject().writeKey("index").write(0)
+            probe.writeStartArray("choices").writeStartObject().writeKey("index").writeNumber(ZERO)
                 .writeStartObject("message").write("role", "assistant").writeEnd()
                 .write("finish_reason", "").writeEnd().writeEnd();
             probe.writeEnd();
@@ -7269,7 +7388,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             hold.write(generator, KIND_ROOT, server.streaming ? NOT_USAGE : ALL_MEMBERS);
         }
 
-        private MutableDirectBufferEx heldBuffer()
+        @Override
+        public MutableDirectBufferEx get()
         {
             return decodeSlot != NO_SLOT ? replyPool.buffer(decodeSlot) : null;
         }
@@ -7287,6 +7407,33 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private void cleanupHeld()
         {
             hold.reset();
+        }
+
+        private void release()
+        {
+            generators.release(generator);
+            holds.release(hold);
+
+            if (replyParser != null)
+            {
+                replyParsers.release(replyParser);
+            }
+
+            if (replyArgs != null)
+            {
+                generators.release(replyArgs);
+            }
+
+            if (argsGenerator != null)
+            {
+                escapedGenerators.release(argsGenerator);
+            }
+
+            generator = null;
+            hold = null;
+            replyParser = null;
+            replyArgs = null;
+            argsGenerator = null;
         }
 
 
@@ -7451,11 +7598,11 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             {
                 chunkStart();
                 generator.writeStartObject()
-                    .writeKey("index").write(0)
+                    .writeKey("index").writeNumber(ZERO)
                     .writeStartObject("delta")
                     .writeStartArray("tool_calls")
                     .writeStartObject()
-                    .writeKey("index").write(index)
+                    .writeKey("index").writeNumber(decimal.of(index))
                     .write("id", id)
                     .write("type", "function")
                     .writeStartObject("function")
@@ -7492,7 +7639,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         {
             generator.writeStartArray("choices")
                 .writeStartObject()
-                .writeKey("index").write(0)
+                .writeKey("index").writeNumber(ZERO)
                 .writeStartObject("message")
                 .write("role", "assistant");
             envelope = ENVELOPE_CHOICE;
@@ -7589,7 +7736,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             int index)
         {
             target.writeStartObject()
-                .writeKey("index").write(0)
+                .writeKey("index").writeNumber(ZERO)
                 .writeStartObject("delta");
 
             switch (section)
@@ -7603,7 +7750,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             default:
                 target.writeStartArray("tool_calls")
                     .writeStartObject()
-                    .writeKey("index").write(index)
+                    .writeKey("index").writeNumber(decimal.of(index))
                     .writeStartObject("function")
                     .writeKey("arguments");
                 break;
@@ -7702,30 +7849,30 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
                 if (inputTokens != NONE)
                 {
-                    target.writeKey("prompt_tokens").write(inputTokens);
+                    target.writeKey("prompt_tokens").writeNumber(decimal.of(inputTokens));
                 }
 
                 if (outputTokens != NONE)
                 {
-                    target.writeKey("completion_tokens").write(outputTokens);
+                    target.writeKey("completion_tokens").writeNumber(decimal.of(outputTokens));
                 }
 
                 if (total != NONE)
                 {
-                    target.writeKey("total_tokens").write(total);
+                    target.writeKey("total_tokens").writeNumber(decimal.of(total));
                 }
 
                 if (cacheReadTokens != NONE)
                 {
                     target.writeStartObject("prompt_tokens_details")
-                        .writeKey("cached_tokens").write(cacheReadTokens)
+                        .writeKey("cached_tokens").writeNumber(decimal.of(cacheReadTokens))
                         .writeEnd();
                 }
 
                 if (reasoningTokens != NONE)
                 {
                     target.writeStartObject("completion_tokens_details")
-                        .writeKey("reasoning_tokens").write(reasoningTokens)
+                        .writeKey("reasoning_tokens").writeNumber(decimal.of(reasoningTokens))
                         .writeEnd();
                 }
 
@@ -7734,21 +7881,33 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         }
 
         private String finishReason(
-            String finishReason)
+            DirectBufferEx finishReason)
         {
             String reason = toolCalls > 0 ? "tool_calls" : "stop";
 
             if (finishReason != null)
             {
-                reason = switch (finishReason)
+                if (LlmHeaderBytes.equalTo(finishReason, "stop"))
                 {
-                case "stop", "length" -> finishReason;
-                case "tool-call" -> "tool_calls";
-                case "content-filter" -> "content_filter";
-                default -> NAME.equals(responseDialect) && finishReason.startsWith(DIALECT_PREFIX)
-                    ? finishReason.substring(DIALECT_PREFIX.length())
-                    : reason;
-                };
+                    reason = "stop";
+                }
+                else if (LlmHeaderBytes.equalTo(finishReason, "length"))
+                {
+                    reason = "length";
+                }
+                else if (LlmHeaderBytes.equalTo(finishReason, "tool-call"))
+                {
+                    reason = "tool_calls";
+                }
+                else if (LlmHeaderBytes.equalTo(finishReason, "content-filter"))
+                {
+                    reason = "content_filter";
+                }
+                else if (responseNative && LlmHeaderBytes.startsWith(finishReason, 0, finishReason.capacity(), DIALECT_PREFIX))
+                {
+                    reason = finishReason.getStringWithoutLengthUtf8(DIALECT_PREFIX.length(),
+                        finishReason.capacity() - DIALECT_PREFIX.length());
+                }
             }
 
             return reason;

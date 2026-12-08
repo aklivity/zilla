@@ -40,7 +40,7 @@ final class LlmControlHold
     private static final int INITIAL_CAPACITY = 16;
     private static final int KEY_FRAMING = 4;
 
-    private final Supplier<MutableDirectBufferEx> store;
+    private Supplier<MutableDirectBufferEx> store;
 
     private String[] names;
     private int[] offsets;
@@ -53,11 +53,22 @@ final class LlmControlHold
     private int regionFrom = NONE;
     private boolean failed;
 
+    LlmControlHold()
+    {
+        this.open = NONE;
+    }
+
     LlmControlHold(
         Supplier<MutableDirectBufferEx> store)
     {
         this.store = store;
         this.open = NONE;
+    }
+
+    void bind(
+        Supplier<MutableDirectBufferEx> store)
+    {
+        this.store = store;
     }
 
     boolean begin(
