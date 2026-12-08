@@ -125,6 +125,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core http llm internal</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.llm.internal.types</packageName>
         </configuration>
         <executions>
