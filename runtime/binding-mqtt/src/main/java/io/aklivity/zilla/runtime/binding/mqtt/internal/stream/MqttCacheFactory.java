@@ -895,6 +895,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final UnsafeBufferEx payloadBuffer = new UnsafeBufferEx(new byte[0]);
 
         private int queuedBytes;
+        private int nextPacketId = 1;
 
         private CacheSubscribeStream(
             CacheBinding cache,
@@ -1030,6 +1031,13 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
         }
 
+        private int allocatePacketId()
+        {
+            final int packetId = nextPacketId;
+            nextPacketId = nextPacketId == 0xffff ? 1 : nextPacketId + 1;
+            return packetId;
+        }
+
         private Flyweight subscribeDataEx(
             Delivery delivery,
             int deferred)
@@ -1047,11 +1055,24 @@ public final class MqttCacheFactory implements MqttStreamFactory
             final boolean retainAsPublished = (matchedFlags & RETAIN_AS_PUBLISHED_FLAG) != 0;
             final int flags = delivery.replay ? RETAIN_FLAG : retainAsPublished ? message.flags & RETAIN_FLAG : 0;
 
+            int subscribeQos = 0;
+            for (Subscription subscription : delivery.matched)
+            {
+                subscribeQos = Math.max(subscribeQos, subscription.qos);
+            }
+            final int deliveryQos = Math.min(publish.qos(), subscribeQos);
+            final int packetId = subscribeQos > 0 ? allocatePacketId() : NO_PACKET_ID;
+
             return mqttDataExRW.wrap(dataExtBuffer, 0, dataExtBuffer.capacity())
                 .typeId(mqttTypeId)
                 .subscribe(b ->
                 {
-                    b.deferred(deferred).topic(message.topic).flags(flags);
+                    b.deferred(deferred).topic(message.topic);
+                    if (packetId != NO_PACKET_ID)
+                    {
+                        b.packetId(packetId).qos(deliveryQos);
+                    }
+                    b.flags(flags);
                     b.subscriptionIds(ids -> delivery.matched.forEach(s -> ids.item(i -> i.set(s.subscriptionId))));
                     b.expiryInterval(publish.expiryInterval());
                     b.contentType(publish.contentType());
