@@ -402,6 +402,17 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.credentials.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/agent.card/client",
+        "${net}/discover.agent.card.credentials/server"})
+    public void shouldAgentCardWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.authorization.acquire.yaml")
     @ScriptProperty("authorization 1L")
     @Specification({

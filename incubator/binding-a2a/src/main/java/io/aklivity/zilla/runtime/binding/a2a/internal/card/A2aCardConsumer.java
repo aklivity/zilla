@@ -25,6 +25,8 @@ public interface A2aCardConsumer
         int offset,
         int limit);
 
+    String cardCredentials();
+
     void onCardRejected(
         long traceId,
         long authorization,

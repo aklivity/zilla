@@ -1697,6 +1697,12 @@ public final class A2aClientFactory implements A2aStreamFactory
         }
 
         @Override
+        public String cardCredentials()
+        {
+            return credentials;
+        }
+
+        @Override
         void onAppBeginEx(
             long traceId,
             long authorization,
@@ -2826,6 +2832,12 @@ public final class A2aClientFactory implements A2aStreamFactory
             A2aClientBindingConfig binding)
         {
             super(sender, originId, routedId, initialId, resolvedId, binding);
+        }
+
+        @Override
+        public String cardCredentials()
+        {
+            return credentials;
         }
 
         @Override
@@ -4069,15 +4081,23 @@ public final class A2aClientFactory implements A2aStreamFactory
             long authorization,
             int contentLength)
         {
-            final HttpBeginExFW httpBeginEx = httpBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
+            final String authorizationHeader = binding.authorizationOf(consumer.cardCredentials());
+
+            final HttpBeginExFW.Builder builder = httpBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(httpTypeId)
                 .headersItem(h -> h.name(HTTP_HEADER_METHOD).value(HTTP_METHOD_GET))
                 .headersItem(h -> h.name(HTTP_HEADER_SCHEME).value(binding.serverScheme))
                 .headersItem(h -> h.name(HTTP_HEADER_AUTHORITY).value(binding.serverAuthority))
                 .headersItem(h -> h.name(HTTP_HEADER_PATH).value(path))
                 .headersItem(h -> h.name(HTTP_HEADER_ACCEPT).value(CONTENT_TYPE_JSON))
-                .headersItem(h -> h.name(HTTP_HEADER_A2A_VERSION).value(binding.versions.get(0)))
-                .build();
+                .headersItem(h -> h.name(HTTP_HEADER_A2A_VERSION).value(binding.versions.get(0)));
+
+            if (authorizationHeader != null)
+            {
+                builder.headersItem(h -> h.name(HTTP_HEADER_AUTHORIZATION).value(authorizationHeader));
+            }
+
+            final HttpBeginExFW httpBeginEx = builder.build();
 
             doNetBegin(traceId, authorization, httpBeginEx);
             doEncodeRequestEnd(traceId, authorization);
