@@ -88,6 +88,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core kafka grpc</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.kafka.grpc.internal.types</packageName>
         </configuration>
         <executions>
