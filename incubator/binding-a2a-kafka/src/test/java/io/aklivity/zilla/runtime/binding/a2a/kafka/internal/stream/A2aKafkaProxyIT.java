@@ -66,6 +66,25 @@ public class A2aKafkaProxyIT
     }
 
     @Test
+    @Configuration("proxy.guarded.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${kafka}/send.message/server"})
+    public void shouldSendMessageWhenAuthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.guarded.yaml")
+    @Specification({
+        "${app}/send.message.not.authorized/client"})
+    public void shouldRejectSendMessageWhenNotAuthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.yaml")
     @Specification({
         "${app}/send.message.reply.streamed/client",

@@ -47,6 +47,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/send.message.not.authorized/client",
+        "${app}/send.message.not.authorized/server"})
+    public void shouldRejectSendMessageNotAuthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.reply.streamed/client",
         "${app}/send.message.reply.streamed/server"})
     public void shouldSendMessageReplyStreamed() throws Exception

@@ -45,11 +45,12 @@ public final class A2aKafkaBindingConfig
     }
 
     public A2aKafkaRouteConfig resolve(
+        long authorization,
         String agent,
         A2aKafkaOperation operation)
     {
         return routes.stream()
-            .filter(r -> r.matches(agent, operation))
+            .filter(r -> r.matches(agent, operation) && r.authorized(authorization))
             .findFirst()
             .orElse(null);
     }

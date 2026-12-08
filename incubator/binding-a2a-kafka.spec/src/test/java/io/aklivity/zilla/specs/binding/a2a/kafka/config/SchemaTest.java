@@ -30,6 +30,7 @@ public class SchemaTest
 {
     @Rule
     public final ConfigSchemaRule schema = new ConfigSchemaRule()
+        .schemaPatch("io/aklivity/zilla/specs/engine/schema/guard/test.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/binding/a2a/kafka/schema/a2a_kafka.schema.patch.json")
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/kafka/config");
 
@@ -37,6 +38,14 @@ public class SchemaTest
     public void shouldValidateProxy()
     {
         JsonObject config = schema.validate("proxy.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyGuarded()
+    {
+        JsonObject config = schema.validate("proxy.guarded.yaml");
 
         assertThat(config, not(nullValue()));
     }

@@ -242,7 +242,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         long authorization,
         long affinity)
     {
-        final A2aKafkaRouteConfig route = binding.resolve(agent, operation);
+        final A2aKafkaRouteConfig route = binding.resolve(authorization, agent, operation);
 
         MessageConsumer newStream = null;
 
