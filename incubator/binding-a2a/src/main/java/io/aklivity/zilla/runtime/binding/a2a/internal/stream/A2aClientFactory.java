@@ -153,12 +153,14 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final int ERROR_CODE_BAD_GATEWAY = 502;
     private static final int ERROR_CODE_PAYLOAD_TOO_LARGE = 413;
     private static final int ERROR_CODE_INVALID_PARAMS = -32602;
+    private static final int ERROR_CODE_PUSH_NOT_SUPPORTED = -32003;
     private static final int ERROR_CODE_UNSUPPORTED_OPERATION = -32004;
     private static final int ERROR_CODE_VERSION_NOT_SUPPORTED = -32009;
     private static final String ERROR_MESSAGE_AGENT_NOT_FOUND = "Agent not found";
     private static final String ERROR_MESSAGE_BAD_GATEWAY = "Bad Gateway";
     private static final String ERROR_MESSAGE_PAYLOAD_TOO_LARGE = "Payload Too Large";
     private static final String ERROR_MESSAGE_INVALID_PARAMS = "Invalid params";
+    private static final String ERROR_MESSAGE_PUSH_NOT_SUPPORTED = "Push notification is not supported";
     private static final String ERROR_MESSAGE_UNSUPPORTED_OPERATION = "This operation is not supported";
     private static final String ERROR_MESSAGE_VERSION_NOT_SUPPORTED = "Version not supported";
 
@@ -1488,7 +1490,11 @@ public final class A2aClientFactory implements A2aStreamFactory
 
             doAppWindow(traceId, authorization);
 
-            if (binding.serverScheme == null)
+            if (binding.pushStore == null && pushConfigOf(kind))
+            {
+                doAppResetError(traceId, authorization, ERROR_CODE_PUSH_NOT_SUPPORTED, ERROR_MESSAGE_PUSH_NOT_SUPPORTED);
+            }
+            else if (binding.serverScheme == null)
             {
                 doAppResetError(traceId, authorization, ERROR_CODE_NOT_FOUND, ERROR_MESSAGE_AGENT_NOT_FOUND);
             }
@@ -1632,11 +1638,6 @@ public final class A2aClientFactory implements A2aStreamFactory
                 binding.pushStore.putIfAbsent(key, minted, pushLeaseTtl,
                     existing -> onPushConfigMinted(traceId, authorization, key, minted, existing));
             }
-            else if (binding.pushStore != null && kind == KIND_PUSH_CONFIG_DELETE && card.streaming)
-            {
-                requestSink = this::answerPushDelete;
-                onRequestBuffered(traceId, authorization);
-            }
             else if (binding.pushStore != null && kind == KIND_TASKS_SUBSCRIBE && !card.streaming)
             {
                 final String minted = supplyPushId.get();
@@ -1690,15 +1691,6 @@ public final class A2aClientFactory implements A2aStreamFactory
                     onRequestBuffered(traceId, authorization);
                 }
             }
-        }
-
-        private void answerPushDelete(
-            long traceId,
-            long authorization)
-        {
-            cleanupDecodeSlot();
-            doAppBegin(traceId, authorization);
-            doAppEnd(traceId, authorization);
         }
 
         private void releasePushTask()
@@ -2733,6 +2725,13 @@ public final class A2aClientFactory implements A2aStreamFactory
         case KIND_PUSH_CONFIG_DELETE -> new A2aRequestParams(beginEx.pushConfigDelete().taskId().asString(), null);
         default -> new A2aRequestParams(null, null);
         };
+    }
+
+    private static boolean pushConfigOf(
+        int kind)
+    {
+        return kind == KIND_PUSH_CONFIG_CREATE || kind == KIND_PUSH_CONFIG_GET ||
+            kind == KIND_PUSH_CONFIG_LIST || kind == KIND_PUSH_CONFIG_DELETE;
     }
 
     private static String pushIdKey(
