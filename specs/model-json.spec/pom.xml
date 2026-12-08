@@ -83,6 +83,7 @@
             <version>${project.version}</version>
             <configuration>
                 <scopeNames>core json_model</scopeNames>
+                <accessor>SEGMENT</accessor>
                 <packageName>io.aklivity.zilla.specs.model.json.internal.types</packageName>
             </configuration>
             <executions>
