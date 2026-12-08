@@ -146,33 +146,13 @@ public class DefaultBufferPool implements BufferPool
     }
 
     @Override
-    public int acquire(
-        long streamId,
-        int minCapacity)
-    {
-        int slot = NO_SLOT;
-
-        if (minCapacity <= maxSpanCapacity)
-        {
-            slot = acquireSpan(streamId, spanLengthOf(minCapacity));
-        }
-
-        if (slot == NO_SLOT)
-        {
-            exhausted.accept(1L);
-        }
-
-        return slot;
-    }
-
-    @Override
     public int reacquire(
         long streamId,
         int slot,
         int minCapacity)
     {
         return slot == NO_SLOT
-            ? acquire(streamId, minCapacity)
+            ? acquireSpanOf(streamId, minCapacity)
             : growSpan(slot, minCapacity);
     }
 
@@ -257,6 +237,25 @@ public class DefaultBufferPool implements BufferPool
         this.used = that.used;
         this.usedIndex = that.usedIndex;
         this.slotByteBuffer = that.slotByteBuffer.duplicate();
+    }
+
+    private int acquireSpanOf(
+        long streamId,
+        int minCapacity)
+    {
+        int slot = NO_SLOT;
+
+        if (minCapacity <= maxSpanCapacity)
+        {
+            slot = acquireSpan(streamId, spanLengthOf(minCapacity));
+        }
+
+        if (slot == NO_SLOT)
+        {
+            exhausted.accept(1L);
+        }
+
+        return slot;
     }
 
     private int growSpan(

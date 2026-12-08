@@ -69,21 +69,13 @@ final class LlmTestBufferPool implements BufferPool
     }
 
     @Override
-    public int acquire(
-        long streamId,
-        int minCapacity)
-    {
-        return minCapacity <= slotCapacity() ? acquire(streamId) : NO_SLOT;
-    }
-
-    @Override
     public int reacquire(
         long streamId,
         int slot,
         int minCapacity)
     {
         return slot == NO_SLOT
-            ? acquire(streamId, minCapacity)
+            ? minCapacity <= slotCapacity() ? acquire(streamId) : NO_SLOT
             : minCapacity <= slotCapacity() ? slot : NO_SLOT;
     }
 
