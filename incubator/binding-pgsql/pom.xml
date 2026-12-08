@@ -114,6 +114,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core pgsql protocol</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.pgsql.internal.types</packageName>
         </configuration>
         <executions>
