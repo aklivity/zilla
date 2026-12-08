@@ -33,6 +33,7 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import java.util.stream.Collectors;
 
+import io.aklivity.zilla.config.binding.mqtt.MqttCacheConfig;
 import io.aklivity.zilla.config.binding.mqtt.MqttCredentialsConfig;
 import io.aklivity.zilla.config.binding.mqtt.MqttOptionsConfig;
 import io.aklivity.zilla.config.binding.mqtt.MqttPatternConfig;
@@ -63,6 +64,7 @@ public final class MqttBindingConfig
     public final ToLongFunction<String> resolveId;
     public final GuardHandler guard;
     public final StoreHandler store;
+    public final MqttCacheConfig cache;
     public final String serverHost;
     public final int serverPort;
 
@@ -97,6 +99,7 @@ public final class MqttBindingConfig
             });
         }
 
+        this.cache = options != null ? options.cache : null;
         this.guard = resolveGuard(context);
         this.store = options != null && options.store != null
             ? context.supplyStore(resolveId.applyAsLong(options.store))

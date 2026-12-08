@@ -27,6 +27,7 @@ public class MqttOptionsConfig extends OptionsConfig
     public final List<MqttVersion> versions;
     public final String store;
     public final String server;
+    public final MqttCacheConfig cache;
 
     public static MqttOptionsConfigBuilder<MqttOptionsConfig> builder()
     {
@@ -45,6 +46,7 @@ public class MqttOptionsConfig extends OptionsConfig
         List<MqttVersion> versions,
         String store,
         String server,
+        MqttCacheConfig cache,
         List<Config.Reference> refs)
     {
         super(null, refs);
@@ -53,5 +55,6 @@ public class MqttOptionsConfig extends OptionsConfig
         this.versions = versions;
         this.store = store;
         this.server = server;
+        this.cache = cache;
     }
 }
