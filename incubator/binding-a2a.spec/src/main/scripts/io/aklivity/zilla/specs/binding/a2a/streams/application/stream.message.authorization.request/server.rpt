@@ -51,7 +51,7 @@ read advised zilla:flush ${a2a:matchFlushEx()
 
 write close
 
-read abort
+read aborted
 
 accepted
 

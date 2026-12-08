@@ -229,6 +229,45 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/send.message.authorization.request/client",
+        "${app}/send.message.authorization.request/server"})
+    public void shouldRequestAuthorizationOnSendMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.timeout.yaml")
+    @Specification({
+        "${net}/authorization.request.timeout/client",
+        "${app}/authorization.request.timeout/server"})
+    public void shouldTimeoutAuthorizationRequest() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.timeout.yaml")
+    @Specification({
+        "${net}/send.message.authorization.request.timeout/client",
+        "${app}/send.message.authorization.request.timeout/server"})
+    public void shouldTimeoutAuthorizationRequestOnSendMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/authorization.callback.unknown/client"})
+    public void shouldRejectAuthorizationCallbackUnknown() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.guard.yaml")
     @Specification({
         "${net}/reject.bearer.invalid/client"})
