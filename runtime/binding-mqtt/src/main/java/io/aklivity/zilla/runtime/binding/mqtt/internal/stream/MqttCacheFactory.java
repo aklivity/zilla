@@ -109,6 +109,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final BindingHandler streamFactory;
     private final EngineContext context;
     private final int mqttTypeId;
+    private final String cacheClientId;
 
     private final Long2ObjectHashMap<MqttBindingConfig> bindings = new Long2ObjectHashMap<>();
     private final Long2ObjectHashMap<CacheBinding> caches = new Long2ObjectHashMap<>();
@@ -123,6 +124,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         this.streamFactory = context.streamFactory();
         this.context = context;
         this.mqttTypeId = context.supplyTypeId(MqttBinding.NAME);
+        this.cacheClientId = config.cacheClientId();
     }
 
     @Override
@@ -191,7 +193,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final MqttTopicFilterTrie<Subscription> subscriptions = new MqttTopicFilterTrie<>();
         private final Map<String, Message> retained = new HashMap<>();
         private final Map<String, Integer> sharedCounters = new HashMap<>();
-        private final String upstreamClientId = "zilla:" + UUID.randomUUID();
+        private final String upstreamClientId = cacheClientId != null ? cacheClientId : "zilla:" + UUID.randomUUID();
         private UpstreamSessionStream upstream;
 
         private CacheBinding(
@@ -1322,7 +1324,6 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     .flags(retain)
                     .qos(qos))
                 .build();
-
             this.sender = newStream(this::onMessage, originId, routedId, initialId, 0L, 0L, 0, INITIAL_MAX,
                 context.supplyTraceId(), 0L, 0L, beginEx);
         }
@@ -1425,7 +1426,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
             BeginFW begin)
         {
             state = StreamState.openingReply(state);
-            state = StreamState.openReply(state);
+            replyMax = INITIAL_MAX;
+            doWindow(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, begin.traceId(), 0L, 0L, 0);
         }
 
         @Override

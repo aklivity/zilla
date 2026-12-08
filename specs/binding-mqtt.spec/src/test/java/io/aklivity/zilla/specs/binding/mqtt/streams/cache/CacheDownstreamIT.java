@@ -180,4 +180,22 @@ public class CacheDownstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.qos1.acknowledged/client",
+        "${downstream}/publish.qos1.acknowledged/server"})
+    public void shouldPublishQos1Acknowledged() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.qos2.acknowledged/client",
+        "${downstream}/publish.qos2.acknowledged/server"})
+    public void shouldPublishQos2Acknowledged() throws Exception
+    {
+        k3po.finish();
+    }
 }
