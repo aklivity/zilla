@@ -40,7 +40,7 @@ public final class MqttCacheCompositeGenerator
         MqttOptionsConfig options = (MqttOptionsConfig) binding.options;
 
         NamespaceConfig namespace = NamespaceConfig.builder()
-            .name("%s/mqtt-cache".formatted(binding.qname))
+            .name("%s%s".formatted(binding.qname, MqttBinding.CACHE_NAMESPACE_SUFFIX))
             .inject(n -> injectCache(n, binding, options))
             .build();
 

@@ -25,6 +25,8 @@ import io.aklivity.zilla.runtime.engine.binding.Binding;
 
 public final class MqttBinding implements Binding
 {
+    public static final String CACHE_NAMESPACE_SUFFIX = "/mqtt-cache";
+
     public static final String NAME = MqttBindingInfo.TYPE;
 
     private final MqttConfiguration config;
@@ -62,7 +64,8 @@ public final class MqttBinding implements Binding
     public void validate(
         BindingConfig binding)
     {
-        if (binding.kind == KindConfig.CACHE && !FeatureFilter.isInternalEnabled())
+        if (binding.kind == KindConfig.CACHE && !binding.namespace.endsWith(CACHE_NAMESPACE_SUFFIX) &&
+            !FeatureFilter.isInternalEnabled())
         {
             throw new ConfigException(String.format("%s: kind %s is internal", binding.name, binding.kind));
         }
