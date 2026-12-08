@@ -14,21 +14,19 @@
 # under the License.
 #
 
-accept "zilla://streams/app0"
-        option zilla:window 8192
-        option zilla:transmission "duplex"
-
-accepted
-
-read zilla:begin.ext ${mqtt:matchBeginEx()
-                             .typeId(zilla:id("mqtt"))
-                             .session()
-                                .flags("CLEAN_START")
-                                .clientId("zilla-cache-0")
-                                .build()
-                             .build()}
+connect "zilla://streams/app1"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
 
 write zilla:begin.ext ${mqtt:beginEx()
+                              .typeId(zilla:id("mqtt"))
+                              .session()
+                                .flags("CLEAN_START")
+                                .clientId("zilla:6d5a3f0e-2b7c-4c1a-9e0d-3f4b8a7c1d52")
+                                .build()
+                              .build()}
+
+read zilla:begin.ext ${mqtt:matchBeginEx()
                               .typeId(zilla:id("mqtt"))
                               .session()
                                 .flags("CLEAN_START")
@@ -36,22 +34,17 @@ write zilla:begin.ext ${mqtt:beginEx()
                                 .publishQosMax(2)
                                 .packetSizeMax(33792)
                                 .capabilities("RETAIN", "WILDCARD", "SUBSCRIPTION_IDS", "SHARED_SUBSCRIPTIONS")
-                                .clientId("zilla-cache-0")
+                                .clientId("zilla:6d5a3f0e-2b7c-4c1a-9e0d-3f4b8a7c1d52")
                                 .build()
                               .build()}
 
 connected
 
-write zilla:data.empty
-write flush
+read zilla:data.empty
+read notify RECEIVED_SESSION_STATE
 
-read advised zilla:flush ${mqtt:flushEx()
-                                 .typeId(zilla:id("mqtt"))
-                                 .session()
-                                     .packetId(1)
-                                     .build()
-                                 .build()}
-
+write await MESSAGE_ONE_PUBLISHED
+# Triggered by PUBREL
 write advise zilla:flush ${mqtt:flushEx()
                                  .typeId(zilla:id("mqtt"))
                                  .session()
@@ -62,10 +55,12 @@ write advise zilla:flush ${mqtt:flushEx()
 read advised zilla:flush ${mqtt:flushEx()
                                  .typeId(zilla:id("mqtt"))
                                  .session()
-                                     .packetId(2)
+                                     .packetId(1)
                                      .build()
                                  .build()}
 
+write await MESSAGE_TWO_PUBLISHED
+# Triggered by PUBREL
 write advise zilla:flush ${mqtt:flushEx()
                                  .typeId(zilla:id("mqtt"))
                                  .session()
@@ -73,12 +68,22 @@ write advise zilla:flush ${mqtt:flushEx()
                                      .build()
                                  .build()}
 
-accepted
+read advised zilla:flush ${mqtt:flushEx()
+                                 .typeId(zilla:id("mqtt"))
+                                 .session()
+                                     .packetId(2)
+                                     .build()
+                                 .build()}
 
-read zilla:begin.ext ${mqtt:matchBeginEx()
-                             .typeId(zilla:id("mqtt"))
+connect await RECEIVED_SESSION_STATE
+        "zilla://streams/app1"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
+
+write zilla:begin.ext ${mqtt:beginEx()
+                              .typeId(zilla:id("mqtt"))
                               .publish()
-                                .clientId("zilla-cache-0")
+                                .clientId("zilla:6d5a3f0e-2b7c-4c1a-9e0d-3f4b8a7c1d52")
                                 .topic("sensor/one")
                                 .qos(2)
                                 .build()
@@ -86,23 +91,27 @@ read zilla:begin.ext ${mqtt:matchBeginEx()
 
 connected
 
-read zilla:data.ext ${mqtt:matchDataEx()
+write zilla:data.ext ${mqtt:dataEx()
                             .typeId(zilla:id("mqtt"))
                             .publish()
                                 .qos("EXACTLY_ONCE")
                                 .packetId(1)
                                 .build()
                             .build()}
-read "message1"
+write "message1"
+write flush
 
-read option zilla:ack 8
+write notify MESSAGE_ONE_PUBLISHED
 
-accepted
+connect await MESSAGE_ONE_PUBLISHED
+        "zilla://streams/app1"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
 
-read zilla:begin.ext ${mqtt:matchBeginEx()
-                             .typeId(zilla:id("mqtt"))
+write zilla:begin.ext ${mqtt:beginEx()
+                              .typeId(zilla:id("mqtt"))
                               .publish()
-                                .clientId("zilla-cache-0")
+                                .clientId("zilla:6d5a3f0e-2b7c-4c1a-9e0d-3f4b8a7c1d52")
                                 .topic("sensor/two")
                                 .qos(2)
                                 .build()
@@ -110,13 +119,14 @@ read zilla:begin.ext ${mqtt:matchBeginEx()
 
 connected
 
-read zilla:data.ext ${mqtt:matchDataEx()
+write zilla:data.ext ${mqtt:dataEx()
                             .typeId(zilla:id("mqtt"))
                             .publish()
                                 .qos("EXACTLY_ONCE")
                                 .packetId(2)
                                 .build()
                             .build()}
-read "message2"
+write "message2"
+write flush
 
-read option zilla:ack 8
+write notify MESSAGE_TWO_PUBLISHED
