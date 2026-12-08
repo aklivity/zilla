@@ -18,6 +18,7 @@ package io.aklivity.zilla.runtime.binding.a2a.internal.push;
 public record A2aPushDeletion(
     String agent,
     String taskId,
-    String configId)
+    String configId,
+    String principal)
 {
 }

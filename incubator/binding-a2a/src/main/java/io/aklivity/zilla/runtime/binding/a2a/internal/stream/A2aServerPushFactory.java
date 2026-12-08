@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Consumer;
 
 import jakarta.json.Json;
@@ -184,6 +185,7 @@ final class A2aServerPushFactory
         A2aBindingConfig binding,
         String agent,
         String taskId,
+        String principal,
         Consumer<JsonArray> completed)
     {
         binding.pushStore.get(cfgKey(agent, taskId), (key, value) ->
@@ -192,7 +194,7 @@ final class A2aServerPushFactory
 
             arrayOf(value).forEach(entry ->
             {
-                if (entry instanceof JsonObject config)
+                if (entry instanceof JsonObject config && ownedBy(config, principal))
                 {
                     configs.add(configOf(taskId, config));
                 }
@@ -200,6 +202,18 @@ final class A2aServerPushFactory
 
             completed.accept(configs.build());
         });
+    }
+
+    void exists(
+        A2aBindingConfig binding,
+        A2aPushDeletion deletion,
+        Consumer<Boolean> completed)
+    {
+        binding.pushStore.get(cfgKey(deletion.agent(), deletion.taskId()), (key, value) ->
+            completed.accept(arrayOf(value).stream().anyMatch(entry ->
+                entry instanceof JsonObject config &&
+                deletion.configId().equals(config.getString("id", null)) &&
+                ownedBy(config, deletion.principal()))));
     }
 
     private static JsonObject configOf(
@@ -246,7 +260,7 @@ final class A2aServerPushFactory
 
         store.get(cfgKey, (key, value) ->
         {
-            final JsonArray remaining = remove(value, deletion.configId());
+            final JsonArray remaining = remove(value, deletion.configId(), deletion.principal());
             final A2aPushTask task = tasks.get(taskKey(binding, cfgKey));
 
             if (value != null && remaining.isEmpty())
@@ -515,7 +529,9 @@ final class A2aServerPushFactory
 
         for (JsonValue existing : arrayOf(value))
         {
-            if (!(existing instanceof JsonObject config) || !registration.configId().equals(config.getString("id", null)))
+            if (!(existing instanceof JsonObject config) ||
+                !registration.configId().equals(config.getString("id", null)) ||
+                !ownedBy(config, registration.principal()))
             {
                 configs.add(existing);
             }
@@ -540,18 +556,33 @@ final class A2aServerPushFactory
             entry.add("credentials", registration.credentials());
         }
 
+        if (registration.principal() != null)
+        {
+            entry.add("principal", registration.principal());
+        }
+
         return configs.add(entry).build();
+    }
+
+    private static boolean ownedBy(
+        JsonObject config,
+        String principal)
+    {
+        return Objects.equals(config.getString("principal", null), principal);
     }
 
     private static JsonArray remove(
         String value,
-        String configId)
+        String configId,
+        String principal)
     {
         final JsonArrayBuilder configs = Json.createArrayBuilder();
 
         for (JsonValue existing : arrayOf(value))
         {
-            if (!(existing instanceof JsonObject config) || !configId.equals(config.getString("id", null)))
+            if (!(existing instanceof JsonObject config) ||
+                !configId.equals(config.getString("id", null)) ||
+                !ownedBy(config, principal))
             {
                 configs.add(existing);
             }

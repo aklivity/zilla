@@ -1340,4 +1340,130 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.get.owner/client",
+        "${net}/push.principal.get.owner/server"})
+    public void shouldPushPrincipalGetOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.get.owner.v0.3/client",
+        "${net}/push.principal.get.owner.v0.3/server"})
+    public void shouldPushPrincipalGetOwnerV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.get.other/client",
+        "${net}/push.principal.get.other/server"})
+    public void shouldPushPrincipalGetOther() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.get.other.v0.3/client",
+        "${net}/push.principal.get.other.v0.3/server"})
+    public void shouldPushPrincipalGetOtherV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.list.owner/client",
+        "${net}/push.principal.list.owner/server"})
+    public void shouldPushPrincipalListOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.list.other/client",
+        "${net}/push.principal.list.other/server"})
+    public void shouldPushPrincipalListOther() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.list.other.v0.3/client",
+        "${net}/push.principal.list.other.v0.3/server"})
+    public void shouldPushPrincipalListOtherV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.get.legacy/client",
+        "${net}/push.principal.get.legacy/server"})
+    public void shouldPushPrincipalGetLegacy() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.get.legacy.open/client",
+        "${net}/push.principal.get.legacy.open/server"})
+    public void shouldPushPrincipalGetLegacyOpen() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.get.unguarded/client",
+        "${net}/push.principal.get.unguarded/server"})
+    public void shouldPushPrincipalGetUnguarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.delete.other/client",
+        "${net}/push.principal.delete.other/server"})
+    public void shouldPushPrincipalDeleteOther() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.delete.other.v0.3/client",
+        "${net}/push.principal.delete.other.v0.3/server"})
+    public void shouldPushPrincipalDeleteOtherV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.delete.owner/client",
+        "${net}/push.principal.delete.owner/server"})
+    public void shouldPushPrincipalDeleteOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.create.other/client",
+        "${net}/push.principal.create.other/server"})
+    public void shouldPushPrincipalCreateOther() throws Exception
+    {
+        k3po.finish();
+    }
 }

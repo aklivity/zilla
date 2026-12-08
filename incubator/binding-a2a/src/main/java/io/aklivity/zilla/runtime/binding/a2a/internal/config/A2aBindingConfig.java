@@ -145,6 +145,12 @@ public final class A2aBindingConfig
         return result;
     }
 
+    public String identity(
+        long authorization)
+    {
+        return guard != null ? guard.identity(authorization) : null;
+    }
+
     public boolean pushSupported()
     {
         return options != null && options.push != null;

@@ -1355,9 +1355,34 @@ public final class A2aServerFactory implements A2aStreamFactory
                 pushDeletion = operation == A2aOperation.PUSH_CONFIG_DELETE && binding.pushSupported()
                     ? pushDeletionOf(routed, params)
                     : null;
-                stream = new A2aStream(this);
-                stream.pending = body != null ? new UnsafeBufferEx(body) : null;
-                stream.doAppBegin(traceId, authorization, beginEx(routed, body != null ? body.length : -1));
+
+                final byte[] content = body;
+                final Runnable forward = () ->
+                {
+                    stream = new A2aStream(this);
+                    stream.pending = content != null ? new UnsafeBufferEx(content) : null;
+                    stream.doAppBegin(traceId, authorization, beginEx(routed, content != null ? content.length : -1));
+                };
+
+                if (pushDeletion != null)
+                {
+                    decoder = decodeIgnore;
+                    push.exists(binding, pushDeletion, found ->
+                    {
+                        if (found)
+                        {
+                            forward.run();
+                        }
+                        else if (!StreamState.replyClosed(state))
+                        {
+                            doEncodeResponseError(traceId, authorization, A2aError.TASK_NOT_FOUND.code(), null, idOrNull());
+                        }
+                    });
+                }
+                else
+                {
+                    forward.run();
+                }
             }
         }
 
@@ -1378,7 +1403,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 decoder = decodeIgnore;
 
-                push.read(binding, request.agent(), taskId, configs ->
+                push.read(binding, request.agent(), taskId, binding.identity(authorization), configs ->
                     onPushRead(traceId, authorization, configs, members.getString("id", null), pageOffset, pageSize));
             }
         }
@@ -1463,7 +1488,8 @@ public final class A2aServerFactory implements A2aStreamFactory
                     webhook,
                     config.getString("token", null),
                     authentication != null ? authentication.getString("scheme", null) : null,
-                    authentication != null ? authentication.getString("credentials", null) : null)
+                    authentication != null ? authentication.getString("credentials", null) : null,
+                    binding.identity(authorization))
                 : null;
         }
 
@@ -1474,7 +1500,9 @@ public final class A2aServerFactory implements A2aStreamFactory
             final JsonObject deletion = routed.body() instanceof JsonObject body ? body : params;
             final String configId = deletion != null ? deletion.getString("id", null) : null;
 
-            return configId != null ? new A2aPushDeletion(request.agent(), routed.taskId(), configId) : null;
+            return configId != null
+                ? new A2aPushDeletion(request.agent(), routed.taskId(), configId, binding.identity(authorization))
+                : null;
         }
 
         private A2aBeginExFW beginEx(
@@ -2748,6 +2776,14 @@ public final class A2aServerFactory implements A2aStreamFactory
 
         server.doNetBytes(traceId, authorization, "}".getBytes(UTF_8));
 
+        endReply(server, traceId, authorization);
+    }
+
+    private void endReply(
+        A2aServer server,
+        long traceId,
+        long authorization)
+    {
         final Runnable respond = () -> server.doEncodeResponseEnd(traceId, authorization);
 
         if (server.pushRegistration != null)
@@ -3054,7 +3090,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 }
             }
 
-            server.doEncodeResponseEnd(traceId, authorization);
+            endReply(server, traceId, authorization);
         }
     }
 

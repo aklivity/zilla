@@ -719,4 +719,22 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.principal.delete.owner/client",
+        "${app}/push.principal.delete.owner/server"})
+    public void shouldPushPrincipalDeleteOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.principal.create/client",
+        "${app}/push.principal.create/server"})
+    public void shouldPushPrincipalCreate() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -27,6 +27,7 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 
 public class A2aServerVersionIT
 {
@@ -125,10 +126,11 @@ public class A2aServerVersionIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.delete.yaml")
     @Specification({
         "${net}/push.config.delete.v0.3/client",
         "${app}/push.config.delete/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldDeletePushConfigV03() throws Exception
     {
         k3po.finish();
@@ -148,6 +150,53 @@ public class A2aServerVersionIT
     @Specification({
         "${net}/push.config.list.empty.v0.3/client"})
     public void shouldListPushConfigsEmptyV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.get.owner.v0.3/client"})
+    public void shouldPushPrincipalGetOwnerV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.get.other.v0.3/client"})
+    public void shouldPushPrincipalGetOtherV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.list.other.v0.3/client"})
+    public void shouldPushPrincipalListOtherV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.delete.other.v0.3/client"})
+    public void shouldPushPrincipalDeleteOtherV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.graceful.yaml")
+    @Specification({
+        "${net}/push.config.create.v0.3/client",
+        "${app}/push.config.create.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldPersistCreatedPushConfigV03() throws Exception
     {
         k3po.finish();
     }
