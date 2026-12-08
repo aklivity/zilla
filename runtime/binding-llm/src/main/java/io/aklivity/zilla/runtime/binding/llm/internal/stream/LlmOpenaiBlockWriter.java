@@ -52,7 +52,7 @@ final class LlmOpenaiBlockWriter
     private static final String MEMBER_SHARED_SERVICE_TIER = "x:service_tier";
     private static final String MEMBER_NATIVE_SERVICE_TIER = "openai:service_tier";
 
-    private final LlmOutputSink sink;
+    private LlmOutputSink sink;
     private final JsonGeneratorEx generator;
     private final StringBuilder key = new StringBuilder();
 
@@ -77,11 +77,40 @@ final class LlmOpenaiBlockWriter
     private boolean markUsageWritten;
 
     LlmOpenaiBlockWriter(
-        LlmOutputSink sink,
         JsonGeneratorEx generator)
     {
-        this.sink = sink;
         this.generator = generator;
+    }
+
+    void bind(
+        LlmOutputSink sink)
+    {
+        this.sink = sink;
+    }
+
+    void reset()
+    {
+        sink = null;
+        buffer = null;
+        origin = 0;
+        carried = 0;
+        flushed = 0;
+        closing = null;
+        closingTaken = 0;
+        depth = 0;
+        functioned = false;
+        argumented = false;
+        usageWritten = false;
+        fragmentTaken = 0;
+        wraps = 0;
+        markWraps = 0;
+        markStaged = 0;
+        markDepth = 0;
+        markFunctioned = false;
+        markArgumented = false;
+        markUsageWritten = false;
+        key.setLength(0);
+        generator.reset();
     }
 
     private void wrap(
@@ -91,11 +120,6 @@ final class LlmOpenaiBlockWriter
     {
         generator.wrap(target, offset, limit);
         wraps++;
-    }
-
-    JsonGeneratorEx release()
-    {
-        return generator;
     }
 
     void resume(
