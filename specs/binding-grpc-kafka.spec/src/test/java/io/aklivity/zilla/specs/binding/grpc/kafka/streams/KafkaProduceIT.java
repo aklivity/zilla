@@ -74,6 +74,15 @@ public class KafkaProduceIT
 
     @Test
     @Specification({
+        "${kafka}/client.stream.rpc.oneway.interleaved/client",
+        "${kafka}/client.stream.rpc.oneway.interleaved/server"})
+    public void shouldSendMessageWithClientStreamRpcOnewayInterleaved() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/client.stream.rpc.write.abort/client",
         "${kafka}/client.stream.rpc.write.abort/server"})
     public void shouldNotProduceClientStreamMessageOnWriteAbort() throws Exception
