@@ -23,7 +23,7 @@ write zilla:begin.ext ${mqtt:beginEx()
                             .session()
                                 .flags("CLEAN_START")
                                 .expiry(1)
-                                .capabilities("REDIRECT")
+                                .capabilities("REDIRECT", "SESSION_STATE_STORED")
                                 .clientId("client")
                                 .build()
                             .build()}
