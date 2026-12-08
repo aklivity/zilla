@@ -132,6 +132,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core internal mcp kafka</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.mcp.kafka.internal.types</packageName>
         </configuration>
         <executions>

@@ -163,6 +163,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core mcp_openapi</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.mcp.openapi.internal.types</packageName>
         </configuration>
         <executions>
