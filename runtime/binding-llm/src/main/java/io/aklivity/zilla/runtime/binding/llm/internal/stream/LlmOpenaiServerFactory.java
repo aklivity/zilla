@@ -242,7 +242,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private final LlmOpenaiServerDecoder decodeAnnotationsStart = this::decodeAnnotationsStart;
     private final LlmOpenaiServerDecoder decodeToolsStart = this::decodeToolsStart;
     private final LlmOpenaiServerDecoder decodeTools = this::decodeTools;
-    private final LlmOpenaiServerDecoder decodeToolStart = this::decodeToolStart;
     private final LlmOpenaiServerDecoder decodeParts = this::decodeParts;
     private final LlmOpenaiServerDecoder decodeCapture = this::decodeCapture;
     private final LlmOpenaiServerDecoder decodePart = this::decodePart;
@@ -2287,8 +2286,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     {
         final JsonParserEx parser = server.parser;
 
-        parser.mark();
-
         decode:
         if (parser.hasNextEvent())
         {
@@ -2296,7 +2293,10 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             switch (event)
             {
             case START_OBJECT:
-                lookaheadTool(server, traceId, offset, limit);
+                server.probe.begin(LlmSectionType.TOOL_DEFINITION);
+                server.capture(LlmSectionType.TOOL_DEFINITION, -1, decodeTools);
+                server.probing = true;
+                server.decoder = decodeCapture;
                 break;
             case END_ARRAY:
                 server.decoder = decodeRoot;
@@ -2306,77 +2306,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                 break decode;
             }
 
-        }
-
-        return server.position();
-    }
-
-    private void lookaheadTool(
-        LlmOpenaiServer server,
-        long traceId,
-        int offset,
-        int limit)
-    {
-        final JsonParserEx parser = server.parser;
-
-        boolean pending = true;
-
-        server.probe.begin(LlmSectionType.TOOL_DEFINITION);
-
-        while (pending && parser.hasNextEvent())
-        {
-            switch (server.probe.onEvent(parser.nextEvent(), parser))
-            {
-            case PENDING:
-                break;
-            case REJECTED:
-                server.onDecodeInvalidRequest(traceId, MESSAGE_ATTRIBUTE_TOO_LARGE);
-                pending = false;
-                break;
-            default:
-                pending = false;
-                break;
-            }
-        }
-
-        if (server.decoder == decodeTools)
-        {
-            parser.rewind();
-
-            if (!pending || limit - offset >= decodeMax || server.decodedWindowLast)
-            {
-                server.probe.restart();
-                server.decoder = decodeToolStart;
-            }
-        }
-    }
-
-    private int decodeToolStart(
-        LlmOpenaiServer server,
-        long traceId,
-        long authorization,
-        long budgetId,
-        int reserved,
-        DirectBufferEx buffer,
-        int offset,
-        int progress,
-        int limit)
-    {
-        final JsonParserEx parser = server.parser;
-
-        decode:
-        if (parser.hasNextEvent())
-        {
-            final JsonEvent event = parser.nextEvent();
-            if (event != JsonEvent.START_OBJECT)
-            {
-                server.onDecodeParseError(traceId);
-                break decode;
-            }
-
-            server.capture(LlmSectionType.TOOL_DEFINITION, -1, decodeTools);
-            server.probing = true;
-            server.decoder = decodeCapture;
         }
 
         return server.position();
@@ -2493,7 +2422,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                         }
                     }
 
-                    if (pending && (limit - offset >= decodeMax || server.decodedWindowLast))
+                    if (pending && server.decodedWindowLimit == limit)
                     {
                         pending = false;
                     }
@@ -4028,12 +3957,14 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
         private boolean drainBlock()
         {
-            if (writing != null && writing.leftover() > 0)
+            final boolean opening = Flags.hasInit(blockFlags);
+
+            if (writing != null && writing.leftover() > 0 && !opening)
             {
                 writing.flush(credit(), false);
             }
 
-            return writing == null || writing.leftover() == 0;
+            return writing == null || writing.leftover() == 0 || opening;
         }
 
         private boolean stageBlock()
