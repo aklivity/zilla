@@ -29,8 +29,12 @@
                     },
                     "kind":
                     {
-                        "enum": [ "server", "client", "cache" ],
-                        "x-internal-values": [ "cache" ]
+                        "oneOf":
+                        [
+                            { "const": "server" },
+                            { "const": "client" },
+                            { "const": "cache", "x-internal": true }
+                        ]
                     },
                     "catalog": false,
                     "vault": false,
