@@ -140,6 +140,10 @@ public final class A2aBindingConfig
                         ? A2aBearerError.INVALID_REQUEST
                         : A2aBearerError.INVALID_TOKEN, NOOP);
             }
+            else if ((authorization & GuardHandler.MASK_AUTHORIZED) == 0L)
+            {
+                result = new A2aAuthorizationResult(authorization, A2aBearerError.INVALID_REQUEST, NOOP);
+            }
         }
 
         return result;

@@ -35,6 +35,8 @@ read zilla:begin.ext ${a2a:matchBeginEx()
 
 connected
 
+read '{"taskId":"t-1"}'
+
 write zilla:reset.ext ${a2a:resetEx()
                            .typeId(zilla:id("a2a"))
                            .bearer()

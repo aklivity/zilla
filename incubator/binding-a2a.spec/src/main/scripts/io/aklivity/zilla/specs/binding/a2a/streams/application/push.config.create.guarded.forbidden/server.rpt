@@ -35,6 +35,8 @@ read zilla:begin.ext ${a2a:matchBeginEx()
 
 connected
 
+read '{"taskId":"t-1","configId":"c-1","config":{"url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}}'
+
 write zilla:reset.ext ${a2a:resetEx()
                            .typeId(zilla:id("a2a"))
                            .bearer()

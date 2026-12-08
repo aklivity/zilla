@@ -210,7 +210,9 @@ public final class A2aProxyFactory implements A2aStreamFactory
                          KIND_PUSH_CONFIG_CREATE,
                          KIND_PUSH_CONFIG_GET,
                          KIND_PUSH_CONFIG_LIST,
-                         KIND_PUSH_CONFIG_DELETE -> binding.resolveByAgent(agent);
+                         KIND_PUSH_CONFIG_DELETE -> authorization == 0L
+                        ? binding.resolveByAgent(agent)
+                        : binding.resolve(agent, authorization);
                     default -> binding.resolve(agent, authorization);
                     };
                     final A2aAgentCache cache = caches.get(routedId);

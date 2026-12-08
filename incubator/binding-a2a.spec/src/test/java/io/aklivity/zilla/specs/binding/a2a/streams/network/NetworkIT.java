@@ -1475,4 +1475,13 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/push.config.create.secured/client",
+        "${net}/push.config.create.secured/server"})
+    public void shouldCreatePushConfigSecured() throws Exception
+    {
+        k3po.finish();
+    }
 }

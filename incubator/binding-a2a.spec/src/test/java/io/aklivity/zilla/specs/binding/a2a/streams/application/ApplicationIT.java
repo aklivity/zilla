@@ -827,4 +827,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.subscribe.secured/client",
+        "${app}/push.config.create.subscribe.secured/server"})
+    public void shouldCreatePushConfigSubscribeSecured() throws Exception
+    {
+        k3po.finish();
+    }
 }

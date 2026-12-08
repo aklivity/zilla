@@ -881,4 +881,14 @@ public class A2aServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.guard.push.yaml")
+    @Specification({
+        "${net}/push.config.create.secured/client",
+        "${app}/push.config.create.subscribe.secured/server"})
+    public void shouldCreatePushConfigSecuredWithServerSubscribe() throws Exception
+    {
+        k3po.finish();
+    }
 }
