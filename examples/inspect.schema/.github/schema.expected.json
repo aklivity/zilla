@@ -8001,9 +8001,13 @@
                                 "const": "mqtt"
                             },
                             "kind": {
-                                "enum": [
-                                    "server",
-                                    "client"
+                                "oneOf": [
+                                    {
+                                        "const": "server"
+                                    },
+                                    {
+                                        "const": "client"
+                                    }
                                 ]
                             },
                             "catalog": false,
