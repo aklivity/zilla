@@ -1559,6 +1559,32 @@ public class KafkaCachePartitionTest
     }
 
     @Test
+    public void shouldRoundTripExtractedTrailersLargerThanInitialBuilderBuffer() throws Exception
+    {
+        KafkaCachePartition partition = newPartition();
+        Node head = partition.append(10L);
+        MutableInteger entryMark = new MutableInteger(0);
+        MutableInteger valueMark = new MutableInteger(0);
+        MutableDirectBufferEx buffer = new UnsafeBufferEx(new byte[4096]);
+
+        final String region = "r".repeat(1000);
+        KafkaKeyFW key = key(buffer, "key1");
+        Array32FW<KafkaHeaderFW> headers = noHeaders(buffer, key.limit());
+        OctetsFW value = value(buffer, headers.limit(), region);
+
+        KafkaCacheTrailerEnvelope valueEnvelope = new KafkaCacheTrailerEnvelope();
+        ModelTransform valueTransform = new KafkaExtractTransform("$.region", "region", valueEnvelope);
+        KafkaCacheModel transformValue =
+            KafkaCacheModel.writer(extractingHandler("$.region"), valueTransform, valueEnvelope, transformBuffer);
+
+        partition.writeEntry(null, 1L, 1L, 0L, 11L, entryMark, valueMark, 0L, KafkaTimestampType.ADVISORY, -1L,
+            key, headers, value, 0x00, KafkaDeltaType.NONE, KafkaCacheModel.NONE, transformValue,
+            new KafkaCacheKeyEnvelope(), valueEnvelope, 2048, false);
+
+        assertEquals(region, trailerValue(head, entryMark));
+    }
+
+    @Test
     public void shouldExtractHeaderAcrossSequentialEntriesReusingSameEnvelope() throws Exception
     {
         KafkaCachePartition partition = newPartition();
