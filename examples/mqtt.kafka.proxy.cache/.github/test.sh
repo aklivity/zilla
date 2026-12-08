@@ -143,6 +143,102 @@ done
 
 rm -rf "$OFFLINE_WORK"
 
+# GIVEN subscribers connected across the zilla workers
+MESH_COUNT=12
+MESH_WORK=$(mktemp -d)
+echo \# Testing delivery across workers
+echo MESH_COUNT="$MESH_COUNT"
+echo
+
+# WHEN each subscriber has its own topic, plus one wildcard subscriber, and a message is published to each topic
+for i in $(seq 1 "$MESH_COUNT"); do
+  docker compose -p "$PROJECT" exec -T mosquitto-cli \
+    timeout 40s mosquitto_sub -V 5 -q 1 -i "mesh-$$-$i" -h zilla.examples.dev -p "$PORT" -t "mesh/$i" \
+    > "$MESH_WORK/exact-$i.out" 2>&1 &
+done
+docker compose -p "$PROJECT" exec -T mosquitto-cli \
+  timeout 40s mosquitto_sub -V 5 -q 1 -i "mesh-$$-wild" -h zilla.examples.dev -p "$PORT" -t "mesh/#" \
+  > "$MESH_WORK/wild.out" 2>&1 &
+
+sleep 8
+
+for i in $(seq 1 "$MESH_COUNT"); do
+  docker compose -p "$PROJECT" exec -T mosquitto-cli \
+    mosquitto_pub -V 5 -q 1 -h zilla.examples.dev -p "$PORT" -t "mesh/$i" --message "m$i"
+done
+
+for i in $(seq 1 15); do
+  RECEIVED=$(cat "$MESH_WORK"/exact-*.out | grep -cE '^m[0-9]+$')
+  WILD=$(grep -cE '^m[0-9]+$' "$MESH_WORK/wild.out")
+  [ "$RECEIVED" -ge "$MESH_COUNT" ] && [ "$WILD" -ge "$MESH_COUNT" ] && break
+  sleep 1
+done
+
+docker compose -p "$PROJECT" exec -T mosquitto-cli pkill mosquitto_sub
+wait
+
+# THEN every exact subscriber receives its message and the wildcard subscriber receives all of them
+EXACT_OK=1
+for i in $(seq 1 "$MESH_COUNT"); do
+  grep -qFx "m$i" "$MESH_WORK/exact-$i.out" || EXACT_OK=0
+done
+grep -E '^m[0-9]+$' "$MESH_WORK/wild.out" | sort -u > "$MESH_WORK/wild.sorted"
+for i in $(seq 1 "$MESH_COUNT"); do echo "m$i"; done | sort -u > "$MESH_WORK/expected.sorted"
+echo EXACT_OK="$EXACT_OK"
+echo WILD="$(tr '\n' ' ' < "$MESH_WORK/wild.sorted")"
+echo
+if [ "$EXACT_OK" -eq 1 ] && cmp -s "$MESH_WORK/wild.sorted" "$MESH_WORK/expected.sorted"; then
+  echo ✅
+else
+  echo ❌
+  EXIT=1
+fi
+
+rm -rf "$MESH_WORK"
+
+# GIVEN a shared subscription with members across the zilla workers
+SHARE_COUNT=20
+SHARE_WORK=$(mktemp -d)
+echo \# Testing shared subscriptions
+echo
+
+# WHEN messages are published on topics owned by different workers
+for SUBSCRIBER in 1 2 3; do
+  docker compose -p "$PROJECT" exec -T mosquitto-cli \
+    timeout 40s mosquitto_sub -V 5 -q 1 -i "share-$$-$SUBSCRIBER" -h zilla.examples.dev -p "$PORT" \
+      -t '$share/group/shared/#' > "$SHARE_WORK/member-$SUBSCRIBER.out" 2>&1 &
+done
+
+sleep 8
+
+for i in $(seq 1 "$SHARE_COUNT"); do
+  docker compose -p "$PROJECT" exec -T mosquitto-cli \
+    mosquitto_pub -V 5 -q 1 -h zilla.examples.dev -p "$PORT" -t "shared/topic$i" --message "s$i"
+done
+
+for i in $(seq 1 15); do
+  RECEIVED=$(cat "$SHARE_WORK"/member-*.out | grep -cE '^s[0-9]+$')
+  [ "$RECEIVED" -ge "$SHARE_COUNT" ] && break
+  sleep 1
+done
+
+docker compose -p "$PROJECT" exec -T mosquitto-cli pkill mosquitto_sub
+wait
+
+# THEN each message is received exactly once across the members
+cat "$SHARE_WORK"/member-*.out | grep -E '^s[0-9]+$' | sort > "$SHARE_WORK/received"
+for i in $(seq 1 "$SHARE_COUNT"); do echo "s$i"; done | sort > "$SHARE_WORK/expected"
+echo RECEIVED="$(tr '\n' ' ' < "$SHARE_WORK/received")"
+echo
+if cmp -s "$SHARE_WORK/received" "$SHARE_WORK/expected"; then
+  echo ✅
+else
+  echo ❌
+  EXIT=1
+fi
+
+rm -rf "$SHARE_WORK"
+
 # GIVEN kafka is unavailable
 LOCAL_INPUT='Hello Local!'
 docker compose -p "$PROJECT" pause kafka
