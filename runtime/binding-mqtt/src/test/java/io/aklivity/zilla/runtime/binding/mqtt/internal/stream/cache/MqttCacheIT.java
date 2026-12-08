@@ -30,9 +30,12 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 
 public class MqttCacheIT
 {
+    private static final String ENGINE_WORKERS_NAME = "zilla.engine.workers";
+
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("downstream", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/downstream")
         .addScriptRoot("upstream", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/upstream");
@@ -259,6 +262,46 @@ public class MqttCacheIT
     @Specification({
         "${downstream}/session.will.message.abort.delay/client"})
     public void shouldSessionWillMessageAbortDelay() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    @Specification({
+        "${downstream}/publish.qos0.deliver.many.subscribers/client"})
+    public void shouldPublishQos0DeliverManySubscribersAcrossWorkers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    @Specification({
+        "${downstream}/subscribe.receive.message.multi.level.wildcard/client"})
+    public void shouldSubscribeReceiveMessageMultiLevelWildcardAcrossWorkers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    @Specification({
+        "${downstream}/subscribe.receive.message.single.level.wildcard/client"})
+    public void shouldSubscribeReceiveMessageSingleLevelWildcardAcrossWorkers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    @Specification({
+        "${downstream}/subscribe.shared.round.robin/client"})
+    public void shouldSubscribeSharedRoundRobinAcrossWorkers() throws Exception
     {
         k3po.finish();
     }
