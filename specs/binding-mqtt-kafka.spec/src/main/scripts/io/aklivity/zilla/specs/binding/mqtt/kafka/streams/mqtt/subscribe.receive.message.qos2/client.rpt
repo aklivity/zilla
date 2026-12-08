@@ -23,7 +23,6 @@ write zilla:begin.ext ${mqtt:beginEx()
                                  .clientId("client")
                                  .qos("AT_MOST_ONCE")
                                  .filter("sensor/one", 1, "EXACTLY_ONCE")
-                                    .capabilities("SESSION_STATE_STORED")
                                  .build()
                              .build()}
 
@@ -40,7 +39,6 @@ write zilla:begin.ext ${mqtt:beginEx()
                                  .clientId("client")
                                  .qos("AT_LEAST_ONCE")
                                  .filter("sensor/one", 1, "EXACTLY_ONCE")
-                                    .capabilities("SESSION_STATE_STORED")
                                  .build()
                              .build()}
 
@@ -57,7 +55,6 @@ write zilla:begin.ext ${mqtt:beginEx()
                                  .clientId("client")
                                  .qos("EXACTLY_ONCE")
                                  .filter("sensor/one", 1, "EXACTLY_ONCE")
-                                    .capabilities("SESSION_STATE_STORED")
                                  .build()
                              .build()}
 
