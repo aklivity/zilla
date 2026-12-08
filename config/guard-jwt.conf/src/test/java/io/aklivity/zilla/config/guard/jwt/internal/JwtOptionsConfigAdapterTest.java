@@ -17,11 +17,13 @@ package io.aklivity.zilla.config.guard.jwt.internal;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasItem;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
 import java.time.Duration;
+import java.util.List;
 import java.util.Map;
 
 import jakarta.json.bind.Jsonb;
@@ -200,5 +202,69 @@ public class JwtOptionsConfigAdapterTest
         assertThat(options.keys, empty());
         assertThat(options.keysURL.isPresent(), is(true));
         assertThat(options.keysURL.get(), equalTo("https://auth.example.com/.well-known/jwks.json"));
+    }
+
+    @Test
+    public void shouldReadOptionsDecryption()
+    {
+        String yaml = """
+            issuer: "https://auth.example.com"
+            audience: "https://api.example.com"
+            decryption:
+              vault: vault0
+              secrets:
+                - alias0
+                - alias1
+            """;
+
+        JwtOptionsConfig options = jsonb.fromJson(yaml, JwtOptionsConfig.class);
+
+        assertThat(options, not(nullValue()));
+        assertThat(options.decryption, not(nullValue()));
+        assertThat(options.decryption.vault.name, equalTo("vault0"));
+        assertThat(options.decryption.secrets, equalTo(List.of("alias0", "alias1")));
+        assertThat(options.refs(), hasItem(options.decryption.vault));
+    }
+
+    @Test
+    public void shouldReadOptionsWithoutDecryption()
+    {
+        String yaml = """
+            issuer: "https://auth.example.com"
+            audience: "https://api.example.com"
+            """;
+
+        JwtOptionsConfig options = jsonb.fromJson(yaml, JwtOptionsConfig.class);
+
+        assertThat(options.decryption, nullValue());
+        assertThat(options.refs(), empty());
+    }
+
+    @Test
+    public void shouldWriteOptionsDecryption()
+    {
+        JwtOptionsConfig options = JwtOptionsConfig.builder()
+                .issuer("https://auth.example.com")
+                .audience("https://api.example.com")
+                .decryption()
+                    .vault("vault0")
+                    .secret("alias0")
+                    .secret("alias1")
+                    .build()
+                .build();
+
+        String yaml = jsonb.toJson(options);
+
+        String expected = """
+            issuer: "https://auth.example.com"
+            audience: "https://api.example.com"
+            decryption:
+              vault: vault0
+              secrets:
+                - alias0
+                - alias1
+            """;
+
+        assertThat(yaml, equalTo(expected));
     }
 }

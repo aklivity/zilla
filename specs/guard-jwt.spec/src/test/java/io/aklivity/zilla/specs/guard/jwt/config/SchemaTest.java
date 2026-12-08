@@ -34,6 +34,8 @@ public class SchemaTest
 {
     @Rule
     public final ConfigSchemaRule schema = new ConfigSchemaRule()
+        .schemaPatch("io/aklivity/zilla/specs/engine/schema/binding/test.schema.patch.json")
+        .schemaPatch("io/aklivity/zilla/specs/engine/schema/vault/test.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/guard/jwt/schema/jwt.schema.patch.json")
         .configurationRoot("io/aklivity/zilla/specs/guard/jwt/config");
 
@@ -66,5 +68,16 @@ public class SchemaTest
         assertThat(config, not(nullValue()));
         JsonObject optionsConfig = (JsonObject) config.getValue("/guards/jwt0/options");
         assertThat(optionsConfig.containsKey("keys"), is(false));
+    }
+
+    @Test
+    public void shouldValidateGuardWithDecryption()
+    {
+        JsonObject config = schema.validate("authorize.jwe.yaml");
+
+        assertThat(config, not(nullValue()));
+        JsonObject decryption = (JsonObject) config.getValue("/guards/jwt0/options/decryption");
+        assertThat(decryption.getString("vault"), is("vault0"));
+        assertThat(decryption.getJsonArray("secrets").size(), is(1));
     }
 }

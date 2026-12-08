@@ -647,4 +647,137 @@ public class JwtGuardIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("authorize.jwe.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeEncryptedToken() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("authorize.jwe.credentials.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeEncryptedTokenWithInnerCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("authorize.jwe.plain.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeSignedTokenWhenDecryptionConfigured() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.jwe.key.unknown.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectEncryptedTokenWhenKeyUnknown() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.jwe.encrypted.key.tampered.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectEncryptedTokenWhenEncryptedKeyTampered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.jwe.ciphertext.tampered.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectEncryptedTokenWhenCiphertextTampered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.jwe.header.tampered.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectEncryptedTokenWhenHeaderTampered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.jwe.header.malformed.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectEncryptedTokenWhenHeaderMalformed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.jwe.alg.invalid.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectEncryptedTokenWhenAlgorithmInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.jwe.enc.invalid.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectEncryptedTokenWhenEncryptionInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.jwe.signature.invalid.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectEncryptedTokenWhenInnerSignatureInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.jwe.inner.opaque.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectEncryptedTokenWhenInnerTokenOpaque() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.jwe.decryption.unconfigured.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectEncryptedTokenWhenDecryptionUnconfigured() throws Exception
+    {
+        k3po.finish();
+    }
 }

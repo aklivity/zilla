@@ -1,0 +1,56 @@
+#
+# Copyright 2021-2026 Aklivity Inc
+#
+# Licensed under the Aklivity Community License (the "License"); you may not use
+# this file except in compliance with the License.  You may obtain a copy of the
+# License at
+#
+#   https://www.aklivity.io/aklivity-community-license/
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations under the License.
+#
+
+---
+name: test
+vaults:
+  vault0:
+    type: test
+    options:
+      wrap:
+        alias: jwe-kek
+        entry: |
+          -----BEGIN SECRET KEY-----
+          jOl3tg1ZDuqTrzB7WOVaUOEoezst8sz/ywPPbsGE8bA=
+          -----END SECRET KEY-----
+guards:
+  jwt0:
+    type: jwt
+    options:
+      issuer: https://auth.example.com
+      audience: https://api.example.com
+      keys:
+        - kty: RSA
+          kid: "test"
+          alg: RS256
+          n: ofgWCuLjybRlzo0tZWJjNiuSfb4p4fAkd_wWJcyQoTbji9k0l8W26mPddxHmfHQp-Vaw-4qPCJrcS2mJPMEzP1Pt0Bm4d4QlL-yRT-SFd2lZS-pCgNMsD1W_YpRPEwOWvG6b32690r2jZ47soMZo9wGzjb_7OMg0LOL-bSf63kpaSHSXndS5z5rexMdbBYUsLA9e-KXBdQOS-UTo7WTBEMa2R2CapHg665xsmtdVMTBQY4uDZlxvb3qCo5ZwKh9kG4LT6_I5IhlJH7aGhyxXFvUK-DWNmoudF8NAco9_h9iaGNj8q2ethFkMLs91kzk2PAcDTW9gb54h4FRWyuXpoQ
+          e: AQAB
+      decryption:
+        vault: vault0
+        secrets:
+          - jwe-kek
+bindings:
+  net0:
+    type: test
+    kind: server
+    options:
+      authorization:
+        jwt0:
+          credentials: "eyJhbGciOiJ2YXVsdC13cmFwIiwiZW5jIjoiQTI1NkdDTSIsImN0eSI6IkpXVCJ9.AAAAB2p3ZS1rZWu--GNgThBvTNlVsZDLIP9gqnFlPMagvg4AjfiSnB7spCi-VcmM2lEWhLtj0V3vdzzFP_U_49ONwQilx0Y.xAPbHQEoooom5l2z.O_zSTfbdZ0mGikHZXTKPva2pTA2LCZijSAJLjdUkqD4VrxTCccZB9gTGUDwb8EBt1_1mwoBpEbd4d6XTrSSD-kPtPcth-oIIF-P-_ccLq2-E2vWvuh3hF-jR_TfMTKN1rPfydEkRbmOJj07qQhFM31xngO_zwspPEh1ycBEmgUQL6JCNueyhtx6T2cLBrqMhbC8uxN2nhw245EomfpnvXeKPSloq0rxchtsFELzZr1nOK7QGXTRfSKIs0LQ27aenqQmcO2l4r0E-IevZnAmKBUhb_vS1JS6SBiWsKtdseg3c5szd-516tCJwSOxVkGT-e-a_ESMBtxasmpkisj9X_jVhKaKUBCEH3sYjfbpZ9tTo5XwH3nOGTMZZ78-MqY1gj8I9LRDQb4IlXPDkv6i3eHrVaDL_fdf8sjXyV1cMKUUwydEAZo64MmxfWenZEutKW_2hMKYHV-Zw6DZKctP61YQVRfGCan45FblQTz-It5DZcBo3gK_lS6GSe3Hk3WFtHLWwpzNSVM3Oqy6WsQWIW0bhSsCBOP-eOB1kblgxggUK_1inreLN-cD6gJyEFtXwMtCZDLGD-wft40fBgzd-2jhnNJQt2c0ckAZ8v3YVdh5d-FW_F3udSOe24SntfDp8W3BPLve_Mx4uqef1Qz3LhDw6VapXfIJf4-NtS1nJuhkXHqRzTYtEXtfryl9FxddgNKDu8p-2GQvlnCWpe1jmNNwKpSZJOJKnbfkmqGVT1AZvdsPUU4rXiwKXD6rC-e6_lA8lrOx09TF-HQ.KfjCb91pjAMDcz7PirB70w"
+    routes:
+      - guarded:
+          jwt0:
+            - "read"
+        exit: app0
