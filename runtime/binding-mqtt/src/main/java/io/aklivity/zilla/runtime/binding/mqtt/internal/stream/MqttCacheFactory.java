@@ -1934,6 +1934,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private void doInitialBegin()
         {
+            this.routedId = context.resolveRoutedId(cache.id, owner);
             this.initialId = context.supplyInitialId(routedId, owner);
             this.replyId = context.supplyReplyId(initialId);
             this.state = StreamState.openingInitial(state);
@@ -2110,6 +2111,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private void doInitialBegin()
         {
+            this.routedId = context.resolveRoutedId(cache.id, owner);
             this.initialId = context.supplyInitialId(routedId, owner);
             this.replyId = context.supplyReplyId(initialId);
             this.state = StreamState.openingInitial(state);
