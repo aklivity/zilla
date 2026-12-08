@@ -116,6 +116,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private static final String MESSAGE_TOOL_CALL_ID_ORDER =
         "The 'tool_call_id' parameter must precede 'content' in a tool message.";
     private static final String MESSAGE_PART_TYPE_ORDER = "The 'type' parameter must be the first member of each content part.";
+    private static final String MESSAGE_PART_TYPE_TOO_LARGE =
+        "The 'type' of a content part must fit within the decode buffer.";
     private static final String MESSAGE_ATTRIBUTE_TOO_LARGE = "A content part attribute value is too large.";
     private static final Map<String, StringEventPositions> PARSER_CONFIG =
         Map.of(JsonParserEx.STRING_EVENT_POSITIONS, StringEventPositions.QUOTED);
@@ -240,6 +242,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private final LlmOpenaiServerDecoder decodeAnnotationsStart = this::decodeAnnotationsStart;
     private final LlmOpenaiServerDecoder decodeToolsStart = this::decodeToolsStart;
     private final LlmOpenaiServerDecoder decodeTools = this::decodeTools;
+    private final LlmOpenaiServerDecoder decodeToolStart = this::decodeToolStart;
     private final LlmOpenaiServerDecoder decodeParts = this::decodeParts;
     private final LlmOpenaiServerDecoder decodeCapture = this::decodeCapture;
     private final LlmOpenaiServerDecoder decodePart = this::decodePart;
@@ -2284,6 +2287,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     {
         final JsonParserEx parser = server.parser;
 
+        parser.mark();
+
         decode:
         if (parser.hasNextEvent())
         {
@@ -2291,10 +2296,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             switch (event)
             {
             case START_OBJECT:
-                server.probe.begin(LlmSectionType.TOOL_DEFINITION);
-                server.capture(LlmSectionType.TOOL_DEFINITION, -1, decodeTools);
-                server.probing = true;
-                server.decoder = decodeCapture;
+                lookaheadTool(server, traceId, offset, limit);
                 break;
             case END_ARRAY:
                 server.decoder = decodeRoot;
@@ -2304,6 +2306,77 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                 break decode;
             }
 
+        }
+
+        return server.position();
+    }
+
+    private void lookaheadTool(
+        LlmOpenaiServer server,
+        long traceId,
+        int offset,
+        int limit)
+    {
+        final JsonParserEx parser = server.parser;
+
+        boolean pending = true;
+
+        server.probe.begin(LlmSectionType.TOOL_DEFINITION);
+
+        while (pending && parser.hasNextEvent())
+        {
+            switch (server.probe.onEvent(parser.nextEvent(), parser))
+            {
+            case PENDING:
+                break;
+            case REJECTED:
+                server.onDecodeInvalidRequest(traceId, MESSAGE_ATTRIBUTE_TOO_LARGE);
+                pending = false;
+                break;
+            default:
+                pending = false;
+                break;
+            }
+        }
+
+        if (server.decoder == decodeTools)
+        {
+            parser.rewind();
+
+            if (!pending || limit - offset >= decodeMax || server.decodedWindowLast)
+            {
+                server.probe.restart();
+                server.decoder = decodeToolStart;
+            }
+        }
+    }
+
+    private int decodeToolStart(
+        LlmOpenaiServer server,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final JsonParserEx parser = server.parser;
+
+        decode:
+        if (parser.hasNextEvent())
+        {
+            final JsonEvent event = parser.nextEvent();
+            if (event != JsonEvent.START_OBJECT)
+            {
+                server.onDecodeParseError(traceId);
+                break decode;
+            }
+
+            server.capture(LlmSectionType.TOOL_DEFINITION, -1, decodeTools);
+            server.probing = true;
+            server.decoder = decodeCapture;
         }
 
         return server.position();
@@ -2420,7 +2493,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                         }
                     }
 
-                    if (pending && server.decodedWindowLimit == limit)
+                    if (pending && (limit - offset >= decodeMax || server.decodedWindowLast))
                     {
                         pending = false;
                     }
@@ -2446,7 +2519,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             if (server.decoder == decodeParts && limit - offset >= decodeMax)
             {
-                server.onDecodeInvalidRequest(traceId, MESSAGE_PART_TYPE_ORDER);
+                server.onDecodeInvalidRequest(traceId, MESSAGE_PART_TYPE_TOO_LARGE);
             }
         }
     }
