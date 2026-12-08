@@ -198,4 +198,13 @@ public class CacheDownstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${downstream}/session.will.message.abort.delay/client",
+        "${downstream}/session.will.message.abort.delay/server"})
+    public void shouldSessionWillMessageAbortDelay() throws Exception
+    {
+        k3po.finish();
+    }
 }
