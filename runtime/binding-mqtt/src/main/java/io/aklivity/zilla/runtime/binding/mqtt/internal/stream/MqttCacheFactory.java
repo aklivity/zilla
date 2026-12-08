@@ -24,6 +24,8 @@ import java.util.Arrays;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.UUID;
@@ -86,6 +88,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int NO_PACKET_ID = 0;
     private static final int WILL_SIGNAL_ID = 1;
     private static final int PEER_PUBLISH_MAXIMUM = 1024;
+    private static final byte[] LIVE_RETAINED = {1};
     private static final String PEER_CLIENT_ID_PREFIX = "zilla:peer:";
     private static final int SESSION_STATE_STORED_MASK = 1 << 6;
     private static final int CLEAN_START_FLAG = 0b0000_0010;
@@ -244,7 +247,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Map<String, CacheSubscribeStream> detached = new HashMap<>();
         private final Map<String, List<Subscription>> groups = new HashMap<>();
         private final Map<String, List<PeerSubscribeStream>> groupFeeds = new HashMap<>();
-        private final Map<String, PeerPublishStream> peerPublishes = new HashMap<>();
+        private final Map<String, PeerPublishStream> peerPublishes = new LinkedHashMap<>(16, 0.75f, true);
         private UpstreamSessionStream upstream;
 
         private CacheBinding(
@@ -398,8 +401,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
             if (peerPublishes.size() >= PEER_PUBLISH_MAXIMUM && !peerPublishes.containsKey(key))
             {
-                peerPublishes.values().forEach(PeerPublishStream::doInitialEnd);
-                peerPublishes.clear();
+                final Iterator<PeerPublishStream> eldest = peerPublishes.values().iterator();
+                eldest.next().doInitialEnd();
+                eldest.remove();
             }
 
             peerPublishes.computeIfAbsent(key, k ->
@@ -1471,6 +1475,10 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     b.responseTopic(publish.responseTopic());
                     b.correlation(c -> c.bytes(publish.correlation().bytes()));
                     b.properties(ps -> publish.properties().forEach(p -> ps.item(i -> i.key(p.key()).value(p.value()))));
+                    if (peer && !delivery.replay && (message.flags & RETAIN_FLAG) != 0)
+                    {
+                        b.metadata(m -> m.bytes(bytes -> bytes.set(LIVE_RETAINED)));
+                    }
                 })
                 .build();
         }
@@ -2081,6 +2089,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private int assemblyPayloadLength;
         private String assemblyTopic;
         private boolean assemblyReplay;
+        private int assemblyFlags;
 
         private PeerSubscribeStream(
             CacheBinding cache,
@@ -2105,7 +2114,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.replyId = context.supplyReplyId(initialId);
             this.state = StreamState.openingInitial(state);
 
-            final int flags = groupKey != null ? 0 : filterFlags & SEND_RETAINED_FLAG;
+            final int flags = groupKey != null ? 0 : filterFlags & SEND_RETAINED_FLAG | RETAIN_AS_PUBLISHED_FLAG;
             final MqttBeginExFW beginEx = mqttBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(mqttTypeId)
                 .subscribe(b -> b
@@ -2185,7 +2194,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
                         assemblyExtensionLength = publishEx.sizeof();
                         assemblyPayloadLength = payload.sizeof() + deferred;
                         assemblyTopic = subscribe.topic().asString();
-                        assemblyReplay = (subscribe.flags() & RETAIN_FLAG) != 0;
+                        final boolean liveRetained = subscribe.metadata().length() > 0;
+                        assemblyReplay = (subscribe.flags() & RETAIN_FLAG) != 0 && !liveRetained;
+                        assemblyFlags = liveRetained ? RETAIN_FLAG : 0;
                         cache.ring.buffer().putBytes(assemblyOffset, publishEx.buffer(), publishEx.offset(),
                             publishEx.sizeof());
                         assemblyOffset += assemblyExtensionLength;
@@ -2205,7 +2216,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
             if ((flags & FLAG_FIN) != 0 && assembling && cache.ring.valid(assemblySequence))
             {
-                final Message message = new Message(assemblyTopic, 0, cache.ring.buffer(),
+                final Message message = new Message(assemblyTopic, assemblyFlags, cache.ring.buffer(),
                     cache.ring.offsetOf(assemblySequence), assemblyExtensionLength, assemblyPayloadLength,
                     cache.ring, assemblySequence);
                 assembling = false;

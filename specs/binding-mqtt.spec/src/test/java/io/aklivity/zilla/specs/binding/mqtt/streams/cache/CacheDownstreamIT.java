@@ -207,4 +207,13 @@ public class CacheDownstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.retained.live.as.published/client",
+        "${downstream}/publish.retained.live.as.published/server"})
+    public void shouldPublishRetainedLiveAsPublished() throws Exception
+    {
+        k3po.finish();
+    }
 }
