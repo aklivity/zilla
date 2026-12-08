@@ -289,6 +289,16 @@ public class EngineIT
     }
 
     @Test
+    @Configuration("server.guard.options.vault.yaml")
+    @Specification({
+        "${net}/vault.options.delegate/client",
+        "${app}/vault.options.delegate/server"})
+    public void shouldResolveVaultReferencedByGuardOptions() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.value.pipeline.identity.identity.yaml")
     @Specification({
         "${net}/exchange.value.pipeline.identity.identity/client",
