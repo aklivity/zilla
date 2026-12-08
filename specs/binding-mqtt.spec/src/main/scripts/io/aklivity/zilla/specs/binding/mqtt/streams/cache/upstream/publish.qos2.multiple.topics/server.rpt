@@ -14,7 +14,7 @@
 # under the License.
 #
 
-accept "zilla://streams/app0"
+accept "zilla://streams/app1"
         option zilla:window 8192
         option zilla:transmission "duplex"
 
@@ -24,7 +24,7 @@ read zilla:begin.ext ${mqtt:matchBeginEx()
                              .typeId(zilla:id("mqtt"))
                              .session()
                                 .flags("CLEAN_START")
-                                .clientId("zilla-cache-0")
+                                .clientId("zilla:6d5a3f0e-2b7c-4c1a-9e0d-3f4b8a7c1d52")
                                 .build()
                              .build()}
 
@@ -36,7 +36,7 @@ write zilla:begin.ext ${mqtt:beginEx()
                                 .publishQosMax(2)
                                 .packetSizeMax(33792)
                                 .capabilities("RETAIN", "WILDCARD", "SUBSCRIPTION_IDS", "SHARED_SUBSCRIPTIONS")
-                                .clientId("zilla-cache-0")
+                                .clientId("zilla:6d5a3f0e-2b7c-4c1a-9e0d-3f4b8a7c1d52")
                                 .build()
                               .build()}
 
@@ -45,12 +45,40 @@ connected
 write zilla:data.empty
 write flush
 
+read advised zilla:flush ${mqtt:flushEx()
+                                 .typeId(zilla:id("mqtt"))
+                                 .session()
+                                     .packetId(1)
+                                     .build()
+                                 .build()}
+
+write advise zilla:flush ${mqtt:flushEx()
+                                 .typeId(zilla:id("mqtt"))
+                                 .session()
+                                     .packetId(1)
+                                     .build()
+                                 .build()}
+
+read advised zilla:flush ${mqtt:flushEx()
+                                 .typeId(zilla:id("mqtt"))
+                                 .session()
+                                     .packetId(2)
+                                     .build()
+                                 .build()}
+
+write advise zilla:flush ${mqtt:flushEx()
+                                 .typeId(zilla:id("mqtt"))
+                                 .session()
+                                     .packetId(2)
+                                     .build()
+                                 .build()}
+
 accepted
 
 read zilla:begin.ext ${mqtt:matchBeginEx()
                              .typeId(zilla:id("mqtt"))
                               .publish()
-                                .clientId("zilla-cache-0")
+                                .clientId("zilla:6d5a3f0e-2b7c-4c1a-9e0d-3f4b8a7c1d52")
                                 .topic("sensor/one")
                                 .qos(2)
                                 .build()
@@ -67,30 +95,20 @@ read zilla:data.ext ${mqtt:matchDataEx()
                             .build()}
 read "message1"
 
-write abort
-read aborted
+read option zilla:ack 8
 
 accepted
 
 read zilla:begin.ext ${mqtt:matchBeginEx()
                              .typeId(zilla:id("mqtt"))
                               .publish()
-                                .clientId("zilla-cache-0")
-                                .topic("sensor/one")
+                                .clientId("zilla:6d5a3f0e-2b7c-4c1a-9e0d-3f4b8a7c1d52")
+                                .topic("sensor/two")
                                 .qos(2)
                                 .build()
                               .build()}
 
 connected
-
-read zilla:data.ext ${mqtt:matchDataEx()
-                            .typeId(zilla:id("mqtt"))
-                            .publish()
-                                .qos("EXACTLY_ONCE")
-                                .packetId(1)
-                                .build()
-                            .build()}
-read "message1"
 
 read zilla:data.ext ${mqtt:matchDataEx()
                             .typeId(zilla:id("mqtt"))
@@ -101,4 +119,4 @@ read zilla:data.ext ${mqtt:matchDataEx()
                             .build()}
 read "message2"
 
-read option zilla:ack 16
+read option zilla:ack 8

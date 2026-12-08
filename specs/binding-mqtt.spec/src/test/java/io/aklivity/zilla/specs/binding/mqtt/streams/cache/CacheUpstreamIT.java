@@ -39,9 +39,9 @@ public class CacheUpstreamIT
 
     @Test
     @Specification({
-        "${upstream}/session.publisher/client",
-        "${upstream}/session.publisher/server"})
-    public void shouldSessionPublisher() throws Exception
+        "${upstream}/session.connect/client",
+        "${upstream}/session.connect/server"})
+    public void shouldSessionConnect() throws Exception
     {
         k3po.finish();
     }
@@ -66,18 +66,18 @@ public class CacheUpstreamIT
 
     @Test
     @Specification({
-        "${upstream}/publish.qos2.two.topics.one.session/client",
-        "${upstream}/publish.qos2.two.topics.one.session/server"})
-    public void shouldPublishQos2TwoTopicsOneSession() throws Exception
+        "${upstream}/publish.qos2.multiple.topics/client",
+        "${upstream}/publish.qos2.multiple.topics/server"})
+    public void shouldPublishQos2MultipleTopics() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${upstream}/publish.qos2.stream.abort.republish.in.order/client",
-        "${upstream}/publish.qos2.stream.abort.republish.in.order/server"})
-    public void shouldPublishQos2StreamAbortRepublishInOrder() throws Exception
+        "${upstream}/publish.qos2.abort.republish.in.order/client",
+        "${upstream}/publish.qos2.abort.republish.in.order/server"})
+    public void shouldPublishQos2AbortRepublishInOrder() throws Exception
     {
         k3po.finish();
     }
