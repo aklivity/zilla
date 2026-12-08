@@ -15,6 +15,9 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.internal.stream;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -25,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 
+import org.agrona.LangUtil;
 import org.agrona.collections.Int2ObjectHashMap;
 import org.agrona.collections.Long2ObjectHashMap;
 
@@ -32,6 +36,7 @@ import io.aklivity.zilla.config.binding.mqtt.MqttCachePublish;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttBinding;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttCacheRing;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttTopicFilterTrie;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttBindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttRouteConfig;
@@ -113,6 +118,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final EngineContext context;
     private final int mqttTypeId;
     private final String cacheClientId;
+    private final Path cacheDirectory;
+    private final int cacheRingCapacity;
     private final Signaler signaler;
 
     private final Long2ObjectHashMap<MqttBindingConfig> bindings = new Long2ObjectHashMap<>();
@@ -129,6 +136,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
         this.context = context;
         this.mqttTypeId = context.supplyTypeId(MqttBinding.NAME);
         this.cacheClientId = config.cacheClientId();
+        this.cacheDirectory = config.cacheDirectory();
+        this.cacheRingCapacity = config.cacheRingCapacity();
         this.signaler = context.signaler();
     }
 
@@ -145,7 +154,31 @@ public final class MqttCacheFactory implements MqttStreamFactory
         long bindingId)
     {
         bindings.remove(bindingId);
-        caches.remove(bindingId);
+
+        final CacheBinding cache = caches.remove(bindingId);
+        if (cache != null)
+        {
+            cache.ring.close();
+        }
+    }
+
+    private MqttCacheRing newRing(
+        long bindingId)
+    {
+        MqttCacheRing ring = null;
+
+        try
+        {
+            final Path directory = Files.createDirectories(cacheDirectory);
+            ring = new MqttCacheRing(directory.resolve(String.format("%016x-%d.ring", bindingId, context.index())),
+                cacheRingCapacity);
+        }
+        catch (IOException ex)
+        {
+            LangUtil.rethrowUnchecked(ex);
+        }
+
+        return ring;
     }
 
     @Override
@@ -199,6 +232,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Map<String, Message> retained = new HashMap<>();
         private final Map<String, Integer> sharedCounters = new HashMap<>();
         private final String upstreamClientId = cacheClientId != null ? cacheClientId : "zilla:" + UUID.randomUUID();
+        private final MqttCacheRing ring;
         private final Map<String, Long> pendingWills = new HashMap<>();
         private final Map<String, Integer> sessionExpiries = new HashMap<>();
         private final Map<String, CacheSubscribeStream> detached = new HashMap<>();
@@ -208,6 +242,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             long id)
         {
             this.id = id;
+            this.ring = newRing(id);
         }
 
         private MqttBindingConfig config()
@@ -292,13 +327,13 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             if ((message.flags & RETAIN_FLAG) != 0)
             {
-                if (message.payload.length == 0)
+                if (message.payloadLength == 0)
                 {
                     retained.remove(message.topic);
                 }
                 else
                 {
-                    retained.put(message.topic, message);
+                    retained.put(message.topic, message.heap());
                 }
             }
         }
@@ -368,21 +403,67 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final class Message
     {
         private final String topic;
-        private final byte[] payload;
         private final int flags;
-        private final byte[] extension;
+        private final DirectBufferEx buffer;
+        private final int offset;
+        private final int extensionLength;
+        private final int payloadLength;
+        private final MqttCacheRing ring;
+        private final long sequence;
 
         private Message(
             String topic,
-            byte[] payload,
             int flags,
-            byte[] extension)
+            DirectBufferEx buffer,
+            int offset,
+            int extensionLength,
+            int payloadLength,
+            MqttCacheRing ring,
+            long sequence)
         {
             this.topic = topic;
-            this.payload = payload;
             this.flags = flags;
-            this.extension = extension;
+            this.buffer = buffer;
+            this.offset = offset;
+            this.extensionLength = extensionLength;
+            this.payloadLength = payloadLength;
+            this.ring = ring;
+            this.sequence = sequence;
         }
+
+        private int payloadOffset()
+        {
+            return offset + extensionLength;
+        }
+
+        private boolean valid()
+        {
+            return ring == null || ring.valid(sequence);
+        }
+
+        private MqttPublishDataExFW publish()
+        {
+            return new MqttDataExFW().wrap(buffer, offset, offset + extensionLength).publish();
+        }
+
+        private Message heap()
+        {
+            final byte[] bytes = new byte[extensionLength + payloadLength];
+            buffer.getBytes(offset, bytes, 0, bytes.length);
+            return new Message(topic, flags, new UnsafeBufferEx(bytes), 0, extensionLength, payloadLength, null, 0L);
+        }
+    }
+
+    private Message heapMessage(
+        String topic,
+        int flags,
+        byte[] extension,
+        byte[] payload)
+    {
+        final byte[] bytes = new byte[extension.length + payload.length];
+        System.arraycopy(extension, 0, bytes, 0, extension.length);
+        System.arraycopy(payload, 0, bytes, extension.length, payload.length);
+        return new Message(topic, flags, new UnsafeBufferEx(bytes), 0, extension.length, payload.length, null, 0L);
     }
 
     private final class Delivery
@@ -837,7 +918,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                         w -> ps.item(i -> i.key(w.key()).value(w.value())))))
                 .build();
 
-            return new Message(willRO.topic().asString(), payload, willRO.flags(), copy(ex));
+            return heapMessage(willRO.topic().asString(), willRO.flags(), copy(ex), payload);
         }
     }
 
@@ -846,9 +927,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final CacheBinding cache;
         private final String topic;
 
-        private byte[] assembly;
+        private boolean assembling;
+        private long assemblySequence;
         private int assemblyOffset;
-        private byte[] assemblyExtension;
+        private int assemblyExtensionLength;
+        private int assemblyPayloadLength;
         private int assemblyFlags;
 
         private CachePublishStream(
@@ -898,22 +981,33 @@ public final class MqttCacheFactory implements MqttStreamFactory
             {
                 final MqttDataExFW dataEx = data.extension().get(mqttDataExRO::tryWrap);
                 final int deferred = dataEx != null ? dataEx.publish().deferred() : 0;
-                assembly = new byte[payload.sizeof() + deferred];
-                assemblyOffset = 0;
-                assemblyExtension = dataEx != null ? copy(dataEx) : null;
-                assemblyFlags = dataEx != null ? dataEx.publish().flags() : 0;
+                final int total = dataEx != null ? dataEx.sizeof() + payload.sizeof() + deferred : 0;
+
+                assembling = dataEx != null && total <= cache.ring.capacity() / 2;
+                if (assembling)
+                {
+                    assemblySequence = cache.ring.reserve(total);
+                    assemblyOffset = cache.ring.offsetOf(assemblySequence);
+                    assemblyExtensionLength = dataEx.sizeof();
+                    assemblyPayloadLength = payload.sizeof() + deferred;
+                    assemblyFlags = dataEx.publish().flags();
+                    cache.ring.buffer().putBytes(assemblyOffset, dataEx.buffer(), dataEx.offset(), dataEx.sizeof());
+                    assemblyOffset += assemblyExtensionLength;
+                }
             }
 
-            if (assembly != null && payload.sizeof() > 0)
+            if (assembling && payload.sizeof() > 0)
             {
-                payload.buffer().getBytes(payload.offset(), assembly, assemblyOffset, payload.sizeof());
+                cache.ring.buffer().putBytes(assemblyOffset, payload.buffer(), payload.offset(), payload.sizeof());
                 assemblyOffset += payload.sizeof();
             }
 
-            if ((flags & FLAG_FIN) != 0 && assembly != null)
+            if ((flags & FLAG_FIN) != 0 && assembling && cache.ring.valid(assemblySequence))
             {
-                final Message message = new Message(topic, assembly, assemblyFlags, assemblyExtension);
-                assembly = null;
+                final Message message = new Message(topic, assemblyFlags, cache.ring.buffer(),
+                    cache.ring.offsetOf(assemblySequence), assemblyExtensionLength, assemblyPayloadLength,
+                    cache.ring, assemblySequence);
+                assembling = false;
 
                 cache.publish(message, () ->
                 {
@@ -932,7 +1026,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onEnd(
             EndFW end)
         {
-            assembly = null;
+            assembling = false;
             doReplyEnd(end.traceId());
         }
 
@@ -940,7 +1034,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onAbort(
             AbortFW abort)
         {
-            assembly = null;
+            assembling = false;
             doReplyAbort(abort.traceId());
         }
 
@@ -948,7 +1042,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onReset(
             ResetFW reset)
         {
-            assembly = null;
+            assembling = false;
             doInitialReset(reset.traceId());
         }
     }
@@ -1071,8 +1165,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 subscribeQos = Math.max(subscribeQos, subscription.qos);
             }
 
-            final UnsafeBufferEx extension = new UnsafeBufferEx(delivery.message.extension);
-            final int publishQos = new MqttDataExFW().wrap(extension, 0, extension.capacity()).publish().qos();
+            final int publishQos = delivery.message.publish().qos();
 
             return Math.min(publishQos, subscribeQos);
         }
@@ -1105,11 +1198,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final boolean detached = StreamState.replyClosed(state);
 
-            if (queuedBytes + delivery.message.payload.length <= MAXIMUM_QUEUED_BYTES &&
+            if (queuedBytes + delivery.message.payloadLength <= MAXIMUM_QUEUED_BYTES &&
                 (!detached || deliveryQos(delivery) > 0))
             {
                 queue.add(delivery);
-                queuedBytes += delivery.message.payload.length;
+                queuedBytes += delivery.message.payloadLength;
                 drain(context.supplyTraceId());
             }
         }
@@ -1121,21 +1214,28 @@ public final class MqttCacheFactory implements MqttStreamFactory
             while (progress && !queue.isEmpty() && StreamState.replyOpened(state) && !StreamState.replyClosed(state))
             {
                 final Delivery delivery = queue.peek();
-                final byte[] payload = delivery.message.payload;
-                final int remaining = payload.length - delivery.offset;
+                final Message message = delivery.message;
+                final int remaining = message.payloadLength - delivery.offset;
                 final boolean init = delivery.offset == 0;
                 final int available = replyAvailable() - replyPad;
                 final int length = Math.min(remaining, available);
 
-                progress = available >= 0 && (length > 0 || remaining == 0 && init);
+                final boolean expired = init && !message.valid();
+                if (expired)
+                {
+                    queue.poll();
+                    queuedBytes -= message.payloadLength;
+                }
 
-                if (progress)
+                progress = expired || available >= 0 && (length > 0 || remaining == 0 && init);
+
+                if (progress && !expired)
                 {
                     final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
                     final Flyweight extension = init ? subscribeDataEx(delivery, remaining - length) : emptyRO;
 
-                    payloadBuffer.wrap(payload);
-                    doReplyData(traceId, flags, length + replyPad, payloadBuffer, delivery.offset, length, extension);
+                    doReplyData(traceId, flags, length + replyPad, message.buffer, message.payloadOffset() + delivery.offset,
+                        length, extension);
 
                     delivery.offset += length;
                     queuedBytes -= length;
@@ -1160,8 +1260,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             int deferred)
         {
             final Message message = delivery.message;
-            final UnsafeBufferEx extension = new UnsafeBufferEx(message.extension);
-            final MqttPublishDataExFW publish = new MqttDataExFW().wrap(extension, 0, extension.capacity()).publish();
+            final MqttPublishDataExFW publish = message.publish();
 
             int matchedFlags = 0;
             for (Subscription subscription : delivery.matched)
@@ -1279,8 +1378,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void dispatch(
             Message message)
         {
-            final UnsafeBufferEx extension = new UnsafeBufferEx(message.extension);
-            final int qos = new MqttDataExFW().wrap(extension, 0, extension.capacity()).publish().qos();
+            final int qos = message.publish().qos();
             final int retain = message.flags & RETAIN_FLAG;
             final String key = message.topic + "|" + qos + "|" + retain;
 
@@ -1483,22 +1581,29 @@ public final class MqttCacheFactory implements MqttStreamFactory
             while (progress && !queue.isEmpty() && StreamState.initialOpened(state) && !StreamState.initialClosed(state))
             {
                 final Outbound outbound = queue.peek();
-                final byte[] payload = outbound.message.payload;
-                final int remaining = payload.length - outbound.offset;
+                final Message message = outbound.message;
+                final int remaining = message.payloadLength - outbound.offset;
                 final boolean init = outbound.offset == 0;
                 final int available = (int) (initialMax - (initialSeq - initialAck)) - initialPad;
                 final int length = Math.min(remaining, available);
 
-                progress = available >= 0 && (length > 0 || remaining == 0 && init);
+                final boolean expired = init && !message.valid();
+                if (expired)
+                {
+                    queue.poll();
+                    outbound.complete();
+                }
 
-                if (progress)
+                progress = expired || available >= 0 && (length > 0 || remaining == 0 && init);
+
+                if (progress && !expired)
                 {
                     final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
                     final Flyweight extension = init ? publishDataEx(outbound, remaining - length) : emptyRO;
 
-                    payloadBuffer.wrap(payload);
                     doData(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L, 0L,
-                        flags, length + initialPad, payloadBuffer, outbound.offset, length, extension);
+                        flags, length + initialPad, message.buffer, message.payloadOffset() + outbound.offset, length,
+                        extension);
                     initialSeq += length + initialPad;
                     outbound.offset += length;
 
@@ -1523,8 +1628,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             Outbound outbound,
             int deferred)
         {
-            final UnsafeBufferEx extension = new UnsafeBufferEx(outbound.message.extension);
-            final MqttPublishDataExFW publish = new MqttDataExFW().wrap(extension, 0, extension.capacity()).publish();
+            final MqttPublishDataExFW publish = outbound.message.publish();
 
             return mqttDataExRW.wrap(dataExtBuffer, 0, dataExtBuffer.capacity())
                 .typeId(mqttTypeId)
