@@ -146,6 +146,7 @@ import io.aklivity.zilla.runtime.engine.internal.budget.DefaultBudgetDebitor;
 import io.aklivity.zilla.runtime.engine.internal.budget.FacadeBudgetCredit;
 import io.aklivity.zilla.runtime.engine.internal.budget.FacadeBudgetDebit;
 import io.aklivity.zilla.runtime.engine.internal.buffer.WriteBuffers;
+import io.aklivity.zilla.runtime.engine.internal.event.EngineEventContext;
 import io.aklivity.zilla.runtime.engine.internal.event.io.EventWriter;
 import io.aklivity.zilla.runtime.engine.internal.exporter.ExporterAgent;
 import io.aklivity.zilla.runtime.engine.internal.layouts.BindingsLayout;
@@ -156,6 +157,7 @@ import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.CountersLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.GaugesLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.HistogramsLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.MetricsLayout;
+import io.aklivity.zilla.runtime.engine.internal.metrics.EngineBufferPoolExhaustedMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersCapacityMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersCountMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersListenersBoundMetric;
@@ -296,6 +298,8 @@ public class EngineWorker implements EngineContext, Agent
     private final EventFormatterFactory eventFormatterFactory;
     private final LongSupplier usageMetric;
     private final LongConsumer rebalancedMetric;
+    private final LongConsumer bufferPoolExhaustedMetric;
+    private final EngineEventContext engineEvents;
     private final boolean readonly;
     private final int maxIdleCount;
 
@@ -399,6 +403,8 @@ public class EngineWorker implements EngineContext, Agent
                 .path(config.directory().resolve(String.format("buffers%d", index)))
                 .slotCapacity(config.bufferSlotCapacity())
                 .slotCount(config.bufferPoolCapacity() / config.bufferSlotCapacity())
+                .maxRunCapacity(config.bufferRunCapacity())
+                .exhausted(this::onBufferPoolExhausted)
                 .readonly(readonly)
                 .build();
 
@@ -508,6 +514,19 @@ public class EngineWorker implements EngineContext, Agent
         this.streamsPending = () -> streamsBuffer.consumerPosition() != streamsBuffer.producerPosition();
         this.rebalancedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
             router.supplyLabelId(EngineWorkersUsageRebalancedMetric.NAME), 0, null);
+        this.bufferPoolExhaustedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
+            router.supplyLabelId(EngineBufferPoolExhaustedMetric.NAME), 0, null);
+        this.engineEvents = new EngineEventContext(router::supplyLabelId, eventWriter::writeEvent, clock);
+    }
+
+    private void onBufferPoolExhausted(
+        long streamId,
+        int requestedCapacity,
+        int acquiredSlots,
+        int slotCount)
+    {
+        bufferPoolExhaustedMetric.accept(1L);
+        engineEvents.bufferPoolExhausted(streamId, requestedCapacity, acquiredSlots, slotCount);
     }
 
     public static int indexOfId(

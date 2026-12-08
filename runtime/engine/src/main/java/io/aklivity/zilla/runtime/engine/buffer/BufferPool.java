@@ -19,6 +19,16 @@ import java.nio.ByteBuffer;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 
+/**
+ * A pool of fixed-size slots of shared memory for temporary storage of data.
+ * <p>
+ * A handle returned by {@code acquire} refers to a contiguous run of one or more slots, and {@code release}
+ * returns the whole run. The pool is sized in slots, and every slot of every run counts against its capacity,
+ * so a pool must cover one slot for each stream that holds one, plus the slots of the runs that are held
+ * concurrently. Runs are limited by a maximum run capacity, which bounds the memory a single holder can pin.
+ * <p>
+ * Implementations are not required to be thread-safe.
+ */
 public interface BufferPool
 {
     int NO_SLOT = -1;
@@ -40,7 +50,40 @@ public interface BufferPool
     int acquire(long streamId);
 
     /**
-     * Returns a buffer which can be used to write data into the given slot
+     * Reserves a contiguous run of slots, large enough for the requested capacity, for use by the given stream
+     *
+     * @param streamId  the stream identifier
+     * @param minCapacity  the minimum capacity, in bytes, of the contiguous region
+     *
+     * @return  reference to the acquired run, or {@code NO_SLOT} if the request exceeds the maximum
+     *          run capacity or no contiguous run is available
+     */
+    int acquire(long streamId, int minCapacity);
+
+    /**
+     * Ensures the run behind the given slot has at least the requested capacity, preserving its contents.
+     * The returned reference may differ from the given slot, in which case the given slot is released.
+     * Callers must obtain the buffer again after a successful call.
+     *
+     * @param slot  reference to a previously acquired slot
+     * @param minCapacity  the minimum capacity, in bytes, of the contiguous region
+     *
+     * @return  reference to the acquired run, or {@code NO_SLOT} if the request cannot be satisfied,
+     *          in which case the given slot remains acquired and unchanged
+     */
+    int reacquire(int slot, int minCapacity);
+
+    /**
+     * Returns the capacity of the run behind the given slot
+     *
+     * @param slot  reference to a previously acquired slot
+     *
+     * @return  the capacity, in bytes
+     */
+    int capacity(int slot);
+
+    /**
+     * Returns a buffer which can be used to write data into the given slot, spanning the capacity of its run
      *
      * @param slot  reference to a previously acquired slot
      *
@@ -68,7 +111,7 @@ public interface BufferPool
     MutableDirectBufferEx buffer(int slot, int offset);
 
     /**
-     * Releases a slot so it may be used by other streams
+     * Releases a slot, and any run behind it, so it may be used by other streams
      *
      * @param slot  reference to a previously acquired slot
      */
@@ -83,7 +126,7 @@ public interface BufferPool
     BufferPool duplicate();
 
     /**
-     * Returns the number of slots currently reserved in this buffer pool.
+     * Returns the number of slots currently reserved, counting every slot of each run in this buffer pool.
      *
      * @return  the number of reserved slots
      */

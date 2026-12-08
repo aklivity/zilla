@@ -37,7 +37,8 @@ public class EngineMetricGroupTest
             "engine.workers.count",
             "engine.workers.listeners.bound",
             "engine.workers.listeners.unbound",
-            "engine.workers.usage.rebalanced"));
+            "engine.workers.usage.rebalanced",
+            "engine.buffer.pool.exhausted"));
     }
 
     @Test
@@ -66,6 +67,16 @@ public class EngineMetricGroupTest
         Metric metric = group.supply("engine.workers.usage.rebalanced");
 
         assertThat(metric.name(), equalTo("engine.workers.usage.rebalanced"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+    }
+
+    @Test
+    public void shouldSupplyBufferPoolExhaustedCounter()
+    {
+        Metric metric = group.supply("engine.buffer.pool.exhausted");
+
+        assertThat(metric.name(), equalTo("engine.buffer.pool.exhausted"));
         assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
     }

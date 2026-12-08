@@ -26,6 +26,7 @@ import java.nio.file.Path;
 import org.agrona.CloseHelper;
 
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
+import io.aklivity.zilla.runtime.engine.internal.buffer.BufferPoolExhaustedHandler;
 import io.aklivity.zilla.runtime.engine.internal.buffer.DefaultBufferPool;
 
 public final class BufferPoolLayout implements AutoCloseable
@@ -53,6 +54,8 @@ public final class BufferPoolLayout implements AutoCloseable
     {
         private int slotCount;
         private int slotCapacity;
+        private int maxRunCapacity = DefaultBufferPool.DEFAULT_MAX_RUN_CAPACITY;
+        private BufferPoolExhaustedHandler exhausted = BufferPoolExhaustedHandler.NONE;
         private Path path;
         private boolean readonly;
 
@@ -67,6 +70,20 @@ public final class BufferPoolLayout implements AutoCloseable
             int slotCapacity)
         {
             this.slotCapacity = slotCapacity;
+            return this;
+        }
+
+        public Builder maxRunCapacity(
+            int maxRunCapacity)
+        {
+            this.maxRunCapacity = maxRunCapacity;
+            return this;
+        }
+
+        public Builder exhausted(
+            BufferPoolExhaustedHandler exhausted)
+        {
+            this.exhausted = exhausted;
             return this;
         }
 
@@ -90,7 +107,7 @@ public final class BufferPoolLayout implements AutoCloseable
 
             if (!readonly)
             {
-                final int slotCountIndex = (slotCapacity + Long.BYTES) * slotCount;
+                final int slotCountIndex = (slotCapacity + DefaultBufferPool.TRAILER_ENTRY_LENGTH) * slotCount;
                 final int totalLength = slotCountIndex + Integer.BYTES;
                 CloseHelper.close(createEmptyFile(layoutFile, totalLength));
 
@@ -110,10 +127,10 @@ public final class BufferPoolLayout implements AutoCloseable
                 final int slotCountIndex = totalLength - Integer.BYTES;
 
                 slotCount = mapped.getInt(slotCountIndex);
-                slotCapacity = slotCountIndex / slotCount - Long.BYTES;
+                slotCapacity = slotCountIndex / slotCount - DefaultBufferPool.TRAILER_ENTRY_LENGTH;
             }
 
-            return new BufferPoolLayout(new DefaultBufferPool(slotCapacity, slotCount, mapped));
+            return new BufferPoolLayout(new DefaultBufferPool(slotCapacity, slotCount, maxRunCapacity, mapped, exhausted));
         }
     }
 }

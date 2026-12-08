@@ -52,6 +52,7 @@ import org.agrona.concurrent.ringbuffer.RingBufferDescriptor;
 import com.sun.management.OperatingSystemMXBean;
 
 import io.aklivity.zilla.runtime.engine.Configuration.BooleanPropertyDef;
+import io.aklivity.zilla.runtime.engine.internal.buffer.DefaultBufferPool;
 import io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout;
 import io.aklivity.zilla.runtime.engine.security.RevocationStrategy;
 
@@ -79,6 +80,7 @@ public class EngineConfiguration extends Configuration
     public static final DoublePropertyDef ENGINE_DISK_PERCENTAGE;
     public static final IntPropertyDef ENGINE_BUFFER_POOL_CAPACITY;
     public static final IntPropertyDef ENGINE_BUFFER_SLOT_CAPACITY;
+    public static final IntPropertyDef ENGINE_BUFFER_RUN_CAPACITY;
     public static final IntPropertyDef ENGINE_STREAMS_BUFFER_CAPACITY;
     public static final IntPropertyDef ENGINE_EVENTS_BUFFER_CAPACITY;
     public static final IntPropertyDef ENGINE_COUNTERS_BUFFER_CAPACITY;
@@ -153,6 +155,7 @@ public class EngineConfiguration extends Configuration
         ENGINE_WORKER_CAPACITY_LIMIT = config.property("worker.capacity.limit", EngineConfiguration::defaultWorkerCapacityLimit);
         ENGINE_BUFFER_POOL_CAPACITY = config.property("buffer.pool.capacity", EngineConfiguration::defaultBufferPoolCapacity);
         ENGINE_BUFFER_SLOT_CAPACITY = config.property("buffer.slot.capacity", 32 * 1024);
+        ENGINE_BUFFER_RUN_CAPACITY = config.property("buffer.run.capacity", DefaultBufferPool.DEFAULT_MAX_RUN_CAPACITY);
         ENGINE_STREAMS_BUFFER_CAPACITY = config.property("streams.buffer.capacity",
                 EngineConfiguration::defaultStreamsBufferCapacity);
         ENGINE_EVENTS_BUFFER_CAPACITY = config.property("events.buffer.capacity", 4 * 64 * 1024);
@@ -287,6 +290,11 @@ public class EngineConfiguration extends Configuration
     public int bufferPoolCapacity()
     {
         return ENGINE_BUFFER_POOL_CAPACITY.getAsInt(this);
+    }
+
+    public int bufferRunCapacity()
+    {
+        return ENGINE_BUFFER_RUN_CAPACITY.getAsInt(this);
     }
 
     public int bufferSlotCapacity()
@@ -588,7 +596,7 @@ public class EngineConfiguration extends Configuration
         int bufferSlotSize = ENGINE_BUFFER_SLOT_CAPACITY.get(config);
 
         int budgetsEntrySize = BudgetsLayout.SIZEOF_BUDGET_ENTRY;
-        int bufferPoolEntrySize = bufferSlotSize + Long.BYTES;
+        int bufferPoolEntrySize = bufferSlotSize + DefaultBufferPool.TRAILER_ENTRY_LENGTH;
         int streamsEntrySize = bufferSlotSize;
         int aggregateEntrySize = bufferPoolEntrySize + budgetsEntrySize + streamsEntrySize;
 

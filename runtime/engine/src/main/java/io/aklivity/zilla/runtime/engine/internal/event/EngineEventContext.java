@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.engine.internal.event;
 
+import static io.aklivity.zilla.runtime.engine.internal.types.event.EngineEventType.BUFFER_POOL_EXHAUSTED;
 import static io.aklivity.zilla.runtime.engine.internal.types.event.EngineEventType.CONFIG_APPLIED;
 import static io.aklivity.zilla.runtime.engine.internal.types.event.EngineEventType.CONFIG_REJECTED;
 import static io.aklivity.zilla.runtime.engine.internal.types.event.EngineEventType.CONFIG_WATCHER_FAILED;
@@ -23,6 +24,7 @@ import static io.aklivity.zilla.runtime.engine.internal.types.event.EngineEventT
 
 import java.nio.ByteBuffer;
 import java.time.Clock;
+import java.util.function.ToIntFunction;
 import java.util.regex.Pattern;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
@@ -31,6 +33,7 @@ import io.aklivity.zilla.runtime.engine.Engine;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.internal.types.event.EngineEventExFW;
 import io.aklivity.zilla.runtime.engine.internal.types.event.EventFW;
+import io.aklivity.zilla.runtime.engine.namespace.NamespacedId;
 
 public final class EngineEventContext
 {
@@ -51,21 +54,41 @@ public final class EngineEventContext
     private final int stoppedEventId;
     private final int configAppliedEventId;
     private final int configRejectedEventId;
+    private final int bufferPoolExhaustedEventId;
     private final MessageConsumer eventWriter;
     private final Clock clock;
 
     public EngineEventContext(
         Engine engine)
     {
-        this.engineId = engine.supplyNamespacedId(Engine.NAME, "events");
-        this.engineTypeId = engine.supplyLabelId(Engine.NAME);
-        this.configWatcherFailedEventId = engine.supplyLabelId("engine.config.watcher.failed");
-        this.startedEventId = engine.supplyLabelId("engine.started");
-        this.stoppedEventId = engine.supplyLabelId("engine.stopped");
-        this.configAppliedEventId = engine.supplyLabelId("engine.config.applied");
-        this.configRejectedEventId = engine.supplyLabelId("engine.config.rejected");
-        this.eventWriter = engine.supplyEventWriter();
-        this.clock = engine.clock();
+        this(engine.supplyNamespacedId(Engine.NAME, "events"), engine::supplyLabelId, engine.supplyEventWriter(), engine.clock());
+    }
+
+    public EngineEventContext(
+        ToIntFunction<String> supplyLabelId,
+        MessageConsumer eventWriter,
+        Clock clock)
+    {
+        this(NamespacedId.id(supplyLabelId.applyAsInt(Engine.NAME), supplyLabelId.applyAsInt("events")),
+            supplyLabelId, eventWriter, clock);
+    }
+
+    private EngineEventContext(
+        long engineId,
+        ToIntFunction<String> supplyLabelId,
+        MessageConsumer eventWriter,
+        Clock clock)
+    {
+        this.engineId = engineId;
+        this.engineTypeId = supplyLabelId.applyAsInt(Engine.NAME);
+        this.configWatcherFailedEventId = supplyLabelId.applyAsInt("engine.config.watcher.failed");
+        this.startedEventId = supplyLabelId.applyAsInt("engine.started");
+        this.stoppedEventId = supplyLabelId.applyAsInt("engine.stopped");
+        this.configAppliedEventId = supplyLabelId.applyAsInt("engine.config.applied");
+        this.configRejectedEventId = supplyLabelId.applyAsInt("engine.config.rejected");
+        this.bufferPoolExhaustedEventId = supplyLabelId.applyAsInt("engine.buffer.pool.exhausted");
+        this.eventWriter = eventWriter;
+        this.clock = clock;
     }
 
     public void started()
@@ -178,6 +201,35 @@ public final class EngineEventContext
         EventFW event = eventRW
             .wrap(eventBuffer, 0, eventBuffer.capacity())
             .id(configRejectedEventId)
+            .timestamp(clock.millis())
+            .traceId(0)
+            .namespacedId(engineId)
+            .extension(extension.buffer(), extension.offset(), extension.limit())
+            .build();
+
+        eventWriter.accept(engineTypeId, event.buffer(), event.offset(), event.limit());
+    }
+
+    public void bufferPoolExhausted(
+        long streamId,
+        int requestedCapacity,
+        int acquiredSlots,
+        int slotCount)
+    {
+        EngineEventExFW extension = eventExRW
+            .wrap(extensionBuffer, 0, extensionBuffer.capacity())
+            .bufferPoolExhausted(e -> e
+                .typeId(BUFFER_POOL_EXHAUSTED.value())
+                .streamId(streamId)
+                .requestedCapacity(requestedCapacity)
+                .acquiredSlots(acquiredSlots)
+                .slotCount(slotCount)
+            )
+            .build();
+
+        EventFW event = eventRW
+            .wrap(eventBuffer, 0, eventBuffer.capacity())
+            .id(bufferPoolExhaustedEventId)
             .timestamp(clock.millis())
             .traceId(0)
             .namespacedId(engineId)

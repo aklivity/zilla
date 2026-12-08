@@ -143,7 +143,8 @@ scope core
             STARTED (2),
             STOPPED (3),
             CONFIG_APPLIED (4),
-            CONFIG_REJECTED (5)
+            CONFIG_REJECTED (5),
+            BUFFER_POOL_EXHAUSTED (6)
         }
 
         struct EngineConfigWatcherFailedEx extends core::stream::Extension
@@ -172,6 +173,14 @@ scope core
             string16 reason;
         }
 
+        struct EngineBufferPoolExhaustedEx extends core::stream::Extension
+        {
+            int64 streamId;
+            int32 requestedCapacity;
+            int32 acquiredSlots;
+            int32 slotCount;
+        }
+
         union EngineEventEx switch (EngineEventType)
         {
             case CONFIG_WATCHER_FAILED: EngineConfigWatcherFailedEx configWatcherFailed;
@@ -179,6 +188,7 @@ scope core
             case STOPPED: EngineStoppedEx stopped;
             case CONFIG_APPLIED: EngineConfigAppliedEx configApplied;
             case CONFIG_REJECTED: EngineConfigRejectedEx configRejected;
+            case BUFFER_POOL_EXHAUSTED: EngineBufferPoolExhaustedEx bufferPoolExhausted;
         }
     }
 }

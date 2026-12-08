@@ -194,6 +194,29 @@ public class LlmTextModelPipelineTest
         }
 
         @Override
+        public int acquire(
+            long streamId,
+            int minCapacity)
+        {
+            return minCapacity <= slotCapacity() ? acquire(streamId) : NO_SLOT;
+        }
+
+        @Override
+        public int reacquire(
+            int slot,
+            int minCapacity)
+        {
+            return minCapacity <= slotCapacity() ? slot : NO_SLOT;
+        }
+
+        @Override
+        public int capacity(
+            int slot)
+        {
+            return slotCapacity();
+        }
+
+        @Override
         public MutableDirectBufferEx buffer(
             int slot)
         {

@@ -18,6 +18,7 @@ package io.aklivity.zilla.runtime.engine.internal.event;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.engine.Configuration;
 import io.aklivity.zilla.runtime.engine.event.EventFormatterSpi;
+import io.aklivity.zilla.runtime.engine.internal.types.event.EngineBufferPoolExhaustedExFW;
 import io.aklivity.zilla.runtime.engine.internal.types.event.EngineConfigAppliedExFW;
 import io.aklivity.zilla.runtime.engine.internal.types.event.EngineConfigRejectedExFW;
 import io.aklivity.zilla.runtime.engine.internal.types.event.EngineConfigWatcherFailedExFW;
@@ -36,6 +37,9 @@ public final class EngineEventFormatter implements EventFormatterSpi
     private static final String CONFIG_APPLIED_WITH_ETAG_FORMAT = "Config applied with etag %s.";
     private static final String CONFIG_REJECTED_FORMAT = "Config rejected. %s.";
     private static final String CONFIG_REJECTED_WITH_ETAG_FORMAT = "Config rejected with etag %s. %s.";
+
+    private static final String BUFFER_POOL_EXHAUSTED_FORMAT =
+        "Buffer pool exhausted for stream %d. Requested %d bytes with %d of %d slots acquired.";
 
     private final EventFW eventRO = new EventFW();
     private final EngineEventExFW eventExRO = new EngineEventExFW();
@@ -87,6 +91,14 @@ public final class EngineEventFormatter implements EventFormatterSpi
             text = rejectedEtag != null
                 ? String.format(CONFIG_REJECTED_WITH_ETAG_FORMAT, rejectedEtag, rejectedReason)
                 : String.format(CONFIG_REJECTED_FORMAT, rejectedReason);
+            break;
+        case BUFFER_POOL_EXHAUSTED:
+            EngineBufferPoolExhaustedExFW bufferPoolExhausted = extension.bufferPoolExhausted();
+            text = String.format(BUFFER_POOL_EXHAUSTED_FORMAT,
+                bufferPoolExhausted.streamId(),
+                bufferPoolExhausted.requestedCapacity(),
+                bufferPoolExhausted.acquiredSlots(),
+                bufferPoolExhausted.slotCount());
             break;
         }
 
