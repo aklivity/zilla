@@ -30,6 +30,7 @@ public class SchemaTest
 {
     @Rule
     public final ConfigSchemaRule schema = new ConfigSchemaRule()
+        .schemaPatch("io/aklivity/zilla/specs/engine/schema/guard/test.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/binding/kafka/a2a/schema/kafka_a2a.schema.patch.json")
         .configurationRoot("io/aklivity/zilla/specs/binding/kafka/a2a/config");
 
@@ -37,6 +38,22 @@ public class SchemaTest
     public void shouldValidateRemoteServer()
     {
         JsonObject config = schema.validate("remote.server.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateRemoteServerAuthorization()
+    {
+        JsonObject config = schema.validate("remote.server.authorization.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateRemoteServerGuarded()
+    {
+        JsonObject config = schema.validate("remote.server.guarded.yaml");
 
         assertThat(config, not(nullValue()));
     }

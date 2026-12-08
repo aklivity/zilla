@@ -29,6 +29,7 @@ bindings:
           correlation-id: x-correlation-id
           reply-to: x-reply-to
           extensions: x-extensions
+          credentials: x-credentials
     routes:
       - exit: a2a0
         when:

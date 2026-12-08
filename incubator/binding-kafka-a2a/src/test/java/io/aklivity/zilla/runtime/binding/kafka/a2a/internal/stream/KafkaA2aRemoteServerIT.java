@@ -63,6 +63,62 @@ public class KafkaA2aRemoteServerIT
     }
 
     @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials/server",
+        "${app}/send.message.credentials/server"})
+    public void shouldSendMessageWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.unauthorized/server"})
+    public void shouldRejectSendMessageWithUnauthorizedCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.missing/server"})
+    public void shouldRejectSendMessageWithoutCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.guarded.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials/server",
+        "${app}/send.message.credentials/server"})
+    public void shouldSendMessageWhenRouteAuthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.guarded.denied.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.forbidden/server"})
+    public void shouldRejectSendMessageWhenRouteNotAuthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.guarded.anonymous.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.missing/server"})
+    public void shouldRejectSendMessageWhenRouteGuardedWithoutAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("remote.server.yaml")
     @Specification({
         "${kafka}/get.task/server",

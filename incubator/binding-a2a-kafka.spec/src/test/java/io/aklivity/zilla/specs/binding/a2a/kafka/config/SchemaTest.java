@@ -58,6 +58,22 @@ public class SchemaTest
         assertThat(config, not(nullValue()));
     }
 
+    @Test
+    public void shouldValidateProxyAuthorization()
+    {
+        JsonObject config = schema.validate("proxy.authorization.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyAuthorizationForeign()
+    {
+        JsonObject config = schema.validate("proxy.authorization.foreign.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
     @Test(expected = JsonException.class)
     public void shouldRejectProxyKind()
     {
