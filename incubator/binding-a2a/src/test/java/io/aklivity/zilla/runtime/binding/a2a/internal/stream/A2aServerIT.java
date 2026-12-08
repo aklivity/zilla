@@ -435,20 +435,18 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.get/client",
-        "${app}/push.config.get/server"})
+        "${net}/push.config.get/client"})
     public void shouldGetPushConfig() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.list/client",
-        "${app}/push.config.list/server"})
+        "${net}/push.config.list/client"})
     public void shouldListPushConfigs() throws Exception
     {
         k3po.finish();
@@ -707,12 +705,75 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.returning.yaml")
     @Specification({
-        "${net}/push.config.get/client",
-        "${app}/push.config.get/server"})
+        "${net}/push.config.get/client"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
     @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
     public void shouldStartEmptyWhenRosterLocked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.get.slug/client"})
+    public void shouldGetPushConfigSlug() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.get.not.found/client"})
+    public void shouldRejectPushConfigGetNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.list.empty/client"})
+    public void shouldListPushConfigsEmpty() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.list.page.first/client"})
+    public void shouldListPushConfigsFirstPage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.list.page.last/client"})
+    public void shouldListPushConfigsLastPage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.list.invalid.page/client"})
+    public void shouldRejectPushConfigListInvalidPage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.url.yaml")
+    @Specification({
+        "${net}/push.config.create.get/client",
+        "${app}/push.config.create/server"})
+    public void shouldGetCreatedPushConfig() throws Exception
     {
         k3po.finish();
     }

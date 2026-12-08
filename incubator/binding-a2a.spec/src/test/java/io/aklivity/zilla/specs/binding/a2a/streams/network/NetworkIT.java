@@ -1037,6 +1037,78 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/push.config.get.not.found/client",
+        "${net}/push.config.get.not.found/server"})
+    public void shouldPushConfigGetNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.get.not.found.v0.3/client",
+        "${net}/push.config.get.not.found.v0.3/server"})
+    public void shouldPushConfigGetNotFoundV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.list.empty/client",
+        "${net}/push.config.list.empty/server"})
+    public void shouldPushConfigListEmpty() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.list.empty.v0.3/client",
+        "${net}/push.config.list.empty.v0.3/server"})
+    public void shouldPushConfigListEmptyV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.list.page.first/client",
+        "${net}/push.config.list.page.first/server"})
+    public void shouldPushConfigListPageFirst() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.list.page.last/client",
+        "${net}/push.config.list.page.last/server"})
+    public void shouldPushConfigListPageLast() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.list.invalid.page/client",
+        "${net}/push.config.list.invalid.page/server"})
+    public void shouldPushConfigListInvalidPage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.create.get/client",
+        "${net}/push.config.create.get/server"})
+    public void shouldPushConfigCreateGet() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/reject.bearer.invalid/client",
         "${net}/reject.bearer.invalid/server"})
     public void shouldRejectBearerInvalid() throws Exception

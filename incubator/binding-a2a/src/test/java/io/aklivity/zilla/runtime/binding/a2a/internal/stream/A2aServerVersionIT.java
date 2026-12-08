@@ -107,20 +107,18 @@ public class A2aServerVersionIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.get.v0.3/client",
-        "${app}/push.config.get/server"})
+        "${net}/push.config.get.v0.3/client"})
     public void shouldGetPushConfigV03() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.list.v0.3/client",
-        "${app}/push.config.list/server"})
+        "${net}/push.config.list.v0.3/client"})
     public void shouldListPushConfigsV03() throws Exception
     {
         k3po.finish();
@@ -132,6 +130,24 @@ public class A2aServerVersionIT
         "${net}/push.config.delete.v0.3/client",
         "${app}/push.config.delete/server"})
     public void shouldDeletePushConfigV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.get.not.found.v0.3/client"})
+    public void shouldRejectPushConfigGetNotFoundV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.list.empty.v0.3/client"})
+    public void shouldListPushConfigsEmptyV03() throws Exception
     {
         k3po.finish();
     }

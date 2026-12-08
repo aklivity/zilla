@@ -29,6 +29,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Consumer;
 
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
@@ -177,6 +178,62 @@ final class A2aServerPushFactory
 
             store.put(cfgKey, configs.toString(), null, k -> enroll(binding, registration, cfgKey, configs, registered));
         });
+    }
+
+    void read(
+        A2aBindingConfig binding,
+        String agent,
+        String taskId,
+        Consumer<JsonArray> completed)
+    {
+        binding.pushStore.get(cfgKey(agent, taskId), (key, value) ->
+        {
+            final JsonArrayBuilder configs = Json.createArrayBuilder();
+
+            arrayOf(value).forEach(entry ->
+            {
+                if (entry instanceof JsonObject config)
+                {
+                    configs.add(configOf(taskId, config));
+                }
+            });
+
+            completed.accept(configs.build());
+        });
+    }
+
+    private static JsonObject configOf(
+        String taskId,
+        JsonObject entry)
+    {
+        final JsonObjectBuilder config = Json.createObjectBuilder()
+            .add("id", entry.getString("id", ""))
+            .add("taskId", taskId)
+            .add("url", entry.getString("url", ""));
+
+        final String token = entry.getString("token", null);
+        if (token != null)
+        {
+            config.add("token", token);
+        }
+
+        final String scheme = entry.getString("scheme", null);
+        final String credentials = entry.getString("credentials", null);
+        if (scheme != null || credentials != null)
+        {
+            final JsonObjectBuilder authentication = Json.createObjectBuilder();
+            if (scheme != null)
+            {
+                authentication.add("scheme", scheme);
+            }
+            if (credentials != null)
+            {
+                authentication.add("credentials", credentials);
+            }
+            config.add("authentication", authentication);
+        }
+
+        return config.build();
     }
 
     void unregister(
