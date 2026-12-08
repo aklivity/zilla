@@ -94,12 +94,29 @@ final class JweBuilder
         byte[] cek = new byte[CEK_LENGTH];
         random.nextBytes(cek);
 
+        return assemble(cek, wrap(alias, cek), header, plaintext);
+    }
+
+    String encryptWithForgedKey(
+        byte[] cek,
+        byte[] encryptedKey,
+        String header,
+        String plaintext)
+    {
+        return assemble(cek, encryptedKey, header, plaintext);
+    }
+
+    private String assemble(
+        byte[] cek,
+        byte[] encryptedKey,
+        String header,
+        String plaintext)
+    {
         byte[] iv = new byte[IV_LENGTH];
         random.nextBytes(iv);
 
         String protectedHeader = encode(header.getBytes(UTF_8));
 
-        byte[] encryptedKey = wrap(alias, cek);
         byte[] sealed = seal(cek, iv, protectedHeader, plaintext.getBytes(UTF_8));
 
         int ciphertextLength = sealed.length - TAG_LENGTH_BITS / Byte.SIZE;

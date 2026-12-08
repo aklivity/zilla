@@ -780,4 +780,14 @@ public class JwtGuardIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("reject.jwe.encrypted.key.forged.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectEncryptedTokenWhenEncryptedKeyForged() throws Exception
+    {
+        k3po.finish();
+    }
 }

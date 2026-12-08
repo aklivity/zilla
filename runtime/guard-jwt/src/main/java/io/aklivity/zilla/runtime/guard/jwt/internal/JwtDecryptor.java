@@ -114,6 +114,11 @@ final class JwtDecryptor
         {
             plaintext = null;
         }
+        finally
+        {
+            Arrays.fill(cek, (byte) 0);
+            cekBuffer.setMemory(0, ENCRYPTED_KEY_MAX, (byte) 0);
+        }
 
         return plaintext;
     }
