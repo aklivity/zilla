@@ -136,11 +136,20 @@ span counts against the pool.
 - `buffer.pool.capacity` defaults to `buffer.slot.capacity * worker.capacity`, that
   is one slot per stream the worker can hold. That default does not leave room for
   spans of more than one slot: size the pool to cover one slot per stream **plus**
-  the slots of the spans held concurrently, or raise `buffer.pool.capacity`.
+  the slots of the spans held concurrently, or raise `buffer.pool.capacity` or
+  `buffer.pool.slot.ratio`.
+- `buffer.pool.slot.ratio` (default 1.0) scales the default pool: the pool has
+  `worker.capacity * ratio` slots, rounded up to a power of two and never fewer than one,
+  so 2.0 doubles the pool and 0.5 halves it. An explicit `buffer.pool.capacity` takes
+  precedence. The ratio is part of the `worker.capacity` budget below, so the pool stays
+  within `memory.percentage` and `disk.percentage`; `worker.capacity` only steps down by
+  a power of two when the ratio exceeds the slack left by rounding `worker.capacity`
+  down to a power of two. A ratio below 1.0 means the pool cannot give every stream a slot
+  at once.
 - `worker.capacity` is the largest power of two of entries that fit in
   `memory.percentage` (default 0.25) of total memory and `disk.percentage` (default
   0.75) of usable disk in the engine directory, split across workers. An entry is
-  a pool slot plus its 12 byte trailer, a budget entry and a streams slot.
+  `ratio` pool slots each with a 12 byte trailer, a budget entry and a streams slot.
 - Illustration with 16 GiB of memory and 8 workers: 16 GiB * 0.25 / 8 = 512 MiB per
   worker; an entry is about 64 KiB (32 KiB + 12 B + 64 B + 32 KiB), so 512 MiB holds
   about 8,180 entries and `worker.capacity` is 4096. The pool is then 4096 slots,
