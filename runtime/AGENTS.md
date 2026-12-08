@@ -389,13 +389,16 @@ else
 Room and credit come from the span, not from `slotCapacity()`:
 
 - Room in the slot is `decodeSlot != NO_SLOT ? decodePool.capacity(decodeSlot) : decodeMax`
-  minus the offset. `capacity(slot)` is only defined for a held slot, so use the
-  window maximum while none is held.
-- `decodeMax` and `encodeMax` stay policy values set before any slot exists. After
-  a span grows, raise `decodeMax` to at least `capacity(decodeSlot)` and send a new
-  WINDOW with the larger maximum, because buffered bytes are not acknowledged until
-  the unit is consumed and the window must cover it. Never shrink it mid-stream.
-  Keep `decodeMax` within the pool's maximum span capacity.
+  minus the offset, where `decodeMax` is the window maximum sized from a single slot,
+  typically `decodePool.slotCapacity()`. `capacity(slot)` is only defined for a held slot,
+  so use `decodeMax` while none is held.
+- `decodeMax` and `encodeMax` are typically set once from `slotCapacity()` and shared by
+  every stream of the factory. That is correct while a stream holds a single slot. A stream
+  whose span grows needs a window larger than one slot, so keep a per-stream maximum
+  initialised from the shared value, raise it to at least `capacity(decodeSlot)` after a
+  successful `reacquire`, and send a new WINDOW with the larger maximum, because buffered
+  bytes are not acknowledged until the unit is consumed and the window must cover it. Never
+  shrink it mid-stream, and keep it within the pool's maximum span capacity.
 - Grant upstream credit from the room in your own slot, as described in
   [Flow control is the contract](#flow-control-is-the-contract).
 
