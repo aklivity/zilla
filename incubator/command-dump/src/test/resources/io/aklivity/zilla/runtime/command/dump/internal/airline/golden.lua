@@ -3224,8 +3224,12 @@ function handle_mqtt_begin_subscribe_extension(buffer, offset, ext_subtree)
     local packets_length = dissect_and_add_mqtt_packets(buffer, packets_offset, ext_subtree)
     -- outbound
     local outbound_offset = packets_offset + packets_length
-    add_mqtt_binary_as_subtree(buffer, outbound_offset, ext_subtree, "Outbound",
+    local outbound_length = add_mqtt_binary_as_subtree(buffer, outbound_offset, ext_subtree, "Outbound",
         fields.mqtt_ext_outbound_length, fields.mqtt_ext_outbound)
+    -- capabilities
+    local capabilities_offset = outbound_offset + outbound_length
+    local slice_capabilities = buffer(capabilities_offset, 1)
+    ext_subtree:add_le(fields.mqtt_ext_capabilities, slice_capabilities)
 end
 
 function dissect_and_add_mqtt_packets(buffer, offset, tree)
