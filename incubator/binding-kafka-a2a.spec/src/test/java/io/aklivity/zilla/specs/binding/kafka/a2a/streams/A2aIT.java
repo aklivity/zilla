@@ -56,6 +56,33 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/send.message.credentials.reply.aborted/client",
+        "${app}/send.message.credentials.reply.aborted/server"})
+    public void shouldSendMessageWithCredentialsReplyAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.credentials.error/client",
+        "${app}/send.message.credentials.error/server"})
+    public void shouldSendMessageWithCredentialsError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.credentials.reply.too.large/client",
+        "${app}/send.message.credentials.reply.too.large/server"})
+    public void shouldSendMessageWithCredentialsReplyTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/get.task/client",
         "${app}/get.task/server"})
     public void shouldGetTask() throws Exception

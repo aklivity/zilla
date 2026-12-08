@@ -17,7 +17,10 @@ package io.aklivity.zilla.runtime.binding.kafka.a2a.internal.stream;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.Assert.assertTrue;
 import static org.junit.rules.RuleChain.outerRule;
+
+import java.util.concurrent.CountDownLatch;
 
 import org.junit.Rule;
 import org.junit.Test;
@@ -29,6 +32,7 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.internal.guard.TestGuardHandler;
 
 public class KafkaA2aRemoteServerIT
 {
@@ -69,7 +73,7 @@ public class KafkaA2aRemoteServerIT
         "${app}/send.message.credentials/server"})
     public void shouldSendMessageWithCredentials() throws Exception
     {
-        k3po.finish();
+        finishAndAwaitDeauthorized();
     }
 
     @Test
@@ -106,7 +110,52 @@ public class KafkaA2aRemoteServerIT
         "${kafka}/send.message.credentials.forbidden/server"})
     public void shouldRejectSendMessageWhenRouteNotAuthorized() throws Exception
     {
-        k3po.finish();
+        finishAndAwaitDeauthorized();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.reply.aborted/server",
+        "${app}/send.message.credentials.reply.aborted/server"})
+    public void shouldDeauthorizeWhenReplyAborted() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.error/server",
+        "${app}/send.message.credentials.error/server"})
+    public void shouldDeauthorizeWhenAgentRejectsRequest() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.reply.too.large/server",
+        "${app}/send.message.credentials.reply.too.large/server"})
+    public void shouldDeauthorizeWhenReplyTooLarge() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
+    private void finishAndAwaitDeauthorized() throws Exception
+    {
+        final CountDownLatch deauthorized = new CountDownLatch(1);
+        TestGuardHandler.onDeauthorized = deauthorized::countDown;
+        try
+        {
+            k3po.finish();
+            assertTrue(deauthorized.await(5, SECONDS));
+        }
+        finally
+        {
+            TestGuardHandler.onDeauthorized = null;
+        }
     }
 
     @Test

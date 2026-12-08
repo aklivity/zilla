@@ -56,6 +56,33 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.credentials.reply.aborted/client",
+        "${kafka}/send.message.credentials.reply.aborted/server"})
+    public void shouldSendMessageWithCredentialsReplyAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.error/client",
+        "${kafka}/send.message.credentials.error/server"})
+    public void shouldSendMessageWithCredentialsError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.reply.too.large/client",
+        "${kafka}/send.message.credentials.reply.too.large/server"})
+    public void shouldSendMessageWithCredentialsReplyTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.credentials.unauthorized/client",
         "${kafka}/send.message.credentials.unauthorized/server"})
     public void shouldRejectSendMessageWithUnauthorizedCredentials() throws Exception
