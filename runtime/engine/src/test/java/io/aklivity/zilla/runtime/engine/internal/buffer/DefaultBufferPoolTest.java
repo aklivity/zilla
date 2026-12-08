@@ -133,13 +133,13 @@ public class DefaultBufferPoolTest
     private static final int SLOT_COUNT = 16;
     private static final int POOL_CAPACITY = SLOT_CAPACITY * SLOT_COUNT;
 
-    private final List<long[]> exhausted = new ArrayList<>();
+    private final List<Long> exhausted = new ArrayList<>();
 
     private DefaultBufferPool newPool(
         int maxRunCapacity)
     {
         return new DefaultBufferPool(POOL_CAPACITY, SLOT_CAPACITY, maxRunCapacity,
-            (streamId, requested, acquired, count) -> exhausted.add(new long[] {streamId, requested, acquired, count}));
+            exhausted::add);
     }
 
     private int[] acquireAllSingles(
@@ -219,8 +219,6 @@ public class DefaultBufferPoolTest
 
         assertTrue(pool.acquire(7L, 64) >= 0);
         assertEquals(1, exhausted.size());
-        assertEquals(7L, exhausted.get(0)[0]);
-        assertEquals(65L, exhausted.get(0)[1]);
     }
 
     @Test
@@ -240,10 +238,6 @@ public class DefaultBufferPoolTest
         assertEquals(BufferPool.NO_SLOT, pool.acquire(99L, 32));
 
         assertEquals(1, exhausted.size());
-        assertEquals(99L, exhausted.get(0)[0]);
-        assertEquals(32L, exhausted.get(0)[1]);
-        assertEquals(SLOT_COUNT, exhausted.get(0)[2]);
-        assertEquals(SLOT_COUNT, exhausted.get(0)[3]);
     }
 
     @Test
@@ -325,7 +319,6 @@ public class DefaultBufferPoolTest
         assertEquals(0x1004, pool.buffer(4).getInt(0));
         assertEquals(SLOT_COUNT, pool.acquiredSlots());
         assertEquals(1, exhausted.size());
-        assertEquals(48L, exhausted.get(0)[1]);
         pool.release(4);
         assertEquals(SLOT_COUNT - 1, pool.acquiredSlots());
     }

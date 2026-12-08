@@ -150,6 +150,5 @@ run counts against the pool.
   never below `buffer.slot.capacity` and never above the pool capacity. Requests above
   it fail without a search.
 - A failed sized `acquire` or `reacquire` increments the `engine.buffer.pool.exhausted`
-  counter and writes an `engine.buffer.pool.exhausted` event naming the stream, the
-  requested capacity and the slot occupancy.
+  counter.
 

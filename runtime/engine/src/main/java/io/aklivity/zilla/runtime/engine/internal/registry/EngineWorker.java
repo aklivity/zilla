@@ -146,7 +146,6 @@ import io.aklivity.zilla.runtime.engine.internal.budget.DefaultBudgetDebitor;
 import io.aklivity.zilla.runtime.engine.internal.budget.FacadeBudgetCredit;
 import io.aklivity.zilla.runtime.engine.internal.budget.FacadeBudgetDebit;
 import io.aklivity.zilla.runtime.engine.internal.buffer.WriteBuffers;
-import io.aklivity.zilla.runtime.engine.internal.event.EngineEventContext;
 import io.aklivity.zilla.runtime.engine.internal.event.io.EventWriter;
 import io.aklivity.zilla.runtime.engine.internal.exporter.ExporterAgent;
 import io.aklivity.zilla.runtime.engine.internal.layouts.BindingsLayout;
@@ -299,7 +298,6 @@ public class EngineWorker implements EngineContext, Agent
     private final LongSupplier usageMetric;
     private final LongConsumer rebalancedMetric;
     private final LongConsumer bufferPoolExhaustedMetric;
-    private final EngineEventContext engineEvents;
     private final boolean readonly;
     private final int maxIdleCount;
 
@@ -516,17 +514,12 @@ public class EngineWorker implements EngineContext, Agent
             router.supplyLabelId(EngineWorkersUsageRebalancedMetric.NAME), 0, null);
         this.bufferPoolExhaustedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
             router.supplyLabelId(EngineBufferPoolExhaustedMetric.NAME), 0, null);
-        this.engineEvents = new EngineEventContext(router::supplyLabelId, eventWriter::writeEvent, clock);
     }
 
     private void onBufferPoolExhausted(
-        long streamId,
-        int requestedCapacity,
-        int acquiredSlots,
-        int slotCount)
+        long count)
     {
-        bufferPoolExhaustedMetric.accept(1L);
-        engineEvents.bufferPoolExhausted(streamId, requestedCapacity, acquiredSlots, slotCount);
+        bufferPoolExhaustedMetric.accept(count);
     }
 
     public static int indexOfId(

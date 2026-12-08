@@ -22,11 +22,11 @@ import static org.agrona.IoUtil.unmap;
 import java.io.File;
 import java.nio.MappedByteBuffer;
 import java.nio.file.Path;
+import java.util.function.LongConsumer;
 
 import org.agrona.CloseHelper;
 
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
-import io.aklivity.zilla.runtime.engine.internal.buffer.BufferPoolExhaustedHandler;
 import io.aklivity.zilla.runtime.engine.internal.buffer.DefaultBufferPool;
 
 public final class BufferPoolLayout implements AutoCloseable
@@ -55,7 +55,7 @@ public final class BufferPoolLayout implements AutoCloseable
         private int slotCount;
         private int slotCapacity;
         private int maxRunCapacity = DefaultBufferPool.DEFAULT_MAX_RUN_CAPACITY;
-        private BufferPoolExhaustedHandler exhausted = BufferPoolExhaustedHandler.NONE;
+        private LongConsumer exhausted = value -> {};
         private Path path;
         private boolean readonly;
 
@@ -81,7 +81,7 @@ public final class BufferPoolLayout implements AutoCloseable
         }
 
         public Builder exhausted(
-            BufferPoolExhaustedHandler exhausted)
+            LongConsumer exhausted)
         {
             this.exhausted = exhausted;
             return this;

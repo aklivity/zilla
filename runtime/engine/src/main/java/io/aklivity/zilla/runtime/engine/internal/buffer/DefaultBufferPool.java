@@ -20,6 +20,7 @@ import static org.agrona.BitUtil.isPowerOfTwo;
 
 import java.nio.ByteBuffer;
 import java.util.BitSet;
+import java.util.function.LongConsumer;
 
 import org.agrona.collections.Hashing;
 import org.agrona.collections.MutableInteger;
@@ -51,7 +52,7 @@ public class DefaultBufferPool implements BufferPool
     private final int maxRunCapacity;
     private final AtomicBufferEx poolBuffer;
     private final ByteBuffer slotByteBuffer;
-    private final BufferPoolExhaustedHandler exhausted;
+    private final LongConsumer exhausted;
 
     private final int bitsPerSlot;
     private final int hashMask;
@@ -64,14 +65,14 @@ public class DefaultBufferPool implements BufferPool
         int poolCapacity,
         int slotCapacity)
     {
-        this(poolCapacity, slotCapacity, DEFAULT_MAX_RUN_CAPACITY, BufferPoolExhaustedHandler.NONE);
+        this(poolCapacity, slotCapacity, DEFAULT_MAX_RUN_CAPACITY, value -> {});
     }
 
     public DefaultBufferPool(
         int poolCapacity,
         int slotCapacity,
         int maxRunCapacity,
-        BufferPoolExhaustedHandler exhausted)
+        LongConsumer exhausted)
     {
         this(slotCapacity, slotCountOf(poolCapacity, slotCapacity), maxRunCapacity,
                 ByteBuffer.allocateDirect(totalCapacity(slotCapacity, slotCountOf(poolCapacity, slotCapacity))), exhausted);
@@ -82,7 +83,7 @@ public class DefaultBufferPool implements BufferPool
         int slotCount,
         ByteBuffer poolByteBuffer)
     {
-        this(slotCapacity, slotCount, DEFAULT_MAX_RUN_CAPACITY, poolByteBuffer, BufferPoolExhaustedHandler.NONE);
+        this(slotCapacity, slotCount, DEFAULT_MAX_RUN_CAPACITY, poolByteBuffer, value -> {});
     }
 
     public DefaultBufferPool(
@@ -90,7 +91,7 @@ public class DefaultBufferPool implements BufferPool
         int slotCount,
         int maxRunCapacity,
         ByteBuffer poolByteBuffer,
-        BufferPoolExhaustedHandler exhausted)
+        LongConsumer exhausted)
     {
         if (!isZeroOrPowerOfTwo(slotCapacity))
         {
@@ -158,7 +159,7 @@ public class DefaultBufferPool implements BufferPool
 
         if (slot == NO_SLOT)
         {
-            exhausted.onExhausted(streamId, minCapacity, slotCount - availableSlots.value, slotCount);
+            exhausted.accept(1L);
         }
 
         return slot;
@@ -195,7 +196,7 @@ public class DefaultBufferPool implements BufferPool
 
             if (reacquired == NO_SLOT)
             {
-                exhausted.onExhausted(streamId, minCapacity, slotCount - availableSlots.value, slotCount);
+                exhausted.accept(1L);
             }
         }
 
