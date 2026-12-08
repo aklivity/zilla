@@ -10891,4 +10891,22 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.slot.4096.image.url.last/client",
+        "${app}/openai.request.slot.4096.image.url.last/server"})
+    public void shouldOpenaiRequestSlot4096ImageUrlLast() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.slot.4096.part.type.large/client",
+        "${app}/openai.request.slot.4096.part.type.large/server"})
+    public void shouldOpenaiRequestSlot4096PartTypeLarge() throws Exception
+    {
+        k3po.finish();
+    }
 }

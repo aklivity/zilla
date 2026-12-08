@@ -3369,4 +3369,28 @@ public class LlmOpenaiServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.yaml")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "4096")
+    @Configure(name = ENGINE_BUFFER_POOL_CAPACITY_NAME, value = "16384")
+    @Specification({
+        "${net}/openai.request.slot.4096.image.url.last/client",
+        "${app}/openai.request.slot.4096.image.url.last/server"})
+    public void shouldOpenaiRequestSlot4096ImageUrlLast() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "4096")
+    @Configure(name = ENGINE_BUFFER_POOL_CAPACITY_NAME, value = "16384")
+    @Specification({
+        "${net}/openai.request.slot.4096.part.type.large/client",
+        "${app}/openai.request.slot.4096.part.type.large/server"})
+    public void shouldOpenaiRequestSlot4096PartTypeLarge() throws Exception
+    {
+        k3po.finish();
+    }
 }
