@@ -10180,4 +10180,283 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.byte.text/client",
+        "${app}/openai.request.assistant.window.byte.text/server"})
+    public void shouldOpenaiRequestAssistantWindowByteText() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.byte.escaped/client",
+        "${app}/openai.request.assistant.window.byte.escaped/server"})
+    public void shouldOpenaiRequestAssistantWindowByteEscaped() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.byte.fragmented/client",
+        "${app}/openai.request.assistant.window.byte.fragmented/server"})
+    public void shouldOpenaiRequestAssistantWindowByteFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.padded.1.stall/client",
+        "${app}/openai.request.assistant.window.padded.1.stall/server"})
+    public void shouldOpenaiRequestAssistantWindowPadded1Stall() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.padded.1.progress/client",
+        "${app}/openai.request.assistant.window.padded.1.progress/server"})
+    public void shouldOpenaiRequestAssistantWindowPadded1Progress() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.padded.32.stall/client",
+        "${app}/openai.request.assistant.window.padded.32.stall/server"})
+    public void shouldOpenaiRequestAssistantWindowPadded32Stall() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.padded.32.progress/client",
+        "${app}/openai.request.assistant.window.padded.32.progress/server"})
+    public void shouldOpenaiRequestAssistantWindowPadded32Progress() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.steps.text/client",
+        "${app}/openai.request.assistant.window.steps.text/server"})
+    public void shouldOpenaiRequestAssistantWindowStepsText() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.exact.text/client",
+        "${app}/openai.request.assistant.window.exact.text/server"})
+    public void shouldOpenaiRequestAssistantWindowExactText() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.withheld.slot.4096/client",
+        "${app}/openai.request.assistant.window.withheld.slot.4096/server"})
+    public void shouldOpenaiRequestAssistantWindowWithheldSlot4096() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.withheld.slot.8192/client",
+        "${app}/openai.request.assistant.window.withheld.slot.8192/server"})
+    public void shouldOpenaiRequestAssistantWindowWithheldSlot8192() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.slot.4096.below/client",
+        "${app}/openai.request.assistant.slot.4096.below/server"})
+    public void shouldOpenaiRequestAssistantSlot4096Below() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.slot.4096.at/client",
+        "${app}/openai.request.assistant.slot.4096.at/server"})
+    public void shouldOpenaiRequestAssistantSlot4096At() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.slot.4096.above/client",
+        "${app}/openai.request.assistant.slot.4096.above/server"})
+    public void shouldOpenaiRequestAssistantSlot4096Above() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.slot.4096.double/client",
+        "${app}/openai.request.assistant.slot.4096.double/server"})
+    public void shouldOpenaiRequestAssistantSlot4096Double() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.slot.8192.below/client",
+        "${app}/openai.request.assistant.slot.8192.below/server"})
+    public void shouldOpenaiRequestAssistantSlot8192Below() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.slot.8192.at/client",
+        "${app}/openai.request.assistant.slot.8192.at/server"})
+    public void shouldOpenaiRequestAssistantSlot8192At() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.slot.8192.above/client",
+        "${app}/openai.request.assistant.slot.8192.above/server"})
+    public void shouldOpenaiRequestAssistantSlot8192Above() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.slot.8192.double/client",
+        "${app}/openai.request.assistant.slot.8192.double/server"})
+    public void shouldOpenaiRequestAssistantSlot8192Double() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.10k.text.16/client",
+        "${app}/openai.request.assistant.window.10k.text.16/server"})
+    public void shouldOpenaiRequestAssistantWindow10kText16() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.100k.text.127/client",
+        "${app}/openai.request.assistant.window.100k.text.127/server"})
+    public void shouldOpenaiRequestAssistantWindow100kText127() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.100k.text.512/client",
+        "${app}/openai.request.assistant.window.100k.text.512/server"})
+    public void shouldOpenaiRequestAssistantWindow100kText512() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.byte.think/client",
+        "${app}/openai.request.assistant.window.byte.think/server"})
+    public void shouldOpenaiRequestAssistantWindowByteThink() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.byte.think.escaped/client",
+        "${app}/openai.request.assistant.window.byte.think.escaped/server"})
+    public void shouldOpenaiRequestAssistantWindowByteThinkEscaped() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.byte.think.fragmented/client",
+        "${app}/openai.request.assistant.window.byte.think.fragmented/server"})
+    public void shouldOpenaiRequestAssistantWindowByteThinkFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.padded.1.think.stall/client",
+        "${app}/openai.request.assistant.window.padded.1.think.stall/server"})
+    public void shouldOpenaiRequestAssistantWindowPadded1ThinkStall() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.padded.1.think.progress/client",
+        "${app}/openai.request.assistant.window.padded.1.think.progress/server"})
+    public void shouldOpenaiRequestAssistantWindowPadded1ThinkProgress() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.10k.think.16/client",
+        "${app}/openai.request.assistant.window.10k.think.16/server"})
+    public void shouldOpenaiRequestAssistantWindow10kThink16() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.window.100k.think.127/client",
+        "${app}/openai.request.assistant.window.100k.think.127/server"})
+    public void shouldOpenaiRequestAssistantWindow100kThink127() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.slot.4096.think/client",
+        "${app}/openai.request.assistant.slot.4096.think/server"})
+    public void shouldOpenaiRequestAssistantSlot4096Think() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/openai.request.assistant.slot.8192.think/client",
+        "${app}/openai.request.assistant.slot.8192.think/server"})
+    public void shouldOpenaiRequestAssistantSlot8192Think() throws Exception
+    {
+        k3po.finish();
+    }
 }
