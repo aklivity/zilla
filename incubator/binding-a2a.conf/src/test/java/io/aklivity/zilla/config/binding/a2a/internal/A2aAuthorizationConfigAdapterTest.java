@@ -18,6 +18,8 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 
+import java.time.Duration;
+
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbBuilder;
 import jakarta.json.bind.JsonbConfig;
@@ -96,6 +98,54 @@ public class A2aAuthorizationConfigAdapterTest
             .build();
 
         assertThat(jsonb.toJson(authorization), equalTo("test0: {}\n"));
+    }
+
+    @Test
+    public void shouldReadAuthorizationWithCallback()
+    {
+        String text =
+            """
+            test0:
+              credentials: "{token}"
+              callback: consent/return
+              timeout: PT2M
+              store: memory0
+            """;
+
+        A2aAuthorizationConfig authorization = jsonb.fromJson(text, A2aAuthorizationConfig.class);
+
+        assertThat(authorization.callback, equalTo("consent/return"));
+        assertThat(authorization.timeout, equalTo(Duration.ofMinutes(2)));
+        assertThat(authorization.store, equalTo("memory0"));
+    }
+
+    @Test
+    public void shouldReadAuthorizationWithoutCallback()
+    {
+        A2aAuthorizationConfig authorization = jsonb.fromJson("test0: {}", A2aAuthorizationConfig.class);
+
+        assertThat(authorization.callback, nullValue());
+        assertThat(authorization.timeout, nullValue());
+        assertThat(authorization.store, nullValue());
+    }
+
+    @Test
+    public void shouldWriteAuthorizationWithCallback()
+    {
+        A2aAuthorizationConfig authorization = A2aAuthorizationConfig.builder()
+            .name("test0")
+            .callback("consent/return")
+            .timeout(Duration.ofMinutes(2))
+            .store("memory0")
+            .build();
+
+        assertThat(jsonb.toJson(authorization), equalTo(
+            """
+            test0:
+              callback: consent/return
+              timeout: PT2M
+              store: memory0
+            """));
     }
 
     private static Jsonb jsonb(

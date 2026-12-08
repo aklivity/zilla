@@ -14,6 +14,8 @@
  */
 package io.aklivity.zilla.config.binding.a2a.internal;
 
+import java.time.Duration;
+
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
@@ -26,6 +28,9 @@ import io.aklivity.zilla.config.engine.ConfigAdapter;
 public final class A2aAuthorizationConfigAdapter extends ConfigAdapter<A2aAuthorizationConfig, JsonObject>
 {
     private static final String CREDENTIALS_NAME = "credentials";
+    private static final String CALLBACK_NAME = "callback";
+    private static final String TIMEOUT_NAME = "timeout";
+    private static final String STORE_NAME = "store";
 
     private final String defaultCredentials;
 
@@ -46,6 +51,21 @@ public final class A2aAuthorizationConfigAdapter extends ConfigAdapter<A2aAuthor
             guard.add(CREDENTIALS_NAME, authorization.credentials);
         }
 
+        if (authorization.callback != null)
+        {
+            guard.add(CALLBACK_NAME, authorization.callback);
+        }
+
+        if (authorization.timeout != null)
+        {
+            guard.add(TIMEOUT_NAME, authorization.timeout.toString());
+        }
+
+        if (authorization.store != null)
+        {
+            guard.add(STORE_NAME, authorization.store);
+        }
+
         return Json.createObjectBuilder()
             .add(authorization.name, guard)
             .build();
@@ -63,7 +83,10 @@ public final class A2aAuthorizationConfigAdapter extends ConfigAdapter<A2aAuthor
             builder.name(name)
                 .credentials(guard.containsKey(CREDENTIALS_NAME)
                     ? ((JsonString) guard.get(CREDENTIALS_NAME)).getString()
-                    : defaultCredentials);
+                    : defaultCredentials)
+                .callback(guard.containsKey(CALLBACK_NAME) ? guard.getString(CALLBACK_NAME) : null)
+                .timeout(guard.containsKey(TIMEOUT_NAME) ? Duration.parse(guard.getString(TIMEOUT_NAME)) : null)
+                .store(guard.containsKey(STORE_NAME) ? guard.getString(STORE_NAME) : null);
         });
 
         return builder.build();

@@ -148,6 +148,26 @@ public class SchemaTest
     }
 
     @Test
+    public void shouldValidateServerAuthorizationCallback()
+    {
+        JsonObject config = schema.validate("server.authorization.callback.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerAuthorizationTimeoutStoreMissing()
+    {
+        schema.validate("server.authorization.store.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerAuthorizationCallbackStoreMissing()
+    {
+        schema.validate("server.authorization.callback.store.missing.invalid.yaml");
+    }
+
+    @Test
     public void shouldValidateServerOptions()
     {
         JsonObject config = schema.validate("server.options.yaml");

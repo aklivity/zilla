@@ -16,6 +16,7 @@ package io.aklivity.zilla.config.binding.a2a;
 
 import static java.util.function.Function.identity;
 
+import java.time.Duration;
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.Config;
@@ -24,6 +25,9 @@ public final class A2aAuthorizationConfig extends Config
 {
     public final String name;
     public final String credentials;
+    public final String callback;
+    public final Duration timeout;
+    public final String store;
 
     public transient String qname;
 
@@ -40,9 +44,15 @@ public final class A2aAuthorizationConfig extends Config
 
     A2aAuthorizationConfig(
         String name,
-        String credentials)
+        String credentials,
+        String callback,
+        Duration timeout,
+        String store)
     {
         this.name = name;
         this.credentials = credentials;
+        this.callback = callback;
+        this.timeout = timeout;
+        this.store = store;
     }
 }
