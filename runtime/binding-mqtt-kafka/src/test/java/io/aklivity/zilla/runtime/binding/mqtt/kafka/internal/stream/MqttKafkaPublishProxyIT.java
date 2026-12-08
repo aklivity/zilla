@@ -18,6 +18,7 @@ import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaCon
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.INSTANCE_ID_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SESSION_ID_NAME;
+import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SESSION_STATE_STORE_ENABLED_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SHARED_SUBSCRIPTION_AVAILABLE_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.WILL_AVAILABLE_NAME;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
@@ -374,6 +375,7 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store/client",
         "${kafka}/publish.qos2.session.store/server"})
@@ -385,6 +387,7 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store.server.sent.reset/client",
         "${kafka}/publish.qos2.session.store.server.sent.reset/server"})
@@ -407,6 +410,7 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store.before.offsets/client",
         "${kafka}/publish.qos2.session.store.before.offsets/server"})
@@ -418,6 +422,7 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store.in.flight/client",
         "${kafka}/publish.qos2.session.store/server"})
@@ -429,6 +434,7 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store.persistent.resume/client",
         "${kafka}/publish.qos2.session.store.persistent.resume/server"})
@@ -440,6 +446,7 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store.persistent.resume.resend/client",
         "${kafka}/publish.qos2.session.store.persistent.resume.resend/server"})
@@ -451,6 +458,7 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store.persistent.no.inbound/client",
         "${kafka}/publish.qos2.session.store.persistent.no.inbound/server"})
@@ -462,6 +470,7 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store.persistent.close/client",
         "${kafka}/publish.qos2.session.store.persistent.close/server"})
@@ -473,6 +482,7 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store.never.expires.close/client",
         "${kafka}/publish.qos2.session.store.persistent.close/server"})
@@ -484,6 +494,7 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store.never.expires.resume/client",
         "${kafka}/publish.qos2.session.store.persistent.resume/server"})
@@ -495,6 +506,7 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/publish.qos2.session.store.clean.start.close.unacknowledged/client",
         "${kafka}/publish.qos2.session.store.clean.start.close.unacknowledged/server"})

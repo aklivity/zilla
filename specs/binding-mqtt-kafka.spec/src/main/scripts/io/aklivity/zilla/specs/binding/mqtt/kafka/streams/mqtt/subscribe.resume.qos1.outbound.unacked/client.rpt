@@ -23,7 +23,6 @@ write zilla:begin.ext ${mqtt:beginEx()
                                  .clientId("client")
                                  .qos("AT_MOST_ONCE")
                                  .filter("sensor/one", 1, "AT_LEAST_ONCE")
-                                    .capabilities("SESSION_STATE_STORED")
                                  .build()
                              .build()}
 
@@ -44,7 +43,6 @@ write zilla:begin.ext ${mqtt:beginEx()
                                      .partition(1, "mqtt-messages", 0, 5)
                                      .packet(7, "PUBLISH_SENT", 1, "mqtt-messages", 0, 3)
                                      .build())
-                                    .capabilities("SESSION_STATE_STORED")
                                  .build()
                              .build()}
 

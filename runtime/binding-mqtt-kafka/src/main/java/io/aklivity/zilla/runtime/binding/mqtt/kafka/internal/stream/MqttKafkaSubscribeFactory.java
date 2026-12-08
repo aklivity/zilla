@@ -274,6 +274,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
     private static final int SESSION_STATE_STORED_MASK = 1 << MqttServerCapabilities.SESSION_STATE_STORED.value();
 
     private final boolean bootstrapAvailable;
+    private final boolean sessionStateStoreConfigured;
     private final Predicate<String> sessionStateStoredClient;
     private final List<KafkaMessagesBootstrap> bootstrapStreams;
     private final Int2ObjectHashMap<String16FW> qosNames;
@@ -320,6 +321,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
         this.supplyBinding = supplyBinding;
         this.helper = new MqttKafkaHeaderHelper();
         this.bootstrapAvailable = config.bootstrapAvailable();
+        this.sessionStateStoreConfigured = config.sessionStateStoreEnabled();
         this.sessionStateStoredClient = sessionStateStoredClient;
         this.reconnectDelay = config.bootstrapStreamReconnectDelay();
         this.bootstrapStreams = new ArrayList<>();
@@ -586,7 +588,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
 
             qos = mqttSubscribeBeginEx.qos();
             clientId = newString16FW(mqttSubscribeBeginEx.clientId());
-            sessionStateStored = (mqttSubscribeBeginEx.capabilities() & SESSION_STATE_STORED_MASK) != 0;
+            sessionStateStored = sessionStateStoreConfigured ||
+                (mqttSubscribeBeginEx.capabilities() & SESSION_STATE_STORED_MASK) != 0;
             clientHighWaterMarks = highWaterMarksByClient.computeIfAbsent(clientId.asString(), ClientHighWaterMarks::new);
             clientHighWaterMarks.streams.add(this);
 
@@ -5134,7 +5137,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
                 {
                     m.capabilities(c -> c.set(KafkaCapabilities.FETCH_ONLY));
                     m.topic(topic);
-                    if (qos >= MqttQoS.AT_LEAST_ONCE.value() && !sessionStateStoredClient.test(clientId.asString()))
+                    if (qos >= MqttQoS.AT_LEAST_ONCE.value() &&
+                        !(sessionStateStoreConfigured || sessionStateStoredClient.test(clientId.asString())))
                     {
                         m.groupId(groupIdPrefix + "-" + clientId.asString());
                     }

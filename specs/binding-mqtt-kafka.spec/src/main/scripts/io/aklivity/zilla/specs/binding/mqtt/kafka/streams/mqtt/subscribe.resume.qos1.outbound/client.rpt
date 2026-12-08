@@ -23,7 +23,6 @@ write zilla:begin.ext ${mqtt:beginEx()
                                  .clientId("client")
                                  .qos("AT_MOST_ONCE")
                                  .filter("sensor/one", 1, "AT_LEAST_ONCE")
-                                    .capabilities("SESSION_STATE_STORED")
                                  .build()
                              .build()}
 
@@ -43,7 +42,6 @@ write zilla:begin.ext ${mqtt:beginEx()
                                  .outbound(mqtt_kafka:subscribeOutbound()
                                      .partition(1, "mqtt-messages", 0, 5)
                                      .build())
-                                    .capabilities("SESSION_STATE_STORED")
                                  .build()
                              .build()}
 

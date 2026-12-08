@@ -24,7 +24,7 @@ read zilla:begin.ext ${mqtt:matchBeginEx()
                             .typeId(zilla:id("mqtt"))
                             .session()
                                 .expiry(60)
-                                .capabilities("REDIRECT", "SESSION_STATE_STORED")
+                                .capabilities("REDIRECT")
                                 .clientId("client")
                                 .build()
                             .build()}
