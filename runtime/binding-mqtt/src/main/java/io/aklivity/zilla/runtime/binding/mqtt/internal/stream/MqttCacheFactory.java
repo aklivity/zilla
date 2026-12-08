@@ -199,6 +199,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Map<String, Integer> sharedCounters = new HashMap<>();
         private final String upstreamClientId = cacheClientId != null ? cacheClientId : "zilla:" + UUID.randomUUID();
         private final Map<String, Long> pendingWills = new HashMap<>();
+        private final Map<String, Integer> sessionExpiries = new HashMap<>();
+        private final Map<String, CacheSubscribeStream> detached = new HashMap<>();
         private UpstreamSessionStream upstream;
 
         private CacheBinding(
@@ -262,6 +264,16 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 });
             });
             pendingWills.put(clientId, cancelId);
+        }
+
+        private void discardDetached(
+            String clientId)
+        {
+            final CacheSubscribeStream previous = detached.remove(clientId);
+            if (previous != null)
+            {
+                previous.unsubscribe();
+            }
         }
 
         private void cancelWill(
@@ -634,6 +646,20 @@ public final class MqttCacheFactory implements MqttStreamFactory
             acceptBegin(begin, traceId);
             cache.cancelWill(clientId);
 
+            if ((flags & CLEAN_START_FLAG) != 0)
+            {
+                cache.discardDetached(clientId);
+            }
+
+            if (expiry > 0)
+            {
+                cache.sessionExpiries.put(clientId, expiry);
+            }
+            else
+            {
+                cache.sessionExpiries.remove(clientId);
+            }
+
             final MqttBeginExFW beginEx = mqttBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(mqttTypeId)
                 .session(s -> s
@@ -933,6 +959,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Deque<Delivery> queue = new ArrayDeque<>();
         private final UnsafeBufferEx payloadBuffer = new UnsafeBufferEx(new byte[0]);
 
+        private final String clientId;
         private int queuedBytes;
         private int nextPacketId = 1;
 
@@ -948,6 +975,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             super(sender, originId, routedId, initialId, affinity, authorization);
             this.cache = cache;
+            this.clientId = subscribe.clientId().asString();
             subscribe.filters().forEach(f -> filters.add(new Subscription(
                 this,
                 f.pattern().asString(),
@@ -966,6 +994,14 @@ public final class MqttCacheFactory implements MqttStreamFactory
             acceptBegin(begin, traceId);
             doReplyBegin(traceId, emptyRO);
 
+            final CacheSubscribeStream previous = cache.detached.remove(clientId);
+            if (previous != null)
+            {
+                queue.addAll(previous.queue);
+                queuedBytes += previous.queuedBytes;
+                previous.unsubscribe();
+            }
+
             filters.forEach(f -> cache.subscriptions.add(f.pattern, f));
             filters.forEach(this::replay);
         }
@@ -982,7 +1018,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onEnd(
             EndFW end)
         {
-            unsubscribe();
+            detachOrUnsubscribe();
             doReplyEnd(end.traceId());
         }
 
@@ -990,7 +1026,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onAbort(
             AbortFW abort)
         {
-            unsubscribe();
+            detachOrUnsubscribe();
             doReplyAbort(abort.traceId());
         }
 
@@ -998,8 +1034,46 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onReset(
             ResetFW reset)
         {
-            unsubscribe();
+            detachOrUnsubscribe();
             doInitialReset(reset.traceId());
+        }
+
+        private void detachOrUnsubscribe()
+        {
+            final Integer expiry = cache.sessionExpiries.get(clientId);
+
+            if (expiry != null)
+            {
+                queue.removeIf(d -> deliveryQos(d) == 0);
+                cache.discardDetached(clientId);
+                cache.detached.put(clientId, this);
+                signaler.signalAt(System.currentTimeMillis() + expiry * 1000L, WILL_SIGNAL_ID, id ->
+                {
+                    if (cache.detached.get(clientId) == this)
+                    {
+                        cache.discardDetached(clientId);
+                    }
+                });
+            }
+            else
+            {
+                unsubscribe();
+            }
+        }
+
+        private int deliveryQos(
+            Delivery delivery)
+        {
+            int subscribeQos = 0;
+            for (Subscription subscription : delivery.matched)
+            {
+                subscribeQos = Math.max(subscribeQos, subscription.qos);
+            }
+
+            final UnsafeBufferEx extension = new UnsafeBufferEx(delivery.message.extension);
+            final int publishQos = new MqttDataExFW().wrap(extension, 0, extension.capacity()).publish().qos();
+
+            return Math.min(publishQos, subscribeQos);
         }
 
         private void unsubscribe()
@@ -1028,7 +1102,10 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void enqueue(
             Delivery delivery)
         {
-            if (queuedBytes + delivery.message.payload.length <= MAXIMUM_QUEUED_BYTES)
+            final boolean detached = StreamState.replyClosed(state);
+
+            if (queuedBytes + delivery.message.payload.length <= MAXIMUM_QUEUED_BYTES &&
+                (!detached || deliveryQos(delivery) > 0))
             {
                 queue.add(delivery);
                 queuedBytes += delivery.message.payload.length;

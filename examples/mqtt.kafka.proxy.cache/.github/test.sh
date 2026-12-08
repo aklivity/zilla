@@ -107,6 +107,42 @@ for QOS in 1 2; do
   fi
 done
 
+# GIVEN offline delivery for a persistent session
+OFFLINE_COUNT=3
+OFFLINE_ID="offline-$$"
+OFFLINE_TOPIC="offline/$$"
+OFFLINE_WORK=$(mktemp -d)
+
+for QOS in 1 2; do
+  # WHEN a persistent subscriber disconnects and messages are published while it is offline
+  docker compose -p "$PROJECT" exec -T mosquitto-cli \
+    mosquitto_sub -V 5 -c -x 600 -q "$QOS" -i "$OFFLINE_ID-$QOS" -h zilla.examples.dev -p "$PORT" \
+      -t "$OFFLINE_TOPIC/$QOS" -W 2 > /dev/null 2>&1
+
+  for i in $(seq 1 "$OFFLINE_COUNT"); do
+    docker compose -p "$PROJECT" exec -T mosquitto-cli \
+      mosquitto_pub -V 5 -q "$QOS" -h zilla.examples.dev -p "$PORT" -t "$OFFLINE_TOPIC/$QOS" --message "$i"
+  done
+
+  # THEN the reconnected subscriber receives each offline message exactly once
+  docker compose -p "$PROJECT" exec -T mosquitto-cli \
+    mosquitto_sub -V 5 -c -x 600 -q "$QOS" -i "$OFFLINE_ID-$QOS" -h zilla.examples.dev -p "$PORT" \
+      -t "$OFFLINE_TOPIC/$QOS" -W 3 > "$OFFLINE_WORK/offline-$QOS.out" 2>/dev/null
+
+  seq 1 "$OFFLINE_COUNT" > "$OFFLINE_WORK/offline-expected"
+  echo QOS="$QOS"
+  echo RECEIVED="$(tr '\n' ' ' < "$OFFLINE_WORK/offline-$QOS.out")"
+  echo
+  if cmp -s "$OFFLINE_WORK/offline-$QOS.out" "$OFFLINE_WORK/offline-expected"; then
+    echo ✅
+  else
+    echo ❌
+    EXIT=1
+  fi
+done
+
+rm -rf "$OFFLINE_WORK"
+
 # GIVEN kafka is unavailable
 LOCAL_INPUT='Hello Local!'
 docker compose -p "$PROJECT" pause kafka
