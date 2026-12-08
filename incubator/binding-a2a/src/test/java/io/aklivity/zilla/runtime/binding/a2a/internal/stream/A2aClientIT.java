@@ -784,6 +784,55 @@ public class A2aClientIT
         k3po.finish();
     }
 
+    @Test
+    @Configuration("client.push.inline.yaml")
+    @Specification({
+        "${app}/send.message.push.inline/client",
+        "${net}/discover.send.message.push.inline/server"})
+    public void shouldSendMessagePushInline() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.task/client",
+        "${net}/discover.send.message.push.inline.task/server"})
+    public void shouldSendMessagePushInlineTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.contended.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.contended/client",
+        "${net}/discover.send.message.push.inline.contended/server"})
+    public void shouldSendMessagePushInlineContended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.streaming/client",
+        "${net}/discover.send.message.push.inline.streaming/server"})
+    public void shouldSendMessagePushInlineStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/send.message.push.payload.too.large/client"})
+    public void shouldRejectSendMessagePushPayloadTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
     public static String pushId()
     {
         return "c0ffee00c0ffee00c0ffee00c0ffee00";

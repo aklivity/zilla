@@ -1547,4 +1547,40 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline/client",
+        "${net}/discover.send.message.push.inline/server"})
+    public void shouldDiscoverSendMessagePushInline() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.task/client",
+        "${net}/discover.send.message.push.inline.task/server"})
+    public void shouldDiscoverSendMessagePushInlineTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.contended/client",
+        "${net}/discover.send.message.push.inline.contended/server"})
+    public void shouldDiscoverSendMessagePushInlineContended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.streaming/client",
+        "${net}/discover.send.message.push.inline.streaming/server"})
+    public void shouldDiscoverSendMessagePushInlineStreaming() throws Exception
+    {
+        k3po.finish();
+    }
 }

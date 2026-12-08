@@ -944,4 +944,49 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline/client",
+        "${app}/send.message.push.inline/server"})
+    public void shouldSendMessagePushInline() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.task/client",
+        "${app}/send.message.push.inline.task/server"})
+    public void shouldSendMessagePushInlineTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.contended/client",
+        "${app}/send.message.push.inline.contended/server"})
+    public void shouldSendMessagePushInlineContended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.streaming/client",
+        "${app}/send.message.push.inline.streaming/server"})
+    public void shouldSendMessagePushInlineStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.payload.too.large/client",
+        "${app}/send.message.push.payload.too.large/server"})
+    public void shouldRejectSendMessagePushPayloadTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
 }
