@@ -831,7 +831,6 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
         private long replyAck;
         private int replyMax;
         private int replyPad;
-        private long replyGrowth;
 
         private KafkaFetchProxy(
             long originId,
@@ -1041,8 +1040,6 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
                 final int length = encodeProgress - encodeOffset;
                 final int appended = length - payloadSize;
 
-                replyGrowth += appended;
-
                 delegate.onKafkaData(traceId, authorization, budgetId, reserved + appended, flags,
                     encodeBuffer, encodeOffset, length, extension);
             }
@@ -1159,7 +1156,7 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
             int padding,
             int capabilities)
         {
-            replyAck = Math.max(replyAck, delegate.replyAck - replyGrowth);
+            replyAck = Math.max(replyAck, delegate.replyAck - (delegate.replySeq - replySeq));
             replyMax = delegate.replyMax;
 
             doWindow(kafka, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
