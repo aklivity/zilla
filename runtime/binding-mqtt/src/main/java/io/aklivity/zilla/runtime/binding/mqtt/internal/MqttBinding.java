@@ -16,7 +16,10 @@
 package io.aklivity.zilla.runtime.binding.mqtt.internal;
 
 import io.aklivity.zilla.config.binding.mqtt.MqttBindingInfo;
+import io.aklivity.zilla.config.engine.BindingConfig;
+import io.aklivity.zilla.config.engine.ConfigException;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.runtime.common.feature.FeatureFilter;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.Binding;
 
@@ -45,14 +48,24 @@ public final class MqttBinding implements Binding
     public String originType(
         KindConfig kind)
     {
-        return kind == KindConfig.CLIENT ? NAME : null;
+        return kind == KindConfig.CLIENT || kind == KindConfig.CACHE ? NAME : null;
     }
 
     @Override
     public String routedType(
         KindConfig kind)
     {
-        return kind == KindConfig.SERVER ? NAME : null;
+        return kind == KindConfig.SERVER || kind == KindConfig.CACHE ? NAME : null;
+    }
+
+    @Override
+    public void validate(
+        BindingConfig binding)
+    {
+        if (binding.kind == KindConfig.CACHE && !FeatureFilter.isInternalEnabled())
+        {
+            throw new ConfigException(String.format("%s: kind %s is internal", binding.name, binding.kind));
+        }
     }
 
     @Override

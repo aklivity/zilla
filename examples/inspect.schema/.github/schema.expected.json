@@ -2168,7 +2168,8 @@
                         "remote_client",
                         "remote_server",
                         "cache_client",
-                        "cache_server"
+                        "cache_server",
+                        "cache"
                     ]
                 },
                 "options": {
@@ -8032,7 +8033,8 @@
                             "kind": {
                                 "enum": [
                                     "server",
-                                    "client"
+                                    "client",
+                                    "cache"
                                 ]
                             },
                             "catalog": false,
