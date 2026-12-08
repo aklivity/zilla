@@ -159,6 +159,11 @@ final class LlmReasoningScanner
         return releasing;
     }
 
+    boolean drained()
+    {
+        return releasing == 0 && event == IDLE;
+    }
+
     JsonStringView released()
     {
         return heldChars;

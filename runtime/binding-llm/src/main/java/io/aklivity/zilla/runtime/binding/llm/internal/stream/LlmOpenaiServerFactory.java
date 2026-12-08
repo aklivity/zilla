@@ -2724,9 +2724,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         int progress,
         int limit)
     {
-        return server.textType == LlmSectionType.ASSISTANT_TEXT
-            ? decodeTextScanned(server, traceId, authorization, buffer, progress, limit)
-            : decodeTextPiece(server, traceId, authorization, decodeText);
+        return decodeTextPiece(server, traceId, authorization, decodeText);
     }
 
     private int decodeTextContinue(
@@ -2758,7 +2756,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         final JsonStringView chars = parser.getStringView();
         final int length = chars.length();
 
-        server.onDecodeUserText(traceId, authorization, chars);
+        server.onDecodeText(traceId, authorization, chars);
 
         final int taken = server.textValueTaken;
 
@@ -2768,7 +2766,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
         if (taken == length)
         {
-            server.decoder = decodeTextTail;
+            server.endText();
             resume = server.position();
         }
         else
@@ -2808,7 +2806,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                     final JsonStringView chars = parser.getStringView();
                     final int length = chars.length();
 
-                    server.onDecodeUserText(traceId, authorization, chars);
+                    server.onDecodeText(traceId, authorization, chars);
 
                     paused = server.textValueTaken < length;
 
@@ -2821,7 +2819,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                     else if (!paused)
                     {
                         server.textValueTaken = 0;
-                        server.decoder = decodeTextTail;
+                        server.endText();
                     }
                     else if (deferred)
                     {
@@ -2863,85 +2861,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         }
 
         return paused && server.decoder == decodeTextHeld ? eventFrom : server.position();
-    }
-
-    private int decodeTextScanned(
-        LlmOpenaiServer server,
-        long traceId,
-        long authorization,
-        DirectBufferEx buffer,
-        int progress,
-        int limit)
-    {
-        final JsonParserEx parser = server.parser;
-
-        int eventFrom = server.position();
-
-        while (server.decoder == decodeText && parser.hasNextEvent())
-        {
-            final JsonEvent event = parser.nextEvent();
-            progress = decodeTextValue(server, traceId, authorization, buffer, progress, limit, event, eventFrom);
-
-            if (progress < 0)
-            {
-                break;
-            }
-
-            eventFrom = server.position();
-        }
-
-        return server.position();
-    }
-
-    private int decodeTextValue(
-        LlmOpenaiServer server,
-        long traceId,
-        long authorization,
-        DirectBufferEx buffer,
-        int progress,
-        int limit,
-        JsonEvent event,
-        int eventFrom)
-    {
-        final JsonParserEx parser = server.parser;
-
-        boolean stalled = false;
-
-        server.decoder = decodeText;
-
-        if (event == JsonEvent.VALUE_STRING)
-        {
-            final boolean deferred = parser.deferredBytes();
-            final JsonStringView chars = parser.getStringView();
-            final int length = chars.length();
-            final int take = server.onDecodeText(traceId, authorization, chars, !deferred, eventFrom);
-
-            if (!deferred && take == length)
-            {
-                server.textOpen = false;
-                server.decoder = server.textThen;
-            }
-            else if (take == length)
-            {
-                parser.consumed(take);
-            }
-            else
-            {
-                server.onDecodeParseError(traceId);
-            }
-
-            stalled = take < length;
-        }
-        else if (event == JsonEvent.VALUE_NULL && !server.textOpen)
-        {
-            server.decoder = server.textThen;
-        }
-        else
-        {
-            server.onDecodeParseError(traceId);
-        }
-
-        return stalled ? -1 : server.decoder == decodeIgnore ? limit : server.position();
     }
 
     private int decodeTextTail(
@@ -3237,7 +3156,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         return limit;
     }
 
-    private final class LlmOpenaiServer implements LlmReasoningScanner.Visitor
+    private final class LlmOpenaiServer
     {
         private final MessageConsumer network;
         private final long originId;
@@ -3631,12 +3550,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
         private boolean exact()
         {
-            final boolean text = decoder == decodeText || decoder == decodeTextContinue || decoder == decodeTextHeld ||
-                decoder == decodeTextTail;
-
-            return text
-                ? textType != LlmSectionType.ASSISTANT_TEXT
-                : block() || structure() || decoder == decodeRootEnd;
+            return decoder == decodeText || decoder == decodeTextContinue || decoder == decodeTextHeld ||
+                decoder == decodeTextTail || block() || structure() || decoder == decodeRootEnd;
         }
 
         private boolean block()
@@ -3723,7 +3638,12 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             textUnitTaken = 0;
             textTailTaken = 0;
 
-            if (type != LlmSectionType.ASSISTANT_TEXT)
+            if (type == LlmSectionType.ASSISTANT_TEXT)
+            {
+                scanner.begin();
+                scanSections = 0;
+            }
+            else
             {
                 onDecodeBlock(type, message, toolCallId);
             }
@@ -3954,65 +3874,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             }
         }
 
-        private int onDecodeText(
-            long traceId,
-            long authorization,
-            JsonStringView chars,
-            boolean fin,
-            int eventFrom)
-        {
-            final boolean scanning = textType == LlmSectionType.ASSISTANT_TEXT;
-
-            if (!textOpen)
-            {
-                scanner.begin();
-                scanSections = 0;
-                textOpen = true;
-            }
-
-            scanTraceId = traceId;
-            scanAuthorization = authorization;
-
-            final int length = chars.length();
-            final int take = textAllowance(chars, fin);
-            final boolean finished = scanning && fin && take == length;
-
-            if (scanning && take > 0)
-            {
-                scan(chars, 0, take);
-            }
-
-            if (finished)
-            {
-                scanner.end(this);
-                closeScan();
-
-                if (scanSections == 0)
-                {
-                    openScan(textType);
-                    closeScan();
-                }
-            }
-
-            return take;
-        }
-
-        private void scan(
-            JsonStringView chars,
-            int from,
-            int to)
-        {
-            if (textType == LlmSectionType.ASSISTANT_TEXT)
-            {
-                scanner.accept(chars, from, to, this);
-            }
-            else if (to > from)
-            {
-                text(chars, from, to);
-            }
-        }
-
-        private void onDecodeUserText(
+        private void onDecodeText(
             long traceId,
             long authorization,
             JsonStringView chars)
@@ -4021,57 +3883,82 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             scanTraceId = traceId;
             scanAuthorization = authorization;
 
-            final int length = chars.length();
-
-            while (textValueTaken < length && available() > 0)
+            if (textType == LlmSectionType.ASSISTANT_TEXT)
+            {
+                scanText(chars, chars.length());
+            }
+            else
             {
                 writeText(chars);
             }
+        }
+
+        private void endText()
+        {
+            if (textType == LlmSectionType.ASSISTANT_TEXT)
+            {
+                scanner.finish();
+            }
+
+            decoder = decodeTextTail;
         }
 
         private void writeText(
             JsonStringView chars)
         {
             final int length = chars.length();
+
+            while (textValueTaken < length && available() > 0)
+            {
+                textValueTaken += writePiece(chars, textValueTaken, length);
+            }
+        }
+
+        private int writePiece(
+            JsonStringView chars,
+            int from,
+            int to)
+        {
             final int prefix = REASONING_PREFIX.length - textPrefixTaken;
             final int framing = Math.min(prefix, available());
 
             int room = available() - framing;
             int written = framing;
+            int taken = from;
 
             extBuffer.putBytes(0, REASONING_PREFIX_BUFFER, textPrefixTaken, framing);
             textPrefixTaken += framing;
 
             if (framing == prefix)
             {
-                while (textValueTaken < length && room > 0)
+                while (taken < to && room > 0)
                 {
                     if (textUnitTaken == 0 && plain(chars))
                     {
-                        final int run = Math.min(room, length - textValueTaken);
+                        final int run = Math.min(room, to - taken);
 
-                        body.transfer(chars, textValueTaken, textValueTaken + run,
+                        body.transfer(chars, taken, taken + run,
                             pieceTarget.wrap(extBuffer.segment(), extBuffer.wrapAdjustment() + written));
-                        textValueTaken += run;
+                        taken += run;
                         written += run;
                         room -= run;
                         continue;
                     }
 
-                    final int width = unitWidth(chars, textValueTaken);
-                    final int encoded = body.length(chars, textValueTaken, textValueTaken + width);
+                    final int width = unitWidth(chars, taken);
+                    final int encoded = body.length(chars, taken, taken + width);
 
                     if (textUnitTaken == 0 && encoded <= room)
                     {
-                        body.transfer(chars, textValueTaken, textValueTaken + width,
+                        body.transfer(chars, taken, taken + width,
                             pieceTarget.wrap(extBuffer.segment(), extBuffer.wrapAdjustment() + written));
-                        textValueTaken += width;
+                        taken += width;
                         written += encoded;
                         room -= encoded;
                     }
                     else
                     {
-                        body.transfer(chars, textValueTaken, textValueTaken + width,
+                        body.transfer(chars, taken, taken + width,
                             pieceTarget.wrap(unitBuffer.segment(), unitBuffer.wrapAdjustment()));
 
                         final int part = Math.min(encoded - textUnitTaken, room);
@@ -4083,7 +3970,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
                         if (textUnitTaken == encoded)
                         {
-                            textValueTaken += width;
+                            taken += width;
                             textUnitTaken = 0;
                         }
                     }
@@ -4094,6 +3981,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             {
                 onDecodeData(scanTraceId, scanAuthorization, extBuffer, 0, written, false);
             }
+
+            return taken - from;
         }
 
         private boolean plain(
@@ -4114,9 +4003,21 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
         private void onDecodeTextTail()
         {
+            final boolean closed = textType == LlmSectionType.ASSISTANT_TEXT ? flushScanTail() : flushTextTail();
+
+            if (closed)
+            {
+                textOpen = false;
+                decoder = textThen;
+            }
+        }
+
+        private boolean flushTextTail()
+        {
             final int prefix = REASONING_PREFIX.length - textPrefixTaken;
             final int length = prefix + REASONING_SUFFIX.length;
             final int take = Math.min(available(), length - textTailTaken);
+            final boolean last = take > 0 && textTailTaken + take == length;
 
             if (take > 0)
             {
@@ -4127,196 +4028,123 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                         : REASONING_SUFFIX[index - prefix]);
                 }
 
-                final boolean last = textTailTaken + take == length;
-
                 textTailTaken += take;
                 onDecodeData(scanTraceId, scanAuthorization, extBuffer, 0, take, last);
-
-                if (last)
-                {
-                    textOpen = false;
-                    decoder = textThen;
-                }
             }
+
+            return last;
         }
 
-        private int textAllowance(
+        private void scanText(
             JsonStringView chars,
-            boolean fin)
+            int length)
         {
-            final int length = chars.length();
-            final boolean scanning = textType == LlmSectionType.ASSISTANT_TEXT;
-            final int boundary = scanning ? REASONING_PREFIX.length + REASONING_SUFFIX.length : 0;
-            final int closing = scanning ? scanner.capacity() : 0;
+            boolean stepped = true;
 
-            final int credit = available();
-
-            int cost = scanner.pending() + (scanType == null ? REASONING_PREFIX.length : 0);
-            int take = 0;
-            int index = 0;
-            boolean fits = true;
-
-            if (scanning)
+            while (stepped)
             {
-                final int tail = fin ? REASONING_SUFFIX.length + closing : 0;
-                final int total = cost + body.length(chars, 0, length) +
-                    delimiterStarts(chars) * boundary + tail;
+                final int kind = scanner.step(chars, textValueTaken, length);
 
-                if (total <= credit)
+                textValueTaken += scanner.taken();
+
+                stepped = switch (kind)
                 {
-                    take = length;
-                    index = length;
-                }
+                case LlmReasoningScanner.RUN -> scanRun(chars);
+                case LlmReasoningScanner.RELEASE -> scanRelease();
+                case LlmReasoningScanner.BEGIN, LlmReasoningScanner.END -> scanEvent();
+                default -> scanner.taken() > 0;
+                };
             }
-
-            while (fits && index < length)
-            {
-                final char c = chars.charAt(index);
-                final boolean pair = Character.isHighSurrogate(c) && index + 1 < length &&
-                    Character.isLowSurrogate(chars.charAt(index + 1));
-                final int width = pair ? 2 : 1;
-                final int next = cost + outputWidth(chars, index, width) + (c == '<' ? boundary : 0);
-                final boolean last = index + width == length;
-
-                fits = next + (last && fin ? REASONING_SUFFIX.length + closing : 0) <= credit;
-
-                if (fits)
-                {
-                    cost = next;
-                    index += width;
-                    take = index;
-                }
-            }
-
-            if (length == 0 && fin && cost + REASONING_SUFFIX.length + closing > credit)
-            {
-                take = -1;
-            }
-
-            return take;
         }
 
-        private int outputWidth(
-            JsonStringView chars,
-            int index,
-            int width)
-        {
-            return body.length(chars, index, index + width);
-        }
-
-        private int delimiterStarts(
+        private boolean scanRun(
             JsonStringView chars)
         {
-            int starts = 0;
+            final int to = scanner.runTo();
 
-            for (int index = 0, length = chars.length(); index < length; index++)
+            textValueTaken += scanPiece(chars, textValueTaken, to);
+
+            return textValueTaken == to;
+        }
+
+        private boolean scanRelease()
+        {
+            final int length = scanner.releasing();
+            final int taken = scanPiece(scanner.released(), 0, length);
+
+            scanner.released(taken);
+
+            return taken == length;
+        }
+
+        private boolean scanEvent()
+        {
+            final boolean closed = closeScan();
+
+            if (closed)
             {
-                if (chars.charAt(index) == '<')
+                scanner.settled();
+            }
+
+            return closed;
+        }
+
+        private int scanPiece(
+            JsonStringView chars,
+            int from,
+            int to)
+        {
+            if (scanType == null)
+            {
+                openScan(scanner.reasoning() ? LlmSectionType.ASSISTANT_REASONING : textType);
+            }
+
+            return writePiece(chars, from, to);
+        }
+
+        private boolean flushScanTail()
+        {
+            scanText(scanner.released(), 0);
+
+            boolean closed = false;
+
+            if (scanner.drained())
+            {
+                if (scanSections == 0)
                 {
-                    starts++;
+                    openScan(textType);
                 }
+
+                closed = closeScan();
             }
 
-            return starts;
-        }
-
-        @Override
-        public void text(
-            JsonStringView chars,
-            int from,
-            int to)
-        {
-            if (scanType != null && scanType != textType)
-            {
-                closeScan();
-            }
-
-            if (scanType == null)
-            {
-                openScan(textType);
-            }
-
-            final int encoded = encodePiece(chars, from, to);
-
-            onDecodeData(scanTraceId, scanAuthorization, extBuffer, 0, encoded, false);
-        }
-
-        @Override
-        public void reasoningBegin(
-            String tag)
-        {
-            closeScan();
-        }
-
-        @Override
-        public void reasoning(
-            JsonStringView chars,
-            int from,
-            int to)
-        {
-            if (scanType != null && scanType != LlmSectionType.ASSISTANT_REASONING)
-            {
-                closeScan();
-            }
-
-            if (scanType == null)
-            {
-                openScan(LlmSectionType.ASSISTANT_REASONING);
-                blockAttributes.reasoningTag(scanner.tag());
-            }
-
-            final int encoded = encodePiece(chars, from, to);
-
-            onDecodeData(scanTraceId, scanAuthorization, extBuffer, 0, encoded, false);
-        }
-
-        @Override
-        public void reasoningEnd()
-        {
-            closeScan();
+            return closed;
         }
 
         private void openScan(
             LlmSectionType type)
         {
             onDecodeBlock(type, message, textToolCallId);
+
+            if (type == LlmSectionType.ASSISTANT_REASONING)
+            {
+                blockAttributes.reasoningTag(scanner.tag());
+            }
+
             scanType = type;
             scanSections++;
+            textPrefixTaken = 0;
+            textTailTaken = 0;
         }
 
-        private void closeScan()
+        private boolean closeScan()
         {
-            if (scanType != null)
+            if (scanType != null && flushTextTail())
             {
-                final int length = encodePieceEnd();
-
-                onDecodeData(scanTraceId, scanAuthorization, extBuffer, 0, length, true);
                 scanType = null;
             }
-        }
 
-        private int encodePiece(
-            JsonStringView chars,
-            int from,
-            int to)
-        {
-            final int prefix = Flags.hasInit(blockFlags) ? REASONING_PREFIX.length : 0;
-            final int length = prefix + body.transfer(chars, from, to,
-                pieceTarget.wrap(extBuffer.segment(), extBuffer.wrapAdjustment() + prefix));
-
-            extBuffer.putBytes(0, REASONING_PREFIX_BUFFER, 0, prefix);
-
-            return length;
-        }
-
-        private int encodePieceEnd()
-        {
-            final int prefix = Flags.hasInit(blockFlags) ? REASONING_PREFIX.length : 0;
-
-            extBuffer.putBytes(0, REASONING_PREFIX_BUFFER, 0, prefix);
-            extBuffer.putBytes(prefix, REASONING_SUFFIX_BUFFER, 0, REASONING_SUFFIX.length);
-
-            return prefix + REASONING_SUFFIX.length;
+            return scanType == null;
         }
 
         private void beginToolCall()
