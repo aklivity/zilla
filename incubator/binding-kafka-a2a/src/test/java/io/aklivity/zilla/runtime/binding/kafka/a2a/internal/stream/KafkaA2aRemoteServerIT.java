@@ -143,6 +143,16 @@ public class KafkaA2aRemoteServerIT
         finishAndAwaitDeauthorized();
     }
 
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.reset/server",
+        "${app}/send.message.credentials.reset/server"})
+    public void shouldDeauthorizeWhenRequestReset() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
     private void finishAndAwaitDeauthorized() throws Exception
     {
         final CountDownLatch deauthorized = new CountDownLatch(1);

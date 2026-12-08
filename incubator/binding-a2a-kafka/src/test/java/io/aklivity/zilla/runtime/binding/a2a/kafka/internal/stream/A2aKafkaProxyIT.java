@@ -108,6 +108,16 @@ public class A2aKafkaProxyIT
     }
 
     @Test
+    @Configuration("proxy.authorization.inject.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${kafka}/send.message/server"})
+    public void shouldSendMessageWithoutCredentialsWhenAnonymousAndGuardInjects() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.guarded.yaml")
     @Specification({
         "${app}/send.message.not.authorized/client"})

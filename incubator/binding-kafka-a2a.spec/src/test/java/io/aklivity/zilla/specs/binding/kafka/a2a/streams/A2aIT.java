@@ -83,6 +83,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/send.message.credentials.reset/client",
+        "${app}/send.message.credentials.reset/server"})
+    public void shouldSendMessageWithCredentialsReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/get.task/client",
         "${app}/get.task/server"})
     public void shouldGetTask() throws Exception

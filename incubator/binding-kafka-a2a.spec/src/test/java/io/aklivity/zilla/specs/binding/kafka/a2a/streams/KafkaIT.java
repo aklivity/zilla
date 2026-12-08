@@ -83,6 +83,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.credentials.reset/client",
+        "${kafka}/send.message.credentials.reset/server"})
+    public void shouldSendMessageWithCredentialsReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.credentials.unauthorized/client",
         "${kafka}/send.message.credentials.unauthorized/server"})
     public void shouldRejectSendMessageWithUnauthorizedCredentials() throws Exception
