@@ -197,6 +197,28 @@ public class SchemaTest
         schema.validate("server.cache.publish.invalid.yaml");
     }
 
+    @Test
+    public void shouldValidateCachePublishSync()
+    {
+        JsonObject config = schema.validate("cache.publish.sync.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateCachePublishAsync()
+    {
+        JsonObject config = schema.validate("cache.publish.async.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectCacheWithoutPublish()
+    {
+        schema.validate("cache.publish.missing.yaml");
+    }
+
     @Test(expected = JsonException.class)
     public void shouldRejectServerWhenPublishTopicInvalid()
     {
