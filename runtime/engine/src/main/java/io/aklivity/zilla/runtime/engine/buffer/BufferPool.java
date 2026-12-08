@@ -61,17 +61,19 @@ public interface BufferPool
     int acquire(long streamId, int minCapacity);
 
     /**
-     * Ensures the span behind the given slot has at least the requested capacity, preserving its contents.
+     * Ensures the given slot has a span of at least the requested capacity, preserving its contents.
+     * When no slot is held, reserves a new span as {@code acquire(streamId, minCapacity)} does.
      * The returned reference may differ from the given slot, in which case the given slot is released.
      * Callers must obtain the buffer again after a successful call.
      *
-     * @param slot  reference to a previously acquired slot
+     * @param streamId  the stream identifier, used only when no slot is held
+     * @param slot  reference to a previously acquired slot, or {@code NO_SLOT}
      * @param minCapacity  the minimum capacity, in bytes, of the contiguous region
      *
      * @return  reference to the acquired span, or {@code NO_SLOT} if the request cannot be satisfied,
-     *          in which case the given slot remains acquired and unchanged
+     *          in which case the given slot, if any, remains acquired and unchanged
      */
-    int reacquire(int slot, int minCapacity);
+    int reacquire(long streamId, int slot, int minCapacity);
 
     /**
      * Returns the capacity of the span behind the given slot

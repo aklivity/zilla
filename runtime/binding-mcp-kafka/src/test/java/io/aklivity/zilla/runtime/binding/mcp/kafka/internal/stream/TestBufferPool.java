@@ -62,10 +62,13 @@ final class TestBufferPool implements BufferPool
 
     @Override
     public int reacquire(
+        long streamId,
         int slot,
         int minCapacity)
     {
-        return minCapacity <= slotCapacity() ? slot : NO_SLOT;
+        return slot == NO_SLOT
+            ? acquire(streamId, minCapacity)
+            : minCapacity <= slotCapacity() ? slot : NO_SLOT;
     }
 
     @Override

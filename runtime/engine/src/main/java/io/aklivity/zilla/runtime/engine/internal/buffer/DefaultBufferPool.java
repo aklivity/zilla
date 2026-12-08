@@ -167,40 +167,13 @@ public class DefaultBufferPool implements BufferPool
 
     @Override
     public int reacquire(
+        long streamId,
         int slot,
         int minCapacity)
     {
-        assert used.get(slot);
-
-        final int spanLength = spanLengthAt(slot);
-
-        int reacquired = slot;
-
-        if (minCapacity > spanLength << bitsPerSlot)
-        {
-            reacquired = NO_SLOT;
-
-            final long streamId = poolBuffer.getLong(usedIndex + (slot << 3));
-
-            if (minCapacity <= maxSpanCapacity)
-            {
-                final int newSpanLength = spanLengthOf(minCapacity);
-
-                reacquired = extendSpan(slot, spanLength, newSpanLength);
-
-                if (reacquired == NO_SLOT)
-                {
-                    reacquired = relocateSpan(slot, spanLength, newSpanLength, streamId);
-                }
-            }
-
-            if (reacquired == NO_SLOT)
-            {
-                exhausted.accept(1L);
-            }
-        }
-
-        return reacquired;
+        return slot == NO_SLOT
+            ? acquire(streamId, minCapacity)
+            : growSpan(slot, minCapacity);
     }
 
     @Override
@@ -284,6 +257,43 @@ public class DefaultBufferPool implements BufferPool
         this.used = that.used;
         this.usedIndex = that.usedIndex;
         this.slotByteBuffer = that.slotByteBuffer.duplicate();
+    }
+
+    private int growSpan(
+        int slot,
+        int minCapacity)
+    {
+        assert used.get(slot);
+
+        final int spanLength = spanLengthAt(slot);
+
+        int reacquired = slot;
+
+        if (minCapacity > spanLength << bitsPerSlot)
+        {
+            reacquired = NO_SLOT;
+
+            final long streamId = poolBuffer.getLong(usedIndex + (slot << 3));
+
+            if (minCapacity <= maxSpanCapacity)
+            {
+                final int newSpanLength = spanLengthOf(minCapacity);
+
+                reacquired = extendSpan(slot, spanLength, newSpanLength);
+
+                if (reacquired == NO_SLOT)
+                {
+                    reacquired = relocateSpan(slot, spanLength, newSpanLength, streamId);
+                }
+            }
+
+            if (reacquired == NO_SLOT)
+            {
+                exhausted.accept(1L);
+            }
+        }
+
+        return reacquired;
     }
 
     private int spanLengthOf(

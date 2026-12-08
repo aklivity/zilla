@@ -266,7 +266,7 @@ public class DefaultBufferPoolTest
         DefaultBufferPool pool = newPool(POOL_CAPACITY);
         int slot = pool.acquire(1L, 32);
 
-        assertEquals(slot, pool.reacquire(slot, 20));
+        assertEquals(slot, pool.reacquire(1L, slot, 20));
         assertEquals(32, pool.capacity(slot));
         assertEquals(2, pool.acquiredSlots());
     }
@@ -279,7 +279,7 @@ public class DefaultBufferPoolTest
         pool.release(slots[5]);
         pool.release(slots[6]);
 
-        int slot = pool.reacquire(4, 48);
+        int slot = pool.reacquire(1L, 4, 48);
 
         assertEquals(4, slot);
         assertEquals(48, pool.capacity(slot));
@@ -299,7 +299,7 @@ public class DefaultBufferPoolTest
             pool.release(slots[i]);
         }
 
-        int slot = pool.reacquire(4, 48);
+        int slot = pool.reacquire(1L, 4, 48);
 
         assertTrue(slot == 8 || slot == 9);
         assertEquals(48, pool.capacity(slot));
@@ -313,7 +313,7 @@ public class DefaultBufferPoolTest
         DefaultBufferPool pool = newPool(POOL_CAPACITY);
         acquireAllSingles(pool);
 
-        assertEquals(BufferPool.NO_SLOT, pool.reacquire(4, 48));
+        assertEquals(BufferPool.NO_SLOT, pool.reacquire(1L, 4, 48));
 
         assertEquals(SLOT_CAPACITY, pool.capacity(4));
         assertEquals(0x1004, pool.buffer(4).getInt(0));
@@ -330,7 +330,7 @@ public class DefaultBufferPoolTest
         int slot = pool.acquire(1L, 32);
         pool.buffer(slot).putInt(0, 0x2222);
 
-        assertEquals(BufferPool.NO_SLOT, pool.reacquire(slot, 65));
+        assertEquals(BufferPool.NO_SLOT, pool.reacquire(1L, slot, 65));
 
         assertEquals(32, pool.capacity(slot));
         assertEquals(0x2222, pool.buffer(slot).getInt(0));
@@ -388,6 +388,30 @@ public class DefaultBufferPoolTest
         pool.release(run2);
         assertEquals(3, pool.acquiredSlots());
         pool.release(run3);
+        assertEquals(0, pool.acquiredSlots());
+    }
+
+    @Test
+    public void reacquireShouldAcquireWhenNoSlotHeld()
+    {
+        DefaultBufferPool pool = newPool(POOL_CAPACITY);
+
+        int slot = pool.reacquire(7L, BufferPool.NO_SLOT, 40);
+
+        assertTrue(slot >= 0);
+        assertEquals(48, pool.capacity(slot));
+        assertEquals(3, pool.acquiredSlots());
+        assertTrue(exhausted.isEmpty());
+    }
+
+    @Test
+    public void reacquireShouldReportExhaustionWhenNoSlotHeld()
+    {
+        DefaultBufferPool pool = newPool(64);
+
+        assertEquals(BufferPool.NO_SLOT, pool.reacquire(7L, BufferPool.NO_SLOT, 65));
+
+        assertEquals(1, exhausted.size());
         assertEquals(0, pool.acquiredSlots());
     }
 }
