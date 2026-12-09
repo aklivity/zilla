@@ -25,6 +25,7 @@ import static org.junit.Assert.fail;
 
 import org.junit.Test;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.OctetsFW;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.String8FW;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner.UnionOctetsFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
@@ -178,6 +179,42 @@ public class UnionOctetsFWTest
                .build()
                .limit();
         flyweightRO.wrap(buffer,  0,  limit);
+        assertAllTestValuesReadCase2(flyweightRO);
+    }
+
+    @Test
+    public void shouldSetOctets4WithOctetsFW()
+    {
+        buffer.putStringWithoutLengthUtf8(60, "1234");
+        OctetsFW octets = new OctetsFW().wrap(buffer, 60, 64);
+
+        int limit = flyweightRW.wrap(buffer, 10, 50)
+            .octets4(octets)
+            .build()
+            .limit();
+        flyweightRO.wrap(buffer, 10, limit);
+
+        int size = setAllTestValuesCase1(expected, 10);
+        assertEquals(10 + size, limit);
+        assertEquals(1, flyweightRO.kind());
+        assertAllTestValuesReadCase1(flyweightRO);
+    }
+
+    @Test
+    public void shouldSetOctets16WithOctetsFW()
+    {
+        buffer.putStringWithoutLengthUtf8(60, "1234567890123456");
+        OctetsFW octets = new OctetsFW().wrap(buffer, 60, 76);
+
+        int limit = flyweightRW.wrap(buffer, 10, 50)
+            .octets16(octets)
+            .build()
+            .limit();
+        flyweightRO.wrap(buffer, 10, limit);
+
+        int size = setAllTestValuesCase2(expected, 10);
+        assertEquals(10 + size, limit);
+        assertEquals(2, flyweightRO.kind());
         assertAllTestValuesReadCase2(flyweightRO);
     }
 

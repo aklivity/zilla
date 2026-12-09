@@ -38,6 +38,8 @@ import io.aklivity.zilla.specs.binding.mqtt.internal.types.Array32FW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttBinaryFW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttExpirySignalFW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttExpirySignalLongFW;
+import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttPacketFW;
+import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttPacketState;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttPayloadFormat;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttPayloadFormatFW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttPublishFlags;
@@ -54,6 +56,7 @@ import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttUserPropertyFW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttWillMessageFW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttWillSignalFW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttWillSignalLongFW;
+import io.aklivity.zilla.specs.binding.mqtt.internal.types.OctetsFW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.String16FW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.Varint32FW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.stream.MqttBeginExFW;
@@ -280,6 +283,19 @@ public final class MqttFunctions
                 return this;
             }
 
+            public MqttSessionBeginExBuilder inbound(
+                String inbound)
+            {
+                return inboundBytes(inbound.getBytes(UTF_8));
+            }
+
+            public MqttSessionBeginExBuilder inboundBytes(
+                byte[] inbound)
+            {
+                sessionBeginExRW.inbound(b -> b.set(inbound));
+                return this;
+            }
+
             public MqttSessionBeginExBuilder subscribeQosMax(
                 int subscribeQosMax)
             {
@@ -398,6 +414,84 @@ public final class MqttFunctions
                     .flags(flagsBitset)
                     .pattern(pattern)
                     .shareName(shareName));
+                return this;
+            }
+
+            public MqttSubscribeBeginExBuilder generation(
+                long generation)
+            {
+                subscribeBeginExRW.generation(generation);
+                return this;
+            }
+
+            public MqttSubscribeBeginExBuilder outbound(
+                byte[] outbound)
+            {
+                subscribeBeginExRW.outbound(o -> o.set(outbound));
+                return this;
+            }
+
+            public MqttSubscribeBeginExBuilder outboundText(
+                String outbound)
+            {
+                return outbound(outbound.getBytes(UTF_8));
+            }
+
+            public MqttSubscribeBeginExBuilder packet(
+                int packetId,
+                String state,
+                String qosName,
+                String filter,
+                String metadata)
+            {
+                final int packetState = MqttPacketState.valueOf(state).value();
+                final int qos = MqttQoS.valueOf(qosName).ordinal();
+                subscribeBeginExRW.packetsItem(p -> p
+                    .packetId(packetId)
+                    .state(packetState)
+                    .qos(qos)
+                    .filter(filter)
+                    .metadata(m -> m.bytes(b -> b.set(metadata.getBytes(UTF_8)))));
+                return this;
+            }
+
+            public MqttSubscribeBeginExBuilder sharedPacket(
+                int packetId,
+                String state,
+                String qosName,
+                String shareName,
+                String filter,
+                String metadata)
+            {
+                final int packetState = MqttPacketState.valueOf(state).value();
+                final int qos = MqttQoS.valueOf(qosName).ordinal();
+                subscribeBeginExRW.packetsItem(p -> p
+                    .packetId(packetId)
+                    .state(packetState)
+                    .qos(qos)
+                    .shareName(shareName)
+                    .filter(filter)
+                    .metadata(m -> m.bytes(b -> b.set(metadata.getBytes(UTF_8)))));
+                return this;
+            }
+
+            public MqttSubscribeBeginExBuilder sharedPacketBytes(
+                int packetId,
+                String state,
+                String qosName,
+                String shareName,
+                String filter,
+                byte[] metadata)
+            {
+                final int packetState = MqttPacketState.valueOf(state).value();
+                final int qos = MqttQoS.valueOf(qosName).ordinal();
+                subscribeBeginExRW.packetsItem(p -> p
+                    .packetId(packetId)
+                    .state(packetState)
+                    .qos(qos)
+                    .shareName(shareName)
+                    .filter(filter)
+                    .metadata(m -> m.bytes(b -> b.set(metadata))));
                 return this;
             }
 
@@ -609,6 +703,20 @@ public final class MqttFunctions
                 String value)
             {
                 subscribeDataExRW.propertiesItem(p -> p.key(name).value(value));
+                return this;
+            }
+
+            public MqttSubscribeDataExBuilder metadata(
+                String metadata)
+            {
+                subscribeDataExRW.metadata(m -> m.bytes(b -> b.set(metadata.getBytes(UTF_8))));
+                return this;
+            }
+
+            public MqttSubscribeDataExBuilder metadataBytes(
+                byte[] metadata)
+            {
+                subscribeDataExRW.metadata(m -> m.bytes(b -> b.set(metadata)));
                 return this;
             }
 
@@ -838,6 +946,19 @@ public final class MqttFunctions
                 return this;
             }
 
+            public MqttSessionFlushExBuilder inbound(
+                String inbound)
+            {
+                return inboundBytes(inbound.getBytes(UTF_8));
+            }
+
+            public MqttSessionFlushExBuilder inboundBytes(
+                byte[] inbound)
+            {
+                sessionFlushExRW.inbound(b -> b.set(inbound));
+                return this;
+            }
+
             public MqttFlushExBuilder build()
             {
                 final MqttSessionFlushExFW sessionFlushEx = sessionFlushExRW.build();
@@ -874,6 +995,19 @@ public final class MqttFunctions
             {
                 subscribeFlushExRW.state(MqttOffsetStateFlags.valueOf(state).ordinal());
                 return this;
+            }
+
+            public MqttSubscribeFlushExBuilder outbound(
+                byte[] outbound)
+            {
+                subscribeFlushExRW.outbound(o -> o.set(outbound));
+                return this;
+            }
+
+            public MqttSubscribeFlushExBuilder outboundText(
+                String outbound)
+            {
+                return outbound(outbound.getBytes(UTF_8));
             }
 
             public MqttSubscribeFlushExBuilder reasonCode(
@@ -1828,6 +1962,10 @@ public final class MqttFunctions
             private String16FW clientId;
             private Integer qos;
             private Array32FW.Builder<MqttTopicFilterFW.Builder, MqttTopicFilterFW> filters;
+            private Long generation;
+            private Array32FW.Builder<MqttPacketFW.Builder, MqttPacketFW> packets;
+            private byte[] outbound;
+            private boolean withoutOutbound;
 
             private MqttSubscribeBeginExMatcherBuilder()
             {
@@ -1924,9 +2062,109 @@ public final class MqttFunctions
                 return this;
             }
 
+            public MqttSubscribeBeginExMatcherBuilder generation(
+                long generation)
+            {
+                this.generation = generation;
+                return this;
+            }
+
+            public MqttSubscribeBeginExMatcherBuilder outbound(
+                byte[] outbound)
+            {
+                this.outbound = outbound;
+                return this;
+            }
+
+            public MqttSubscribeBeginExMatcherBuilder outboundText(
+                String outbound)
+            {
+                return outbound(outbound.getBytes(UTF_8));
+            }
+
+            public MqttSubscribeBeginExMatcherBuilder withoutOutbound()
+            {
+                this.withoutOutbound = true;
+                return this;
+            }
+
+            public MqttSubscribeBeginExMatcherBuilder packet(
+                int packetId,
+                String state,
+                String qosName,
+                String filter,
+                String metadata)
+            {
+                final int packetState = MqttPacketState.valueOf(state).value();
+                final int qos = MqttQoS.valueOf(qosName).ordinal();
+                supplyPackets().item(i -> i
+                    .packetId(packetId)
+                    .state(packetState)
+                    .qos(qos)
+                    .filter(filter)
+                    .metadata(m -> m.bytes(b -> b.set(metadata.getBytes(UTF_8)))));
+                return this;
+            }
+
+            public MqttSubscribeBeginExMatcherBuilder sharedPacket(
+                int packetId,
+                String state,
+                String qosName,
+                String shareName,
+                String filter,
+                String metadata)
+            {
+                final int packetState = MqttPacketState.valueOf(state).value();
+                final int qos = MqttQoS.valueOf(qosName).ordinal();
+                supplyPackets().item(i -> i
+                    .packetId(packetId)
+                    .state(packetState)
+                    .qos(qos)
+                    .shareName(shareName)
+                    .filter(filter)
+                    .metadata(m -> m.bytes(b -> b.set(metadata.getBytes(UTF_8)))));
+                return this;
+            }
+
+            public MqttSubscribeBeginExMatcherBuilder noPackets()
+            {
+                supplyPackets();
+                return this;
+            }
+
+            public MqttSubscribeBeginExMatcherBuilder sharedPacketBytes(
+                int packetId,
+                String state,
+                String qosName,
+                String shareName,
+                String filter,
+                byte[] metadata)
+            {
+                final int packetState = MqttPacketState.valueOf(state).value();
+                final int qos = MqttQoS.valueOf(qosName).ordinal();
+                supplyPackets().item(i -> i
+                    .packetId(packetId)
+                    .state(packetState)
+                    .qos(qos)
+                    .shareName(shareName)
+                    .filter(filter)
+                    .metadata(m -> m.bytes(b -> b.set(metadata))));
+                return this;
+            }
+
             public MqttBeginExMatcherBuilder build()
             {
                 return MqttBeginExMatcherBuilder.this;
+            }
+
+            private Array32FW.Builder<MqttPacketFW.Builder, MqttPacketFW> supplyPackets()
+            {
+                if (packets == null)
+                {
+                    this.packets = new Array32FW.Builder<>(new MqttPacketFW.Builder(), new MqttPacketFW())
+                        .wrap(new UnsafeBufferEx(new byte[1024]), 0, 1024);
+                }
+                return packets;
             }
 
             private boolean match(
@@ -1935,7 +2173,39 @@ public final class MqttFunctions
                 final MqttSubscribeBeginExFW subscribeBeginEx = beginEx.subscribe();
                 return matchClientId(subscribeBeginEx) &&
                     matchQos(subscribeBeginEx) &&
-                    matchFilters(subscribeBeginEx);
+                    matchFilters(subscribeBeginEx) &&
+                    matchGeneration(subscribeBeginEx) &&
+                    matchPackets(subscribeBeginEx) &&
+                    matchOutbound(subscribeBeginEx);
+            }
+
+            private boolean matchOutbound(
+                final MqttSubscribeBeginExFW subscribeBeginEx)
+            {
+                final OctetsFW actual = subscribeBeginEx.outbound();
+                final boolean absent = actual == null || actual.sizeof() == 0;
+                boolean match = withoutOutbound ? absent : outbound == null;
+
+                if (!match && !withoutOutbound && !absent && actual.sizeof() == outbound.length)
+                {
+                    final byte[] actualBytes = new byte[actual.sizeof()];
+                    actual.buffer().getBytes(actual.offset(), actualBytes);
+                    match = Arrays.equals(outbound, actualBytes);
+                }
+
+                return match;
+            }
+
+            private boolean matchGeneration(
+                final MqttSubscribeBeginExFW subscribeBeginEx)
+            {
+                return generation == null || generation == subscribeBeginEx.generation();
+            }
+
+            private boolean matchPackets(
+                final MqttSubscribeBeginExFW subscribeBeginEx)
+            {
+                return packets == null || packets.build().equals(subscribeBeginEx.packets());
             }
 
             private boolean matchClientId(
@@ -1967,6 +2237,7 @@ public final class MqttFunctions
             private Integer subscribeQosMax;
             private Integer publishQosMax;
             private Integer packetSizeMax;
+            private byte[] inbound;
 
             private MqttSessionBeginExMatcherBuilder()
             {
@@ -1991,6 +2262,19 @@ public final class MqttFunctions
                 int packetId)
             {
                 this.packetIds.add(packetId);
+                return this;
+            }
+
+            public MqttSessionBeginExMatcherBuilder inbound(
+                String inbound)
+            {
+                return inboundBytes(inbound.getBytes(UTF_8));
+            }
+
+            public MqttSessionBeginExMatcherBuilder inboundBytes(
+                byte[] inbound)
+            {
+                this.inbound = inbound;
                 return this;
             }
 
@@ -2045,6 +2329,7 @@ public final class MqttFunctions
                 return matchFlags(sessionBeginEx) &&
                     matchClientId(sessionBeginEx) &&
                     matchPacketIds(sessionBeginEx) &&
+                    matchInbound(sessionBeginEx) &&
                     matchExpiry(sessionBeginEx) &&
                     matchSubscribeQosMax(sessionBeginEx) &&
                     matchPublishQosMax(sessionBeginEx) &&
@@ -2067,6 +2352,23 @@ public final class MqttFunctions
                 while (!match && ids.hasNext())
                 {
                     match = packetIds.contains(ids.nextInt());
+                }
+                return match;
+            }
+
+            private boolean matchInbound(
+                final MqttSessionBeginExFW sessionBeginEx)
+            {
+                boolean match = inbound == null;
+                if (!match)
+                {
+                    final int length = sessionBeginEx.inbound() == null ? 0 : sessionBeginEx.inbound().sizeof();
+                    final byte[] actual = new byte[length];
+                    if (length > 0)
+                    {
+                        sessionBeginEx.inbound().buffer().getBytes(sessionBeginEx.inbound().offset(), actual);
+                    }
+                    match = Arrays.equals(inbound, actual);
                 }
                 return match;
             }
@@ -2194,6 +2496,8 @@ public final class MqttFunctions
         {
             private MqttBinaryFW.Builder correlationRW;
             private final DirectBufferEx correlationRO = new UnsafeBufferEx(0, 0);
+            private MqttBinaryFW.Builder metadataRW;
+            private final DirectBufferEx metadataRO = new UnsafeBufferEx(0, 0);
             private String16FW topic;
             private Integer packetId;
             private Integer qos;
@@ -2315,6 +2619,30 @@ public final class MqttFunctions
                 return this;
             }
 
+            public MqttSubscribeDataExMatcherBuilder metadata(
+                String metadata)
+            {
+                assert metadataRW == null;
+                metadataRW = new MqttBinaryFW.Builder().wrap(new UnsafeBufferEx(new byte[1024]), 0, 1024);
+
+                metadataRO.wrap(metadata.getBytes(UTF_8));
+                metadataRW.bytes(metadataRO, 0, metadataRO.capacity());
+
+                return this;
+            }
+
+            public MqttSubscribeDataExMatcherBuilder metadataBytes(
+                byte[] metadata)
+            {
+                assert metadataRW == null;
+                metadataRW = new MqttBinaryFW.Builder().wrap(new UnsafeBufferEx(new byte[1024]), 0, 1024);
+
+                metadataRO.wrap(metadata);
+                metadataRW.bytes(metadataRO, 0, metadataRO.capacity());
+
+                return this;
+            }
+
             public MqttSubscribeDataExMatcherBuilder userProperty(
                 String name,
                 String value)
@@ -2349,7 +2677,8 @@ public final class MqttFunctions
                     matchFormat(subscribeDataEx) &&
                     matchResponseTopic(subscribeDataEx) &&
                     matchCorrelation(subscribeDataEx) &&
-                    matchUserProperties(subscribeDataEx);
+                    matchUserProperties(subscribeDataEx) &&
+                    matchMetadata(subscribeDataEx);
             }
 
             private boolean matchDeferred(
@@ -2416,6 +2745,12 @@ public final class MqttFunctions
                 final MqttSubscribeDataExFW data)
             {
                 return correlationRW == null || correlationRW.build().equals(data.correlation());
+            }
+
+            private boolean matchMetadata(
+                final MqttSubscribeDataExFW data)
+            {
+                return metadataRW == null || metadataRW.build().equals(data.metadata());
             }
 
             private boolean matchUserProperties(
@@ -2643,6 +2978,15 @@ public final class MqttFunctions
             return matcherBuilder;
         }
 
+        public MqttSubscribeFlushExMatcherBuilder subscribe()
+        {
+            final MqttSubscribeFlushExMatcherBuilder matcherBuilder = new MqttSubscribeFlushExMatcherBuilder();
+
+            this.kind = MqttExtensionKind.SUBSCRIBE.value();
+            this.caseMatcher = matcherBuilder::match;
+            return matcherBuilder;
+        }
+
         public MqttSessionFlushExMatcherBuilder session()
         {
             final MqttSessionFlushExMatcherBuilder matcherBuilder = new MqttSessionFlushExMatcherBuilder();
@@ -2754,9 +3098,53 @@ public final class MqttFunctions
             }
         }
 
+        public final class MqttSubscribeFlushExMatcherBuilder
+        {
+            private byte[] outbound;
+
+            private MqttSubscribeFlushExMatcherBuilder()
+            {
+            }
+
+            public MqttSubscribeFlushExMatcherBuilder outbound(
+                byte[] outbound)
+            {
+                this.outbound = outbound;
+                return this;
+            }
+
+            public MqttSubscribeFlushExMatcherBuilder outboundText(
+                String outbound)
+            {
+                return outbound(outbound.getBytes(UTF_8));
+            }
+
+            public MqttFlushExMatcherBuilder build()
+            {
+                return MqttFlushExMatcherBuilder.this;
+            }
+
+            private boolean match(
+                MqttFlushExFW flushEx)
+            {
+                final OctetsFW actual = flushEx.subscribe().outbound();
+                boolean match = outbound == null;
+
+                if (!match && actual != null && actual.sizeof() == outbound.length)
+                {
+                    final byte[] actualBytes = new byte[actual.sizeof()];
+                    actual.buffer().getBytes(actual.offset(), actualBytes);
+                    match = Arrays.equals(outbound, actualBytes);
+                }
+
+                return match;
+            }
+        }
+
         public final class MqttSessionFlushExMatcherBuilder
         {
             private Integer packetId;
+            private byte[] inbound;
 
             private MqttSessionFlushExMatcherBuilder()
             {
@@ -2769,6 +3157,19 @@ public final class MqttFunctions
                 return this;
             }
 
+            public MqttSessionFlushExMatcherBuilder inbound(
+                String inbound)
+            {
+                return inboundBytes(inbound.getBytes(UTF_8));
+            }
+
+            public MqttSessionFlushExMatcherBuilder inboundBytes(
+                byte[] inbound)
+            {
+                this.inbound = inbound;
+                return this;
+            }
+
             public MqttFlushExMatcherBuilder build()
             {
                 return MqttFlushExMatcherBuilder.this;
@@ -2778,7 +3179,25 @@ public final class MqttFunctions
                 MqttFlushExFW flushEx)
             {
                 final MqttSessionFlushExFW sessionFlushEx = flushEx.session();
-                return matchPacketId(sessionFlushEx);
+                return matchPacketId(sessionFlushEx) &&
+                    matchInbound(sessionFlushEx);
+            }
+
+            private boolean matchInbound(
+                final MqttSessionFlushExFW flush)
+            {
+                boolean match = inbound == null;
+                if (!match)
+                {
+                    final int length = flush.inbound() == null ? 0 : flush.inbound().sizeof();
+                    final byte[] actual = new byte[length];
+                    if (length > 0)
+                    {
+                        flush.inbound().buffer().getBytes(flush.inbound().offset(), actual);
+                    }
+                    match = Arrays.equals(inbound, actual);
+                }
+                return match;
             }
 
             private boolean matchPacketId(

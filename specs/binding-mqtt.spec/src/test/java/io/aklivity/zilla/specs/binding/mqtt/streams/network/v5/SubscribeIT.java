@@ -431,6 +431,42 @@ public class SubscribeIT
 
     @Test
     @Specification({
+        "${net}/subscribe.pubrel.while.publish.fragmented/client",
+        "${net}/subscribe.pubrel.while.publish.fragmented/server"})
+    public void shouldDeferPubrelWhilePublishFragmentedQoS2() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.pingresp.while.publish.fragmented/client",
+        "${net}/subscribe.pingresp.while.publish.fragmented/server"})
+    public void shouldDeferPingRespWhilePublishFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.end.while.publish.fragmented/client",
+        "${net}/subscribe.end.while.publish.fragmented/server"})
+    public void shouldAbortNetworkWhenSubscribeEndsWhilePublishFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.abort.while.publish.fragmented/client",
+        "${net}/subscribe.abort.while.publish.fragmented/server"})
+    public void shouldAbortNetworkWhenSubscribeAbortsWhilePublishFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/subscribe.receive.message.qos2.pubrec.failure.reason.codes/client",
         "${net}/subscribe.receive.message.qos2.pubrec.failure.reason.codes/server"})
     public void shouldReceiveMessageQoS2AfterPubrecFailureReasonCodes() throws Exception
@@ -1473,6 +1509,81 @@ public class SubscribeIT
         "${net}/subscribe.reject.truncated.body/client",
         "${net}/subscribe.reject.truncated.body/server"})
     public void shouldRejectSubscribeTruncatedBody() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.shared.reconnect.replay.qos2.unreceived.message/client",
+        "${net}/subscribe.shared.reconnect.replay.qos2.unreceived.message/server"})
+    public void shouldSubscribeSharedReconnectReplayQos2UnreceivedMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.shared.reconnect.replay.qos2.incomplete.message/client",
+        "${net}/subscribe.shared.reconnect.replay.qos2.incomplete.message/server"})
+    public void shouldSubscribeSharedReconnectReplayQos2IncompleteMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.shared.reconnect.abandon.qos2.unreceived.message/client",
+        "${net}/subscribe.shared.reconnect.abandon.qos2.unreceived.message/server"})
+    public void shouldSubscribeSharedReconnectAbandonQos2UnreceivedMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.shared.reconnect.clean.start.discard.qos2.packets/client",
+        "${net}/subscribe.shared.reconnect.clean.start.discard.qos2.packets/server"})
+    public void shouldSubscribeSharedReconnectCleanStartDiscardQos2Packets() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.shared.reconnect.session.end.discard.qos2.packets/client",
+        "${net}/subscribe.shared.reconnect.session.end.discard.qos2.packets/server"})
+    public void shouldSubscribeSharedReconnectSessionEndDiscardQos2Packets() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.shared.rejoin.after.disconnect.new.generation/client",
+        "${net}/subscribe.shared.rejoin.after.disconnect.new.generation/server"})
+    public void shouldSubscribeSharedRejoinAfterDisconnectNewGeneration() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.shared.rejoin.after.session.expiry.new.generation/client",
+        "${net}/subscribe.shared.rejoin.after.session.expiry.new.generation/server"})
+    public void shouldSubscribeSharedRejoinAfterSessionExpiryNewGeneration() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("FIRST_CLOSED");
+        k3po.notifyBarrier("SESSION_EXPIRED");
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.shared.reconnect.replay.qos2.after.idle/client",
+        "${net}/subscribe.shared.reconnect.replay.qos2.after.idle/server"})
+    public void shouldSubscribeSharedReconnectReplayQos2AfterIdle() throws Exception
     {
         k3po.finish();
     }

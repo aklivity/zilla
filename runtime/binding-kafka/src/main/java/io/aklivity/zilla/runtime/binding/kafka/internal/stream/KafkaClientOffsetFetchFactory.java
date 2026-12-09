@@ -163,8 +163,8 @@ public final class KafkaClientOffsetFetchFactory extends KafkaClientSaslHandshak
         this.signaler = signaler;
         this.streamFactory = streamFactory;
         this.resolveSasl = resolveSasl;
-        this.writeBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
+        this.writeBuffer = context.writeBuffer("write");
+        this.extBuffer = context.writeBuffer("extension");
         this.decodePool = context.bufferPool();
         this.encodePool = context.bufferPool();
         this.supplyBinding = supplyBinding;
@@ -530,11 +530,8 @@ public final class KafkaClientOffsetFetchFactory extends KafkaClientSaslHandshak
                 break decode;
             }
 
-            progress = responseHeader.limit();
-
-            client.decodeableResponseBytes = responseHeader.length();
-
-            final OffsetFetchResponseFW offsetFetchResponse = offsetFetchResponseRO.tryWrap(buffer, progress, limit);
+            final OffsetFetchResponseFW offsetFetchResponse =
+                offsetFetchResponseRO.tryWrap(buffer, responseHeader.limit(), limit);
             if (offsetFetchResponse == null)
             {
                 break decode;
@@ -542,7 +539,7 @@ public final class KafkaClientOffsetFetchFactory extends KafkaClientSaslHandshak
 
             progress = offsetFetchResponse.limit();
 
-            client.decodeableResponseBytes -= offsetFetchResponse.sizeof();
+            client.decodeableResponseBytes = responseHeader.length() - offsetFetchResponse.sizeof();
             assert client.decodeableResponseBytes >= 0;
 
             client.decodeableTopics = offsetFetchResponse.topicCount();

@@ -18,6 +18,7 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generated;
 import static java.nio.ByteBuffer.allocateDirect;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.fail;
 
 import org.junit.Test;
 
@@ -231,5 +232,67 @@ public class Varuint32nFWTest
         expected.putByte(10, (byte) 0x18);
         varuint32nRW.wrap(buffer, 10, 11)
             .set(268435455);
+    }
+
+    @Test
+    public void shouldNotWriteBeyondMaxLimitWhenSetValueDoesNotFit() throws Exception
+    {
+        Varuint32nFW.Builder builder = varuint32nRW.wrap(buffer, 10, 12);
+
+        try
+        {
+            builder.set(268435455);
+            fail("Exception not thrown");
+        }
+        catch (IndexOutOfBoundsException ex)
+        {
+            assertUntouched(10, 13);
+        }
+    }
+
+    @Test
+    public void shouldNotWriteBeyondMaxLimitWhenSetPaddedValueDoesNotFit() throws Exception
+    {
+        Varuint32nFW.Builder builder = varuint32nRW.wrap(buffer, 10, 12);
+
+        try
+        {
+            builder.set(0, 2);
+            fail("Exception not thrown");
+        }
+        catch (IndexOutOfBoundsException ex)
+        {
+            assertUntouched(10, 13);
+        }
+    }
+
+    @Test
+    public void shouldSetValueThatFitsExactly() throws Exception
+    {
+        int limit = varuint32nRW.wrap(buffer, 10, 12).set(127).build().limit();
+
+        assertEquals(12, limit);
+        assertEquals(127, varuint32nRO.wrap(buffer, 10, limit).value());
+        assertUntouched(12, 13);
+    }
+
+    @Test
+    public void shouldSetPaddedValueThatFitsExactly() throws Exception
+    {
+        int limit = varuint32nRW.wrap(buffer, 10, 13).set(0, 2).build().limit();
+
+        assertEquals(13, limit);
+        assertEquals(0, varuint32nRO.wrap(buffer, 10, limit).value());
+        assertUntouched(13, 14);
+    }
+
+    private void assertUntouched(
+        int fromIndex,
+        int toIndex)
+    {
+        for (int index = fromIndex; index < toIndex; index++)
+        {
+            assertEquals("index " + index, (byte) 0xab, buffer.getByte(index));
+        }
     }
 }

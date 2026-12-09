@@ -19,6 +19,7 @@ import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NATIVE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NETWORK;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BUFFER_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
@@ -1301,7 +1302,7 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
             {
                 if (memberType == AstType.INT24 || memberType == AstType.UINT24)
                 {
-                    return addInt24Member(name);
+                    return addInt24Member(name, memberType);
                 }
                 String getterName = String.format("get%s", TYPE_NAMES.get(memberTypeName));
                 if (getterName == null)
@@ -1421,21 +1422,20 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
         }
 
         private MemberAccessorGenerator addInt24Member(
-            String name)
+            String name,
+            AstType memberType)
         {
             String offsetStatement = kindTypeName.isPrimitive() ? String.format("int offset = offset() + %s", offset(name)) :
                 String.format("int offset = %s.limit()", enumRO(kindTypeName));
+            CodeBlock.Builder codeBlock = CodeBlock.builder()
+                .addStatement(offsetStatement)
+                .add("$[").add("return ");
+            StructFlyweightGenerator.addMediumGet(codeBlock, memberType, byteOrder, "offset");
+            codeBlock.add(";\n$]");
             builder.addMethod(methodBuilder(getAs(name))
                 .addModifiers(PUBLIC)
                 .returns(TypeName.INT)
-                .addStatement(offsetStatement)
-                .addStatement("int bits = (buffer().getByte(offset) & 0xff) << 16 | (buffer().getByte(offset + 1) & 0xff) << 8 " +
-                    "| (buffer().getByte(offset + 2) & 0xff)")
-                .beginControlFlow("if ($T.NATIVE_BYTE_ORDER != $T.BIG_ENDIAN)", BUFFER_UTIL_TYPE, ByteOrder.class)
-                .addStatement("bits = (buffer().getByte(offset) & 0xff) | (buffer().getByte(offset + 1) & 0xff) << 8 | " +
-                    "(buffer().getByte(offset + 2) & 0xff) << 16")
-                .endControlFlow()
-                .addStatement("return bits")
+                .addCode(codeBlock.build())
                 .build());
             return this;
         }
@@ -3077,18 +3077,31 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
             {
                 String offsetStatement = kindTypeName.isPrimitive() ? String.format("int offset = offset() + %s",
                     offset(memberName)) : "int offset = limit()";
-                return code.addStatement(offsetStatement)
-                    .beginControlFlow("if ($T.NATIVE_BYTE_ORDER != $T.BIG_ENDIAN)", BUFFER_UTIL_TYPE, ByteOrder.class)
-                    .addStatement("buffer().putByte(offset, (byte) (value >> 16))")
-                    .addStatement("buffer().putByte(offset + 1, (byte) (value >> 8))")
-                    .addStatement("buffer().putByte(offset + 2, (byte) value)")
-                    .endControlFlow()
-                    .beginControlFlow("else")
-                    .addStatement("buffer().putByte(offset, (byte) value)")
-                    .addStatement("buffer().putByte(offset + 1, (byte) (value >> 8))")
-                    .addStatement("buffer().putByte(offset + 2, (byte) (value >> 16))")
-                    .endControlFlow()
-                    .addStatement("limit(newLimit)");
+                code.addStatement(offsetStatement);
+                if (byteOrder == NETWORK)
+                {
+                    addMediumPut(code, "offset", "offset + 1", "offset + 2");
+                }
+                else
+                {
+                    code.beginControlFlow("if ($T.NATIVE_BYTE_ORDER == $T.BIG_ENDIAN)", BUFFER_UTIL_TYPE, ByteOrder.class);
+                    addMediumPut(code, "offset", "offset + 1", "offset + 2");
+                    code.nextControlFlow("else");
+                    addMediumPut(code, "offset + 2", "offset + 1", "offset");
+                    code.endControlFlow();
+                }
+                return code.addStatement("limit(newLimit)");
+            }
+
+            private void addMediumPut(
+                CodeBlock.Builder code,
+                String highOffset,
+                String middleOffset,
+                String lowOffset)
+            {
+                code.addStatement("buffer().putByte($L, (byte) (value >> 16))", highOffset)
+                    .addStatement("buffer().putByte($L, (byte) (value >> 8))", middleOffset)
+                    .addStatement("buffer().putByte($L, (byte) value)", lowOffset);
             }
 
             public CodeBlock.Builder addNonPrimitiveMember(
@@ -4427,6 +4440,12 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
                         .addStatement("newItem = flyweight().wrap(buffer(), array.limit(), limit(), array.flyweight())")
                         .endControlFlow()
                         .addStatement("return newItem")
+                        .build());
+                    builder.addMethod(methodBuilder("rebuilds")
+                        .addAnnotation(Override.class)
+                        .addModifiers(PUBLIC)
+                        .returns(boolean.class)
+                        .addStatement("return true")
                         .build());
                 }
             }

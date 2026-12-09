@@ -371,6 +371,24 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/subscribe.filter.change.retain.buffer.fragmented/client",
+        "${mqtt}/subscribe.filter.change.retain.buffer.fragmented/server"})
+    public void shouldReceiveRetainedAfterFilterChangeBufferFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/subscribe.filter.change.retain.buffer.fragment.completed/client",
+        "${mqtt}/subscribe.filter.change.retain.buffer.fragment.completed/server"})
+    public void shouldReceiveRetainedAfterFilterChangeBufferFragmentCompleted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/subscribe.filter.change.retain.no.local/client",
         "${mqtt}/subscribe.filter.change.retain.no.local/server"})
     public void shouldApplyConditionsToRetainedAfterFilterChange() throws Exception
@@ -580,6 +598,15 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/session.subscribe.hash.key/client",
+        "${mqtt}/session.subscribe.hash.key/server"})
+    public void shouldSaveSessionStateWithHashKey() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/session.reject.non.compacted.sessions.topic/client",
         "${mqtt}/session.reject.non.compacted.sessions.topic/server"})
     public void shouldRejectSessionNonCompactedSessionsTopic() throws Exception
@@ -592,6 +619,15 @@ public class MqttIT
         "${mqtt}/session.subscribe.via.session.state/client",
         "${mqtt}/session.subscribe.via.session.state/server"})
     public void shouldReceiveMessageSubscribedViaSessionState() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.subscribe.via.session.state.multiple.partitions/client",
+        "${mqtt}/session.subscribe.via.session.state.multiple.partitions/server"})
+    public void shouldRestoreSessionStateFromMultiplePartitions() throws Exception
     {
         k3po.finish();
     }
@@ -732,6 +768,89 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/session.store.clean.start/client",
+        "${mqtt}/session.store.clean.start/server"})
+    public void shouldSessionStoreCleanStart() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.store.clean.start.abort/client",
+        "${mqtt}/session.store.clean.start.abort/server"})
+    public void shouldSessionStoreCleanStartAbort() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.store.clean.start.qos.max.1/client",
+        "${mqtt}/session.store.clean.start.qos.max.1/server"})
+    public void shouldSessionStoreCleanStartQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.store.persistent.clean.start.qos.max.1/client",
+        "${mqtt}/session.store.persistent.clean.start.qos.max.1/server"})
+    public void shouldKeepNoGroupOffsetsOnPersistentCleanStartWhenPublishQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.store.subscribe.qos.max.1/client",
+        "${mqtt}/session.store.subscribe.qos.max.1/server"})
+    public void shouldSessionStoreSubscribeQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.store.unsubscribe.after.subscribe.qos.max.1/client",
+        "${mqtt}/session.store.unsubscribe.after.subscribe.qos.max.1/server"})
+    public void shouldSessionStoreUnsubscribeAfterSubscribeQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.store.persistent.subscribe.qos.max.1/client",
+        "${mqtt}/session.store.persistent.subscribe.qos.max.1/server"})
+    public void shouldSessionStorePersistentSubscribeQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.store.persistent.close.reconnect.non.expiring/client",
+        "${mqtt}/session.store.persistent.close.reconnect.non.expiring/server"})
+    public void shouldSessionStorePersistentCloseReconnectNonExpiring() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.store.will.message.subscribe/client",
+        "${mqtt}/session.store.will.message.subscribe/server"})
+    public void shouldSessionStoreWillMessageSubscribe() throws Exception
+    {
+        k3po.start();
+        k3po.notifyBarrier("WILL_STREAM_STARTED");
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/session.abort.expire.session.state/client",
         "${mqtt}/session.abort.expire.session.state/server"})
     public void shouldExpireSessionOnAbort() throws Exception
@@ -746,6 +865,17 @@ public class MqttIT
         "${mqtt}/session.will.message.abort.deliver.will/client",
         "${mqtt}/session.will.message.abort.deliver.will/server"})
     public void shouldSendWillMessageOnAbort() throws Exception
+    {
+        k3po.start();
+        k3po.notifyBarrier("WILL_STREAM_STARTED");
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.will.message.abort.deliver.will.signal.buffer.reuse/client",
+        "${mqtt}/session.will.message.abort.deliver.will.signal.buffer.reuse/server"})
+    public void shouldSendWillMessageOnAbortAfterSignalBufferReuse() throws Exception
     {
         k3po.start();
         k3po.notifyBarrier("WILL_STREAM_STARTED");
@@ -834,6 +964,28 @@ public class MqttIT
         "${mqtt}/session.will.message/client",
         "${mqtt}/session.will.message/server"})
     public void shouldSaveWillMessage() throws Exception
+    {
+        k3po.start();
+        k3po.notifyBarrier("WILL_STREAM_STARTED");
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.store.will.message.qos2.abort.deliver.will/client",
+        "${mqtt}/session.store.will.message.qos2.abort.deliver.will/server"})
+    public void shouldSessionStoreWillMessageQos2AbortDeliverWill() throws Exception
+    {
+        k3po.start();
+        k3po.notifyBarrier("WILL_STREAM_STARTED");
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/session.will.message.qos2.abort.deliver.will/client",
+        "${mqtt}/session.will.message.qos2.abort.deliver.will/server"})
+    public void shouldSessionWillMessageQos2AbortDeliverWill() throws Exception
     {
         k3po.start();
         k3po.notifyBarrier("WILL_STREAM_STARTED");
@@ -932,6 +1084,156 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/publish.qos2.before.session.offsets/client",
+        "${mqtt}/publish.qos2.before.session.offsets/server"})
+    public void shouldPublishQoS2MessageBeforeSessionOffsets() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.pipelined/client",
+        "${mqtt}/publish.qos2.pipelined/server"})
+    public void shouldPublishQoS2MessagesPipelined() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.pipelined.abort/client",
+        "${mqtt}/publish.qos2.pipelined.abort/server"})
+    public void shouldPublishQoS2MessagesPipelinedAbort() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.pipelined.exhausted/client",
+        "${mqtt}/publish.qos2.pipelined.exhausted/server"})
+    public void shouldPublishQoS2MessagesPipelinedExhausted() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.in.flight/client",
+        "${mqtt}/publish.qos2.in.flight/server"})
+    public void shouldPublishQoS2InFlight() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.in.flight.reverse.release/client",
+        "${mqtt}/publish.qos2.in.flight.reverse.release/server"})
+    public void shouldPublishQoS2InFlightReverseRelease() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.session.store/client",
+        "${mqtt}/publish.qos2.session.store/server"})
+    public void shouldPublishQoS2SessionStore() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.session.store.before.offsets/client",
+        "${mqtt}/publish.qos2.session.store.before.offsets/server"})
+    public void shouldPublishQoS2SessionStoreBeforeOffsets() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.session.store.in.flight/client",
+        "${mqtt}/publish.qos2.session.store.in.flight/server"})
+    public void shouldPublishQoS2SessionStoreInFlight() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.session.store.persistent.resume/client",
+        "${mqtt}/publish.qos2.session.store.persistent.resume/server"})
+    public void shouldPublishQoS2SessionStorePersistentResume() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.session.store.persistent.no.inbound/client",
+        "${mqtt}/publish.qos2.session.store.persistent.no.inbound/server"})
+    public void shouldPublishQoS2SessionStorePersistentNoInbound() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.session.store.persistent.close/client",
+        "${mqtt}/publish.qos2.session.store.persistent.close/server"})
+    public void shouldPublishQoS2SessionStorePersistentClose() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.session.store.never.expires.close/client",
+        "${mqtt}/publish.qos2.session.store.never.expires.close/server"})
+    public void shouldPublishQoS2SessionStoreNeverExpiresClose() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.session.store.never.expires.resume/client",
+        "${mqtt}/publish.qos2.session.store.never.expires.resume/server"})
+    public void shouldPublishQoS2SessionStoreNeverExpiresResume() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.session.store.clean.start.close.unacknowledged/client",
+        "${mqtt}/publish.qos2.session.store.clean.start.close.unacknowledged/server"})
+    public void shouldPublishQoS2SessionStoreCleanStartCloseUnacknowledged() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/publish.qos2.complete.after.acknowledge/client",
         "${mqtt}/publish.qos2.complete.after.acknowledge/server"})
     public void shouldPublishQoS2CompleteAfterAcknowledge() throws Exception
@@ -972,9 +1274,29 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/publish.qos2.retained.in.flight/client",
+        "${mqtt}/publish.qos2.retained.in.flight/server"})
+    public void shouldPublishQoS2RetainedInFlight() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/publish.qos2.recovery/client",
         "${mqtt}/publish.qos2.recovery/server"})
     public void shouldPublishQoS2MessageDuringRecovery() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos2.recovery.in.flight/client",
+        "${mqtt}/publish.qos2.recovery.in.flight/server"})
+    public void shouldPublishQoS2RecoveryInFlight() throws Exception
     {
         k3po.start();
         k3po.finish();
@@ -1063,6 +1385,79 @@ public class MqttIT
         "${mqtt}/subscribe.receive.message.qos1/client",
         "${mqtt}/subscribe.receive.message.qos1/server"})
     public void shouldReceiveMessageQoS1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/subscribe.resume.qos1.outbound/client",
+        "${mqtt}/subscribe.resume.qos1.outbound/server"})
+    public void shouldResumeSubscribeQoS1Outbound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/subscribe.resume.qos1.outbound.unacked/client",
+        "${mqtt}/subscribe.resume.qos1.outbound.unacked/server"})
+    public void shouldResumeSubscribeQoS1OutboundUnacked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/subscribe.resume.qos2.outbound.pubrel/client",
+        "${mqtt}/subscribe.resume.qos2.outbound.pubrel/server"})
+    public void shouldResumeSubscribeQoS2OutboundPubrel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/subscribe.resume.retained.qos1.outbound.stale.offset/client",
+        "${mqtt}/subscribe.resume.retained.qos1.outbound.stale.offset/server"})
+    public void shouldResumeSubscribeRetainedQoS1OutboundStaleOffset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/subscribe.retained.messages.qos1.ack.before.caught.up/client",
+        "${mqtt}/subscribe.retained.messages.qos1.ack.before.caught.up/server"})
+    public void shouldSubscribeRetainedMessagesQoS1AckBeforeCaughtUp() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/subscribe.close.qos1.outbound/client",
+        "${mqtt}/subscribe.close.qos1.outbound/server"})
+    public void shouldCloseSubscribeQoS1Outbound() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/subscribe.close.qos1.outbound.idle/client",
+        "${mqtt}/subscribe.close.qos1.outbound.idle/server"})
+    public void shouldCloseSubscribeQoS1OutboundIdle() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/subscribe.abort.qos1.outbound/client",
+        "${mqtt}/subscribe.abort.qos1.outbound/server"})
+    public void shouldAbortSubscribeQoS1Outbound() throws Exception
     {
         k3po.finish();
     }
@@ -1204,6 +1599,15 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/subscribe.expire.message.then.deliver/client",
+        "${mqtt}/subscribe.expire.message.then.deliver/server"})
+    public void shouldExpireMessageThenDeliver() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/subscribe.message.expiry.interval.reduced/client",
         "${mqtt}/subscribe.message.expiry.interval.reduced/server"})
     public void shouldReceiveMessageWithReducedExpiryInterval() throws Exception
@@ -1225,6 +1629,15 @@ public class MqttIT
         "${mqtt}/subscribe.retained.expire.message/client",
         "${mqtt}/subscribe.retained.expire.message/server"})
     public void shouldExpireRetainedMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/subscribe.retained.expire.message.then.deliver/client",
+        "${mqtt}/subscribe.retained.expire.message.then.deliver/server"})
+    public void shouldExpireRetainedMessageThenDeliver() throws Exception
     {
         k3po.finish();
     }
@@ -1299,15 +1712,6 @@ public class MqttIT
         "${mqtt}/session.retained.topic.not.compacted/client",
         "${mqtt}/session.retained.topic.not.compacted/server"})
     public void shouldAdvertiseRetainedUnavailableWhenRetainedTopicNotCompacted() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${mqtt}/session.capabilities.shared.unavailable.without.store/client",
-        "${mqtt}/session.capabilities.shared.unavailable.without.store/server"})
-    public void shouldSessionCapabilitiesSharedUnavailableWithoutStore() throws Exception
     {
         k3po.finish();
     }
@@ -1616,6 +2020,15 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/subscribe.shared.reject.unreadable.metadata/client",
+        "${mqtt}/subscribe.shared.reject.unreadable.metadata/server"})
+    public void shouldSubscribeSharedRejectUnreadableMetadata() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/subscribe.shared.reject.unsupported.version/client",
         "${mqtt}/subscribe.shared.reject.unsupported.version/server"})
     public void shouldSubscribeSharedRejectUnsupportedVersion() throws Exception
@@ -1859,27 +2272,9 @@ public class MqttIT
 
     @Test
     @Specification({
-        "${mqtt}/subscribe.shared.reject.unreadable.tickets/client",
-        "${mqtt}/subscribe.shared.reject.unreadable.tickets/server"})
-    public void shouldSubscribeSharedRejectUnreadableTickets() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${mqtt}/session.unsubscribe.shared/client",
         "${mqtt}/session.unsubscribe.shared/server"})
     public void shouldUnsubscribeSharedAndLeave() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${mqtt}/session.unsubscribe.shared.state.write.reset/client",
-        "${mqtt}/session.unsubscribe.shared.state.write.reset/server"})
-    public void shouldRetainSharedMembershipWhenStateWriteFails() throws Exception
     {
         k3po.finish();
     }

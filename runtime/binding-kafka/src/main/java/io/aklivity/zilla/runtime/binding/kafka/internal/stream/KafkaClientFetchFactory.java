@@ -229,7 +229,7 @@ public final class KafkaClientFetchFactory extends KafkaClientSaslHandshaker imp
         this.kafkaTypeId = context.supplyTypeId(KafkaBinding.NAME);
         this.proxyTypeId = context.supplyTypeId("proxy");
         this.signaler = context.signaler();
-        this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
+        this.extBuffer = context.writeBuffer("extension");
         this.decodePool = context.bufferPool();
         this.encodePool = context.bufferPool();
         this.streamFactory = context.streamFactory();
@@ -929,7 +929,7 @@ public final class KafkaClientFetchFactory extends KafkaClientSaslHandshaker imp
                 final int errorCode = partition.errorCode();
 
                 client.stableOffset = partition.lastStableOffset() - 1;
-                client.latestOffset = partition.highWatermark() - 1;
+                client.latestOffset = Math.max(partition.highWatermark(), partition.lastStableOffset()) - 1;
                 assert client.stableOffset <= client.latestOffset;
 
                 client.decodePartitionError = errorCode;

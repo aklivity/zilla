@@ -24,6 +24,7 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
 import static io.aklivity.zilla.runtime.engine.util.Flags.init;
+import static java.lang.Math.min;
 
 import java.time.Clock;
 import java.util.function.LongUnaryOperator;
@@ -131,14 +132,16 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
 
     private final Long2ObjectHashMap<HttpKafkaBindingConfig> bindings;
     private final EngineContext context;
+    private final long waitMaximumMillis;
 
     public HttpKafkaProxyFactory(
         HttpKafkaConfiguration config,
         EngineContext context)
     {
         this.context = context;
+        this.waitMaximumMillis = config.waitMaximum().toMillis();
         this.writeBuffer = context.writeBuffer();
-        this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
+        this.extBuffer = context.writeBuffer("extension");
         this.streamFactory = context.streamFactory();
         this.supplyInitialId = context::supplyInitialId;
         this.supplyReplyId = context::supplyReplyId;
@@ -1405,7 +1408,7 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
             kafka = newKafkaFetcher(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck,
                     state, initialMax, traceId, authorization, affinity, resolved);
 
-            final long timeout = resolved.timeout();
+            final long timeout = min(resolved.timeout(), waitMaximumMillis);
             if (timeout > 0L)
             {
                 cancelWait = signaler.signalAt(clock.millis() + timeout, originId, routedId, initialId,
@@ -3382,7 +3385,7 @@ public final class HttpKafkaProxyFactory implements HttpKafkaStreamFactory
             kafka = newKafkaCorrelater(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck,
                     state, initialMax, traceId, authorization, affinity, resolved);
 
-            final long timeout = resolved.timeout();
+            final long timeout = min(resolved.timeout(), waitMaximumMillis);
             if (timeout > 0L)
             {
                 cancelWait = signaler.signalAt(clock.millis() + timeout, originId, routedId, initialId,

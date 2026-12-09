@@ -54,11 +54,16 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.BitSet;
 import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.IdentityHashMap;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
@@ -67,6 +72,7 @@ import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.IntConsumer;
@@ -139,6 +145,7 @@ import io.aklivity.zilla.runtime.engine.internal.budget.DefaultBudgetCreditor;
 import io.aklivity.zilla.runtime.engine.internal.budget.DefaultBudgetDebitor;
 import io.aklivity.zilla.runtime.engine.internal.budget.FacadeBudgetCredit;
 import io.aklivity.zilla.runtime.engine.internal.budget.FacadeBudgetDebit;
+import io.aklivity.zilla.runtime.engine.internal.buffer.WriteBuffers;
 import io.aklivity.zilla.runtime.engine.internal.event.io.EventWriter;
 import io.aklivity.zilla.runtime.engine.internal.exporter.ExporterAgent;
 import io.aklivity.zilla.runtime.engine.internal.layouts.BindingsLayout;
@@ -149,11 +156,15 @@ import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.CountersLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.GaugesLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.HistogramsLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.MetricsLayout;
+import io.aklivity.zilla.runtime.engine.internal.metrics.EngineBufferPoolOverflowUsageMetric;
+import io.aklivity.zilla.runtime.engine.internal.metrics.EngineBufferPoolOverflowsMetric;
+import io.aklivity.zilla.runtime.engine.internal.metrics.EngineBufferPoolRefusalsMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersCapacityMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersCountMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersListenersBoundMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersListenersUnboundMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersUsageMetric;
+import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersUsageRebalancedMetric;
 import io.aklivity.zilla.runtime.engine.internal.poller.Poller;
 import io.aklivity.zilla.runtime.engine.internal.stream.StreamId;
 import io.aklivity.zilla.runtime.engine.internal.stream.Target;
@@ -233,6 +244,7 @@ public class EngineWorker implements EngineContext, Agent
     private final BufferPoolLayout bufferPoolLayout;
     private final RingBufferEx streamsBuffer;
     private final MutableDirectBufferEx writeBuffer;
+    private final WriteBuffers writeBuffers;
     private final Long2ObjectHashMap<LongHashSet> streamSets;
     private final Int2ObjectHashMap<MessageConsumer>[] streams;
     private final Int2ObjectHashMap<MessageConsumer>[] throttles;
@@ -249,6 +261,10 @@ public class EngineWorker implements EngineContext, Agent
     private final LongFunction<Affinity> resolveAffinity;
 
     private final Poller poller;
+    private final IntFunction<Runnable> supplyWaker;
+    private final EngineWorkerExts workerExts;
+    private final BooleanSupplier streamsPending;
+    private final boolean workerWakeup;
 
     private final DefaultBudgetCreditor creditor;
     private final Int2ObjectHashMap<DefaultBudgetDebitor> debitorsByIndex;
@@ -273,6 +289,7 @@ public class EngineWorker implements EngineContext, Agent
     private final EngineBoss boss;
     private final Consumer<Throwable> reporter;
     private final ErrorHandler errorHandler;
+    private final List<AutoCloseable> contexts = new ArrayList<>();
     private final CountersLayout countersLayout;
     private final GaugesLayout gaugesLayout;
     private final HistogramsLayout histogramsLayout;
@@ -281,6 +298,10 @@ public class EngineWorker implements EngineContext, Agent
     private final Supplier<MessageReader> supplyEventReader;
     private final EventFormatterFactory eventFormatterFactory;
     private final LongSupplier usageMetric;
+    private final LongConsumer rebalancedMetric;
+    private final LongConsumer bufferPoolRefusalsMetric;
+    private final LongConsumer bufferPoolOverflowsMetric;
+    private final LongConsumer bufferPoolOverflowUsageMetric;
     private final boolean readonly;
     private final int maxIdleCount;
 
@@ -328,7 +349,9 @@ public class EngineWorker implements EngineContext, Agent
         int index,
         boolean readonly,
         Consumer<NamespaceConfig> process,
-        EngineBoss boss)
+        EngineBoss boss,
+        IntFunction<Runnable> supplyWaker,
+        EngineWorkerExts workerExts)
     {
         this.localIndex = index;
         this.selfNodeId = nodeId;
@@ -348,6 +371,7 @@ public class EngineWorker implements EngineContext, Agent
                     ? config.maxSelectMillis() != 0 ? config.maxParkNanosBeforeSelect() : config.maxParkNanos()
                     : config.maxParkNanos());
         this.maxSelectMillis = config.maxSelectMillis();
+        this.workerWakeup = config.workerWakeup();
         this.maxIdleCount = config.maxIdleCount();
         this.boss = boss;
 
@@ -381,6 +405,12 @@ public class EngineWorker implements EngineContext, Agent
                 .path(config.directory().resolve(String.format("buffers%d", index)))
                 .slotCapacity(config.bufferSlotCapacity())
                 .slotCount(config.bufferPoolCapacity() / config.bufferSlotCapacity())
+                .maxSpanCapacity(config.bufferSpanCapacity())
+                .maxOverflowSpanCapacity(config.bufferSpanOverflowCapacity())
+                .overflowCapacity(config.bufferPoolOverflowCapacity())
+                .refusals(this::onBufferPoolRefusal)
+                .overflows(this::onBufferPoolOverflow)
+                .overflowUsage(this::onBufferPoolOverflowUsage)
                 .readonly(readonly)
                 .build();
 
@@ -391,7 +421,7 @@ public class EngineWorker implements EngineContext, Agent
 
         this.eventNames = new Int2ObjectHashMap<>();
 
-        this.agentName = String.format("engine/worker#%d", index);
+        this.agentName = config.workerName(index);
         this.streamsLayout = streamsLayout;
         this.bufferPoolLayout = bufferPoolLayout;
         this.runner = new AgentRunner(supplyIdleStrategy.apply(TRUE), errorHandler, null, this);
@@ -402,6 +432,7 @@ public class EngineWorker implements EngineContext, Agent
         this.expireLimit = config.maximumExpirationsPerPoll();
         this.streamsBuffer = streamsLayout.streamsBuffer();
         this.writeBuffer = new UnsafeBufferEx(ByteBuffer.allocateDirect(config.bufferSlotCapacity() + 1024)).asNative();
+        this.writeBuffers = new WriteBuffers(writeBuffer.capacity());
         this.streamSets = new Long2ObjectHashMap<>();
         this.streams = initDispatcher();
         this.throttles = initDispatcher();
@@ -484,6 +515,35 @@ public class EngineWorker implements EngineContext, Agent
         this.poller = new Poller(
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersBoundMetricId, 0, null),
             supplyMetricWriter(COUNTER, NO_NAMESPACED_ID, listenersUnboundMetricId, 0, null));
+        this.supplyWaker = supplyWaker;
+        this.workerExts = workerExts;
+        this.streamsPending = () -> streamsBuffer.consumerPosition() != streamsBuffer.producerPosition();
+        this.rebalancedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
+            router.supplyLabelId(EngineWorkersUsageRebalancedMetric.NAME), 0, null);
+        this.bufferPoolRefusalsMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
+            router.supplyLabelId(EngineBufferPoolRefusalsMetric.NAME), 0, null);
+        this.bufferPoolOverflowsMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
+            router.supplyLabelId(EngineBufferPoolOverflowsMetric.NAME), 0, null);
+        this.bufferPoolOverflowUsageMetric = supplyMetricWriter(GAUGE, NO_NAMESPACED_ID,
+            router.supplyLabelId(EngineBufferPoolOverflowUsageMetric.NAME), 0, null);
+    }
+
+    private void onBufferPoolRefusal(
+        long count)
+    {
+        bufferPoolRefusalsMetric.accept(count);
+    }
+
+    private void onBufferPoolOverflow(
+        long count)
+    {
+        bufferPoolOverflowsMetric.accept(count);
+    }
+
+    private void onBufferPoolOverflowUsage(
+        long usage)
+    {
+        bufferPoolOverflowUsageMetric.accept(usage);
     }
 
     public static int indexOfId(
@@ -751,6 +811,13 @@ public class EngineWorker implements EngineContext, Agent
     }
 
     @Override
+    public MutableDirectBufferEx writeBuffer(
+        String name)
+    {
+        return writeBuffers.supply(name);
+    }
+
+    @Override
     public BufferPool bufferPool()
     {
         return bufferPool;
@@ -906,6 +973,12 @@ public class EngineWorker implements EngineContext, Agent
     }
 
     @Override
+    public LongConsumer supplyRebalancedMetric()
+    {
+        return rebalancedMetric;
+    }
+
+    @Override
     public Path resolvePath(
         String location)
     {
@@ -1050,7 +1123,14 @@ public class EngineWorker implements EngineContext, Agent
                 idleCount++ >= maxIdleCount)
             {
                 idleCount = 0;
-                poller.doWork(maxSelectMillis);
+                if (workerWakeup)
+                {
+                    poller.doWork(maxSelectMillis, streamsPending);
+                }
+                else
+                {
+                    poller.doWork(maxSelectMillis);
+                }
             }
         }
         catch (Throwable ex)
@@ -1068,6 +1148,7 @@ public class EngineWorker implements EngineContext, Agent
     {
         try
         {
+            workerExts.onStart(this);
             doInit();
         }
         finally
@@ -1175,6 +1256,17 @@ public class EngineWorker implements EngineContext, Agent
             }
         }
 
+        closeOnClose(bindingsByType.values());
+        closeOnClose(exportersByType.values());
+        closeOnClose(guardsByType.values());
+        closeOnClose(vaultsByType.values());
+        closeOnClose(catalogsByType.values());
+        closeOnClose(embeddingsByType.values());
+        closeOnClose(classifiersByType.values());
+        closeOnClose(storesByType.values());
+        closeOnClose(modelsByType.values());
+        closeOnClose(metricsByName.values());
+
         this.registry = new EngineRegistry(
                 bindingsByType::get, guardsByType::get, vaultsByType::get, catalogsByType::get, embeddingsByType::get,
                 classifiersByType::get,
@@ -1198,8 +1290,25 @@ public class EngineWorker implements EngineContext, Agent
         }
     }
 
+    public void wakeup()
+    {
+        poller.wakeup();
+    }
+
     @Override
     public void onClose()
+    {
+        try
+        {
+            closeWorker();
+        }
+        finally
+        {
+            workerExts.onClose(this);
+        }
+    }
+
+    private void closeWorker()
     {
         if (config.detachOnClose())
         {
@@ -1232,7 +1341,12 @@ public class EngineWorker implements EngineContext, Agent
             pending.putAll(correlations);
             correlations.clear();
             pending.forEach(this::doSyntheticAbort);
+        }
 
+        closeContexts();
+
+        if (config.syntheticAbort())
+        {
             acquiredBuffers = bufferPool.acquiredSlots();
             acquiredCreditors = creditor.acquired();
             acquiredDebitors = debitorsByIndex.values()
@@ -1258,6 +1372,33 @@ public class EngineWorker implements EngineContext, Agent
                 throw new IllegalStateException("Engine worker usage is non-zero: %d".formatted(usage));
             }
         }
+    }
+
+    private void closeOnClose(
+        Collection<? extends AutoCloseable> supplied)
+    {
+        final Set<AutoCloseable> distinct = Collections.newSetFromMap(new IdentityHashMap<>());
+        supplied.stream()
+            .filter(Objects::nonNull)
+            .forEach(distinct::add);
+        contexts.addAll(distinct);
+    }
+
+    private void closeContexts()
+    {
+        for (AutoCloseable context : contexts)
+        {
+            try
+            {
+                context.close();
+            }
+            catch (Exception ex)
+            {
+                errorHandler.onError(ex);
+            }
+        }
+
+        contexts.clear();
     }
 
     public void drain()
@@ -1348,7 +1489,7 @@ public class EngineWorker implements EngineContext, Agent
         {
             ExporterRegistry exporter = registry.resolveExporter(exporterId);
             ExporterHandler handler = exporter.handler();
-            ExporterAgent agent = new ExporterAgent(exporterId, handler);
+            ExporterAgent agent = new ExporterAgent(config.exporterName(exporterId), handler);
             AgentRunner runner = new AgentRunner(supplyIdleStrategy.apply(FALSE), errorHandler, null, agent);
             AgentRunner.startOnThread(runner);
             exportersById.put(exporterId, runner);
@@ -1791,6 +1932,9 @@ public class EngineWorker implements EngineContext, Agent
         case EndFW.TYPE_ID:
             handleDroppedReadEnd(msgTypeId, buffer, index, length);
             break;
+        case FlushFW.TYPE_ID:
+            handleDroppedReadFlush(msgTypeId, buffer, index, length);
+            break;
         }
     }
 
@@ -1807,6 +1951,9 @@ public class EngineWorker implements EngineContext, Agent
             break;
         case EndFW.TYPE_ID:
             handleDroppedReadEnd(msgTypeId, buffer, index, length);
+            break;
+        case FlushFW.TYPE_ID:
+            handleDroppedReadFlush(msgTypeId, buffer, index, length);
             break;
         }
     }
@@ -1839,6 +1986,22 @@ public class EngineWorker implements EngineContext, Agent
         final long traceId = end.traceId();
         final long budgetId = end.budgetId();
         final int reserved = end.reserved();
+
+        doSystemWindowIfNecessary(traceId, budgetId, reserved);
+    }
+
+    private void handleDroppedReadFlush(
+        int msgTypeId,
+        DirectBufferEx buffer,
+        int index,
+        int length)
+    {
+        assert msgTypeId == FlushFW.TYPE_ID;
+
+        final FlushFW flush = flushRO.wrap(buffer, index, index + length);
+        final long traceId = flush.traceId();
+        final long budgetId = flush.budgetId();
+        final int reserved = flush.reserved();
 
         doSystemWindowIfNecessary(traceId, budgetId, reserved);
     }
@@ -2027,6 +2190,7 @@ public class EngineWorker implements EngineContext, Agent
             }
             else
             {
+                handleDroppedReadFlush(msgTypeId, buffer, index, length);
                 doReset(originId, routedId, streamId, sequence, acknowledge, maximum);
             }
         }
@@ -2332,7 +2496,11 @@ public class EngineWorker implements EngineContext, Agent
     private Target newTarget(
         int index)
     {
-        return new Target(config, index, writeBuffer, correlations, streams, streamSets, throttles, budgetHandles);
+        final IntFunction<Runnable> supplyTargetWaker =
+            workerWakeup && index != localIndex && index < config.workers() ? supplyWaker : null;
+
+        return new Target(config, index, writeBuffer, correlations, streams, streamSets, throttles, budgetHandles,
+            supplyTargetWaker);
     }
 
     private DefaultBudgetDebitor newBudgetDebitor(
@@ -2574,7 +2742,7 @@ public class EngineWorker implements EngineContext, Agent
         {
             boolean cancelled = false;
 
-            if (cancelId > 0L)
+            if (cancelId >= 0L)
             {
                 final long timerId = cancelId;
                 cancelled = timerWheel.cancelTimer(timerId);
@@ -2642,6 +2810,7 @@ public class EngineWorker implements EngineContext, Agent
                 .build();
 
             streamsBuffer.write(signal.typeId(), signal.buffer(), signal.offset(), signal.sizeof());
+            wakeup();
         }
 
         private void signal(
@@ -2678,6 +2847,15 @@ public class EngineWorker implements EngineContext, Agent
                                             .build();
 
             streamsBuffer.write(signal.typeId(), signal.buffer(), signal.offset(), signal.sizeof());
+            wakeup();
+        }
+
+        private void wakeup()
+        {
+            if (workerWakeup)
+            {
+                poller.wakeup();
+            }
         }
     }
 

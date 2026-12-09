@@ -18,6 +18,7 @@ import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaCon
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.LIFETIME_ID_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.PUBLISH_MAX_QOS_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SESSION_ID_NAME;
+import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SESSION_STATE_STORE_ENABLED_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SHARED_SUBSCRIPTION_AVAILABLE_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.WILL_AVAILABLE_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.WILL_ID_NAME;
@@ -48,6 +49,8 @@ public class MqttKafkaSessionProxyIT
         .addScriptRoot("mqtt", "io/aklivity/zilla/specs/binding/mqtt/kafka/streams/mqtt")
         .addScriptRoot("kafka", "io/aklivity/zilla/specs/binding/mqtt/kafka/streams/kafka");
 
+    private static final String ENGINE_STREAMS_BUFFER_CAPACITY_NAME = "zilla.engine.streams.buffer.capacity";
+
     private final TestRule timeout = new DisableOnDebug(new Timeout(10, SECONDS));
 
     private final TestClock clock = TestClock.of(999L);
@@ -57,6 +60,7 @@ public class MqttKafkaSessionProxyIT
         .countersBufferCapacity(8192)
         .configure(ENGINE_BUFFER_SLOT_CAPACITY, 8192)
         .configure(ENGINE_DRAIN_ON_CLOSE, false)
+        .configure(SHARED_SUBSCRIPTION_AVAILABLE_NAME, "false")
         .configure(SESSION_ID_NAME,
             "io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaSessionProxyIT::supplySessionId")
         .configure(INSTANCE_ID_NAME,
@@ -100,6 +104,18 @@ public class MqttKafkaSessionProxyIT
     }
 
     @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Specification({
+        "${mqtt}/session.subscribe.hash.key/client",
+        "${kafka}/session.subscribe.hash.key/server"})
+    public void shouldSaveSessionStateWithHashKey() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.log.event.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
@@ -131,6 +147,18 @@ public class MqttKafkaSessionProxyIT
         "${mqtt}/session.subscribe.via.session.state/client",
         "${kafka}/session.subscribe.via.session.state/server"})
     public void shouldReceiveMessageSubscribedViaSessionState() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Specification({
+        "${mqtt}/session.subscribe.via.session.state.multiple.partitions/client",
+        "${kafka}/session.subscribe.via.session.state.multiple.partitions/server"})
+    public void shouldRestoreSessionStateFromMultiplePartitions() throws Exception
     {
         k3po.finish();
     }
@@ -262,6 +290,132 @@ public class MqttKafkaSessionProxyIT
         "${mqtt}/session.clean.start.discard.offsets/client",
         "${kafka}/session.clean.start.discard.offsets/server"})
     public void shouldDiscardOffsetsOnCleanStart() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.store.clean.start/client",
+        "${kafka}/session.store.clean.start/server"})
+    public void shouldKeepNoKafkaSessionStateOnCleanStart() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.store.clean.start.abort/client",
+        "${kafka}/session.store.clean.start.abort/server"})
+    public void shouldKeepNoKafkaSessionStateOnCleanStartAbort() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.store.clean.start.qos.max.1/client",
+        "${kafka}/session.store.clean.start.qos.max.1/server"})
+    public void shouldKeepNoKafkaSessionStateOnCleanStartWhenPublishQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.store.subscribe.qos.max.1/client",
+        "${kafka}/session.store.subscribe.qos.max.1/server"})
+    public void shouldEchoSubscribeStateWithoutKafkaSessionStateWhenPublishQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.store.unsubscribe.after.subscribe.qos.max.1/client",
+        "${kafka}/session.store.unsubscribe.after.subscribe.qos.max.1/server"})
+    public void shouldEchoUnsubscribeStateWithoutKafkaSessionStateWhenPublishQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.store.persistent.subscribe.qos.max.1/client",
+        "${kafka}/session.store.clean.start.qos.max.1/server"})
+    public void shouldKeepNoKafkaSessionStateOnPersistentSessionWhenPublishQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.clean.start.discard.offsets/client",
+        "${kafka}/session.store.persistent.clean.start.no.offsets.topic/server"})
+    public void shouldDiscardOffsetsOnCleanStartWithSessionExpiryWhenSessionStateStore() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.store.persistent.clean.start.qos.max.1/client",
+        "${kafka}/session.store.clean.start.qos.max.1/server"})
+    public void shouldKeepNoGroupOffsetsOnCleanStartWithSessionExpiryWhenSessionStateStoreAndPublishQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.will.message.clean.start/client",
+        "${kafka}/session.store.will.message.clean.start/server"})
+    public void shouldGenerateLifeTimeIdOnCleanStartWithWillWhenSessionStateStore() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.store.persistent.close.reconnect.non.expiring/client",
+        "${kafka}/session.store.persistent.close.reconnect.non.expiring/server"})
+    public void shouldReconnectNonExpiringSessionWhenSessionStateStore() throws Exception
     {
         k3po.finish();
     }
@@ -464,57 +618,6 @@ public class MqttKafkaSessionProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.session.discard.yaml")
-    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
-    @Specification({
-        "${mqtt}/session.will.message.clean.start/client",
-        "${kafka}/session.will.message.clean.start/server"})
-    public void shouldDiscardTicketsOnSessionCleanStart() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.store.session.discard.yaml")
-    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
-    @Specification({
-        "${mqtt}/session.close.expiry.zero/client",
-        "${kafka}/session.close.expiry.zero/server"})
-    public void shouldDiscardTicketsOnSessionCloseWithoutExpiry() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.store.session.discard.yaml")
-    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
-    @Specification({
-        "${mqtt}/session.close.expire.session.state/client",
-        "${kafka}/session.close.expire.session.state/server"})
-    public void shouldDiscardTicketsOnSessionExpiry() throws Exception
-    {
-        k3po.start();
-        k3po.awaitBarrier("RECEIVED_EXPIRE_AT_SIGNAL");
-        clock.advanceTo(2001L);
-        try (TestClock.Ticker ticker = clock.ticker(1L, 1L))
-        {
-            k3po.finish();
-        }
-    }
-
-    @Test
-    @Configuration("proxy.store.session.keep.yaml")
-    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
-    @Specification({
-        "${mqtt}/session.will.message.normal.disconnect/client",
-        "${kafka}/session.will.message.normal.disconnect/server"})
-    public void shouldKeepTicketsOnSessionCloseWithExpiry() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
     @Configuration("proxy.yaml")
     @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
     @Specification({
@@ -554,10 +657,75 @@ public class MqttKafkaSessionProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Specification({
+        "${kafka}/session.signal.stream.credit/server"})
+    public void shouldSessionSignalStreamCredit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = ENGINE_CLOCK_NAME, value = "java.time.Clock::systemUTC")
+    @Specification({
+        "${kafka}/session.expiry.signal.fragmented.local.ignored/server"})
+    public void shouldDecodeSessionSignalAfterFragmentedLocalSignalIgnored() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = ENGINE_CLOCK_NAME, value = "java.time.Clock::systemUTC")
+    @Specification({
+        "${kafka}/session.expiry.signal.malformed.dropped/server"})
+    public void shouldDropMalformedSessionSignal() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
     @Configure(name = ENGINE_TIMER_WHEEL_TICK_MILLIS_NAME, value = "1073741824")
     @Specification({
         "${kafka}/session.expiry.after.signal.stream.restart/server"})
     public void shouldExpireSessionAfterSignalStreamRestart() throws Exception
+    {
+        k3po.start();
+        clock.advanceTo(System.currentTimeMillis() + 1000L + 3L * 1073741824L);
+        try (TestClock.Ticker ticker = clock.ticker(1L, 1073741824L))
+        {
+            k3po.finish();
+        }
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Configure(name = ENGINE_TIMER_WHEEL_TICK_MILLIS_NAME, value = "1073741824")
+    @Specification({
+        "${kafka}/session.store.expire.legacy.session.signal/server"})
+    public void shouldExpireLegacySessionSignalWithoutGroupOffsetsWhenSessionStateStore() throws Exception
+    {
+        k3po.start();
+        clock.advanceTo(System.currentTimeMillis() + 1000L + 3L * 1073741824L);
+        try (TestClock.Ticker ticker = clock.ticker(1L, 1073741824L))
+        {
+            k3po.finish();
+        }
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = ENGINE_TIMER_WHEEL_TICK_MILLIS_NAME, value = "1073741824")
+    @Specification({
+        "${kafka}/session.expiry.after.signal.stream.restart.multiple.partitions/server"})
+    public void shouldExpireSessionAfterSignalStreamRestartFromMultiplePartitions() throws Exception
     {
         k3po.start();
         clock.advanceTo(System.currentTimeMillis() + 1000L + 3L * 1073741824L);
@@ -590,6 +758,30 @@ public class MqttKafkaSessionProxyIT
         "${mqtt}/session.will.message.normal.disconnect/client",
         "${kafka}/session.will.message.normal.disconnect/server"})
     public void shouldNotSendWillMessageOnNormalDisconnect() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.will.message.normal.disconnect/client",
+        "${kafka}/session.store.will.message.normal.disconnect/server"})
+    public void shouldKeepNoKafkaSessionStateOrExpirySignalOnWillSessionWhenPublishQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.store.will.message.subscribe/client",
+        "${kafka}/session.store.will.message.normal.disconnect/server"})
+    public void shouldEchoSubscribeStateOnWillSessionWhenPublishQosMax1() throws Exception
     {
         k3po.finish();
     }
@@ -677,6 +869,76 @@ public class MqttKafkaSessionProxyIT
     {
         k3po.start();
         k3po.awaitBarrier("RECEIVED_SESSION_EXPIRE_AT_SIGNAL");
+        clock.advanceTo(2001L);
+        try (TestClock.Ticker ticker = clock.ticker(1L, 1L))
+        {
+            k3po.finish();
+        }
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.will.message.10k.abort.deliver.will/client",
+        "${kafka}/session.store.will.message.10k.abort.deliver.will/server"})
+    public void shouldSendWillMessage10kOnAbortWithoutExpirySignalWhenSessionStateStore() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("RECEIVED_WILL_DELIVER_AT_SIGNAL");
+        clock.advanceTo(2001L);
+        try (TestClock.Ticker ticker = clock.ticker(1L, 1L))
+        {
+            k3po.finish();
+        }
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/session.store.will.message.qos2.abort.deliver.will/client",
+        "${kafka}/session.store.will.message.qos2.abort.deliver.will/server"})
+    public void shouldSendWillMessageQos2OnAbortWithoutExpirySignalWhenSessionStateStore() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("RECEIVED_WILL_DELIVER_AT_SIGNAL");
+        clock.advanceTo(2001L);
+        try (TestClock.Ticker ticker = clock.ticker(1L, 1L))
+        {
+            k3po.finish();
+        }
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${mqtt}/session.will.message.qos2.abort.deliver.will/client",
+        "${kafka}/session.will.message.qos2.abort.deliver.will/server"})
+    public void shouldSendWillMessageQos2OnAbort() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("RECEIVED_WILL_DELIVER_AT_SIGNAL");
+        clock.advanceTo(2001L);
+        try (TestClock.Ticker ticker = clock.ticker(1L, 1L))
+        {
+            k3po.finish();
+        }
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = ENGINE_STREAMS_BUFFER_CAPACITY_NAME, value = "8192")
+    @Specification({
+        "${mqtt}/session.will.message.abort.deliver.will.signal.buffer.reuse/client",
+        "${kafka}/session.will.message.abort.deliver.will.signal.buffer.reuse/server"})
+    public void shouldSendWillMessageOnAbortAfterSignalBufferReuse() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("RECEIVED_SESSION_EXPIRE_AT_SIGNAL");
+        k3po.awaitBarrier("RECEIVED_WILL_SIGNAL_TOMBSTONES");
         clock.advanceTo(2001L);
         try (TestClock.Ticker ticker = clock.ticker(1L, 1L))
         {
@@ -932,9 +1194,23 @@ public class MqttKafkaSessionProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
+    @Configure(name = SHARED_SUBSCRIPTION_AVAILABLE_NAME, value = "true")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Specification({
+        "${mqtt}/session.close.expiry.zero/client",
+        "${kafka}/session.close.expiry.zero/server"})
+    public void shouldCloseSessionWithoutExpiry() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SHARED_SUBSCRIPTION_AVAILABLE_NAME, value = "true")
     @Specification({
         "${mqtt}/session.capabilities.shared.available/client",
         "${kafka}/session.capabilities/server"})
@@ -956,18 +1232,6 @@ public class MqttKafkaSessionProxyIT
     }
 
     @Test
-    @Configuration("proxy.yaml")
-    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
-    @Specification({
-        "${mqtt}/session.capabilities.shared.unavailable.without.store/client",
-        "${kafka}/session.capabilities/server"})
-    public void shouldReceiveSessionCapabilitiesSharedUnavailableWithoutStore() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
     @Configuration("proxy.when.subscribe.topic.with.messages.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
@@ -980,7 +1244,7 @@ public class MqttKafkaSessionProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
     @Configure(name = SHARED_SUBSCRIPTION_AVAILABLE_NAME, value = "false")
@@ -993,9 +1257,10 @@ public class MqttKafkaSessionProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SHARED_SUBSCRIPTION_AVAILABLE_NAME, value = "true")
     @Specification({
         "${mqtt}/session.subscribe.shared.granted.qos2/client",
         "${kafka}/session.subscribe.shared.granted.qos2/server"})
@@ -1005,9 +1270,10 @@ public class MqttKafkaSessionProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SHARED_SUBSCRIPTION_AVAILABLE_NAME, value = "true")
     @Specification({
         "${mqtt}/session.reconnect.shared.subscription/client",
         "${kafka}/session.reconnect.shared.subscription/server"})
@@ -1017,9 +1283,10 @@ public class MqttKafkaSessionProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.session.shared.unsubscribe.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SHARED_SUBSCRIPTION_AVAILABLE_NAME, value = "true")
     @Specification({
         "${mqtt}/session.unsubscribe.shared/client",
         "${kafka}/session.unsubscribe.shared/server"})
@@ -1029,33 +1296,10 @@ public class MqttKafkaSessionProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.session.shared.unsubscribe.write.reset.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
-    @Specification({
-        "${mqtt}/session.unsubscribe.shared.state.write.reset/client",
-        "${kafka}/session.unsubscribe.shared.state.write.reset/server"})
-    public void shouldRetainSharedMembershipWhenStateWriteFails() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.store.session.shared.unsubscribe.second.yaml")
-    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
-    @Specification({
-        "${mqtt}/session.unsubscribe.shared/client",
-        "${kafka}/session.unsubscribe.shared/server"})
-    public void shouldLeaveSharedSubscriptionOnUnsubscribeWithOtherMember() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.store.session.shared.resubscribe.yaml")
-    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = PUBLISH_MAX_QOS_NAME, value = "1")
+    @Configure(name = SHARED_SUBSCRIPTION_AVAILABLE_NAME, value = "true")
     @Specification({
         "${mqtt}/session.resubscribe.shared/client",
         "${kafka}/session.resubscribe.shared/server"})

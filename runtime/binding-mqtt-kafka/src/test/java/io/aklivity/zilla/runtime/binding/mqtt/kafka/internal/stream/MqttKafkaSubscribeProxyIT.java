@@ -15,6 +15,7 @@
 package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.BOOTSTRAP_STREAM_RECONNECT_DELAY_NAME;
+import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SESSION_STATE_STORE_ENABLED_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.WILL_AVAILABLE_NAME;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
@@ -388,6 +389,28 @@ public class MqttKafkaSubscribeProxyIT
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
+        "${mqtt}/subscribe.filter.change.retain.buffer.fragmented/client",
+        "${kafka}/subscribe.filter.change.retain.buffer.fragmented/server"})
+    public void shouldReceiveBufferedMessagesWithOwnFlags() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Specification({
+        "${mqtt}/subscribe.filter.change.retain.buffer.fragment.completed/client",
+        "${kafka}/subscribe.filter.change.retain.buffer.fragment.completed/server"})
+    public void shouldReceiveBufferedFragmentCompletedWithOwnFlags() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Specification({
         "${mqtt}/subscribe.deferred.filter.change.retain/client",
         "${kafka}/subscribe.deferred.filter.change.retain/server"})
     public void shouldReceiveRetainedAfterDeferredFilterChange() throws Exception
@@ -607,6 +630,125 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/subscribe.receive.message.qos1/client",
+        "${kafka}/subscribe.receive.message.qos1.session.store/server"})
+    public void shouldReceiveMessageQoS1WithSessionStateStore() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/subscribe.resume.qos1.outbound/client",
+        "${kafka}/subscribe.resume.qos1.outbound/server"})
+    public void shouldResumeSubscribeQoS1Outbound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/subscribe.resume.qos1.outbound.unacked/client",
+        "${kafka}/subscribe.resume.qos1.outbound.unacked/server"})
+    public void shouldResumeSubscribeQoS1OutboundUnacked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/subscribe.resume.qos2.outbound.pubrel/client",
+        "${kafka}/subscribe.resume.qos2.outbound.pubrel/server"})
+    public void shouldResumeSubscribeQoS2OutboundPubrel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/subscribe.resume.qos1.outbound/client",
+        "${kafka}/subscribe.resume.qos1.outbound.stale.offset/server"})
+    public void shouldResumeSubscribeQoS1OutboundStaleOffset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/subscribe.resume.retained.qos1.outbound.stale.offset/client",
+        "${kafka}/subscribe.resume.retained.qos1.outbound.stale.offset/server"})
+    public void shouldResumeSubscribeRetainedQoS1OutboundStaleOffset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Specification({
+        "${mqtt}/subscribe.retained.messages.qos1.ack.before.caught.up/client",
+        "${kafka}/subscribe.retained.messages.qos1.ack.before.caught.up/server"})
+    public void shouldSubscribeRetainedMessagesQoS1AckBeforeCaughtUp() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/subscribe.close.qos1.outbound/client",
+        "${kafka}/subscribe.close.qos1.outbound/server"})
+    public void shouldCloseSubscribeQoS1Outbound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/subscribe.close.qos1.outbound.idle/client",
+        "${kafka}/subscribe.close.qos1.outbound.idle/server"})
+    public void shouldCloseSubscribeQoS1OutboundIdle() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/subscribe.abort.qos1.outbound/client",
+        "${kafka}/subscribe.abort.qos1.outbound/server"})
+    public void shouldAbortSubscribeQoS1Outbound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.mixed.qos.second.client.begin.keeps.pending.offset.commit/client",
         "${kafka}/subscribe.mixed.qos.second.client.begin.keeps.pending.offset.commit/server"})
@@ -633,6 +775,18 @@ public class MqttKafkaSubscribeProxyIT
         "${mqtt}/subscribe.receive.message.qos2/client",
         "${kafka}/subscribe.receive.message.qos2/server"})
     public void shouldReceiveMessageQoS2() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
+        "${mqtt}/subscribe.receive.message.qos2/client",
+        "${kafka}/subscribe.receive.message.qos2.session.store/server"})
+    public void shouldReceiveMessageQoS2WithSessionStateStore() throws Exception
     {
         k3po.finish();
     }
@@ -773,6 +927,17 @@ public class MqttKafkaSubscribeProxyIT
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
+        "${mqtt}/subscribe.expire.message.then.deliver/client",
+        "${kafka}/subscribe.expire.message.then.deliver/server"})
+    public void shouldExpireMessageThenDeliver() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Specification({
         "${mqtt}/subscribe.expire.message/client",
         "${kafka}/subscribe.expire.message.fragmented/server"})
     public void shouldExpireMessageFragmented() throws Exception
@@ -817,6 +982,17 @@ public class MqttKafkaSubscribeProxyIT
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
+        "${mqtt}/subscribe.retained.expire.message.then.deliver/client",
+        "${kafka}/subscribe.retained.expire.message.then.deliver/server"})
+    public void shouldExpireRetainedMessageThenDeliver() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Specification({
         "${mqtt}/subscribe.server.sent.abort.before.begin/client",
         "${kafka}/subscribe.server.sent.abort.before.begin/server"})
     public void shouldReceiveServerSentAbortBeforeBegin() throws Exception
@@ -836,7 +1012,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.and.non.shared.receive.messages/client",
@@ -858,7 +1034,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.client.sent.abort/client",
@@ -880,7 +1056,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.client.sent.reset/client",
@@ -902,7 +1078,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.join.distinct.filters.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.distinct.filters/client",
@@ -924,7 +1100,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.join.distinct.share.names.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.distinct.share.names/client",
@@ -946,7 +1122,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.expire.message/client",
@@ -957,7 +1133,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.message.expiry.interval.reduced/client",
@@ -968,7 +1144,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.expire.message.fragmented/client",
@@ -979,7 +1155,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos0/client",
@@ -990,7 +1166,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos0.fragmented/client",
@@ -1001,7 +1177,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos1/client",
@@ -1012,7 +1188,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos1.fragmented/client",
@@ -1023,7 +1199,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos1.granted.qos0/client",
@@ -1034,7 +1210,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.no.tickets.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos1.published.qos2/client",
@@ -1045,7 +1221,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos1.reject.with.reasoncode/client",
@@ -1056,7 +1232,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos1.reject.with.reasoncode.fragmented/client",
@@ -1067,7 +1243,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.reject.filter.mismatch/client",
@@ -1078,7 +1254,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.reject.before.begin/client",
@@ -1089,7 +1265,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.expired.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.expire.message.qos2/client",
@@ -1100,7 +1276,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos2/client",
@@ -1111,7 +1287,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.existing.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos2.existing.tickets/client",
@@ -1122,7 +1298,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.recover.pubrel.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.recover.qos2.pubrel.pending/client",
@@ -1133,7 +1309,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.unsubscribe.inflight.qos2.disconnect.recover.publish.sent/client",
@@ -1144,7 +1320,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.unsubscribe.inflight.qos2.disconnect.recover.pubrel.pending/client",
@@ -1155,7 +1331,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.unsubscribe.release.qos1/client",
@@ -1166,7 +1342,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.release.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.unsubscribe.release.qos2/client",
@@ -1177,7 +1353,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.unsubscribe.inflight.then.release/client",
@@ -1188,7 +1364,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.recover.publish.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.recover.qos2.publish.sent/client",
@@ -1199,7 +1375,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.recover.publish.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.recover.qos2.publish.sent.fragmented/client",
@@ -1210,7 +1386,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.recover.drop.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.recover.qos2.publish.sent.offset.mismatch/client",
@@ -1221,7 +1397,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.recover.drop.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.recover.qos2.publish.sent.expired/client",
@@ -1232,7 +1408,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.recover.drop.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.recover.qos2.publish.sent.missing/client",
@@ -1243,7 +1419,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.recover.drop.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.recover.qos2.publish.sent.beyond.end/client",
@@ -1254,7 +1430,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.recover.then.receive.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.recover.qos2.then.receive.message/client",
@@ -1265,7 +1441,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos2.fragmented/client",
@@ -1276,7 +1452,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.reject.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.message.qos2.reject.with.reasoncode/client",
@@ -1287,7 +1463,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.messages.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.receive.messages.qos2/client",
@@ -1298,17 +1474,17 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.qos2.unreadable.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
-        "${mqtt}/subscribe.shared.reject.unreadable.tickets/client"})
-    public void shouldSubscribeSharedRejectUnreadableTickets() throws Exception
+        "${mqtt}/subscribe.shared.reject.unreadable.metadata/client"})
+    public void shouldSubscribeSharedRejectUnreadableMetadata() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.reject.unsupported.version/client",
@@ -1319,7 +1495,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.resubscribe.change.qos/client",
@@ -1330,7 +1506,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.server.sent.abort/client",
@@ -1373,29 +1549,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.join.first.yaml")
-    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Specification({
-        "${mqtt}/subscribe.shared.receive.message.qos1/client",
-        "${kafka}/subscribe.shared.receive.message.qos1/server"})
-    public void shouldSubscribeSharedJoinFirstSubscriber() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.store.shared.join.second.yaml")
-    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Specification({
-        "${mqtt}/subscribe.shared.receive.message.qos1/client",
-        "${kafka}/subscribe.shared.receive.message.qos1/server"})
-    public void shouldSubscribeSharedJoinSecondSubscriber() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.store.shared.join.restored.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.restore.membership/client",
@@ -1406,17 +1560,7 @@ public class MqttKafkaSubscribeProxyIT
     }
 
     @Test
-    @Configuration("proxy.store.shared.join.unreadable.registry.yaml")
-    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Specification({
-        "${mqtt}/subscribe.shared.reject.unreadable.tickets/client"})
-    public void shouldSubscribeSharedRejectUnreadableRegistry() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.store.shared.join.new.life.yaml")
+    @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/subscribe.shared.join.new.life/client",

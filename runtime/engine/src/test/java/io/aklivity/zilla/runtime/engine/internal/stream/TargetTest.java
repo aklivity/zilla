@@ -28,6 +28,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.util.Properties;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.IntFunction;
 
 import org.agrona.collections.Int2ObjectHashMap;
 import org.agrona.collections.Long2ObjectHashMap;
@@ -61,8 +62,11 @@ public class TargetTest
 
     private final MutableDirectBufferEx frameBuffer = new UnsafeBufferEx(new byte[1024]);
     private final AtomicInteger closes = new AtomicInteger();
+    private final AtomicInteger wakeups = new AtomicInteger();
 
+    private EngineConfiguration config;
     private StreamsLayout streamsLayout;
+    private Int2ObjectHashMap<MessageConsumer>[] streams;
     private Int2ObjectHashMap<MessageConsumer>[] throttles;
     private BudgetHandleRegistry budgetHandles;
     private Target target;
@@ -73,7 +77,7 @@ public class TargetTest
     {
         final Properties properties = new Properties();
         properties.setProperty(ENGINE_DIRECTORY.name(), folder.getRoot().toString());
-        final EngineConfiguration config = new EngineConfiguration(properties);
+        config = new EngineConfiguration(properties);
 
         Files.createDirectories(config.directory());
         streamsLayout = new StreamsLayout.Builder()
@@ -82,7 +86,7 @@ public class TargetTest
             .readonly(false)
             .build();
 
-        final Int2ObjectHashMap<MessageConsumer>[] streams = new Int2ObjectHashMap[64];
+        streams = new Int2ObjectHashMap[64];
         throttles = new Int2ObjectHashMap[64];
         for (int index = 0; index < streams.length; index++)
         {
@@ -91,8 +95,14 @@ public class TargetTest
         }
 
         budgetHandles = new BudgetHandleRegistry();
-        target = new Target(config, 0, new UnsafeBufferEx(new byte[1024]), new Long2ObjectHashMap<>(), streams,
-            new Long2ObjectHashMap<LongHashSet>(), throttles, budgetHandles);
+        target = newTarget(index -> wakeups::incrementAndGet);
+    }
+
+    private Target newTarget(
+        IntFunction<Runnable> supplyWaker)
+    {
+        return new Target(config, 0, new UnsafeBufferEx(new byte[1024]), new Long2ObjectHashMap<>(), streams,
+            new Long2ObjectHashMap<LongHashSet>(), throttles, budgetHandles, supplyWaker);
     }
 
     @After
@@ -100,6 +110,42 @@ public class TargetTest
     {
         target.close();
         streamsLayout.close();
+    }
+
+    @Test
+    public void shouldWakeTargetWorkerAfterEachFrameItWrites()
+    {
+        attach(REPLY_ID);
+
+        target.writeHandler().accept(end(REPLY_ID).typeId(), frameBuffer, 0, end(REPLY_ID).sizeof());
+
+        assertThat(wakeups.get(), equalTo(1));
+    }
+
+    @Test
+    public void shouldNotWakeWhenNoWakerSupplied() throws Exception
+    {
+        attach(REPLY_ID);
+
+        try (Target unsupplied = newTarget(null))
+        {
+            unsupplied.writeHandler().accept(end(REPLY_ID).typeId(), frameBuffer, 0, end(REPLY_ID).sizeof());
+        }
+
+        assertThat(wakeups.get(), equalTo(0));
+    }
+
+    @Test
+    public void shouldNotWakeWhenSuppliedWakerIsAbsent() throws Exception
+    {
+        attach(REPLY_ID);
+
+        try (Target absent = newTarget(index -> null))
+        {
+            absent.writeHandler().accept(end(REPLY_ID).typeId(), frameBuffer, 0, end(REPLY_ID).sizeof());
+        }
+
+        assertThat(wakeups.get(), equalTo(0));
     }
 
     @Test

@@ -15,6 +15,8 @@
 package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPacketIds.NO_PACKET_ID;
+import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPacketIds.PUBLISH_SENT;
+import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream.MqttKafkaPacketIds.PUBREL_PENDING;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttPublishFlags.DUP;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttPublishFlags.RETAIN;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSubscribeFlags.NO_LOCAL;
@@ -62,20 +64,29 @@ import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaConditio
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaEvaluation;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaFilterFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaHeaderFW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaHeadersFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaOffsetFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaOffsetType;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaSkip;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaValueFW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.KafkaValueMatchFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttBinaryFW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttPacketFW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttPacketState;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttPayloadFormatFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttQoS;
-import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSharedTicketState;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSharedRecordFW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSharedRecordV1FW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSharedRecordVersion;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSubscribeOffsetMetadataFW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSubscribeOutboundFW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSubscribeOutboundPacketV1FW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSubscribeOutboundVersion;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttTopicFilterFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttUserPropertyFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.String16FW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.Varint32FW;
-import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.codec.MqttSubscribeFrameFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.codec.MqttSubscribeMessageFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.BeginFW;
@@ -93,7 +104,9 @@ import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.KafkaM
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.KafkaMergedFlushExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.KafkaResetExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.KafkaShareAckType;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.KafkaShareAckTypeFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.KafkaShareDataExFW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.KafkaShareFlushExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.MqttBeginExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.MqttDataExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.MqttFlushExFW;
@@ -113,17 +126,16 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
-import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
-public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKafkaSharedClients
+public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
 {
     private static final String MQTT_TYPE_NAME = "mqtt";
     private static final String KAFKA_TYPE_NAME = "kafka";
-    private static final String SHARE_REGISTRY = "registry";
     private static final String GROUP_ID_DELIMITER = ":";
     private static final String GROUP_ID_SEPARATOR = ".";
-    private static final String MQTT_SINGLE_LEVEL_WILDCARD = "+";
-    private static final String MQTT_MULTI_LEVEL_WILDCARD = "#";
+    private static final char MQTT_SINGLE_LEVEL_WILDCARD = '+';
+    private static final char MQTT_MULTI_LEVEL_WILDCARD = '#';
+    private static final int MQTT_UTF8_STRING_MAX_LENGTH = 65535;
     private static final String MQTT_PARENT_LEVEL_WILDCARD_SUFFIX = "/#";
     private static final int NO_LOCAL_FLAG = 1 << NO_LOCAL.ordinal();
     private static final int SEND_RETAIN_FLAG = 1 << SEND_RETAINED.ordinal();
@@ -134,7 +146,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
     private static final String16FW EMPTY_STRING = new String16FW("");
     private static final int OFFSET_METADATA_VERSION = 2;
     private static final int MQTT_REASON_CODE_ERROR = 0x80;
-    private static final int SHARED_FRAME_FIXED_SIZE = 13;
     private static final int DUP_FLAG = 1 << DUP.ordinal();
 
     private final Clock clock;
@@ -157,8 +168,9 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
     private final WindowFW.Builder windowRW = new WindowFW.Builder();
     private final ResetFW.Builder resetRW = new ResetFW.Builder();
     private final MqttSubscribeMessageFW.Builder mqttSubscribeMessageRW = new MqttSubscribeMessageFW.Builder();
-    private final MqttSubscribeFrameFW.Builder mqttSubscribeFrameRW = new MqttSubscribeFrameFW.Builder();
+    private final MqttSharedRecordFW.Builder sharedRecordRW = new MqttSharedRecordFW.Builder();
     private final MqttSubscribeOffsetMetadataFW.Builder mqttOffsetMetadataRW = new MqttSubscribeOffsetMetadataFW.Builder();
+    private final MqttKafkaOffsetHex offsetHex = new MqttKafkaOffsetHex();
 
     private final ExtensionFW extensionRO = new ExtensionFW();
     private final MqttBeginExFW mqttBeginExRO = new MqttBeginExFW();
@@ -169,8 +181,11 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
     private final KafkaResetExFW kafkaResetExRO = new KafkaResetExFW();
     private final KafkaHeaderFW kafkaHeaderRO = new KafkaHeaderFW();
     private final MqttSubscribeMessageFW mqttSubscribeMessageRO = new MqttSubscribeMessageFW();
-    private final MqttSubscribeFrameFW mqttSubscribeFrameRO = new MqttSubscribeFrameFW();
+    private final MqttSharedRecordFW sharedRecordRO = new MqttSharedRecordFW();
     private final MqttSubscribeOffsetMetadataFW mqttOffsetMetadataRO = new MqttSubscribeOffsetMetadataFW();
+    private final MqttSubscribeOutboundFW mqttSubscribeOutboundRO = new MqttSubscribeOutboundFW();
+    private final MqttSubscribeOutboundFW.Builder mqttSubscribeOutboundRW = new MqttSubscribeOutboundFW.Builder();
+    private final Array32FW<MqttTopicFilterFW> mqttFiltersRO = new Array32FW<>(new MqttTopicFilterFW());
 
     private final MqttDataExFW.Builder mqttDataExRW = new MqttDataExFW.Builder();
     private final MqttFlushExFW.Builder mqttFlushExRW = new MqttFlushExFW.Builder();
@@ -182,6 +197,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
     private OctetsFW dataKey;
     private int dataPacketId;
     private int dataQos;
+    private int dataReplayFlags;
     private long dataFilters;
     private long dataExpireInterval;
     private KafkaProxy dataProxy;
@@ -204,17 +220,42 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         .progress(consumerProgressWriter)
         .correlationId(consumerProgressCorrelationId);
     private final Consumer<KafkaMergedFlushExFW.Builder> mergedConsumerProgressWriter = m -> m.consumer(consumerFlushWriter);
+    private int shareAckPartitionId;
+    private long shareAckPartitionOffset;
+    private KafkaShareAckType shareAckType;
+    private final Consumer<KafkaOffsetFW.Builder> shareAckPartitionWriter = p -> p
+        .partitionId(shareAckPartitionId)
+        .partitionOffset(shareAckPartitionOffset);
+    private final Consumer<KafkaShareAckTypeFW.Builder> shareAckTypeWriter = t -> t.set(shareAckType);
+    private final Consumer<KafkaShareFlushExFW.Builder> shareAckWriter = s -> s
+        .partition(shareAckPartitionWriter)
+        .type(shareAckTypeWriter);
     private final Array32FW.Builder<MqttTopicFilterFW.Builder, MqttTopicFilterFW> filtersRW =
         new Array32FW.Builder<>(new MqttTopicFilterFW.Builder(), new MqttTopicFilterFW());
 
     private final Array32FW.Builder<Varint32FW.Builder, Varint32FW> subscriptionIdsRW =
         new Array32FW.Builder<>(new Varint32FW.Builder(), new Varint32FW());
 
+    private final MutableDirectBufferEx topicLevelBuffer = new UnsafeBufferEx(new byte[MQTT_UTF8_STRING_MAX_LENGTH]);
+    private String filterPattern;
+    private int topicLevelLength;
+    private final Consumer<KafkaHeadersFW.Builder> filterHeadersWriter = this::writeFilterHeaders;
+    private final Consumer<KafkaValueMatchFW.Builder> singleLevelSkipWriter = vi -> vi
+        .skip(sb -> sb.set(KafkaSkip.SKIP));
+    private final Consumer<KafkaValueMatchFW.Builder> multiLevelSkipWriter = vi -> vi
+        .skip(sb -> sb.set(KafkaSkip.SKIP_MANY));
+    private final Consumer<KafkaValueFW.Builder> topicLevelWriter = vb -> vb
+        .length(topicLevelLength)
+        .value(topicLevelBuffer, 0, topicLevelLength);
+    private final Consumer<KafkaValueMatchFW.Builder> topicLevelValueWriter = vi -> vi.value(topicLevelWriter);
+
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
+    private final MutableDirectBufferEx outboundBuffer;
     private final MutableDirectBufferEx subscriptionIdsBuffer;
     private final MutableDirectBufferEx filterBuffer;
     private final MutableDirectBufferEx offsetBuffer;
+    private final MutableDirectBufferEx metadataBuffer;
     private final BindingHandler streamFactory;
     private final Signaler signaler;
     private final BufferPool bufferPool;
@@ -226,13 +267,15 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
     private final LongFunction<MqttKafkaBindingConfig> supplyBinding;
     private final MqttKafkaHeaderHelper helper;
     private final int reconnectDelay;
+    private static final long NO_RESUME_OFFSET = -3L;
+    private static final int OUTBOUND_HEADROOM = 256;
+
     private final boolean bootstrapAvailable;
+    private final boolean sessionStateStored;
     private final List<KafkaMessagesBootstrap> bootstrapStreams;
     private final Int2ObjectHashMap<String16FW> qosNames;
     //TODO: rename
     private final Map<String, ClientHighWaterMarks> highWaterMarksByClient;
-    private final MqttKafkaTickets ticketCodec;
-    private final MqttKafkaMemberships membershipCodec;
     private final String groupIdPrefixFormat;
     private final Function<Long, String> supplyNamespace;
     private final Function<Long, String> supplyLocalName;
@@ -257,11 +300,13 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         this.clock = context.clock();
         this.mqttTypeId = context.supplyTypeId(MQTT_TYPE_NAME);
         this.kafkaTypeId = context.supplyTypeId(KAFKA_TYPE_NAME);
-        this.writeBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.subscriptionIdsBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.filterBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.offsetBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
+        this.writeBuffer = context.writeBuffer("write");
+        this.extBuffer = context.writeBuffer("extension");
+        this.outboundBuffer = context.writeBuffer("outbound");
+        this.subscriptionIdsBuffer = context.writeBuffer("subscriptionIds");
+        this.filterBuffer = context.writeBuffer("filter");
+        this.offsetBuffer = context.writeBuffer("offset");
+        this.metadataBuffer = context.writeBuffer("metadata");
         this.streamFactory = context.streamFactory();
         this.signaler = context.signaler();
         this.bufferPool = context.bufferPool();
@@ -271,12 +316,11 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         this.supplyBinding = supplyBinding;
         this.helper = new MqttKafkaHeaderHelper();
         this.bootstrapAvailable = config.bootstrapAvailable();
+        this.sessionStateStored = config.sessionStateStoreEnabled();
         this.reconnectDelay = config.bootstrapStreamReconnectDelay();
         this.bootstrapStreams = new ArrayList<>();
         this.qosNames = new Int2ObjectHashMap<>();
         this.highWaterMarksByClient = new HashMap<>();
-        this.ticketCodec = new MqttKafkaTickets();
-        this.membershipCodec = new MqttKafkaMemberships();
         this.groupIdPrefixFormat = config.groupIdPrefixFormat();
         this.supplyNamespace = context::supplyNamespace;
         this.supplyLocalName = context::supplyLocalName;
@@ -297,7 +341,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
             final int matchedFlags = dataProxy.buildSubscriptionIds(dataFilters);
             final boolean retainAsPublished = (matchedFlags & RETAIN_AS_PUBLISHED_FLAG) != 0;
-            b.flags(helper.retained && retainAsPublished ? RETAIN_FLAG : 0);
+            b.flags((helper.retained && retainAsPublished ? RETAIN_FLAG : 0) | dataReplayFlags);
             b.subscriptionIds(subscriptionIdsRW.build());
 
             if (dataExpireInterval != -1)
@@ -402,10 +446,9 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             {
                 newStream = new MqttSubscribeProxy(mqtt, originId, routedId, initialId, routes)::onMqttMessage;
             }
-            else if (binding.store != null)
+            else
             {
-                newStream = new MqttSharedProxy(mqtt, originId, routedId, initialId, routes.get(0),
-                    binding.store)::onMqttMessage;
+                newStream = new MqttSharedProxy(mqtt, originId, routedId, initialId, routes.get(0))::onMqttMessage;
             }
         }
 
@@ -421,7 +464,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         private final long replyId;
         private final Long2ObjectHashMap<KafkaMessagesProxy> messages;
         private final Long2LongHashMap messagesPerTopicKey;
-        private final KafkaRetainedProxy retained;
+        private KafkaRetainedProxy retained;
 
         private int state;
 
@@ -441,6 +484,10 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         private ClientHighWaterMarks clientHighWaterMarks;
         private int qos;
         private boolean retainAvailable;
+        private final Map<String, Long2LongHashMap> resumeOffsetsByTopic = new HashMap<>();
+        private final Map<String, Long2LongHashMap> deliveredOffsetsByTopic = new HashMap<>();
+        private final IntArrayList pubrelResendPacketIds = new IntArrayList();
+        private final Map<String, Int2ObjectHashMap<Long2LongHashMap>> unackedPacketIdsByTopic = new HashMap<>();
 
         private MqttSubscribeProxy(
             MessageConsumer mqtt,
@@ -536,6 +583,12 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             clientHighWaterMarks = highWaterMarksByClient.computeIfAbsent(clientId.asString(), ClientHighWaterMarks::new);
             clientHighWaterMarks.streams.add(this);
 
+            final OctetsFW outbound = mqttSubscribeBeginEx.outbound();
+            if (sessionStateStored && outbound != null)
+            {
+                onOutboundResumed(outbound);
+            }
+
             Array32FW<MqttTopicFilterFW> filters = mqttSubscribeBeginEx.filters();
             filters.forEach(f -> retainAvailable |= (f.flags() & SEND_RETAIN_FLAG) != 0);
 
@@ -557,6 +610,236 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                 retained.doKafkaBegin(traceId, authorization, affinity, retainedFilters);
             }
             messages.values().forEach(m -> m.doKafkaBegin(traceId, authorization, affinity, filters));
+        }
+
+        private void onOutboundResumed(
+            OctetsFW outbound)
+        {
+            final MqttSubscribeOutboundFW resumed =
+                mqttSubscribeOutboundRO.tryWrap(outbound.buffer(), outbound.offset(), outbound.limit());
+
+            if (resumed != null)
+            {
+                resumed.outboundV1().partitions().forEach(p ->
+                {
+                    if (p.qos() == qos)
+                    {
+                        resumeOffsetsByTopic
+                            .computeIfAbsent(p.topic().asString(), t -> new Long2LongHashMap(NO_RESUME_OFFSET))
+                            .put(p.partitionId(), p.nextOffset());
+                        deliveredOffsetsByTopic
+                            .computeIfAbsent(p.topic().asString(), t -> new Long2LongHashMap(NO_RESUME_OFFSET))
+                            .put(p.partitionId(), p.nextOffset());
+                    }
+                });
+
+                resumed.outboundV1().packets().forEach(p ->
+                {
+                    final String topicName = p.topic().asString();
+                    if (p.qos() == qos)
+                    {
+                        reservePacket(p, topicName);
+                    }
+                    final Long2LongHashMap resume = resumeOffsetsByTopic.get(topicName);
+                    if (p.qos() == qos && p.state() == PUBLISH_SENT && resume != null &&
+                        !topicName.equals(retained.topic.asString()) &&
+                        p.partitionOffset() < resume.get((long) p.partitionId()))
+                    {
+                        unackedPacketIdsByTopic
+                            .computeIfAbsent(topicName, t -> new Int2ObjectHashMap<>())
+                            .computeIfAbsent(p.partitionId(), id -> new Long2LongHashMap(NO_PACKET_ID))
+                            .put(p.partitionOffset(), p.packetId());
+                    }
+                });
+
+                unackedPacketIdsByTopic.forEach((topicName, byPartition) ->
+                {
+                    final Long2LongHashMap resume = resumeOffsetsByTopic.get(topicName);
+                    byPartition.forEach((partitionId, unacked) ->
+                    {
+                        final long partitionKey = partitionId.longValue();
+                        unacked.keySet().forEach(offset ->
+                            resume.put(partitionKey, Math.min(resume.get(partitionKey), offset)));
+                    });
+                });
+            }
+        }
+
+        private void snapshotOutbound()
+        {
+            messages.values().forEach(m -> clientHighWaterMarks.topicNames.put(m.topicKey, m.topic.asString()));
+            clientHighWaterMarks.topicNames.put(retained.topicKey, retained.topic.asString());
+
+            if (qos > 0)
+            {
+                messages.values().forEach(m -> snapshotSentOffsets(m.topic, m.nextOffsets));
+                snapshotSentOffsets(retained.topic, retained.nextOffsets);
+            }
+        }
+
+        private void snapshotSentOffsets(
+            String16FW topic,
+            Long2LongHashMap nextOffsets)
+        {
+            final String topicName = topic.asString();
+            nextOffsets.forEach((partitionId, nextOffset) ->
+                clientHighWaterMarks.outbound.add(new OutboundPartition(qos, topicName, partitionId.intValue(), nextOffset)));
+        }
+
+        private void doMqttOutbound(
+            long traceId,
+            long authorization)
+        {
+            final MqttKafkaPacketIds inflight = clientHighWaterMarks.inflight;
+            final int[] packetIds = inflight.packetIds();
+            final List<OutboundPartition> partitions = clientHighWaterMarks.outbound;
+
+            if (!partitions.isEmpty() || packetIds.length > 0)
+            {
+                final MqttSubscribeOutboundFW outbound = mqttSubscribeOutboundRW
+                    .wrap(outboundBuffer, 0, outboundBuffer.capacity() - OUTBOUND_HEADROOM)
+                    .kind(MqttSubscribeOutboundVersion.V1)
+                    .outboundV1(v1 ->
+                    {
+                        partitions.forEach(p -> v1.partitionsItem(i -> i
+                            .qos(p.qos)
+                            .topic(p.topic)
+                            .partitionId(p.partitionId)
+                            .nextOffset(p.nextOffset)));
+                        for (int packetId : packetIds)
+                        {
+                            v1.packetsItem(i -> i
+                                .packetId(packetId)
+                                .state(inflight.state(packetId))
+                                .qos(inflight.qos(packetId))
+                                .topic(clientHighWaterMarks.topicNames.get(inflight.topicKey(packetId)))
+                                .partitionId(inflight.partitionId(packetId))
+                                .partitionOffset(inflight.offset(packetId)));
+                        }
+                    })
+                    .build();
+
+                final Flyweight mqttSubscribeFlushEx = mqttFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(mqttTypeId)
+                    .subscribe(b -> b.outbound(o -> o.set(outbound.buffer(), outbound.offset(), outbound.sizeof())))
+                    .build();
+
+                doMqttFlush(traceId, authorization, 0, 0, mqttSubscribeFlushEx);
+                partitions.clear();
+            }
+        }
+
+        private Long2LongHashMap resumeOffsets(
+            String16FW topic)
+        {
+            return resumeOffsetsByTopic.get(topic.asString());
+        }
+
+        private void reservePacket(
+            MqttSubscribeOutboundPacketV1FW packet,
+            String topicName)
+        {
+            final long topicKey = System.identityHashCode(topicName.intern());
+            final MqttKafkaPacketIds inflight = clientHighWaterMarks.inflight;
+
+            clientHighWaterMarks.topicNames.put(topicKey, topicName);
+            inflight.reserve(packet.packetId(), topicKey, packet.partitionId(), packet.partitionOffset(), qos);
+
+            if (packet.state() == PUBREL_PENDING)
+            {
+                inflight.pubrelPending(packet.packetId());
+                pubrelResendPacketIds.addInt(packet.packetId());
+            }
+        }
+
+        private void doMqttPubrelResend(
+            long traceId,
+            long authorization)
+        {
+            for (int i = 0; i < pubrelResendPacketIds.size(); i++)
+            {
+                final int packetId = pubrelResendPacketIds.getInt(i);
+                final Flyweight mqttSubscribeFlushEx = mqttFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(mqttTypeId)
+                    .subscribe(b -> b.packetId(packetId)).build();
+                doMqttFlush(traceId, authorization, 0, 0, mqttSubscribeFlushEx);
+            }
+            pubrelResendPacketIds.clear();
+        }
+
+        private int unackedPacketId(
+            String16FW topic,
+            int partitionId,
+            long offset)
+        {
+            final Int2ObjectHashMap<Long2LongHashMap> byPartition = unackedPacketIdsByTopic.get(topic.asString());
+            final Long2LongHashMap unacked = byPartition != null ? byPartition.get(partitionId) : null;
+
+            return unacked != null ? (int) unacked.get(offset) : NO_PACKET_ID;
+        }
+
+        private boolean deliveredBeforeResume(
+            String16FW topic,
+            int partitionId,
+            long offset)
+        {
+            final Long2LongHashMap delivered = deliveredOffsetsByTopic.get(topic.asString());
+
+            return delivered != null && offset < delivered.get(partitionId);
+        }
+
+        private boolean resumeStale(
+            String16FW topic,
+            KafkaMergedBeginExFW kafkaMergedBeginEx)
+        {
+            final Long2LongHashMap resume = resumeOffsets(topic);
+            final boolean stale = resume != null &&
+                kafkaMergedBeginEx.partitions().anyMatch(p -> staleResumeOffset(resume, p));
+
+            if (stale)
+            {
+                deliveredOffsetsByTopic.remove(topic.asString());
+                unackedPacketIdsByTopic.remove(topic.asString());
+                kafkaMergedBeginEx.partitions().forEach(p ->
+                {
+                    if (staleResumeOffset(resume, p))
+                    {
+                        resume.put(p.partitionId(), KafkaOffsetType.HISTORICAL.value());
+                    }
+                });
+            }
+
+            return stale;
+        }
+
+        private boolean staleResumeOffset(
+            Long2LongHashMap resume,
+            KafkaOffsetFW partition)
+        {
+            return resume.get(partition.partitionId()) > partition.latestOffset() + 1;
+        }
+
+        private void reopenRetained(
+            KafkaRetainedProxy stale,
+            long traceId,
+            long authorization,
+            long affinity)
+        {
+            retainedSubscriptions.removeAll(stale.beginFilters);
+            retained = new KafkaRetainedProxy(stale.originId, stale.routedId, stale.topic, this);
+            retained.doKafkaBegin(traceId, authorization, affinity, stale.beginFilters);
+        }
+
+        private void reopenMessages(
+            KafkaMessagesProxy stale,
+            long traceId,
+            long authorization,
+            long affinity)
+        {
+            final KafkaMessagesProxy replacement = new KafkaMessagesProxy(stale.originId, stale.routeConfig, this);
+            messages.put(stale.routeConfig.order, replacement);
+            replacement.doKafkaBegin(traceId, authorization, affinity,
+                mqttFiltersRO.wrap(new UnsafeBufferEx(stale.beginFilters), 0, stale.beginFilters.length));
         }
 
         private void onMqttFlush(
@@ -587,14 +870,14 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
             final Array32FW<MqttTopicFilterFW> filters = mqttSubscribeFlushEx.filters();
 
-            final List<MqttKafkaRouteConfig> routes = binding != null ?
-                binding.resolveAll(authorization, filters) : null;
             final int packetId = mqttSubscribeFlushEx.packetId();
 
             if (!StreamState.replyClosed(state))
             {
                 if (!filters.isEmpty())
                 {
+                    final List<MqttKafkaRouteConfig> routes = binding != null ?
+                        binding.resolveAll(authorization, filters) : null;
                     onFiltersChanged(traceId, authorization, budgetId, reserved, filters, routes);
                 }
                 else if (packetId > 0)
@@ -614,29 +897,87 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         {
             final int qos = mqttSubscribeFlushEx.qos();
             final MqttOffsetStateFlags state = MqttOffsetStateFlags.valueOf(mqttSubscribeFlushEx.state());
-            final PartitionOffset offset = state == MqttOffsetStateFlags.INCOMPLETE ?
-                clientHighWaterMarks.inflight.get(packetId) : clientHighWaterMarks.inflight.release(packetId);
 
-            final long topicPartitionKey = topicPartitionKey(offset.topicKey, offset.partitionId);
-            final long messagesId = messagesPerTopicKey.get(offset.topicKey);
+            if (sessionStateStored)
+            {
+                onMessageAckedStored(traceId, authorization, packetId, state);
+            }
+            else
+            {
+                onMessageAckedCommitted(traceId, authorization, budgetId, reserved, packetId, qos, state);
+            }
+        }
+
+        private void onMessageAckedStored(
+            long traceId,
+            long authorization,
+            int packetId,
+            MqttOffsetStateFlags state)
+        {
+            if (state == MqttOffsetStateFlags.INCOMPLETE)
+            {
+                clientHighWaterMarks.inflight.pubrelPending(packetId);
+
+                final Flyweight mqttSubscribeFlushEx = mqttFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(mqttTypeId)
+                    .subscribe(b -> b.packetId(packetId)).build();
+                doMqttFlush(traceId, authorization, 0, 0, mqttSubscribeFlushEx);
+            }
+            else
+            {
+                final long topicKey = clientHighWaterMarks.inflight.topicKey(packetId);
+                clientHighWaterMarks.inflight.release(packetId);
+
+                if (messagesPerTopicKey.get(topicKey) == -1L)
+                {
+                    retained.onMessageCompleted(traceId, authorization);
+                }
+            }
+        }
+
+        private void onMessageAckedCommitted(
+            long traceId,
+            long authorization,
+            long budgetId,
+            int reserved,
+            int packetId,
+            int qos,
+            MqttOffsetStateFlags state)
+        {
+            final MqttKafkaPacketIds inflight = clientHighWaterMarks.inflight;
+            final long topicKey = inflight.topicKey(packetId);
+            final int partitionId = inflight.partitionId(packetId);
+            final long partitionOffset = inflight.offset(packetId);
+
+            if (state != MqttOffsetStateFlags.INCOMPLETE)
+            {
+                inflight.release(packetId);
+            }
+
+            final long topicPartitionKey = topicPartitionKey(topicKey, partitionId);
+            final long messagesId = messagesPerTopicKey.get(topicKey);
 
             final OffsetHighWaterMark highWaterMark = clientHighWaterMarks.marks.get(topicPartitionKey);
 
             final KafkaProxy proxy = messagesId != -1 ? messages.get(messagesId) : retained;
 
-            if (!highWaterMark.awaitingAcknowledge(offset.offset))
+            if (!highWaterMark.awaitingAcknowledge(partitionOffset))
             {
-                proxy.doKafkaConsumerFlush(traceId, authorization, budgetId, reserved, offset, qos, state, packetId);
+                proxy.doKafkaConsumerFlush(traceId, authorization, budgetId, reserved,
+                    partitionId, partitionOffset, qos, state, packetId);
             }
-            else if (highWaterMark.nextAcknowledge(offset.offset))
+            else if (highWaterMark.nextAcknowledge(partitionOffset))
             {
-                highWaterMark.acknowledge(offset.offset);
-                proxy.doKafkaConsumerFlush(traceId, authorization, budgetId, reserved, offset, qos, state, packetId);
+                highWaterMark.acknowledge(partitionOffset);
+                proxy.doKafkaConsumerFlush(traceId, authorization, budgetId, reserved,
+                    partitionId, partitionOffset, qos, state, packetId);
                 commitDeferredOffsets(traceId, authorization, budgetId, reserved, highWaterMark);
             }
             else
             {
-                highWaterMark.deferOffsetCommit(new OffsetCommit(offset, qos, state, packetId), proxy);
+                highWaterMark.deferOffsetCommit(
+                    new OffsetCommit(new PartitionOffset(topicKey, partitionId, partitionOffset), qos, state, packetId),
+                    proxy);
             }
         }
 
@@ -744,7 +1085,16 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
             assert initialAck <= initialSeq;
 
-            releaseHighWaterMarks();
+            if (sessionStateStored)
+            {
+                snapshotOutbound();
+            }
+
+            if (releaseHighWaterMarks())
+            {
+                clientHighWaterMarks.outboundReply = this;
+            }
+
             messages.values().forEach(m -> m.doKafkaEnd(traceId, authorization));
             messages.clear();
             if (retainAvailable)
@@ -769,12 +1119,30 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
             assert initialAck <= initialSeq;
 
-            releaseHighWaterMarks();
+            if (sessionStateStored)
+            {
+                snapshotOutbound();
+
+                if (releaseHighWaterMarks())
+                {
+                    clientHighWaterMarks.outboundReply = this;
+                }
+            }
+            else
+            {
+                releaseHighWaterMarks();
+            }
+
             messages.values().forEach(m -> m.doKafkaAbort(traceId, authorization));
             messages.clear();
             if (retainAvailable)
             {
                 retained.doKafkaAbort(traceId, authorization);
+            }
+
+            if (sessionStateStored)
+            {
+                doMqttEnd(traceId, authorization);
             }
         }
 
@@ -832,6 +1200,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             assert replyAck <= replySeq;
 
             mqttSharedBudget = replyMax - (int)(replySeq - replyAck);
+
+            doMqttPubrelResend(traceId, authorization);
 
             if (retainAvailable)
             {
@@ -920,10 +1290,16 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             long traceId,
             long authorization)
         {
-            releaseHighWaterMarks();
+            final boolean last = releaseHighWaterMarks();
 
             if (!StreamState.replyClosed(state))
             {
+                if (sessionStateStored && (last || clientHighWaterMarks.outboundReply == this))
+                {
+                    clientHighWaterMarks.outboundReply = null;
+                    doMqttOutbound(traceId, authorization);
+                }
+
                 state = StreamState.closeReply(state);
 
                 doEnd(mqtt, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization);
@@ -955,17 +1331,21 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             }
         }
 
-        private void releaseHighWaterMarks()
+        private boolean releaseHighWaterMarks()
         {
+            boolean last = false;
+
             if (clientHighWaterMarks != null)
             {
-                clientHighWaterMarks.streams.remove(this);
+                last = clientHighWaterMarks.streams.remove(this) && clientHighWaterMarks.streams.isEmpty();
                 if (clientHighWaterMarks.unused() &&
                     highWaterMarksByClient.get(clientHighWaterMarks.clientId) == clientHighWaterMarks)
                 {
                     highWaterMarksByClient.remove(clientHighWaterMarks.clientId);
                 }
             }
+
+            return last;
         }
 
         private void commitDeferredOffsets(
@@ -1294,7 +1674,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             long authorization,
             long budgetId,
             int reserved,
-            PartitionOffset offset,
+            int partitionId,
+            long partitionOffset,
             int qos,
             MqttOffsetStateFlags state,
             int packetId);
@@ -1329,7 +1710,17 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         private int replyMax;
         private int replyPad;
         private boolean expiredMessage;
-        private int bufferedDataFlags;
+        private byte[] beginFilters;
+        private final Long2LongHashMap nextOffsets = new Long2LongHashMap(NO_RESUME_OFFSET);
+
+        private long startOffset(
+            Long2LongHashMap resume,
+            KafkaOffsetFW partition)
+        {
+            final long stored = resume != null ? resume.get(partition.partitionId()) : NO_RESUME_OFFSET;
+
+            return stored != NO_RESUME_OFFSET ? stored : partition.latestOffset() + 1;
+        }
 
         private KafkaMessagesProxy(
             long originId,
@@ -1413,25 +1804,40 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
             assert replyAck <= replySeq;
 
-            if (kafkaMergedBeginEx != null)
+            if (kafkaMergedBeginEx != null && mqtt.resumeStale(topic, kafkaMergedBeginEx))
             {
-                kafkaMergedBeginEx.partitions().forEach(p ->
-                {
-                    final String16FW metadata = p.metadata();
-                    if (mqtt.qos == MqttQoS.EXACTLY_ONCE.value() && metadata != null && metadata.length() > 0)
-                    {
-                        final IntArrayList packetIds = stringToOffsetMetadataList(metadata);
-                        incompletePacketIds.put(p.partitionId(), packetIds);
-                        packetIds.forEach(id -> mqtt.clientHighWaterMarks.inflight.reserve(id,
-                            new PartitionOffset(topicKey, p.partitionId(), p.partitionOffset())));
-                    }
-                    mqtt.clientHighWaterMarks.marks.put(topicPartitionKey(topicKey, p.partitionId()),
-                        new OffsetHighWaterMark());
-                });
+                doKafkaReplaced(traceId, authorization);
+                mqtt.reopenMessages(this, traceId, authorization, affinity);
             }
+            else
+            {
+                if (kafkaMergedBeginEx != null && sessionStateStored && mqtt.qos > 0)
+                {
+                    final Long2LongHashMap resume = mqtt.resumeOffsets(topic);
+                    kafkaMergedBeginEx.partitions().forEach(p ->
+                        nextOffsets.put(p.partitionId(), startOffset(resume, p)));
+                }
 
-            mqtt.doMqttBegin(traceId, authorization, affinity);
-            doKafkaWindow(traceId, authorization, mqtt.replyBud, mqtt.replyPad, 0);
+                if (kafkaMergedBeginEx != null && !sessionStateStored)
+                {
+                    kafkaMergedBeginEx.partitions().forEach(p ->
+                    {
+                        final String16FW metadata = p.metadata();
+                        if (mqtt.qos == MqttQoS.EXACTLY_ONCE.value() && metadata != null && metadata.length() > 0)
+                        {
+                            final IntArrayList packetIds = stringToOffsetMetadataList(metadata);
+                            incompletePacketIds.put(p.partitionId(), packetIds);
+                            packetIds.forEach(id -> mqtt.clientHighWaterMarks.inflight.reserve(id,
+                                topicKey, p.partitionId(), p.partitionOffset()));
+                        }
+                        mqtt.clientHighWaterMarks.marks.put(topicPartitionKey(topicKey, p.partitionId()),
+                            new OffsetHighWaterMark());
+                    });
+                }
+
+                mqtt.doMqttBegin(traceId, authorization, affinity);
+                doKafkaWindow(traceId, authorization, mqtt.replyBud, mqtt.replyPad, 0);
+            }
         }
 
         private void onKafkaData(
@@ -1485,7 +1891,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                         final long remainingMillis = timestamp + TimeUnit.SECONDS.toMillis(helper.timeout) - clock.millis();
                         if (remainingMillis < 0)
                         {
-                            expiredMessage = true;
+                            expiredMessage = !hasFin(flags);
                             break sendData;
                         }
                         expireInterval = TimeUnit.MILLISECONDS.toSeconds(remainingMillis);
@@ -1497,10 +1903,32 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
                     final int messageQos = helper.qos != -1 ? helper.qos : MqttQoS.AT_MOST_ONCE.value();
                     final boolean acknowledged = messageQos >= MqttQoS.AT_LEAST_ONCE.value();
-                    final int packetId = acknowledged ?
-                        mqtt.clientHighWaterMarks.inflight.allocate(
-                            new PartitionOffset(topicKey, partition.partitionId(), partition.partitionOffset())) :
-                        NO_PACKET_ID;
+                    final boolean replayable = acknowledged && sessionStateStored && mqtt.qos > 0;
+                    final int unackedPacketId = replayable ?
+                        mqtt.unackedPacketId(topic, partition.partitionId(), partition.partitionOffset()) : NO_PACKET_ID;
+
+                    if (replayable && unackedPacketId == NO_PACKET_ID &&
+                        mqtt.deliveredBeforeResume(topic, partition.partitionId(), partition.partitionOffset()))
+                    {
+                        nextOffsets.put(partition.partitionId(), partition.partitionOffset() + 1);
+                        expiredMessage = !hasFin(flags);
+                        break sendData;
+                    }
+
+                    final int packetId;
+                    if (unackedPacketId != NO_PACKET_ID)
+                    {
+                        mqtt.clientHighWaterMarks.inflight.reserve(unackedPacketId,
+                            topicKey, partition.partitionId(), partition.partitionOffset(), messageQos);
+                        packetId = unackedPacketId;
+                    }
+                    else
+                    {
+                        packetId = acknowledged ?
+                            mqtt.clientHighWaterMarks.inflight.allocate(
+                                topicKey, partition.partitionId(), partition.partitionOffset(), messageQos) :
+                            NO_PACKET_ID;
+                    }
 
                     if (acknowledged && packetId == NO_PACKET_ID)
                     {
@@ -1509,17 +1937,23 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                         break sendData;
                     }
 
-                    if (acknowledged)
+                    if (acknowledged && !sessionStateStored)
                     {
                         final OffsetHighWaterMark highWaterMark = mqtt.clientHighWaterMarks.marks.get(
                             topicPartitionKey(topicKey, partition.partitionId()));
                         highWaterMark.awaitAcknowledge(partition.partitionOffset());
                     }
 
+                    if (sessionStateStored && mqtt.qos > 0)
+                    {
+                        nextOffsets.put(partition.partitionId(), partition.partitionOffset() + 1);
+                    }
+
                     dataDeferred = deferred;
                     dataKey = key;
                     dataPacketId = packetId;
                     dataQos = messageQos;
+                    dataReplayFlags = unackedPacketId != NO_PACKET_ID ? DUP_FLAG : 0;
                     dataFilters = filters;
                     dataExpireInterval = expireInterval;
                     dataProxy = this;
@@ -1553,11 +1987,11 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
                         final MutableDirectBufferEx dataBuffer = bufferPool.buffer(dataSlot);
                         Flyweight message = mqttSubscribeMessageRW.wrap(dataBuffer, messageSlotLimit, dataBuffer.capacity())
+                            .flags(flags)
                             .extension(mqttSubscribeDataEx.buffer(), mqttSubscribeDataEx.offset(), mqttSubscribeDataEx.sizeof())
                             .payload(payload)
                             .build();
 
-                        bufferedDataFlags = flags;
                         messageSlotLimit = message.limit();
                         messageSlotReserved += reserved;
                     }
@@ -1712,15 +2146,22 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         {
             if (!StreamState.initialOpening(state))
             {
+                if (sessionStateStored)
+                {
+                    beginFilters = new byte[filters.sizeof()];
+                    filters.buffer().getBytes(filters.offset(), beginFilters);
+                }
+
                 final Array32FW.Builder<MqttTopicFilterFW.Builder, MqttTopicFilterFW> filterBuilder =
                     filtersRW.wrap(filterBuffer, 0, filterBuffer.capacity());
 
                 filters.forEach(f ->
                 {
-                    if (matchesTopicFilter(f.pattern().asString()))
+                    final String pattern = f.pattern().asString();
+                    if (matchesTopicFilter(pattern))
                     {
                         int subscriptionId = (int) f.subscriptionId();
-                        addSubscription(f.pattern().asString(), subscriptionId, f.flags());
+                        addSubscription(pattern, subscriptionId, f.flags());
                         filterBuilder.item(fb -> fb
                             .subscriptionId(subscriptionId).qos(f.qos()).flags(f.flags()).pattern(f.pattern()));
                     }
@@ -1734,7 +2175,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                 kafka = newKafkaStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck, state,
                         initialMax,
                     traceId, authorization, affinity, mqtt.clientId, topic, filterBuilder.build(), mqtt.qos,
-                    KafkaOffsetType.LIVE);
+                    KafkaOffsetType.LIVE, mqtt.resumeOffsets(topic));
             }
         }
 
@@ -1744,26 +2185,27 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             long authorization,
             long budgetId,
             int reserved,
-            PartitionOffset offset,
+            int partitionId,
+            long partitionOffset,
             int qos,
             MqttOffsetStateFlags state,
             int packetId)
         {
             if (qos == MqttQoS.EXACTLY_ONCE.value() && state == MqttOffsetStateFlags.COMPLETE)
             {
-                incompletePacketIds.computeIfAbsent(offset.partitionId, c -> new IntArrayList()).removeInt(packetId);
+                incompletePacketIds.computeIfAbsent(partitionId, c -> new IntArrayList()).removeInt(packetId);
             }
             else if (state == MqttOffsetStateFlags.INCOMPLETE)
             {
-                incompletePacketIds.computeIfAbsent(offset.partitionId, c -> new IntArrayList()).add(packetId);
+                incompletePacketIds.computeIfAbsent(partitionId, c -> new IntArrayList()).add(packetId);
             }
 
             final int correlationId = state == MqttOffsetStateFlags.INCOMPLETE ? packetId : -1;
 
-            final IntArrayList incomplete = incompletePacketIds.get(offset.partitionId);
+            final IntArrayList incomplete = incompletePacketIds.get(partitionId);
 
-            consumerProgressPartitionId = offset.partitionId;
-            consumerProgressPartitionOffset = offset.offset + 1;
+            consumerProgressPartitionId = partitionId;
+            consumerProgressPartitionOffset = partitionOffset + 1;
             consumerProgressMetadata = incomplete == null || incomplete.isEmpty() ?
                 EMPTY_STRING : offsetMetadataListToString(incomplete);
             consumerProgressCorrelationId = correlationId;
@@ -1849,6 +2291,27 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             }
         }
 
+        private void doKafkaReplaced(
+            long traceId,
+            long authorization)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+
+                doAbort(kafka, originId, routedId, initialId, initialSeq, initialAck,
+                    StreamState.closeInitial(StreamState.abortingInitial(state)), initialMax, traceId, authorization);
+            }
+
+            if (!StreamState.replyClosed(state))
+            {
+                state = StreamState.closeReply(state);
+
+                doReset(kafka, originId, routedId, replyId, replySeq, replyAck,
+                    StreamState.closeReply(StreamState.abortingReply(state)), replyMax, traceId);
+            }
+        }
+
         private void doKafkaReset(
             long traceId)
         {
@@ -1921,7 +2384,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                 final MutableDirectBufferEx dataBuffer = bufferPool.buffer(dataSlot);
                 final MqttSubscribeMessageFW message = mqttSubscribeMessageRO.wrap(dataBuffer, messageSlotOffset,
                     dataBuffer.capacity());
-                mqtt.doMqttData(traceId, authorization, budgetId, reserved, bufferedDataFlags, message.payload(),
+                mqtt.doMqttData(traceId, authorization, budgetId, reserved, message.flags(), message.payload(),
                     message.extension());
 
                 messageSlotOffset += message.sizeof();
@@ -1975,8 +2438,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         mqttOffsetMetadataRW.wrap(offsetBuffer, 0, offsetBuffer.capacity());
         mqttOffsetMetadataRW.subscribeMetadataV2(m -> metadataList.forEach(p -> m.appendPacketIds(p.shortValue())));
         final MqttSubscribeOffsetMetadataFW offsetMetadata = mqttOffsetMetadataRW.build();
-        return new String16FW(BitUtil.toHex(offsetMetadata.buffer().byteArray(),
-            offsetMetadata.offset(), offsetMetadata.limit()));
+        return offsetHex.toHex(offsetMetadata.buffer(), offsetMetadata.offset(), offsetMetadata.sizeof());
     }
 
     final class KafkaRetainedProxy extends KafkaProxy
@@ -2004,6 +2466,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
         private int unAckedPackets;
         private boolean expiredMessage;
+        private List<Subscription> beginFilters;
+        private final Long2LongHashMap nextOffsets = new Long2LongHashMap(NO_RESUME_OFFSET);
 
         private KafkaRetainedProxy(
             long originId,
@@ -2089,25 +2553,33 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
             assert replyAck <= replySeq;
 
-            if (kafkaMergedBeginEx != null)
+            if (kafkaMergedBeginEx != null && mqtt.resumeStale(topic, kafkaMergedBeginEx))
             {
-                kafkaMergedBeginEx.partitions().forEach(p ->
-                {
-                    final String16FW metadata = p.metadata();
-                    if (mqtt.qos == MqttQoS.EXACTLY_ONCE.value() && metadata != null && metadata.length() > 0)
-                    {
-                        final IntArrayList packetIds = stringToOffsetMetadataList(metadata);
-                        incompletePacketIds.put(p.partitionId(), packetIds);
-                        packetIds.forEach(id -> mqtt.clientHighWaterMarks.inflight.reserve(id,
-                            new PartitionOffset(topicKey, p.partitionId(), p.partitionOffset())));
-                    }
-                    mqtt.clientHighWaterMarks.marks.put(topicPartitionKey(topicKey, p.partitionId()),
-                        new OffsetHighWaterMark());
-                });
+                doKafkaReplaced(traceId, authorization);
+                mqtt.reopenRetained(this, traceId, authorization, affinity);
             }
+            else
+            {
+                if (kafkaMergedBeginEx != null && !sessionStateStored)
+                {
+                    kafkaMergedBeginEx.partitions().forEach(p ->
+                    {
+                        final String16FW metadata = p.metadata();
+                        if (mqtt.qos == MqttQoS.EXACTLY_ONCE.value() && metadata != null && metadata.length() > 0)
+                        {
+                            final IntArrayList packetIds = stringToOffsetMetadataList(metadata);
+                            incompletePacketIds.put(p.partitionId(), packetIds);
+                            packetIds.forEach(id -> mqtt.clientHighWaterMarks.inflight.reserve(id,
+                                topicKey, p.partitionId(), p.partitionOffset()));
+                        }
+                        mqtt.clientHighWaterMarks.marks.put(topicPartitionKey(topicKey, p.partitionId()),
+                            new OffsetHighWaterMark());
+                    });
+                }
 
-            mqtt.doMqttBegin(traceId, authorization, affinity);
-            doKafkaWindow(traceId, authorization, mqtt.replyBud, mqtt.replyPad, 0);
+                mqtt.doMqttBegin(traceId, authorization, affinity);
+                doKafkaWindow(traceId, authorization, mqtt.replyBud, mqtt.replyPad, 0);
+            }
         }
 
         private void onKafkaData(
@@ -2166,7 +2638,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                         final long remainingMillis = timestamp + TimeUnit.SECONDS.toMillis(helper.timeout) - clock.millis();
                         if (remainingMillis < 0)
                         {
-                            expiredMessage = true;
+                            expiredMessage = !hasFin(flags);
                             break sendData;
                         }
                         expireInterval = TimeUnit.MILLISECONDS.toSeconds(remainingMillis);
@@ -2180,7 +2652,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                     final boolean acknowledged = messageQos >= MqttQoS.AT_LEAST_ONCE.value();
                     final int packetId = acknowledged ?
                         mqtt.clientHighWaterMarks.inflight.allocate(
-                            new PartitionOffset(topicKey, partition.partitionId(), partition.partitionOffset())) :
+                            topicKey, partition.partitionId(), partition.partitionOffset(), messageQos) :
                         NO_PACKET_ID;
 
                     if (acknowledged && packetId == NO_PACKET_ID)
@@ -2190,11 +2662,16 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                         break sendData;
                     }
 
-                    if (acknowledged)
+                    if (acknowledged && !sessionStateStored)
                     {
                         final OffsetHighWaterMark highWaterMark = mqtt.clientHighWaterMarks.marks.get(
                             topicPartitionKey(topicKey, partition.partitionId()));
                         highWaterMark.awaitAcknowledge(partition.partitionOffset());
+                    }
+
+                    if (sessionStateStored && mqtt.qos > 0)
+                    {
+                        nextOffsets.put(partition.partitionId(), partition.partitionOffset() + 1);
                     }
 
                     mqttSubscribeDataEx = mqttDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
@@ -2309,6 +2786,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             }
             else
             {
+                state = StreamState.closingInitial(state);
+
                 incompletePacketIds.forEach((partitionId, metadata) ->
                     metadata.forEach(packetId ->
                     {
@@ -2319,7 +2798,19 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                     }));
             }
 
-            if (unAckedPackets == 0 && incompletePacketIds.isEmpty())
+            if (StreamState.initialClosing(state) && unAckedPackets == 0 && incompletePacketIds.isEmpty())
+            {
+                doKafkaEnd(traceId, authorization);
+            }
+        }
+
+        private void onMessageCompleted(
+            long traceId,
+            long authorization)
+        {
+            unAckedPackets--;
+
+            if (StreamState.initialClosing(state) && unAckedPackets == 0 && incompletePacketIds.isEmpty())
             {
                 doKafkaEnd(traceId, authorization);
             }
@@ -2415,6 +2906,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             replySeq = 0;
             replyAck = 0;
             replyMax = 0;
+            beginFilters = newRetainedFilters;
 
             final Array32FW.Builder<MqttTopicFilterFW.Builder, MqttTopicFilterFW> filterBuilder =
                 filtersRW.wrap(filterBuffer, 0, filterBuffer.capacity());
@@ -2440,7 +2932,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             kafka =
                 newKafkaStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
                     traceId, authorization, affinity, mqtt.clientId, topic, retainedFilters, mqtt.qos,
-                    KafkaOffsetType.HISTORICAL);
+                    KafkaOffsetType.HISTORICAL, mqtt.resumeOffsets(topic));
         }
 
         @Override
@@ -2449,32 +2941,33 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             long authorization,
             long budgetId,
             int reserved,
-            PartitionOffset offset,
+            int partitionId,
+            long partitionOffset,
             int qos,
             MqttOffsetStateFlags state,
             int packetId)
         {
             if (qos == MqttQoS.EXACTLY_ONCE.value() && state == MqttOffsetStateFlags.COMPLETE)
             {
-                final IntArrayList incompletes = incompletePacketIds.get(offset.partitionId);
+                final IntArrayList incompletes = incompletePacketIds.get(partitionId);
                 incompletes.removeInt(packetId);
                 if (incompletes.isEmpty())
                 {
-                    incompletePacketIds.remove(offset.partitionId);
+                    incompletePacketIds.remove(partitionId);
                 }
             }
 
             if (state == MqttOffsetStateFlags.INCOMPLETE)
             {
-                incompletePacketIds.computeIfAbsent(offset.partitionId, c -> new IntArrayList()).add(packetId);
+                incompletePacketIds.computeIfAbsent(partitionId, c -> new IntArrayList()).add(packetId);
             }
 
             final int correlationId = state == MqttOffsetStateFlags.INCOMPLETE ? packetId : -1;
 
-            final IntArrayList incomplete = incompletePacketIds.get(offset.partitionId);
+            final IntArrayList incomplete = incompletePacketIds.get(partitionId);
 
-            consumerProgressPartitionId = offset.partitionId;
-            consumerProgressPartitionOffset = offset.offset + 1;
+            consumerProgressPartitionId = partitionId;
+            consumerProgressPartitionOffset = partitionOffset + 1;
             consumerProgressMetadata = incomplete == null || incomplete.isEmpty() ?
                 EMPTY_STRING : offsetMetadataListToString(incomplete);
             consumerProgressCorrelationId = correlationId;
@@ -2560,6 +3053,27 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             }
         }
 
+        private void doKafkaReplaced(
+            long traceId,
+            long authorization)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+
+                doAbort(kafka, originId, routedId, initialId, initialSeq, initialAck,
+                    StreamState.closeInitial(StreamState.abortingInitial(state)), initialMax, traceId, authorization);
+            }
+
+            if (!StreamState.replyClosed(state))
+            {
+                state = StreamState.closeReply(state);
+
+                doReset(kafka, originId, routedId, replyId, replySeq, replyAck,
+                    StreamState.closeReply(StreamState.abortingReply(state)), replyMax, traceId);
+            }
+        }
+
         private void doKafkaReset(
             long traceId)
         {
@@ -2615,7 +3129,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         private final long initialId;
         private final long replyId;
         private final KafkaSharedProxy shared;
-        private final StoreHandler store;
 
         private int state;
 
@@ -2637,10 +3150,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             long originId,
             long routedId,
             long initialId,
-            MqttKafkaRouteConfig route,
-            StoreHandler store)
+            MqttKafkaRouteConfig route)
         {
-            this.store = store;
             this.mqtt = mqtt;
             this.originId = originId;
             this.routedId = routedId;
@@ -2722,56 +3233,49 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             shared.pattern = pattern;
             shared.subscriptionId = (int) filter.subscriptionId();
             clientHighWaterMarks = attachSharedStream(mqttSubscribeBeginEx.clientId());
-            attachTickets(clientHighWaterMarks, store);
-            attachMemberships(clientHighWaterMarks, store);
 
-            clientHighWaterMarks.tickets.awaitLoaded(() ->
-                onTicketsLoaded(traceId, authorization, affinity, shareName, pattern));
-        }
+            mqttSubscribeBeginEx.packets().forEach(p -> onSharedPacket(traceId, p));
 
-        private void onTicketsLoaded(
-            long traceId,
-            long authorization,
-            long affinity,
-            String shareName,
-            String pattern)
-        {
-            if (!StreamState.initialClosed(state) && !StreamState.replyClosed(state))
+            if (!StreamState.initialClosed(state))
             {
-                if (clientHighWaterMarks.tickets.ready())
-                {
-                    clientHighWaterMarks.memberships.join(shareName, pattern,
-                        epoch -> onSharedJoined(traceId, authorization, affinity, shareName, pattern, epoch),
-                        () -> onSharedRefused(traceId));
-                }
-                else
-                {
-                    doMqttReset(traceId, EMPTY_OCTETS);
-                }
+                shared.doKafkaBegin(traceId, authorization, affinity, shareName, pattern, mqttSubscribeBeginEx.generation());
             }
         }
 
-        private void onSharedJoined(
+        private void onSharedPacket(
             long traceId,
-            long authorization,
-            long affinity,
-            String shareName,
-            String pattern,
-            long epoch)
+            MqttPacketFW packet)
         {
-            if (!StreamState.initialClosed(state) && !StreamState.replyClosed(state))
-            {
-                shared.recoverable.addAll(clientHighWaterMarks.tickets.recover(shareName, pattern));
-                shared.doKafkaBegin(traceId, authorization, affinity, shareName, pattern, epoch);
-            }
-        }
+            final OctetsFW metadata = packet.metadata().bytes();
+            final MqttSharedRecordVersion version = metadata != null && metadata.sizeof() > 0
+                ? MqttSharedRecordVersion.valueOf(metadata.buffer().getByte(metadata.offset()) & 0xFF)
+                : null;
+            final MqttSharedRecordFW record = version == MqttSharedRecordVersion.V1
+                ? sharedRecordRO.tryWrap(metadata.buffer(), metadata.offset(), metadata.limit())
+                : null;
+            final MqttSharedRecordV1FW recordV1 = record != null ? record.recordV1() : null;
+            final int packetId = packet.packetId();
+            final MqttPacketState packetState = MqttPacketState.valueOf(packet.state());
+            final boolean recoverable = packetState != null &&
+                shared.shareName.equals(packet.shareName().asString()) && shared.pattern.equals(packet.filter().asString());
 
-        private void onSharedRefused(
-            long traceId)
-        {
-            if (!StreamState.initialClosed(state) && !StreamState.replyClosed(state))
+            if (recordV1 != null)
+            {
+                clientHighWaterMarks.inflight.reserve(packetId, 0L, recordV1.partitionId(), recordV1.partitionOffset());
+
+                if (recoverable)
+                {
+                    shared.recoverable.add(new MqttKafkaPacket(packetId, packetState, recordV1.topic().asString(),
+                        recordV1.partitionId(), recordV1.partitionOffset()));
+                }
+            }
+            else if (recoverable)
             {
                 doMqttReset(traceId, EMPTY_OCTETS);
+            }
+            else
+            {
+                clientHighWaterMarks.inflight.reserve(packetId, 0L, 0, 0L);
             }
         }
 
@@ -2792,7 +3296,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             assert initialAck <= initialSeq;
 
             final OctetsFW extension = flush.extension();
-            final MqttFlushExFW mqttFlushEx = extension.get(mqttFlushExRO::tryWrap);
+            final MqttFlushExFW mqttFlushEx = mqttFlushExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
 
             assert mqttFlushEx.kind() == MqttFlushExFW.KIND_SUBSCRIBE;
             final MqttSubscribeFlushExFW mqttSubscribeFlushEx = mqttFlushEx.subscribe();
@@ -2822,51 +3326,75 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             MqttSubscribeFlushExFW mqttSubscribeFlushEx)
         {
             final int packetId = mqttSubscribeFlushEx.packetId();
-            final MqttKafkaTicket ticket = clientHighWaterMarks.tickets.find(packetId);
 
-            if (ticket != null)
+            if (mqttSubscribeFlushEx.qos() == MqttQoS.EXACTLY_ONCE.value())
             {
-                onTicketAcked(traceId, authorization, ticket, mqttSubscribeFlushEx);
+                onExactlyOnceAcked(traceId, authorization, mqttSubscribeFlushEx);
             }
             else
             {
-                final PartitionOffset offset = shared.releasePacketId(packetId);
+                final MqttKafkaPacketIds inflight = clientHighWaterMarks.inflight;
+                final boolean inflightPacketId = inflight.contains(packetId);
+                final int partitionId = inflightPacketId ? inflight.partitionId(packetId) : 0;
+                final long partitionOffset = inflightPacketId ? inflight.offset(packetId) : 0L;
 
-                if (offset != null)
+                shared.releasePacketId(packetId);
+
+                if (inflightPacketId)
                 {
                     final KafkaShareAckType type = mqttSubscribeFlushEx.reasonCode() >= MQTT_REASON_CODE_ERROR
                         ? KafkaShareAckType.REJECT
                         : KafkaShareAckType.ACCEPT;
 
-                    shared.doKafkaAcknowledge(traceId, authorization, offset, type);
+                    shared.doKafkaAcknowledge(traceId, authorization, partitionId, partitionOffset, type);
                 }
             }
         }
 
-        private void onTicketAcked(
+        private void onExactlyOnceAcked(
             long traceId,
             long authorization,
-            MqttKafkaTicket ticket,
             MqttSubscribeFlushExFW mqttSubscribeFlushEx)
         {
-            final MqttKafkaClientTickets tickets = clientHighWaterMarks.tickets;
-            final int packetId = ticket.packetId;
-            final boolean received =
-                MqttOffsetStateFlags.valueOf(mqttSubscribeFlushEx.state()) == MqttOffsetStateFlags.INCOMPLETE;
+            final int packetId = mqttSubscribeFlushEx.packetId();
 
-            if (received && mqttSubscribeFlushEx.reasonCode() < MQTT_REASON_CODE_ERROR)
+            switch (MqttOffsetStateFlags.valueOf(mqttSubscribeFlushEx.state()))
             {
-                tickets.replace(ticket.pubrelPending());
-                tickets.write(() -> onTicketReceived(traceId, authorization, packetId));
-            }
-            else
-            {
-                tickets.remove(packetId);
-                tickets.write(() -> clientHighWaterMarks.inflight.release(packetId));
+            case RECORDED:
+                onPacketRecorded(traceId, authorization, packetId);
+                break;
+            case INCOMPLETE:
+                if (mqttSubscribeFlushEx.reasonCode() < MQTT_REASON_CODE_ERROR)
+                {
+                    onPacketReceived(traceId, authorization, packetId);
+                }
+                else
+                {
+                    shared.releasePacketId(packetId);
+                }
+                break;
+            default:
+                shared.releasePacketId(packetId);
+                break;
             }
         }
 
-        private void onTicketReceived(
+        private void onPacketRecorded(
+            long traceId,
+            long authorization,
+            int packetId)
+        {
+            final MqttKafkaPacketIds inflight = clientHighWaterMarks.inflight;
+
+            if (inflight.contains(packetId))
+            {
+                shared.retainPacketId(packetId);
+                shared.doKafkaAcknowledge(traceId, authorization, inflight.partitionId(packetId), inflight.offset(packetId),
+                    KafkaShareAckType.ACCEPT);
+            }
+        }
+
+        private void onPacketReceived(
             long traceId,
             long authorization,
             int packetId)
@@ -2876,6 +3404,24 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                 final Flyweight mqttSubscribeFlushEx = mqttFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
                     .typeId(mqttTypeId)
                     .subscribe(b -> b.packetId(packetId))
+                    .build();
+
+                doMqttFlush(traceId, authorization, replyBud, 0, mqttSubscribeFlushEx);
+            }
+        }
+
+        private void onPacketAbandoned(
+            long traceId,
+            long authorization,
+            int packetId)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                final Flyweight mqttSubscribeFlushEx = mqttFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(mqttTypeId)
+                    .subscribe(b -> b
+                        .packetId(packetId)
+                        .state(MqttOffsetStateFlags.ABANDONED.value()))
                     .build();
 
                 doMqttFlush(traceId, authorization, replyBud, 0, mqttSubscribeFlushEx);
@@ -2987,7 +3533,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
             assert replyAck <= replySeq;
 
-            shared.doMqttFlushHeld(traceId, authorization);
             shared.doKafkaWindow(traceId, authorization, budgetId, padding, capabilities);
         }
 
@@ -3107,8 +3652,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         private final long replyId;
         private final MqttSharedProxy mqtt;
         private final IntArrayList packetIds;
-        private final Deque<TicketGate> gates;
-        private final Deque<MqttKafkaTicket> recoverable;
+        private final Deque<MqttKafkaPacket> recoverable;
         private final String topicName;
 
         private MessageConsumer kafka;
@@ -3120,11 +3664,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         private int recordPartitionId;
         private long recordPartitionOffset;
         private int recordPacketId;
-
-        private int heldSlot = NO_SLOT;
-        private int heldLimit;
-        private int heldOffset;
-        private int heldReserved;
 
         private int state;
 
@@ -3148,7 +3687,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             this.initialId = supplyInitialId.applyAsLong(routedId);
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.packetIds = new IntArrayList();
-            this.gates = new ArrayDeque<>();
             this.recoverable = new ArrayDeque<>();
             this.topicName = topic.asString();
             this.decoder = decodeRecordInit;
@@ -3225,15 +3763,15 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         {
             while (recovery == null && !recoverable.isEmpty())
             {
-                final MqttKafkaTicket ticket = recoverable.poll();
+                final MqttKafkaPacket packet = recoverable.poll();
 
-                if (ticket.state == MqttSharedTicketState.PUBREL_PENDING)
+                if (packet.state == MqttPacketState.PUBREL_PENDING)
                 {
-                    mqtt.onTicketReceived(traceId, authorization, ticket.packetId);
+                    mqtt.onPacketReceived(traceId, authorization, packet.packetId);
                 }
                 else
                 {
-                    recovery = new KafkaRecoveryProxy(this, ticket);
+                    recovery = new KafkaRecoveryProxy(this, packet);
                     recovery.doKafkaBegin(traceId, authorization, affinity);
                 }
             }
@@ -3257,15 +3795,16 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             }
         }
 
-        private void abandonTicket(
-            MqttKafkaTicket ticket,
-            Runnable completion)
+        private void abandonPacket(
+            KafkaRecoveryProxy abandoned,
+            MqttKafkaPacket packet,
+            long traceId,
+            long authorization,
+            long affinity)
         {
-            mqtt.clientHighWaterMarks.tickets.abandon(ticket.packetId, () ->
-            {
-                mqtt.clientHighWaterMarks.inflight.release(ticket.packetId);
-                completion.run();
-            });
+            mqtt.onPacketAbandoned(traceId, authorization, packet.packetId);
+            mqtt.clientHighWaterMarks.inflight.release(packet.packetId);
+            onRecovered(abandoned, traceId, authorization, affinity);
         }
 
         private void onKafkaData(
@@ -3295,9 +3834,10 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                 final int flags = data.flags();
                 final OctetsFW payload = data.payload();
                 final OctetsFW extension = data.extension();
-                final ExtensionFW dataEx = extension.get(extensionRO::tryWrap);
-                final KafkaDataExFW kafkaDataEx =
-                    dataEx != null && dataEx.typeId() == kafkaTypeId ? extension.get(kafkaDataExRO::tryWrap) : null;
+                final ExtensionFW dataEx = extensionRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
+                final KafkaDataExFW kafkaDataEx = dataEx != null && dataEx.typeId() == kafkaTypeId
+                    ? kafkaDataExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit())
+                    : null;
                 final KafkaShareDataExFW kafkaShareDataEx =
                     kafkaDataEx != null && kafkaDataEx.kind() == KafkaDataExFW.KIND_SHARE ? kafkaDataEx.share() : null;
 
@@ -3320,11 +3860,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             final int messageQos = helper.qos != -1 ? helper.qos : MqttQoS.AT_MOST_ONCE.value();
             final int deliveredQos = Math.min(messageQos, mqtt.qos);
             final boolean acknowledged = deliveredQos >= MqttQoS.AT_LEAST_ONCE.value();
-            final boolean ticketed = deliveredQos == MqttQoS.EXACTLY_ONCE.value();
 
-            recordPacketId = !acknowledged ? NO_PACKET_ID : ticketed
-                ? newTicketPacketId(recordPartitionId, recordPartitionOffset)
-                : newPacketId(recordPartitionId, recordPartitionOffset);
+            recordPacketId = acknowledged ? newPacketId(recordPartitionId, recordPartitionOffset) : NO_PACKET_ID;
 
             if (acknowledged && recordPacketId == NO_PACKET_ID)
             {
@@ -3336,39 +3873,12 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             {
                 decoder = decodeRecordDeliver;
 
-                if (ticketed)
-                {
-                    doTicketPublish(traceId, authorization);
-                }
+                final Flyweight metadata = deliveredQos == MqttQoS.EXACTLY_ONCE.value()
+                    ? newSharedRecord(topicName, recordPartitionId, recordPartitionOffset)
+                    : EMPTY_OCTETS;
 
                 doMqttRecordData(traceId, authorization, budgetId, reserved, flags, payload, kafkaShareDataEx,
-                    expireInterval, messageQos);
-            }
-        }
-
-        private void doTicketPublish(
-            long traceId,
-            long authorization)
-        {
-            final MqttKafkaClientTickets tickets = mqtt.clientHighWaterMarks.tickets;
-
-            gates.add(new TicketGate(recordPacketId, heldLimit, recordPartitionId, recordPartitionOffset));
-            tickets.add(new MqttKafkaTicket(recordPacketId, MqttSharedTicketState.PUBLISH_SENT, shareName, pattern,
-                topicName, recordPartitionId, recordPartitionOffset));
-            tickets.write(() -> onTicketDurable(traceId, authorization));
-        }
-
-        private void onTicketDurable(
-            long traceId,
-            long authorization)
-        {
-            final TicketGate gate = gates.poll();
-
-            if (gate != null)
-            {
-                doKafkaAcknowledge(traceId, authorization, gate.partitionId, gate.partitionOffset, KafkaShareAckType.ACCEPT);
-                doMqttFlushHeld(traceId, authorization);
-                doKafkaWindow(traceId, authorization, mqtt.replyBud, mqtt.replyPad, 0);
+                    expireInterval, messageQos, metadata);
             }
         }
 
@@ -3391,102 +3901,16 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             OctetsFW payload,
             KafkaShareDataExFW kafkaShareDataEx,
             long expireInterval,
-            int messageQos)
+            int messageQos,
+            Flyweight metadata)
         {
             final OctetsFW topic = kafkaShareDataEx.key().value();
 
             final Flyweight mqttSubscribeDataEx = newSubscribeDataEx(topic, kafkaShareDataEx.deferred(),
-                recordPacketId, messageQos, 0, subscriptionId, expireInterval,
+                recordPacketId, messageQos, 0, subscriptionId, expireInterval, metadata,
                 kafkaShareDataEx.buffer(), kafkaShareDataEx.limit());
 
-            doMqttDeliver(traceId, authorization, budgetId, reserved, flags, payload, mqttSubscribeDataEx);
-        }
-
-        private void doMqttDeliver(
-            long traceId,
-            long authorization,
-            long budgetId,
-            int reserved,
-            int flags,
-            OctetsFW payload,
-            Flyweight extension)
-        {
-            if (heldSlot == NO_SLOT && gates.isEmpty())
-            {
-                mqtt.doMqttData(traceId, authorization, budgetId, reserved, flags, payload, extension);
-            }
-            else
-            {
-                doHoldFrame(traceId, authorization, reserved, flags, payload, extension);
-            }
-        }
-
-        private void doHoldFrame(
-            long traceId,
-            long authorization,
-            int reserved,
-            int flags,
-            OctetsFW payload,
-            Flyweight extension)
-        {
-            if (heldSlot == NO_SLOT)
-            {
-                heldSlot = bufferPool.acquire(initialId);
-            }
-
-            final int frameSize = SHARED_FRAME_FIXED_SIZE + extension.sizeof() + payload.sizeof();
-
-            if (heldSlot == NO_SLOT || heldLimit + frameSize > bufferPool.slotCapacity())
-            {
-                cleanup(traceId, authorization);
-            }
-            else
-            {
-                final MutableDirectBufferEx buffer = bufferPool.buffer(heldSlot);
-                final MqttSubscribeFrameFW frame = mqttSubscribeFrameRW.wrap(buffer, heldLimit, buffer.capacity())
-                    .flags(flags)
-                    .reserved(reserved)
-                    .extension(extension.buffer(), extension.offset(), extension.sizeof())
-                    .payload(payload)
-                    .build();
-
-                heldLimit = frame.limit();
-                heldReserved += reserved;
-            }
-        }
-
-        private void doMqttFlushHeld(
-            long traceId,
-            long authorization)
-        {
-            if (heldSlot != NO_SLOT)
-            {
-                final MutableDirectBufferEx buffer = bufferPool.buffer(heldSlot);
-                final int forwardLimit = gates.isEmpty() ? heldLimit : gates.peek().position;
-
-                boolean forwarding = heldOffset < forwardLimit;
-                while (forwarding)
-                {
-                    final MqttSubscribeFrameFW frame = mqttSubscribeFrameRO.wrap(buffer, heldOffset, forwardLimit);
-
-                    forwarding = frame.reserved() <= mqtt.replyWindow();
-
-                    if (forwarding)
-                    {
-                        mqtt.doMqttData(traceId, authorization, mqtt.replyBud, frame.reserved(), frame.flags(),
-                            frame.payload(), frame.extension());
-
-                        heldOffset = frame.limit();
-                        heldReserved -= frame.reserved();
-                        forwarding = heldOffset < forwardLimit;
-                    }
-                }
-
-                if (heldOffset == heldLimit)
-                {
-                    releaseHeld();
-                }
-            }
+            mqtt.doMqttData(traceId, authorization, budgetId, reserved, flags, payload, mqttSubscribeDataEx);
         }
 
         private void doKafkaRecordFin(
@@ -3651,27 +4075,20 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         private void doKafkaAcknowledge(
             long traceId,
             long authorization,
-            PartitionOffset offset,
-            KafkaShareAckType type)
-        {
-            doKafkaAcknowledge(traceId, authorization, offset.partitionId, offset.offset, type);
-        }
-
-        private void doKafkaAcknowledge(
-            long traceId,
-            long authorization,
             int partitionId,
             long partitionOffset,
             KafkaShareAckType type)
         {
             initialSeq = mqtt.initialSeq;
 
+            shareAckPartitionId = partitionId;
+            shareAckPartitionOffset = partitionOffset;
+            shareAckType = type;
+
             final KafkaFlushExFW kafkaFlushEx =
                 kafkaFlushExRW.wrap(writeBuffer, FlushFW.FIELD_OFFSET_EXTENSION, writeBuffer.capacity())
                     .typeId(kafkaTypeId)
-                    .share(s -> s
-                        .partition(p -> p.partitionId(partitionId).partitionOffset(partitionOffset))
-                        .type(t -> t.set(type)))
+                    .share(shareAckWriter)
                     .build();
 
             doFlush(kafka, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
@@ -3747,11 +4164,11 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
                 if (replyCredit > 0)
                 {
-                    final int replyNoAck = (int) (replySeq - replyAck - heldReserved);
+                    final int replyNoAck = (int) (replySeq - replyAck);
                     replyAck += Math.min(replyNoAck, replyCredit);
                     assert replyAck <= replySeq;
 
-                    replyMax = newReplyWin + (int) (replySeq - replyAck - heldReserved);
+                    replyMax = newReplyWin + (int) (replySeq - replyAck);
                     assert replyMax >= 0;
 
                     state = StreamState.openReply(state);
@@ -3767,7 +4184,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             long partitionOffset)
         {
             final int packetId =
-                mqtt.clientHighWaterMarks.inflight.allocate(new PartitionOffset(0L, partitionId, partitionOffset));
+                mqtt.clientHighWaterMarks.inflight.allocate(0L, partitionId, partitionOffset);
             if (packetId != NO_PACKET_ID)
             {
                 packetIds.add(packetId);
@@ -3775,28 +4192,24 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             return packetId;
         }
 
-        private int newTicketPacketId(
-            int partitionId,
-            long partitionOffset)
-        {
-            return mqtt.clientHighWaterMarks.inflight.allocate(new PartitionOffset(0L, partitionId, partitionOffset));
-        }
-
-        private PartitionOffset releasePacketId(
+        private void retainPacketId(
             int packetId)
         {
             packetIds.removeInt(packetId);
-            return mqtt.clientHighWaterMarks.inflight.release(packetId);
+        }
+
+        private void releasePacketId(
+            int packetId)
+        {
+            packetIds.removeInt(packetId);
+            mqtt.clientHighWaterMarks.inflight.release(packetId);
         }
 
         private void releasePacketIds()
         {
             packetIds.forEachOrderedInt(mqtt.clientHighWaterMarks.inflight::release);
             packetIds.clear();
-            abandonTickets();
             abandonRecovery();
-            gates.clear();
-            releaseHeld();
         }
 
         private void abandonRecovery()
@@ -3812,32 +4225,12 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                 abandoned.doKafkaReset(supplyTraceId.get());
             }
         }
-
-        private void abandonTickets()
-        {
-            final MqttKafkaClientTickets tickets = mqtt.clientHighWaterMarks.tickets;
-
-            gates.forEach(g -> tickets.abandon(g.packetId, () -> mqtt.clientHighWaterMarks.inflight.release(g.packetId)));
-        }
-
-        private void releaseHeld()
-        {
-            if (heldSlot != NO_SLOT)
-            {
-                bufferPool.release(heldSlot);
-                heldSlot = NO_SLOT;
-            }
-
-            heldLimit = 0;
-            heldOffset = 0;
-            heldReserved = 0;
-        }
     }
 
     private final class KafkaRecoveryProxy
     {
         private final KafkaSharedProxy shared;
-        private final MqttKafkaTicket ticket;
+        private final MqttKafkaPacket packet;
         private final long originId;
         private final long routedId;
         private final long initialId;
@@ -3858,10 +4251,10 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
 
         private KafkaRecoveryProxy(
             KafkaSharedProxy shared,
-            MqttKafkaTicket ticket)
+            MqttKafkaPacket packet)
         {
             this.shared = shared;
-            this.ticket = ticket;
+            this.packet = packet;
             this.originId = shared.originId;
             this.routedId = shared.routedId;
             this.initialId = supplyInitialId.applyAsLong(routedId);
@@ -4061,8 +4454,10 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         {
             final OctetsFW topic = kafkaFetchDataEx.key().value();
 
+            final Flyweight metadata = newSharedRecord(packet.topic, packet.partitionId, packet.partitionOffset);
+
             final Flyweight mqttSubscribeDataEx = newSubscribeDataEx(topic, kafkaFetchDataEx.deferred(),
-                ticket.packetId, MqttQoS.EXACTLY_ONCE.value(), DUP_FLAG, shared.subscriptionId, expireInterval,
+                packet.packetId, MqttQoS.EXACTLY_ONCE.value(), DUP_FLAG, shared.subscriptionId, expireInterval, metadata,
                 kafkaFetchDataEx.buffer(), kafkaFetchDataEx.limit());
 
             shared.mqtt.doMqttData(traceId, authorization, budgetId, reserved, flags, payload, mqttSubscribeDataEx);
@@ -4085,7 +4480,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             decoder = decodeRecoveryIgnore;
             doKafkaEnd(traceId, authorization);
             doKafkaReset(traceId);
-            shared.abandonTicket(ticket, () -> shared.onRecovered(this, traceId, authorization, affinity));
+            shared.abandonPacket(this, packet, traceId, authorization, affinity);
         }
 
         private void doKafkaBegin(
@@ -4097,7 +4492,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             state = StreamState.openingInitial(state);
 
             kafka = newKafkaRecoveryStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck, state,
-                initialMax, traceId, authorization, affinity, ticket);
+                initialMax, traceId, authorization, affinity, packet);
         }
 
         private void doKafkaEnd(
@@ -4246,7 +4641,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         OctetsFW payload,
         KafkaShareDataExFW kafkaShareDataEx)
     {
-        shared.doMqttDeliver(traceId, authorization, budgetId, reserved, flags, payload, EMPTY_OCTETS);
+        shared.mqtt.doMqttData(traceId, authorization, budgetId, reserved, flags, payload, EMPTY_OCTETS);
 
         if (hasFin(flags))
         {
@@ -4334,10 +4729,10 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
     {
         if (kafkaFetchDataEx != null && hasInit(flags))
         {
-            final MqttKafkaTicket ticket = recovery.ticket;
+            final MqttKafkaPacket packet = recovery.packet;
             final KafkaOffsetFW partition = kafkaFetchDataEx.partition();
             final boolean fetched =
-                partition.partitionId() == ticket.partitionId && partition.partitionOffset() == ticket.partitionOffset;
+                partition.partitionId() == packet.partitionId && partition.partitionOffset() == packet.partitionOffset;
 
             helper.visit(kafkaFetchDataEx.headers());
 
@@ -4401,6 +4796,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         int flags,
         int subscriptionId,
         long expireInterval,
+        Flyweight metadata,
         DirectBufferEx headersBuffer,
         int headersLimit)
     {
@@ -4432,6 +4828,10 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                 if (helper.format != null)
                 {
                     b.format(f -> f.set(helper.format));
+                }
+                if (metadata.sizeof() > 0)
+                {
+                    b.metadata(m -> m.bytes(metadata.buffer(), metadata.offset(), metadata.sizeof()));
                 }
                 if (helper.replyKey != null)
                 {
@@ -4471,20 +4871,18 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             epoch);
     }
 
-    private String shareRegistryKey(
-        String shareName,
-        String pattern)
+    private Flyweight newSharedRecord(
+        String topic,
+        int partitionId,
+        long partitionOffset)
     {
-        return shareKey(shareName, pattern, SHARE_REGISTRY);
-    }
-
-    private String shareKey(
-        String shareName,
-        String pattern,
-        String suffix)
-    {
-        final String encodedFilter = Base64.getUrlEncoder().withoutPadding().encodeToString(pattern.getBytes(UTF_8));
-        return String.format("%s:share:%s:%s:%s", groupIdPrefix, shareName, encodedFilter, suffix);
+        return sharedRecordRW.wrap(metadataBuffer, 0, metadataBuffer.capacity())
+            .kind(MqttSharedRecordVersion.V1)
+            .recordV1(v1 -> v1
+                .topic(topic)
+                .partitionId(partitionId)
+                .partitionOffset(partitionOffset))
+            .build();
     }
 
     private static boolean isShared(
@@ -4711,7 +5109,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         String16FW topic,
         Array32FW<MqttTopicFilterFW> filters,
         int qos,
-        KafkaOffsetType offsetType)
+        KafkaOffsetType offsetType,
+        Long2LongHashMap resumeOffsets)
     {
         final KafkaBeginExFW kafkaBeginEx =
             kafkaBeginExRW.wrap(writeBuffer, BeginFW.FIELD_OFFSET_EXTENSION, writeBuffer.capacity())
@@ -4720,13 +5119,23 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                 {
                     m.capabilities(c -> c.set(KafkaCapabilities.FETCH_ONLY));
                     m.topic(topic);
-                    if (qos >= MqttQoS.AT_LEAST_ONCE.value())
+                    if (qos >= MqttQoS.AT_LEAST_ONCE.value() && !sessionStateStored)
                     {
-                        m.groupId(String.format("%s-%s", groupIdPrefix, clientId.asString()));
+                        m.groupId(groupIdPrefix + "-" + clientId.asString());
                     }
-                    m.partitionsItem(p ->
-                        p.partitionId(offsetType.value())
-                            .partitionOffset(offsetType.value()));
+                    if (resumeOffsets != null && !resumeOffsets.isEmpty())
+                    {
+                        resumeOffsets.forEach((partitionId, nextOffset) ->
+                            m.partitionsItem(p -> p
+                                .partitionId(partitionId.intValue())
+                                .partitionOffset(nextOffset)));
+                    }
+                    else
+                    {
+                        m.partitionsItem(p ->
+                            p.partitionId(offsetType.value())
+                                .partitionOffset(offsetType.value()));
+                    }
                     filters.forEach(filter ->
                         forEachAlternative(filter.pattern().asString(), alternative ->
                             m.filtersItem(f -> buildFilterConditions(f, alternative, filter, clientId, qos))));
@@ -4815,17 +5224,17 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         long traceId,
         long authorization,
         long affinity,
-        MqttKafkaTicket ticket)
+        MqttKafkaPacket packet)
     {
         final KafkaBeginExFW kafkaBeginEx =
             kafkaBeginExRW.wrap(writeBuffer, BeginFW.FIELD_OFFSET_EXTENSION, writeBuffer.capacity())
                 .typeId(kafkaTypeId)
                 .merged(m -> m
                     .capabilities(c -> c.set(KafkaCapabilities.FETCH_ONLY))
-                    .topic(ticket.topic)
+                    .topic(packet.topic)
                     .partitionsItem(p -> p
-                        .partitionId(ticket.partitionId)
-                        .partitionOffset(ticket.partitionOffset)
+                        .partitionId(packet.partitionId)
+                        .partitionOffset(packet.partitionOffset)
                         .stableOffset(KafkaOffsetType.HISTORICAL.value())
                         .latestOffset(KafkaOffsetType.HISTORICAL.value())))
                 .build();
@@ -4920,30 +5329,48 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         KafkaConditionFW.Builder conditionBuilder,
         String pattern)
     {
-        String[] headers = pattern.split("/", -1);
-        conditionBuilder.headers(hb ->
-        {
-            hb.nameLen(helper.kafkaFilterHeaderName.sizeof());
-            hb.name(helper.kafkaFilterHeaderName);
-            for (String header : headers)
-            {
-                if (header.equals(MQTT_SINGLE_LEVEL_WILDCARD))
-                {
-                    hb.valuesItem(vi -> vi.skip(sb -> sb.set(KafkaSkip.SKIP)));
-                }
-                else if (header.equals(MQTT_MULTI_LEVEL_WILDCARD))
-                {
-                    hb.valuesItem(vi -> vi.skip(sb -> sb.set(KafkaSkip.SKIP_MANY)));
-                }
-                else
-                {
-                    final DirectBufferEx valueBuffer = new String16FW(header).value();
-                    hb.valuesItem(vi -> vi.value(vb -> vb.length(valueBuffer.capacity())
-                        .value(valueBuffer, 0, valueBuffer.capacity())));
+        filterPattern = pattern;
+        conditionBuilder.headers(filterHeadersWriter);
+    }
 
-                }
+    private void writeFilterHeaders(
+        KafkaHeadersFW.Builder headersBuilder)
+    {
+        headersBuilder.nameLen(helper.kafkaFilterHeaderName.sizeof());
+        headersBuilder.name(helper.kafkaFilterHeaderName);
+
+        final int patternLength = filterPattern.length();
+        int levelStart = 0;
+        int levelEnd;
+
+        do
+        {
+            levelEnd = filterPattern.indexOf('/', levelStart);
+            if (levelEnd == -1)
+            {
+                levelEnd = patternLength;
             }
-        });
+
+            final int levelLength = levelEnd - levelStart;
+            final char level = levelLength == 1 ? filterPattern.charAt(levelStart) : 0;
+
+            if (level == MQTT_SINGLE_LEVEL_WILDCARD)
+            {
+                headersBuilder.valuesItem(singleLevelSkipWriter);
+            }
+            else if (level == MQTT_MULTI_LEVEL_WILDCARD)
+            {
+                headersBuilder.valuesItem(multiLevelSkipWriter);
+            }
+            else
+            {
+                topicLevelLength = topicLevelBuffer.putStringWithoutLengthUtf8(0, filterPattern, levelStart, levelEnd);
+                headersBuilder.valuesItem(topicLevelValueWriter);
+            }
+
+            levelStart = levelEnd + 1;
+        }
+        while (levelStart <= patternLength);
     }
 
     private void doWindow(
@@ -5033,32 +5460,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         sender.accept(reset.typeId(), reset.buffer(), reset.offset(), reset.sizeof());
     }
 
-    @Override
-    public void reconcile(
-        String clientId,
-        StoreHandler store,
-        List<MqttKafkaMembership> subscribed)
-    {
-        final ClientHighWaterMarks packetIds = supplyClientMarks(clientId);
-
-        attachMemberships(packetIds, store);
-        packetIds.memberships.reconcile(subscribed);
-    }
-
-    @Override
-    public void discard(
-        String clientId,
-        StoreHandler store)
-    {
-        final ClientHighWaterMarks marks = supplyClientMarks(clientId);
-
-        attachTickets(marks, store);
-        attachMemberships(marks, store);
-        marks.tickets.discard(t -> marks.inflight.release(t.packetId));
-        marks.memberships.discard();
-        marks.tickets.awaitLoaded(() -> removeClient(marks));
-    }
-
     private ClientHighWaterMarks attachSharedStream(
         String16FW clientId)
     {
@@ -5072,31 +5473,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         String clientId)
     {
         return highWaterMarksByClient.computeIfAbsent(clientId, ClientHighWaterMarks::new);
-    }
-
-    private void attachTickets(
-        ClientHighWaterMarks marks,
-        StoreHandler store)
-    {
-        if (marks.tickets == null)
-        {
-            marks.tickets = new MqttKafkaClientTickets(store,
-                String.format("%s:tickets:%s", groupIdPrefix, marks.clientId), ticketCodec,
-                t -> marks.inflight.reserve(t.packetId, new PartitionOffset(0L, t.partitionId, t.partitionOffset)),
-                () -> removeClient(marks));
-        }
-    }
-
-    private void attachMemberships(
-        ClientHighWaterMarks marks,
-        StoreHandler store)
-    {
-        if (marks.memberships == null)
-        {
-            marks.memberships = new MqttKafkaClientMemberships(store,
-                String.format("%s:memberships:%s", groupIdPrefix, marks.clientId), membershipCodec,
-                new MqttKafkaRegistry(store), this::shareRegistryKey, () -> removeClient(marks));
-        }
     }
 
     private void detachSharedStream(
@@ -5138,26 +5514,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             this.filter = filter;
             this.qos = qos;
             this.flags = flags;
-        }
-    }
-
-    private static final class TicketGate
-    {
-        private final int packetId;
-        private final int position;
-        private final int partitionId;
-        private final long partitionOffset;
-
-        TicketGate(
-            int packetId,
-            int position,
-            int partitionId,
-            long partitionOffset)
-        {
-            this.packetId = packetId;
-            this.position = position;
-            this.partitionId = partitionId;
-            this.partitionOffset = partitionOffset;
         }
     }
 
@@ -5225,7 +5581,28 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             long budgetId,
             int reserved)
         {
-            proxy.doKafkaConsumerFlush(traceId, authorization, budgetId, reserved, partitionOffset, qos, state, packetId);
+            proxy.doKafkaConsumerFlush(traceId, authorization, budgetId, reserved,
+                partitionOffset.partitionId, partitionOffset.offset, qos, state, packetId);
+        }
+    }
+
+    private static final class OutboundPartition
+    {
+        final int qos;
+        final String topic;
+        final int partitionId;
+        final long nextOffset;
+
+        OutboundPartition(
+            int qos,
+            String topic,
+            int partitionId,
+            long nextOffset)
+        {
+            this.qos = qos;
+            this.topic = topic;
+            this.partitionId = partitionId;
+            this.nextOffset = nextOffset;
         }
     }
 
@@ -5234,10 +5611,11 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
         final String clientId;
         final Long2ObjectHashMap<OffsetHighWaterMark> marks;
         final List<MqttSubscribeProxy> streams;
-        final MqttKafkaPacketIds<PartitionOffset> inflight;
+        MqttSubscribeProxy outboundReply;
+        final MqttKafkaPacketIds inflight;
+        final List<OutboundPartition> outbound;
+        final Long2ObjectHashMap<String> topicNames;
 
-        private MqttKafkaClientTickets tickets;
-        private MqttKafkaClientMemberships memberships;
         private int sharedStreams;
 
         ClientHighWaterMarks(
@@ -5246,14 +5624,14 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
             this.clientId = clientId;
             this.marks = new Long2ObjectHashMap<>();
             this.streams = new ArrayList<>();
-            this.inflight = new MqttKafkaPacketIds<>();
+            this.inflight = new MqttKafkaPacketIds();
+            this.outbound = new ArrayList<>();
+            this.topicNames = new Long2ObjectHashMap<>();
         }
 
         private boolean unused()
         {
-            return streams.isEmpty() && sharedStreams == 0 &&
-                (tickets == null || tickets.idle()) &&
-                (memberships == null || memberships.idle());
+            return streams.isEmpty() && sharedStreams == 0;
         }
     }
 
@@ -5261,13 +5639,12 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
     {
         private static final int INITIAL_CAPACITY = 16;
 
-        final Long2ObjectHashMap<DeferredOffsetCommit> deferredOffsetCommits;
+        private Long2ObjectHashMap<DeferredOffsetCommit> deferredOffsetCommits;
         private long[] unacknowledged;
         private int unacknowledgedCount;
 
         OffsetHighWaterMark()
         {
-            this.deferredOffsetCommits = new Long2ObjectHashMap<>();
             this.unacknowledged = new long[INITIAL_CAPACITY];
         }
 
@@ -5314,18 +5691,28 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory, MqttKa
                 unacknowledgedCount--;
             }
 
-            deferredOffsetCommits.remove(offset);
+            if (deferredOffsetCommits != null)
+            {
+                deferredOffsetCommits.remove(offset);
+            }
         }
 
         public DeferredOffsetCommit nextDeferred()
         {
-            return unacknowledgedCount == 0 ? null : deferredOffsetCommits.get(unacknowledged[0]);
+            return unacknowledgedCount == 0 || deferredOffsetCommits == null
+                ? null
+                : deferredOffsetCommits.get(unacknowledged[0]);
         }
 
         public void deferOffsetCommit(
             OffsetCommit offsetCommit,
             KafkaProxy proxy)
         {
+            if (deferredOffsetCommits == null)
+            {
+                deferredOffsetCommits = new Long2ObjectHashMap<>();
+            }
+
             deferredOffsetCommits.put(offsetCommit.partitionOffset.offset, new DeferredOffsetCommit(offsetCommit, proxy));
         }
     }

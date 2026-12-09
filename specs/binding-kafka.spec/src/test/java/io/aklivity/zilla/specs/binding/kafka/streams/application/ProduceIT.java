@@ -103,6 +103,45 @@ public class ProduceIT
 
     @Test
     @Specification({
+        "${app}/message.flushes/client",
+        "${app}/message.flushes/server"})
+    public void shouldSendMessageFlushes() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("FLUSHES_WRITTEN");
+        k3po.notifyBarrier("FLUSHES_CHECKED");
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.storage.full/client",
+        "${app}/message.storage.full/server"})
+    public void shouldRejectMessageStorageFull() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.storage.full.cache/client",
+        "${app}/message.storage.full.cache/server"})
+    public void shouldAbortMessageStorageFullCache() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.value.repeated.acknowledged/client",
+        "${app}/message.value.repeated.acknowledged/server"})
+    public void shouldSendMessageValueRepeatedAcknowledged() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/partition.not.leader.reconnect.in.flight.acknowledged/client",
         "${app}/partition.not.leader.reconnect.in.flight.acknowledged/server"})
     public void shouldReconnectPartitionNotLeaderInFlightAcknowledged() throws Exception
@@ -220,6 +259,17 @@ public class ProduceIT
 
     @Test
     @Specification({
+        "${app}/message.value.meta.watch/client",
+        "${app}/message.value.meta.watch/server"})
+    public void shouldSendMessageValueMetaWatch() throws Exception
+    {
+        k3po.start();
+        k3po.notifyBarrier("OPEN_META");
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/message.value.window.before.begin/client",
         "${app}/message.value.window.before.begin/server"})
     public void shouldMessageValueWindowBeforeBegin() throws Exception
@@ -308,6 +358,15 @@ public class ProduceIT
         "${app}/message.values.producer.id.changes/client",
         "${app}/message.values.producer.id.changes/server"})
     public void shouldSendMessageValuesWithProducerIdThatChanges() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.values.producer.id.pipelined/client",
+        "${app}/message.values.producer.id.pipelined/server"})
+    public void shouldSendMessageValuesWithProducerIdPipelined() throws Exception
     {
         k3po.finish();
     }

@@ -169,8 +169,8 @@ public final class KafkaClientCreateTopicsFactory extends KafkaClientSaslHandsha
         this.signaler = signaler;
         this.streamFactory = streamFactory;
         this.resolveSasl = resolveSasl;
-        this.writeBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
+        this.writeBuffer = context.writeBuffer("write");
+        this.extBuffer = context.writeBuffer("extension");
         this.decodePool = context.bufferPool();
         this.encodePool = context.bufferPool();
         this.supplyBinding = supplyBinding;
@@ -541,9 +541,8 @@ public final class KafkaClientCreateTopicsFactory extends KafkaClientSaslHandsha
                 break decode;
             }
 
-            progress = responseHeader.limit();
-
-            final CreateTopicsResponseFW createTopicsResponse = createTopicsResponseRO.tryWrap(buffer, progress, limit);
+            final CreateTopicsResponseFW createTopicsResponse =
+                createTopicsResponseRO.tryWrap(buffer, responseHeader.limit(), limit);
             if (createTopicsResponse == null)
             {
                 break decode;

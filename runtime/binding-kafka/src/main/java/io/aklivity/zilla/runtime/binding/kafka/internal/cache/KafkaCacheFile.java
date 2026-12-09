@@ -22,6 +22,7 @@ import static java.nio.file.StandardOpenOption.WRITE;
 import static java.util.Objects.requireNonNull;
 
 import java.io.IOException;
+import java.io.UncheckedIOException;
 import java.nio.ByteBuffer;
 import java.nio.MappedByteBuffer;
 import java.nio.channels.FileChannel;
@@ -74,6 +75,8 @@ public class KafkaCacheFile implements AutoCloseable
     private volatile int maxCapacity;
     private volatile int capacity;   // only ever increases
     private int markValue;
+    private int extent;
+    private int appendCount;
 
     public KafkaCacheFile(
         Path location,
@@ -83,7 +86,23 @@ public class KafkaCacheFile implements AutoCloseable
         this.location = location;
         this.mappedByteBuf = mapCreateAppend(location, capacity);
         this.mappedBuf = new UnsafeBufferEx(mappedByteBuf);
-        this.appender = openAppender(location);
+        this.appender = openAppender(location, mappedByteBuf);
+        this.appendBuf = requireNonNull(appendBuf);
+        this.appendByteBuf = requireNonNull(appendBuf.byteBuffer());
+        this.capacity = 0;
+        this.maxCapacity = capacity;
+    }
+
+    KafkaCacheFile(
+        Path location,
+        int capacity,
+        MutableDirectBufferEx appendBuf,
+        FileChannel appender)
+    {
+        this.location = location;
+        this.mappedByteBuf = mapCreateAppend(location, capacity);
+        this.mappedBuf = new UnsafeBufferEx(mappedByteBuf);
+        this.appender = appender;
         this.appendBuf = requireNonNull(appendBuf);
         this.appendByteBuf = requireNonNull(appendBuf.byteBuffer());
         this.capacity = 0;
@@ -121,6 +140,11 @@ public class KafkaCacheFile implements AutoCloseable
     public int available()
     {
         return maxCapacity - capacity;
+    }
+
+    public int appendCount()
+    {
+        return appendCount;
     }
 
     public void mark()
@@ -192,21 +216,23 @@ public class KafkaCacheFile implements AutoCloseable
         mappedBuf.putInt(position, value);
     }
 
+    public boolean reserve(
+        int length)
+    {
+        return length <= available() && tryExtend(capacity + length);
+    }
+
     public void advance(
         int position)
     {
         assert position >= capacity;
-        int remaining = position - capacity;
+        assert position - capacity <= maxCapacity;
 
-        assert remaining <= maxCapacity;
-
-        while (remaining > 0)
+        if (position <= maxCapacity)
         {
-            final int length = Math.min(remaining, appendBuf.capacity());
-            appendBytes(appendBuf, 0, length);
-            remaining -= length;
+            extend(position);
+            capacity = position;
         }
-
     }
 
     public boolean appendBytes(
@@ -226,42 +252,12 @@ public class KafkaCacheFile implements AutoCloseable
         int srcIndex,
         int length)
     {
-        final int available = available();
-        final boolean writable = available >= length;
+        final boolean writable = available() >= length && tryExtend(capacity + length);
 
         if (writable)
         {
-            try
-            {
-                final int appendableBytes = appendBuf.capacity();
-
-                int remainingBytes = length;
-                while (remainingBytes > 0)
-                {
-                    final int fragmentBytes = Math.min(remainingBytes, appendableBytes);
-                    appendByteBuf.clear();
-                    appendBuf.putBytes(0, srcBuffer, srcIndex, fragmentBytes);
-                    appendByteBuf.limit(fragmentBytes);
-
-                    int writtenBytes = 0;
-                    while (writtenBytes < fragmentBytes)
-                    {
-                        writtenBytes += appender.write(appendByteBuf);
-                    }
-                    assert writtenBytes == fragmentBytes : String.format("%d == %d", writtenBytes, fragmentBytes);
-
-                    capacity += writtenBytes;
-                    remainingBytes -= fragmentBytes;
-                    srcIndex += fragmentBytes;
-
-                    assert remainingBytes >= 0;
-                }
-                assert capacity <= maxCapacity;
-            }
-            catch (IOException ex)
-            {
-                LangUtil.rethrowUnchecked(ex);
-            }
+            mappedBuf.putBytes(capacity, srcBuffer, srcIndex, length);
+            capacity += length;
         }
 
         return writable;
@@ -270,27 +266,12 @@ public class KafkaCacheFile implements AutoCloseable
     public boolean appendLong(
         long value)
     {
-        final int available = available();
-        final boolean writable = available >= Long.BYTES;
+        final boolean writable = available() >= Long.BYTES && tryExtend(capacity + Long.BYTES);
 
         if (writable)
         {
-            try
-            {
-                appendByteBuf.clear();
-                appendBuf.putLong(0, value);
-                appendByteBuf.limit(Long.BYTES);
-
-                final int written = appender.write(appendByteBuf);
-                assert written == Long.BYTES;
-
-                capacity += written;
-                assert capacity <= maxCapacity;
-            }
-            catch (IOException ex)
-            {
-                LangUtil.rethrowUnchecked(ex);
-            }
+            mappedBuf.putLong(capacity, value);
+            capacity += Long.BYTES;
         }
 
         return writable;
@@ -299,27 +280,12 @@ public class KafkaCacheFile implements AutoCloseable
     public boolean appendInt(
         int value)
     {
-        final int available = available();
-        final boolean writable = available >= Integer.BYTES;
+        final boolean writable = available() >= Integer.BYTES && tryExtend(capacity + Integer.BYTES);
 
         if (writable)
         {
-            try
-            {
-                appendByteBuf.clear();
-                appendBuf.putInt(0, value);
-                appendByteBuf.limit(Integer.BYTES);
-
-                final int written = appender.write(appendByteBuf);
-                assert written == Integer.BYTES;
-
-                capacity += written;
-                assert capacity <= maxCapacity;
-            }
-            catch (IOException ex)
-            {
-                LangUtil.rethrowUnchecked(ex);
-            }
+            mappedBuf.putInt(capacity, value);
+            capacity += Integer.BYTES;
         }
 
         return writable;
@@ -331,6 +297,11 @@ public class KafkaCacheFile implements AutoCloseable
         {
             if (appender != null)
             {
+                if (appender.isOpen() && extent > capacity)
+                {
+                    appender.truncate(capacity);
+                    extent = capacity;
+                }
                 appender.close();
                 maxCapacity = capacity;
             }
@@ -370,6 +341,64 @@ public class KafkaCacheFile implements AutoCloseable
         IoUtil.unmap(mappedByteBuf);
     }
 
+    private void extend(
+        int end)
+    {
+        try
+        {
+            extendZeroFill(end);
+        }
+        catch (IOException ex)
+        {
+            LangUtil.rethrowUnchecked(ex);
+        }
+    }
+
+    private boolean tryExtend(
+        int end)
+    {
+        boolean extended = true;
+
+        try
+        {
+            extendZeroFill(end);
+        }
+        catch (IOException ex)
+        {
+            extended = false;
+        }
+
+        return extended;
+    }
+
+    private void extendZeroFill(
+        int end) throws IOException
+    {
+        if (end > extent)
+        {
+            final int step = appendBuf.capacity();
+            final int target = Math.min((end + step - 1) / step * step, maxCapacity);
+
+            appendBuf.setMemory(0, step, (byte) 0);
+
+            while (extent < target)
+            {
+                final int length = Math.min(target - extent, step);
+                appendByteBuf.clear();
+                appendByteBuf.limit(length);
+
+                int written = 0;
+                while (written < length)
+                {
+                    written += appender.write(appendByteBuf);
+                    appendCount++;
+                }
+
+                extent += length;
+            }
+        }
+    }
+
     private static MappedByteBuffer mapCreateAppend(
         Path file,
         int capacity)
@@ -385,7 +414,8 @@ public class KafkaCacheFile implements AutoCloseable
         }
         catch (IOException ex)
         {
-            LangUtil.rethrowUnchecked(ex);
+            IoUtil.delete(file.toFile(), true);
+            throw new UncheckedIOException(ex);
         }
 
         assert mapped != null;
@@ -411,7 +441,8 @@ public class KafkaCacheFile implements AutoCloseable
     }
 
     private static FileChannel openAppender(
-        Path file)
+        Path file,
+        MappedByteBuffer mapped)
     {
         FileChannel channel = null;
 
@@ -421,7 +452,9 @@ public class KafkaCacheFile implements AutoCloseable
         }
         catch (IOException ex)
         {
-            LangUtil.rethrowUnchecked(ex);
+            IoUtil.unmap(mapped);
+            IoUtil.delete(file.toFile(), true);
+            throw new UncheckedIOException(ex);
         }
 
         assert channel != null;

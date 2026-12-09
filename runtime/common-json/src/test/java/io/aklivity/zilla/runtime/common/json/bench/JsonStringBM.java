@@ -40,12 +40,15 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.common.json.JsonEvent;
 import io.aklivity.zilla.runtime.common.json.JsonEx;
 import io.aklivity.zilla.runtime.common.json.JsonParserEx;
+import io.aklivity.zilla.runtime.common.json.view.JsonStringView;
 
 /**
  * Measures reading one string value through {@link JsonParserEx#getStringView()}, in a document that fits
  * the input window, as the value's length and its encoding vary. {@code walk} reads every char of the view,
  * {@code encode} reads every char and writes it as UTF-8, as a consumer that forwards the text would, and
  * {@code scan} reads only the first char, so it measures the parser's own cost of delivering the value.
+ * {@code resume} reads the value in steps, taking a fresh view and consuming each step, as a consumer does when
+ * its output can take only part of the value at a time.
  * Under {@code -prof gc} each should report the allocation the parser makes to deliver the value.
  * <p>
  * {@code plain} has no escapes and only ASCII, {@code escaped} has about 2% of its chars as escapes,
@@ -59,6 +62,8 @@ import io.aklivity.zilla.runtime.common.json.JsonParserEx;
 @OutputTimeUnit(SECONDS)
 public class JsonStringBM
 {
+    private static final int STEP = 16;
+
     private static final String[] WORDS =
     {
         "the", "model", "returns", "a", "response", "with", "tokens", "and", "Hello", "world", "x", "plan", "list", "of", "items"
@@ -67,7 +72,7 @@ public class JsonStringBM
     @Param({"plain", "escaped", "dense", "multibyte"})
     public String kind;
 
-    @Param({"400", "10000"})
+    @Param({"400", "10000", "100000"})
     public int length;
 
     private final JsonParserEx parser = JsonEx.createParser();
@@ -123,6 +128,35 @@ public class JsonStringBM
                 for (int index = 0, length = chars.length(); index < length; index++)
                 {
                     result += chars.charAt(index);
+                }
+            }
+        }
+
+        return result;
+    }
+
+    @Benchmark
+    public int resume()
+    {
+        int result = 0;
+
+        parser.reset();
+        parser.wrap(input, 0, inputLength);
+
+        while (parser.hasNextEvent())
+        {
+            if (parser.nextEvent() == JsonEvent.VALUE_STRING)
+            {
+                for (JsonStringView chars = parser.getStringView(); chars.length() > 0; chars = parser.getStringView())
+                {
+                    final int taken = Math.min(STEP, chars.length());
+
+                    for (int index = 0; index < taken; index++)
+                    {
+                        result += chars.charAt(index);
+                    }
+
+                    parser.consumed(taken);
                 }
             }
         }

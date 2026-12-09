@@ -15,13 +15,15 @@
 package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.PrimitiveIterator;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.function.IntConsumer;
 
 import org.agrona.BitUtil;
-import org.agrona.collections.Int2ObjectHashMap;
 import org.agrona.collections.IntArrayList;
 import org.agrona.collections.Long2LongHashMap;
 import org.agrona.collections.Long2ObjectHashMap;
@@ -37,21 +39,40 @@ public class MqttKafkaPublishMetadata
 {
     final Long2ObjectHashMap<KafkaOffsetMetadata> offsets;
     final List<KafkaOffsetMetadata> orderedOffsets;
-    final Int2ObjectHashMap<List<KafkaTopicPartition>> partitions;
+    final MqttKafkaPacketPartitions partitions;
     final Long2LongHashMap leaderEpochs;
+
+    final List<OffsetsListener> offsetsListeners = new ArrayList<>();
 
     String16FW sessionsTopic;
     String16FW clientId;
 
     public MqttKafkaPublishMetadata(
         Long2ObjectHashMap<KafkaOffsetMetadata> offsets,
-        Int2ObjectHashMap<List<KafkaTopicPartition>> partitions,
+        MqttKafkaPacketPartitions partitions,
         Long2LongHashMap leaderEpochs)
     {
         this.offsets = offsets;
         this.orderedOffsets = new ArrayList<>();
         this.partitions = partitions;
         this.leaderEpochs = leaderEpochs;
+    }
+
+    @FunctionalInterface
+    interface OffsetsListener
+    {
+        void onOffsetsAvailable(
+            long traceId,
+            long authorization);
+    }
+
+    void onOffsetsAvailable(
+        long traceId,
+        long authorization)
+    {
+        final List<OffsetsListener> listeners = new ArrayList<>(offsetsListeners);
+        offsetsListeners.clear();
+        listeners.forEach(listener -> listener.onOffsetsAvailable(traceId, authorization));
     }
 
     public static final class KafkaTopicPartition
@@ -73,6 +94,7 @@ public class MqttKafkaPublishMetadata
         public final long producerId;
         public final short producerEpoch;
         public final IntArrayList packetIds;
+        public final IntArrayList unackedPacketIds = new IntArrayList();
 
         public long sequence;
         public String topic;
@@ -110,6 +132,12 @@ public class MqttKafkaPublishMetadata
             this.producerEpoch = producerEpoch;
             this.packetIds = packetIds;
         }
+
+        // sequence counts released packets, each unreleased packet in flight has already consumed one more
+        long nextSequence()
+        {
+            return sequence + packetIds.size();
+        }
     }
 
     public static final class KafkaOffsetMetadataHelper
@@ -118,6 +146,7 @@ public class MqttKafkaPublishMetadata
 
         private final MqttPublishOffsetMetadataFW mqttOffsetMetadataRO = new MqttPublishOffsetMetadataFW();
         private final MqttPublishOffsetMetadataFW.Builder mqttOffsetMetadataRW = new MqttPublishOffsetMetadataFW.Builder();
+        private final MqttKafkaOffsetHex offsetHex = new MqttKafkaOffsetHex();
         private final MutableDirectBufferEx offsetBuffer;
 
         KafkaOffsetMetadataHelper(
@@ -152,8 +181,7 @@ public class MqttKafkaPublishMetadata
                 metadata.packetIds.forEach(p -> mqttOffsetMetadataRW.appendPacketIds(p.shortValue()));
             }
             final MqttPublishOffsetMetadataFW offsetMetadata = mqttOffsetMetadataRW.build();
-            return new String16FW(BitUtil.toHex(offsetMetadata.buffer().byteArray(),
-                offsetMetadata.offset(), offsetMetadata.limit()));
+            return offsetHex.toHex(offsetMetadata.buffer(), offsetMetadata.offset(), offsetMetadata.sizeof());
         }
     }
 
@@ -164,7 +192,10 @@ public class MqttKafkaPublishMetadata
         private final MqttKafkaSessionOffsetsFW.Builder sessionOffsetsRW = new MqttKafkaSessionOffsetsFW.Builder();
         private final MutableDirectBufferEx offsetBuffer;
         private final Consumer<MqttKafkaSessionOffsetMetadataFW.Builder> encodeEntry = this::encodeEntry;
+        private final Consumer<MqttKafkaSessionOffsetMetadataFW.Builder> encodeAcknowledgedEntry = this::encodeAcknowledgedEntry;
         private final IntConsumer appendPacketId = this::appendPacketId;
+        private final Map<String, String16FW> encodedTopics = new HashMap<>();
+        private final Function<String, String16FW> encodeTopic = String16FW::new;
 
         private KafkaOffsetMetadata encodingMetadata;
         private MqttKafkaSessionOffsetMetadataFW.Builder encodingItem;
@@ -184,6 +215,21 @@ public class MqttKafkaPublishMetadata
             {
                 encodingMetadata = entries.get(i);
                 sessionOffsetsRW.entriesItem(encodeEntry);
+            }
+            encodingMetadata = null;
+            encodingItem = null;
+            return sessionOffsetsRW.build();
+        }
+
+        public MqttKafkaSessionOffsetsFW encodeAcknowledged(
+            List<KafkaOffsetMetadata> entries)
+        {
+            sessionOffsetsRW.wrap(offsetBuffer, 0, offsetBuffer.capacity());
+            sessionOffsetsRW.version(SESSION_OFFSETS_VERSION);
+            for (int i = 0, size = entries.size(); i < size; i++)
+            {
+                encodingMetadata = entries.get(i);
+                sessionOffsetsRW.entriesItem(encodeAcknowledgedEntry);
             }
             encodingMetadata = null;
             encodingItem = null;
@@ -218,7 +264,7 @@ public class MqttKafkaPublishMetadata
         {
             final KafkaOffsetMetadata metadata = encodingMetadata;
             encodingItem = item;
-            item.topic(metadata.topic);
+            item.topic(encodedTopics.computeIfAbsent(metadata.topic, encodeTopic));
             item.partitionId(metadata.partitionId);
             item.consumedOffset(metadata.sequence);
             item.producerId(metadata.producerId);
@@ -227,6 +273,27 @@ public class MqttKafkaPublishMetadata
             if (metadata.packetIds != null)
             {
                 metadata.packetIds.forEachInt(appendPacketId);
+            }
+        }
+
+        private void encodeAcknowledgedEntry(
+            MqttKafkaSessionOffsetMetadataFW.Builder item)
+        {
+            final KafkaOffsetMetadata metadata = encodingMetadata;
+            encodingItem = item;
+            item.topic(encodedTopics.computeIfAbsent(metadata.topic, encodeTopic));
+            item.partitionId(metadata.partitionId);
+            item.consumedOffset(metadata.sequence);
+            item.producerId(metadata.producerId);
+            item.producerEpoch(metadata.producerEpoch);
+            item.producerSequence(metadata.producerSequence);
+            for (int i = 0, size = metadata.packetIds.size(); i < size; i++)
+            {
+                final int packetId = metadata.packetIds.getInt(i);
+                if (!metadata.unackedPacketIds.containsInt(packetId))
+                {
+                    appendPacketId(packetId);
+                }
             }
         }
 

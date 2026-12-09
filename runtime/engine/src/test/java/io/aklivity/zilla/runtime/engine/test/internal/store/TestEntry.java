@@ -17,10 +17,19 @@ package io.aklivity.zilla.runtime.engine.test.internal.store;
 
 public record TestEntry(
     String value,
-    long expiresAt)
+    long expiresAt,
+    boolean tracked)
 {
-    boolean expired()
+    public TestEntry(
+        String value,
+        long expiresAt)
     {
-        return System.currentTimeMillis() > expiresAt;
+        this(value, expiresAt, true);
+    }
+
+    boolean expired(
+        long now)
+    {
+        return now > expiresAt;
     }
 }

@@ -88,8 +88,11 @@ import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttQoS;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSessionFlags;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSessionSignalFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSessionStateFW;
-import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSessionStateVersion;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSessionStateV1FW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSessionStateV2FW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSessionStateV3FW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttTime;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttTopicFilterV1FW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttTopicFilterV2FW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttWillMessageFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttWillSignalFW;
@@ -130,13 +133,13 @@ import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.Window
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
+import io.aklivity.zilla.runtime.common.lang.StringView;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
-import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 {
@@ -176,9 +179,11 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
     private static final int RETAIN_AVAILABLE_MASK = 1 << MqttServerCapabilities.RETAIN.value();
     private static final int WILDCARD_AVAILABLE_MASK = 1 << MqttServerCapabilities.WILDCARD.value();
     private static final int SUBSCRIPTION_IDS_AVAILABLE_MASK = 1 << MqttServerCapabilities.SUBSCRIPTION_IDS.value();
-    private static final int SHARED_SUBSCRIPTIONS_AVAILABLE_MASK = 1 << MqttServerCapabilities.SHARED_SUBSCRIPTIONS.value();
+    private static final int SHARED_SUBSCRIPTIONS_AVAILABLE_MASK =
+        1 << MqttServerCapabilities.SHARED_SUBSCRIPTIONS.value() | 1 << MqttServerCapabilities.SHARED_GENERATION.value();
     private static final byte MQTT_KAFKA_MAX_QOS = 2;
     private static final int SHARED_SUBSCRIBE_QOS_MAX = 2;
+    private static final long NO_SEQUENCE = -1L;
     private static final int MQTT_KAFKA_CAPABILITIES = RETAIN_AVAILABLE_MASK | WILDCARD_AVAILABLE_MASK |
         SUBSCRIPTION_IDS_AVAILABLE_MASK;
 
@@ -244,6 +249,36 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
     private final MqttFlushExFW mqttFlushExRO = new MqttFlushExFW();
     private final MqttSessionStateFW mqttSessionStateRO = new MqttSessionStateFW();
     private final MqttSessionStateFW.Builder mqttSessionStateRW = new MqttSessionStateFW.Builder();
+
+    private MqttKafkaBindingConfig resolveBinding;
+    private long resolveAuthorization;
+    private MqttSessionStateV1FW.Builder resolveStateV1;
+    private MqttSessionStateV2FW.Builder resolveStateV2;
+    private MqttSessionStateV3FW.Builder resolveStateV3;
+    private MqttTopicFilterV1FW resolveFilterV1;
+    private MqttTopicFilterV2FW resolveFilterV3;
+    private String resolveShareName;
+    private final StringView patternView = StringView.of(UTF_8);
+    private final Consumer<MqttTopicFilterV1FW.Builder> resolveSubscriptionV1Writer = f -> f
+        .subscriptionId(resolveFilterV1.subscriptionId())
+        .qos(resolveFilterV1.qos())
+        .flags(resolveFilterV1.flags())
+        .reasonCode(resolveSubscribeReasonCode(resolveBinding, resolveAuthorization, patternChars(resolveFilterV1.pattern())))
+        .pattern(resolveFilterV1.pattern());
+    private final Consumer<MqttTopicFilterV2FW.Builder> resolveSubscriptionV3Writer = f -> f
+        .subscriptionId(resolveFilterV3.subscriptionId())
+        .qos(grantedQos(resolveFilterV3, resolveShareName))
+        .flags(resolveFilterV3.flags())
+        .reasonCode(resolveSubscribeReasonCode(resolveBinding, resolveAuthorization,
+            patternChars(resolveFilterV3.pattern()), resolveShareName))
+        .pattern(resolveFilterV3.pattern())
+        .shareName(resolveFilterV3.shareName());
+    private final Consumer<MqttTopicFilterV1FW> resolveFilterV1Item = this::resolveSubscriptionV1;
+    private final Consumer<MqttTopicFilterV1FW> resolveFilterV2Item = this::resolveSubscriptionV2;
+    private final Consumer<MqttTopicFilterV2FW> resolveFilterV3Item = this::resolveSubscriptionV3;
+    private final Consumer<MqttSessionStateV1FW.Builder> resolveSessionStateV1Writer = this::resolveSessionStateV1;
+    private final Consumer<MqttSessionStateV2FW.Builder> resolveSessionStateV2Writer = this::resolveSessionStateV2;
+    private final Consumer<MqttSessionStateV3FW.Builder> resolveSessionStateV3Writer = this::resolveSessionStateV3;
     private final MqttSessionSignalFW mqttSessionSignalRO = new MqttSessionSignalFW();
     private final MqttWillMessageFW mqttWillRO = new MqttWillMessageFW();
     private final OctetsFW payloadRO = new OctetsFW();
@@ -302,6 +337,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
     private final InstanceId instanceId;
     private final boolean willAvailable;
     private final boolean sharedSubscriptionAvailable;
+    private final boolean sessionStateStoreEnabled;
     private final int reconnectDelay;
     private final Int2ObjectHashMap<String16FW> qosLevels;
     private final Long2ObjectHashMap<MqttKafkaPublishMetadata> clientMetadata;
@@ -313,7 +349,6 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
     private final Function<Long, String> supplyNamespace;
     private final Function<Long, String> supplyLocalName;
     private final MqttKafkaEventContext events;
-    private final MqttKafkaSharedClients sharedClients;
 
     private final String replicaId;
 
@@ -326,21 +361,20 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         EngineContext context,
         InstanceId instanceId,
         LongFunction<MqttKafkaBindingConfig> supplyBinding,
-        Long2ObjectHashMap<MqttKafkaPublishMetadata> clientMetadata,
-        MqttKafkaSharedClients sharedClients)
+        Long2ObjectHashMap<MqttKafkaPublishMetadata> clientMetadata)
     {
         this.kafkaTypeId = context.supplyTypeId(KAFKA_TYPE_NAME);
         this.mqttTypeId = context.supplyTypeId(MQTT_TYPE_NAME);
-        this.writeBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.sessionStateBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.kafkaHeadersBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.willMessageBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.sessionSignalBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.willKeyBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.sessionSignalKeyBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.signalKeyBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.sessionExtBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
+        this.writeBuffer = context.writeBuffer("write");
+        this.extBuffer = context.writeBuffer("extension");
+        this.sessionStateBuffer = context.writeBuffer("sessionState");
+        this.kafkaHeadersBuffer = context.writeBuffer("kafkaHeaders");
+        this.willMessageBuffer = context.writeBuffer("willMessage");
+        this.sessionSignalBuffer = context.writeBuffer("sessionSignal");
+        this.willKeyBuffer = context.writeBuffer("willKey");
+        this.sessionSignalKeyBuffer = context.writeBuffer("sessionSignalKey");
+        this.signalKeyBuffer = context.writeBuffer("signalKey");
+        this.sessionExtBuffer = context.writeBuffer("sessionExtension");
         this.bufferPool = context.bufferPool();
         this.helper = new MqttKafkaHeaderHelper();
         this.streamFactory = context.streamFactory();
@@ -357,6 +391,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         this.coreIndex = context.index();
         this.willAvailable = config.willAvailable();
         this.sharedSubscriptionAvailable = config.sharedSubscriptionAvailable();
+        this.sessionStateStoreEnabled = config.sessionStateStoreEnabled();
         this.willDeliverIds = new Object2ObjectHashMap<>();
         this.sessionExpiryIds = new Object2LongHashMap<>(-1);
         this.groupOffsetsResets = new Object2ObjectHashMap<>();
@@ -369,13 +404,12 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         this.qosLevels.put(1, new String16FW("1"));
         this.qosLevels.put(2, new String16FW("2"));
         this.clientMetadata = clientMetadata;
-        this.offsetMetadataHelper = new KafkaOffsetMetadataHelper(new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]));
-        this.sessionOffsetsHelper = new KafkaSessionOffsetsHelper(new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]));
+        this.offsetMetadataHelper = new KafkaOffsetMetadataHelper(context.writeBuffer("offset"));
+        this.sessionOffsetsHelper = new KafkaSessionOffsetsHelper(context.writeBuffer("sessionOffsets"));
         this.groupIdPrefixFormat = config.groupIdPrefixFormat();
         this.supplyNamespace = context::supplyNamespace;
         this.supplyLocalName = context::supplyLocalName;
         this.events = new MqttKafkaEventContext(context);
-        this.sharedClients = sharedClients;
     }
 
     @Override
@@ -464,15 +498,86 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
     private int capabilities(
         MqttKafkaBindingConfig binding)
     {
-        return sharedSubscriptionAvailable && binding.options.store != null
+        return sharedSubscriptionAvailable
             ? binding.capabilities | SHARED_SUBSCRIPTIONS_AVAILABLE_MASK
             : binding.capabilities;
     }
 
     private int grantedQos(
+        MqttTopicFilterV2FW filter,
+        String shareName)
+    {
+        return shareName != null ? Math.min(filter.qos(), SHARED_SUBSCRIBE_QOS_MAX) : filter.qos();
+    }
+
+    private void resolveSessionStateV1(
+        MqttSessionStateV1FW.Builder state)
+    {
+        resolveStateV1 = state;
+        mqttSessionStateRO.sessionStateV1().subscriptions().forEach(resolveFilterV1Item);
+    }
+
+    private void resolveSessionStateV2(
+        MqttSessionStateV2FW.Builder state)
+    {
+        resolveStateV2 = state;
+        mqttSessionStateRO.sessionStateV2().subscriptions().forEach(resolveFilterV2Item);
+    }
+
+    private void resolveSessionStateV3(
+        MqttSessionStateV3FW.Builder state)
+    {
+        resolveStateV3 = state;
+        mqttSessionStateRO.sessionStateV3().subscriptions().forEach(resolveFilterV3Item);
+    }
+
+    private void resolveSubscriptionV1(
+        MqttTopicFilterV1FW filter)
+    {
+        resolveFilterV1 = filter;
+        resolveStateV1.subscriptionsItem(resolveSubscriptionV1Writer);
+    }
+
+    private void resolveSubscriptionV2(
+        MqttTopicFilterV1FW filter)
+    {
+        resolveFilterV1 = filter;
+        resolveStateV2.subscriptionsItem(resolveSubscriptionV1Writer);
+    }
+
+    private void resolveSubscriptionV3(
         MqttTopicFilterV2FW filter)
     {
-        return filter.shareName().asString() != null ? Math.min(filter.qos(), SHARED_SUBSCRIBE_QOS_MAX) : filter.qos();
+        resolveFilterV3 = filter;
+        resolveShareName = filter.shareName().asString();
+        resolveStateV3.subscriptionsItem(resolveSubscriptionV3Writer);
+    }
+
+    private CharSequence patternChars(
+        String16FW pattern)
+    {
+        final DirectBufferEx value = pattern.value();
+
+        return patternView.wrap(value.segment(), value.wrapAdjustment(), value.capacity());
+    }
+
+    private int resolveSubscribeReasonCode(
+        MqttKafkaBindingConfig binding,
+        long authorization,
+        CharSequence topic)
+    {
+        return resolveSubscribeReasonCode(binding, authorization, topic, null);
+    }
+
+    private int resolveSubscribeReasonCode(
+        MqttKafkaBindingConfig binding,
+        long authorization,
+        CharSequence topic,
+        String share)
+    {
+        return binding != null
+            ? binding.resolveSubscribeReasonCode(authorization, topic, share)
+            : MqttKafkaBindingConfig.UNSPECIFIED_ERROR;
     }
 
     private final class MqttSessionProxy implements GroupOffsetsResetDelegate
@@ -491,7 +596,6 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         private final List<KafkaMetaStream> metas;
         private final List<KafkaTopicPartition> fetchedPartitions;
         private final Long2LongHashMap leaderEpochs;
-        private final StoreHandler store;
 
         private IntArrayQueue unackedPacketIds;
         private LongArrayList unackedSeqs;
@@ -539,6 +643,8 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         private int sessionFlags;
         private int willPadding;
         private int sessionPadding;
+        private long willSignalSeq = NO_SEQUENCE;
+        private long readySeq = NO_SEQUENCE;
         private String willId;
         private long delay;
         private int publishQosMax = -1;
@@ -573,7 +679,6 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             this.metas = new ArrayList<>();
             this.fetchedPartitions = new ArrayList<>();
             this.binding = supplyBinding.apply(bindingId);
-            this.store = binding.store;
             final String16FW messagesTopic = binding.messagesTopic();
             this.retainedTopic = binding.retainedTopic();
             this.publishQosMax = publishQosMax.value();
@@ -633,6 +738,32 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             return sessionExpiry != SESSION_EXPIRY_NEVER;
         }
 
+        private boolean isSubscriptionStateStored()
+        {
+            return sessionStateStoreEnabled;
+        }
+
+        private boolean isSessionStreamOmitted()
+        {
+            return isSubscriptionStateStored() && !isSetWillFlag(sessionFlags);
+        }
+
+        private boolean isSessionReady()
+        {
+            return readySeq != NO_SEQUENCE;
+        }
+
+        private boolean isInboundStored()
+        {
+            return sessionStateStoreEnabled && publishQosMax == 2;
+        }
+
+        private boolean isSessionStateStored()
+        {
+            return sessionStateStoreEnabled &&
+                isSetCleanStart(sessionFlags) && !isSetWillFlag(sessionFlags) && sessionExpiry == 0;
+        }
+
         private long sessionExpiryMillis()
         {
             return isSessionExpiring() ? SECONDS.toMillis(Integer.toUnsignedLong(sessionExpiry)) : Long.MAX_VALUE;
@@ -687,36 +818,45 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 
             this.affinity = affinity;
 
-            if (isSetCleanStart(sessionFlags))
-            {
-                discardSharedClient();
-            }
-
             if (publishQosMax == 2)
             {
                 doMqttWindow(authorization, traceId, 0, 0, 0);
-                this.metadata = new MqttKafkaPublishMetadata(new Long2ObjectHashMap<>(), new Int2ObjectHashMap<>(), leaderEpochs);
-                this.metadata.sessionsTopic = sessionsTopic;
+                this.metadata = new MqttKafkaPublishMetadata(
+                    new Long2ObjectHashMap<>(), new MqttKafkaPacketPartitions(), leaderEpochs);
+                this.metadata.sessionsTopic = isInboundStored() ? null : sessionsTopic;
                 this.metadata.clientId = clientId;
                 clientMetadata.put(affinity, metadata);
+
+                final OctetsFW inbound = mqttSessionBeginEx.inbound();
+                if (isInboundStored() && inbound != null && inbound.sizeof() > 0)
+                {
+                    restoreInbound(inbound);
+                }
             }
 
-            awaitedReset = groupOffsetsResets.get(clientId);
-
-            if (awaitedReset == null && publishQosMax != 2 && isSetCleanStart(sessionFlags))
+            if (isSessionStateStored())
             {
-                awaitedReset = newGroupOffsetsReset(routedId, resolvedId, clientId,
-                    resolveMessagesTopics(binding), retainedTopic);
-                awaitedReset.awaiting.add(this);
-                awaitedReset.doOpenMetas(traceId, authorization);
-            }
-            else if (awaitedReset != null)
-            {
-                awaitedReset.awaiting.add(this);
+                doStartSession(traceId, authorization);
             }
             else
             {
-                doStartSession(traceId, authorization);
+                awaitedReset = groupOffsetsResets.get(clientId);
+
+                if (awaitedReset == null && !sessionStateStoreEnabled && publishQosMax != 2 && isSetCleanStart(sessionFlags))
+                {
+                    awaitedReset = newGroupOffsetsReset(routedId, resolvedId, clientId,
+                        resolveMessagesTopics(binding), retainedTopic);
+                    awaitedReset.awaiting.add(this);
+                    awaitedReset.doOpenMetas(traceId, authorization);
+                }
+                else if (awaitedReset != null)
+                {
+                    awaitedReset.awaiting.add(this);
+                }
+                else
+                {
+                    doStartSession(traceId, authorization);
+                }
             }
         }
 
@@ -817,7 +957,15 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             final MqttSessionDataExFW mqttSessionDataEx =
                 mqttDataEx != null && mqttDataEx.kind() == MqttDataExFW.KIND_SESSION ? mqttDataEx.session() : null;
             MqttSessionDataKind kind = mqttSessionDataEx != null ? mqttSessionDataEx.kind().get() : null;
-            if (mqttSessionDataEx != null && hasInit(flags))
+            if (isSubscriptionStateStored() && isSessionReady())
+            {
+                if (kind == MqttSessionDataKind.STATE && hasInit(flags) && hasFin(flags))
+                {
+                    doMqttSessionStateStored(traceId, authorization, payload);
+                }
+                doMqttWindowStored(traceId, authorization);
+            }
+            else if (mqttSessionDataEx != null && hasInit(flags))
             {
                 switch (kind)
                 {
@@ -834,7 +982,8 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                 session.doKafkaData(traceId, authorization, budgetId, reserved, flags, payload, EMPTY_OCTETS);
             }
 
-            if ((mqttSessionDataEx == null || kind == MqttSessionDataKind.WILL) &&
+            if (!isSessionStateStored() &&
+                (mqttSessionDataEx == null || kind == MqttSessionDataKind.WILL) &&
                 hasFin(flags))
             {
                 String16FW willSignalKey = new String16FW.Builder()
@@ -864,7 +1013,14 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                 session.doKafkaData(traceId, authorization, budgetId, willSignal.sizeof(), sessionPadding, COMPLETE,
                     willSignal, willSignalKafkaDataEx);
 
-                doFlushProduceAndFetchWithFilter(traceId, authorization, budgetId);
+                if (isSubscriptionStateStored())
+                {
+                    willSignalSeq = session.initialSeq;
+                }
+                else
+                {
+                    doFlushProduceAndFetchWithFilter(traceId, authorization, budgetId);
+                }
             }
         }
 
@@ -949,6 +1105,8 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                     .timestamp(clock.millis())
                     .partition(p -> p.partitionId(-1).partitionOffset(-1))
                     .key(b -> b.length(clientId.length())
+                        .value(clientId.value(), 0, clientId.length()))
+                    .hashKey(b -> b.length(clientId.length())
                         .value(clientId.value(), 0, clientId.length()))))
                 .build();
 
@@ -976,18 +1134,23 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             assert initialAck <= initialSeq;
 
             final OctetsFW extension = flush.extension();
-            final MqttFlushExFW mqttFlushEx = extension.get(mqttFlushExRO::tryWrap);
+            final MqttFlushExFW mqttFlushEx = mqttFlushExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
 
             assert mqttFlushEx.kind() == MqttFlushExFW.KIND_SESSION;
             final MqttSessionFlushExFW mqttPublishFlushEx = mqttFlushEx.session();
 
             final int packetId = mqttPublishFlushEx.packetId();
 
-            final List<KafkaTopicPartition> partitions = metadata != null ? metadata.partitions.get(packetId) : null;
-            if (partitions != null)
+            int slot = metadata != null ? metadata.partitions.first(packetId) : MqttKafkaPacketPartitions.NO_SLOT;
+            if (slot != MqttKafkaPacketPartitions.NO_SLOT)
             {
-                partitions.forEach(partition ->
-                    doCommitOffsetComplete(traceId, authorization, partition.topic, partition.partitionId, packetId));
+                while (slot != MqttKafkaPacketPartitions.NO_SLOT)
+                {
+                    final int next = metadata.partitions.next(slot);
+                    doCommitOffsetComplete(traceId, authorization,
+                        metadata.partitions.topic(slot), metadata.partitions.partitionId(slot), packetId);
+                    slot = next;
+                }
             }
             else
             {
@@ -1021,14 +1184,10 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 
             assert initialAck <= initialSeq;
 
+            doMqttSessionInbound(traceId, authorization);
             applyEndSessionExpiry(end.extension());
 
             cancelAwaitedReset();
-            if (sessionExpiryMillis() == 0)
-            {
-                discardSharedClient();
-            }
-
             if (isSetWillFlag(sessionFlags))
             {
                 // Cleanup will message + will signal
@@ -1075,7 +1234,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                     null, willSignalKafkaDataEx);
             }
 
-            if (isSessionExpiring())
+            if (isSessionExpiring() && !isSubscriptionStateStored())
             {
                 final MqttSessionSignalFW expirySignal =
                     expirySignal(clientId, sessionExpiryDelay(), clock.millis() + sessionExpiryMillis());
@@ -1111,6 +1270,11 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             {
                 offsetCommit.doKafkaEnd(traceId, authorization);
             }
+
+            if (isSubscriptionStateStored() && StreamState.replyOpening(state))
+            {
+                doMqttEnd(traceId, authorization);
+            }
         }
 
         private void onMqttAbort(
@@ -1129,19 +1293,15 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 
             assert initialAck <= initialSeq;
 
+            doMqttSessionInbound(traceId, authorization);
             applyEndSessionExpiry(abort.extension());
 
             cancelAwaitedReset();
-            if (sessionExpiryMillis() == 0)
-            {
-                discardSharedClient();
-            }
-
             if (isSetWillFlag(sessionFlags))
             {
                 session.sendWillSignal(traceId, authorization);
             }
-            if (isSessionExpiring())
+            if (isSessionExpiring() && !isSubscriptionStateStored())
             {
                 final MqttSessionSignalFW expirySignal =
                     expirySignal(clientId, sessionExpiryDelay(), clock.millis() + sessionExpiryMillis());
@@ -1149,8 +1309,21 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                 session.sendExpirySignal(authorization, traceId, expirySignal); // expire at expireAt
             }
 
-            session.doKafkaAbort(traceId, authorization);
-            doAbortSessionStreams(traceId, authorization);
+            if (isSetWillFlag(sessionFlags) || isSessionExpiring() && !isSubscriptionStateStored())
+            {
+                session.doKafkaEnd(traceId, authorization);
+                doMqttAbort(traceId, authorization);
+            }
+            else
+            {
+                session.doKafkaAbort(traceId, authorization);
+                doAbortSessionStreams(traceId, authorization);
+
+                if (isSubscriptionStateStored() && StreamState.replyOpening(state))
+                {
+                    doMqttAbort(traceId, authorization);
+                }
+            }
         }
 
         private void doAbortSessionStreams(
@@ -1239,39 +1412,6 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         {
         }
 
-        private void discardSharedClient()
-        {
-            if (store != null)
-            {
-                sharedClients.discard(clientId.asString(), store);
-            }
-        }
-
-        private void reconcileSharedSubscriptions(
-            int flags,
-            MqttSessionStateFW sessionState)
-        {
-            if (store != null && flags == COMPLETE)
-            {
-                final List<MqttKafkaMembership> subscribed = new ArrayList<>();
-
-                if (sessionState != null && sessionState.kind() == MqttSessionStateVersion.V3)
-                {
-                    sessionState.sessionStateV3().subscriptions().forEach(f ->
-                    {
-                        final String shareName = f.shareName().asString();
-
-                        if (shareName != null)
-                        {
-                            subscribed.add(new MqttKafkaMembership(shareName, f.pattern().asString()));
-                        }
-                    });
-                }
-
-                sharedClients.reconcile(clientId.asString(), store, subscribed);
-            }
-        }
-
         private void onMqttWindow(
             WindowFW window)
         {
@@ -1297,7 +1437,14 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 
             assert replyAck <= replySeq;
 
-            session.doKafkaWindow(traceId, authorization, budgetId, capabilities);
+            if (isSubscriptionStateStored() && isSessionReady())
+            {
+                doMqttWindowStored(traceId, authorization);
+            }
+            else
+            {
+                session.doKafkaWindow(traceId, authorization, budgetId, capabilities);
+            }
         }
 
         private void doMqttBegin(
@@ -1344,64 +1491,27 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             long authorization,
             OctetsFW payload)
         {
-            final MqttKafkaBindingConfig binding = supplyBinding.apply(routedId);
             final MqttSessionStateFW sessionState = mqttSessionStateRO.wrap(payload.buffer(), payload.offset(), payload.limit());
             final MqttSessionStateFW.Builder resolvedState =
                 mqttSessionStateRW.wrap(sessionStateBuffer, 0, sessionStateBuffer.capacity());
 
+            resolveBinding = supplyBinding.apply(routedId);
+            resolveAuthorization = authorization;
+
             switch (sessionState.kind())
             {
             case V1:
-                resolvedState.sessionStateV1(s -> sessionState.sessionStateV1().subscriptions().forEach(filter ->
-                    s.subscriptionsItem(f -> f
-                        .subscriptionId(filter.subscriptionId())
-                        .qos(filter.qos())
-                        .flags(filter.flags())
-                        .reasonCode(resolveSubscribeReasonCode(binding, authorization, filter.pattern().asString()))
-                        .pattern(filter.pattern()))));
+                resolvedState.sessionStateV1(resolveSessionStateV1Writer);
                 break;
             case V2:
-                resolvedState.sessionStateV2(s -> sessionState.sessionStateV2().subscriptions().forEach(filter ->
-                    s.subscriptionsItem(f -> f
-                        .subscriptionId(filter.subscriptionId())
-                        .qos(filter.qos())
-                        .flags(filter.flags())
-                        .reasonCode(resolveSubscribeReasonCode(binding, authorization, filter.pattern().asString()))
-                        .pattern(filter.pattern()))));
+                resolvedState.sessionStateV2(resolveSessionStateV2Writer);
                 break;
             case V3:
-                resolvedState.sessionStateV3(s -> sessionState.sessionStateV3().subscriptions().forEach(filter ->
-                    s.subscriptionsItem(f -> f
-                        .subscriptionId(filter.subscriptionId())
-                        .qos(grantedQos(filter))
-                        .flags(filter.flags())
-                        .reasonCode(resolveSubscribeReasonCode(binding, authorization,
-                            filter.pattern().asString(), filter.shareName().asString()))
-                        .pattern(filter.pattern())
-                        .shareName(filter.shareName()))));
+                resolvedState.sessionStateV3(resolveSessionStateV3Writer);
                 break;
             }
 
             return resolvedState.build();
-        }
-
-        private int resolveSubscribeReasonCode(
-            MqttKafkaBindingConfig binding,
-            long authorization,
-            String topic)
-        {
-            return resolveSubscribeReasonCode(binding, authorization, topic, null);
-        }
-
-        private int resolveSubscribeReasonCode(
-            MqttKafkaBindingConfig binding,
-            long authorization,
-            String topic,
-            String share)
-        {
-            return binding != null
-                ? binding.resolveSubscribeReasonCode(authorization, topic, share)
-                : MqttKafkaBindingConfig.UNSPECIFIED_ERROR;
         }
 
         private void doMqttData(
@@ -1427,7 +1537,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             int reserved,
             int packetId)
         {
-            if (metadata == null || !metadata.partitions.containsKey(packetId))
+            if (metadata == null || !metadata.partitions.contains(packetId))
             {
                 final MqttFlushExFW mqttFlushEx =
                     mqttFlushExRW.wrap(extBuffer, FlushFW.FIELD_OFFSET_EXTENSION, extBuffer.capacity())
@@ -1437,6 +1547,25 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 
                 doFlush(mqtt, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization,
                     budgetId, reserved, mqttFlushEx);
+            }
+        }
+
+        private void doMqttSessionInbound(
+            long traceId,
+            long authorization)
+        {
+            if (isInboundStored() && sessionExpiry != 0 && StreamState.replyOpening(state) && !StreamState.replyClosed(state))
+            {
+                final MqttKafkaSessionOffsetsFW inbound = sessionOffsetsHelper.encodeAcknowledged(metadata.orderedOffsets);
+
+                final MqttFlushExFW mqttFlushEx =
+                    mqttFlushExRW.wrap(extBuffer, FlushFW.FIELD_OFFSET_EXTENSION, extBuffer.capacity())
+                        .typeId(mqttTypeId)
+                        .session(s -> s.inbound(i -> i.set(inbound.buffer(), inbound.offset(), inbound.sizeof())))
+                        .build();
+
+                doFlush(mqtt, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization,
+                    0L, 0, mqttFlushEx);
             }
         }
 
@@ -1510,15 +1639,51 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                 traceId, authorization, budgetId, willPadding, 0, capabilities);
         }
 
+        private void doMqttWindowStored(
+            long traceId,
+            long authorization)
+        {
+            initialAck = Math.max(initialAck, initialSeq - (replySeq - replyAck));
+            initialMax = Math.min(sessionStateBuffer.capacity(), replyMax);
+
+            doWindow(mqtt, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                traceId, authorization, 0L, replyPad, 0, 0);
+        }
+
+        private void doMqttSessionStateStored(
+            long traceId,
+            long authorization,
+            OctetsFW payload)
+        {
+            final Flyweight resolvedState = payload.sizeof() > 0 ? resolveSubscriptions(authorization, payload) : EMPTY_OCTETS;
+            final int length = resolvedState.limit() - resolvedState.offset();
+            final int reserved = length + replyPad;
+
+            assert reserved <= replyMax - (replySeq - replyAck);
+
+            doData(mqtt, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                traceId, authorization, 0L, COMPLETE, reserved, resolvedState.buffer(), resolvedState.offset(), length,
+                EMPTY_OCTETS);
+
+            replySeq += reserved;
+        }
+
         private void doEstablishSession(
             long traceId,
             long authorization)
         {
             if (publishQosMax != 2)
             {
-                onSessionBegin(traceId, authorization, affinity);
-                session = new KafkaSessionStateProxy(routedId, resolvedId, this);
-                session.doKafkaBeginIfNecessary(traceId, authorization, affinity);
+                if (isSessionStreamOmitted())
+                {
+                    doCreateStoredSession(traceId, authorization);
+                }
+                else
+                {
+                    onSessionBegin(traceId, authorization, affinity);
+                    session = new KafkaSessionStateProxy(routedId, resolvedId, this);
+                    session.doKafkaBeginIfNecessary(traceId, authorization, affinity);
+                }
             }
             else
             {
@@ -1536,22 +1701,41 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         {
             openMetaStreams(traceId, authorization);
 
-            offsetCommit = new KafkaOffsetCommitStream(routedId, resolvedId, this);
-            offsetCommit.doKafkaBegin(traceId, authorization, 0);
-
-            if (isSetCleanStart(sessionFlags))
+            if (isSessionStateStored())
             {
-                final String groupId = groupIdPrefix + "-" + clientId.asString();
-                findCoordinator = new KafkaFindCoordinatorStream(routedId, resolvedId, this, groupId);
-                findCoordinator.doKafkaBegin(traceId, authorization, 0);
-
                 producerInit = new KafkaInitProducerStream(routedId, resolvedId, this);
                 producerInit.doKafkaBegin(traceId, authorization, 0);
             }
             else
             {
-                offsetFetch = new KafkaOffsetFetchStream(routedId, resolvedId, this);
-                offsetFetch.doKafkaBegin(traceId, authorization, 0);
+                if (!sessionStateStoreEnabled)
+                {
+                    offsetCommit = new KafkaOffsetCommitStream(routedId, resolvedId, this);
+                    offsetCommit.doKafkaBegin(traceId, authorization, 0);
+                }
+
+                if (isSetCleanStart(sessionFlags))
+                {
+                    if (!sessionStateStoreEnabled)
+                    {
+                        final String groupId = groupIdPrefix + "-" + clientId.asString();
+                        findCoordinator = new KafkaFindCoordinatorStream(routedId, resolvedId, this, groupId);
+                        findCoordinator.doKafkaBegin(traceId, authorization, 0);
+                    }
+
+                    producerInit = new KafkaInitProducerStream(routedId, resolvedId, this);
+                    producerInit.doKafkaBegin(traceId, authorization, 0);
+                }
+                else if (!sessionStateStoreEnabled)
+                {
+                    offsetFetch = new KafkaOffsetFetchStream(routedId, resolvedId, this);
+                    offsetFetch.doKafkaBegin(traceId, authorization, 0);
+                }
+                else if (producerId == 0L)
+                {
+                    producerInit = new KafkaInitProducerStream(routedId, resolvedId, this);
+                    producerInit.doKafkaBegin(traceId, authorization, 0);
+                }
             }
         }
 
@@ -1580,20 +1764,36 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         {
             if (publishQosMax != 2)
             {
-                Flyweight mqttBeginEx = mqttSessionBeginExRW
-                    .wrap(sessionExtBuffer, 0, sessionExtBuffer.capacity())
-                    .typeId(mqttTypeId)
-                    .session(sessionBuilder -> sessionBuilder
+                doMqttSessionBegin(traceId, authorization, affinity);
+            }
+        }
+
+        private void doMqttSessionBegin(
+            long traceId,
+            long authorization,
+            long affinity)
+        {
+            Flyweight mqttBeginEx = mqttSessionBeginExRW
+                .wrap(sessionExtBuffer, 0, sessionExtBuffer.capacity())
+                .typeId(mqttTypeId)
+                .session(sessionBuilder ->
+                {
+                    sessionBuilder
                         .flags(sessionFlags)
                         .expiry(sessionExpiry)
                         .subscribeQosMax(MQTT_KAFKA_MAX_QOS)
                         .publishQosMax(publishQosMax)
                         .capabilities(capabilities(binding))
-                        .clientId(clientId))
-                    .build();
+                        .clientId(clientId);
 
-                doMqttBegin(traceId, authorization, affinity, mqttBeginEx);
-            }
+                    if (metadata != null)
+                    {
+                        metadata.offsets.values().forEach(o ->
+                            o.packetIds.forEach(p -> sessionBuilder.appendPacketIds(p.shortValue())));
+                    }
+                }).build();
+
+            doMqttBegin(traceId, authorization, affinity, mqttBeginEx);
         }
 
         @Override
@@ -1628,18 +1828,35 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                 }
                 else
                 {
-                    entries.forEach(entry ->
-                    {
-                        final long partitionKey = partitionKey(entry.topic, entry.partitionId);
-                        this.metadata.offsets.put(partitionKey, entry);
-                        this.metadata.orderedOffsets.add(entry);
-                        entry.packetIds.forEach(p -> this.metadata.partitions.computeIfAbsent(p, ArrayList::new)
-                            .add(new KafkaTopicPartition(entry.topic, entry.partitionId)));
-                    });
+                    entries.forEach(this::restoreOffsets);
                 }
 
                 doAdvanceSession(traceId, authorization);
+                this.metadata.onOffsetsAvailable(traceId, authorization);
             }
+        }
+
+        private void restoreInbound(
+            OctetsFW inbound)
+        {
+            final MqttKafkaSessionOffsetsFW sessionOffsets =
+                sessionOffsetsRO.wrap(inbound.buffer(), inbound.offset(), inbound.limit());
+
+            sessionOffsetsHelper.decode(sessionOffsets).forEach(entry ->
+            {
+                restoreOffsets(entry);
+                this.producerId = entry.producerId;
+                this.producerEpoch = entry.producerEpoch;
+            });
+        }
+
+        private void restoreOffsets(
+            KafkaOffsetMetadata entry)
+        {
+            final long partitionKey = partitionKey(entry.topic, entry.partitionId);
+            this.metadata.offsets.put(partitionKey, entry);
+            this.metadata.orderedOffsets.add(entry);
+            entry.packetIds.forEach(p -> this.metadata.partitions.add(p, entry.topic, entry.partitionId));
         }
 
         private void onProducerInit(
@@ -1675,15 +1892,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                 {
                     unackedSeqs.removeAt(0);
                     final int packetId = unackedPacketIds.remove();
-                    if (metadata.partitions.containsKey(packetId))
-                    {
-                        final List<KafkaTopicPartition> partitions = metadata.partitions.get(packetId);
-                        partitions.remove(0);
-                        if (partitions.isEmpty())
-                        {
-                            metadata.partitions.remove(packetId);
-                        }
-                    }
+                    metadata.partitions.removeFirst(packetId);
 
                     doMqttFlush(traceId, authorization, 0, 0, packetId);
                 }
@@ -1743,19 +1952,40 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         {
             if (!StreamState.initialClosed(state) && !StreamState.replyClosed(state))
             {
-                if (isGroupOffsetsDeletable())
+                if (isSessionStateStored())
                 {
-                    doDeleteGroupOffsets(traceId, authorization);
+                    if (isStoredSessionEstablishable())
+                    {
+                        doCreateStoredSession(traceId, authorization);
+                    }
                 }
-
-                if (isSessionOffsetsSeedable())
+                else
                 {
-                    doSeedSessionOffsets(traceId, authorization);
-                }
+                    if (isGroupOffsetsDeletable())
+                    {
+                        doDeleteGroupOffsets(traceId, authorization);
+                    }
 
-                if (isSessionEstablishable())
-                {
-                    doCreateSessionStream(traceId, authorization);
+                    if (sessionStateStoreEnabled)
+                    {
+                        if (isInboundEstablishable())
+                        {
+                            seedProducerOffsets();
+                            doCreateSessionStream(traceId, authorization);
+                        }
+                    }
+                    else
+                    {
+                        if (isSessionOffsetsSeedable())
+                        {
+                            doSeedSessionOffsets(traceId, authorization);
+                        }
+
+                        if (isSessionEstablishable())
+                        {
+                            doCreateSessionStream(traceId, authorization);
+                        }
+                    }
                 }
             }
         }
@@ -1801,9 +2031,24 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                 isMetasDone() && isOffsetFetchDone() && isProducerInitDone();
         }
 
+        private boolean isStoredSessionEstablishable()
+        {
+            return !StreamState.replyOpening(state) && isMetasDone() && isProducerInitDone();
+        }
+
+        private boolean isInboundEstablishable()
+        {
+            return !isSessionEstablished() && isMetasDone() && isProducerInitDone() && isGroupOffsetsSettled();
+        }
+
+        private boolean isSessionEstablished()
+        {
+            return isSessionStreamOmitted() ? StreamState.replyOpening(state) : session instanceof KafkaSessionStateProxy;
+        }
+
         private boolean isSessionEstablishable()
         {
-            return !StreamState.replyOpening(state) && offsetCommit != null &&
+            return !(session instanceof KafkaSessionStateProxy) && offsetCommit != null &&
                 offsetCommit.seedLimit != 0L && offsetCommit.initialAck >= offsetCommit.seedLimit &&
                 isGroupOffsetsSettled();
         }
@@ -1823,19 +2068,29 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         {
             if (producerInit != null)
             {
-                fetchedPartitions.forEach(kp ->
-                {
-                    final long partitionKey = partitionKey(kp.topic, kp.partitionId);
-                    final KafkaOffsetMetadata metadata = new KafkaOffsetMetadata(kp.topic, producerId, producerEpoch);
-                    metadata.partitionId = kp.partitionId;
-                    this.metadata.offsets.put(partitionKey, metadata);
-                    this.metadata.orderedOffsets.add(metadata);
-                });
+                seedProducerOffsets();
             }
 
             doProduceSessionOffsets(traceId, authorization, offsetCommit.initialBud);
 
             offsetCommit.seedLimit = offsetCommit.initialSeq;
+
+            this.metadata.onOffsetsAvailable(traceId, authorization);
+        }
+
+        private void seedProducerOffsets()
+        {
+            fetchedPartitions.forEach(kp ->
+            {
+                final long partitionKey = partitionKey(kp.topic, kp.partitionId);
+                if (!this.metadata.offsets.containsKey(partitionKey))
+                {
+                    final KafkaOffsetMetadata metadata = new KafkaOffsetMetadata(kp.topic, producerId, producerEpoch);
+                    metadata.partitionId = kp.partitionId;
+                    this.metadata.offsets.put(partitionKey, metadata);
+                    this.metadata.orderedOffsets.add(metadata);
+                }
+            });
         }
 
         private void doProduceSessionOffsets(
@@ -1867,9 +2122,63 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             offsetMetadata.packetIds.remove((Integer) packetId);
             offsetMetadata.sequence++;
 
-            unackedPacketIds.add(packetId);
-            doProduceSessionOffsets(traceId, authorization, 0);
-            unackedSeqs.addLong(offsetCommit.initialSeq);
+            if (isInboundStored())
+            {
+                metadata.partitions.removeFirst(packetId);
+                doMqttFlush(traceId, authorization, 0, 0, packetId);
+            }
+            else
+            {
+                unackedPacketIds.add(packetId);
+                doProduceSessionOffsets(traceId, authorization, 0);
+                unackedSeqs.addLong(offsetCommit.initialSeq);
+            }
+        }
+
+        private void doCreateStoredSession(
+            long traceId,
+            long authorization)
+        {
+            if (publishQosMax == 2)
+            {
+                seedProducerOffsets();
+            }
+
+            doCreateSessionStateStored(traceId, authorization, publishQosMax == 2 ? 0 : affinity);
+        }
+
+        private void doCreateSessionStateStored(
+            long traceId,
+            long authorization,
+            long affinity)
+        {
+            doMqttSessionBegin(traceId, authorization, affinity);
+            doMqttSessionReady(traceId, authorization);
+        }
+
+        private void doMqttSessionReady(
+            long traceId,
+            long authorization)
+        {
+            readySeq = initialSeq;
+            doMqttWindowStored(traceId, authorization);
+            doMqttData(traceId, authorization, 0, 0, COMPLETE, EMPTY_OCTETS);
+
+            if (publishQosMax == 2)
+            {
+                this.metadata.onOffsetsAvailable(traceId, authorization);
+            }
+        }
+
+        private void onWillSignalAcknowledged(
+            long traceId,
+            long authorization,
+            long acknowledge)
+        {
+            if (willSignalSeq != NO_SEQUENCE && !isSessionReady() && acknowledge >= willSignalSeq)
+            {
+                doMqttSessionReady(traceId, authorization);
+            }
         }
 
         private void doFlushProduceAndFetchWithFilter(
@@ -1896,27 +2205,17 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             long traceId,
             long authorization)
         {
-            Flyweight mqttBeginEx = mqttSessionBeginExRW
-                .wrap(sessionExtBuffer, 0, sessionExtBuffer.capacity())
-                .typeId(mqttTypeId)
-                .session(sessionBuilder ->
-                {
-                    sessionBuilder
-                        .flags(sessionFlags)
-                        .expiry(sessionExpiry)
-                        .subscribeQosMax(MQTT_KAFKA_MAX_QOS)
-                        .publishQosMax(publishQosMax)
-                        .capabilities(capabilities(binding))
-                        .clientId(clientId);
-
-                    metadata.offsets.values().forEach(o ->
-                        o.packetIds.forEach(p -> sessionBuilder.appendPacketIds(p.shortValue())));
-                }).build();
-
-            doMqttBegin(traceId, authorization, 0, mqttBeginEx);
-            session.doKafkaEnd(traceId, authorization);
-            session = new KafkaSessionStateProxy(routedId, resolvedId, this);
-            session.doKafkaBeginIfNecessary(traceId, authorization, 0);
+            if (isSessionStreamOmitted())
+            {
+                doCreateSessionStateStored(traceId, authorization, 0);
+            }
+            else
+            {
+                doMqttSessionBegin(traceId, authorization, 0);
+                session.doKafkaEnd(traceId, authorization);
+                session = new KafkaSessionStateProxy(routedId, resolvedId, this);
+                session.doKafkaBeginIfNecessary(traceId, authorization, 0);
+            }
         }
     }
 
@@ -2118,52 +2417,46 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                         }
 
                         final MqttSessionSignalFW sessionSignal =
-                            mqttSessionSignalRO.wrap(buffer, offset, limit);
+                            mqttSessionSignalRO.tryWrap(buffer, offset, limit);
 
-                        boolean signaled = true;
-
-                        switch (sessionSignal.kind())
+                        if (sessionSignal != null)
                         {
-                        case MqttSessionSignalFW.KIND_WILL:
-                            final MqttWillSignalFW willSignal = sessionSignal.will();
-                            signaled = onWillSignal(traceId, authorization, willSignal.instanceId(), willSignal.clientId(),
-                                willSignal.delay(), willSignal.deliverAt(), willSignal.lifetimeId(), willSignal.willId());
-                            break;
-                        case MqttSessionSignalFW.KIND_WILL_LONG:
-                            final MqttWillSignalLongFW willSignalLong = sessionSignal.willLong();
-                            signaled = onWillSignal(traceId, authorization, willSignalLong.instanceId(),
-                                willSignalLong.clientId(), willSignalLong.delay(), willSignalLong.deliverAt(),
-                                willSignalLong.lifetimeId(), willSignalLong.willId());
-                            break;
-                        case MqttSessionSignalFW.KIND_EXPIRY:
-                            final MqttExpirySignalFW expirySignal = sessionSignal.expiry();
-                            signaled = onExpirySignal(traceId, expirySignal.instanceId(), expirySignal.clientId(),
-                                expirySignal.delay(), expirySignal.expireAt());
-                            break;
-                        case MqttSessionSignalFW.KIND_EXPIRY_LONG:
-                            final MqttExpirySignalLongFW expirySignalLong = sessionSignal.expiryLong();
-                            signaled = onExpirySignal(traceId, expirySignalLong.instanceId(), expirySignalLong.clientId(),
-                                expirySignalLong.delay(), expirySignalLong.expireAt());
-                            break;
+                            switch (sessionSignal.kind())
+                            {
+                            case MqttSessionSignalFW.KIND_WILL:
+                                final MqttWillSignalFW willSignal = sessionSignal.will();
+                                onWillSignal(traceId, authorization, willSignal.instanceId(), willSignal.clientId(),
+                                    willSignal.delay(), willSignal.deliverAt(), willSignal.lifetimeId(), willSignal.willId());
+                                break;
+                            case MqttSessionSignalFW.KIND_WILL_LONG:
+                                final MqttWillSignalLongFW willSignalLong = sessionSignal.willLong();
+                                onWillSignal(traceId, authorization, willSignalLong.instanceId(),
+                                    willSignalLong.clientId(), willSignalLong.delay(), willSignalLong.deliverAt(),
+                                    willSignalLong.lifetimeId(), willSignalLong.willId());
+                                break;
+                            case MqttSessionSignalFW.KIND_EXPIRY:
+                                final MqttExpirySignalFW expirySignal = sessionSignal.expiry();
+                                onExpirySignal(traceId, expirySignal.instanceId(), expirySignal.clientId(),
+                                    expirySignal.delay(), expirySignal.expireAt());
+                                break;
+                            case MqttSessionSignalFW.KIND_EXPIRY_LONG:
+                                final MqttExpirySignalLongFW expirySignalLong = sessionSignal.expiryLong();
+                                onExpirySignal(traceId, expirySignalLong.instanceId(), expirySignalLong.clientId(),
+                                    expirySignalLong.delay(), expirySignalLong.expireAt());
+                                break;
+                            }
                         }
 
-                        if (!signaled)
-                        {
-                            break reactToSignal;
-                        }
-
-                        if (decodeSlot != NO_SLOT)
-                        {
-                            bufferPool.release(decodeSlot);
-                            decodeSlot = NO_SLOT;
-                            decodeSlotOffset = 0;
-                        }
+                        cleanupDecodeSlot();
                     }
                 }
+
+                replyAck = replySeq;
+                doKafkaWindow(traceId, authorization, 0, 0, 0);
             }
         }
 
-        private boolean onWillSignal(
+        private void onWillSignal(
             long traceId,
             long authorization,
             String16FW signalInstanceId,
@@ -2180,17 +2473,17 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                 final long deliverAtResolved =
                     deliverAt == MqttTime.UNKNOWN.value() ? clock.millis() + delay : deliverAt;
 
+                final String16FW clientId = new String16FW(willClientId.asString());
+
                 KafkaFetchWillStream willFetcher =
-                    new KafkaFetchWillStream(originId, routedId, this, sessionsTopic, willClientId,
+                    new KafkaFetchWillStream(originId, routedId, this, sessionsTopic, clientId,
                         willId.asString(), lifetimeId.asString(), deliverAtResolved);
                 willFetcher.doKafkaBegin(traceId, authorization, 0, lifetimeId);
-                willFetchers.put(new String16FW(willClientId.asString()), willFetcher);
+                willFetchers.put(clientId, willFetcher);
             }
-
-            return !local;
         }
 
-        private boolean onExpirySignal(
+        private void onExpirySignal(
             long traceId,
             String16FW signalInstanceId,
             String16FW signalClientId,
@@ -2216,8 +2509,6 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                     signaler.cancel(previousSignalId);
                 }
             }
-
-            return !local;
         }
 
         private void onKafkaFlush(
@@ -2272,6 +2563,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 
             assert replyAck <= replySeq;
 
+            cleanupDecodeSlot();
             doKafkaEnd(traceId, authorization);
 
             if (reconnectDelay != 0)
@@ -2304,6 +2596,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 
             assert replyAck <= replySeq;
 
+            cleanupDecodeSlot();
             doKafkaAbort(traceId, authorization);
 
             if (reconnectDelay != 0)
@@ -2327,6 +2620,8 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             final long acknowledge = reset.acknowledge();
 
             assert acknowledge <= sequence;
+
+            cleanupDecodeSlot();
 
             if (reconnectDelay != 0)
             {
@@ -2363,19 +2658,15 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             final String16FW clientId = expiryClientIds.remove(signal.contextId());
             sessionExpiryIds.removeKey(clientId);
             final String16FW clientIdOffsets = new String16FW(clientId.asString() + OFFSETS_KEY_POSTFIX);
-            final StoreHandler store = supplyBinding.apply(originId).store;
-
-            if (store != null)
-            {
-                sharedClients.discard(clientId.asString(), store);
-            }
-
             doKafkaTombstone(clientId, clientId);
             doKafkaTombstone(clientIdOffsets, clientId);
             doKafkaExpirySignalTombstone(clientId);
 
-            newGroupOffsetsReset(originId, routedId, clientId, messagesTopics, retainedTopic)
-                .doOpenMetas(supplyTraceId.get(), 0L);
+            if (!sessionStateStoreEnabled)
+            {
+                newGroupOffsetsReset(originId, routedId, clientId, messagesTopics, retainedTopic)
+                    .doOpenMetas(supplyTraceId.get(), 0L);
+            }
         }
 
         private void doKafkaTombstone(
@@ -2423,6 +2714,16 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             doKafkaData(supplyTraceId.get(), 0, tombstoneKafkaDataEx);
         }
 
+        private void cleanupDecodeSlot()
+        {
+            if (decodeSlot != NO_SLOT)
+            {
+                bufferPool.release(decodeSlot);
+                decodeSlot = NO_SLOT;
+                decodeSlotOffset = 0;
+            }
+        }
+
         private void onSignalConnectWillStream(
             int signalId)
         {
@@ -2438,12 +2739,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             this.initialId = supplyInitialId.applyAsLong(routedId);
             this.replyId = supplyReplyId.applyAsLong(initialId);
 
-            if (decodeSlot != NO_SLOT)
-            {
-                bufferPool.release(decodeSlot);
-                decodeSlot = NO_SLOT;
-                decodeSlotOffset = 0;
-            }
+            cleanupDecodeSlot();
             final long traceId = supplyTraceId.get();
 
             willFetchers.values().forEach(f -> f.cleanup(traceId, 0L));
@@ -3934,11 +4230,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                 int keyLen = key.length();
                 if (keyLen == delegate.clientId.length())
                 {
-                    final MqttSessionStateFW sessionState = payload.sizeof() > 0
-                        ? mqttSessionStateRO.tryWrap(payload.buffer(), payload.offset(), payload.limit()) : null;
-
                     delegate.doMqttSessionState(traceId, authorization, budgetId, reserved, flags, payload);
-                    delegate.reconcileSharedSubscriptions(flags, sessionState);
                 }
             }
         }
@@ -4014,22 +4306,31 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                 {
                     cancelWillSignal(authorization, traceId);
                 }
-                cancelExpirySignal(authorization, traceId); // expiry cancellation
 
-                if (delegate.isSessionExpiring())
+                if (!delegate.isSubscriptionStateStored())
                 {
-                    final MqttSessionSignalFW expirySignal =
-                        expirySignal(delegate.clientId, delegate.sessionExpiryDelay(), MqttTime.UNKNOWN.value());
-                    delegate.sessionPadding += expirySignal.sizeof();
-                    sendExpirySignal(authorization, traceId, expirySignal); // expire later
+                    cancelExpirySignal(authorization, traceId); // expiry cancellation
+
+                    if (delegate.isSessionExpiring())
+                    {
+                        final MqttSessionSignalFW expirySignal =
+                            expirySignal(delegate.clientId, delegate.sessionExpiryDelay(), MqttTime.UNKNOWN.value());
+                        delegate.sessionPadding += expirySignal.sizeof();
+                        sendExpirySignal(authorization, traceId, expirySignal); // expire later
+                    }
                 }
             }
 
-            int budget = initialMax - (int)(initialSeq - initialAck);
-            long tempSessionPadding = Math.min(budget, delegate.sessionPadding);
-            delegate.sessionPadding -= tempSessionPadding;
-            long mqttAck = budget - tempSessionPadding;
-            delegate.doMqttWindow(authorization, traceId, budgetId, mqttAck, capabilities);
+            if (!delegate.isSessionReady())
+            {
+                int budget = initialMax - (int)(initialSeq - initialAck);
+                long tempSessionPadding = Math.min(budget, delegate.sessionPadding);
+                delegate.sessionPadding -= tempSessionPadding;
+                long mqttAck = budget - tempSessionPadding;
+                delegate.doMqttWindow(authorization, traceId, budgetId, mqttAck, capabilities);
+            }
+
+            delegate.onWillSignalAcknowledged(traceId, authorization, initialAck);
         }
 
         @Override

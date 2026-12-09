@@ -380,6 +380,24 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/subscribe.filter.change.retain.buffer.fragmented/client",
+        "${kafka}/subscribe.filter.change.retain.buffer.fragmented/server"})
+    public void shouldReceiveRetainedAfterFilterChangeBufferFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.filter.change.retain.buffer.fragment.completed/client",
+        "${kafka}/subscribe.filter.change.retain.buffer.fragment.completed/server"})
+    public void shouldReceiveRetainedAfterFilterChangeBufferFragmentCompleted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/subscribe.filter.change.retain.resubscribe/client",
         "${kafka}/subscribe.filter.change.retain.resubscribe/server"})
     public void shouldReceiveRetainedAfterFilterChangeResubscribe() throws Exception
@@ -749,6 +767,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/session.subscribe.hash.key/client",
+        "${kafka}/session.subscribe.hash.key/server"})
+    public void shouldSaveSessionStateWithHashKey() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/session.reject.non.compacted.sessions.topic/client",
         "${kafka}/session.reject.non.compacted.sessions.topic/server"})
     public void shouldRejectSessionNonCompactedSessionsTopic() throws Exception
@@ -761,6 +788,15 @@ public class KafkaIT
         "${kafka}/session.subscribe.via.session.state/client",
         "${kafka}/session.subscribe.via.session.state/server"})
     public void shouldReceiveMessageSubscribedViaSessionState() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.subscribe.via.session.state.multiple.partitions/client",
+        "${kafka}/session.subscribe.via.session.state.multiple.partitions/server"})
+    public void shouldRestoreSessionStateFromMultiplePartitions() throws Exception
     {
         k3po.finish();
     }
@@ -877,6 +913,114 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/session.store.clean.start/client",
+        "${kafka}/session.store.clean.start/server"})
+    public void shouldSessionStoreCleanStart() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.store.clean.start.abort/client",
+        "${kafka}/session.store.clean.start.abort/server"})
+    public void shouldSessionStoreCleanStartAbort() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.store.clean.start.qos.max.1/client",
+        "${kafka}/session.store.clean.start.qos.max.1/server"})
+    public void shouldSessionStoreCleanStartQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.store.persistent.clean.start.no.offsets.topic/client",
+        "${kafka}/session.store.persistent.clean.start.no.offsets.topic/server"})
+    public void shouldSessionStorePersistentCleanStartNoOffsetsTopic() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.store.persistent.close.reconnect.non.expiring/client",
+        "${kafka}/session.store.persistent.close.reconnect.non.expiring/server"})
+    public void shouldSessionStorePersistentCloseReconnectNonExpiring() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.store.will.message.normal.disconnect/client",
+        "${kafka}/session.store.will.message.normal.disconnect/server"})
+    public void shouldSessionStoreWillMessageNormalDisconnect() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.store.will.message.clean.start/client",
+        "${kafka}/session.store.will.message.clean.start/server"})
+    public void shouldSessionStoreWillMessageCleanStart() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.store.will.message.10k.abort.deliver.will/client",
+        "${kafka}/session.store.will.message.10k.abort.deliver.will/server"})
+    public void shouldSessionStoreWillMessage10kAbortDeliverWill() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.store.will.message.qos2.abort.deliver.will/client",
+        "${kafka}/session.store.will.message.qos2.abort.deliver.will/server"})
+    public void shouldSessionStoreWillMessageQos2AbortDeliverWill() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.will.message.qos2.abort.deliver.will/client",
+        "${kafka}/session.will.message.qos2.abort.deliver.will/server"})
+    public void shouldSessionWillMessageQos2AbortDeliverWill() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.store.subscribe.qos.max.1/client",
+        "${kafka}/session.store.subscribe.qos.max.1/server"})
+    public void shouldSessionStoreSubscribeQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.store.unsubscribe.after.subscribe.qos.max.1/client",
+        "${kafka}/session.store.unsubscribe.after.subscribe.qos.max.1/server"})
+    public void shouldSessionStoreUnsubscribeAfterSubscribeQosMax1() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/session.abort.expire.session.state/client",
         "${kafka}/session.abort.expire.session.state/server"})
     public void shouldExpireSessionOnAbort() throws Exception
@@ -898,6 +1042,15 @@ public class KafkaIT
         "${kafka}/session.will.message.abort.deliver.will/client",
         "${kafka}/session.will.message.abort.deliver.will/server"})
     public void shouldSendWillMessageOnAbort() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.will.message.abort.deliver.will.signal.buffer.reuse/client",
+        "${kafka}/session.will.message.abort.deliver.will.signal.buffer.reuse/server"})
+    public void shouldSendWillMessageOnAbortAfterSignalBufferReuse() throws Exception
     {
         k3po.finish();
     }
@@ -1093,6 +1246,51 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/session.store.expire.legacy.session.signal/client",
+        "${kafka}/session.store.expire.legacy.session.signal/server"})
+    public void shouldExpireLegacySessionSignalWhenSessionStateStore() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.expiry.after.signal.stream.restart.multiple.partitions/client",
+        "${kafka}/session.expiry.after.signal.stream.restart.multiple.partitions/server"})
+    public void shouldExpireSessionAfterSignalStreamRestartFromMultiplePartitions() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.signal.stream.credit/client",
+        "${kafka}/session.signal.stream.credit/server"})
+    public void shouldSessionSignalStreamCredit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.expiry.signal.fragmented.local.ignored/client",
+        "${kafka}/session.expiry.signal.fragmented.local.ignored/server"})
+    public void shouldDecodeSessionSignalAfterFragmentedLocalSignalIgnored() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/session.expiry.signal.malformed.dropped/client",
+        "${kafka}/session.expiry.signal.malformed.dropped/server"})
+    public void shouldDropMalformedSessionSignal() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/session.ignore.non.fetch.signal.stream.flush/client",
         "${kafka}/session.ignore.non.fetch.signal.stream.flush/server"})
     public void shouldIgnoreNonFetchSignalStreamFlush() throws Exception
@@ -1114,6 +1312,114 @@ public class KafkaIT
         "${kafka}/publish.qos2/client",
         "${kafka}/publish.qos2/server"})
     public void shouldPublishQoS2Message() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.before.session.offsets/client",
+        "${kafka}/publish.qos2.before.session.offsets/server"})
+    public void shouldPublishQoS2MessageBeforeSessionOffsets() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.pipelined/client",
+        "${kafka}/publish.qos2.pipelined/server"})
+    public void shouldPublishQoS2MessagesPipelined() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.pipelined.abort/client",
+        "${kafka}/publish.qos2.pipelined.abort/server"})
+    public void shouldPublishQoS2MessagesPipelinedAbort() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.pipelined.exhausted/client",
+        "${kafka}/publish.qos2.pipelined.exhausted/server"})
+    public void shouldPublishQoS2MessagesPipelinedExhausted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.in.flight/client",
+        "${kafka}/publish.qos2.in.flight/server"})
+    public void shouldPublishQoS2InFlight() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.in.flight.reverse.release/client",
+        "${kafka}/publish.qos2.in.flight.reverse.release/server"})
+    public void shouldPublishQoS2InFlightReverseRelease() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.session.store/client",
+        "${kafka}/publish.qos2.session.store/server"})
+    public void shouldPublishQoS2SessionStore() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.session.store.before.offsets/client",
+        "${kafka}/publish.qos2.session.store.before.offsets/server"})
+    public void shouldPublishQoS2SessionStoreBeforeOffsets() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.session.store.persistent.resume/client",
+        "${kafka}/publish.qos2.session.store.persistent.resume/server"})
+    public void shouldPublishQoS2SessionStorePersistentResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.session.store.persistent.no.inbound/client",
+        "${kafka}/publish.qos2.session.store.persistent.no.inbound/server"})
+    public void shouldPublishQoS2SessionStorePersistentNoInbound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.session.store.persistent.close/client",
+        "${kafka}/publish.qos2.session.store.persistent.close/server"})
+    public void shouldPublishQoS2SessionStorePersistentClose() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.session.store.clean.start.close.unacknowledged/client",
+        "${kafka}/publish.qos2.session.store.clean.start.close.unacknowledged/server"})
+    public void shouldPublishQoS2SessionStoreCleanStartCloseUnacknowledged() throws Exception
     {
         k3po.finish();
     }
@@ -1220,9 +1526,29 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/publish.qos2.retained.in.flight/client",
+        "${kafka}/publish.qos2.retained.in.flight/server"})
+    public void shouldPublishQoS2RetainedInFlight() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/publish.qos2.recovery/client",
         "${kafka}/publish.qos2.recovery/server"})
     public void shouldPublishQoS2MessageDuringRecovery() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.recovery.in.flight/client",
+        "${kafka}/publish.qos2.recovery.in.flight/server"})
+    public void shouldPublishQoS2RecoveryInFlight() throws Exception
     {
         k3po.start();
         k3po.finish();
@@ -1327,6 +1653,96 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/subscribe.receive.message.qos1.session.store/client",
+        "${kafka}/subscribe.receive.message.qos1.session.store/server"})
+    public void shouldReceiveMessageQoS1WithSessionStateStore() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.resume.qos1.outbound/client",
+        "${kafka}/subscribe.resume.qos1.outbound/server"})
+    public void shouldResumeSubscribeQoS1Outbound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.resume.qos1.outbound.unacked/client",
+        "${kafka}/subscribe.resume.qos1.outbound.unacked/server"})
+    public void shouldResumeSubscribeQoS1OutboundUnacked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.resume.qos2.outbound.pubrel/client",
+        "${kafka}/subscribe.resume.qos2.outbound.pubrel/server"})
+    public void shouldResumeSubscribeQoS2OutboundPubrel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.resume.qos1.outbound.stale.offset/client",
+        "${kafka}/subscribe.resume.qos1.outbound.stale.offset/server"})
+    public void shouldResumeSubscribeQoS1OutboundStaleOffset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.resume.retained.qos1.outbound.stale.offset/client",
+        "${kafka}/subscribe.resume.retained.qos1.outbound.stale.offset/server"})
+    public void shouldResumeSubscribeRetainedQoS1OutboundStaleOffset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.retained.messages.qos1.ack.before.caught.up/client",
+        "${kafka}/subscribe.retained.messages.qos1.ack.before.caught.up/server"})
+    public void shouldSubscribeRetainedMessagesQoS1AckBeforeCaughtUp() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.close.qos1.outbound/client",
+        "${kafka}/subscribe.close.qos1.outbound/server"})
+    public void shouldCloseSubscribeQoS1Outbound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.close.qos1.outbound.idle/client",
+        "${kafka}/subscribe.close.qos1.outbound.idle/server"})
+    public void shouldCloseSubscribeQoS1OutboundIdle() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.abort.qos1.outbound/client",
+        "${kafka}/subscribe.abort.qos1.outbound/server"})
+    public void shouldAbortSubscribeQoS1Outbound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/subscribe.mixed.qos.second.client.begin.keeps.pending.offset.commit/client",
         "${kafka}/subscribe.mixed.qos.second.client.begin.keeps.pending.offset.commit/server"})
     public void shouldKeepPendingOffsetCommitWhenSecondClientBeginsSubscribe() throws Exception
@@ -1366,6 +1782,15 @@ public class KafkaIT
         "${kafka}/subscribe.receive.message.qos2/client",
         "${kafka}/subscribe.receive.message.qos2/server"})
     public void shouldReceiveMessageQoS2() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.receive.message.qos2.session.store/client",
+        "${kafka}/subscribe.receive.message.qos2.session.store/server"})
+    public void shouldReceiveMessageQoS2WithSessionStateStore() throws Exception
     {
         k3po.finish();
     }
@@ -1462,6 +1887,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/subscribe.expire.message.then.deliver/client",
+        "${kafka}/subscribe.expire.message.then.deliver/server"})
+    public void shouldExpireMessageThenDeliver() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/subscribe.expire.message.fragmented/client",
         "${kafka}/subscribe.expire.message.fragmented/server"})
     public void shouldExpireMessageFragmented() throws Exception
@@ -1492,6 +1926,15 @@ public class KafkaIT
         "${kafka}/subscribe.retained.expire.message/client",
         "${kafka}/subscribe.retained.expire.message/server"})
     public void shouldExpireRetainedMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.retained.expire.message.then.deliver/client",
+        "${kafka}/subscribe.retained.expire.message.then.deliver/server"})
+    public void shouldExpireRetainedMessageThenDeliver() throws Exception
     {
         k3po.finish();
     }
@@ -2077,15 +2520,6 @@ public class KafkaIT
         "${kafka}/session.unsubscribe.shared/client",
         "${kafka}/session.unsubscribe.shared/server"})
     public void shouldUnsubscribeSharedAndLeave() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${kafka}/session.unsubscribe.shared.state.write.reset/client",
-        "${kafka}/session.unsubscribe.shared.state.write.reset/server"})
-    public void shouldRetainSharedMembershipWhenStateWriteFails() throws Exception
     {
         k3po.finish();
     }

@@ -40,6 +40,7 @@ import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.security.KeyStore;
 import java.time.Clock;
+import java.util.IllegalFormatException;
 import java.util.Properties;
 import java.util.UUID;
 import java.util.function.Consumer;
@@ -51,6 +52,7 @@ import org.agrona.concurrent.ringbuffer.RingBufferDescriptor;
 import com.sun.management.OperatingSystemMXBean;
 
 import io.aklivity.zilla.runtime.engine.Configuration.BooleanPropertyDef;
+import io.aklivity.zilla.runtime.engine.internal.buffer.DefaultBufferPool;
 import io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout;
 import io.aklivity.zilla.runtime.engine.security.RevocationStrategy;
 
@@ -78,6 +80,10 @@ public class EngineConfiguration extends Configuration
     public static final DoublePropertyDef ENGINE_DISK_PERCENTAGE;
     public static final IntPropertyDef ENGINE_BUFFER_POOL_CAPACITY;
     public static final IntPropertyDef ENGINE_BUFFER_SLOT_CAPACITY;
+    public static final IntPropertyDef ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY;
+    public static final DoublePropertyDef ENGINE_BUFFER_POOL_SLOT_RATIO;
+    public static final IntPropertyDef ENGINE_BUFFER_SPAN_CAPACITY;
+    public static final IntPropertyDef ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY;
     public static final IntPropertyDef ENGINE_STREAMS_BUFFER_CAPACITY;
     public static final IntPropertyDef ENGINE_EVENTS_BUFFER_CAPACITY;
     public static final IntPropertyDef ENGINE_COUNTERS_BUFFER_CAPACITY;
@@ -92,6 +98,7 @@ public class EngineConfiguration extends Configuration
     public static final LongPropertyDef ENGINE_BACKOFF_MAX_PARK_NANOS;
     public static final LongPropertyDef ENGINE_BACKOFF_MAX_PARK_NANOS_BEFORE_SELECT;
     public static final IntPropertyDef ENGINE_BACKOFF_MAX_SELECT_MILLIS;
+    public static final BooleanPropertyDef ENGINE_WORKER_WAKEUP;
     public static final BooleanPropertyDef ENGINE_DRAIN_ON_CLOSE;
     public static final BooleanPropertyDef ENGINE_DETACH_ON_CLOSE;
     public static final BooleanPropertyDef ENGINE_SYNTHETIC_ABORT;
@@ -108,8 +115,13 @@ public class EngineConfiguration extends Configuration
     public static final BooleanPropertyDef ENGINE_VERBOSE_COMPOSITES;
     public static final PropertyDef<Clock> ENGINE_CLOCK;
     private static final int MAX_WORKERS = Long.SIZE;
+    private static final int SLOT_RATIO_SHIFT_LIMIT = 30;
 
     public static final IntPropertyDef ENGINE_WORKERS;
+    public static final PropertyDef<String> ENGINE_WORKER_NAME;
+    public static final PropertyDef<String> ENGINE_TASK_NAME;
+    public static final PropertyDef<String> ENGINE_BOSS_NAME;
+    public static final PropertyDef<String> ENGINE_EXPORTER_NAME;
     public static final PropertyDef<String> ENGINE_CACERTS_STORE_TYPE;
     public static final PropertyDef<String> ENGINE_CACERTS_STORE;
     public static final PropertyDef<String> ENGINE_CACERTS_STORE_PASS;
@@ -147,6 +159,11 @@ public class EngineConfiguration extends Configuration
         ENGINE_WORKER_CAPACITY_LIMIT = config.property("worker.capacity.limit", EngineConfiguration::defaultWorkerCapacityLimit);
         ENGINE_BUFFER_POOL_CAPACITY = config.property("buffer.pool.capacity", EngineConfiguration::defaultBufferPoolCapacity);
         ENGINE_BUFFER_SLOT_CAPACITY = config.property("buffer.slot.capacity", 32 * 1024);
+        ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY = config.property("buffer.pool.overflow.capacity", 0);
+        ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY = config.property("buffer.span.overflow.capacity",
+            EngineConfiguration::defaultBufferSpanOverflowCapacity);
+        ENGINE_BUFFER_POOL_SLOT_RATIO = config.property("buffer.pool.slot.ratio", 1.0);
+        ENGINE_BUFFER_SPAN_CAPACITY = config.property("buffer.span.capacity", DefaultBufferPool.DEFAULT_MAX_SPAN_CAPACITY);
         ENGINE_STREAMS_BUFFER_CAPACITY = config.property("streams.buffer.capacity",
                 EngineConfiguration::defaultStreamsBufferCapacity);
         ENGINE_EVENTS_BUFFER_CAPACITY = config.property("events.buffer.capacity", 4 * 64 * 1024);
@@ -163,7 +180,8 @@ public class EngineConfiguration extends Configuration
         ENGINE_BACKOFF_MAX_PARK_NANOS_BEFORE_SELECT =
             config.property("backoff.max.park.nanos.before.select", MICROSECONDS.toNanos(512L));
         ENGINE_BACKOFF_MAX_PARK_NANOS = config.property("backoff.max.park.nanos", MILLISECONDS.toNanos(100L));
-        ENGINE_BACKOFF_MAX_SELECT_MILLIS = config.property("backoff.max.select.millis", 5);
+        ENGINE_BACKOFF_MAX_SELECT_MILLIS = config.property("backoff.max.select.millis", 1);
+        ENGINE_WORKER_WAKEUP = config.property("worker.wakeup", false);
         ENGINE_DRAIN_ON_CLOSE = config.property("drain.on.close", false);
         ENGINE_DETACH_ON_CLOSE = config.property("detach.on.close", true);
         ENGINE_SYNTHETIC_ABORT = config.property("synthetic.abort", false);
@@ -181,6 +199,10 @@ public class EngineConfiguration extends Configuration
         ENGINE_CLOCK = config.property(Clock.class, "clock",
             EngineConfiguration::decodeCLock, EngineConfiguration::defaultClock);
         ENGINE_WORKERS = config.property("workers", Math.min(Runtime.getRuntime().availableProcessors(), MAX_WORKERS));
+        ENGINE_WORKER_NAME = config.property("worker.name", "engine/worker#%d");
+        ENGINE_TASK_NAME = config.property("task.name", "engine/task#%d");
+        ENGINE_BOSS_NAME = config.property("boss.name", "engine/boss");
+        ENGINE_EXPORTER_NAME = config.property("exporter.name", "engine/exporter#%d");
         ENGINE_CACERTS_STORE_TYPE = config.property("cacerts.store.type", EngineConfiguration::cacertsStoreTypeDefault);
         ENGINE_CACERTS_STORE = config.property("cacerts.store", EngineConfiguration::cacertsStoreDefault);
         ENGINE_CACERTS_STORE_PASS = config.property("cacerts.store.pass");
@@ -278,6 +300,21 @@ public class EngineConfiguration extends Configuration
         return ENGINE_BUFFER_POOL_CAPACITY.getAsInt(this);
     }
 
+    public int bufferPoolOverflowCapacity()
+    {
+        return ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY.getAsInt(this);
+    }
+
+    public int bufferSpanOverflowCapacity()
+    {
+        return ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY.getAsInt(this);
+    }
+
+    public int bufferSpanCapacity()
+    {
+        return ENGINE_BUFFER_SPAN_CAPACITY.getAsInt(this);
+    }
+
     public int bufferSlotCapacity()
     {
         return ENGINE_BUFFER_SLOT_CAPACITY.getAsInt(this);
@@ -364,6 +401,11 @@ public class EngineConfiguration extends Configuration
         return ENGINE_DETACH_ON_CLOSE.getAsBoolean(this);
     }
 
+    public boolean workerWakeup()
+    {
+        return ENGINE_WORKER_WAKEUP.getAsBoolean(this);
+    }
+
     public boolean drainOnClose()
     {
         return ENGINE_DRAIN_ON_CLOSE.getAsBoolean(this);
@@ -422,6 +464,54 @@ public class EngineConfiguration extends Configuration
     public Clock clock()
     {
         return ENGINE_CLOCK.get(this);
+    }
+
+    public String workerName(
+        int index)
+    {
+        return threadName(ENGINE_WORKER_NAME, index);
+    }
+
+    public String taskName(
+        int index)
+    {
+        return threadName(ENGINE_TASK_NAME, index);
+    }
+
+    public String bossName()
+    {
+        return threadName(ENGINE_BOSS_NAME);
+    }
+
+    public String exporterName(
+        long exporterId)
+    {
+        return threadName(ENGINE_EXPORTER_NAME, exporterId);
+    }
+
+    private String threadName(
+        PropertyDef<String> property,
+        Object... args)
+    {
+        final String pattern = property.get(this);
+
+        String name = null;
+        try
+        {
+            name = String.format(pattern, args);
+        }
+        catch (IllegalFormatException ex)
+        {
+            throw new IllegalArgumentException(
+                String.format("%s: invalid thread name pattern \"%s\"", property.name(), pattern), ex);
+        }
+
+        if (name.isBlank())
+        {
+            throw new IllegalArgumentException(String.format("%s: thread name must not be blank", property.name()));
+        }
+
+        return name;
     }
 
     public int workers()
@@ -486,7 +576,52 @@ public class EngineConfiguration extends Configuration
     private static int defaultBufferPoolCapacity(
         Configuration config)
     {
-        return ENGINE_BUFFER_SLOT_CAPACITY.get(config) * ENGINE_WORKER_CAPACITY.getAsInt(config);
+        final int slotCount = scaleBySlotRatio(ENGINE_WORKER_CAPACITY.getAsInt(config), config);
+        final long capacity = (long) ENGINE_BUFFER_SLOT_CAPACITY.get(config) * slotCount;
+
+        if (capacity > Integer.MAX_VALUE)
+        {
+            throw new IllegalArgumentException(String.format("%s=%s exceeds the maximum buffer pool capacity",
+                ENGINE_BUFFER_POOL_SLOT_RATIO.name(), ENGINE_BUFFER_POOL_SLOT_RATIO.get(config)));
+        }
+
+        return (int) capacity;
+    }
+
+    private static int scaleBySlotRatio(
+        int value,
+        Configuration config)
+    {
+        final int shift = slotRatioShift(config);
+
+        final long scaled = shift >= 0
+            ? (long) value << shift
+            : ((long) value + (1L << -shift) - 1L) >> -shift;
+
+        return (int) Math.max(1L, Math.min(scaled, Integer.MAX_VALUE));
+    }
+
+    private static int slotRatioShift(
+        Configuration config)
+    {
+        final double ratio = ENGINE_BUFFER_POOL_SLOT_RATIO.getAsDouble(config);
+
+        if (!(ratio > 0.0) || Double.isInfinite(ratio))
+        {
+            throw new IllegalArgumentException(
+                String.format("%s=%s must be a positive finite number", ENGINE_BUFFER_POOL_SLOT_RATIO.name(), ratio));
+        }
+
+        final int exponent = Math.getExponent(ratio);
+        final int shift = ratio == Math.scalb(1.0, exponent) ? exponent : exponent + 1;
+
+        return Math.max(-SLOT_RATIO_SHIFT_LIMIT, Math.min(shift, SLOT_RATIO_SHIFT_LIMIT));
+    }
+
+    private static int defaultBufferSpanOverflowCapacity(
+        Configuration config)
+    {
+        return ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY.getAsInt(config);
     }
 
     private static int defaultStreamsBufferCapacity(
@@ -524,9 +659,9 @@ public class EngineConfiguration extends Configuration
         int bufferSlotSize = ENGINE_BUFFER_SLOT_CAPACITY.get(config);
 
         int budgetsEntrySize = BudgetsLayout.SIZEOF_BUDGET_ENTRY;
-        int bufferPoolEntrySize = bufferSlotSize + Long.BYTES;
+        long bufferPoolEntrySize = scaleBySlotRatio(bufferSlotSize + DefaultBufferPool.TRAILER_ENTRY_LENGTH, config);
         int streamsEntrySize = bufferSlotSize;
-        int aggregateEntrySize = bufferPoolEntrySize + budgetsEntrySize + streamsEntrySize;
+        long aggregateEntrySize = bufferPoolEntrySize + budgetsEntrySize + streamsEntrySize;
 
         int bufferPoolMetadataSize = Integer.BYTES;
         int budgetsMetadataSize = 0;

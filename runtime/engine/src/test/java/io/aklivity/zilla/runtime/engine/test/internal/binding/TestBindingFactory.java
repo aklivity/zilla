@@ -36,8 +36,10 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
+import java.util.function.BiConsumer;
 import java.util.function.LongConsumer;
 
 import org.agrona.collections.Long2ObjectHashMap;
@@ -84,6 +86,7 @@ import io.aklivity.zilla.runtime.engine.model.ModelTransform;
 import io.aklivity.zilla.runtime.engine.namespace.NamespacedId;
 import io.aklivity.zilla.runtime.engine.security.Trusted;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
+import io.aklivity.zilla.runtime.engine.store.StoreHandler.Expiration;
 import io.aklivity.zilla.runtime.engine.test.internal.event.TestEventContext;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.OctetsFW;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.stream.AbortFW;
@@ -1262,6 +1265,7 @@ final class TestBindingFactory implements BindingHandler
             case "delete.keys":
             case "increment":
             case "replace":
+            case "touch":
                 runStoreAtomicAssertion(traceId, a, dispatchThread, returned, fired, next);
                 break;
             case "get":
@@ -1280,7 +1284,7 @@ final class TestBindingFactory implements BindingHandler
                 returned.value = true;
                 break;
             case "put":
-                store.put(a.key, a.value, a.ttl, v ->
+                store.put(a.key, a.value, a.ttl, expiration(a), v ->
                 {
                     if (Thread.currentThread() != dispatchThread ||
                         !returned.value ||
@@ -1294,7 +1298,7 @@ final class TestBindingFactory implements BindingHandler
                 returned.value = true;
                 break;
             case "putIfAbsent":
-                store.putIfAbsent(a.key, a.value, a.ttl, v ->
+                store.putIfAbsent(a.key, a.value, a.ttl, expiration(a), v ->
                 {
                     if (Thread.currentThread() != dispatchThread ||
                         !returned.value ||
@@ -1412,7 +1416,8 @@ final class TestBindingFactory implements BindingHandler
                 returned.value = true;
                 break;
             case "watch":
-                runWatchAssertion(traceId, a, dispatchThread, next);
+            case "expire":
+                runObserveAssertion(traceId, a, dispatchThread, next);
                 break;
             default:
                 doInitialReset(traceId);
@@ -1473,8 +1478,22 @@ final class TestBindingFactory implements BindingHandler
                     next.run();
                 });
                 break;
+            case "touch":
+                store.touch(a.key, a.ttl, v ->
+                {
+                    if (Thread.currentThread() != dispatchThread ||
+                        !returned.value ||
+                        fired.value ||
+                        a.hasExpect && !Objects.equals(v, a.expectBoolean))
+                    {
+                        doInitialReset(traceId);
+                    }
+                    fired.value = true;
+                    next.run();
+                });
+                break;
             default:
-                store.replace(a.key, a.expected, a.value, a.ttl, v ->
+                store.replace(a.key, a.expected, a.value, a.ttl, expiration(a), v ->
                 {
                     if (Thread.currentThread() != dispatchThread ||
                         !returned.value ||
@@ -1491,16 +1510,17 @@ final class TestBindingFactory implements BindingHandler
             returned.value = true;
         }
 
-        private void runWatchAssertion(
+        private void runObserveAssertion(
             long traceId,
             StoreAssertion a,
             Thread dispatchThread,
             Runnable next)
         {
-            // registration is synchronous; listener fires async on mutations. emit an observable
-            // reply flush per notification so the script can gate on the callback having fired on
-            // the dispatch thread, making the watch deterministic
-            store.watch(a.key, (k, v) ->
+            // registration is synchronous; listener fires async on mutations (watch) or on expiry of
+            // an entry under the prefix (expire). emit an observable reply flush per notification so
+            // the script can gate on the callback having fired on the dispatch thread, making the
+            // observation deterministic
+            final BiConsumer<String, String> listener = (k, v) ->
             {
                 if (Thread.currentThread() != dispatchThread ||
                     a.hasExpect && !Objects.equals(v, a.expect))
@@ -1511,8 +1531,23 @@ final class TestBindingFactory implements BindingHandler
                 {
                     doReplyFlush(traceId, 0);
                 }
-            });
+            };
+
+            if ("watch".equals(a.op))
+            {
+                store.watch(a.key, listener);
+            }
+            else
+            {
+                store.expire(a.key, listener);
+            }
             next.run();
+        }
+
+        private Expiration expiration(
+            StoreAssertion a)
+        {
+            return a.expiration != null ? Expiration.valueOf(a.expiration.toUpperCase(Locale.ROOT)) : Expiration.TRACKED;
         }
 
         private String resolveToken(
@@ -2642,7 +2677,7 @@ final class TestBindingFactory implements BindingHandler
         long authorization,
         OctetsFW extension)
     {
-        MutableDirectBufferEx writeBuffer = context.writeBuffer();
+        MutableDirectBufferEx writeBuffer = context.writeBuffer("test");
         BindingHandler streamFactory = context.streamFactory();
 
         BeginFW.Builder builder = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
@@ -2685,7 +2720,7 @@ final class TestBindingFactory implements BindingHandler
         long authorization,
         OctetsFW extension)
     {
-        MutableDirectBufferEx writeBuffer = context.writeBuffer();
+        MutableDirectBufferEx writeBuffer = context.writeBuffer("test");
 
         BeginFW.Builder builder = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
                 .originId(originId)
@@ -2726,7 +2761,7 @@ final class TestBindingFactory implements BindingHandler
         OctetsFW extension,
         long authorization)
     {
-        MutableDirectBufferEx writeBuffer = context.writeBuffer();
+        MutableDirectBufferEx writeBuffer = context.writeBuffer("test");
 
         DataFW.Builder builder = dataRW.wrap(writeBuffer, 0, writeBuffer.capacity())
                 .originId(originId)
@@ -2765,7 +2800,7 @@ final class TestBindingFactory implements BindingHandler
         long traceId,
         OctetsFW extension)
     {
-        MutableDirectBufferEx writeBuffer = context.writeBuffer();
+        MutableDirectBufferEx writeBuffer = context.writeBuffer("test");
 
         EndFW.Builder builder = endRW.wrap(writeBuffer, 0, writeBuffer.capacity())
                 .originId(originId)
@@ -2799,7 +2834,7 @@ final class TestBindingFactory implements BindingHandler
         long traceId,
         OctetsFW extension)
     {
-        MutableDirectBufferEx writeBuffer = context.writeBuffer();
+        MutableDirectBufferEx writeBuffer = context.writeBuffer("test");
 
         AbortFW.Builder builder = abortRW.wrap(writeBuffer, 0, writeBuffer.capacity())
                 .originId(originId)
@@ -2836,7 +2871,7 @@ final class TestBindingFactory implements BindingHandler
         int reserved,
         OctetsFW extension)
     {
-        MutableDirectBufferEx writeBuffer = context.writeBuffer();
+        MutableDirectBufferEx writeBuffer = context.writeBuffer("test");
 
         FlushFW.Builder builder = flushRW.wrap(writeBuffer, 0, writeBuffer.capacity())
                 .originId(originId)
@@ -2873,7 +2908,7 @@ final class TestBindingFactory implements BindingHandler
         long traceId,
         OctetsFW extension)
     {
-        MutableDirectBufferEx writeBuffer = context.writeBuffer();
+        MutableDirectBufferEx writeBuffer = context.writeBuffer("test");
 
         ResetFW.Builder builder = resetRW.wrap(writeBuffer, 0, writeBuffer.capacity())
                 .originId(originId)
@@ -2909,7 +2944,7 @@ final class TestBindingFactory implements BindingHandler
         int padding,
         int capabilities)
     {
-        MutableDirectBufferEx writeBuffer = context.writeBuffer();
+        MutableDirectBufferEx writeBuffer = context.writeBuffer("test");
 
         WindowFW window = windowRW.wrap(writeBuffer, 0, writeBuffer.capacity())
                 .originId(originId)
@@ -2939,7 +2974,7 @@ final class TestBindingFactory implements BindingHandler
         int maximum,
         long traceId)
     {
-        MutableDirectBufferEx writeBuffer = context.writeBuffer();
+        MutableDirectBufferEx writeBuffer = context.writeBuffer("test");
 
         ChallengeFW challenge = challengeRW.wrap(writeBuffer, 0, writeBuffer.capacity())
                 .originId(originId)

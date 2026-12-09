@@ -155,9 +155,9 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
         EngineContext context)
     {
         this.writeBuffer = context.writeBuffer();
-        this.progressBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.metaBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
+        this.progressBuffer = context.writeBuffer("progress");
+        this.extBuffer = context.writeBuffer("extension");
+        this.metaBuffer = context.writeBuffer("meta");
         this.streamFactory = context.streamFactory();
         this.supplyInitialId = context::supplyInitialId;
         this.supplyReplyId = context::supplyReplyId;
@@ -1037,8 +1037,10 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
                     encodeProgress += progressLength;
                 }
 
-                int length = encodeProgress - encodeOffset;
-                delegate.onKafkaData(traceId, authorization, budgetId, reserved + length, flags,
+                final int length = encodeProgress - encodeOffset;
+                final int appended = length - payloadSize;
+
+                delegate.onKafkaData(traceId, authorization, budgetId, reserved + appended, flags,
                     encodeBuffer, encodeOffset, length, extension);
             }
         }
@@ -1154,7 +1156,7 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
             int padding,
             int capabilities)
         {
-            replyAck = Math.max(delegate.replyAck - replyPad, 0);
+            replyAck = Math.max(replyAck, delegate.replyAck - (delegate.replySeq - replySeq));
             replyMax = delegate.replyMax;
 
             doWindow(kafka, originId, routedId, replyId, replySeq, replyAck, state, replyMax,

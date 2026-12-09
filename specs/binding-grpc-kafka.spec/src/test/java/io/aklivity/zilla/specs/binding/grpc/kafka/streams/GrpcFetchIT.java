@@ -56,6 +56,15 @@ public class GrpcFetchIT
 
     @Test
     @Specification({
+        "${grpc}/reliable.unary.rpc.bounded.window/client",
+        "${grpc}/reliable.unary.rpc.bounded.window/server"})
+    public void shouldStreamReliableUnaryRpcBoundedWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${grpc}/reject.request.body.unary.rpc/client",
         "${grpc}/reject.request.body.unary.rpc/server"})
     public void shouldRejectRequestBodyUnaryRpc() throws Exception

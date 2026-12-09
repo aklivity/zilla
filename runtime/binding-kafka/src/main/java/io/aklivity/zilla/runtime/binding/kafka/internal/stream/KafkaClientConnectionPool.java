@@ -150,9 +150,9 @@ public final class KafkaClientConnectionPool extends KafkaClientSaslHandshaker
         super(config, context);
 
         this.proxyTypeId = context.supplyTypeId("proxy");
-        this.writeBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.encodeBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.decodePool = context.bufferPool();
+        this.writeBuffer = context.writeBuffer("connectionPool@%s".formatted(System.identityHashCode(this)));
+        this.encodeBuffer = context.writeBuffer("encode");
+        this.decodePool = context.bufferPool().duplicate();
         this.encodePool = context.bufferPool();
         this.supplyBinding = supplyBinding;
         this.signaler = new KafkaClientSignaler(context.signaler());

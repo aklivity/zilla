@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.common.agrona.buffer;
 
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED;
 import static java.nio.ByteOrder.BIG_ENDIAN;
 import static org.junit.Assert.assertArrayEquals;
@@ -26,6 +27,8 @@ import static org.junit.Assert.assertTrue;
 
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
+import java.util.Arrays;
 
 import org.junit.Test;
 
@@ -1180,5 +1183,169 @@ public class SafeBufferTest
     {
         final SafeBuffer buffer = new SafeBuffer(ByteBuffer.allocateDirect(64));
         buffer.verifyAlignment();
+    }
+
+    // -----------------------------------------------------------------------
+    // Heap ByteBuffer with non-zero arrayOffset
+    // -----------------------------------------------------------------------
+
+    private static final int SLICE_ARRAY_OFFSET = 64;
+    private static final int SLICE_CAPACITY = 256;
+
+    private static ByteBuffer heapSlice(
+        byte[] array)
+    {
+        return ByteBuffer.wrap(array, SLICE_ARRAY_OFFSET, SLICE_CAPACITY).slice();
+    }
+
+    private static void assertAgreesWithArray(
+        SafeBuffer buffer,
+        byte[] array,
+        int arrayStart)
+    {
+        for (int i = 0; i < 16; i++)
+        {
+            array[arrayStart + i] = (byte) (i + 1);
+        }
+
+        for (int i = 0; i < 16; i++)
+        {
+            assertEquals(array[arrayStart + i], buffer.getByte(i));
+            assertEquals(array[arrayStart + i], buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustment() + i));
+        }
+
+        buffer.putByte(20, (byte) 0x7f);
+        assertEquals((byte) 0x7f, array[arrayStart + 20]);
+        assertEquals((byte) 0x7f, buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustment() + 20));
+
+        buffer.putInt(24, 0x01020304);
+        assertEquals(0x01020304, ByteBuffer.wrap(array, arrayStart + 24, 4).order(ByteOrder.nativeOrder()).getInt());
+        assertEquals(0x01020304, buffer.getInt(24));
+    }
+
+    @Test
+    public void shouldAddressHeapByteBufferSliceByArrayOffset()
+    {
+        final byte[] array = new byte[512];
+        final SafeBuffer buffer = new SafeBuffer(heapSlice(array));
+
+        assertEquals(SLICE_CAPACITY, buffer.capacity());
+        assertAgreesWithArray(buffer, array, SLICE_ARRAY_OFFSET);
+    }
+
+    @Test
+    public void shouldAddressHeapByteBufferSliceWithWrapOffsetByArrayOffset()
+    {
+        final byte[] array = new byte[512];
+        final SafeBuffer buffer = new SafeBuffer(heapSlice(array), 16, 100);
+
+        assertEquals(100, buffer.capacity());
+        assertAgreesWithArray(buffer, array, SLICE_ARRAY_OFFSET + 16);
+    }
+
+    @Test
+    public void shouldAddressHeapByteBufferSliceAfterRewrap()
+    {
+        final byte[] array = new byte[512];
+        final SafeBuffer buffer = new SafeBuffer(new byte[8]);
+
+        buffer.wrap(heapSlice(array));
+        assertAgreesWithArray(buffer, array, SLICE_ARRAY_OFFSET);
+
+        buffer.wrap(heapSlice(array), 16, 100);
+        assertAgreesWithArray(buffer, array, SLICE_ARRAY_OFFSET + 16);
+    }
+
+    @Test
+    public void shouldAddressHeapByteBufferWithoutArrayOffset()
+    {
+        final byte[] array = new byte[512];
+        final SafeBuffer buffer = new SafeBuffer(ByteBuffer.wrap(array));
+
+        assertAgreesWithArray(buffer, array, 0);
+    }
+
+    @Test
+    public void shouldPutAndGetBytesArrayOnHeapByteBufferSlice()
+    {
+        final byte[] array = new byte[512];
+        final SafeBuffer buffer = new SafeBuffer(heapSlice(array), 16, 100);
+        final int arrayStart = SLICE_ARRAY_OFFSET + 16;
+
+        buffer.putBytes(4, new byte[] {1, 2, 3, 4, 5}, 1, 3);
+        assertArrayEquals(new byte[] {2, 3, 4}, Arrays.copyOfRange(array, arrayStart + 4, arrayStart + 7));
+        assertEquals(0, array[arrayStart + 3]);
+        assertEquals(0, array[arrayStart + 7]);
+
+        final byte[] dst = new byte[3];
+        buffer.getBytes(4, dst);
+        assertArrayEquals(new byte[] {2, 3, 4}, dst);
+    }
+
+    @Test
+    public void shouldPutAndGetBytesByteBufferOnHeapByteBufferSlice()
+    {
+        final byte[] array = new byte[512];
+        final SafeBuffer buffer = new SafeBuffer(heapSlice(array), 16, 100);
+        final int arrayStart = SLICE_ARRAY_OFFSET + 16;
+
+        buffer.putBytes(4, ByteBuffer.wrap(new byte[] {1, 2, 3, 4, 5}), 1, 3);
+        assertArrayEquals(new byte[] {2, 3, 4}, Arrays.copyOfRange(array, arrayStart + 4, arrayStart + 7));
+        assertEquals(0, array[arrayStart + 3]);
+
+        buffer.putBytes(8, ByteBuffer.allocateDirect(8).put(0, (byte) 9), 0, 1);
+        assertEquals(9, array[arrayStart + 8]);
+
+        final ByteBuffer heapDst = ByteBuffer.allocate(8);
+        buffer.getBytes(4, heapDst, 2, 3);
+        assertArrayEquals(new byte[] {0, 0, 2, 3, 4, 0, 0, 0}, heapDst.array());
+
+        final ByteBuffer directDst = ByteBuffer.allocateDirect(8);
+        buffer.getBytes(4, directDst, 2, 3);
+        assertEquals(2, directDst.get(2));
+        assertEquals(4, directDst.get(4));
+    }
+
+    @Test
+    public void shouldPutAndGetBytesDirectBufferExOnHeapByteBufferSlice()
+    {
+        final byte[] array = new byte[512];
+        final SafeBuffer buffer = new SafeBuffer(heapSlice(array), 16, 100);
+        final int arrayStart = SLICE_ARRAY_OFFSET + 16;
+
+        final SafeBuffer heapSrc = new SafeBuffer(new byte[] {1, 2, 3, 4, 5});
+        buffer.putBytes(4, heapSrc, 1, 3);
+        assertArrayEquals(new byte[] {2, 3, 4}, Arrays.copyOfRange(array, arrayStart + 4, arrayStart + 7));
+        assertEquals(0, array[arrayStart + 3]);
+
+        final SafeBuffer directSrc = new SafeBuffer(ByteBuffer.allocateDirect(8));
+        directSrc.putByte(0, (byte) 9);
+        buffer.putBytes(8, directSrc, 0, 1);
+        assertEquals(9, array[arrayStart + 8]);
+
+        final SafeBuffer heapDst = new SafeBuffer(new byte[8]);
+        buffer.getBytes(4, heapDst, 2, 3);
+        assertArrayEquals(new byte[] {0, 0, 2, 3, 4, 0, 0, 0}, heapDst.byteArray());
+
+        final SafeBuffer directDst = new SafeBuffer(ByteBuffer.allocateDirect(8));
+        buffer.getBytes(4, directDst, 2, 3);
+        assertEquals(2, directDst.getByte(2));
+        assertEquals(4, directDst.getByte(4));
+    }
+
+    @Test
+    public void shouldCopyBetweenHeapByteBufferSlices()
+    {
+        final byte[] srcArray = new byte[512];
+        final byte[] dstArray = new byte[512];
+        final SafeBuffer src = new SafeBuffer(heapSlice(srcArray), 8, 64);
+        final SafeBuffer dst = new SafeBuffer(heapSlice(dstArray), 24, 64);
+
+        src.putBytes(0, new byte[] {1, 2, 3, 4});
+        dst.putBytes(2, src, 0, 4);
+
+        assertArrayEquals(new byte[] {1, 2, 3, 4},
+            Arrays.copyOfRange(dstArray, SLICE_ARRAY_OFFSET + 24 + 2, SLICE_ARRAY_OFFSET + 24 + 6));
+        assertEquals(0, dstArray[SLICE_ARRAY_OFFSET + 24 + 1]);
     }
 }

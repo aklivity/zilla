@@ -24,23 +24,30 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.IntFunction;
 
+import org.agrona.IoUtil;
+
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.String16FW;
 
 public final class KafkaCacheTopic
 {
     private final Path location;
+    private final Path produceLocation;
     private final String cache;
     private final long maxProduceCapacity;
     private final AtomicLong produceCapacity;
     private final String name;
     private final KafkaCacheTopicConfig config;
+    private final KafkaCacheTopicConfig produceConfig;
     private final int appendCapacity;
     private final Map<Integer, KafkaCachePartition> partitionsById;
     private final Map<Long, KafkaCachePartition> partitionsByIndex;
     private IntFunction<long[]> sortSpaceRef;
+    private final Map<Integer, KafkaCacheDoorbell> produceDoorbellsById = new ConcurrentHashMap<>();
 
     public KafkaCacheTopic(
         Path location,
+        Path produceLocation,
         KafkaConfiguration config,
         String cache,
         AtomicLong produceCapacity,
@@ -48,7 +55,9 @@ public final class KafkaCacheTopic
         IntFunction<long[]> sortSpaceRef)
     {
         this.location = location;
+        this.produceLocation = produceLocation;
         this.config = new KafkaCacheTopicConfig(config);
+        this.produceConfig = KafkaCacheTopicConfig.produce(config);
         this.appendCapacity = ENGINE_BUFFER_SLOT_CAPACITY.get(config);
         this.cache = cache;
         this.produceCapacity = produceCapacity;
@@ -74,6 +83,14 @@ public final class KafkaCacheTopic
         return config;
     }
 
+    public void onConfigChanged(
+        String16FW configName,
+        String16FW configValue)
+    {
+        config.onChanged(configName, configValue);
+        produceConfig.onMaxMessageBytes(configName, configValue);
+    }
+
     public KafkaCachePartition supplyFetchPartition(
         Clock clock,
         int id)
@@ -87,6 +104,12 @@ public final class KafkaCacheTopic
         String staging)
     {
         return new KafkaCachePartition(clock, location, stagingConfig, cache, name, staging, appendCapacity, sortSpaceRef);
+    }
+
+    public KafkaCacheDoorbell supplyProduceDoorbell(
+        int id)
+    {
+        return produceDoorbellsById.computeIfAbsent(id, i -> new KafkaCacheDoorbell());
     }
 
     public KafkaCachePartition supplyProducePartition(
@@ -116,8 +139,13 @@ public final class KafkaCacheTopic
         int id,
         int index)
     {
-        return new KafkaCachePartition(clock, location, config, cache, produceCapacity, maxProduceCapacity, name, id,
-            appendCapacity, sortSpaceRef, index);
+        if (!produceLocation.equals(location))
+        {
+            IoUtil.delete(KafkaCachePartition.produceDirectory(produceLocation, name, id, index).toFile(), true);
+        }
+
+        return new KafkaCachePartition(clock, produceLocation, produceConfig, cache, produceCapacity, maxProduceCapacity,
+            name, id, appendCapacity, sortSpaceRef, index);
     }
 
 }

@@ -23,7 +23,6 @@ import static java.nio.channels.SelectionKey.OP_ACCEPT;
 import static java.nio.channels.SelectionKey.OP_READ;
 import static java.nio.channels.SelectionKey.OP_WRITE;
 import static org.agrona.CloseHelper.quietClose;
-import static org.agrona.CloseHelper.quietCloseAll;
 
 import java.io.IOException;
 import java.net.InetAddress;
@@ -68,6 +67,7 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.poller.PollerKey;
+import jdk.net.ExtendedSocketOptions;
 
 public class TcpServerFactory implements TcpStreamFactory
 {
@@ -113,9 +113,15 @@ public class TcpServerFactory implements TcpStreamFactory
     private final ByteBuffer writeByteBuffer;
     private final int replyMax;
     private final int windowThreshold;
+    private final boolean keepalive;
+    private final int keepaliveIdle;
+    private final int keepaliveInterval;
+    private final int keepaliveCount;
     private final int proxyTypeId;
     private final BindingHandler streamFactory;
     private final TcpConfiguration config;
+    private final EngineContext context;
+    private final TcpServerExts serverExts;
     private final Long2ObjectHashMap<ServerSocketChannel[]> listenersById;
     private final ToIntFunction<PollerKey> netAcceptable = this::handleNetAcceptable;
     private final ToIntFunction<PollerKey> netReadable = this::handleNetReadable;
@@ -125,8 +131,11 @@ public class TcpServerFactory implements TcpStreamFactory
         TcpConfiguration config,
         EngineContext context,
         TcpUsageTracker usage,
-        Spill spill)
+        Spill spill,
+        TcpServerExts serverExts)
     {
+        this.context = context;
+        this.serverExts = serverExts;
         this.event = new TcpEventContext(context);
         this.spill = spill;
         this.writeBuffer = context.writeBuffer();
@@ -145,6 +154,10 @@ public class TcpServerFactory implements TcpStreamFactory
         this.readBuffer = new UnsafeBufferEx(readByteBuffer);
         this.replyMax = bufferPool.slotCapacity();
         this.windowThreshold = (bufferPool.slotCapacity() * config.windowThreshold()) / 100;
+        this.keepalive = config.keepalive();
+        this.keepaliveIdle = config.keepaliveIdle();
+        this.keepaliveInterval = config.keepaliveInterval();
+        this.keepaliveCount = config.keepaliveCount();
         this.bindings = new Long2ObjectHashMap<>();
         this.config = config;
         this.listenersById = new Long2ObjectHashMap<>();
@@ -193,7 +206,7 @@ public class TcpServerFactory implements TcpStreamFactory
         final ServerSocketChannel[] listeners = listenersById.remove(bindingId);
         if (listeners != null)
         {
-            quietCloseAll(listeners);
+            closeListeners(listeners);
         }
     }
 
@@ -231,19 +244,19 @@ public class TcpServerFactory implements TcpStreamFactory
             {
                 listeners[index] = bindListener(options, options.ports[index]);
             }
-        }
-        catch (IOException ex)
-        {
-            quietCloseAll(listeners);
-            LangUtil.rethrowUnchecked(ex);
-        }
 
-        for (ServerSocketChannel listener : listeners)
+            for (ServerSocketChannel listener : listeners)
+            {
+                final PollerKey key = supplyPollerKey.apply(listener);
+                key.attach(binding);
+                key.handler(OP_ACCEPT, netAcceptable);
+                key.register(OP_ACCEPT);
+            }
+        }
+        catch (Throwable ex)
         {
-            final PollerKey key = supplyPollerKey.apply(listener);
-            key.attach(binding);
-            key.handler(OP_ACCEPT, netAcceptable);
-            key.register(OP_ACCEPT);
+            closeListeners(listeners);
+            LangUtil.rethrowUnchecked(ex);
         }
 
         listenersById.put(binding.id, listeners);
@@ -253,16 +266,33 @@ public class TcpServerFactory implements TcpStreamFactory
         TcpOptionsConfig options,
         int port) throws IOException
     {
+        final InetAddress address = InetAddress.getByName(options.host);
+        final ServerSocketChannel listener = openListener();
+
+        try
+        {
+            serverExts.onOpened(context, listener);
+            listener.bind(new InetSocketAddress(address, port), config.backlog());
+            listener.configureBlocking(false);
+            serverExts.onBound(context, listener);
+        }
+        catch (IOException | RuntimeException ex)
+        {
+            closeListener(listener);
+            LangUtil.rethrowUnchecked(ex);
+        }
+
+        return listener;
+    }
+
+    private ServerSocketChannel openListener() throws IOException
+    {
         final ServerSocketChannel listener = ServerSocketChannel.open();
 
         try
         {
-            final InetAddress address = InetAddress.getByName(options.host);
-
             listener.setOption(StandardSocketOptions.SO_REUSEADDR, true);
             listener.setOption(StandardSocketOptions.SO_REUSEPORT, true);
-            listener.bind(new InetSocketAddress(address, port), config.backlog());
-            listener.configureBlocking(false);
         }
         catch (IOException | RuntimeException ex)
         {
@@ -271,6 +301,25 @@ public class TcpServerFactory implements TcpStreamFactory
         }
 
         return listener;
+    }
+
+    private void closeListeners(
+        ServerSocketChannel[] listeners)
+    {
+        for (ServerSocketChannel listener : listeners)
+        {
+            if (listener != null)
+            {
+                closeListener(listener);
+            }
+        }
+    }
+
+    private void closeListener(
+        ServerSocketChannel listener)
+    {
+        quietClose(listener);
+        serverExts.onClosed(context, listener);
     }
 
     private int handleNetAcceptable(
@@ -349,9 +398,24 @@ public class TcpServerFactory implements TcpStreamFactory
                 network.setOption(StandardSocketOptions.TCP_NODELAY, true);
             }
 
-            if (options.keepalive)
+            if (options.keepalive || keepalive)
             {
                 network.setOption(StandardSocketOptions.SO_KEEPALIVE, true);
+
+                if (keepaliveIdle > 0)
+                {
+                    network.setOption(ExtendedSocketOptions.TCP_KEEPIDLE, keepaliveIdle);
+                }
+
+                if (keepaliveInterval > 0)
+                {
+                    network.setOption(ExtendedSocketOptions.TCP_KEEPINTERVAL, keepaliveInterval);
+                }
+
+                if (keepaliveCount > 0)
+                {
+                    network.setOption(ExtendedSocketOptions.TCP_KEEPCOUNT, keepaliveCount);
+                }
             }
 
             local = (InetSocketAddress) network.getLocalAddress();

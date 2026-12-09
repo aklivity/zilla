@@ -19,6 +19,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.PrimitiveIterator;
+import java.util.function.Consumer;
 
 import org.agrona.BitUtil;
 import org.agrona.collections.IntArrayList;
@@ -32,10 +33,16 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttKafkaSessionOffsetMetadataFW;
 import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttKafkaSessionOffsetsFW;
 import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttPublishOffsetMetadataFW;
+import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSharedRecordFW;
+import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSharedRecordVersion;
 import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOffsetMetadataFW;
 import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOffsetMetadataV1FW;
 import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOffsetMetadataV2FW;
 import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOffsetMetadataVersion;
+import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOutboundFW;
+import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOutboundPacketState;
+import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOutboundV1FW;
+import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOutboundVersion;
 
 public final class MqttKafkaFunctions
 {
@@ -49,6 +56,18 @@ public final class MqttKafkaFunctions
     public static MqttPublishOffsetMetadataBuilder publishMetadata()
     {
         return new MqttPublishOffsetMetadataBuilder();
+    }
+
+    @Function
+    public static MqttSharedRecordBuilder sharedRecord()
+    {
+        return new MqttSharedRecordBuilder();
+    }
+
+    @Function
+    public static MqttSubscribeOutboundBuilder subscribeOutbound()
+    {
+        return new MqttSubscribeOutboundBuilder();
     }
 
     @Function
@@ -178,6 +197,104 @@ public final class MqttKafkaFunctions
         {
             final MqttPublishOffsetMetadataFW offsetMetadata = offsetMetadataRW.build();
             return BitUtil.toHex(offsetMetadata.buffer().byteArray(), offsetMetadata.offset(), offsetMetadata.limit());
+        }
+    }
+
+    public static final class MqttSharedRecordBuilder
+    {
+        private final MqttSharedRecordFW.Builder sharedRecordRW = new MqttSharedRecordFW.Builder();
+        private final MutableDirectBufferEx writeBuffer = new UnsafeBufferEx(new byte[1024]);
+
+        private String topic;
+        private int partitionId;
+        private long partitionOffset;
+
+        private MqttSharedRecordBuilder()
+        {
+        }
+
+        public MqttSharedRecordBuilder topic(
+            String topic)
+        {
+            this.topic = topic;
+            return this;
+        }
+
+        public MqttSharedRecordBuilder partition(
+            int partitionId,
+            long partitionOffset)
+        {
+            this.partitionId = partitionId;
+            this.partitionOffset = partitionOffset;
+            return this;
+        }
+
+        public byte[] build()
+        {
+            final MqttSharedRecordFW sharedRecord = sharedRecordRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+                .kind(MqttSharedRecordVersion.V1)
+                .recordV1(v1 -> v1
+                    .topic(topic)
+                    .partitionId(partitionId)
+                    .partitionOffset(partitionOffset))
+                .build();
+
+            return Arrays.copyOfRange(sharedRecord.buffer().byteArray(), sharedRecord.offset(), sharedRecord.limit());
+        }
+    }
+
+    public static final class MqttSubscribeOutboundBuilder
+    {
+        private final MqttSubscribeOutboundFW.Builder subscribeOutboundRW = new MqttSubscribeOutboundFW.Builder();
+        private final MutableDirectBufferEx writeBuffer = new UnsafeBufferEx(new byte[4096]);
+        private final List<Consumer<MqttSubscribeOutboundV1FW.Builder>> items = new ArrayList<>();
+
+        private MqttSubscribeOutboundBuilder()
+        {
+        }
+
+        public MqttSubscribeOutboundBuilder partition(
+            int qos,
+            String topic,
+            int partitionId,
+            long nextOffset)
+        {
+            items.add(v1 -> v1.partitionsItem(p -> p
+                .qos(qos)
+                .topic(topic)
+                .partitionId(partitionId)
+                .nextOffset(nextOffset)));
+            return this;
+        }
+
+        public MqttSubscribeOutboundBuilder packet(
+            int packetId,
+            String state,
+            int qos,
+            String topic,
+            int partitionId,
+            long partitionOffset)
+        {
+            final int packetState = MqttSubscribeOutboundPacketState.valueOf(state).value();
+            items.add(v1 -> v1.packetsItem(p -> p
+                .packetId(packetId)
+                .state(packetState)
+                .qos(qos)
+                .topic(topic)
+                .partitionId(partitionId)
+                .partitionOffset(partitionOffset)));
+            return this;
+        }
+
+        public byte[] build()
+        {
+            final MqttSubscribeOutboundFW subscribeOutbound = subscribeOutboundRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+                .kind(MqttSubscribeOutboundVersion.V1)
+                .outboundV1(v1 -> items.forEach(item -> item.accept(v1)))
+                .build();
+
+            return Arrays.copyOfRange(subscribeOutbound.buffer().byteArray(),
+                subscribeOutbound.offset(), subscribeOutbound.limit());
         }
     }
 

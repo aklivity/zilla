@@ -211,10 +211,30 @@ public class FetchIT
 
     @Test
     @Specification({
+        "${app}/message.value.latest.behind.stable/client",
+        "${app}/message.value.latest.behind.stable/server"})
+    public void shouldReceiveMessageValueLatestBehindStable() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/message.value.leader.from.affinity/client",
         "${app}/message.value.leader.from.affinity/server"})
     public void shouldReceiveMessageValueLeaderFromAffinity() throws Exception
     {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.value.meta.watch/client",
+        "${app}/message.value.meta.watch/server"})
+    public void shouldReceiveMessageValueMetaWatch() throws Exception
+    {
+        k3po.start();
+        k3po.notifyBarrier("OPEN_META");
         k3po.finish();
     }
 
@@ -394,6 +414,15 @@ public class FetchIT
 
     @Test
     @Specification({
+        "${app}/filter.key.sync/client",
+        "${app}/filter.key.sync/server"})
+    public void shouldFetchFilterKeySync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/filter.key/client",
         "${app}/filter.key/server"})
     public void shouldReceiveMessagesWithKeyFilter() throws Exception
@@ -424,6 +453,15 @@ public class FetchIT
         "${app}/filter.header/client",
         "${app}/filter.header/server"})
     public void shouldReceiveMessagesWithHeaderFilter() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/filter.headers.two.streams/client",
+        "${app}/filter.headers.two.streams/server"})
+    public void shouldFilterHeadersTwoStreams() throws Exception
     {
         k3po.finish();
     }
@@ -732,6 +770,15 @@ public class FetchIT
         "${app}/isolation.read.committed.committing/client",
         "${app}/isolation.read.committed.committing/server"})
     public void shouldReceiveIsolationReadCommittedWhenCommitting() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/isolation.read.committed.filter.committing/client",
+        "${app}/isolation.read.committed.filter.committing/server"})
+    public void shouldIsolationReadCommittedFilterCommitting() throws Exception
     {
         k3po.finish();
     }

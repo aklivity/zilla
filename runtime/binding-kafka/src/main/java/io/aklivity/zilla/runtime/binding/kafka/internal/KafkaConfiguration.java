@@ -55,8 +55,10 @@ public class KafkaConfiguration extends Configuration
     public static final IntPropertyDef KAFKA_CLIENT_PRODUCE_MAX_REQUEST_MILLIS;
     public static final IntPropertyDef KAFKA_CLIENT_PRODUCE_MAX_RESPONSE_MILLIS;
     public static final IntPropertyDef KAFKA_CLIENT_PRODUCE_MAX_BYTES;
+    public static final IntPropertyDef KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT;
     public static final IntPropertyDef KAFKA_CLIENT_PRODUCE_RECORD_FRAMING_SIZE;
     public static final PropertyDef<Path> KAFKA_CACHE_DIRECTORY;
+    public static final PropertyDef<Path> KAFKA_CACHE_PRODUCE_DIRECTORY;
     public static final LongPropertyDef KAFKA_CACHE_PRODUCE_CAPACITY;
     public static final PropertyDef<KafkaCacheCleanupPolicy> KAFKA_CACHE_CLEANUP_POLICY;
     public static final IntPropertyDef KAFKA_CACHE_MAX_MESSAGE_BYTES;
@@ -70,6 +72,8 @@ public class KafkaConfiguration extends Configuration
     public static final LongPropertyDef KAFKA_CACHE_SEGMENT_MILLIS;
     public static final IntPropertyDef KAFKA_CACHE_SEGMENT_BYTES;
     public static final IntPropertyDef KAFKA_CACHE_SEGMENT_INDEX_BYTES;
+    public static final IntPropertyDef KAFKA_CACHE_PRODUCE_SEGMENT_BYTES;
+    public static final IntPropertyDef KAFKA_CACHE_PRODUCE_SEGMENT_INDEX_BYTES;
     public static final BooleanPropertyDef KAFKA_CACHE_SERVER_BOOTSTRAP;
     public static final IntPropertyDef KAFKA_CACHE_CLIENT_RECONNECT_DELAY;
     public static final IntPropertyDef KAFKA_CACHE_CLIENT_CLEANUP_DELAY;
@@ -114,6 +118,7 @@ public class KafkaConfiguration extends Configuration
         KAFKA_CLIENT_PRODUCE_MAX_REQUEST_MILLIS = config.property("client.produce.max.request.millis", 0);
         KAFKA_CLIENT_PRODUCE_MAX_RESPONSE_MILLIS = config.property("client.produce.max.response.millis", 120000);
         KAFKA_CLIENT_PRODUCE_MAX_BYTES = config.property("client.produce.max.bytes", Integer.MAX_VALUE);
+        KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT = config.property("client.produce.max.in.flight", Integer.MAX_VALUE);
         KAFKA_CLIENT_PRODUCE_RECORD_FRAMING_SIZE = config.property("client.produce.record.framing.size", 512);
         KAFKA_CLIENT_SASL_SCRAM_NONCE = config.property(NonceSupplier.class, "client.sasl.scram.nonce",
             KafkaConfiguration::decodeNonceSupplier, KafkaConfiguration::defaultNonceSupplier);
@@ -145,6 +150,11 @@ public class KafkaConfiguration extends Configuration
         KAFKA_CACHE_SEGMENT_MILLIS = config.property("cache.segment.ms", 604800000L);
         KAFKA_CACHE_SEGMENT_BYTES = config.property("cache.segment.bytes", 0x40000000);
         KAFKA_CACHE_SEGMENT_INDEX_BYTES = config.property("cache.segment.index.bytes", 0xA00000);
+        KAFKA_CACHE_PRODUCE_DIRECTORY = config.property(Path.class, "cache.produce.directory",
+            (c, v) -> cacheDirectory(c, v), c -> KAFKA_CACHE_DIRECTORY.get(c));
+        KAFKA_CACHE_PRODUCE_SEGMENT_BYTES = config.property("cache.produce.segment.bytes", 0x4000000);
+        KAFKA_CACHE_PRODUCE_SEGMENT_INDEX_BYTES = config.property("cache.produce.segment.index.bytes",
+            KAFKA_CACHE_SEGMENT_INDEX_BYTES::getAsInt);
         KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX = config.property("cache.client.trailers.size.max", 256);
         KAFKA_CACHE_SERVER_TRAILERS_SIZE_MAX = config.property("cache.server.trailers.size.max", 256);
         KAFKA_CACHE_SERVER_SHARE_STAGING_MAX_BYTES = config.property("cache.server.share.staging.max.bytes", 64 * 1024 * 1024);
@@ -240,6 +250,11 @@ public class KafkaConfiguration extends Configuration
         return KAFKA_CLIENT_PRODUCE_MAX_BYTES.getAsInt(this);
     }
 
+    public int clientProduceMaxInFlight()
+    {
+        return KAFKA_CLIENT_PRODUCE_MAX_IN_FLIGHT.getAsInt(this);
+    }
+
     public int clientProduceRecordFramingSize()
     {
         return KAFKA_CLIENT_PRODUCE_RECORD_FRAMING_SIZE.getAsInt(this);
@@ -248,6 +263,11 @@ public class KafkaConfiguration extends Configuration
     public Path cacheDirectory()
     {
         return KAFKA_CACHE_DIRECTORY.get(this);
+    }
+
+    public Path cacheProduceDirectory()
+    {
+        return KAFKA_CACHE_PRODUCE_DIRECTORY.get(this);
     }
 
     public boolean verbose()
@@ -318,6 +338,16 @@ public class KafkaConfiguration extends Configuration
     public int cacheSegmentIndexBytes()
     {
         return KAFKA_CACHE_SEGMENT_INDEX_BYTES.getAsInt(this);
+    }
+
+    public int cacheProduceSegmentBytes()
+    {
+        return KAFKA_CACHE_PRODUCE_SEGMENT_BYTES.getAsInt(this);
+    }
+
+    public int cacheProduceSegmentIndexBytes()
+    {
+        return KAFKA_CACHE_PRODUCE_SEGMENT_INDEX_BYTES.getAsInt(this);
     }
 
     public boolean cacheServerBootstrap()

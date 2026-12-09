@@ -22,6 +22,10 @@ public class TcpConfiguration extends Configuration
     public static final IntPropertyDef TCP_WINDOW_THRESHOLD;
     public static final IntPropertyDef TCP_BACKLOG;
     public static final IntPropertyDef TCP_REBALANCE_TOLERANCE;
+    public static final BooleanPropertyDef TCP_KEEPALIVE;
+    public static final IntPropertyDef TCP_KEEPALIVE_IDLE;
+    public static final IntPropertyDef TCP_KEEPALIVE_INTERVAL;
+    public static final IntPropertyDef TCP_KEEPALIVE_COUNT;
 
     private static final ConfigurationDef TCP_CONFIG;
 
@@ -31,6 +35,10 @@ public class TcpConfiguration extends Configuration
         TCP_WINDOW_THRESHOLD = config.property("window.threshold", 0);
         TCP_BACKLOG = config.property("backlog", Integer.MAX_VALUE);
         TCP_REBALANCE_TOLERANCE = config.property("rebalance.tolerance", 2);
+        TCP_KEEPALIVE = config.property("keepalive", false);
+        TCP_KEEPALIVE_IDLE = config.property("keepalive.idle", 0);
+        TCP_KEEPALIVE_INTERVAL = config.property("keepalive.interval", 0);
+        TCP_KEEPALIVE_COUNT = config.property("keepalive.count", 0);
         TCP_CONFIG = config;
     }
 
@@ -43,6 +51,32 @@ public class TcpConfiguration extends Configuration
     public int backlog()
     {
         return TCP_BACKLOG.getAsInt(this);
+    }
+
+    public boolean keepalive()
+    {
+        return TCP_KEEPALIVE.get(this);
+    }
+
+    public int keepaliveIdle()
+    {
+        int idle = TCP_KEEPALIVE_IDLE.getAsInt(this);
+        assert idle >= 0;
+        return idle;
+    }
+
+    public int keepaliveInterval()
+    {
+        int interval = TCP_KEEPALIVE_INTERVAL.getAsInt(this);
+        assert interval >= 0;
+        return interval;
+    }
+
+    public int keepaliveCount()
+    {
+        int count = TCP_KEEPALIVE_COUNT.getAsInt(this);
+        assert count >= 0;
+        return count;
     }
 
     public int rebalanceTolerance()

@@ -398,6 +398,15 @@ public class HttpIT
 
     @Test
     @Specification({
+        "${http}/get.items.prefer.wait.not.modified.wait.maximum/client",
+        "${http}/get.items.prefer.wait.not.modified.wait.maximum/server"})
+    public void shouldNotGetItemsPreferWaitNotModifiedWaitMaximum() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${http}/get.items.read.abort/client",
         "${http}/get.items.read.abort/server"})
     public void shouldNotGetItemsWhenReadAbort() throws Exception

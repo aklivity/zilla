@@ -41,6 +41,7 @@ import io.aklivity.zilla.runtime.binding.grpc.kafka.internal.types.Varuint32FW;
 import io.aklivity.zilla.runtime.binding.grpc.kafka.internal.types.stream.GrpcBeginExFW;
 import io.aklivity.zilla.runtime.binding.grpc.kafka.internal.types.stream.GrpcMetadataFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
+import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectBiFunction;
 
@@ -179,7 +180,7 @@ public final class GrpcKafkaWithResolver
         String16FW topic = new String16FW(produce.topic);
         KafkaAckMode acks = KafkaAckMode.valueOf(produce.acks.toUpperCase());
 
-        Array32FW<GrpcMetadataFW> metadata = beginEx.metadata();
+        Array32FW<GrpcMetadataFW> metadata = resolveMetadata(beginEx.metadata());
 
         final String16FW service = new String16FW(beginEx.service().asString());
         final String16FW method = new String16FW(beginEx.method().asString());
@@ -195,6 +196,16 @@ public final class GrpcKafkaWithResolver
 
         return new GrpcKafkaWithProduceResult(service, method, metadata, topic, acks, keyRef, overrides, replyTo,
             correlation, hash);
+    }
+
+    private Array32FW<GrpcMetadataFW> resolveMetadata(
+        Array32FW<GrpcMetadataFW> metadata)
+    {
+        final int length = metadata.sizeof();
+        final MutableDirectBufferEx metadataBuffer = new UnsafeBufferEx(new byte[length]);
+        metadataBuffer.putBytes(0, metadata.buffer(), metadata.offset(), length);
+
+        return new Array32FW<>(new GrpcMetadataFW()).wrap(metadataBuffer, 0, length);
     }
 
     private OctetsFW resolveCorrelationId(

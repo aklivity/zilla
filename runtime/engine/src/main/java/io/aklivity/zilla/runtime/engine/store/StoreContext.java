@@ -28,8 +28,22 @@ import io.aklivity.zilla.config.engine.StoreConfig;
  * @see Store
  * @see StoreHandler
  */
-public interface StoreContext
+public interface StoreContext extends AutoCloseable
 {
+    /**
+     * Closes this thread's context.
+     * <p>
+     * Called once when the engine worker closes, after all configuration has been detached and
+     * streams have been torn down, so that resources held for the lifetime of this context are
+     * released before the worker checks for resources that were not released. The default
+     * implementation does nothing.
+     * </p>
+     */
+    @Override
+    default void close()
+    {
+    }
+
     /**
      * Attaches a store configuration to this thread's context.
      *
@@ -41,7 +55,8 @@ public interface StoreContext
 
     /**
      * Detaches a previously attached store configuration from this thread's context,
-     * releasing any associated resources.
+     * releasing any associated resources, including the expiry registrations made through
+     * the detached {@link StoreHandler}.
      *
      * @param store  the store configuration to deactivate
      */

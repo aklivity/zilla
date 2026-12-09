@@ -15,6 +15,7 @@
 package io.aklivity.zilla.specs.binding.mqtt.kafka.internal;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
@@ -31,7 +32,12 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttKafkaSessionOffsetMetadataFW;
 import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttKafkaSessionOffsetsFW;
 import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttPublishOffsetMetadataFW;
+import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSharedRecordFW;
+import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSharedRecordVersion;
 import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOffsetMetadataFW;
+import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOutboundFW;
+import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOutboundPacketState;
+import io.aklivity.zilla.specs.binding.mqtt.kafka.internal.types.MqttSubscribeOutboundVersion;
 
 public class MqttKafkaFunctionsTest
 {
@@ -41,6 +47,45 @@ public class MqttKafkaFunctionsTest
         MqttKafkaFunctions.Mapper mapper = new MqttKafkaFunctions.Mapper();
         assertEquals("mqtt_kafka", mapper.getPrefixName());
     }
+    @Test
+    public void shouldEncodeSubscribeOutbound()
+    {
+        final byte[] bytes = MqttKafkaFunctions.subscribeOutbound()
+            .partition(1, "mqtt-messages", 0, 5)
+            .partition(2, "mqtt-messages", 1, 9)
+            .packet(1, "PUBLISH_SENT", 2, "mqtt-messages", 0, 4)
+            .packet(2, "PUBREL_PENDING", 2, "mqtt-messages", 1, 8)
+            .build();
+
+        final MqttSubscribeOutboundFW outbound = new MqttSubscribeOutboundFW()
+            .wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+
+        assertEquals(MqttSubscribeOutboundVersion.V1, outbound.kind());
+        assertEquals(2, outbound.outboundV1().partitions().fieldCount());
+        assertEquals(2, outbound.outboundV1().packets().fieldCount());
+        assertNotNull(outbound.outboundV1().partitions().matchFirst(p ->
+            p.qos() == 2 && "mqtt-messages".equals(p.topic().asString()) && p.partitionId() == 1 && p.nextOffset() == 9));
+        assertNotNull(outbound.outboundV1().packets().matchFirst(p ->
+            p.packetId() == 2 &&
+                p.state() == MqttSubscribeOutboundPacketState.PUBREL_PENDING.value() &&
+                p.qos() == 2 &&
+                "mqtt-messages".equals(p.topic().asString()) &&
+                p.partitionId() == 1 &&
+                p.partitionOffset() == 8));
+    }
+
+    @Test
+    public void shouldEncodeSubscribeOutboundEmpty()
+    {
+        final byte[] bytes = MqttKafkaFunctions.subscribeOutbound().build();
+
+        final MqttSubscribeOutboundFW outbound = new MqttSubscribeOutboundFW()
+            .wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+
+        assertEquals(0, outbound.outboundV1().partitions().fieldCount());
+        assertEquals(0, outbound.outboundV1().packets().fieldCount());
+    }
+
     @Test
     public void shouldEncodeMqttOffsetMetadataV1()
     {
@@ -358,5 +403,22 @@ public class MqttKafkaFunctionsTest
             .build();
 
         assertThrows(Exception.class, () -> matcher.match(ByteBuffer.allocate(0)));
+    }
+
+    @Test
+    public void shouldBuildSharedRecord()
+    {
+        final byte[] bytes = MqttKafkaFunctions.sharedRecord()
+            .topic("mqtt-messages")
+            .partition(3, 42L)
+            .build();
+
+        MqttSharedRecordFW sharedRecord = new MqttSharedRecordFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+
+        assertEquals(MqttSharedRecordVersion.V1, sharedRecord.kind());
+        assertEquals("mqtt-messages", sharedRecord.recordV1().topic().asString());
+        assertEquals(3, sharedRecord.recordV1().partitionId());
+        assertEquals(42L, sharedRecord.recordV1().partitionOffset());
+        assertEquals(sharedRecord.limit(), bytes.length);
     }
 }

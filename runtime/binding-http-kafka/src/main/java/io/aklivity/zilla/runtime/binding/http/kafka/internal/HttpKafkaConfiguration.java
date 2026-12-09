@@ -14,15 +14,20 @@
  */
 package io.aklivity.zilla.runtime.binding.http.kafka.internal;
 
+import java.time.Duration;
+
 import io.aklivity.zilla.runtime.engine.Configuration;
 
 public class HttpKafkaConfiguration extends Configuration
 {
+    public static final PropertyDef<Duration> HTTP_KAFKA_WAIT_MAXIMUM;
+
     private static final ConfigurationDef HTTP_KAFKA_CONFIG;
 
     static
     {
         final ConfigurationDef config = new ConfigurationDef("zilla.binding.http.kafka");
+        HTTP_KAFKA_WAIT_MAXIMUM = config.property(Duration.class, "wait.maximum", (c, v) -> Duration.parse(v), "P36500D");
         HTTP_KAFKA_CONFIG = config;
     }
 
@@ -30,5 +35,10 @@ public class HttpKafkaConfiguration extends Configuration
         Configuration config)
     {
         super(HTTP_KAFKA_CONFIG, config);
+    }
+
+    public Duration waitMaximum()
+    {
+        return HTTP_KAFKA_WAIT_MAXIMUM.get(this);
     }
 }

@@ -30,6 +30,7 @@ import org.junit.Test;
 import io.aklivity.k3po.runtime.lang.el.BytesMatcher;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
+import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttPacketState;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttPayloadFormat;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttSessionSignalFW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.MqttSessionSignalType;
@@ -40,6 +41,7 @@ import io.aklivity.zilla.specs.binding.mqtt.internal.types.stream.MqttBeginExFW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.stream.MqttDataExFW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.stream.MqttEndExFW;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.stream.MqttFlushExFW;
+import io.aklivity.zilla.specs.binding.mqtt.internal.types.stream.MqttOffsetStateFlags;
 import io.aklivity.zilla.specs.binding.mqtt.internal.types.stream.MqttResetExFW;
 
 public class MqttFunctionsTest
@@ -1600,6 +1602,216 @@ public class MqttFunctionsTest
     }
 
     @Test
+    public void shouldEncodeMqttSessionBeginExInbound()
+    {
+        final byte[] array = MqttFunctions.beginEx()
+            .typeId(0)
+            .session()
+                .clientId("client")
+                .packetId(7)
+                .inboundBytes(new byte[] {0x0c, 0x0d, 0x0e})
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttBeginExFW mqttBeginEx = new MqttBeginExFW().wrap(buffer, 0, buffer.capacity());
+
+        assertEquals("client", mqttBeginEx.session().clientId().asString());
+        assertEquals(3, mqttBeginEx.session().inbound().sizeof());
+        assertEquals(0x0d, mqttBeginEx.session().inbound().buffer().getByte(mqttBeginEx.session().inbound().offset() + 1));
+    }
+
+    @Test
+    public void shouldEncodeMqttSessionBeginExWithoutInbound()
+    {
+        final byte[] array = MqttFunctions.beginEx()
+            .typeId(0)
+            .session()
+                .clientId("client")
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttBeginExFW mqttBeginEx = new MqttBeginExFW().wrap(buffer, 0, buffer.capacity());
+
+        assertNull(mqttBeginEx.session().inbound());
+    }
+
+    @Test
+    public void shouldMatchMqttSessionBeginExInbound() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .session()
+                .inbound("state")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x00)
+            .session(s -> s.clientId("client").inbound(b -> b.set("state".getBytes(UTF_8))))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchMqttSessionBeginExDifferentInbound() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .session()
+                .inbound("state")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x00)
+            .session(s -> s.clientId("client").inbound(b -> b.set("other".getBytes(UTF_8))))
+            .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldEncodeMqttSessionFlushExInbound()
+    {
+        final byte[] array = MqttFunctions.flushEx()
+            .typeId(0)
+            .session()
+                .inboundBytes(new byte[] {0x0c, 0x0d, 0x0e})
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttFlushExFW mqttFlushEx = new MqttFlushExFW().wrap(buffer, 0, buffer.capacity());
+
+        assertEquals(0, mqttFlushEx.session().packetId());
+        assertEquals(3, mqttFlushEx.session().inbound().sizeof());
+        assertEquals(0x0d, mqttFlushEx.session().inbound().buffer().getByte(mqttFlushEx.session().inbound().offset() + 1));
+    }
+
+    @Test
+    public void shouldEncodeMqttSessionFlushExWithoutInbound()
+    {
+        final byte[] array = MqttFunctions.flushEx()
+            .typeId(0)
+            .session()
+                .packetId(1)
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttFlushExFW mqttFlushEx = new MqttFlushExFW().wrap(buffer, 0, buffer.capacity());
+
+        assertEquals(1, mqttFlushEx.session().packetId());
+        assertNull(mqttFlushEx.session().inbound());
+    }
+
+    @Test
+    public void shouldMatchMqttSubscribeFlushExOutbound() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchFlushEx()
+            .subscribe()
+                .outbound(new byte[] {1, 2, 3})
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttFlushExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x00)
+            .subscribe(b -> b.outbound(o -> o.set(new byte[] {1, 2, 3})))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldNotMatchMqttSubscribeFlushExDifferentOutbound() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchFlushEx()
+            .subscribe()
+                .outbound(new byte[] {1, 2, 3})
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttFlushExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x00)
+            .subscribe(b -> b.outbound(o -> o.set(new byte[] {1, 2, 4})))
+            .build();
+
+        assertThrows(Exception.class, () -> matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchMqttSubscribeFlushExAnyOutbound() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchFlushEx()
+            .subscribe()
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttFlushExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x00)
+            .subscribe(b -> b.packetId(1))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchMqttSessionFlushExInbound() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchFlushEx()
+            .session()
+                .inbound("state")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttFlushExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x00)
+            .session(p -> p.packetId(0).inbound(b -> b.set("state".getBytes(UTF_8))))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchMqttSessionFlushExDifferentInbound() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchFlushEx()
+            .session()
+                .inbound("state")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttFlushExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x00)
+            .session(p -> p.packetId(0).inbound(b -> b.set("other".getBytes(UTF_8))))
+            .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
     public void shouldMatchMqttPublishFlushEx() throws Exception
     {
         BytesMatcher matcher = MqttFunctions.matchFlushEx()
@@ -2136,5 +2348,653 @@ public class MqttFunctionsTest
         assertEquals(3000000000L, signal.expiryLong().delay());
         assertEquals(100000, signal.expiryLong().expireAt());
         assertEquals("zilla-1", signal.expiryLong().instanceId().asString());
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeBeginExtGenerationAndPackets()
+    {
+        final byte[] array = MqttFunctions.beginEx()
+            .typeId(0)
+                .subscribe()
+                .clientId("client")
+                .qos("EXACTLY_ONCE")
+                .sharedFilter("consumers", "sensor/one", 1, "EXACTLY_ONCE")
+                .generation(3)
+                .sharedPacket(7, "PUBLISH_SENT", "EXACTLY_ONCE", "consumers", "sensor/one", "metadata-7")
+                .sharedPacket(8, "PUBREL_PENDING", "EXACTLY_ONCE", "consumers", "sensor/one", "metadata-8")
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttBeginExFW mqttBeginEx = new MqttBeginExFW().wrap(buffer, 0, buffer.capacity());
+
+        assertEquals(3, mqttBeginEx.subscribe().generation());
+        assertNotNull(mqttBeginEx.subscribe().packets()
+            .matchFirst(p ->
+                7 == p.packetId() &&
+                    MqttPacketState.PUBLISH_SENT.value() == p.state() &&
+                    2 == p.qos() &&
+                    "consumers".equals(p.shareName().asString()) &&
+                    "sensor/one".equals(p.filter().asString()) &&
+                    "metadata-7".equals(p.metadata().bytes().get((d, o, l) -> d.getStringWithoutLengthUtf8(o, l - o)))));
+        assertNotNull(mqttBeginEx.subscribe().packets()
+            .matchFirst(p -> 8 == p.packetId() && MqttPacketState.PUBREL_PENDING.value() == p.state()));
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeBeginExtWithoutGenerationAndPackets()
+    {
+        final byte[] array = MqttFunctions.beginEx()
+            .typeId(0)
+                .subscribe()
+                .clientId("client")
+                .qos("AT_LEAST_ONCE")
+                .filter("sensor/one", 0)
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttBeginExFW mqttBeginEx = new MqttBeginExFW().wrap(buffer, 0, buffer.capacity());
+
+        assertEquals(0, mqttBeginEx.subscribe().generation());
+        assertEquals(0, mqttBeginEx.subscribe().packets().fieldCount());
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeBeginExtOutbound()
+    {
+        final byte[] outbound = {1, 2, 3, 4};
+
+        final byte[] array = MqttFunctions.beginEx()
+            .typeId(0)
+                .subscribe()
+                .clientId("client")
+                .qos("AT_LEAST_ONCE")
+                .filter("sensor/one", 0)
+                .outbound(outbound)
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttBeginExFW mqttBeginEx = new MqttBeginExFW().wrap(buffer, 0, buffer.capacity());
+
+        final byte[] actual = new byte[mqttBeginEx.subscribe().outbound().sizeof()];
+        mqttBeginEx.subscribe().outbound().buffer().getBytes(mqttBeginEx.subscribe().outbound().offset(), actual);
+        assertArrayEquals(outbound, actual);
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeBeginExtWithoutOutbound()
+    {
+        final byte[] array = MqttFunctions.beginEx()
+            .typeId(0)
+                .subscribe()
+                .clientId("client")
+                .qos("AT_LEAST_ONCE")
+                .filter("sensor/one", 0)
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttBeginExFW mqttBeginEx = new MqttBeginExFW().wrap(buffer, 0, buffer.capacity());
+
+        assertNull(mqttBeginEx.subscribe().outbound());
+    }
+
+    @Test
+    public void shouldMatchSubscribeBeginExtensionOutbound() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .subscribe()
+                .clientId("client")
+                .outbound(new byte[] {1, 2, 3, 4})
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x01)
+            .subscribe(f -> f
+                .clientId("client")
+                .qos(1)
+                .filtersItem(p -> p.subscriptionId(1).qos(1).flags(0).pattern("sensor/one"))
+                .outbound(o -> o.set(new byte[] {1, 2, 3, 4})))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldNotMatchSubscribeBeginExtensionOutbound() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .subscribe()
+                .clientId("client")
+                .outbound(new byte[] {1, 2, 3, 4})
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x01)
+            .subscribe(f -> f
+                .clientId("client")
+                .qos(1)
+                .filtersItem(p -> p.subscriptionId(1).qos(1).flags(0).pattern("sensor/one"))
+                .outbound(o -> o.set(new byte[] {1, 2, 3, 5})))
+            .build();
+
+        assertThrows(Exception.class, () -> matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldNotMatchSubscribeBeginExtensionOutboundAbsent() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .subscribe()
+                .clientId("client")
+                .outbound(new byte[] {1, 2, 3, 4})
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x01)
+            .subscribe(f -> f
+                .clientId("client")
+                .qos(1)
+                .filtersItem(p -> p.subscriptionId(1).qos(1).flags(0).pattern("sensor/one")))
+            .build();
+
+        assertThrows(Exception.class, () -> matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeFlushExtOutbound()
+    {
+        final byte[] outbound = {9, 8, 7};
+
+        final byte[] array = MqttFunctions.flushEx()
+            .typeId(0)
+                .subscribe()
+                .outbound(outbound)
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttFlushExFW mqttFlushEx = new MqttFlushExFW().wrap(buffer, 0, buffer.capacity());
+
+        final byte[] actual = new byte[mqttFlushEx.subscribe().outbound().sizeof()];
+        mqttFlushEx.subscribe().outbound().buffer().getBytes(mqttFlushEx.subscribe().outbound().offset(), actual);
+        assertArrayEquals(outbound, actual);
+    }
+
+    @Test
+    public void shouldMatchSubscribeBeginExtensionGenerationAndPackets() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .subscribe()
+                .clientId("client")
+                .generation(3)
+                .sharedPacket(7, "PUBLISH_SENT", "EXACTLY_ONCE", "consumers", "sensor/one", "metadata-7")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x01)
+            .subscribe(f -> f
+                .clientId("client")
+                .qos(2)
+                .filtersItem(p -> p
+                    .subscriptionId(1)
+                    .qos(2)
+                    .flags(0)
+                    .pattern("sensor/one")
+                    .shareName("consumers"))
+                .generation(3)
+                .packetsItem(p -> p
+                    .packetId(7)
+                    .state(MqttPacketState.PUBLISH_SENT.value())
+                    .qos(2)
+                    .shareName("consumers")
+                    .filter("sensor/one")
+                    .metadata(m -> m.bytes(b -> b.set("metadata-7".getBytes(UTF_8))))))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldNotMatchSubscribeBeginExtensionGeneration() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .subscribe()
+                .clientId("client")
+                .generation(4)
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x01)
+            .subscribe(f -> f
+                .clientId("client")
+                .qos(2)
+                .generation(3))
+            .build();
+
+        assertThrows(Exception.class, () -> matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeDataExWithMetadata()
+    {
+        final byte[] array = MqttFunctions.dataEx()
+            .typeId(0)
+                .subscribe()
+                .topic("sensor/one")
+                .packetId(7)
+                .qos("EXACTLY_ONCE")
+                .metadata("metadata-7")
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttDataExFW mqttDataEx = new MqttDataExFW().wrap(buffer, 0, buffer.capacity());
+
+        assertEquals(7, mqttDataEx.subscribe().packetId());
+        assertEquals("metadata-7",
+            mqttDataEx.subscribe().metadata().bytes().get((d, o, l) -> d.getStringWithoutLengthUtf8(o, l - o)));
+    }
+
+    @Test
+    public void shouldMatchSubscribeDataExtensionWithMetadata() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchDataEx()
+            .subscribe()
+                .topic("sensor/one")
+                .packetId(7)
+                .metadata("metadata-7")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttDataExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x00)
+            .subscribe(s -> s
+                .topic("sensor/one")
+                .packetId(7)
+                .qos(2)
+                .metadata(m -> m.bytes(b -> b.set("metadata-7".getBytes(UTF_8)))))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeFlushExRecorded()
+    {
+        final byte[] array = MqttFunctions.flushEx()
+            .typeId(0)
+                .subscribe()
+                .qos("EXACTLY_ONCE")
+                .packetId(7)
+                .state("RECORDED")
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttFlushExFW mqttFlushEx = new MqttFlushExFW().wrap(buffer, 0, buffer.capacity());
+
+        assertEquals(7, mqttFlushEx.subscribe().packetId());
+        assertEquals(MqttOffsetStateFlags.RECORDED.value(), mqttFlushEx.subscribe().state());
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeDataExWithMetadataBytes()
+    {
+        final byte[] array = MqttFunctions.dataEx()
+            .typeId(0)
+                .subscribe()
+                .topic("sensor/one")
+                .packetId(7)
+                .qos("EXACTLY_ONCE")
+                .metadataBytes(new byte[] {0x01, 0x02, 0x03})
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttDataExFW mqttDataEx = new MqttDataExFW().wrap(buffer, 0, buffer.capacity());
+
+        final byte[] metadata = new byte[3];
+        mqttDataEx.subscribe().metadata().bytes().buffer().getBytes(mqttDataEx.subscribe().metadata().bytes().offset(), metadata);
+        assertArrayEquals(new byte[] {0x01, 0x02, 0x03}, metadata);
+    }
+
+    @Test
+    public void shouldMatchSubscribeDataExtensionWithMetadataBytes() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchDataEx()
+            .subscribe()
+                .topic("sensor/one")
+                .metadataBytes(new byte[] {0x01, 0x02, 0x03})
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttDataExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x00)
+            .subscribe(s -> s
+                .topic("sensor/one")
+                .packetId(7)
+                .qos(2)
+                .metadata(m -> m.bytes(b -> b.set(new byte[] {0x01, 0x02, 0x03}))))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeBeginExtSharedPacketBytes()
+    {
+        final byte[] array = MqttFunctions.beginEx()
+            .typeId(0)
+                .subscribe()
+                .clientId("client")
+                .qos("EXACTLY_ONCE")
+                .sharedFilter("consumers", "sensor/one", 1, "EXACTLY_ONCE")
+                .generation(1)
+                .sharedPacketBytes(7, "PUBLISH_SENT", "EXACTLY_ONCE", "consumers", "sensor/one", new byte[] {0x01, 0x02})
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttBeginExFW mqttBeginEx = new MqttBeginExFW().wrap(buffer, 0, buffer.capacity());
+
+        assertNotNull(mqttBeginEx.subscribe().packets()
+            .matchFirst(p -> 7 == p.packetId() && 2 == p.metadata().length()));
+    }
+
+    @Test
+    public void shouldMatchSubscribeBeginExtensionSharedPacketBytes() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .subscribe()
+                .clientId("client")
+                .sharedPacketBytes(7, "PUBREL_PENDING", "EXACTLY_ONCE", "consumers", "sensor/one", new byte[] {0x01, 0x02})
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x01)
+            .subscribe(f -> f
+                .clientId("client")
+                .qos(2)
+                .generation(1)
+                .packetsItem(p -> p
+                    .packetId(7)
+                    .state(MqttPacketState.PUBREL_PENDING.value())
+                    .qos(2)
+                    .shareName("consumers")
+                    .filter("sensor/one")
+                    .metadata(m -> m.bytes(b -> b.set(new byte[] {0x01, 0x02})))))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchSubscribeBeginExtensionNoPackets() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .subscribe()
+                .clientId("client")
+                .noPackets()
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x01)
+            .subscribe(f -> f
+                .clientId("client")
+                .qos(2)
+                .generation(1))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldNotMatchSubscribeBeginExtensionNoPackets() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .subscribe()
+                .clientId("client")
+                .noPackets()
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x01)
+            .subscribe(f -> f
+                .clientId("client")
+                .qos(2)
+                .packetsItem(p -> p
+                    .packetId(7)
+                    .state(MqttPacketState.PUBLISH_SENT.value())
+                    .qos(2)
+                    .shareName("consumers")
+                    .filter("sensor/one")
+                    .metadata(m -> m.bytes(b -> b.set(new byte[] {0x01})))))
+            .build();
+
+        assertThrows(Exception.class, () -> matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeBeginExtPacket()
+    {
+        final byte[] array = MqttFunctions.beginEx()
+            .typeId(0)
+                .subscribe()
+                .clientId("client")
+                .qos("EXACTLY_ONCE")
+                .filter("sensor/one", 1, "EXACTLY_ONCE")
+                .generation(0)
+                .packet(7, "PUBREL_PENDING", "EXACTLY_ONCE", "sensor/one", "metadata-7")
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttBeginExFW mqttBeginEx = new MqttBeginExFW().wrap(buffer, 0, buffer.capacity());
+
+        assertNotNull(mqttBeginEx.subscribe().packets()
+            .matchFirst(p ->
+                7 == p.packetId() &&
+                    MqttPacketState.PUBREL_PENDING.value() == p.state() &&
+                    "sensor/one".equals(p.filter().asString()) &&
+                    p.shareName().asString() == null));
+    }
+
+    @Test
+    public void shouldMatchSubscribeBeginExtensionPacket() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .subscribe()
+                .clientId("client")
+                .packet(7, "PUBLISH_SENT", "EXACTLY_ONCE", "sensor/one", "metadata-7")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x01)
+            .subscribe(f -> f
+                .clientId("client")
+                .qos(2)
+                .generation(0)
+                .packetsItem(p -> p
+                    .packetId(7)
+                    .state(MqttPacketState.PUBLISH_SENT.value())
+                    .qos(2)
+                    .filter("sensor/one")
+                    .metadata(m -> m.bytes(b -> b.set("metadata-7".getBytes(UTF_8))))))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeBeginExtOutboundText()
+    {
+        final byte[] array = MqttFunctions.beginEx()
+            .typeId(0)
+                .subscribe()
+                .clientId("client")
+                .qos("AT_LEAST_ONCE")
+                .filter("sensor/one", 0)
+                .outboundText("state")
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttBeginExFW mqttBeginEx = new MqttBeginExFW().wrap(buffer, 0, buffer.capacity());
+
+        final byte[] actual = new byte[mqttBeginEx.subscribe().outbound().sizeof()];
+        mqttBeginEx.subscribe().outbound().buffer().getBytes(mqttBeginEx.subscribe().outbound().offset(), actual);
+        assertArrayEquals("state".getBytes(UTF_8), actual);
+    }
+
+    @Test
+    public void shouldEncodeMqttSubscribeFlushExtOutboundText()
+    {
+        final byte[] array = MqttFunctions.flushEx()
+            .typeId(0)
+                .subscribe()
+                .outboundText("state")
+                .build()
+            .build();
+
+        DirectBufferEx buffer = new UnsafeBufferEx(array);
+        MqttFlushExFW mqttFlushEx = new MqttFlushExFW().wrap(buffer, 0, buffer.capacity());
+
+        final byte[] actual = new byte[mqttFlushEx.subscribe().outbound().sizeof()];
+        mqttFlushEx.subscribe().outbound().buffer().getBytes(mqttFlushEx.subscribe().outbound().offset(), actual);
+        assertArrayEquals("state".getBytes(UTF_8), actual);
+    }
+
+    @Test
+    public void shouldMatchSubscribeBeginExtensionOutboundText() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .typeId(0)
+            .subscribe()
+                .outboundText("state")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .subscribe(b -> b
+                .clientId("client")
+                .qos(1)
+                .outbound(o -> o.set("state".getBytes(UTF_8))))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchMqttSubscribeFlushExOutboundText() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchFlushEx()
+            .subscribe()
+                .outboundText("state")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttFlushExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0x00)
+            .subscribe(b -> b.outbound(o -> o.set("state".getBytes(UTF_8))))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchSubscribeBeginExtensionWithoutOutbound() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .typeId(0)
+            .subscribe()
+                .withoutOutbound()
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .subscribe(b -> b.clientId("client").qos(1))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldNotMatchSubscribeBeginExtensionWithoutOutboundWhenPresent() throws Exception
+    {
+        BytesMatcher matcher = MqttFunctions.matchBeginEx()
+            .typeId(0)
+            .subscribe()
+                .withoutOutbound()
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new MqttBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .subscribe(b -> b
+                .clientId("client")
+                .qos(1)
+                .outbound(o -> o.set("state".getBytes(UTF_8))))
+            .build();
+
+        assertThrows(Exception.class, () -> matcher.match(byteBuf));
     }
 }

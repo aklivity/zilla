@@ -118,8 +118,8 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
         LongFunction<KafkaBindingConfig> supplyBinding)
     {
         this.kafkaTypeId = context.supplyTypeId(KafkaBinding.NAME);
-        this.writeBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
+        this.writeBuffer = context.writeBuffer("write");
+        this.extBuffer = context.writeBuffer("extension");
         this.bufferPool = context.bufferPool();
         this.streamFactory = context.streamFactory();
         this.supplyInitialId = context::supplyInitialId;
@@ -1003,6 +1003,8 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
 
                 assignments.put(ta.topic().asString(), new TopicConsumer(partitions, topicConsumers));
             });
+
+            streams.forEach(s -> s.offsetCommit.onOffsetCommitAssigned(traceId));
         }
 
         private void onConsumerReplyEnd(
@@ -1787,7 +1789,10 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
             int leaderEpoch,
             long correlationId)
         {
-            doOffsetCommitInitialBegin(traceId, 0);
+            if (delegate.fanout.assignments.containsKey(delegate.topic))
+            {
+                doOffsetCommitInitialBegin(traceId, 0);
+            }
 
             KafkaPartitionOffset commit = new KafkaPartitionOffset(
                 delegate.topic,
@@ -1811,6 +1816,15 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
             commitRequests.add(commit);
 
             doOffsetCommit(traceId, authorization);
+        }
+
+        private void onOffsetCommitAssigned(
+            long traceId)
+        {
+            if (!commitRequests.isEmpty())
+            {
+                doOffsetCommitInitialBegin(traceId, 0);
+            }
         }
 
         private void onOffsetCommitResponse(

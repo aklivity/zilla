@@ -19,6 +19,7 @@ import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertThrows;
 
+import java.io.Closeable;
 import java.time.Duration;
 import java.util.ArrayList;
 import java.util.List;
@@ -26,15 +27,22 @@ import java.util.Queue;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.ConcurrentMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import org.junit.Test;
 
 import io.aklivity.zilla.config.engine.test.internal.store.config.TestStoreOptionsConfig.Assertion;
+import io.aklivity.zilla.runtime.engine.store.StoreHandler.Expiration;
 
 public class TestStoreHandlerTest
 {
     private final ConcurrentMap<String, TestEntry> entries = new ConcurrentHashMap<>();
     private final List<Runnable> tasks = new ArrayList<>();
+    private final List<Long> scheduledTimes = new ArrayList<>();
+    private final List<Runnable> scheduledTasks = new ArrayList<>();
+    private final List<TestExpirer> expirers = new CopyOnWriteArrayList<>();
+    private final List<String> expired = new ArrayList<>();
+    private long now = 1_000L;
 
     @Test
     public void shouldNotAssertOperationsWithoutAssertions()
@@ -334,6 +342,746 @@ public class TestStoreHandlerTest
         tasks.forEach(Runnable::run);
 
         assertEquals(1, values.size());
+    }
+
+    @Test
+    public void shouldExpirePutEntry() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of("key=value"), expired);
+        assertNull(live(handler, "key"));
+    }
+
+    @Test
+    public void shouldExpirePutIfAbsentEntry() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+
+        handler.putIfAbsent("key", "value", Duration.ofSeconds(1), v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of("key=value"), expired);
+    }
+
+    @Test
+    public void shouldNotExpireEntryWithoutTtl() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("", (key, value) -> expired.add(key));
+
+        handler.put("key", "value", null, v -> {});
+        advance(1_000_000L);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", live(handler, "key"));
+    }
+
+    @Test
+    public void shouldNotExpireBeforeExpiryInstant() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key));
+
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+        advance(1_000L);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", live(handler, "key"));
+    }
+
+    @Test
+    public void shouldNotReportReplacedEntry() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+
+        handler.put("key", "first", Duration.ofSeconds(1), v -> {});
+        handler.put("key", "second", null, v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of(), expired);
+        assertEquals("second", live(handler, "key"));
+    }
+
+    @Test
+    public void shouldNotReportDeletedEntry() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key));
+
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+        handler.delete("key", v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of(), expired);
+    }
+
+    @Test
+    public void shouldRestartCountdownOnReplacement() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+
+        handler.put("key", "first", Duration.ofSeconds(1), v -> {});
+        advance(500L);
+        handler.put("key", "second", Duration.ofSeconds(1), v -> {});
+        advance(501L);
+        assertEquals(List.of(), expired);
+
+        advance(500L);
+        assertEquals(List.of("key=second"), expired);
+    }
+
+    @Test
+    public void shouldReportExpiryToMatchingPrefixOnly() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("session.", (key, value) -> expired.add("session:" + key));
+        handler.expire("token.", (key, value) -> expired.add("token:" + key));
+
+        handler.put("session.1", "a", Duration.ofSeconds(1), v -> {});
+        handler.put("other", "b", Duration.ofSeconds(1), v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of("session:session.1"), expired);
+    }
+
+    @Test
+    public void shouldReportExpiryToEveryMatchingRegistrant() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("", (key, value) -> expired.add("all:" + key));
+        handler.expire("key", (key, value) -> expired.add("key:" + key));
+
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of("all:key", "key:key"), expired);
+    }
+
+    @Test
+    public void shouldNotInvokeClosedRegistrant() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        Closeable registration = handler.expire("key", (key, value) -> expired.add(key));
+
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+        now += 1_001L;
+        runScheduled();
+        registration.close();
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of(), expired);
+    }
+
+    @Test
+    public void shouldNotInvokeRegistrantsClosedOnDetach() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key));
+
+        handler.unexpireAll();
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of(), expired);
+    }
+
+    @Test
+    public void shouldReportExpiryToLateRegistrant() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+        advance(1_001L);
+        assertEquals(List.of(), expired);
+
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of("key=value"), expired);
+    }
+
+    @Test
+    public void shouldReportExpiryBeforeWriteOverExpiredEntry() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+
+        handler.put("key", "old", Duration.ofSeconds(1), v -> {});
+        now += 1_001L;
+        handler.put("key", "new", null, v -> {});
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of("key=old"), expired);
+        assertEquals("new", live(handler, "key"));
+    }
+
+    @Test
+    public void shouldNotReportExpiryOfCounterEntry() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("count", (key, value) -> expired.add(key + "=" + value));
+
+        handler.increment("count", 5L, Duration.ofSeconds(1), (key, value) -> {});
+        advance(1_001L);
+
+        assertEquals(List.of(), expired);
+        assertNull(live(handler, "count"));
+        assertNull(entries.get("count"));
+    }
+
+    @Test
+    public void shouldNotReportExpiryOfTrackedEntryWhenIncremented() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "5", Duration.ofSeconds(1), v -> {});
+
+        handler.increment("key", 1L, Duration.ofHours(1), (key, value) -> {});
+        advance(1_001L);
+
+        assertEquals(List.of(), expired);
+        assertNull(live(handler, "key"));
+    }
+
+    @Test
+    public void shouldNotReportIncrementedTrackedEntryToLateRegistrant() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.put("key", "5", Duration.ofSeconds(1), v -> {});
+        handler.increment("key", 1L, Duration.ofHours(1), (key, value) -> {});
+        advance(1_001L);
+
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of(), expired);
+        assertNull(entries.get("key"));
+    }
+
+    @Test
+    public void shouldNotReportExpiredCounterWhenIncrementingExpiredCounter() throws Exception
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("count", (key, value) -> expired.add(key + "=" + value));
+        handler.increment("count", 5L, Duration.ofSeconds(1), (key, value) -> {});
+
+        now += 1_001L;
+        handler.increment("count", 1L, null, (key, value) -> {});
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of(), expired);
+    }
+
+    @Test
+    public void shouldNotLoseExpiryWhenRegistrantsAttachToSharedStore() throws Exception
+    {
+        TestStoreHandler writer = newExpiringHandler();
+        TestStoreHandler observer = newExpiringHandler();
+        observer.expire("key", (key, value) -> expired.add(key + "=" + value));
+
+        writer.put("key", "value", Duration.ofSeconds(1), v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of("key=value"), expired);
+    }
+
+    @Test
+    public void shouldKeepTouchedEntryPastOriginalExpiryAndExpireAtNewExpiry()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        List<Boolean> touched = new ArrayList<>();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+
+        handler.touch("key", Duration.ofSeconds(5), touched::add);
+        assertEquals(List.of(), touched);
+        tasks.forEach(Runnable::run);
+        tasks.clear();
+        assertEquals(List.of(true), touched);
+
+        advance(2_000L);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", live(handler, "key"));
+
+        advance(4_000L);
+
+        assertEquals(List.of("key=value"), expired);
+        assertNull(entries.get("key"));
+    }
+
+    @Test
+    public void shouldShortenCountdownWhenTouched()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "value", Duration.ofHours(1), v -> {});
+
+        handler.touch("key", Duration.ofSeconds(1), v -> {});
+        advance(1_002L);
+
+        assertEquals(List.of("key=value"), expired);
+    }
+
+    @Test
+    public void shouldGiveTimeToLiveToEntryWithoutOneWhenTouched()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "value", null, v -> {});
+
+        handler.touch("key", Duration.ofSeconds(1), v -> {});
+        advance(1_002L);
+
+        assertEquals(List.of("key=value"), expired);
+    }
+
+    @Test
+    public void shouldRemoveTimeToLiveWhenTouchedWithoutOne()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key));
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+
+        handler.touch("key", null, v -> {});
+        advance(1_000_000L);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", live(handler, "key"));
+    }
+
+    @Test
+    public void shouldNotFindAbsentEntryWhenTouched()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        List<Boolean> touched = new ArrayList<>();
+
+        handler.touch("key", Duration.ofSeconds(1), touched::add);
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of(false), touched);
+        assertNull(entries.get("key"));
+    }
+
+    @Test
+    public void shouldNotNotifyWatchersWhenTouched()
+    {
+        ConcurrentMap<String, List<TestWatcher>> listeners = new ConcurrentHashMap<>();
+        TestStoreHandler handler = new TestStoreHandler(null, tasks::add, () -> now, (time, task) -> {}, entries, listeners,
+            expirers, new ConcurrentHashMap<>(), null);
+        List<String> changed = new ArrayList<>();
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+        handler.watch("key", (key, value) -> changed.add(key + "=" + value));
+        tasks.forEach(Runnable::run);
+        tasks.clear();
+
+        handler.touch("key", Duration.ofSeconds(5), v -> {});
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of(), changed);
+    }
+
+    @Test
+    public void shouldReportExpiryAndNotFindExpiredEntryWhenTouched()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        List<Boolean> touched = new ArrayList<>();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+
+        now += 1_001L;
+        handler.touch("key", Duration.ofSeconds(5), touched::add);
+        tasks.forEach(Runnable::run);
+        tasks.clear();
+
+        assertEquals(List.of(false), touched);
+        assertEquals(List.of("key=value"), expired);
+        assertNull(entries.get("key"));
+    }
+
+    @Test
+    public void shouldAcceptTouchMatchingAssertion()
+    {
+        entries.put("key", new TestEntry("value", Long.MAX_VALUE));
+        TestStoreHandler handler = newHandler(new ConcurrentLinkedQueue<>(List.of(
+            new Assertion("touch", "key", null, Duration.ofMinutes(1)))));
+        List<Boolean> touched = new ArrayList<>();
+
+        handler.touch("key", Duration.ofMinutes(1), touched::add);
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of(true), touched);
+    }
+
+    @Test
+    public void shouldRejectTouchWithUnexpectedTimeToLive()
+    {
+        TestStoreHandler handler = newHandler(new ConcurrentLinkedQueue<>(List.of(
+            new Assertion("touch", "key", null, Duration.ofMinutes(1)))));
+
+        AssertionError error = assertThrows(AssertionError.class,
+            () -> handler.touch("key", Duration.ofMinutes(2), v -> {}));
+
+        assertEquals("expected store operation touch key value=null ttl=PT1M, " +
+            "was touch key value=null ttl=PT2M", error.getMessage());
+    }
+
+    @Test
+    public void shouldNotReportExpiryOfUntrackedPut()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+
+        handler.put("key", "value", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of(), expired);
+        assertNull(live(handler, "key"));
+        assertNull(entries.get("key"));
+    }
+
+    @Test
+    public void shouldNotReportExpiryOfUntrackedPutIfAbsent()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+
+        handler.putIfAbsent("key", "value", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of(), expired);
+        assertNull(entries.get("key"));
+    }
+
+    @Test
+    public void shouldNotReportExpiryOfUntrackedReplace()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "seed", Duration.ofHours(1), v -> {});
+
+        handler.replace("key", "seed", "value", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of(), expired);
+        assertNull(entries.get("key"));
+    }
+
+    @Test
+    public void shouldReportTrackedSiblingOfUntrackedEntry()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key.", (key, value) -> expired.add(key + "=" + value));
+
+        handler.put("key.untracked", "untracked-value", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+        handler.put("key.tracked", "tracked-value", Duration.ofSeconds(1), Expiration.TRACKED, v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of("key.tracked=tracked-value"), expired);
+    }
+
+    @Test
+    public void shouldKeepUntrackedWhenTouched()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "value", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+
+        handler.touch("key", Duration.ofSeconds(5), v -> {});
+        advance(2_000L);
+        assertEquals("value", live(handler, "key"));
+        advance(4_000L);
+
+        assertEquals(List.of(), expired);
+        assertNull(entries.get("key"));
+    }
+
+    @Test
+    public void shouldKeepTrackedWhenTouched()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "value", Duration.ofSeconds(1), Expiration.TRACKED, v -> {});
+
+        handler.touch("key", Duration.ofSeconds(5), v -> {});
+        advance(6_000L);
+
+        assertEquals(List.of("key=value"), expired);
+    }
+
+    @Test
+    public void shouldTrackWhenTouchGivesExpiryToEntryWithoutOne()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "value", null, Expiration.UNTRACKED, v -> {});
+
+        handler.touch("key", Duration.ofSeconds(1), v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of("key=value"), expired);
+    }
+
+    @Test
+    public void shouldNotExpireUntrackedPutWithoutTtl()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key));
+
+        handler.put("key", "value", null, Expiration.UNTRACKED, v -> {});
+        advance(1_000_000L);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", live(handler, "key"));
+    }
+
+    @Test
+    public void shouldReportExpiryOfTrackedWriteOverUntrackedEntry()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "first", Duration.ofHours(1), Expiration.UNTRACKED, v -> {});
+
+        handler.put("key", "second", Duration.ofSeconds(1), v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of("key=second"), expired);
+    }
+
+    @Test
+    public void shouldNotReportExpiryOfUntrackedWriteOverTrackedEntry()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "first", Duration.ofSeconds(1), v -> {});
+
+        handler.put("key", "second", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of(), expired);
+    }
+
+    @Test
+    public void shouldReportExpiryOfTrackedReplaceOverUntrackedEntry()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "first", Duration.ofHours(1), Expiration.UNTRACKED, v -> {});
+
+        handler.replace("key", "first", "second", Duration.ofSeconds(1), v -> {});
+        advance(1_001L);
+
+        assertEquals(List.of("key=second"), expired);
+    }
+
+    @Test
+    public void shouldReportExpiryBeforeUntrackedWriteOverExpiredTrackedEntry()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "old", Duration.ofSeconds(1), v -> {});
+
+        now += 1_001L;
+        handler.put("key", "new", Duration.ofHours(1), Expiration.UNTRACKED, v -> {});
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of("key=old"), expired);
+    }
+
+    @Test
+    public void shouldNotReportExpiryOfExpiredUntrackedEntryWhenOverwritten()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.expire("key", (key, value) -> expired.add(key + "=" + value));
+        handler.put("key", "old", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+
+        now += 1_001L;
+        handler.put("key", "new", null, v -> {});
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of(), expired);
+        assertEquals("new", live(handler, "key"));
+    }
+
+    @Test
+    public void shouldNotReportExpiredUntrackedEntryWhenDeletedOrTouched()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        List<Boolean> touched = new ArrayList<>();
+        handler.expire("", (key, value) -> expired.add(key + "=" + value));
+        handler.put("deleted", "value", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+        handler.put("touched", "value", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+
+        now += 1_001L;
+        handler.delete("deleted", v -> {});
+        handler.touch("touched", Duration.ofSeconds(5), touched::add);
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of(), expired);
+        assertEquals(List.of(false), touched);
+    }
+
+    @Test
+    public void shouldDropExpiredUntrackedEntryWithoutReportingToLateRegistrant()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+        handler.put("key.untracked", "untracked-value", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+        handler.put("key.tracked", "tracked-value", Duration.ofSeconds(1), v -> {});
+        now += 1_001L;
+
+        handler.expire("key.", (key, value) -> expired.add(key + "=" + value));
+        tasks.forEach(Runnable::run);
+
+        assertEquals(List.of("key.tracked=tracked-value"), expired);
+        assertNull(entries.get("key.untracked"));
+    }
+
+    @Test
+    public void shouldDropExpiredUntrackedEntryWithoutRegistrant()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+
+        handler.put("key", "value", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+        advance(1_001L);
+
+        assertNull(entries.get("key"));
+    }
+
+    @Test
+    public void shouldNotNotifyWatchersOfExpiredUntrackedEntry()
+    {
+        ConcurrentMap<String, List<TestWatcher>> listeners = new ConcurrentHashMap<>();
+        TestStoreHandler handler = new TestStoreHandler(null, tasks::add, () -> now, (time, task) ->
+        {
+            scheduledTimes.add(time);
+            scheduledTasks.add(task);
+        }, entries, listeners, expirers, new ConcurrentHashMap<>(), null);
+        List<String> changed = new ArrayList<>();
+        handler.put("key", "value", Duration.ofSeconds(1), Expiration.UNTRACKED, v -> {});
+        handler.watch("key", (key, value) -> changed.add(key + "=" + value));
+        tasks.forEach(Runnable::run);
+        tasks.clear();
+
+        advance(1_001L);
+
+        assertEquals(List.of(), changed);
+    }
+
+    @Test
+    public void shouldRejectNullExpiration()
+    {
+        TestStoreHandler handler = newExpiringHandler();
+
+        assertThrows(NullPointerException.class, () -> handler.put("key", "value", null, null, v -> {}));
+        assertThrows(NullPointerException.class, () -> handler.putIfAbsent("key", "value", null, null, v -> {}));
+        assertThrows(NullPointerException.class, () -> handler.replace("key", "value", "next", null, null, v -> {}));
+    }
+
+    @Test
+    public void shouldAcceptOperationsMatchingExpirationAssertions()
+    {
+        TestStoreHandler handler = newHandler(new ConcurrentLinkedQueue<>(List.of(
+            new Assertion("put", "key", null, "value", null, 0L, null, "untracked"),
+            new Assertion("putIfAbsent", "other", null, "value", null, 0L, null, "untracked"),
+            new Assertion("replace", "key", null, "next", "value", 0L, null, "untracked"),
+            new Assertion("put", "tracked", null, "value", null, 0L, null, "tracked"),
+            new Assertion("put", "default", "value", null))));
+
+        handler.put("key", "value", null, Expiration.UNTRACKED, v -> {});
+        handler.putIfAbsent("other", "value", null, Expiration.UNTRACKED, v -> {});
+        handler.replace("key", "value", "next", null, Expiration.UNTRACKED, v -> {});
+        handler.put("tracked", "value", null, v -> {});
+        handler.put("default", "value", null, Expiration.TRACKED, v -> {});
+
+        assertEquals("next", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldRejectPutWithUnexpectedExpiration()
+    {
+        TestStoreHandler handler = newHandler(new ConcurrentLinkedQueue<>(List.of(
+            new Assertion("put", "key", null, "value", null, 0L, null, "untracked"))));
+
+        AssertionError error = assertThrows(AssertionError.class,
+            () -> handler.put("key", "value", null, Expiration.TRACKED, v -> {}));
+
+        assertEquals("expected store operation put key value=value ttl=null expiration=untracked, " +
+            "was put key value=value ttl=null", error.getMessage());
+    }
+
+    @Test
+    public void shouldRejectPutWithUnexpectedUntrackedExpiration()
+    {
+        TestStoreHandler handler = newHandler(new ConcurrentLinkedQueue<>(List.of(
+            new Assertion("put", "key", "value", null))));
+
+        AssertionError error = assertThrows(AssertionError.class,
+            () -> handler.put("key", "value", null, Expiration.UNTRACKED, v -> {}));
+
+        assertEquals("expected store operation put key value=value ttl=null, " +
+            "was put key value=value ttl=null expiration=untracked", error.getMessage());
+    }
+
+    @Test
+    public void shouldRejectReplaceWithUnexpectedExpiration()
+    {
+        TestStoreHandler handler = newHandler(new ConcurrentLinkedQueue<>(List.of(
+            new Assertion("replace", "key", null, "next", "value", 0L, null, "untracked"))));
+
+        AssertionError error = assertThrows(AssertionError.class,
+            () -> handler.replace("key", "value", "next", null, Expiration.TRACKED, v -> {}));
+
+        assertEquals("expected store operation replace key expected=value value=next ttl=null expiration=untracked, " +
+            "was replace key expected=value value=next ttl=null", error.getMessage());
+    }
+
+    private TestStoreHandler newExpiringHandler()
+    {
+        return new TestStoreHandler(null, tasks::add, () -> now, (time, task) ->
+        {
+            scheduledTimes.add(time);
+            scheduledTasks.add(task);
+        }, entries, new ConcurrentHashMap<>(), expirers, new ConcurrentHashMap<>(), null);
+    }
+
+    private void advance(
+        long millis)
+    {
+        now += millis;
+        runScheduled();
+        tasks.forEach(Runnable::run);
+        tasks.clear();
+    }
+
+    private void runScheduled()
+    {
+        for (int index = 0; index < scheduledTasks.size(); index++)
+        {
+            if (scheduledTimes.get(index) <= now)
+            {
+                scheduledTasks.get(index).run();
+                scheduledTimes.set(index, Long.MAX_VALUE);
+            }
+        }
+    }
+
+    private String live(
+        TestStoreHandler handler,
+        String key)
+    {
+        List<String> values = new ArrayList<>();
+        handler.get(key, (k, v) -> values.add(v));
+        tasks.forEach(Runnable::run);
+        tasks.clear();
+        return values.get(0);
     }
 
     private TestStoreHandler newHandler(

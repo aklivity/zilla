@@ -116,6 +116,7 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
     // per-consumer authorization to thread through the model pipeline
     private static final long NO_AUTHORIZATION = 0L;
 
+    private static final int FLUSH_EX_CAPACITY = 128;
     private static final DirectBufferEx EMPTY_BUFFER = new UnsafeBufferEx();
     private static final OctetsFW EMPTY_OCTETS = new OctetsFW().wrap(EMPTY_BUFFER, 0, 0);
     private static final Consumer<OctetsFW.Builder> EMPTY_EXTENSION = ex -> {};
@@ -190,8 +191,8 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
         this.context = context;
         this.kafkaTypeId = context.supplyTypeId(KafkaBinding.NAME);
         this.writeBuffer = context.writeBuffer();
-        this.extBuffer = new UnsafeBufferEx(new byte[writeBuffer.capacity()]);
-        this.transformBuffer = new UnsafeBufferEx(new byte[writeBuffer.capacity()]);
+        this.extBuffer = context.writeBuffer("extension");
+        this.transformBuffer = context.writeBuffer("transform");
         this.bufferPool = context.bufferPool();
         this.clock = context.clock();
         this.signaler = context.signaler();
@@ -513,6 +514,19 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
         private final KafkaOffsetType defaultOffset;
         private final long retentionMillisMax;
         private final List<KafkaCacheServerFetchStream> members;
+        private final IntFunction<KafkaCacheEntryFW> ancestorFinder = this::findAncestor;
+        private final Consumer<KafkaCacheServerFetchStream> memberFlusher = this::flushMember;
+        private final MutableDirectBufferEx flushExBuffer = new UnsafeBufferEx(new byte[FLUSH_EX_CAPACITY]);
+
+        private long flushExPartitionOffset = -1L;
+        private long flushExStableOffset = -1L;
+        private long flushExLatestOffset = -1L;
+        private int flushExLength;
+
+        private KafkaKeyFW ancestorKey;
+        private KafkaCachePartition.Node ancestorHead;
+        private long ancestorDescendantOffset;
+        private long flushTraceId;
         private final KafkaCacheModel transformKey;
         private final KafkaCacheModel transformValue;
         private final KafkaCacheKeyEnvelope transformKeyEnvelope;
@@ -944,17 +958,15 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
                 final int deferred = kafkaFetchDataEx.deferred();
                 final int partitionId = kafkaFetchDataEx.partition().partitionId();
                 final long partitionOffset = kafkaFetchDataEx.partition().partitionOffset();
-                // headersMax bounds the entry's real headers, unknown until writeEntryFinish. When a value
-                // model is configured, headersSizeMax additionally reserves room for writeEntryStart's
-                // combined headers/trailers/scratch claim (see KafkaCachePartition.writeEntryStart) --
-                // trailersSizeMax is reused for both the composed transform's envelope scratch during the
-                // value drive and the entry's own final trailers, so only one trailersSizeMax-sized share
-                // is required, not two. A plain topic with no value model keeps its exact prior
-                // segment-capacity accounting
-                final int headersMax = Math.max(kafkaFetchDataEx.headers().sizeof(), kafkaFetchDataEx.headersSizeMax());
+                // headersMax bounds the stored headers array, whose real content is unknown until
+                // writeEntryFinish. trailersMax is the trailers-sized envelope claimed by writeEntryStart when a
+                // value model is configured (see KafkaCachePartition.writeEntryStart), reused for the entry's own
+                // final trailers, so only one trailersSizeMax-sized share is required, not two. Both are
+                // reserved up front so the head segment is rolled before the entry starts, never in the middle of it
+                final int headersMax = Math.max(kafkaFetchDataEx.headers().sizeof(),
+                    KafkaCachePartition.headersSizeMax(kafkaFetchDataEx.headersSizeMax()));
                 this.headersMax = headersMax;
-                final int headersSizeMax = headersMax +
-                    (transformValue != KafkaCacheModel.NONE ? trailersSizeMax + Integer.BYTES : 0);
+                final int trailersMax = transformValue != KafkaCacheModel.NONE ? trailersSizeMax : 0;
                 final long timestamp = kafkaFetchDataEx.timestamp();
                 final KafkaTimestampType timestampType = kafkaFetchDataEx.timestampType().get();
                 final long producerId = kafkaFetchDataEx.producerId();
@@ -972,7 +984,7 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
 
                 final KafkaCachePartition.Node head = partition.head();
                 final KafkaCachePartition.Node nextHead =
-                        partition.newHeadIfNecessary(partitionOffset, key, valueLength, valuePaddingMax, headersSizeMax);
+                        partition.newHeadIfNecessary(partitionOffset, key, valueLength, valuePaddingMax, headersMax, trailersMax);
 
                 final long nextOffset = partition.nextOffset(defaultOffset);
                 assert partitionOffset >= 0 && partitionOffset >= nextOffset
@@ -1001,15 +1013,19 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
                         this::onServerFanoutInitialSignalSegmentDelete);
                 }
 
-                IntFunction<KafkaCacheEntryFW> findAncestor =
-                    kh -> findAndMarkAncestor(key, nextHead, kh, partitionOffset);
+                this.ancestorKey = key;
+                this.ancestorHead = nextHead;
+                this.ancestorDescendantOffset = partitionOffset;
                 final int entryFlags =
                     (hasSkip(flags) ? CACHE_ENTRY_FLAGS_ABORTED : 0x00) |
                     (timestampType == AUTHORITATIVE ? CACHE_ENTRY_FLAGS_AUTHORITATIVE : 0x00);
                 partition.writeEntryStart(context, traceId, routedId, NO_AUTHORIZATION, partitionOffset, entryMark, valueMark,
                     valueLimit, headersMark, timestamp, timestampType, producerId, key, valueLength, valuePaddingMax,
-                    headersMax, trailersSizeMax, findAncestor, entryFlags, deltaType, valueFragment, transformKey,
+                    headersMax, trailersSizeMax, ancestorFinder, entryFlags, deltaType, valueFragment, transformKey,
                     transformValue, transformKeyEnvelope, transformValueEnvelope, verbose);
+
+                this.ancestorKey = null;
+                this.ancestorHead = null;
             }
 
             if (valueFragment != null)
@@ -1041,10 +1057,46 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
                 this.stableOffset = stableOffset;
                 this.latestOffset = latestOffset;
 
-                members.forEach(s -> s.doServerReplyFlushIfNecessary(traceId));
+                this.flushTraceId = traceId;
+                members.forEach(memberFlusher);
             }
 
             doServerFanoutReplyWindow(traceId, 0, replyMax);
+        }
+
+        private KafkaCacheEntryFW findAncestor(
+            int keyHash)
+        {
+            return findAndMarkAncestor(ancestorKey, ancestorHead, keyHash, ancestorDescendantOffset);
+        }
+
+        private void flushMember(
+            KafkaCacheServerFetchStream member)
+        {
+            member.doServerReplyFlushIfNecessary(flushTraceId);
+        }
+
+        private int flushExLength()
+        {
+            if (flushExLength == 0 ||
+                flushExPartitionOffset != partitionOffset ||
+                flushExStableOffset != stableOffset ||
+                flushExLatestOffset != latestOffset)
+            {
+                flushExLength = kafkaFlushExRW.wrap(flushExBuffer, 0, flushExBuffer.capacity())
+                    .typeId(kafkaTypeId)
+                    .fetch(f -> f.partition(p -> p.partitionId(partition.id())
+                                                  .partitionOffset(partitionOffset)
+                                                  .stableOffset(stableOffset)
+                                                  .latestOffset(latestOffset)))
+                    .build()
+                    .sizeof();
+                flushExPartitionOffset = partitionOffset;
+                flushExStableOffset = stableOffset;
+                flushExLatestOffset = latestOffset;
+            }
+
+            return flushExLength;
         }
 
         private KafkaCacheEntryFW findAndMarkAncestor(
@@ -1497,6 +1549,13 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
             else
             {
                 state = StreamState.openingInitial(state);
+
+                KafkaCacheServerMetaWatch.open(context, supplyCacheRoute.apply(group.routedId), group.originId, group.originId,
+                    authorization, group.partition.topic(),
+                    context.resolveAffinityId(
+                        KafkaCacheRoute.partitionPlacementKey(group.partition.topic(), group.partition.id())),
+                    traceId);
+
                 group.onServerFanoutMemberOpening(traceId, this);
             }
         }
@@ -1630,14 +1689,7 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
 
             doFlush(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
                     traceId, authorization, 0L, reserved,
-                ex -> ex.set((b, o, l) -> kafkaFlushExRW.wrap(b, o, l)
-                        .typeId(kafkaTypeId)
-                        .fetch(f -> f.partition(p -> p.partitionId(group.partition.id())
-                                                      .partitionOffset(group.partitionOffset)
-                                                      .stableOffset(group.stableOffset)
-                                                      .latestOffset(group.latestOffset)))
-                        .build()
-                        .sizeof()));
+                ex -> ex.set(group.flushExBuffer, 0, group.flushExLength()));
 
             replySeq += reserved;
 

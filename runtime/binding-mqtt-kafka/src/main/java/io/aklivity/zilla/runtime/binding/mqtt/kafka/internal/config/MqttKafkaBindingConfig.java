@@ -22,7 +22,6 @@ import java.util.List;
 import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Collectors;
 
 import io.aklivity.zilla.config.binding.mqtt.kafka.MqttKafkaConditionKind;
 import io.aklivity.zilla.config.binding.mqtt.kafka.MqttKafkaOptionsConfig;
@@ -34,8 +33,6 @@ import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.Array32FW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttQoS;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttTopicFilterFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.String16FW;
-import io.aklivity.zilla.runtime.engine.EngineContext;
-import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 public class MqttKafkaBindingConfig
 {
@@ -50,7 +47,6 @@ public class MqttKafkaBindingConfig
     public final MqttKafkaOptionsConfig options;
     public final List<MqttKafkaRouteConfig> routes;
     public final List<Function<String, String>> clients;
-    public final StoreHandler store;
 
     public MqttKafkaSessionFactory.KafkaSignalStream willProxy;
     public int capabilities;
@@ -61,8 +57,7 @@ public class MqttKafkaBindingConfig
     private final String16FW retainedTopic;
 
     public MqttKafkaBindingConfig(
-        BindingConfig binding,
-        EngineContext context)
+        BindingConfig binding)
     {
         this.id = binding.id;
         this.kind = binding.kind;
@@ -75,9 +70,6 @@ public class MqttKafkaBindingConfig
                 options.clients != null &&
                 options.clients.stream().anyMatch(r::matchesClient))
             .toList();
-        this.store = options.store != null
-            ? context.supplyStore(binding.resolveId.applyAsLong(options.store))
-            : null;
         this.publishQosMax = MqttQoS.valueOf(options.publish.qosMax.toUpperCase());
         this.messagesTopic = new String16FW(options.topics.messages);
         this.sessionsTopic = new String16FW(options.topics.sessions);
@@ -87,50 +79,85 @@ public class MqttKafkaBindingConfig
     public MqttKafkaRouteConfig resolve(
         long authorization)
     {
-        return routes.stream()
-            .filter(r -> r.authorized(authorization))
-            .findFirst()
-            .orElse(null);
+        MqttKafkaRouteConfig resolved = null;
+
+        for (int index = 0; resolved == null && index < routes.size(); index++)
+        {
+            final MqttKafkaRouteConfig route = routes.get(index);
+            if (route.authorized(authorization))
+            {
+                resolved = route;
+            }
+        }
+
+        return resolved;
     }
 
     public MqttKafkaRouteConfig resolve(
         long authorization,
         String topic)
     {
-        return routes.stream()
-            .filter(r -> r.authorized(authorization) && r.matches(topic, MqttKafkaConditionKind.PUBLISH))
-            .findFirst()
-            .orElse(null);
+        MqttKafkaRouteConfig resolved = null;
+
+        for (int index = 0; resolved == null && index < routes.size(); index++)
+        {
+            final MqttKafkaRouteConfig route = routes.get(index);
+            if (route.authorized(authorization) && route.matches(topic, MqttKafkaConditionKind.PUBLISH))
+            {
+                resolved = route;
+            }
+        }
+
+        return resolved;
     }
 
     public List<MqttKafkaRouteConfig> resolveAll(
         long authorization,
         Array32FW<MqttTopicFilterFW> filters)
     {
-        return routes.stream()
-            .filter(r -> filters.anyMatch(f -> subscribes(r, authorization, f.pattern().asString(), f.shareName().asString())))
-            .collect(Collectors.toList());
+        final List<MqttKafkaRouteConfig> resolved = new ArrayList<>(routes.size());
+
+        for (int index = 0; index < routes.size(); index++)
+        {
+            final MqttKafkaRouteConfig route = routes.get(index);
+            if (filters.anyMatch(f -> subscribes(route, authorization, f.pattern().asString(), f.shareName().asString())))
+            {
+                resolved.add(route);
+            }
+        }
+
+        return resolved;
     }
 
     public int resolveSubscribeReasonCode(
         long authorization,
-        String topic)
+        CharSequence topic)
     {
         return resolveSubscribeReasonCode(authorization, topic, null);
     }
 
     public int resolveSubscribeReasonCode(
         long authorization,
-        String topic,
+        CharSequence topic,
         String share)
     {
-        return routes.stream().anyMatch(r -> subscribes(r, authorization, topic, share)) ? SUCCESS : UNSPECIFIED_ERROR;
+        int reasonCode = UNSPECIFIED_ERROR;
+
+        for (int index = 0; reasonCode != SUCCESS && index < routes.size(); index++)
+        {
+            if (subscribes(routes.get(index), authorization, topic, share))
+            {
+                reasonCode = SUCCESS;
+            }
+        }
+
+        return reasonCode;
     }
 
     private boolean subscribes(
         MqttKafkaRouteConfig route,
         long authorization,
-        String topic,
+        CharSequence topic,
         String share)
     {
         return route.authorized(authorization) && route.matches(topic, share, MqttKafkaConditionKind.SUBSCRIBE);
@@ -138,8 +165,15 @@ public class MqttKafkaBindingConfig
 
     public MqttQoS publishQosMax()
     {
-        return routes.stream().noneMatch(r -> r.with != null && r.with.containsParams()) ?
-            publishQosMax : AT_LEAST_ONCE;
+        boolean parameterized = false;
+
+        for (int index = 0; !parameterized && index < routes.size(); index++)
+        {
+            final MqttKafkaRouteConfig route = routes.get(index);
+            parameterized = route.with != null && route.with.containsParams();
+        }
+
+        return parameterized ? AT_LEAST_ONCE : publishQosMax;
     }
 
     public String16FW messagesTopic()

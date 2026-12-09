@@ -146,8 +146,8 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
         this.signaler = signaler;
         this.streamFactory = streamFactory;
         this.resolveSasl = resolveSasl;
-        this.writeBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
-        this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
+        this.writeBuffer = context.writeBuffer("write");
+        this.extBuffer = context.writeBuffer("extension");
         this.decodePool = context.bufferPool();
         this.encodePool = context.bufferPool();
         this.supplyBinding = supplyBinding;
@@ -504,9 +504,8 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
                 break decode;
             }
 
-            progress = responseHeader.limit();
-
-            final InitProducerIdResponseFW initProducerIdResponse = initProducerrIdResponseRO.tryWrap(buffer, progress, limit);
+            final InitProducerIdResponseFW initProducerIdResponse =
+                initProducerrIdResponseRO.tryWrap(buffer, responseHeader.limit(), limit);
             if (initProducerIdResponse == null)
             {
                 break decode;

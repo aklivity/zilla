@@ -36,7 +36,11 @@ public class EngineMetricGroupTest
             "engine.workers.capacity",
             "engine.workers.count",
             "engine.workers.listeners.bound",
-            "engine.workers.listeners.unbound"));
+            "engine.workers.listeners.unbound",
+            "engine.workers.usage.rebalanced",
+            "engine.buffer.pool.refusals",
+            "engine.buffer.pool.overflows",
+            "engine.buffer.pool.overflow.usage"));
     }
 
     @Test
@@ -57,5 +61,45 @@ public class EngineMetricGroupTest
         assertThat(metric.name(), equalTo("engine.workers.listeners.unbound"));
         assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+    }
+
+    @Test
+    public void shouldSupplyUsageRebalancedCounter()
+    {
+        Metric metric = group.supply("engine.workers.usage.rebalanced");
+
+        assertThat(metric.name(), equalTo("engine.workers.usage.rebalanced"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+    }
+
+    @Test
+    public void shouldSupplyBufferPoolRefusalsCounter()
+    {
+        Metric metric = group.supply("engine.buffer.pool.refusals");
+
+        assertThat(metric.name(), equalTo("engine.buffer.pool.refusals"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+    }
+
+    @Test
+    public void shouldSupplyBufferPoolOverflowsCounter()
+    {
+        Metric metric = group.supply("engine.buffer.pool.overflows");
+
+        assertThat(metric.name(), equalTo("engine.buffer.pool.overflows"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+    }
+
+    @Test
+    public void shouldSupplyBufferPoolOverflowUsageGauge()
+    {
+        Metric metric = group.supply("engine.buffer.pool.overflow.usage");
+
+        assertThat(metric.name(), equalTo("engine.buffer.pool.overflow.usage"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(metric.unit(), equalTo(Metric.Unit.BYTES));
     }
 }
