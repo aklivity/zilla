@@ -210,6 +210,61 @@ public interface EngineContext
     }
 
     /**
+     * Resolves the affinity of every worker within the given scope, ordered by engine node and
+     * then by worker index.
+     * <p>
+     * With {@link AffinityScope#LOCAL} the result holds every worker of this engine node. With
+     * {@link AffinityScope#DEFAULT} it holds every worker of every engine node known to the
+     * router, including the workers of this engine node. The result includes the affinity of the
+     * calling worker, see {@link #affinity()}.
+     * </p>
+     * <p>
+     * A result in {@link AffinityScope#DEFAULT} may name workers of remote engine nodes, so callers
+     * must first resolve the routed binding via {@link #resolveRoutedId(long, long)} before
+     * calling {@link #supplyInitialId(long, long)}.
+     * </p>
+     * <p>
+     * Returns the affinity of the calling worker only by default: no other worker is known.
+     * </p>
+     *
+     * @param scope  the scope within which to enumerate workers
+     * @return the affinity values of the workers within the scope
+     */
+    default long[] resolveAffinityIds(
+        AffinityScope scope)
+    {
+        return new long[] {affinity()};
+    }
+
+    /**
+     * Registers a listener that runs on this worker's thread whenever the affinities known to the
+     * router change, such as when an engine node joins or leaves. On notification, callers
+     * enumerate the workers again with {@link #resolveAffinityIds(AffinityScope)}.
+     * <p>
+     * Must be called from this worker's thread. The listener is not notified by default.
+     * </p>
+     *
+     * @param listener  the listener to register
+     */
+    default void addAffinityListener(
+        Runnable listener)
+    {
+    }
+
+    /**
+     * Unregisters a listener previously registered with {@link #addAffinityListener(Runnable)}.
+     * <p>
+     * Must be called from this worker's thread. Has no effect if the listener is not registered.
+     * </p>
+     *
+     * @param listener  the listener to unregister
+     */
+    default void removeAffinityListener(
+        Runnable listener)
+    {
+    }
+
+    /**
      * Resolves the binding id that a stream carrying the given affinity should actually be
      * routed to, e.g. redirecting to a different binding when the affinity designates a
      * remote engine node. Identity by default: {@code routedId} unchanged, meaning no
