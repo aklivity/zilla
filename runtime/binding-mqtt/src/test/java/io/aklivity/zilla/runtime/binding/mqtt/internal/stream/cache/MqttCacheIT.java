@@ -156,6 +156,25 @@ public class MqttCacheIT
     @Test
     @Configuration("cache.publish.async.yaml")
     @Specification({
+        "${downstream}/subscribe.get.retained.many.subscribers/client"})
+    public void shouldSubscribeGetRetainedManySubscribers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    @Specification({
+        "${downstream}/subscribe.get.retained.many.subscribers/client"})
+    public void shouldSubscribeGetRetainedManySubscribersAcrossWorkers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
         "${downstream}/subscribe.get.retained.replaced/client"})
     public void shouldSubscribeGetRetainedReplaced() throws Exception
     {
