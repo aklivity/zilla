@@ -822,6 +822,7 @@ public final class MqttServerFactory implements MqttStreamFactory
         MessageConsumer sender,
         long originId,
         long routedId,
+        long redirectedId,
         long streamId,
         long sequence,
         long acknowledge,
@@ -843,6 +844,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             .traceId(traceId)
             .authorization(authorization)
             .affinity(affinity)
+            .redirectedId(redirectedId)
             .extension(extension.buffer(), extension.offset(), extension.sizeof())
             .build();
 
@@ -7893,6 +7895,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
             private long originId;
             private long routedId;
+            private long redirectedId;
             private long initialId;
             private long replyId;
             private long budgetId;
@@ -7922,6 +7925,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                 this.subscriptions = Collections.emptyList();
                 this.originId = originId;
                 this.routedId = resolveRoutedId(routedId, clientId().asString());
+                this.redirectedId = routedId != this.routedId ? routedId : 0L;
                 this.initialId = supplyRoutedInitialId(routedId, clientId().asString());
                 this.replyId = supplyReplyId.applyAsLong(initialId);
                 this.packetId = packetId;
@@ -8581,9 +8585,8 @@ public final class MqttServerFactory implements MqttStreamFactory
                     assert state == 0;
                     state = StreamState.openingInitial(state);
 
-                    application = newStream(this::onSession, originId, routedId, initialId, initialSeq, initialAck, state,
-                            initialMax,
-                        traceId, sessionId, affinity, beginEx);
+                    application = newStream(this::onSession, originId, routedId, redirectedId, initialId,
+                        initialSeq, initialAck, state, initialMax, traceId, sessionId, affinity, beginEx);
 
                     doSessionWindow(traceId, 0, 0);
                 }
@@ -8856,7 +8859,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                                 .qos(qos))
                         .build();
 
-                    application = newStream(this::onPublish, originId, routedId, initialId, initialSeq, initialAck, state,
+                    application = newStream(this::onPublish, originId, routedId, 0L, initialId, initialSeq, initialAck, state,
                             initialMax,
                         traceId, sessionId, affinity, beginEx);
 
@@ -9628,7 +9631,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                     })
                     .build();
 
-                application = newStream(this::onSubscribe, originId, routedId, initialId, initialSeq, initialAck, state,
+                application = newStream(this::onSubscribe, originId, routedId, 0L, initialId, initialSeq, initialAck, state,
                         initialMax,
                     traceId, sessionId, affinity, beginEx);
 
