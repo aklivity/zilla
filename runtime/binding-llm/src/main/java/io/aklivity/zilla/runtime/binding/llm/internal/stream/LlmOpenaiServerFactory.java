@@ -3108,7 +3108,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private final LlmReasoningScanner scanner;
         private LlmSectionType scanType;
         private int scanSections;
-        private final JsonGeneratorEx generator;
         private long scanTraceId;
         private long scanAuthorization;
         private final LlmOutputSink blockSink = (buffer, offset, length, last) ->
@@ -3135,7 +3134,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             this.deauthorize = deauthorize;
             this.parser = JsonEx.createParser(PARSER_CONFIG);
             this.scanner = new LlmReasoningScanner(LlmReasoningTags.DEFAULTS);
-            this.generator = JsonEx.createGenerator();
             this.probe = new LlmOpenaiAttributeProbe();
             this.blockAttributes = new LlmSectionAttributes();
             this.sentAttributes = new LlmSectionAttributes();
