@@ -59,6 +59,7 @@ import io.aklivity.zilla.runtime.binding.llm.internal.types.stream.LlmFlushExFW;
 import io.aklivity.zilla.runtime.binding.llm.internal.types.stream.LlmResetExFW;
 import io.aklivity.zilla.runtime.binding.llm.internal.types.stream.LlmSectionDataExFW;
 import io.aklivity.zilla.runtime.binding.llm.internal.types.stream.LlmSectionType;
+import io.aklivity.zilla.runtime.binding.llm.internal.types.stream.LlmSectionTypeFW;
 import io.aklivity.zilla.runtime.binding.llm.internal.types.stream.LlmUsageFW;
 import io.aklivity.zilla.runtime.binding.llm.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.llm.internal.types.stream.WindowFW;
@@ -197,6 +198,11 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private final LlmReplyFrameFW.Builder replyFrameRW = new LlmReplyFrameFW.Builder();
     private final LlmReplyFrameFW replyFrameRO = new LlmReplyFrameFW();
     private final Array32FW<HttpHeaderFW> eventHeadersRO = new Array32FW<>(new HttpHeaderFW());
+    private LlmSectionType appDataType;
+    private int appDataMessage;
+    private LlmSectionAttributes appDataAttributes;
+    private final Consumer<LlmSectionTypeFW.Builder> appDataTypeItem = t -> t.set(appDataType);
+    private final Consumer<LlmSectionDataExFW.Builder> appDataSection = this::writeAppDataSection;
     private DirectBufferEx beginStatus;
     private DirectBufferEx beginContentType;
     private final Consumer<HttpHeaderFW.Builder> statusHeader =
@@ -461,6 +467,20 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     {
         final DirectBufferEx value = headers.get(name, 0);
         return value != null ? value.getStringWithoutLengthUtf8(0, value.capacity()) : null;
+    }
+
+    private void writeAppDataSection(
+        LlmSectionDataExFW.Builder section)
+    {
+        if (appDataType != null)
+        {
+            section.type(appDataTypeItem).message(appDataMessage);
+        }
+
+        if (appDataAttributes != null)
+        {
+            appDataAttributes.writeTo(section);
+        }
     }
 
     private static DirectBufferEx asBuffer(
@@ -6249,20 +6269,13 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             if (type != null || attributes != null && attributes.present())
             {
+                appDataType = type;
+                appDataMessage = message;
+                appDataAttributes = attributes;
+
                 final LlmDataExFW dataEx = llmDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
                     .typeId(llmTypeId)
-                    .section(x ->
-                    {
-                        if (type != null)
-                        {
-                            x.type(t -> t.set(type)).message(message);
-                        }
-
-                        if (attributes != null)
-                        {
-                            attributes.writeTo(x);
-                        }
-                    })
+                    .section(appDataSection)
                     .build();
 
                 builder.extension(dataEx.buffer(), dataEx.offset(), dataEx.sizeof());
