@@ -39,6 +39,7 @@ import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttBinding;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttCacheRing;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttRetainedReplica;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttTopicFilterTrie;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttBindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttRouteConfig;
@@ -250,6 +251,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Map<String, List<Subscription>> groups = new HashMap<>();
         private final Map<String, List<PeerSubscribeStream>> groupFeeds = new HashMap<>();
         private final Map<String, PeerPublishStream> peerPublishes = new LinkedHashMap<>(16, 0.75f, true);
+        private final Map<String, PeerFilter> peerFilters = new HashMap<>();
         private UpstreamSessionStream upstream;
 
         private CacheBinding(
@@ -436,25 +438,53 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 groups.computeIfAbsent(key, k -> new ArrayList<>()).add(subscription);
                 groupFeeds.computeIfAbsent(key, k -> openPeers(subscription.pattern, subscription.flags, null, key));
             }
-            else if (!peer && wildcard)
+            else if (!peer && (wildcard || owner != context.affinity()))
             {
-                subscription.peers.addAll(openPeers(subscription.pattern, subscription.flags, subscription, null));
+                final PeerFilter filter = peerFilters.computeIfAbsent(subscription.pattern,
+                    pattern -> openPeerFilter(pattern, wildcard, owner));
+                subscription.peerFilter = filter;
+                filter.join(subscription);
             }
-            else if (!peer && owner != context.affinity())
+        }
+
+        private PeerFilter openPeerFilter(
+            String pattern,
+            boolean wildcard,
+            long owner)
+        {
+            final PeerFilter filter = new PeerFilter(pattern);
+
+            if (wildcard)
             {
-                final PeerSubscribeStream stream = new PeerSubscribeStream(this, owner, subscription.pattern,
-                    subscription.flags, subscription, null);
+                filter.streams.addAll(openPeers(pattern, SEND_RETAINED_FLAG, filter, null));
+            }
+            else
+            {
+                final PeerSubscribeStream stream = new PeerSubscribeStream(this, owner, pattern, SEND_RETAINED_FLAG,
+                    filter, null);
                 stream.doInitialBegin();
-                subscription.peers.add(stream);
+                filter.streams.add(stream);
             }
+
+            return filter;
         }
 
         private void unregister(
             Subscription subscription)
         {
             subscriptions.remove(subscription.pattern, subscription);
-            subscription.peers.forEach(PeerSubscribeStream::doInitialEnd);
-            subscription.peers.clear();
+
+            final PeerFilter filter = subscription.peerFilter;
+            if (filter != null)
+            {
+                subscription.peerFilter = null;
+
+                if (filter.leave(subscription))
+                {
+                    peerFilters.remove(filter.pattern);
+                    filter.streams.forEach(PeerSubscribeStream::doInitialEnd);
+                }
+            }
 
             if (subscription.shareName != null)
             {
@@ -479,7 +509,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private List<PeerSubscribeStream> openPeers(
             String pattern,
             int flags,
-            Subscription target,
+            PeerFilter filter,
             String groupKey)
         {
             final List<PeerSubscribeStream> peers = new ArrayList<>();
@@ -489,7 +519,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final long owner = context.resolveAffinityId(worker);
                 if (owner != context.affinity())
                 {
-                    final PeerSubscribeStream stream = new PeerSubscribeStream(this, owner, pattern, flags, target,
+                    final PeerSubscribeStream stream = new PeerSubscribeStream(this, owner, pattern, flags, filter,
                         groupKey);
                     stream.doInitialBegin();
                     peers.add(stream);
@@ -549,7 +579,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final int subscriptionId;
         private final int qos;
         private final int flags;
-        private final List<PeerSubscribeStream> peers = new ArrayList<>();
+        private PeerFilter peerFilter;
 
         private Subscription(
             CacheSubscribeStream stream,
@@ -570,6 +600,87 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private String groupKey()
         {
             return shareName + "/" + pattern;
+        }
+    }
+
+    private final class PeerFilter
+    {
+        private final String pattern;
+        private final List<PeerSubscribeStream> streams = new ArrayList<>();
+        private final List<Subscription> targets = new ArrayList<>();
+        private final MqttRetainedReplica<Message> retained = new MqttRetainedReplica<>();
+
+        private PeerFilter(
+            String pattern)
+        {
+            this.pattern = pattern;
+        }
+
+        private void join(
+            Subscription target)
+        {
+            targets.add(target);
+
+            if ((target.flags & SEND_RETAINED_FLAG) != 0)
+            {
+                retained.forEachMatching(pattern, message ->
+                {
+                    final Delivery delivery = new Delivery(message);
+                    delivery.add(target, true);
+                    target.stream.enqueue(delivery);
+                });
+            }
+        }
+
+        private boolean leave(
+            Subscription target)
+        {
+            targets.remove(target);
+
+            return targets.isEmpty();
+        }
+
+        private void deliver(
+            Message message,
+            boolean replay)
+        {
+            if (replay || (message.flags & RETAIN_FLAG) != 0)
+            {
+                if (message.payloadLength == 0)
+                {
+                    retained.clear(message.topic);
+                }
+                else
+                {
+                    retained.retain(message.topic, message.heap());
+                }
+            }
+
+            if (targets.size() == 1)
+            {
+                final Subscription target = targets.get(0);
+
+                if (!replay || (target.flags & SEND_RETAINED_FLAG) != 0)
+                {
+                    final Delivery delivery = new Delivery(message);
+                    delivery.add(target, replay);
+                    target.stream.enqueue(delivery);
+                }
+            }
+            else
+            {
+                final Map<CacheSubscribeStream, Delivery> deliveries = new IdentityHashMap<>();
+
+                for (Subscription target : targets)
+                {
+                    if (!replay || (target.flags & SEND_RETAINED_FLAG) != 0)
+                    {
+                        deliveries.computeIfAbsent(target.stream, stream -> new Delivery(message)).add(target, replay);
+                    }
+                }
+
+                deliveries.forEach((stream, delivery) -> stream.enqueue(delivery));
+            }
         }
     }
 
@@ -2118,7 +2229,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final long owner;
         private final String pattern;
         private final int filterFlags;
-        private final Subscription target;
+        private final PeerFilter filter;
         private final String groupKey;
 
         private boolean assembling;
@@ -2135,7 +2246,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             long owner,
             String pattern,
             int filterFlags,
-            Subscription target,
+            PeerFilter filter,
             String groupKey)
         {
             super(null, cache.id, cache.id, 0L, 0L, 0L);
@@ -2143,7 +2254,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.owner = owner;
             this.pattern = pattern;
             this.filterFlags = filterFlags;
-            this.target = target;
+            this.filter = filter;
             this.groupKey = groupKey;
         }
 
@@ -2267,9 +2378,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 }
                 else
                 {
-                    final Delivery delivery = new Delivery(message);
-                    delivery.add(target, assemblyReplay);
-                    target.stream.enqueue(delivery);
+                    filter.deliver(message, assemblyReplay);
                 }
             }
 
