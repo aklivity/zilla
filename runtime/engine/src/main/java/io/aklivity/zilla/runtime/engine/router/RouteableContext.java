@@ -84,4 +84,16 @@ public interface RouteableContext
      */
     StoreHandler supplyStore(
         long storeId);
+
+    /**
+     * Notifies the engine that the affinities known to the router have changed, such as when
+     * an engine node joins or leaves.
+     * <p>
+     * May be called from any thread. The engine notifies the affinity listeners of its workers
+     * on their own threads.
+     * </p>
+     */
+    default void affinityChanged()
+    {
+    }
 }

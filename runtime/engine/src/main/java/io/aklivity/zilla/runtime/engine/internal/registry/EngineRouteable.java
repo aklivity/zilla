@@ -31,19 +31,22 @@ final class EngineRouteable implements RouteableContext
     private final Consumer<NamespaceConfig> attachComposite;
     private final Consumer<NamespaceConfig> detachComposite;
     private final LongFunction<StoreHandler> supplyStore;
+    private final Runnable affinityChanged;
 
     EngineRouteable(
         Configuration config,
         BindingHandler streamFactory,
         Consumer<NamespaceConfig> attachComposite,
         Consumer<NamespaceConfig> detachComposite,
-        LongFunction<StoreHandler> supplyStore)
+        LongFunction<StoreHandler> supplyStore,
+        Runnable affinityChanged)
     {
         this.config = config;
         this.streamFactory = streamFactory;
         this.attachComposite = attachComposite;
         this.detachComposite = detachComposite;
         this.supplyStore = supplyStore;
+        this.affinityChanged = affinityChanged;
     }
 
     @Override
@@ -77,5 +80,11 @@ final class EngineRouteable implements RouteableContext
         long storeId)
     {
         return supplyStore.apply(storeId);
+    }
+
+    @Override
+    public void affinityChanged()
+    {
+        affinityChanged.run();
     }
 }
