@@ -645,6 +645,18 @@ public final class FlyweightGenerator extends ClassSpecGenerator
                       .build();
         }
 
+        private CodeBlock rejectExpandable()
+        {
+            return accessor == Accessor.SEGMENT
+                ? CodeBlock.builder()
+                    .beginControlFlow("if (buffer.isExpandable())")
+                    .addStatement("throw new $T($S + buffer.getClass().getName())", IllegalArgumentException.class,
+                        "A segment builder cannot wrap an expandable buffer: ")
+                    .endControlFlow()
+                    .build()
+                : CodeBlock.of("");
+        }
+
         private MethodSpec wrapMethod()
         {
             return methodBuilder("wrap")
@@ -653,6 +665,7 @@ public final class FlyweightGenerator extends ClassSpecGenerator
                       .addParameter(MUTABLE_DIRECT_BUFFER_TYPE, "buffer")
                       .addParameter(int.class, "offset")
                       .addParameter(int.class, "maxLimit")
+                      .addCode(rejectExpandable())
                       .addStatement("this.buffer = buffer")
                       .addStatement("this.segment = buffer.segment()")
                       .addCode(resolveBase("buffer"))
