@@ -85,6 +85,13 @@ public class SegmentFlavorStructDifferentialTest
         "inner.ListWithMissingFieldByteFW",
         "inner.ListWithPhysicalAndLogicalLengthFW",
         "inner.ListWithEnumFW",
+        "inner.VariantOfListFW",
+        "inner.ListFromVariantOfListFW",
+        "inner.ListWithTypedefFW",
+        "inner.ListWithArrayFW",
+        "inner.ListWithMapFW",
+        "inner.ListWithConstrainedMapFW",
+        "inner.ListWithEnumAndVariantWithDefaultFW",
         "listFixed.ListOfPrimitivesFW",
         "listFixedNetwork.ListOfPrimitivesNetworkFW",
         "inner.IntegerFixedArraysFW",
@@ -300,6 +307,10 @@ public class SegmentFlavorStructDifferentialTest
         catch (InvocationTargetException ex)
         {
             result = "threw " + ex.getCause().getClass().getName();
+        }
+        catch (AssertionError ex)
+        {
+            result = "asserted " + ex.getMessage();
         }
         catch (Exception ex)
         {
