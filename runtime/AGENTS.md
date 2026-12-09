@@ -398,15 +398,25 @@ Room and credit come from the span, not from `slotCapacity()`:
   initialised from the shared value, raise it to at least `capacity(decodeSlot)` after a
   successful `reacquire`, and send a new WINDOW with the larger maximum, because buffered
   bytes are not acknowledged until the unit is consumed and the window must cover it. Never
-  shrink it mid-stream, and keep it within the pool's maximum span capacity.
+  retract credit already granted: `acknowledge + maximum` must not decrease, so the maximum
+  comes back down only together with an equal rise in `acknowledge`, as described in
+  [Credit while a unit is held](#credit-while-a-unit-is-held). Keep it within the pool's
+  maximum span capacity.
 - Grant upstream credit from the room in your own slot, as described in
   [Flow control is the contract](#flow-control-is-the-contract).
 
 A request above the maximum span capacity (`buffer.span.capacity`) or with no
 contiguous span free returns `NO_SLOT` and increments the
-`engine.buffer.pool.exhausted` counter. The pool must cover one slot per stream
+`engine.buffer.pool.refusals` counter. The pool must cover one slot per stream
 plus the spans held at the same time; see
 [engine/AGENTS.md](engine/AGENTS.md#buffer-pool-sizing).
+
+For a rare unit above the maximum span capacity, the pool can serve it from a
+separate direct buffer when `buffer.pool.overflow.capacity` is set. The handle
+works as any other: `capacity(slot)` and `buffer(slot)` cover the whole buffer, the
+size changes only on `reacquire`, and `release(slot)` frees it, so the binding code
+does not change. It is not a substitute for sizing the pool, because it is memory
+outside the pool's budget; a binding should still treat `NO_SLOT` as a refusal.
 
 ### Network decode strategy
 
@@ -628,6 +638,32 @@ overshoot.
   leaks into the other.
 - Do not use fixed slack, a fraction of the credit, or a reject-on-overshoot
   guard as a substitute for sizing by credit.
+
+#### Credit while a unit is held
+
+The credit a sender holds is `acknowledge + maximum - sequence`. Two things
+must hold at all times: `acknowledge` never decreases, and `acknowledge +
+maximum` never decreases, so a WINDOW can add credit but never take back credit
+already granted. The factories assert it as `maximum + acknowledge >=
+initialMax + initialAck`.
+
+Some units cannot be consumed until they are complete: input accumulated in the
+decode slot until the whole unit has arrived, or output staged in the encode
+slot until it can be committed. While such a unit is held:
+
+- Grant room by raising `maximum` and leave `acknowledge` where it is. The held
+  bytes are not consumed, so they stay unacknowledged, and the sum grows, which
+  is allowed. Bound the grant by the free room in your own span, so buffering on
+  one side never leaks into the other.
+- When the unit is consumed, the acknowledgements that follow each raise
+  `acknowledge` and lower `maximum` by the same amount in the same WINDOW. The
+  sum is unchanged, so no granted credit is retracted, and `maximum` returns to
+  its resting value once the unit has drained.
+- Do not withhold credit to pause the sender of a unit that has not finished.
+  The unit completes only when the rest of its bytes arrive, so keep granting
+  room up to the span maximum. A unit that does not fit in that room is refused:
+  `reacquire` returns `NO_SLOT`, and the binding takes its failure path for that
+  unit.
 
 ---
 

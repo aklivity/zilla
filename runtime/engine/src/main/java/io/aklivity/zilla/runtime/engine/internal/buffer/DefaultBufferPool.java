@@ -22,7 +22,10 @@ import java.nio.ByteBuffer;
 import java.util.BitSet;
 import java.util.function.LongConsumer;
 
+import org.agrona.BufferUtil;
 import org.agrona.collections.Hashing;
+import org.agrona.collections.Int2ObjectHashMap;
+import org.agrona.collections.IntArrayList;
 import org.agrona.collections.MutableInteger;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.AtomicBufferEx;
@@ -37,6 +40,10 @@ import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
  * a poolBuffer that can be used to store data in it, growing the span, and releasing it once it is no longer needed.
  * <p>
  * The pool trailer records, for the first slot of each span, the owner stream identifier and the span length.
+ * <p>
+ * When an overflow capacity is configured, a request above the maximum span capacity is served by a separate
+ * direct buffer of whole slots instead of a span, within a total and a per-span limit. Its handle is an index
+ * above the slots of the pool, and its size changes only when it is reacquired.
  * <b>Each instance of this class is assumed to be used by one and only one thread.</b>
  */
 public class DefaultBufferPool implements BufferPool
@@ -52,7 +59,12 @@ public class DefaultBufferPool implements BufferPool
     private final int maxSpanCapacity;
     private final AtomicBufferEx poolBuffer;
     private final ByteBuffer slotByteBuffer;
-    private final LongConsumer exhausted;
+    private final LongConsumer refusals;
+    private final LongConsumer overflows;
+    private final LongConsumer overflowUsage;
+    private final int maxOverflowSpanCapacity;
+    private final int overflowCapacity;
+    private final OverflowSpans overflowSpans;
 
     private final int bitsPerSlot;
     private final int hashMask;
@@ -72,10 +84,24 @@ public class DefaultBufferPool implements BufferPool
         int poolCapacity,
         int slotCapacity,
         int maxSpanCapacity,
-        LongConsumer exhausted)
+        LongConsumer refusals)
     {
-        this(slotCapacity, slotCountOf(poolCapacity, slotCapacity), maxSpanCapacity,
-                ByteBuffer.allocateDirect(totalCapacity(slotCapacity, slotCountOf(poolCapacity, slotCapacity))), exhausted);
+        this(poolCapacity, slotCapacity, maxSpanCapacity, 0, 0, refusals, value -> {}, value -> {});
+    }
+
+    public DefaultBufferPool(
+        int poolCapacity,
+        int slotCapacity,
+        int maxSpanCapacity,
+        int maxOverflowSpanCapacity,
+        int overflowCapacity,
+        LongConsumer refusals,
+        LongConsumer overflows,
+        LongConsumer overflowUsage)
+    {
+        this(slotCapacity, slotCountOf(poolCapacity, slotCapacity), maxSpanCapacity, maxOverflowSpanCapacity, overflowCapacity,
+                ByteBuffer.allocateDirect(totalCapacity(slotCapacity, slotCountOf(poolCapacity, slotCapacity))),
+                refusals, overflows, overflowUsage);
     }
 
     public DefaultBufferPool(
@@ -83,15 +109,19 @@ public class DefaultBufferPool implements BufferPool
         int slotCount,
         ByteBuffer poolByteBuffer)
     {
-        this(slotCapacity, slotCount, DEFAULT_MAX_SPAN_CAPACITY, poolByteBuffer, value -> {});
+        this(slotCapacity, slotCount, DEFAULT_MAX_SPAN_CAPACITY, 0, 0, poolByteBuffer, value -> {}, value -> {}, value -> {});
     }
 
     public DefaultBufferPool(
         int slotCapacity,
         int slotCount,
         int maxSpanCapacity,
+        int maxOverflowSpanCapacity,
+        int overflowCapacity,
         ByteBuffer poolByteBuffer,
-        LongConsumer exhausted)
+        LongConsumer refusals,
+        LongConsumer overflows,
+        LongConsumer overflowUsage)
     {
         if (!isZeroOrPowerOfTwo(slotCapacity))
         {
@@ -110,7 +140,12 @@ public class DefaultBufferPool implements BufferPool
         this.slotCapacity = slotCapacity;
         this.slotCount = slotCount;
         this.maxSpanCapacity = Math.max(slotCapacity, Math.min(maxSpanCapacity, capacity));
-        this.exhausted = exhausted;
+        this.refusals = refusals;
+        this.overflows = overflows;
+        this.overflowUsage = overflowUsage;
+        this.overflowCapacity = Math.max(0, overflowCapacity);
+        this.maxOverflowSpanCapacity = Math.max(0, Math.min(maxOverflowSpanCapacity, this.overflowCapacity));
+        this.overflowSpans = new OverflowSpans();
         this.bitsPerSlot = numberOfTrailingZeros(slotCapacity);
         this.hashMask = slotCount - 1;
         this.poolBuffer = new UnsafeBufferEx(poolByteBuffer).asNative();
@@ -124,7 +159,7 @@ public class DefaultBufferPool implements BufferPool
 
     public int acquiredSlots()
     {
-        return used.cardinality();
+        return used.cardinality() + overflowSpans.slots;
     }
 
     public int slotCount()
@@ -160,16 +195,24 @@ public class DefaultBufferPool implements BufferPool
     public int capacity(
         int slot)
     {
-        assert used.get(slot);
-        return spanLengthAt(slot) << bitsPerSlot;
+        return overflowed(slot)
+            ? overflowSpans.spans.get(slot - slotCount).byteBuffer().capacity()
+            : poolSpanCapacity(slot);
     }
 
     @Override
     public MutableDirectBufferEx buffer(
         int slot)
     {
-        assert used.get(slot);
-        slotBuffer.wrap(poolBuffer, slot << bitsPerSlot, spanLengthAt(slot) << bitsPerSlot);
+        if (overflowed(slot))
+        {
+            final OverflowSpan span = overflowSpans.spans.get(slot - slotCount);
+            slotBuffer.wrap(span.buffer(), 0, span.byteBuffer().capacity());
+        }
+        else
+        {
+            slotBuffer.wrap(poolBuffer, slot << bitsPerSlot, poolSpanCapacity(slot));
+        }
         return slotBuffer;
     }
 
@@ -177,12 +220,23 @@ public class DefaultBufferPool implements BufferPool
     public ByteBuffer byteBuffer(
         int slot)
     {
-        assert used.get(slot);
-        final int slotOffset = slot << bitsPerSlot;
-        slotByteBuffer.clear();
-        slotByteBuffer.position(slotOffset);
-        slotByteBuffer.limit(slotOffset + (spanLengthAt(slot) << bitsPerSlot));
-        return slotByteBuffer;
+        ByteBuffer byteBuffer;
+
+        if (overflowed(slot))
+        {
+            byteBuffer = overflowSpans.spans.get(slot - slotCount).byteBuffer();
+            byteBuffer.clear();
+        }
+        else
+        {
+            final int slotOffset = slot << bitsPerSlot;
+            slotByteBuffer.clear();
+            slotByteBuffer.position(slotOffset);
+            slotByteBuffer.limit(slotOffset + poolSpanCapacity(slot));
+            byteBuffer = slotByteBuffer;
+        }
+
+        return byteBuffer;
     }
 
     @Override
@@ -190,8 +244,15 @@ public class DefaultBufferPool implements BufferPool
         int slot,
         int offset)
     {
-        assert used.get(slot);
-        slotBuffer.wrap(poolBuffer, (slot << bitsPerSlot) + offset, (spanLengthAt(slot) << bitsPerSlot) - offset);
+        if (overflowed(slot))
+        {
+            final OverflowSpan span = overflowSpans.spans.get(slot - slotCount);
+            slotBuffer.wrap(span.buffer(), offset, span.byteBuffer().capacity() - offset);
+        }
+        else
+        {
+            slotBuffer.wrap(poolBuffer, (slot << bitsPerSlot) + offset, poolSpanCapacity(slot) - offset);
+        }
         return slotBuffer;
     }
 
@@ -203,12 +264,19 @@ public class DefaultBufferPool implements BufferPool
     public void release(
         int slot)
     {
-        assert used.get(slot);
-        final int spanLength = spanLengthAt(slot);
-        used.clear(slot, slot + spanLength);
-        availableSlots.value += spanLength;
-        poolBuffer.putLongOrdered(usedIndex + (slot << 3), 0L);
-        poolBuffer.putIntOrdered(lengthIndex + (slot << 2), 0);
+        if (overflowed(slot))
+        {
+            releaseOverflow(slot);
+        }
+        else
+        {
+            assert used.get(slot);
+            final int spanLength = spanLengthAt(slot);
+            used.clear(slot, slot + spanLength);
+            availableSlots.value += spanLength;
+            poolBuffer.putLongOrdered(usedIndex + (slot << 3), 0L);
+            poolBuffer.putIntOrdered(lengthIndex + (slot << 2), 0);
+        }
     }
 
     @Override
@@ -227,7 +295,12 @@ public class DefaultBufferPool implements BufferPool
     {
         this.availableSlots = that.availableSlots;
         this.bitsPerSlot = that.bitsPerSlot;
-        this.exhausted = that.exhausted;
+        this.refusals = that.refusals;
+        this.overflows = that.overflows;
+        this.overflowUsage = that.overflowUsage;
+        this.overflowCapacity = that.overflowCapacity;
+        this.maxOverflowSpanCapacity = that.maxOverflowSpanCapacity;
+        this.overflowSpans = that.overflowSpans;
         this.hashMask = that.hashMask;
         this.lengthIndex = that.lengthIndex;
         this.maxSpanCapacity = that.maxSpanCapacity;
@@ -243,16 +316,13 @@ public class DefaultBufferPool implements BufferPool
         long streamId,
         int minCapacity)
     {
-        int slot = NO_SLOT;
-
-        if (minCapacity <= maxSpanCapacity)
-        {
-            slot = acquireSpan(streamId, spanLengthOf(minCapacity));
-        }
+        final int slot = minCapacity <= maxSpanCapacity
+            ? acquireSpan(streamId, spanLengthOf(minCapacity))
+            : acquireOverflow(minCapacity);
 
         if (slot == NO_SLOT)
         {
-            exhausted.accept(1L);
+            refusals.accept(1L);
         }
 
         return slot;
@@ -262,37 +332,135 @@ public class DefaultBufferPool implements BufferPool
         int slot,
         int minCapacity)
     {
-        assert used.get(slot);
-
-        final int spanLength = spanLengthAt(slot);
-
         int reacquired = slot;
 
-        if (minCapacity > spanLength << bitsPerSlot)
+        if (minCapacity > capacity(slot))
         {
-            reacquired = NO_SLOT;
-
-            final long streamId = poolBuffer.getLong(usedIndex + (slot << 3));
-
-            if (minCapacity <= maxSpanCapacity)
+            if (overflowed(slot))
             {
-                final int newSpanLength = spanLengthOf(minCapacity);
-
-                reacquired = extendSpan(slot, spanLength, newSpanLength);
-
-                if (reacquired == NO_SLOT)
-                {
-                    reacquired = relocateSpan(slot, spanLength, newSpanLength, streamId);
-                }
+                reacquired = growOverflow(slot, minCapacity);
+            }
+            else if (minCapacity <= maxSpanCapacity)
+            {
+                reacquired = growPoolSpan(slot, minCapacity);
+            }
+            else
+            {
+                reacquired = relocateToOverflow(slot, minCapacity);
             }
 
             if (reacquired == NO_SLOT)
             {
-                exhausted.accept(1L);
+                refusals.accept(1L);
             }
         }
 
         return reacquired;
+    }
+
+    private int growPoolSpan(
+        int slot,
+        int minCapacity)
+    {
+        assert used.get(slot);
+
+        final int spanLength = spanLengthAt(slot);
+        final long streamId = poolBuffer.getLong(usedIndex + (slot << 3));
+        final int newSpanLength = spanLengthOf(minCapacity);
+
+        int reacquired = extendSpan(slot, spanLength, newSpanLength);
+
+        if (reacquired == NO_SLOT)
+        {
+            reacquired = relocateSpan(slot, spanLength, newSpanLength, streamId);
+        }
+
+        return reacquired;
+    }
+
+    private int relocateToOverflow(
+        int slot,
+        int minCapacity)
+    {
+        final int relocated = acquireOverflow(minCapacity);
+
+        if (relocated != NO_SLOT)
+        {
+            final OverflowSpan span = overflowSpans.spans.get(relocated - slotCount);
+            span.buffer().putBytes(0, poolBuffer, slot << bitsPerSlot, poolSpanCapacity(slot));
+            release(slot);
+        }
+
+        return relocated;
+    }
+
+    private int growOverflow(
+        int slot,
+        int minCapacity)
+    {
+        final int grown = acquireOverflow(minCapacity);
+
+        if (grown != NO_SLOT)
+        {
+            final OverflowSpan span = overflowSpans.spans.get(slot - slotCount);
+            overflowSpans.spans.get(grown - slotCount).buffer().putBytes(0, span.buffer(), 0, span.byteBuffer().capacity());
+            releaseOverflow(slot);
+        }
+
+        return grown;
+    }
+
+    private int acquireOverflow(
+        int minCapacity)
+    {
+        final long capacity = (long) spanLengthOf(minCapacity) << bitsPerSlot;
+
+        int slot = NO_SLOT;
+
+        if (capacity <= maxOverflowSpanCapacity && overflowSpans.usage + capacity <= overflowCapacity)
+        {
+            final ByteBuffer byteBuffer = allocateDirect((int) capacity);
+
+            if (byteBuffer != null)
+            {
+                final int index = overflowSpans.free.isEmpty() ? overflowSpans.next++ : overflowSpans.free.popInt();
+                overflowSpans.spans.put(index, new OverflowSpan(byteBuffer, new UnsafeBufferEx(byteBuffer).asNative()));
+                overflowSpans.usage += capacity;
+                overflowSpans.slots += (int) (capacity >> bitsPerSlot);
+                slot = slotCount + index;
+                overflows.accept(1L);
+                overflowUsage.accept(capacity);
+            }
+        }
+
+        return slot;
+    }
+
+    private void releaseOverflow(
+        int slot)
+    {
+        final int index = slot - slotCount;
+        final OverflowSpan span = overflowSpans.spans.remove(index);
+        final int capacity = span.byteBuffer().capacity();
+
+        overflowSpans.free.addInt(index);
+        overflowSpans.usage -= capacity;
+        overflowSpans.slots -= capacity >> bitsPerSlot;
+        BufferUtil.free(span.byteBuffer());
+        overflowUsage.accept(-capacity);
+    }
+
+    private boolean overflowed(
+        int slot)
+    {
+        return slot >= slotCount;
+    }
+
+    private int poolSpanCapacity(
+        int slot)
+    {
+        assert used.get(slot);
+        return spanLengthAt(slot) << bitsPerSlot;
     }
 
     private int spanLengthOf(
@@ -421,8 +589,42 @@ public class DefaultBufferPool implements BufferPool
         return (slotCapacity + TRAILER_ENTRY_LENGTH) * slotCount + Integer.BYTES;
     }
 
+    private static ByteBuffer allocateDirect(
+        int capacity)
+    {
+        ByteBuffer byteBuffer;
+
+        try
+        {
+            byteBuffer = ByteBuffer.allocateDirect(capacity);
+        }
+        catch (OutOfMemoryError ex)
+        {
+            // direct memory is limited by the JVM, so exhausting it refuses the request instead of failing the worker
+            byteBuffer = null;
+        }
+
+        return byteBuffer;
+    }
+
     private static boolean isZeroOrPowerOfTwo(int value)
     {
         return value == 0 || isPowerOfTwo(value);
+    }
+
+    private record OverflowSpan(
+        ByteBuffer byteBuffer,
+        AtomicBufferEx buffer)
+    {
+    }
+
+    private static final class OverflowSpans
+    {
+        private final Int2ObjectHashMap<OverflowSpan> spans = new Int2ObjectHashMap<>();
+        private final IntArrayList free = new IntArrayList();
+
+        private int next;
+        private long usage;
+        private int slots;
     }
 }

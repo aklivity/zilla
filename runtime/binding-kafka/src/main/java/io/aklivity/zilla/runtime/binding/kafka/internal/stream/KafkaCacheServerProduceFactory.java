@@ -88,6 +88,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
+import io.aklivity.zilla.runtime.engine.AffinityScope;
 import io.aklivity.zilla.runtime.engine.EngineConfiguration;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
@@ -904,7 +905,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         private void doServerFanInitialAbortIfNecessary(
             long traceId)
         {
-            if (!StreamState.initialClosed(state))
+            if (StreamState.initialOpening(state) && !StreamState.initialClosed(state))
             {
                 doServerFanInitialAbort(traceId);
             }
@@ -1214,7 +1215,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         private void doServerFanReplyResetIfNecessary(
             long traceId)
         {
-            if (!StreamState.replyClosed(state))
+            if (StreamState.initialOpening(state) && !StreamState.replyClosed(state))
             {
                 doServerFanReplyReset(traceId);
             }
@@ -1363,7 +1364,8 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
 
                 KafkaCacheServerMetaWatch.open(context, supplyCacheRoute.apply(fan.routedId), fan.originId, fan.originId,
                     authorization, fan.partionTopic,
-                    context.resolveAffinityId(KafkaCacheRoute.partitionPlacementKey(fan.partionTopic, fan.partitionId)), traceId);
+                    context.resolveAffinityId(KafkaCacheRoute.partitionPlacementKey(fan.partionTopic, fan.partitionId),
+                        AffinityScope.LOCAL), traceId);
 
                 fan.onServerFanMemberOpening(traceId, this);
             }

@@ -2355,7 +2355,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int index,
         int value)
     {
-        return putStringWithoutLengthAscii(index, Integer.toString(value));
+        return AsciiDigits.putSigned(this, index, value);
     }
 
     @Override
@@ -2363,7 +2363,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int index,
         int value)
     {
-        return putStringWithoutLengthAscii(index, Integer.toUnsignedString(value));
+        return AsciiDigits.putUnsigned(this, index, Integer.toUnsignedLong(value));
     }
 
     @Override
@@ -2372,18 +2372,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int length,
         int value)
     {
-        final String str = Integer.toUnsignedString(value);
-        final int padding = length - str.length();
-        if (padding < 0)
-        {
-            throw new NumberFormatException(
-                String.format("value=%d too large for length=%d", value, length));
-        }
-        for (int i = 0; i < padding; i++)
-        {
-            putByte(index + i, (byte) '0');
-        }
-        putStringWithoutLengthAscii(index + padding, str);
+        AsciiDigits.putPaddedUnsignedInt(this, index, length, value);
     }
 
     @Override
@@ -2409,7 +2398,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int index,
         long value)
     {
-        return putStringWithoutLengthAscii(index, Long.toUnsignedString(value));
+        return AsciiDigits.putUnsigned(this, index, value);
     }
 
     @Override
@@ -2417,7 +2406,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int index,
         long value)
     {
-        return putStringWithoutLengthAscii(index, Long.toString(value));
+        return AsciiDigits.putSigned(this, index, value);
     }
 
     // -----------------------------------------------------------------------
@@ -4156,7 +4145,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int index,
             int value)
         {
-            return putStringWithoutLengthAscii(index, Integer.toString(value));
+            return AsciiDigits.putSigned(this, index, value);
         }
 
         @Override
@@ -4164,7 +4153,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int index,
             int value)
         {
-            return putStringWithoutLengthAscii(index, Integer.toUnsignedString(value));
+            return AsciiDigits.putUnsigned(this, index, Integer.toUnsignedLong(value));
         }
 
         @Override
@@ -4173,18 +4162,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int length,
             int value)
         {
-            final String str = Integer.toUnsignedString(value);
-            final int padding = length - str.length();
-            if (padding < 0)
-            {
-                throw new NumberFormatException(
-                    String.format("value=%d too large for length=%d", value, length));
-            }
-            for (int i = 0; i < padding; i++)
-            {
-                putByte(index + i, (byte) '0');
-            }
-            putStringWithoutLengthAscii(index + padding, str);
+            AsciiDigits.putPaddedUnsignedInt(this, index, length, value);
         }
 
         @Override
@@ -4210,7 +4188,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int index,
             long value)
         {
-            return putStringWithoutLengthAscii(index, Long.toUnsignedString(value));
+            return AsciiDigits.putUnsigned(this, index, value);
         }
 
         @Override
@@ -4218,7 +4196,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int index,
             long value)
         {
-            return putStringWithoutLengthAscii(index, Long.toString(value));
+            return AsciiDigits.putSigned(this, index, value);
         }
 
         // Comparable

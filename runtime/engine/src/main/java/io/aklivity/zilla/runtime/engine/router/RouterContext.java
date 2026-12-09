@@ -103,6 +103,22 @@ public interface RouterContext
     }
 
     /**
+     * Resolves the affinity of every worker of every engine node, given the affinities of the
+     * workers of this engine node.
+     * <p>
+     * Identity by default: the affinities given, meaning no remote engine node is known.
+     * </p>
+     *
+     * @param local  the affinity values of the workers of this engine node
+     * @return the affinity values of the workers of every engine node known to the router
+     */
+    default long[] resolveAffinityIds(
+        long[] local)
+    {
+        return local;
+    }
+
+    /**
      * Resolves the binding id that a stream carrying the given affinity should actually be
      * routed to, e.g. redirecting to a different binding when the affinity designates a
      * remote node.
