@@ -20,13 +20,19 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.ByteBuffer;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.LongConsumer;
+import java.util.function.LongSupplier;
 
 import org.junit.Test;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
+import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.GaugesLayout;
 
 public class DefaultBufferPoolTest
 {
@@ -151,6 +157,11 @@ public class DefaultBufferPoolTest
     {
         return new DefaultBufferPool(POOL_CAPACITY, SLOT_CAPACITY, maxSpanCapacity, maxOverflowSpanCapacity, overflowCapacity,
             refusals::add, overflows::add, overflowUsage::add);
+    }
+
+    private long overflowUsageHeld()
+    {
+        return overflowUsage.stream().mapToLong(Long::longValue).sum();
     }
 
     private int[] acquireAllSingles(
@@ -417,8 +428,48 @@ public class DefaultBufferPoolTest
         assertEquals(0x5a, pool.byteBuffer(slot).get(111));
         assertEquals(7, pool.acquiredSlots());
         assertEquals(List.of(1L), overflows);
-        assertEquals(112L, (long) overflowUsage.get(overflowUsage.size() - 1));
+        assertEquals(112L, overflowUsageHeld());
         assertTrue(refusals.isEmpty());
+    }
+
+    @Test
+    public void overflowUsageShouldReadBytesHeldThroughGaugeWriter() throws Exception
+    {
+        final Path path = Paths.get("target/zilla-itests/gauges-overflow-usage");
+        final GaugesLayout layout = new GaugesLayout.Builder()
+                .path(path)
+                .capacity(8192)
+                .readonly(false)
+                .label("gauges")
+                .build();
+
+        try
+        {
+            final LongConsumer writer = layout.supplyWriter(0L, 1, 0);
+            final LongSupplier reader = layout.supplyReader(0L, 1, 0);
+            final DefaultBufferPool pool = new DefaultBufferPool(POOL_CAPACITY, SLOT_CAPACITY, 64, 512, 1024,
+                refusals::add, overflows::add, writer);
+
+            int slot = pool.reacquire(1L, BufferPool.NO_SLOT, 100);
+            assertEquals(112L, reader.getAsLong());
+
+            slot = pool.reacquire(1L, slot, 200);
+            assertEquals(208L, reader.getAsLong());
+
+            int other = pool.reacquire(2L, BufferPool.NO_SLOT, 100);
+            assertEquals(320L, reader.getAsLong());
+
+            pool.release(slot);
+            assertEquals(112L, reader.getAsLong());
+
+            pool.release(other);
+            assertEquals(0L, reader.getAsLong());
+        }
+        finally
+        {
+            layout.close();
+            Files.deleteIfExists(path);
+        }
     }
 
     @Test
@@ -430,7 +481,7 @@ public class DefaultBufferPoolTest
         pool.release(slot);
 
         assertEquals(0, pool.acquiredSlots());
-        assertEquals(0L, (long) overflowUsage.get(overflowUsage.size() - 1));
+        assertEquals(0L, overflowUsageHeld());
     }
 
     @Test
@@ -462,7 +513,7 @@ public class DefaultBufferPoolTest
         assertEquals(208, pool.capacity(grown));
         assertEquals(0x3333, pool.buffer(grown).getInt(108));
         assertEquals(13, pool.acquiredSlots());
-        assertEquals(208L, (long) overflowUsage.get(overflowUsage.size() - 1));
+        assertEquals(208L, overflowUsageHeld());
         assertEquals(2, overflows.size());
     }
 
@@ -512,7 +563,7 @@ public class DefaultBufferPoolTest
         assertEquals(112, pool.capacity(slot));
         assertEquals(0x4444, pool.buffer(slot).getInt(0));
         assertEquals(1, refusals.size());
-        assertEquals(112L, (long) overflowUsage.get(overflowUsage.size() - 1));
+        assertEquals(112L, overflowUsageHeld());
     }
 
     @Test
