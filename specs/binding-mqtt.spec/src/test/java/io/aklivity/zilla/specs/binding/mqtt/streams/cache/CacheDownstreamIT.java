@@ -93,6 +93,15 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
+        "${downstream}/subscribe.get.retained.many.subscribers/client",
+        "${downstream}/subscribe.get.retained.many.subscribers/server"})
+    public void shouldSubscribeGetRetainedManySubscribers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${downstream}/publish.client.sent.end/client",
         "${downstream}/publish.client.sent.end/server"})
     public void shouldPublishClientSentEnd() throws Exception
