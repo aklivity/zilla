@@ -80,7 +80,9 @@ public class EngineConfiguration extends Configuration
     public static final DoublePropertyDef ENGINE_DISK_PERCENTAGE;
     public static final IntPropertyDef ENGINE_BUFFER_POOL_CAPACITY;
     public static final IntPropertyDef ENGINE_BUFFER_SLOT_CAPACITY;
+    public static final IntPropertyDef ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY;
     public static final IntPropertyDef ENGINE_BUFFER_SPAN_CAPACITY;
+    public static final IntPropertyDef ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY;
     public static final IntPropertyDef ENGINE_STREAMS_BUFFER_CAPACITY;
     public static final IntPropertyDef ENGINE_EVENTS_BUFFER_CAPACITY;
     public static final IntPropertyDef ENGINE_COUNTERS_BUFFER_CAPACITY;
@@ -155,6 +157,9 @@ public class EngineConfiguration extends Configuration
         ENGINE_WORKER_CAPACITY_LIMIT = config.property("worker.capacity.limit", EngineConfiguration::defaultWorkerCapacityLimit);
         ENGINE_BUFFER_POOL_CAPACITY = config.property("buffer.pool.capacity", EngineConfiguration::defaultBufferPoolCapacity);
         ENGINE_BUFFER_SLOT_CAPACITY = config.property("buffer.slot.capacity", 32 * 1024);
+        ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY = config.property("buffer.pool.overflow.capacity", 0);
+        ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY = config.property("buffer.span.overflow.capacity",
+            EngineConfiguration::defaultBufferSpanOverflowCapacity);
         ENGINE_BUFFER_SPAN_CAPACITY = config.property("buffer.span.capacity", DefaultBufferPool.DEFAULT_MAX_SPAN_CAPACITY);
         ENGINE_STREAMS_BUFFER_CAPACITY = config.property("streams.buffer.capacity",
                 EngineConfiguration::defaultStreamsBufferCapacity);
@@ -290,6 +295,16 @@ public class EngineConfiguration extends Configuration
     public int bufferPoolCapacity()
     {
         return ENGINE_BUFFER_POOL_CAPACITY.getAsInt(this);
+    }
+
+    public int bufferPoolOverflowCapacity()
+    {
+        return ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY.getAsInt(this);
+    }
+
+    public int bufferSpanOverflowCapacity()
+    {
+        return ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY.getAsInt(this);
     }
 
     public int bufferSpanCapacity()
@@ -559,6 +574,12 @@ public class EngineConfiguration extends Configuration
         Configuration config)
     {
         return ENGINE_BUFFER_SLOT_CAPACITY.get(config) * ENGINE_WORKER_CAPACITY.getAsInt(config);
+    }
+
+    private static int defaultBufferSpanOverflowCapacity(
+        Configuration config)
+    {
+        return ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY.getAsInt(config);
     }
 
     private static int defaultStreamsBufferCapacity(

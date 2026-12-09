@@ -55,7 +55,11 @@ public final class BufferPoolLayout implements AutoCloseable
         private int slotCount;
         private int slotCapacity;
         private int maxSpanCapacity = DefaultBufferPool.DEFAULT_MAX_SPAN_CAPACITY;
-        private LongConsumer exhausted = value -> {};
+        private int maxOverflowSpanCapacity;
+        private int overflowCapacity;
+        private LongConsumer refusals = value -> {};
+        private LongConsumer overflows = value -> {};
+        private LongConsumer overflowUsage = value -> {};
         private Path path;
         private boolean readonly;
 
@@ -80,10 +84,38 @@ public final class BufferPoolLayout implements AutoCloseable
             return this;
         }
 
-        public Builder exhausted(
-            LongConsumer exhausted)
+        public Builder maxOverflowSpanCapacity(
+            int maxOverflowSpanCapacity)
         {
-            this.exhausted = exhausted;
+            this.maxOverflowSpanCapacity = maxOverflowSpanCapacity;
+            return this;
+        }
+
+        public Builder overflowCapacity(
+            int overflowCapacity)
+        {
+            this.overflowCapacity = overflowCapacity;
+            return this;
+        }
+
+        public Builder refusals(
+            LongConsumer refusals)
+        {
+            this.refusals = refusals;
+            return this;
+        }
+
+        public Builder overflows(
+            LongConsumer overflows)
+        {
+            this.overflows = overflows;
+            return this;
+        }
+
+        public Builder overflowUsage(
+            LongConsumer overflowUsage)
+        {
+            this.overflowUsage = overflowUsage;
             return this;
         }
 
@@ -130,7 +162,8 @@ public final class BufferPoolLayout implements AutoCloseable
                 slotCapacity = slotCountIndex / slotCount - DefaultBufferPool.TRAILER_ENTRY_LENGTH;
             }
 
-            return new BufferPoolLayout(new DefaultBufferPool(slotCapacity, slotCount, maxSpanCapacity, mapped, exhausted));
+            return new BufferPoolLayout(new DefaultBufferPool(slotCapacity, slotCount, maxSpanCapacity, maxOverflowSpanCapacity,
+                overflowCapacity, mapped, refusals, overflows, overflowUsage));
         }
     }
 }

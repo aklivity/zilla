@@ -19,11 +19,11 @@ import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.metrics.MetricContext;
 
-public class EngineBufferPoolExhaustedMetric implements Metric
+public class EngineBufferPoolOverflowUsageMetric implements Metric
 {
-    public static final String NAME = String.format("%s.%s", EngineMetricGroup.NAME, "buffer.pool.exhausted");
+    public static final String NAME = String.format("%s.%s", EngineMetricGroup.NAME, "buffer.pool.overflow.usage");
 
-    private static final String DESCRIPTION = "Engine buffer pool acquisitions that could not be satisfied";
+    private static final String DESCRIPTION = "Engine buffer pool bytes held outside the pool";
 
     @Override
     public String name()
@@ -34,13 +34,13 @@ public class EngineBufferPoolExhaustedMetric implements Metric
     @Override
     public Kind kind()
     {
-        return Kind.COUNTER;
+        return Kind.GAUGE;
     }
 
     @Override
     public Unit unit()
     {
-        return Unit.COUNT;
+        return Unit.BYTES;
     }
 
     @Override

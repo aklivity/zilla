@@ -20,8 +20,10 @@ import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BACKOF
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BACKOFF_MAX_YIELDS;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BACKOFF_MIN_PARK_NANOS;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_POOL_CAPACITY;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SPAN_CAPACITY;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CACERTS_STORE;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CACERTS_STORE_PASS;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CACERTS_STORE_TYPE;
@@ -36,8 +38,10 @@ import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_TIMER_
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_WORKERS;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_WORKER_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_POOL_CAPACITY_NAME;
+import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_SLOT_CAPACITY_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_SPAN_CAPACITY_NAME;
+import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_CACERTS_STORE_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_CACERTS_STORE_PASS_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_CACERTS_STORE_TYPE_NAME;
@@ -91,6 +95,8 @@ public class EngineConfigurationTest
     {
         assertEquals(ENGINE_BUFFER_POOL_CAPACITY.name(), ENGINE_BUFFER_POOL_CAPACITY_NAME);
         assertEquals(ENGINE_BUFFER_SPAN_CAPACITY.name(), ENGINE_BUFFER_SPAN_CAPACITY_NAME);
+        assertEquals(ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY.name(), ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY_NAME);
+        assertEquals(ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY.name(), ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY_NAME);
         assertEquals(ENGINE_BUFFER_SLOT_CAPACITY.name(), ENGINE_BUFFER_SLOT_CAPACITY_NAME);
         assertEquals(ENGINE_CACERTS_STORE_TYPE.name(), ENGINE_CACERTS_STORE_TYPE_NAME);
         assertEquals(ENGINE_CACERTS_STORE.name(), ENGINE_CACERTS_STORE_NAME);
@@ -134,5 +140,38 @@ public class EngineConfigurationTest
         EngineConfiguration config = new EngineConfiguration(properties);
 
         assertThrows(IllegalArgumentException.class, config::workers);
+    }
+
+    @Test
+    public void shouldDisableBufferPoolOverflowByDefault()
+    {
+        EngineConfiguration config = new EngineConfiguration(new Properties());
+
+        assertEquals(0, config.bufferPoolOverflowCapacity());
+        assertEquals(0, config.bufferSpanOverflowCapacity());
+    }
+
+    @Test
+    public void shouldDefaultSpanOverflowCapacityToPoolOverflowCapacity()
+    {
+        Properties properties = new Properties();
+        properties.setProperty(ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY.name(), Integer.toString(16 * 1024 * 1024));
+
+        EngineConfiguration config = new EngineConfiguration(properties);
+
+        assertEquals(16 * 1024 * 1024, config.bufferPoolOverflowCapacity());
+        assertEquals(16 * 1024 * 1024, config.bufferSpanOverflowCapacity());
+    }
+
+    @Test
+    public void shouldConfigureSpanOverflowCapacity()
+    {
+        Properties properties = new Properties();
+        properties.setProperty(ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY.name(), Integer.toString(16 * 1024 * 1024));
+        properties.setProperty(ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY.name(), Integer.toString(4 * 1024 * 1024));
+
+        EngineConfiguration config = new EngineConfiguration(properties);
+
+        assertEquals(4 * 1024 * 1024, config.bufferSpanOverflowCapacity());
     }
 }

@@ -404,9 +404,16 @@ Room and credit come from the span, not from `slotCapacity()`:
 
 A request above the maximum span capacity (`buffer.span.capacity`) or with no
 contiguous span free returns `NO_SLOT` and increments the
-`engine.buffer.pool.exhausted` counter. The pool must cover one slot per stream
+`engine.buffer.pool.refusals` counter. The pool must cover one slot per stream
 plus the spans held at the same time; see
 [engine/AGENTS.md](engine/AGENTS.md#buffer-pool-sizing).
+
+For a rare unit above the maximum span capacity, the pool can serve it from a
+separate direct buffer when `buffer.pool.overflow.capacity` is set. The handle
+works as any other: `capacity(slot)` and `buffer(slot)` cover the whole buffer, the
+size changes only on `reacquire`, and `release(slot)` frees it, so the binding code
+does not change. It is not a substitute for sizing the pool, because it is memory
+outside the pool's budget; a binding should still treat `NO_SLOT` as a refusal.
 
 ### Network decode strategy
 
