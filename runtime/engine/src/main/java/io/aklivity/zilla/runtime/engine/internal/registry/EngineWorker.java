@@ -109,6 +109,7 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.concurrent.MessageHandlerEx;
 import io.aklivity.zilla.runtime.common.agrona.concurrent.RingBufferEx;
+import io.aklivity.zilla.runtime.engine.AffinityScope;
 import io.aklivity.zilla.runtime.engine.EngineConfiguration;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.Binding;
@@ -631,11 +632,12 @@ public class EngineWorker implements EngineContext, Agent
 
     @Override
     public long resolveAffinityId(
-        long keyHash)
+        long keyHash,
+        AffinityScope scope)
     {
         final long affinityId = (((long) selfNodeId & 0xffL) << 24) | Math.floorMod(keyHash, (long) config.workers());
 
-        return router.resolveAffinityId(keyHash, affinityId);
+        return scope == AffinityScope.LOCAL ? affinityId : router.resolveAffinityId(keyHash, affinityId);
     }
 
     @Override
