@@ -157,6 +157,10 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private static final String MEMBER_STOP = "stop";
     private static final String MEMBER_SERVICE_TIER = "service_tier";
     private static final String ROLE_TOOL = "tool";
+    private static final String ROLE_USER = "user";
+    private static final String ROLE_ASSISTANT = "assistant";
+    private static final String ROLE_SYSTEM = "system";
+    private static final String ROLE_DEVELOPER = "developer";
     private static final String TYPE_TEXT = "text";
     private static final String TYPE_REFUSAL = "refusal";
 
@@ -1450,8 +1454,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             if (!parser.deferredBytes())
             {
-                final String role = parser.getString();
-                final LlmSectionType roleType = roleSectionType(role);
+                final String role = roleName(parser.getStringView());
+                final LlmSectionType roleType = role != null ? roleSectionType(role) : null;
 
                 if (roleType != null)
                 {
@@ -2921,14 +2925,25 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         return server.role != null && (!ROLE_TOOL.equals(server.role) || server.toolCallId != null);
     }
 
+    private static String roleName(
+        JsonStringView chars)
+    {
+        return matches(chars, ROLE_USER) ? ROLE_USER
+            : matches(chars, ROLE_ASSISTANT) ? ROLE_ASSISTANT
+            : matches(chars, ROLE_SYSTEM) ? ROLE_SYSTEM
+            : matches(chars, ROLE_DEVELOPER) ? ROLE_DEVELOPER
+            : matches(chars, ROLE_TOOL) ? ROLE_TOOL
+            : null;
+    }
+
     private static LlmSectionType roleSectionType(
         String role)
     {
         return switch (role)
         {
-        case "system", "developer" -> LlmSectionType.SYSTEM_INSTRUCTION;
-        case "user" -> LlmSectionType.USER_TEXT;
-        case "assistant" -> LlmSectionType.ASSISTANT_TEXT;
+        case ROLE_SYSTEM, ROLE_DEVELOPER -> LlmSectionType.SYSTEM_INSTRUCTION;
+        case ROLE_USER -> LlmSectionType.USER_TEXT;
+        case ROLE_ASSISTANT -> LlmSectionType.ASSISTANT_TEXT;
         case ROLE_TOOL -> LlmSectionType.TOOL_RESULT;
         default -> null;
         };
@@ -5760,7 +5775,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             closeEncodedReasoning();
             doEncodeEnd();
 
-            finishReasonName = finishReason(llmEndEx != null ? llmEndEx.finishReason().asString() : null);
+            finishReasonName = finishReason(llmEndEx != null ? llmEndEx.finishReason().value() : null);
             finishInputTokens = usage != null ? usage.inputTokens() : -1;
             finishCacheReadTokens = usage != null ? usage.cacheReadTokens() : -1;
             finishOutputTokens = usage != null ? usage.outputTokens() : -1;
@@ -7343,21 +7358,31 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         }
 
         private String finishReason(
-            String finishReason)
+            DirectBufferEx finishReason)
         {
             String reason = toolCalls > 0 ? "tool_calls" : "stop";
 
-            if (finishReason != null)
+            if (LlmHeaderBytes.equalTo(finishReason, "stop"))
             {
-                reason = switch (finishReason)
-                {
-                case "stop", "length" -> finishReason;
-                case "tool-call" -> "tool_calls";
-                case "content-filter" -> "content_filter";
-                default -> NAME.equals(responseDialect) && finishReason.startsWith(DIALECT_PREFIX)
-                    ? finishReason.substring(DIALECT_PREFIX.length())
-                    : reason;
-                };
+                reason = "stop";
+            }
+            else if (LlmHeaderBytes.equalTo(finishReason, "length"))
+            {
+                reason = "length";
+            }
+            else if (LlmHeaderBytes.equalTo(finishReason, "tool-call"))
+            {
+                reason = "tool_calls";
+            }
+            else if (LlmHeaderBytes.equalTo(finishReason, "content-filter"))
+            {
+                reason = "content_filter";
+            }
+            else if (finishReason != null && NAME.equals(responseDialect) &&
+                LlmHeaderBytes.startsWith(finishReason, 0, finishReason.capacity(), DIALECT_PREFIX))
+            {
+                reason = finishReason.getStringWithoutLengthUtf8(DIALECT_PREFIX.length(),
+                    finishReason.capacity() - DIALECT_PREFIX.length());
             }
 
             return reason;
