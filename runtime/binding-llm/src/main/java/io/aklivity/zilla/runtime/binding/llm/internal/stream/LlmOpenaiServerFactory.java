@@ -203,6 +203,9 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private LlmSectionAttributes appDataAttributes;
     private final Consumer<LlmSectionTypeFW.Builder> appDataTypeItem = t -> t.set(appDataType);
     private final Consumer<LlmSectionDataExFW.Builder> appDataSection = this::writeAppDataSection;
+    private String modelName;
+    private DirectBufferEx modelBytes;
+    private String controlName;
     private DirectBufferEx beginStatus;
     private DirectBufferEx beginContentType;
     private final Consumer<HttpHeaderFW.Builder> statusHeader =
@@ -482,6 +485,27 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         {
             appDataAttributes.writeTo(section);
         }
+    }
+
+    private void memoizeModel(
+        JsonStringView chars)
+    {
+        if (modelName == null || !matches(chars, modelName))
+        {
+            modelName = chars.toString();
+            modelBytes = asBuffer(modelName);
+        }
+    }
+
+    private String memoizeControlName(
+        CharSequence target)
+    {
+        if (controlName == null || !matches(target, controlName))
+        {
+            controlName = target.toString();
+        }
+
+        return controlName;
     }
 
     private static DirectBufferEx asBuffer(
@@ -1147,7 +1171,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                     }
                     else if (modelValue)
                     {
-                        server.onDecodeModel(traceId, authorization, parser.getString());
+                        memoizeModel(parser.getStringView());
+                        server.onDecodeModel(traceId, authorization, modelName);
                     }
                     break;
                 default:
@@ -3030,7 +3055,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     }
 
     private static boolean matches(
-        JsonStringView chars,
+        CharSequence chars,
         String value)
     {
         boolean matches = chars.length() == value.length();
@@ -3702,7 +3727,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                 exitId = route.id;
                 decoder = decodeRoot;
                 stream = new LlmOpenaiStream(this);
-                stream.doAppBegin(traceId, authorization, model);
+                stream.doAppBegin(traceId, authorization, modelBytes);
 
                 decoder = decodeStart;
             }
@@ -4973,7 +4998,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private void doAppBegin(
             long traceId,
             long authorization,
-            String model)
+            DirectBufferEx model)
         {
             this.initialId = supplyInitialId.applyAsLong(server.exitId);
             this.replyId = supplyReplyId.applyAsLong(initialId);
@@ -4987,7 +5012,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
                 builder.contentType(server.contentType, 0, server.contentType.capacity());
             }
 
-            builder.model(model);
+            builder.model(model, 0, model.capacity());
 
             final LlmBeginExFW llmBeginEx = builder.build();
 
@@ -5701,7 +5726,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             if (action == LlmMemberKeys.COPY)
             {
-                onEncodeControlBegin(memberKeys.target().toString());
+                onEncodeControlBegin(memoizeControlName(memberKeys.target()));
                 replyArgs().reset();
                 replyArgsDepth = 0;
                 state = decodeReplyControlValue;
