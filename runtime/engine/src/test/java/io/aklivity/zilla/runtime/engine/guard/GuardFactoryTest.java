@@ -32,6 +32,7 @@ import io.aklivity.zilla.config.engine.GenericGuardConfig;
 import io.aklivity.zilla.config.engine.GuardConfig;
 import io.aklivity.zilla.config.engine.test.internal.guard.config.TestGuardOptionsConfig;
 import io.aklivity.zilla.runtime.engine.Configuration;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler.CompletionCallback;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
 import io.aklivity.zilla.runtime.engine.test.internal.guard.TestGuard;
 import io.aklivity.zilla.runtime.engine.test.internal.guard.TestGuardConfig;
@@ -98,6 +99,85 @@ public final class GuardFactoryTest
 
         assertThat(result.value, equalTo(handler.reauthorize(0L, 0L, 42L, null)));
         assertThat(completedContextId.value, equalTo(42L));
+    }
+
+    @Test
+    public void shouldDeferAsyncPreauthorize()
+    {
+        Deque<Runnable> dispatched = new ArrayDeque<>();
+        GuardHandler handler = new TestGuardHandler(preauthorizeConfig("https://issuer.example.com/authorize?redirect_uri=replace.me"),
+            dispatched::offer);
+
+        MutableLong completedContextId = new MutableLong(Long.MIN_VALUE);
+        String[] completed = new String[1];
+        CompletionCallback<String> completion = new CompletionCallback<>()
+        {
+            @Override
+            public void completed(
+                long contextId,
+                String url)
+            {
+                completedContextId.value = contextId;
+                completed[0] = url;
+            }
+
+            @Override
+            public void failed(
+                long contextId,
+                Throwable ex)
+            {
+                throw new AssertionError("unexpected failure", ex);
+            }
+        };
+
+        handler.preauthorize(0L, 0L, 42L, 0L, "https://app.example.com/callback", completion);
+
+        assertThat("completed on the caller's stack", completed[0], nullValue());
+        assertThat(dispatched.size(), equalTo(1));
+
+        dispatched.remove().run();
+
+        assertThat(completed[0], equalTo(handler.preauthorize(0L, 0L, 42L, 0L, "https://app.example.com/callback")));
+        assertThat(completed[0], equalTo(
+            "https://issuer.example.com/authorize?redirect_uri=https%3A%2F%2Fapp.example.com%2Fcallback"));
+        assertThat(completedContextId.value, equalTo(42L));
+    }
+
+    @Test
+    public void shouldDeferAsyncPreauthorizeNotApplicable()
+    {
+        Deque<Runnable> dispatched = new ArrayDeque<>();
+        GuardConfig config = GenericGuardConfig.builder().namespace("test").name("test").type("test").build();
+        GuardHandler handler = new TestGuardHandler(new TestGuardConfig(config), dispatched::offer);
+
+        MutableLong completedContextId = new MutableLong(Long.MIN_VALUE);
+        String[] completed = new String[] { "pending" };
+        handler.preauthorize(0L, 0L, 7L, 0L, null, new CompletionCallback<>()
+        {
+            @Override
+            public void completed(
+                long contextId,
+                String url)
+            {
+                completedContextId.value = contextId;
+                completed[0] = url;
+            }
+
+            @Override
+            public void failed(
+                long contextId,
+                Throwable ex)
+            {
+                throw new AssertionError("unexpected failure", ex);
+            }
+        });
+
+        assertThat(completed[0], equalTo("pending"));
+
+        dispatched.remove().run();
+
+        assertThat(completed[0], nullValue());
+        assertThat(completedContextId.value, equalTo(7L));
     }
 
     @Test
@@ -226,5 +306,19 @@ public final class GuardFactoryTest
                 .build()
             .build();
         return new TestGuardHandler(new TestGuardConfig(config), Runnable::run);
+    }
+
+    private static TestGuardConfig preauthorizeConfig(
+        String preauthorize)
+    {
+        GuardConfig config = GenericGuardConfig.builder()
+            .namespace("test")
+            .name("test")
+            .type("test")
+            .options(TestGuardOptionsConfig::builder)
+                .preauthorize(preauthorize)
+                .build()
+            .build();
+        return new TestGuardConfig(config);
     }
 }
