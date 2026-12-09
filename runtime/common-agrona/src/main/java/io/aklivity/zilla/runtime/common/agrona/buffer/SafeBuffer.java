@@ -1255,7 +1255,9 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int length)
     {
-        final byte[] bytes = segment.asSlice(wrapAdjustment + index, length).toArray(BYTE_LAYOUT);
+        final byte[] bytes = new byte[length];
+        MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustment + index,
+            MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
         return new String(bytes, java.nio.charset.StandardCharsets.US_ASCII);
     }
 
@@ -1313,7 +1315,9 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int length)
     {
-        final byte[] bytes = segment.asSlice(wrapAdjustment + index, length).toArray(BYTE_LAYOUT);
+        final byte[] bytes = new byte[length];
+        MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustment + index,
+            MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
         return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
     }
 

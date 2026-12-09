@@ -2030,7 +2030,9 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int index,
         int length)
     {
-        final byte[] bytes = segment.asSlice(wrapAdjustment + index, length).toArray(BYTE_LAYOUT);
+        final byte[] bytes = new byte[length];
+        MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustment + index,
+            MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
         return new String(bytes, java.nio.charset.StandardCharsets.US_ASCII);
     }
 
@@ -2088,7 +2090,9 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int index,
         int length)
     {
-        final byte[] bytes = segment.asSlice(wrapAdjustment + index, length).toArray(BYTE_LAYOUT);
+        final byte[] bytes = new byte[length];
+        MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustment + index,
+            MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
         return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
     }
 
@@ -3837,7 +3841,9 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int index,
             int length)
         {
-            final byte[] bytes = segment.asSlice(index, length).toArray(BYTE_LAYOUT);
+            final byte[] bytes = new byte[length];
+            MemorySegment.copy(segment, BYTE_LAYOUT, index,
+                MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
             return new String(bytes, java.nio.charset.StandardCharsets.US_ASCII);
         }
 
@@ -3893,7 +3899,9 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int index,
             int length)
         {
-            final byte[] bytes = segment.asSlice(index, length).toArray(BYTE_LAYOUT);
+            final byte[] bytes = new byte[length];
+            MemorySegment.copy(segment, BYTE_LAYOUT, index,
+                MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
             return new String(bytes, java.nio.charset.StandardCharsets.UTF_8);
         }
 
