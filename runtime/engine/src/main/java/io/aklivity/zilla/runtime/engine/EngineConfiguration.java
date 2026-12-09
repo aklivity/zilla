@@ -81,6 +81,7 @@ public class EngineConfiguration extends Configuration
     public static final IntPropertyDef ENGINE_BUFFER_POOL_CAPACITY;
     public static final IntPropertyDef ENGINE_BUFFER_SLOT_CAPACITY;
     public static final IntPropertyDef ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY;
+    public static final DoublePropertyDef ENGINE_BUFFER_POOL_SLOT_RATIO;
     public static final IntPropertyDef ENGINE_BUFFER_SPAN_CAPACITY;
     public static final IntPropertyDef ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY;
     public static final IntPropertyDef ENGINE_STREAMS_BUFFER_CAPACITY;
@@ -114,6 +115,7 @@ public class EngineConfiguration extends Configuration
     public static final BooleanPropertyDef ENGINE_VERBOSE_COMPOSITES;
     public static final PropertyDef<Clock> ENGINE_CLOCK;
     private static final int MAX_WORKERS = Long.SIZE;
+    private static final int SLOT_RATIO_SHIFT_LIMIT = 30;
 
     public static final IntPropertyDef ENGINE_WORKERS;
     public static final PropertyDef<String> ENGINE_WORKER_NAME;
@@ -160,6 +162,7 @@ public class EngineConfiguration extends Configuration
         ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY = config.property("buffer.pool.overflow.capacity", 0);
         ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY = config.property("buffer.span.overflow.capacity",
             EngineConfiguration::defaultBufferSpanOverflowCapacity);
+        ENGINE_BUFFER_POOL_SLOT_RATIO = config.property("buffer.pool.slot.ratio", 1.0);
         ENGINE_BUFFER_SPAN_CAPACITY = config.property("buffer.span.capacity", DefaultBufferPool.DEFAULT_MAX_SPAN_CAPACITY);
         ENGINE_STREAMS_BUFFER_CAPACITY = config.property("streams.buffer.capacity",
                 EngineConfiguration::defaultStreamsBufferCapacity);
@@ -573,7 +576,46 @@ public class EngineConfiguration extends Configuration
     private static int defaultBufferPoolCapacity(
         Configuration config)
     {
-        return ENGINE_BUFFER_SLOT_CAPACITY.get(config) * ENGINE_WORKER_CAPACITY.getAsInt(config);
+        final int slotCount = scaleBySlotRatio(ENGINE_WORKER_CAPACITY.getAsInt(config), config);
+        final long capacity = (long) ENGINE_BUFFER_SLOT_CAPACITY.get(config) * slotCount;
+
+        if (capacity > Integer.MAX_VALUE)
+        {
+            throw new IllegalArgumentException(String.format("%s=%s exceeds the maximum buffer pool capacity",
+                ENGINE_BUFFER_POOL_SLOT_RATIO.name(), ENGINE_BUFFER_POOL_SLOT_RATIO.get(config)));
+        }
+
+        return (int) capacity;
+    }
+
+    private static int scaleBySlotRatio(
+        int value,
+        Configuration config)
+    {
+        final int shift = slotRatioShift(config);
+
+        final long scaled = shift >= 0
+            ? (long) value << shift
+            : ((long) value + (1L << -shift) - 1L) >> -shift;
+
+        return (int) Math.max(1L, Math.min(scaled, Integer.MAX_VALUE));
+    }
+
+    private static int slotRatioShift(
+        Configuration config)
+    {
+        final double ratio = ENGINE_BUFFER_POOL_SLOT_RATIO.getAsDouble(config);
+
+        if (!(ratio > 0.0) || Double.isInfinite(ratio))
+        {
+            throw new IllegalArgumentException(
+                String.format("%s=%s must be a positive finite number", ENGINE_BUFFER_POOL_SLOT_RATIO.name(), ratio));
+        }
+
+        final int exponent = Math.getExponent(ratio);
+        final int shift = ratio == Math.scalb(1.0, exponent) ? exponent : exponent + 1;
+
+        return Math.max(-SLOT_RATIO_SHIFT_LIMIT, Math.min(shift, SLOT_RATIO_SHIFT_LIMIT));
     }
 
     private static int defaultBufferSpanOverflowCapacity(
@@ -617,9 +659,9 @@ public class EngineConfiguration extends Configuration
         int bufferSlotSize = ENGINE_BUFFER_SLOT_CAPACITY.get(config);
 
         int budgetsEntrySize = BudgetsLayout.SIZEOF_BUDGET_ENTRY;
-        int bufferPoolEntrySize = bufferSlotSize + DefaultBufferPool.TRAILER_ENTRY_LENGTH;
+        long bufferPoolEntrySize = scaleBySlotRatio(bufferSlotSize + DefaultBufferPool.TRAILER_ENTRY_LENGTH, config);
         int streamsEntrySize = bufferSlotSize;
-        int aggregateEntrySize = bufferPoolEntrySize + budgetsEntrySize + streamsEntrySize;
+        long aggregateEntrySize = bufferPoolEntrySize + budgetsEntrySize + streamsEntrySize;
 
         int bufferPoolMetadataSize = Integer.BYTES;
         int budgetsMetadataSize = 0;

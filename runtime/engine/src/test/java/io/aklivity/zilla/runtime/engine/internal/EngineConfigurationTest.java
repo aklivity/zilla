@@ -21,6 +21,7 @@ import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BACKOF
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BACKOFF_MIN_PARK_NANOS;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_POOL_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_POOL_SLOT_RATIO;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SPAN_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY;
@@ -29,7 +30,9 @@ import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CACERT
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CACERTS_STORE_TYPE;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CLOCK;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CONFIG_URL;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DISK_PERCENTAGE;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_LOCAL_CONFIG_URI;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_MEMORY_PERCENTAGE;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_NODE_INSTANCE_ID;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_ROUTER;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_SERVICE_HOSTNAME;
@@ -39,6 +42,7 @@ import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_WORKER
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_WORKER_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_POOL_CAPACITY_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY_NAME;
+import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_POOL_SLOT_RATIO_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_SLOT_CAPACITY_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_SPAN_CAPACITY_NAME;
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY_NAME;
@@ -56,12 +60,20 @@ import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_TIMER_WHEE
 import static io.aklivity.zilla.runtime.engine.test.EngineRule.ENGINE_WORKER_CAPACITY_NAME;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
+import static org.junit.Assume.assumeTrue;
 
+import java.io.File;
+import java.lang.management.ManagementFactory;
 import java.util.Properties;
 
 import org.junit.Test;
 
+import com.sun.management.OperatingSystemMXBean;
+
 import io.aklivity.zilla.runtime.engine.EngineConfiguration;
+import io.aklivity.zilla.runtime.engine.internal.buffer.DefaultBufferPool;
+import io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout;
 
 public class EngineConfigurationTest
 {
@@ -94,6 +106,7 @@ public class EngineConfigurationTest
     public void shouldVerifyConstants() throws Exception
     {
         assertEquals(ENGINE_BUFFER_POOL_CAPACITY.name(), ENGINE_BUFFER_POOL_CAPACITY_NAME);
+        assertEquals(ENGINE_BUFFER_POOL_SLOT_RATIO.name(), ENGINE_BUFFER_POOL_SLOT_RATIO_NAME);
         assertEquals(ENGINE_BUFFER_SPAN_CAPACITY.name(), ENGINE_BUFFER_SPAN_CAPACITY_NAME);
         assertEquals(ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY.name(), ENGINE_BUFFER_POOL_OVERFLOW_CAPACITY_NAME);
         assertEquals(ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY.name(), ENGINE_BUFFER_SPAN_OVERFLOW_CAPACITY_NAME);
@@ -173,5 +186,97 @@ public class EngineConfigurationTest
         EngineConfiguration config = new EngineConfiguration(properties);
 
         assertEquals(4 * 1024 * 1024, config.bufferSpanOverflowCapacity());
+    }
+
+    @Test
+    public void shouldDefaultBufferPoolToOneSlotPerStream()
+    {
+        EngineConfiguration config = new EngineConfiguration(poolProperties(1024, null));
+
+        assertEquals(32 * 1024 * 1024, config.bufferPoolCapacity());
+    }
+
+    @Test
+    public void shouldScaleBufferPoolBySlotRatio()
+    {
+        assertEquals(64 * 1024 * 1024, new EngineConfiguration(poolProperties(1024, "2.0")).bufferPoolCapacity());
+        assertEquals(16 * 1024 * 1024, new EngineConfiguration(poolProperties(1024, "0.5")).bufferPoolCapacity());
+        assertEquals(128 * 1024 * 1024, new EngineConfiguration(poolProperties(1024, "4")).bufferPoolCapacity());
+    }
+
+    @Test
+    public void shouldRoundBufferPoolSlotsUpToPowerOfTwo()
+    {
+        assertEquals(64 * 1024 * 1024, new EngineConfiguration(poolProperties(1024, "1.5")).bufferPoolCapacity());
+        assertEquals(32 * 1024 * 1024, new EngineConfiguration(poolProperties(1024, "0.75")).bufferPoolCapacity());
+        assertEquals(16 * 1024 * 1024, new EngineConfiguration(poolProperties(1024, "0.3")).bufferPoolCapacity());
+    }
+
+    @Test
+    public void shouldKeepAtLeastOneBufferPoolSlot()
+    {
+        assertEquals(32 * 1024, new EngineConfiguration(poolProperties(2, "0.001")).bufferPoolCapacity());
+    }
+
+    @Test
+    public void shouldPreferExplicitBufferPoolCapacityOverSlotRatio()
+    {
+        Properties properties = poolProperties(1024, "4");
+        properties.setProperty(ENGINE_BUFFER_POOL_CAPACITY.name(), Integer.toString(1024 * 1024));
+
+        assertEquals(1024 * 1024, new EngineConfiguration(properties).bufferPoolCapacity());
+    }
+
+    @Test
+    public void shouldRejectInvalidBufferPoolSlotRatio()
+    {
+        for (String ratio : new String[] {"0", "-1", "NaN", "Infinity"})
+        {
+            EngineConfiguration config = new EngineConfiguration(poolProperties(1024, ratio));
+
+            assertThrows(ratio, IllegalArgumentException.class, config::bufferPoolCapacity);
+        }
+    }
+
+    @Test
+    public void shouldIncludeBufferPoolSlotRatioInWorkerCapacityBudget()
+    {
+        final long budget = 64L * 1024 * 1024;
+        final long totalMemory = ((OperatingSystemMXBean) ManagementFactory.getOperatingSystemMXBean()).getTotalMemorySize();
+        assumeTrue(totalMemory >= budget);
+
+        final int slotSize = 32 * 1024;
+        int previous = Integer.MAX_VALUE;
+        for (int ratio = 1; ratio <= 16; ratio <<= 1)
+        {
+            Properties properties = new Properties();
+            properties.setProperty(ENGINE_WORKERS.name(), "1");
+            properties.setProperty(ENGINE_MEMORY_PERCENTAGE.name(), Double.toString((double) budget / totalMemory));
+            properties.setProperty(ENGINE_DISK_PERCENTAGE.name(), "1.0");
+            properties.setProperty(ENGINE_BUFFER_POOL_SLOT_RATIO.name(), Integer.toString(ratio));
+            assumeTrue(new File(".").getUsableSpace() >= budget);
+
+            final int workerCapacity = ENGINE_WORKER_CAPACITY.getAsInt(new EngineConfiguration(properties));
+            final long poolEntrySize = ratio * (slotSize + DefaultBufferPool.TRAILER_ENTRY_LENGTH);
+            final long entrySize = poolEntrySize + BudgetsLayout.SIZEOF_BUDGET_ENTRY + slotSize;
+
+            assertTrue(Integer.bitCount(workerCapacity) == 1);
+            assertTrue(workerCapacity <= previous);
+            assertTrue(workerCapacity * entrySize <= budget);
+            previous = workerCapacity;
+        }
+    }
+
+    private static Properties poolProperties(
+        int workerCapacity,
+        String slotRatio)
+    {
+        Properties properties = new Properties();
+        properties.setProperty(ENGINE_WORKER_CAPACITY.name(), Integer.toString(workerCapacity));
+        if (slotRatio != null)
+        {
+            properties.setProperty(ENGINE_BUFFER_POOL_SLOT_RATIO.name(), slotRatio);
+        }
+        return properties;
     }
 }
