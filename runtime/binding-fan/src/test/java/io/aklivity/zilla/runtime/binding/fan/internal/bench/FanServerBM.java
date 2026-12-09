@@ -160,6 +160,11 @@ public class FanServerBM
         {
             final Client client = clients.get(next++ % members);
 
+            while (published - target.receivedBytes() + payload > DEFAULT_WINDOW)
+            {
+                bench.poll();
+            }
+
             client.send(message, 0, payload);
             published += payload;
         }
