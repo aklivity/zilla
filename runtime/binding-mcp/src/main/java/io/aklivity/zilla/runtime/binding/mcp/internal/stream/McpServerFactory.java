@@ -1905,6 +1905,21 @@ public final class McpServerFactory implements McpStreamFactory
             return rejected;
         }
 
+        private boolean doNetRejectUnrouted(
+            long traceId,
+            long authorization)
+        {
+            final boolean rejected = decodedMethodParam != null && !StreamState.replyOpening(state);
+            if (rejected)
+            {
+                decoder = decodeIgnore;
+                cleanupDecodeSlot();
+                onDecodeInvalidParams(traceId, authorization);
+                doNetReset(traceId, authorization);
+            }
+            return rejected;
+        }
+
         private void doNetData(
             long traceId,
             long authorization,
@@ -5741,7 +5756,8 @@ public final class McpServerFactory implements McpStreamFactory
             final OctetsFW extension = reset.extension();
 
             if (!server.doNetRejectError(traceId, authorization, extension, requestId) &&
-                !server.doNetRejectBearer(traceId, authorization, extension))
+                !server.doNetRejectBearer(traceId, authorization, extension) &&
+                !server.doNetRejectUnrouted(traceId, authorization))
             {
                 server.doNetReset(traceId, authorization);
             }
