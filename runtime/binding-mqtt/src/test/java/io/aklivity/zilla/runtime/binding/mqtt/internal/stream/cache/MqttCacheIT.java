@@ -20,6 +20,7 @@ import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.rules.RuleChain.outerRule;
 
+import org.junit.After;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.DisableOnDebug;
@@ -28,13 +29,16 @@ import org.junit.rules.Timeout;
 
 import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
+import io.aklivity.zilla.runtime.engine.router.RouteableContext;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
+import io.aklivity.zilla.runtime.engine.test.internal.router.TestRouter;
 
 public class MqttCacheIT
 {
     private static final String ENGINE_WORKERS_NAME = "zilla.engine.workers";
+    private static final String ENGINE_ROUTER_NAME = "zilla.engine.router";
 
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("downstream", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/downstream")
@@ -53,6 +57,13 @@ public class MqttCacheIT
 
     @Rule
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
+
+    @After
+    public void resetRouter()
+    {
+        TestRouter.affinityIdsResolver = null;
+        TestRouter.ROUTEABLES.clear();
+    }
 
     @Test
     @Configuration("cache.publish.async.yaml")
@@ -341,6 +352,20 @@ public class MqttCacheIT
         "${downstream}/publish.retained.live.as.published/client"})
     public void shouldPublishRetainedLiveAsPublishedAcrossWorkers() throws Exception
     {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = ENGINE_ROUTER_NAME, value = "test")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    @Specification({
+        "${downstream}/subscribe.receive.message.multi.level.wildcard/client"})
+    public void shouldSubscribeReceiveMessageMultiLevelWildcardAcrossAffinityChange() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("FIRST_PUBLISHED");
+        TestRouter.ROUTEABLES.forEach(RouteableContext::affinityChanged);
         k3po.finish();
     }
 }

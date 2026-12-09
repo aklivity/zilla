@@ -39,6 +39,7 @@ import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttBinding;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttCacheRing;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttPeerReconciler;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttRetainedReplica;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttTopicFilterTrie;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttBindingConfig;
@@ -66,7 +67,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
-import io.aklivity.zilla.runtime.engine.EngineConfiguration;
+import io.aklivity.zilla.runtime.engine.AffinityScope;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
@@ -130,7 +131,6 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final String cacheClientId;
     private final Path cacheDirectory;
     private final int cacheRingCapacity;
-    private final int workers;
     private final Signaler signaler;
 
     private final Long2ObjectHashMap<MqttBindingConfig> bindings = new Long2ObjectHashMap<>();
@@ -149,7 +149,6 @@ public final class MqttCacheFactory implements MqttStreamFactory
         this.cacheClientId = config.cacheClientId();
         this.cacheDirectory = config.cacheDirectory();
         this.cacheRingCapacity = config.cacheRingCapacity();
-        this.workers = EngineConfiguration.ENGINE_WORKERS.getAsInt(config);
         this.signaler = context.signaler();
     }
 
@@ -170,7 +169,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         final CacheBinding cache = caches.remove(bindingId);
         if (cache != null)
         {
-            cache.ring.close();
+            cache.close();
         }
     }
 
@@ -252,6 +251,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Map<String, List<PeerSubscribeStream>> groupFeeds = new HashMap<>();
         private final Map<String, PeerPublishStream> peerPublishes = new LinkedHashMap<>(16, 0.75f, true);
         private final Map<String, PeerFilter> peerFilters = new HashMap<>();
+        private final Runnable affinityListener = this::reconcileAllPeers;
         private UpstreamSessionStream upstream;
 
         private CacheBinding(
@@ -259,6 +259,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             this.id = id;
             this.ring = newRing(id);
+            context.addAffinityListener(affinityListener);
         }
 
         private MqttBindingConfig config()
@@ -514,19 +515,59 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final List<PeerSubscribeStream> peers = new ArrayList<>();
 
-            for (int worker = 0; worker < workers; worker++)
-            {
-                final long owner = context.resolveAffinityId(worker);
-                if (owner != context.affinity())
+            reconcilePeers(peers, pattern, flags, filter, groupKey);
+
+            return peers;
+        }
+
+        private void reconcilePeers(
+            List<PeerSubscribeStream> peers,
+            String pattern,
+            int flags,
+            PeerFilter filter,
+            String groupKey)
+        {
+            MqttPeerReconciler.reconcile(peers, peer -> peer.owner, peerOwners(),
+                owner ->
                 {
                     final PeerSubscribeStream stream = new PeerSubscribeStream(this, owner, pattern, flags, filter,
                         groupKey);
                     stream.doInitialBegin();
-                    peers.add(stream);
-                }
-            }
+                    return stream;
+                },
+                PeerSubscribeStream::doInitialEnd);
+        }
 
-            return peers;
+        private long[] peerOwners()
+        {
+            final long self = context.affinity();
+
+            return Arrays.stream(context.resolveAffinityIds(AffinityScope.DEFAULT))
+                .filter(owner -> owner != self)
+                .toArray();
+        }
+
+        private void reconcileAllPeers()
+        {
+            peerFilters.values().stream()
+                .filter(filter -> isWildcard(filter.pattern))
+                .forEach(filter -> reconcilePeers(filter.streams, filter.pattern, SEND_RETAINED_FLAG, filter, null));
+
+            groupFeeds.forEach((key, feeds) ->
+            {
+                final List<Subscription> members = groups.get(key);
+                if (members != null && !members.isEmpty())
+                {
+                    final Subscription member = members.get(0);
+                    reconcilePeers(feeds, member.pattern, member.flags, null, key);
+                }
+            });
+        }
+
+        private void close()
+        {
+            context.removeAffinityListener(affinityListener);
+            ring.close();
         }
 
         private void routeGroup(
