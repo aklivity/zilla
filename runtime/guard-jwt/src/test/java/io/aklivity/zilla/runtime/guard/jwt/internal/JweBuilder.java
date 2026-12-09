@@ -32,7 +32,7 @@ import org.agrona.LangUtil;
 import io.aklivity.zilla.config.engine.GenericVaultConfig;
 import io.aklivity.zilla.config.engine.VaultConfig;
 import io.aklivity.zilla.config.engine.test.internal.vault.config.TestVaultOptionsConfig;
-import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
+import io.aklivity.zilla.runtime.common.agrona.buffer.ExpandableArrayBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.engine.test.internal.vault.TestVaultHandler;
 import io.aklivity.zilla.runtime.engine.vault.SecretKeyManager;
@@ -135,13 +135,10 @@ final class JweBuilder
         String alias,
         byte[] cek)
     {
-        MutableDirectBufferEx wrapped = new UnsafeBufferEx(new byte[WRAPPED_CAPACITY]);
+        ExpandableArrayBufferEx wrapped = new ExpandableArrayBufferEx(WRAPPED_CAPACITY);
         int length = manager.wrap(alias, new UnsafeBufferEx(cek), 0, cek.length, wrapped, 0);
 
-        byte[] encryptedKey = new byte[length];
-        wrapped.getBytes(0, encryptedKey);
-
-        return encryptedKey;
+        return Arrays.copyOf(wrapped.byteArray(), length);
     }
 
     private static byte[] seal(
