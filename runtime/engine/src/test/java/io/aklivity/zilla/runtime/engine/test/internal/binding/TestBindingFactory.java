@@ -75,6 +75,7 @@ import io.aklivity.zilla.runtime.engine.classifier.ClassifierHandler;
 import io.aklivity.zilla.runtime.engine.classifier.Detector;
 import io.aklivity.zilla.runtime.engine.embedding.EmbeddingHandler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler.CompletionCallback;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.model.ModelEnvelope;
@@ -782,13 +783,37 @@ final class TestBindingFactory implements BindingHandler
             long traceId,
             long authorization)
         {
-            String url = guard.preauthorize(traceId, routedId, 0, authorization, callbackUri);
-            if (url == null)
+            guard.preauthorize(traceId, routedId, 0, authorization, callbackUri, new CompletionCallback<String>()
             {
-                onAuthorized(traceId, NOT_AUTHORIZED);
-                return;
-            }
+                @Override
+                public void completed(
+                    long contextId,
+                    String url)
+                {
+                    if (url == null)
+                    {
+                        onAuthorized(traceId, NOT_AUTHORIZED);
+                    }
+                    else
+                    {
+                        doCallback(traceId, url);
+                    }
+                }
 
+                @Override
+                public void failed(
+                    long contextId,
+                    Throwable ex)
+                {
+                    onAuthorized(traceId, NOT_AUTHORIZED);
+                }
+            });
+        }
+
+        private void doCallback(
+            long traceId,
+            String url)
+        {
             String callbackResponse = buildCallbackResponse(callbackUri, url, callbackParams);
             guard.reauthorize(traceId, routedId, 0, callbackResponse, new LongCompletionCallback()
             {
