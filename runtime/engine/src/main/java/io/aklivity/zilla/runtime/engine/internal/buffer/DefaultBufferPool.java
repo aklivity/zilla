@@ -429,7 +429,7 @@ public class DefaultBufferPool implements BufferPool
                 overflowSpans.slots += (int) (capacity >> bitsPerSlot);
                 slot = slotCount + index;
                 overflows.accept(1L);
-                overflowUsage.accept(overflowSpans.usage);
+                overflowUsage.accept(capacity);
             }
         }
 
@@ -447,7 +447,7 @@ public class DefaultBufferPool implements BufferPool
         overflowSpans.usage -= capacity;
         overflowSpans.slots -= capacity >> bitsPerSlot;
         BufferUtil.free(span.byteBuffer());
-        overflowUsage.accept(overflowSpans.usage);
+        overflowUsage.accept(-capacity);
     }
 
     private boolean overflowed(
