@@ -156,7 +156,9 @@ import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.CountersLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.GaugesLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.HistogramsLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.MetricsLayout;
-import io.aklivity.zilla.runtime.engine.internal.metrics.EngineBufferPoolExhaustedMetric;
+import io.aklivity.zilla.runtime.engine.internal.metrics.EngineBufferPoolOverflowUsageMetric;
+import io.aklivity.zilla.runtime.engine.internal.metrics.EngineBufferPoolOverflowsMetric;
+import io.aklivity.zilla.runtime.engine.internal.metrics.EngineBufferPoolRefusalsMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersCapacityMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersCountMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersListenersBoundMetric;
@@ -297,7 +299,9 @@ public class EngineWorker implements EngineContext, Agent
     private final EventFormatterFactory eventFormatterFactory;
     private final LongSupplier usageMetric;
     private final LongConsumer rebalancedMetric;
-    private final LongConsumer bufferPoolExhaustedMetric;
+    private final LongConsumer bufferPoolRefusalsMetric;
+    private final LongConsumer bufferPoolOverflowsMetric;
+    private final LongConsumer bufferPoolOverflowUsageMetric;
     private final boolean readonly;
     private final int maxIdleCount;
 
@@ -402,7 +406,11 @@ public class EngineWorker implements EngineContext, Agent
                 .slotCapacity(config.bufferSlotCapacity())
                 .slotCount(config.bufferPoolCapacity() / config.bufferSlotCapacity())
                 .maxSpanCapacity(config.bufferSpanCapacity())
-                .exhausted(this::onBufferPoolExhausted)
+                .maxOverflowSpanCapacity(config.bufferSpanOverflowCapacity())
+                .overflowCapacity(config.bufferPoolOverflowCapacity())
+                .refusals(this::onBufferPoolRefusal)
+                .overflows(this::onBufferPoolOverflow)
+                .overflowUsage(this::onBufferPoolOverflowUsage)
                 .readonly(readonly)
                 .build();
 
@@ -512,14 +520,30 @@ public class EngineWorker implements EngineContext, Agent
         this.streamsPending = () -> streamsBuffer.consumerPosition() != streamsBuffer.producerPosition();
         this.rebalancedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
             router.supplyLabelId(EngineWorkersUsageRebalancedMetric.NAME), 0, null);
-        this.bufferPoolExhaustedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
-            router.supplyLabelId(EngineBufferPoolExhaustedMetric.NAME), 0, null);
+        this.bufferPoolRefusalsMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
+            router.supplyLabelId(EngineBufferPoolRefusalsMetric.NAME), 0, null);
+        this.bufferPoolOverflowsMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
+            router.supplyLabelId(EngineBufferPoolOverflowsMetric.NAME), 0, null);
+        this.bufferPoolOverflowUsageMetric = supplyMetricWriter(GAUGE, NO_NAMESPACED_ID,
+            router.supplyLabelId(EngineBufferPoolOverflowUsageMetric.NAME), 0, null);
     }
 
-    private void onBufferPoolExhausted(
+    private void onBufferPoolRefusal(
         long count)
     {
-        bufferPoolExhaustedMetric.accept(count);
+        bufferPoolRefusalsMetric.accept(count);
+    }
+
+    private void onBufferPoolOverflow(
+        long count)
+    {
+        bufferPoolOverflowsMetric.accept(count);
+    }
+
+    private void onBufferPoolOverflowUsage(
+        long usage)
+    {
+        bufferPoolOverflowUsageMetric.accept(usage);
     }
 
     public static int indexOfId(

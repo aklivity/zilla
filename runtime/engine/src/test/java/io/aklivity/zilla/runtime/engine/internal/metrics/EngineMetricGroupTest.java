@@ -38,7 +38,9 @@ public class EngineMetricGroupTest
             "engine.workers.listeners.bound",
             "engine.workers.listeners.unbound",
             "engine.workers.usage.rebalanced",
-            "engine.buffer.pool.exhausted"));
+            "engine.buffer.pool.refusals",
+            "engine.buffer.pool.overflows",
+            "engine.buffer.pool.overflow.usage"));
     }
 
     @Test
@@ -72,12 +74,32 @@ public class EngineMetricGroupTest
     }
 
     @Test
-    public void shouldSupplyBufferPoolExhaustedCounter()
+    public void shouldSupplyBufferPoolRefusalsCounter()
     {
-        Metric metric = group.supply("engine.buffer.pool.exhausted");
+        Metric metric = group.supply("engine.buffer.pool.refusals");
 
-        assertThat(metric.name(), equalTo("engine.buffer.pool.exhausted"));
+        assertThat(metric.name(), equalTo("engine.buffer.pool.refusals"));
         assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+    }
+
+    @Test
+    public void shouldSupplyBufferPoolOverflowsCounter()
+    {
+        Metric metric = group.supply("engine.buffer.pool.overflows");
+
+        assertThat(metric.name(), equalTo("engine.buffer.pool.overflows"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+    }
+
+    @Test
+    public void shouldSupplyBufferPoolOverflowUsageGauge()
+    {
+        Metric metric = group.supply("engine.buffer.pool.overflow.usage");
+
+        assertThat(metric.name(), equalTo("engine.buffer.pool.overflow.usage"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(metric.unit(), equalTo(Metric.Unit.BYTES));
     }
 }

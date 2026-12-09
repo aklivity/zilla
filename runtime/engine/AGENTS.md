@@ -158,6 +158,15 @@ span counts against the pool.
 - `buffer.span.capacity` (default 1 MiB) is the maximum capacity of a single span. It is
   never below `buffer.slot.capacity` and never above the pool capacity. Requests above
   it fail without a search.
-- A failed sized `acquire` or `reacquire` increments the `engine.buffer.pool.exhausted`
-  counter.
-
+- A `reacquire` that cannot be satisfied increments the `engine.buffer.pool.refusals`
+  counter. Plain `acquire(streamId)` is not counted.
+- `buffer.pool.overflow.capacity` (default 0, disabled) is the total bytes of direct buffers
+  a worker may hold outside the pool at once. When it is set, a `reacquire` above
+  `buffer.span.capacity` is served by a separate direct buffer of whole slots instead of
+  being refused, as long as the buffer fits `buffer.span.overflow.capacity` (default: the
+  total) and the total. A request within `buffer.span.capacity` never overflows, so a full
+  or fragmented pool is still refused and counted. The buffer's size changes only when it is
+  reacquired, and it is released with the slot. These bytes are outside the pool, so they are
+  not covered by `memory.percentage` or `disk.percentage`; size the total for the rare case.
+  Watch `engine.buffer.pool.overflows` (spans allocated outside the pool) and
+  `engine.buffer.pool.overflow.usage` (bytes currently held, a gauge) to size it.
