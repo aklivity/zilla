@@ -693,28 +693,33 @@ public final class MqttServerFactory implements MqttStreamFactory
         }
     }
 
-    private long supplyRoutedInitialId(
+    private long resolvePlacement(
         long routedId,
         String key)
     {
         final boolean cached = composites.values().stream().anyMatch(c -> c.cacheId == routedId);
 
-        final long affinity = context.resolveAffinityId(key.hashCode());
+        return cached ? context.resolveAffinityId(key.hashCode()) : context.affinity();
+    }
+
+    private long supplyRoutedInitialId(
+        long routedId,
+        long placement)
+    {
+        final boolean cached = composites.values().stream().anyMatch(c -> c.cacheId == routedId);
 
         return cached
-            ? context.supplyInitialId(context.resolveRoutedId(routedId, affinity), affinity)
+            ? context.supplyInitialId(context.resolveRoutedId(routedId, placement), placement)
             : supplyInitialId.applyAsLong(routedId);
     }
 
     private long resolveRoutedId(
         long routedId,
-        String key)
+        long placement)
     {
         final boolean cached = composites.values().stream().anyMatch(c -> c.cacheId == routedId);
 
-        return cached
-            ? context.resolveRoutedId(routedId, context.resolveAffinityId(key.hashCode()))
-            : routedId;
+        return cached ? context.resolveRoutedId(routedId, placement) : routedId;
     }
 
     private boolean sessionStateStoreEnabled(
@@ -7925,6 +7930,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             private long originId;
             private long routedId;
             private long redirectedId;
+            private long placement;
             private long initialId;
             private long replyId;
             private long budgetId;
@@ -7953,9 +7959,10 @@ public final class MqttServerFactory implements MqttStreamFactory
             {
                 this.subscriptions = Collections.emptyList();
                 this.originId = originId;
-                this.routedId = resolveRoutedId(routedId, clientId().asString());
+                this.placement = resolvePlacement(routedId, clientId().asString());
+                this.routedId = resolveRoutedId(routedId, placement);
                 this.redirectedId = routedId != this.routedId ? routedId : 0L;
-                this.initialId = supplyRoutedInitialId(routedId, clientId().asString());
+                this.initialId = supplyRoutedInitialId(routedId, placement);
                 this.replyId = supplyReplyId.applyAsLong(initialId);
                 this.packetId = packetId;
                 this.unAckedSubscriptions = Collections.emptyList();
@@ -8615,7 +8622,8 @@ public final class MqttServerFactory implements MqttStreamFactory
                     state = StreamState.openingInitial(state);
 
                     application = newStream(this::onSession, originId, routedId, redirectedId, initialId,
-                        initialSeq, initialAck, state, initialMax, traceId, sessionId, affinity, beginEx);
+                        initialSeq, initialAck, state, initialMax, traceId, sessionId,
+                        redirectedId != 0L ? placement : affinity, beginEx);
 
                     doSessionWindow(traceId, 0, 0);
                 }
@@ -8821,6 +8829,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             private final long originId;
             private final long routedId;
             private final long redirectedId;
+            private final long placement;
             private final long initialId;
             private final long replyId;
             private final long compositeId;
@@ -8858,9 +8867,10 @@ public final class MqttServerFactory implements MqttStreamFactory
                 ModelConfig config)
             {
                 this.originId = originId;
-                this.routedId = resolveRoutedId(routedId, clientId().asString());
+                this.placement = resolvePlacement(routedId, clientId().asString());
+                this.routedId = resolveRoutedId(routedId, placement);
                 this.redirectedId = routedId != this.routedId ? routedId : 0L;
-                this.initialId = supplyRoutedInitialId(routedId, clientId().asString());
+                this.initialId = supplyRoutedInitialId(routedId, placement);
                 this.replyId = supplyReplyId.applyAsLong(initialId);
                 this.compositeId = compositeId;
                 this.topic = topic;
@@ -8891,7 +8901,8 @@ public final class MqttServerFactory implements MqttStreamFactory
                         .build();
 
                     application = newStream(this::onPublish, originId, routedId, redirectedId, initialId,
-                        initialSeq, initialAck, state, initialMax, traceId, sessionId, affinity, beginEx);
+                        initialSeq, initialAck, state, initialMax, traceId, sessionId,
+                        redirectedId != 0L ? placement : affinity, beginEx);
 
                     doSignalPublishExpiration(traceId);
                     doPublishWindow(traceId, 0, 0);
@@ -9403,6 +9414,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             private final long originId;
             private final long routedId;
             private final long redirectedId;
+            private final long placement;
             private final long initialId;
             private final long replyId;
             private final long compositeId;
@@ -9444,9 +9456,10 @@ public final class MqttServerFactory implements MqttStreamFactory
                 String sharedFilter)
             {
                 this.originId = originId;
-                this.routedId = resolveRoutedId(routedId, sharedFilter != null ? sharedFilter : clientId().asString());
+                this.placement = resolvePlacement(routedId, sharedFilter != null ? sharedFilter : clientId().asString());
+                this.routedId = resolveRoutedId(routedId, placement);
                 this.redirectedId = routedId != this.routedId ? routedId : 0L;
-                this.initialId = supplyRoutedInitialId(routedId, sharedFilter != null ? sharedFilter : clientId().asString());
+                this.initialId = supplyRoutedInitialId(routedId, placement);
                 this.replyId = supplyReplyId.applyAsLong(initialId);
                 this.compositeId = compositeId;
                 this.subscriptions = new ArrayList<>();
@@ -9664,7 +9677,8 @@ public final class MqttServerFactory implements MqttStreamFactory
                     .build();
 
                 application = newStream(this::onSubscribe, originId, routedId, redirectedId, initialId,
-                    initialSeq, initialAck, state, initialMax, traceId, sessionId, affinity, beginEx);
+                    initialSeq, initialAck, state, initialMax, traceId, sessionId,
+                        redirectedId != 0L ? placement : affinity, beginEx);
 
                 doSubscribeWindow(traceId, 0, 0);
             }
