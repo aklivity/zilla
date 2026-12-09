@@ -40,9 +40,9 @@ read '{"taskId":"t-1","id":"cfg-1"}'
 
 write flush
 
+read closed
+
 write '{"id":"cfg-1","taskId":"t-1","url":"https://example.com/hook"}'
 write flush
 
 write close
-
-read closed

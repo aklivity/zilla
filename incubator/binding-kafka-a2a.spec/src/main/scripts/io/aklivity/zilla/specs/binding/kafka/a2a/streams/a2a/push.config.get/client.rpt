@@ -34,8 +34,10 @@ connected
 
 write '{"taskId":"t-1","id":"cfg-1"}'
 
+read zilla:begin.ext
+
+write close
+
 read '{"id":"cfg-1","taskId":"t-1","url":"https://example.com/hook"}'
 
 read closed
-
-write close

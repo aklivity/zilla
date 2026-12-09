@@ -39,9 +39,9 @@ read '{"contextId":"c-1","pageSize":10}'
 
 write flush
 
+read closed
+
 write '{"tasks":[{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}],"nextPageToken":"","pageSize":10,"totalSize":1}'
 write flush
 
 write close
-
-read closed

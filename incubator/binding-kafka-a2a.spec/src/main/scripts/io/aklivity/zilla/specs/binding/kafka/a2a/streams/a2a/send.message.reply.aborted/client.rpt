@@ -33,6 +33,10 @@ connected
 
 write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
+read zilla:begin.ext
+
+write close
+
 read zilla:abort.ext ${a2a:matchAbortEx()
                           .typeId(zilla:id("a2a"))
                           .reason("Agent failed")

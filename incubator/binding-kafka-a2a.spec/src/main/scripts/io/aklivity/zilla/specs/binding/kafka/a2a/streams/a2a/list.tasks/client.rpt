@@ -33,8 +33,10 @@ connected
 
 write '{"contextId":"c-1","pageSize":10}'
 
+read zilla:begin.ext
+
+write close
+
 read '{"tasks":[{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}],"nextPageToken":"","pageSize":10,"totalSize":1}'
 
 read closed
-
-write close

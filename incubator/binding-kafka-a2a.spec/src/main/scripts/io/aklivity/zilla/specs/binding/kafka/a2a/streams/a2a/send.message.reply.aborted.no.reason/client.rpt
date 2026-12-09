@@ -33,4 +33,8 @@ connected
 
 write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
+read zilla:begin.ext
+
+write close
+
 read aborted

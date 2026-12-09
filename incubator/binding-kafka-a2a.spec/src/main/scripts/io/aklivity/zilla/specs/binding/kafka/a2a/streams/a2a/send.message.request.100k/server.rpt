@@ -41,6 +41,8 @@ read '"}]}}'
 
 write flush
 
+read closed
+
 write zilla:data.ext ${a2a:dataEx()
                           .typeId(zilla:id("a2a"))
                           .task()
@@ -53,5 +55,3 @@ write '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPL
 write flush
 
 write close
-
-read closed

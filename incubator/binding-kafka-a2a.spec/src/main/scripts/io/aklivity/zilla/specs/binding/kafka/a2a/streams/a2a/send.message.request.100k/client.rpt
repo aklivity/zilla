@@ -35,6 +35,10 @@ write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"'
 write ${core:randomBase64(100000)}
 write '"}]}}'
 
+read zilla:begin.ext
+
+write close
+
 read zilla:data.ext ${a2a:matchDataEx()
                          .typeId(zilla:id("a2a"))
                          .task()
@@ -46,5 +50,3 @@ read zilla:data.ext ${a2a:matchDataEx()
 read '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
 
 read closed
-
-write close

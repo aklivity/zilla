@@ -39,4 +39,6 @@ read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is
 
 write flush
 
+read closed
+
 write abort
