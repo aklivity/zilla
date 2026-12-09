@@ -1029,6 +1029,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             assert replyAck <= replySeq;
 
+            doA2aEnd(traceId, authorization);
             doA2aWindow(traceId, authorization);
         }
 
@@ -1160,8 +1161,6 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             state = StreamState.closeReply(state);
 
             assert replyAck <= replySeq;
-
-            doA2aEnd(traceId, authorization);
 
             if (producer == null)
             {
