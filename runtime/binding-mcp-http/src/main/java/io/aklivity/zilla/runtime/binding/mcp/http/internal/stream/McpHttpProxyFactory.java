@@ -1593,6 +1593,7 @@ public final class McpHttpProxyFactory implements BindingHandler
                 responseGenerator = JsonEx.createGenerator(Map.of(JsonGeneratorEx.GENERATE_ESCAPED, true));
                 responsePipeline = schema != null
                     ? JsonEx.stream(JsonEx.createParser())
+                        .transform(schema.validator())
                         .transform(JsonTransforms.projector(schema))
                         .into(JsonEx.createSink(responseGenerator, SINK_SEGMENTABLE))
                     : JsonEx.stream(JsonEx.createParser())
