@@ -1689,7 +1689,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                         .clientId(cache.upstreamClientId))
                     .build();
 
-                this.sender = newStream(this::onMessage, originId, routedId, initialId, 0L, 0L, 0, INITIAL_MAX,
+                this.sender = newStream(this::onMessage, originId, routedId, 0L, initialId, 0L, 0L, 0, INITIAL_MAX,
                     context.supplyTraceId(), 0L, 0L, beginEx);
             }
         }
@@ -1934,7 +1934,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     .flags(retain)
                     .qos(qos))
                 .build();
-            this.sender = newStream(this::onMessage, originId, routedId, initialId, 0L, 0L, 0, INITIAL_MAX,
+            this.sender = newStream(this::onMessage, originId, routedId, 0L, initialId, 0L, 0L, 0, INITIAL_MAX,
                 context.supplyTraceId(), 0L, 0L, beginEx);
         }
 
@@ -2137,8 +2137,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     .flags(retain))
                 .build();
 
-            this.sender = newStream(this::onMessage, originId, routedId, initialId, 0L, 0L, 0, INITIAL_MAX,
-                context.supplyTraceId(), 0L, owner, beginEx);
+            this.sender = newStream(this::onMessage, originId, routedId, redirectedId(cache.id, routedId), initialId,
+                0L, 0L, 0, INITIAL_MAX, context.supplyTraceId(), 0L, owner, beginEx);
         }
 
         private void enqueue(
@@ -2315,8 +2315,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     .filtersItem(f -> f.subscriptionId(0).qos(PUBLISH_QOS_MAX).flags(flags).pattern(pattern)))
                 .build();
 
-            this.sender = newStream(this::onMessage, originId, routedId, initialId, 0L, 0L, 0, 0,
-                context.supplyTraceId(), 0L, owner, beginEx);
+            this.sender = newStream(this::onMessage, originId, routedId, redirectedId(cache.id, routedId), initialId,
+                0L, 0L, 0, 0, context.supplyTraceId(), 0L, owner, beginEx);
         }
 
         private void doInitialEnd()
@@ -2484,10 +2484,18 @@ public final class MqttCacheFactory implements MqttStreamFactory
         return bytes;
     }
 
+    private static long redirectedId(
+        long bindingId,
+        long routedId)
+    {
+        return routedId != bindingId ? bindingId : 0L;
+    }
+
     private MessageConsumer newStream(
         MessageConsumer sender,
         long originId,
         long routedId,
+        long redirectedId,
         long streamId,
         long sequence,
         long acknowledge,
@@ -2509,6 +2517,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             .traceId(traceId)
             .authorization(authorization)
             .affinity(affinity)
+            .redirectedId(redirectedId)
             .extension(extension.buffer(), extension.offset(), extension.sizeof())
             .build();
 
