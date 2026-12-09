@@ -101,6 +101,7 @@ final class JwtDecryptor
                     cekBuffer.getBytes(0, cek);
 
                     GCMParameterSpec parameters = new GCMParameterSpec(TAG_LENGTH * Byte.SIZE, iv);
+                    // codeql[java/static-initialization-vector]: decrypting, the iv is read from the token
                     cipher.init(Cipher.DECRYPT_MODE, new SecretKeySpec(cek, "AES"), parameters);
                     cipher.updateAAD(parts[0].getBytes(US_ASCII));
 
