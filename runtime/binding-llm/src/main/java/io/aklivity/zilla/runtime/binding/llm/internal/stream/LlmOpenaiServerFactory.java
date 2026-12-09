@@ -203,6 +203,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
     private static final MutableDirectBufferEx NO_BUFFER = new UnsafeBufferEx(new byte[0]);
+    private static final int OBFUSCATION_MIN = 4;
+    private static final int OBFUSCATION_RANGE = 28;
     private static final int REPLY_FRAME_OVERHEAD = 64;
     private static final int ENTRY_HEADER = 21;
     private static final int ENTRY_FLAGS = 4;
@@ -294,6 +296,9 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private final LlmOpenaiServerDecoder decodeIgnore = this::decodeIgnore;
 
     private final SegmentTransferTarget pieceTarget = new SegmentTransferTarget();
+    private final byte[] obfuscationBytes = new byte[OBFUSCATION_MIN + OBFUSCATION_RANGE];
+    private final UnsafeBufferEx obfuscationBuffer = new UnsafeBufferEx(obfuscationBytes);
+    private final StringBuilder controlKey = new StringBuilder();
     private final MutableDirectBufferEx unitBuffer;
     private final JsonStringBody body = new JsonStringBody();
 
@@ -3103,7 +3108,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private LlmOpenaiServerDecoder decodeBlockDropNext;
         private LlmOpenaiServerDecoder decodeBlockCopyNext;
         private int blockSlot = NO_SLOT;
-        private final StringBuilder controlKey = new StringBuilder();
         private LlmSectionType roleType;
         private final LlmReasoningScanner scanner;
         private LlmSectionType scanType;
@@ -6389,8 +6393,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private static final int CONTROL_DROP = 0;
         private static final int CONTROL_INLINE = 1;
         private static final int CONTROL_HELD = 2;
-        private static final int OBFUSCATION_MIN = 4;
-        private static final int OBFUSCATION_RANGE = 28;
         private static final String MEMBER_USAGE = "usage";
         private static final Predicate<String> ALL_MEMBERS = name -> true;
         private static final Predicate<String> NOT_USAGE = name -> !MEMBER_USAGE.equals(name);
@@ -6449,8 +6451,6 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
         private int controlMessage;
         private int controlMode;
-        private final byte[] obfuscationBytes = new byte[OBFUSCATION_MIN + OBFUSCATION_RANGE];
-        private final UnsafeBufferEx obfuscationBuffer = new UnsafeBufferEx(obfuscationBytes);
         private final LlmControlHold hold = new LlmControlHold(this::heldBuffer);
         private boolean usageVerbatim;
 
