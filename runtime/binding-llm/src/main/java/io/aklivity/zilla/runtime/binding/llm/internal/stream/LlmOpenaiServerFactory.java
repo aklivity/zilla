@@ -20,6 +20,7 @@ import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
+import java.util.function.Consumer;
 import java.util.function.LongUnaryOperator;
 import java.util.function.Predicate;
 
@@ -189,6 +190,11 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private final LlmReplyFrameFW.Builder replyFrameRW = new LlmReplyFrameFW.Builder();
     private final LlmReplyFrameFW replyFrameRO = new LlmReplyFrameFW();
     private final Array32FW<HttpHeaderFW> eventHeadersRO = new Array32FW<>(new HttpHeaderFW());
+    private String beginStatus;
+    private String beginContentType;
+    private final Consumer<HttpHeaderFW.Builder> statusHeader = h -> h.name(HEADER_STATUS).value(beginStatus);
+    private final Consumer<HttpHeaderFW.Builder> contentTypeHeader =
+        h -> h.name(HEADER_CONTENT_TYPE).value(beginContentType);
     private final LlmBeginExFW llmBeginExRO = new LlmBeginExFW();
     private final LlmChallengeExFW llmChallengeExRO = new LlmChallengeExFW();
     private final LlmBeginExFW.Builder llmBeginExRW = new LlmBeginExFW.Builder();
@@ -4661,13 +4667,16 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             String status,
             String responseContentType)
         {
+            beginStatus = status;
+            beginContentType = responseContentType;
+
             final HttpBeginExFW.Builder httpBeginExBuilder = httpBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(httpTypeId)
-                .headersItem(h -> h.name(HEADER_STATUS).value(status));
+                .headersItem(statusHeader);
 
             if (responseContentType != null)
             {
-                httpBeginExBuilder.headersItem(h -> h.name(HEADER_CONTENT_TYPE).value(responseContentType));
+                httpBeginExBuilder.headersItem(contentTypeHeader);
             }
 
             final HttpBeginExFW httpBeginEx = httpBeginExBuilder.build();
