@@ -47,6 +47,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttRouteConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttWillMessageFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.OctetsFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.String16FW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.BeginFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.DataFW;
@@ -222,11 +223,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 break;
             case MqttBeginExFW.KIND_PUBLISH:
                 stream = new CachePublishStream(cache, sender, originId, routedId, initialId, affinity, authorization,
-                    beginEx.publish(), originId == routedId);
+                    beginEx.publish(), isPeer(beginEx.publish().clientId()));
                 break;
             case MqttBeginExFW.KIND_SUBSCRIBE:
                 stream = new CacheSubscribeStream(cache, sender, originId, routedId, initialId, affinity, authorization,
-                    beginEx.subscribe(), originId == routedId);
+                    beginEx.subscribe(), isPeer(beginEx.subscribe().clientId()));
                 break;
             default:
                 break;
@@ -234,6 +235,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
         }
 
         return stream != null ? stream::onMessage : null;
+    }
+
+    private static boolean isPeer(
+        String16FW clientId)
+    {
+        return clientId.asString().startsWith(PEER_CLIENT_ID_PREFIX);
     }
 
     private final class CacheBinding
