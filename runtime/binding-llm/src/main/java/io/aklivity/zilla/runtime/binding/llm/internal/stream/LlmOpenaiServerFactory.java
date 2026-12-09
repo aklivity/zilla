@@ -18,6 +18,7 @@ import static io.aklivity.zilla.runtime.binding.llm.internal.stream.LlmOpenaiDia
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import java.nio.ByteBuffer;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
@@ -103,6 +104,12 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private static final int STATUS_INTERNAL_SERVER_ERROR = 500;
     private static final String CONTENT_TYPE_JSON = "application/json";
     private static final String CONTENT_TYPE_EVENT_STREAM = "text/event-stream";
+    private static final DirectBufferEx HEADER_STATUS_BUFFER = constant(HEADER_STATUS);
+    private static final DirectBufferEx HEADER_CONTENT_TYPE_BUFFER = constant(HEADER_CONTENT_TYPE);
+    private static final DirectBufferEx STATUS_OK_BUFFER = constant(STATUS_OK);
+    private static final DirectBufferEx CONTENT_TYPE_JSON_BUFFER = constant(CONTENT_TYPE_JSON);
+    private static final DirectBufferEx CONTENT_TYPE_EVENT_STREAM_BUFFER = constant(CONTENT_TYPE_EVENT_STREAM);
+    private static final DirectBufferEx DIALECT_BUFFER = constant(NAME);
     private static final String UNAUTHORIZED_BODY = "{\"error\":{\"message\":\"Incorrect API key provided.\"," +
         "\"type\":\"invalid_request_error\",\"param\":null,\"code\":\"invalid_api_key\"}}";
 
@@ -190,11 +197,13 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
     private final LlmReplyFrameFW.Builder replyFrameRW = new LlmReplyFrameFW.Builder();
     private final LlmReplyFrameFW replyFrameRO = new LlmReplyFrameFW();
     private final Array32FW<HttpHeaderFW> eventHeadersRO = new Array32FW<>(new HttpHeaderFW());
-    private String beginStatus;
-    private String beginContentType;
-    private final Consumer<HttpHeaderFW.Builder> statusHeader = h -> h.name(HEADER_STATUS).value(beginStatus);
+    private DirectBufferEx beginStatus;
+    private DirectBufferEx beginContentType;
+    private final Consumer<HttpHeaderFW.Builder> statusHeader =
+        h -> h.name(HEADER_STATUS_BUFFER, 0, HEADER_STATUS_BUFFER.capacity()).value(beginStatus, 0, beginStatus.capacity());
     private final Consumer<HttpHeaderFW.Builder> contentTypeHeader =
-        h -> h.name(HEADER_CONTENT_TYPE).value(beginContentType);
+        h -> h.name(HEADER_CONTENT_TYPE_BUFFER, 0, HEADER_CONTENT_TYPE_BUFFER.capacity())
+            .value(beginContentType, 0, beginContentType.capacity());
     private final LlmBeginExFW llmBeginExRO = new LlmBeginExFW();
     private final LlmChallengeExFW llmChallengeExRO = new LlmChallengeExFW();
     private final LlmBeginExFW.Builder llmBeginExRW = new LlmBeginExFW.Builder();
@@ -376,7 +385,10 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         if (binding != null && httpBeginEx != null)
         {
             final LlmRequestHeaders headers = headersRO.wrap(httpBeginEx);
-            final String contentType = header(headers, HEADER_CONTENT_TYPE);
+            final DirectBufferEx contentTypeValue = headers.get(HEADER_CONTENT_TYPE, 0);
+            final DirectBufferEx contentType = LlmHeaderBytes.equalTo(contentTypeValue, CONTENT_TYPE_JSON)
+                ? CONTENT_TYPE_JSON_BUFFER
+                : contentTypeValue != null ? asBuffer(header(headers, HEADER_CONTENT_TYPE)) : null;
 
             if (!LlmHeaderBytes.isMediaType(headers.get(HEADER_CONTENT_TYPE, 0), CONTENT_TYPE_JSON))
             {
@@ -455,6 +467,17 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         String value)
     {
         return new UnsafeBufferEx(value.getBytes(UTF_8));
+    }
+
+    private static DirectBufferEx constant(
+        String value)
+    {
+        final byte[] bytes = value.getBytes(UTF_8);
+        final ByteBuffer direct = ByteBuffer.allocateDirect(bytes.length);
+
+        direct.put(bytes);
+
+        return new UnsafeBufferEx(direct);
     }
 
     private static String errorBody(
@@ -3049,7 +3072,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         private final LlmBindingConfig binding;
         private long exitId;
         private final long initialAuthorization;
-        private final String contentType;
+        private final DirectBufferEx contentType;
         private final Runnable deauthorize;
         private final JsonParserEx parser;
 
@@ -3145,7 +3168,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             long initialId,
             LlmBindingConfig binding,
             long authorization,
-            String contentType,
+            DirectBufferEx contentType,
             Runnable deauthorize)
         {
             this.network = network;
@@ -4399,7 +4422,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             cleanupDecodeSlot();
 
-            doNetBegin(traceId, authorization, 0L, Integer.toString(status), CONTENT_TYPE_JSON);
+            doNetBegin(traceId, authorization, 0L, asBuffer(Integer.toString(status)), CONTENT_TYPE_JSON_BUFFER);
             replyBody = body;
             replyBodySent = 0;
 
@@ -4664,8 +4687,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             long traceId,
             long authorization,
             long affinity,
-            String status,
-            String responseContentType)
+            DirectBufferEx status,
+            DirectBufferEx responseContentType)
         {
             beginStatus = status;
             beginContentType = responseContentType;
@@ -4737,7 +4760,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         {
             if (!StreamState.replyOpening(state) && !StreamState.replyClosed(state))
             {
-                doNetBegin(traceId, authorization, 0L, Integer.toString(STATUS_INTERNAL_SERVER_ERROR), null);
+                doNetBegin(traceId, authorization, 0L, asBuffer(Integer.toString(STATUS_INTERNAL_SERVER_ERROR)), null);
             }
 
             if (!StreamState.replyClosed(state))
@@ -4936,11 +4959,11 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             final LlmBeginExFW.Builder builder = llmBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(llmTypeId)
-                .dialect(NAME);
+                .dialect(DIALECT_BUFFER, 0, DIALECT_BUFFER.capacity());
 
             if (server.contentType != null)
             {
-                builder.contentType(server.contentType);
+                builder.contentType(server.contentType, 0, server.contentType.capacity());
             }
 
             builder.model(model);
@@ -5025,8 +5048,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             responseDialect = llmBeginEx != null ? llmBeginEx.dialect().asString() : null;
             measureChunk();
 
-            server.doNetBegin(traceId, authorization, affinity, STATUS_OK,
-                server.streaming ? CONTENT_TYPE_EVENT_STREAM : CONTENT_TYPE_JSON);
+            server.doNetBegin(traceId, authorization, affinity, STATUS_OK_BUFFER,
+                server.streaming ? CONTENT_TYPE_EVENT_STREAM_BUFFER : CONTENT_TYPE_JSON_BUFFER);
 
             beginEncode(0L, traceId, authorization);
             doEncodeBegin();
