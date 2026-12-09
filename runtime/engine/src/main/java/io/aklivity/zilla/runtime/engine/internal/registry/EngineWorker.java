@@ -207,6 +207,7 @@ public class EngineWorker implements EngineContext, Agent
     private static final int NODE_SHIFT_SIZE = 48;
 
     private static final int SIGNAL_TASK_QUEUED = 1;
+    private static final int SIGNAL_AFFINITY_CHANGED = 2;
 
     private final FrameFW frameRO = new FrameFW();
     private final BeginFW beginRO = new BeginFW();
@@ -281,6 +282,7 @@ public class EngineWorker implements EngineContext, Agent
     private final Long2ObjectHashMap<AgentRunner> exportersById;
 
     private final Deque<Runnable> taskQueue;
+    private final List<Runnable> affinityListeners = new ArrayList<>();
     private final LongUnaryOperator affinityMask;
     private final Path configPath;
     private final Optional<Path> localConfigPath;
@@ -479,7 +481,7 @@ public class EngineWorker implements EngineContext, Agent
 
         this.routerConfig = routerConfig;
         EngineRouteable routeable = new EngineRouteable(config, this::newStream,
-            this::attachComposite, this::detachComposite, this::supplyStore);
+            this::attachComposite, this::detachComposite, this::supplyStore, this::signalAffinityChanged);
         this.router = router.supply(routeable);
         this.streamFactory = this.router.streamFactory();
 
@@ -652,6 +654,33 @@ public class EngineWorker implements EngineContext, Agent
 
         return (((long)remoteIndex << 48) & 0x00ff_0000_0000_0000L) |
                (initialId & 0xff00_0000_7fff_ffffL) | 0x0000_0000_0000_0001L;
+    }
+
+    @Override
+    public long[] resolveAffinityIds(
+        AffinityScope scope)
+    {
+        final long[] local = new long[config.workers()];
+        for (int index = 0; index < local.length; index++)
+        {
+            local[index] = (((long) selfNodeId & 0xffL) << 24) | index;
+        }
+
+        return scope == AffinityScope.LOCAL ? local : router.resolveAffinityIds(local);
+    }
+
+    @Override
+    public void addAffinityListener(
+        Runnable listener)
+    {
+        affinityListeners.add(listener);
+    }
+
+    @Override
+    public void removeAffinityListener(
+        Runnable listener)
+    {
+        affinityListeners.remove(listener);
     }
 
     @Override
@@ -1571,6 +1600,11 @@ public class EngineWorker implements EngineContext, Agent
         return clock;
     }
 
+    private void signalAffinityChanged()
+    {
+        signaler.signalNow(0L, 0L, 0L, 0L, SIGNAL_AFFINITY_CHANGED, 0);
+    }
+
     @Override
     public void dispatch(
         Runnable task)
@@ -1679,6 +1713,9 @@ public class EngineWorker implements EngineContext, Agent
             {
                 task.run();
             }
+            break;
+        case SIGNAL_AFFINITY_CHANGED:
+            new ArrayList<>(affinityListeners).forEach(Runnable::run);
             break;
         }
     }
