@@ -25,7 +25,7 @@ import io.aklivity.zilla.runtime.engine.vault.VaultHandler;
 final class TestBindingResources
 {
     static final TestBindingResources NONE = new TestBindingResources(
-        null, null, null, null, null, null, null, false, null, null, null);
+        null, null, null, null, null, null, null, false, null, null, null, null);
 
     final GuardHandler guard;
     final String credentials;
@@ -38,6 +38,7 @@ final class TestBindingResources
     final TestSessionConfig session;
     final VaultHandler vault;
     final VaultAssertion vaultAssertion;
+    final TestEncryptedCredentials expectCredentialsEncrypted;
 
     TestBindingResources(
         GuardHandler guard,
@@ -50,7 +51,8 @@ final class TestBindingResources
         boolean releaseOnEnd,
         TestSessionConfig session,
         VaultHandler vault,
-        VaultAssertion vaultAssertion)
+        VaultAssertion vaultAssertion,
+        TestEncryptedCredentials expectCredentialsEncrypted)
     {
         this.guard = guard;
         this.credentials = credentials;
@@ -63,5 +65,6 @@ final class TestBindingResources
         this.session = session;
         this.vault = vault;
         this.vaultAssertion = vaultAssertion;
+        this.expectCredentialsEncrypted = expectCredentialsEncrypted;
     }
 }
