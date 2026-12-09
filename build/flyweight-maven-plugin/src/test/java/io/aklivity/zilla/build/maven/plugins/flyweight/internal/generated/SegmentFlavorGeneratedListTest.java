@@ -30,6 +30,7 @@ import org.junit.Test;
 
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.String8FW;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.StringFW;
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner.ListFromVariantOfListFW;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner.ListWithMissingFieldByteFW;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.listFixed.ListOfPrimitivesFW;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.listFixedNetwork.ListOfPrimitivesNetworkFW;
@@ -121,6 +122,57 @@ public class SegmentFlavorGeneratedListTest
         assertEquals(4000000000L, list.variantOfUint());
         assertNotNull(list.tryWrap(withoutPrimitiveGetters(backing), 4, limit));
         assertNull(list.tryWrap(withoutPrimitiveGetters(backing), 4, limit - 1));
+    }
+
+    @Test
+    public void shouldReadTemplateListWrittenWithBufferFlavorThroughSegment()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(256), 16, 128);
+        final int limit = new ListFromVariantOfListFW.Builder().wrap(backing, 4, 100)
+            .variantOfString1(asStringFW("string1"))
+            .variantOfUint(4000000000L)
+            .build()
+            .limit();
+
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+            .ListFromVariantOfListFW list =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+                .ListFromVariantOfListFW().wrap(backing, 4, limit);
+
+        assertEquals(limit, list.limit());
+        assertEquals("string1", list.variantOfString1().asString());
+        assertFalse(list.hasVariantOfString2());
+        assertEquals(4000000000L, list.variantOfUint());
+        assertNotNull(list.tryWrap(backing, 4, limit));
+        assertNull(list.tryWrap(backing, 4, limit - 1));
+    }
+
+    @Test
+    public void shouldReadTemplateListWrittenWithSegmentFlavorThroughBuffer()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(256), 16, 128);
+        final int limit =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+                .ListFromVariantOfListFW.Builder().wrap(backing, 4, 100)
+            .variantOfString1(asSegmentStringFW("string1"))
+            .variantOfUint(4000000000L)
+            .build()
+            .limit();
+
+        final ListFromVariantOfListFW list = new ListFromVariantOfListFW().wrap(backing, 4, limit);
+
+        assertEquals(limit, list.limit());
+        assertEquals("string1", list.variantOfString1().asString());
+        assertFalse(list.hasVariantOfString2());
+        assertEquals(4000000000L, list.variantOfUint());
+    }
+
+    private static io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.StringFW asSegmentStringFW(
+        String value)
+    {
+        final MutableDirectBufferEx buffer = new UnsafeBufferEx(allocateDirect(Byte.SIZE + value.length()));
+        return new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String8FW.Builder()
+            .wrap(buffer, 0, buffer.capacity()).set(value, UTF_8).build();
     }
 
     private static StringFW asStringFW(
