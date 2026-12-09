@@ -382,7 +382,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         final long routedId = begin.routedId();
         final long initialId = begin.streamId();
         final long authorization = begin.authorization();
-        final HttpBeginExFW httpBeginEx = begin.extension().get(httpBeginExRO::tryWrap);
+        final OctetsFW extension = begin.extension();
+        final HttpBeginExFW httpBeginEx = httpBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
 
         final LlmBindingConfig binding = bindings.get(routedId);
 
@@ -4940,7 +4941,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             final long traceId = reset.traceId();
             final long authorization = reset.authorization();
             final OctetsFW extension = reset.extension();
-            final LlmResetExFW resetEx = extension.get(llmResetExRO::tryWrap);
+            final LlmResetExFW resetEx = llmResetExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
 
             state = StreamState.closeInitial(state);
 
@@ -5055,7 +5056,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             final long affinity = begin.affinity();
 
             final OctetsFW extension = begin.extension();
-            final LlmBeginExFW llmBeginEx = extension.get(llmBeginExRO::tryWrap);
+            final LlmBeginExFW llmBeginEx = llmBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
 
             replySeq = sequence;
             replyAck = acknowledge;
@@ -5218,7 +5219,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
 
             if (Flags.hasInit(flags))
             {
-                final LlmDataExFW llmDataEx = frame.extension().get(llmDataExRO::tryWrap);
+                final OctetsFW extension = frame.extension();
+                final LlmDataExFW llmDataEx = llmDataExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
                 final LlmSectionDataExFW section = llmDataEx != null ? llmDataEx.section() : null;
                 final LlmSectionType type = section != null ? section.type().get() : LlmSectionType.NONE;
 
@@ -5819,7 +5821,7 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             final long authorization = frame.authorization();
             final OctetsFW extension = frame.extension();
 
-            final LlmEndExFW llmEndEx = extension.get(llmEndExRO::tryWrap);
+            final LlmEndExFW llmEndEx = llmEndExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
             final LlmUsageFW usage = llmEndEx != null ? llmEndEx.usage() : null;
 
             beginEncode(0L, traceId, authorization);
@@ -6027,7 +6029,9 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             replySeq = abort.sequence();
             state = StreamState.closeReply(state);
 
-            final LlmAbortExFW llmAbortEx = server.streaming ? extension.get(llmAbortExRO::tryWrap) : null;
+            final LlmAbortExFW llmAbortEx = server.streaming
+                ? llmAbortExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit())
+                : null;
             final LlmErrorFW error = llmAbortEx != null ? llmAbortEx.error() : null;
 
             if (error != null && (error.type().asString() != null || error.message().asString() != null))
@@ -6061,7 +6065,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
         {
             final long traceId = frame.traceId();
             final long authorization = frame.authorization();
-            final LlmAbortExFW llmAbortEx = frame.extension().get(llmAbortExRO::tryWrap);
+            final OctetsFW extension = frame.extension();
+            final LlmAbortExFW llmAbortEx = llmAbortExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
             final LlmErrorFW error = llmAbortEx.error();
 
             cleanupHeld();
@@ -6089,7 +6094,8 @@ public final class LlmOpenaiServerFactory implements LlmDialectHandler
             final long traceId = challenge.traceId();
             final long authorization = challenge.authorization();
             final OctetsFW extension = challenge.extension();
-            final LlmChallengeExFW llmChallengeEx = extension.get(llmChallengeExRO::tryWrap);
+            final LlmChallengeExFW llmChallengeEx =
+                llmChallengeExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
 
             if (llmChallengeEx == null || llmChallengeEx.typeId() != llmTypeId)
             {
