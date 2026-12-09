@@ -142,6 +142,16 @@ public class GrpcKafkaProduceProxyIT
     }
 
     @Test
+    @Configuration("produce.proxy.rpc.oneway.yaml")
+    @Specification({
+        "${grpc}/client.stream.rpc.oneway.interleaved/client",
+        "${kafka}/client.stream.rpc.oneway.interleaved/server"})
+    public void shouldSendMessageWithClientStreamRpcOnewayInterleaved() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("produce.proxy.rpc.yaml")
     @Specification({
         "${grpc}/client.stream.rpc.write.abort/client",

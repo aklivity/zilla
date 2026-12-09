@@ -74,6 +74,16 @@ public class GrpcKafkaFetchProxyIT
     @Test
     @Configuration("fetch.proxy.rpc.yaml")
     @Specification({
+        "${grpc}/reliable.unary.rpc.bounded.window/client",
+        "${kafka}/reliable.unary.rpc.bounded.window/server"})
+    public void shouldStreamReliableMessageWithUnaryRpcBoundedWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("fetch.proxy.rpc.yaml")
+    @Specification({
         "${grpc}/reject.request.body.unary.rpc/client",
         "${kafka}/reject.request.body.unary.rpc/server"})
     public void shouldRejectRequestBodyUnaryRpc() throws Exception

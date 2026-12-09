@@ -74,6 +74,15 @@ public class GrpcProduceIT
 
     @Test
     @Specification({
+        "${grpc}/client.stream.rpc.oneway.interleaved/client",
+        "${grpc}/client.stream.rpc.oneway.interleaved/server"})
+    public void shouldSendMessageWithClientStreamRpcOnewayInterleaved() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${grpc}/client.stream.rpc.write.abort/client",
         "${grpc}/client.stream.rpc.write.abort/server"})
     public void shouldNotProduceClientStreamMessageOnWriteAbort() throws Exception

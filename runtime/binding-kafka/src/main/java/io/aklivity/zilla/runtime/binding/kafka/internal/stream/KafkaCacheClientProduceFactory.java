@@ -93,6 +93,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
+import io.aklivity.zilla.runtime.engine.AffinityScope;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
@@ -783,7 +784,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
             this.initialId = context.supplyInitialId(routedId,
                 context.resolveAffinityId(
-                    KafkaCacheRoute.produceGroupPlacementKey(topicName, partitionId, localIndex, groups)));
+                    KafkaCacheRoute.produceGroupPlacementKey(topicName, partitionId, localIndex, groups),
+                    AffinityScope.LOCAL));
             this.replyId = supplyReplyId.applyAsLong(initialId);
             state = StreamState.openingInitial(state);
             this.receiver = newStream(this::onClientFanMessage, originId, routedId, initialId, initialSeq, initialAck, state,

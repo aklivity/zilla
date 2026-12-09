@@ -98,6 +98,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
+import io.aklivity.zilla.runtime.engine.AffinityScope;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
@@ -1556,7 +1557,8 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
                 KafkaCacheServerMetaWatch.open(context, supplyCacheRoute.apply(group.routedId), group.originId, group.originId,
                     authorization, group.partition.topic(),
                     context.resolveAffinityId(
-                        KafkaCacheRoute.partitionPlacementKey(group.partition.topic(), group.partition.id())),
+                        KafkaCacheRoute.partitionPlacementKey(group.partition.topic(), group.partition.id()),
+                        AffinityScope.LOCAL),
                     traceId);
 
                 group.onServerFanoutMemberOpening(traceId, this);

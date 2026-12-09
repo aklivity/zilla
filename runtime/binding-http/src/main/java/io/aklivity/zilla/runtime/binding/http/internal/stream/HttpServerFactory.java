@@ -2662,6 +2662,7 @@ public final class HttpServerFactory implements HttpStreamFactory
             if (!StreamState.replyClosed(state))
             {
                 cleanupEncodeSlotIfNecessary();
+                cleanupDecodeSlotIfNecessary();
                 state = StreamState.abortingReply(state);
                 state = StreamState.closeReply(state);
                 doAbort(network, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization,
@@ -3851,6 +3852,7 @@ public final class HttpServerFactory implements HttpStreamFactory
                     this.responseState == HttpExchangeState.CLOSED)
                 {
                     exchange = null;
+                    decodeNetworkIfBuffered(traceId, authorization, 0L);
                 }
             }
 

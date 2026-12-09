@@ -123,3 +123,50 @@ of these JSON files anywhere in the engine module.
 The principle is that no production implementation of any concept type should
 be required to test the engine's wiring — only the test implementations are
 needed.
+
+---
+
+## Buffer pool sizing
+
+Each worker owns one `BufferPool` backed by a file in the engine directory, so its
+size is not free. The pool is a set of equal slots (`buffer.slot.capacity`, default
+32 KiB); a handle covers a contiguous span of one or more slots, and every slot of a
+span counts against the pool.
+
+- `buffer.pool.capacity` defaults to `buffer.slot.capacity * worker.capacity`, that
+  is one slot per stream the worker can hold. That default does not leave room for
+  spans of more than one slot: size the pool to cover one slot per stream **plus**
+  the slots of the spans held concurrently, or raise `buffer.pool.capacity` or
+  `buffer.pool.slot.ratio`.
+- `buffer.pool.slot.ratio` (default 1.0) scales the default pool: the pool has
+  `worker.capacity * ratio` slots, rounded up to a power of two and never fewer than one,
+  so 2.0 doubles the pool and 0.5 halves it. An explicit `buffer.pool.capacity` takes
+  precedence. The ratio is part of the `worker.capacity` budget below, so the pool stays
+  within `memory.percentage` and `disk.percentage`; `worker.capacity` only steps down by
+  a power of two when the ratio exceeds the slack left by rounding `worker.capacity`
+  down to a power of two. A ratio below 1.0 means the pool cannot give every stream a slot
+  at once.
+- `worker.capacity` is the largest power of two of entries that fit in
+  `memory.percentage` (default 0.25) of total memory and `disk.percentage` (default
+  0.75) of usable disk in the engine directory, split across workers. An entry is
+  `ratio` pool slots each with a 12 byte trailer, a budget entry and a streams slot.
+- Illustration with 16 GiB of memory and 8 workers: 16 GiB * 0.25 / 8 = 512 MiB per
+  worker; an entry is about 64 KiB (32 KiB + 12 B + 64 B + 32 KiB), so 512 MiB holds
+  about 8,180 entries and `worker.capacity` is 4096. The pool is then 4096 slots,
+  128 MiB per worker. This assumes the disk limit is not lower.
+- The slot count must be a power of two, so grow `buffer.pool.capacity` by doubling.
+- `buffer.span.capacity` (default 1 MiB) is the maximum capacity of a single span. It is
+  never below `buffer.slot.capacity` and never above the pool capacity. Requests above
+  it fail without a search.
+- A `reacquire` that cannot be satisfied increments the `engine.buffer.pool.refusals`
+  counter. Plain `acquire(streamId)` is not counted.
+- `buffer.pool.overflow.capacity` (default 0, disabled) is the total bytes of direct buffers
+  a worker may hold outside the pool at once. When it is set, a `reacquire` above
+  `buffer.span.capacity` is served by a separate direct buffer of whole slots instead of
+  being refused, as long as the buffer fits `buffer.span.overflow.capacity` (default: the
+  total) and the total. A request within `buffer.span.capacity` never overflows, so a full
+  or fragmented pool is still refused and counted. The buffer's size changes only when it is
+  reacquired, and it is released with the slot. These bytes are outside the pool, so they are
+  not covered by `memory.percentage` or `disk.percentage`; size the total for the rare case.
+  Watch `engine.buffer.pool.overflows` (spans allocated outside the pool) and
+  `engine.buffer.pool.overflow.usage` (bytes currently held, a gauge) to size it.
