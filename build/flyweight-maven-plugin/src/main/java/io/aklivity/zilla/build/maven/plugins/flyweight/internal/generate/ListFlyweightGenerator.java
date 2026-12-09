@@ -180,8 +180,11 @@ public final class ListFlyweightGenerator extends ClassSpecGenerator
     private CodeBlock missingFieldByteAt(
         String buffer)
     {
-        return accessor == Accessor.SEGMENT && "buffer".equals(buffer)
-            ? CodeBlock.of("segment().get($T.JAVA_BYTE, base() + fieldLimit)", VALUE_LAYOUT_TYPE)
+        return accessor == Accessor.SEGMENT
+            ? "buffer".equals(buffer)
+                ? CodeBlock.of("segment().get($T.JAVA_BYTE, base() + fieldLimit)", VALUE_LAYOUT_TYPE)
+                : CodeBlock.of("$L.segment().get($T.JAVA_BYTE, $L.wrapAdjustmentEx() + fieldLimit)",
+                    buffer, VALUE_LAYOUT_TYPE, buffer)
             : CodeBlock.of("$L.getByte(fieldLimit)", buffer);
     }
 
