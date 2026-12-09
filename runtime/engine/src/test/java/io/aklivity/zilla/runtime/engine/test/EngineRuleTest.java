@@ -15,6 +15,9 @@
  */
 package io.aklivity.zilla.runtime.engine.test;
 
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SPAN_CAPACITY;
+import static org.junit.Assert.assertEquals;
+
 import org.junit.Rule;
 import org.junit.Test;
 
@@ -28,5 +31,54 @@ public class EngineRuleTest
     @Test
     public void shouldNotFailToCleanMissingDirectory() throws Exception
     {
+    }
+
+    @Test
+    public void shouldDefaultBufferPropertyFromSystemProperty() throws Exception
+    {
+        System.setProperty("zilla.engine.buffer.pool.overflow.capacity", "1234567");
+        try
+        {
+            final EngineRule rule = new EngineRule();
+
+            assertEquals(1234567, rule.configuration().bufferPoolOverflowCapacity());
+        }
+        finally
+        {
+            System.clearProperty("zilla.engine.buffer.pool.overflow.capacity");
+        }
+    }
+
+    @Test
+    public void shouldPreferExplicitBufferPropertyOverSystemProperty() throws Exception
+    {
+        System.setProperty("zilla.engine.buffer.span.capacity", "2097152");
+        try
+        {
+            final EngineRule rule = new EngineRule()
+                .configure(ENGINE_BUFFER_SPAN_CAPACITY, 524288);
+
+            assertEquals(524288, rule.configuration().bufferSpanCapacity());
+        }
+        finally
+        {
+            System.clearProperty("zilla.engine.buffer.span.capacity");
+        }
+    }
+
+    @Test
+    public void shouldIgnoreUnrelatedSystemProperty() throws Exception
+    {
+        System.setProperty("zilla.engine.events.buffer.capacity", "1048576");
+        try
+        {
+            final EngineRule rule = new EngineRule();
+
+            assertEquals(4 * 64 * 1024, rule.configuration().eventsBufferCapacity());
+        }
+        finally
+        {
+            System.clearProperty("zilla.engine.events.buffer.capacity");
+        }
     }
 }

@@ -71,6 +71,19 @@ import io.aklivity.zilla.runtime.engine.internal.registry.EngineWorker;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 
+/**
+ * Runs an engine for the duration of a test.
+ * <p>
+ * The engine configuration is built from the properties configured on the rule. System properties whose
+ * names start with {@value #ENGINE_BUFFER_PROPERTY_PREFIX} are copied into those properties when the rule
+ * is created, so they act as defaults for the engine buffer settings of every test that uses the rule.
+ * A property configured explicitly by the test, through {@code configure} or the {@code Configure}
+ * annotation, takes precedence over the system property of the same name. Other system properties are
+ * not copied.
+ * <p>
+ * A system property reaches the test only if the process running the test defines it, which for a forked
+ * test JVM means the property is passed to the fork, for example as a user property on the build command line.
+ */
 public final class EngineRule implements TestRule
 {
     // needed by test annotations
@@ -93,6 +106,7 @@ public final class EngineRule implements TestRule
     public static final String ENGINE_SERVICE_HOSTNAME_NAME = "zilla.engine.service.hostname";
     public static final String ENGINE_NODE_INSTANCE_ID_NAME = "zilla.engine.node.instance.id";
 
+    private static final String ENGINE_BUFFER_PROPERTY_PREFIX = "zilla.engine.buffer.";
     private static final long EXTERNAL_AFFINITY_MASK = 1L << (Long.SIZE - 1);
     private static final Pattern DATA_FILENAME_PATTERN = Pattern.compile("data\\d+");
 
@@ -115,6 +129,10 @@ public final class EngineRule implements TestRule
         this.properties = new Properties();
         this.exceptions = m -> false;
         this.interruptible = true;
+
+        System.getProperties().stringPropertyNames().stream()
+            .filter(name -> name.startsWith(ENGINE_BUFFER_PROPERTY_PREFIX))
+            .forEach(name -> properties.setProperty(name, System.getProperty(name)));
 
         configure(ENGINE_DRAIN_ON_CLOSE, true);
         configure(ENGINE_SYNTHETIC_ABORT, true);
@@ -412,7 +430,7 @@ public final class EngineRule implements TestRule
         return engine.supplyLabelId(label);
     }
 
-    private EngineConfiguration configuration()
+    EngineConfiguration configuration()
     {
         if (configuration == null)
         {
