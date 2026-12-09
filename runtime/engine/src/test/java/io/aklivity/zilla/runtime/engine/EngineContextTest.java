@@ -56,6 +56,18 @@ public class EngineContextTest
     }
 
     @Test
+    public void shouldResolveOnlyOwnAffinityIdsByDefaultForEachScope()
+    {
+        EngineContext context = mock(EngineContext.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));
+        doReturn(0x0000_0000_0100_0001L).when(context).affinity();
+
+        for (AffinityScope scope : AffinityScope.values())
+        {
+            assertThat(context.resolveAffinityIds(scope), equalTo(new long[] {0x0000_0000_0100_0001L}));
+        }
+    }
+
+    @Test
     public void shouldSupplyNativeWriteBufferByNameWithWriteBufferCapacityByDefault()
     {
         EngineContext context = mock(EngineContext.class, withSettings().defaultAnswer(CALLS_REAL_METHODS));

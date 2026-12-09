@@ -21,6 +21,7 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.LongBinaryOperator;
+import java.util.function.UnaryOperator;
 
 import io.aklivity.zilla.runtime.common.lang.util.function.ObjectIntBiConsumer;
 import io.aklivity.zilla.runtime.engine.Configuration;
@@ -32,6 +33,8 @@ public final class TestRouter implements Router
     public static final String NAME = "test";
 
     public static volatile LongBinaryOperator affinityResolver;
+    public static volatile UnaryOperator<long[]> affinityIdsResolver;
+    public static final List<RouteableContext> ROUTEABLES = new CopyOnWriteArrayList<>();
 
     private final Map<String, Integer> labelIds;
     private final Map<Integer, String> labels;
@@ -57,6 +60,7 @@ public final class TestRouter implements Router
     public TestRouterContext supply(
         RouteableContext context)
     {
+        ROUTEABLES.add(context);
         return new TestRouterContext(this, context);
     }
 

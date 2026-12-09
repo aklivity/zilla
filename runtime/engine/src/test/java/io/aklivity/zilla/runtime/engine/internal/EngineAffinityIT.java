@@ -25,10 +25,13 @@ import static org.hamcrest.Matchers.lessThan;
 import static org.junit.rules.RuleChain.outerRule;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.atomic.AtomicLong;
+import java.util.concurrent.atomic.AtomicReference;
 
 import org.junit.After;
 import org.junit.Rule;
@@ -40,6 +43,7 @@ import org.junit.rules.Timeout;
 import io.aklivity.zilla.runtime.engine.AffinityScope;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.namespace.NamespacedId;
+import io.aklivity.zilla.runtime.engine.router.RouteableContext;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
 import io.aklivity.zilla.runtime.engine.test.internal.binding.TestBinding;
@@ -68,6 +72,8 @@ public class EngineAffinityIT
     public void resetRouter()
     {
         TestRouter.affinityResolver = null;
+        TestRouter.affinityIdsResolver = null;
+        TestRouter.ROUTEABLES.clear();
     }
 
     @Test
@@ -213,6 +219,96 @@ public class EngineAffinityIT
 
         assertThat(affinityId, equalTo(engineDefault));
         assertThat(consulted.get(), equalTo(0L));
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    public void shouldResolveEveryLocalWorkerForLocalScopeIds()
+    {
+        EngineContext context = contexts().get(0);
+
+        long[] affinityIds = context.resolveAffinityIds(AffinityScope.LOCAL);
+
+        assertThat(affinityIds.length, equalTo(WORKERS));
+        for (int index = 0; index < WORKERS; index++)
+        {
+            assertThat(affinityIds[index] & WORKER_INDEX_MASK, equalTo((long) index));
+            assertThat(affinityIds[index] >>> 24, equalTo(context.affinity() >>> 24));
+        }
+        assertThat(Arrays.stream(affinityIds).anyMatch(id -> id == context.affinity()), equalTo(true));
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    public void shouldIgnoreRouterForLocalScopeIds()
+    {
+        EngineContext context = contexts().get(0);
+        long[] engineLocal = context.resolveAffinityIds(AffinityScope.LOCAL);
+        AtomicLong consulted = new AtomicLong();
+        TestRouter.affinityIdsResolver = local ->
+        {
+            consulted.incrementAndGet();
+            return new long[0];
+        };
+
+        assertThat(context.resolveAffinityIds(AffinityScope.LOCAL), equalTo(engineLocal));
+        assertThat(consulted.get(), equalTo(0L));
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    public void shouldAddRemoteWorkersFromRouterForDefaultScopeIds()
+    {
+        EngineContext context = contexts().get(0);
+        long[] engineLocal = context.resolveAffinityIds(AffinityScope.LOCAL);
+        TestRouter.affinityIdsResolver = local ->
+        {
+            long[] all = Arrays.copyOf(local, local.length + 1);
+            all[local.length] = 0x0000_0000_0200_0000L;
+            return all;
+        };
+
+        long[] affinityIds = context.resolveAffinityIds(AffinityScope.DEFAULT);
+
+        assertThat(affinityIds.length, equalTo(engineLocal.length + 1));
+        assertThat(affinityIds[affinityIds.length - 1], equalTo(0x0000_0000_0200_0000L));
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    public void shouldNotifyAffinityListenersOnWorkerThreadWhenRouterReportsChange() throws Exception
+    {
+        EngineContext context = contexts().get(0);
+        CountDownLatch notified = new CountDownLatch(1);
+        AtomicReference<Thread> notifiedOn = new AtomicReference<>();
+        context.addAffinityListener(() ->
+        {
+            notifiedOn.set(Thread.currentThread());
+            notified.countDown();
+        });
+
+        TestRouter.ROUTEABLES.forEach(RouteableContext::affinityChanged);
+
+        assertThat(notified.await(5, SECONDS), equalTo(true));
+        assertThat(notifiedOn.get() != Thread.currentThread(), equalTo(true));
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    public void shouldNotNotifyRemovedAffinityListener() throws Exception
+    {
+        EngineContext context = contexts().get(0);
+        CountDownLatch removed = new CountDownLatch(1);
+        CountDownLatch kept = new CountDownLatch(1);
+        Runnable removedListener = removed::countDown;
+        context.addAffinityListener(removedListener);
+        context.addAffinityListener(kept::countDown);
+        context.removeAffinityListener(removedListener);
+
+        TestRouter.ROUTEABLES.forEach(RouteableContext::affinityChanged);
+
+        assertThat(kept.await(5, SECONDS), equalTo(true));
+        assertThat(removed.getCount(), equalTo(1L));
     }
 
     private List<EngineContext> contexts()
