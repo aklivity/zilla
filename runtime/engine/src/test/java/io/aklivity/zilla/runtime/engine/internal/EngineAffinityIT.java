@@ -37,6 +37,7 @@ import org.junit.rules.DisableOnDebug;
 import org.junit.rules.TestRule;
 import org.junit.rules.Timeout;
 
+import io.aklivity.zilla.runtime.engine.AffinityScope;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.namespace.NamespacedId;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
@@ -182,6 +183,36 @@ public class EngineAffinityIT
         assertThat(affinityId, equalTo(0x0000_0000_0100_0002L));
         assertThat(observedKeyHash.get(), equalTo(5L));
         assertThat(observedDefault.get(), equalTo(engineDefault));
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    public void shouldPreferRouterAffinityForDefaultScope()
+    {
+        EngineContext context = contexts().get(0);
+        TestRouter.affinityResolver = (keyHash, affinity) -> 0x0000_0000_0100_0002L;
+
+        assertThat(context.resolveAffinityId(5L, AffinityScope.DEFAULT), equalTo(0x0000_0000_0100_0002L));
+        assertThat(context.resolveAffinityId(5L), equalTo(context.resolveAffinityId(5L, AffinityScope.DEFAULT)));
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    public void shouldIgnoreRouterAffinityForLocalScope()
+    {
+        EngineContext context = contexts().get(0);
+        long engineDefault = context.resolveAffinityId(5L);
+        AtomicLong consulted = new AtomicLong();
+        TestRouter.affinityResolver = (keyHash, affinity) ->
+        {
+            consulted.incrementAndGet();
+            return 0x0000_0000_0100_0002L;
+        };
+
+        long affinityId = context.resolveAffinityId(5L, AffinityScope.LOCAL);
+
+        assertThat(affinityId, equalTo(engineDefault));
+        assertThat(consulted.get(), equalTo(0L));
     }
 
     private List<EngineContext> contexts()
