@@ -83,6 +83,66 @@ public class SegmentFlavorVariantTest
     }
 
     @Test
+    public void shouldReadInteger24VariantMembersInDeclaredByteOrderThroughSegment()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(64), 8, 32);
+        final int[] signed = {0, 1, 0x123456, 0x7FFFFF, -0x800000, -0x7FFFFF, -1, -0x123456};
+        final int[] unsigned = {0, 1, 0x123456, 0x7FFFFF, 0x800000, 0x800001, 0xFFFFFF};
+
+        final VariantUint8KindWithInt64TypeFW.Builder nativeInt24 = new VariantUint8KindWithInt64TypeFW.Builder();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner.VariantUint8KindOfUint64FW.Builder
+            nativeUint24 = new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner
+                .VariantUint8KindOfUint64FW.Builder();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.networkOrder
+            .VariantUint8KindWithInt64TypeFW.Builder networkInt24 =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.networkOrder
+                .VariantUint8KindWithInt64TypeFW.Builder();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.networkOrder
+            .VariantUint8KindOfUint64FW.Builder networkUint24 =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.networkOrder
+                .VariantUint8KindOfUint64FW.Builder();
+
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+            .VariantUint8KindWithInt64TypeFW nativeInt24RO =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+                .VariantUint8KindWithInt64TypeFW();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+            .VariantUint8KindOfUint64FW nativeUint24RO =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+                .VariantUint8KindOfUint64FW();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.networkOrder
+            .VariantUint8KindWithInt64TypeFW networkInt24RO =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.networkOrder
+                .VariantUint8KindWithInt64TypeFW();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.networkOrder
+            .VariantUint8KindOfUint64FW networkUint24RO =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.networkOrder
+                .VariantUint8KindOfUint64FW();
+
+        for (int value : signed)
+        {
+            int limit = nativeInt24.wrap(backing, 4, 28).setAsInt24(value).build().limit();
+            assertEquals(value, nativeInt24RO.wrap(withoutPrimitiveGetters(backing), 4, limit).getAsInt24());
+            assertEquals(value, nativeInt24RO.get());
+
+            limit = networkInt24.wrap(backing, 4, 28).setAsInt24(value).build().limit();
+            assertEquals(value, networkInt24RO.wrap(withoutPrimitiveGetters(backing), 4, limit).getAsInt24());
+            assertEquals(value, networkInt24RO.get());
+        }
+
+        for (int value : unsigned)
+        {
+            int limit = nativeUint24.wrap(backing, 4, 28).setAsUint24(value).build().limit();
+            assertEquals(value, nativeUint24RO.wrap(withoutPrimitiveGetters(backing), 4, limit).getAsUint24());
+            assertEquals(value, nativeUint24RO.get());
+
+            limit = networkUint24.wrap(backing, 4, 28).setAsUint24(value).build().limit();
+            assertEquals(value, networkUint24RO.wrap(withoutPrimitiveGetters(backing), 4, limit).getAsUint24());
+            assertEquals(value, networkUint24RO.get());
+        }
+    }
+
+    @Test
     public void shouldReadVariantWithEnumKindThroughSegment()
     {
         final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(64), 8, 32);
