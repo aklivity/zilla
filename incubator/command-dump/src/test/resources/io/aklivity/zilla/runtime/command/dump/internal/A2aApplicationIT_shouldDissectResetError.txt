@@ -33,9 +33,21 @@ Zilla Frame
     Affinity: 0x0000000000000000
     Redirected ID: 0x0000000000000000
     Circuit ID: 0x0000000000000000
-    Extension: 
+    Extension: a2a
         Stream Type ID: 0xc578a217
-        Stream Type: 
+        Stream Type: a2a
+        Kind: MESSAGE_SEND (1)
+        Agent: forecast
+            Length: 8
+            Agent: forecast
+        Extensions: 
+            Length: -1
+            Extensions: 
+        Content Length: 15
+        Timeout: 0
+        Authorization Callback: 
+            Length: -1
+            Authorization Callback: 
 
 Frame 2: 231 bytes on wire (1848 bits), 231 bytes captured (1848 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
@@ -69,7 +81,12 @@ Zilla Frame
         Node: 0
         Worker: 128
     Authorization: 0x0000000000000000
-    Extension: 
+    Extension: a2a
         Stream Type ID: 0xc578a217
-        Stream Type: 
+        Stream Type: a2a
+        Kind: ERROR (1)
+        Code: -32001
+        Message: Task not found
+            Length: 14
+            Message: Task not found
 

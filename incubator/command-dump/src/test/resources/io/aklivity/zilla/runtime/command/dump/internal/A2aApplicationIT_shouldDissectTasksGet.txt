@@ -33,9 +33,21 @@ Zilla Frame
     Affinity: 0x0000000000000000
     Redirected ID: 0x0000000000000000
     Circuit ID: 0x0000000000000000
-    Extension: 
+    Extension: a2a
         Stream Type ID: 0xc578a217
-        Stream Type: 
+        Stream Type: a2a
+        Kind: TASKS_GET (3)
+        Agent: forecast
+            Length: 8
+            Agent: forecast
+        Extensions: urn:example:ext
+            Length: 15
+            Extensions: urn:example:ext
+        Task ID: t-1
+            Length: 3
+            Task ID: t-1
+        Content Length: 0
+        Timeout: 5000
 
 Frame 2: 215 bytes on wire (1720 bits), 215 bytes captured (1720 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)

@@ -33,9 +33,21 @@ Zilla Frame
     Affinity: 0x0000000000000000
     Redirected ID: 0x0000000000000000
     Circuit ID: 0x0000000000000000
-    Extension: 
+    Extension: a2a
         Stream Type ID: 0xc578a217
-        Stream Type: 
+        Stream Type: a2a
+        Kind: MESSAGE_SEND (1)
+        Agent: 
+            Length: -1
+            Agent: 
+        Extensions: 
+            Length: -1
+            Extensions: 
+        Content Length: 15
+        Timeout: 0
+        Authorization Callback: https://gateway.example.com/agents/auth/callback
+            Length: 48
+            Authorization Callback: https://gateway.example.com/agents/auth/callback
 
 Frame 2: 222 bytes on wire (1776 bits), 222 bytes captured (1776 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
@@ -183,9 +195,16 @@ Zilla Frame
         Node: 0
         Worker: 128
     Authorization: 0x0000000000000000
-    Extension: 
+    Extension: a2a
         Stream Type ID: 0xc578a217
-        Stream Type: 
+        Stream Type: a2a
+        Kind: REQUEST (0)
+        ID: 5ca1ab1e-c0de-4a11-5e55-000100000000
+            Length: 36
+            ID: 5ca1ab1e-c0de-4a11-5e55-000100000000
+        URL: https://server.example.com/authorize?state=7f3a9b1c
+            Length: 51
+            URL: https://server.example.com/authorize?state=7f3a9b1c
 
 Frame 6: 297 bytes on wire (2376 bits), 297 bytes captured (2376 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
@@ -221,9 +240,13 @@ Zilla Frame
     Authorization: 0x0000000000000000
     Budget ID: 0x0000000000000000
     Reserved: 0
-    Extension: 
+    Extension: a2a
         Stream Type ID: 0xc578a217
-        Stream Type: 
+        Stream Type: a2a
+        Kind: CALLBACK (0)
+        URL: https://gateway.example.com/agents/auth/callback?code=xyz&state=7f3a9b1c
+            Length: 72
+            URL: https://gateway.example.com/agents/auth/callback?code=xyz&state=7f3a9b1c
 
 Frame 7: 210 bytes on wire (1680 bits), 210 bytes captured (1680 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)

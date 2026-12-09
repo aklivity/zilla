@@ -33,9 +33,21 @@ Zilla Frame
     Affinity: 0x0000000000000000
     Redirected ID: 0x0000000000000000
     Circuit ID: 0x0000000000000000
-    Extension: 
+    Extension: a2a
         Stream Type ID: 0xc578a217
-        Stream Type: 
+        Stream Type: a2a
+        Kind: MESSAGE_SEND (1)
+        Agent: forecast
+            Length: 8
+            Agent: forecast
+        Extensions: 
+            Length: -1
+            Extensions: 
+        Content Length: 15
+        Timeout: 0
+        Authorization Callback: 
+            Length: -1
+            Authorization Callback: 
 
 Frame 2: 234 bytes on wire (1872 bits), 234 bytes captured (1872 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
@@ -69,7 +81,15 @@ Zilla Frame
         Node: 0
         Worker: 128
     Authorization: 0x0000000000000000
-    Extension: 
+    Extension: a2a
         Stream Type ID: 0xc578a217
-        Stream Type: 
+        Stream Type: a2a
+        Kind: BEARER (0)
+        Realm: a2a
+            Length: 3
+            Realm: a2a
+        Scopes: agents:forecast
+            Length: 15
+            Scopes: agents:forecast
+        Error: INSUFFICIENT_SCOPE (2)
 
