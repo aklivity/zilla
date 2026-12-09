@@ -105,8 +105,8 @@ public final class GuardFactoryTest
     public void shouldDeferAsyncPreauthorize()
     {
         Deque<Runnable> dispatched = new ArrayDeque<>();
-        GuardHandler handler = new TestGuardHandler(preauthorizeConfig("https://issuer.example.com/authorize?redirect_uri=replace.me"),
-            dispatched::offer);
+        TestGuardConfig config = preauthorizeConfig("https://issuer.example.com/authorize?redirect_uri=replace.me");
+        GuardHandler handler = new TestGuardHandler(config, dispatched::offer);
 
         MutableLong completedContextId = new MutableLong(Long.MIN_VALUE);
         String[] completed = new String[1];
