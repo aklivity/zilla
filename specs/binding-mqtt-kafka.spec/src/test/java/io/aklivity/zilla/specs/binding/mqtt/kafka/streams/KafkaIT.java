@@ -1345,6 +1345,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/publish.qos2.pipelined.offset.commit.window/client",
+        "${kafka}/publish.qos2.pipelined.offset.commit.window/server"})
+    public void shouldPublishQoS2MessagesPipelinedWithinOffsetCommitWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/publish.qos2.pipelined.abort/client",
         "${kafka}/publish.qos2.pipelined.abort/server"})
     public void shouldPublishQoS2MessagesPipelinedAbort() throws Exception
