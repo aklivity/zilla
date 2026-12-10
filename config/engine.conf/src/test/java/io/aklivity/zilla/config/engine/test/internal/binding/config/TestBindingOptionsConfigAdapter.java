@@ -54,6 +54,9 @@ public final class TestBindingOptionsConfigAdapter extends ConfigAdapter<Options
     private static final String CALLBACK_NAME = "callback";
     private static final String CALLBACK_PARAMS_NAME = "callbackParams";
     private static final String EXPECT_IDENTITY_NAME = "expectIdentity";
+    private static final String EXPECT_CREDENTIALS_ENCRYPTED_NAME = "expectCredentialsEncrypted";
+    private static final String SECRET_KEY_NAME = "secretKey";
+    private static final String PLAINTEXT_NAME = "plaintext";
     private static final String EXPECT_CREDENTIALS_NAME = "expectCredentials";
     private static final String ATTRIBUTES_NAME = "attributes";
     private static final String RELEASE_ON_END_NAME = "releaseOnEnd";
@@ -185,6 +188,12 @@ public final class TestBindingOptionsConfigAdapter extends ConfigAdapter<Options
             if (authorization.expectCredentials != null)
             {
                 credentials.add(EXPECT_CREDENTIALS_NAME, authorization.expectCredentials);
+            }
+            if (authorization.expectCredentialsEncrypted != null)
+            {
+                credentials.add(EXPECT_CREDENTIALS_ENCRYPTED_NAME, Json.createObjectBuilder()
+                    .add(SECRET_KEY_NAME, authorization.expectCredentialsEncrypted.secretKey)
+                    .add(PLAINTEXT_NAME, authorization.expectCredentialsEncrypted.plaintext));
             }
             JsonObjectBuilder authorizationJson = Json.createObjectBuilder();
             authorizationJson.add(authorization.name, credentials);
@@ -486,7 +495,8 @@ public final class TestBindingOptionsConfigAdapter extends ConfigAdapter<Options
                     JsonObject guard = authorization.getJsonObject(name);
                     if (guard.containsKey(CREDENTIALS_NAME) ||
                         guard.containsKey(EXPECT_IDENTITY_NAME) ||
-                        guard.containsKey(EXPECT_CREDENTIALS_NAME))
+                        guard.containsKey(EXPECT_CREDENTIALS_NAME) ||
+                        guard.containsKey(EXPECT_CREDENTIALS_ENCRYPTED_NAME))
                     {
                         String credentials = guard.containsKey(CREDENTIALS_NAME)
                             ? guard.getString(CREDENTIALS_NAME) : null;
@@ -512,8 +522,12 @@ public final class TestBindingOptionsConfigAdapter extends ConfigAdapter<Options
                         }
                         TestSessionConfig session = guard.containsKey(SESSION_NAME)
                             ? readSession(guard.getJsonObject(SESSION_NAME)) : null;
+                        TestEncryptedCredentialsConfig expectCredentialsEncrypted =
+                            guard.containsKey(EXPECT_CREDENTIALS_ENCRYPTED_NAME)
+                                ? readEncryptedCredentials(guard.getJsonObject(EXPECT_CREDENTIALS_ENCRYPTED_NAME))
+                                : null;
                         testOptions.authorization(name, credentials, callback, callbackParams,
-                            expectIdentity, expectCredentials, attributes, releaseOnEnd, session);
+                            expectIdentity, expectCredentials, attributes, releaseOnEnd, session, expectCredentialsEncrypted);
                     }
                 }
             }
@@ -761,6 +775,12 @@ public final class TestBindingOptionsConfigAdapter extends ConfigAdapter<Options
         {
             builder.add(value);
         }
+    }
+
+    private static TestEncryptedCredentialsConfig readEncryptedCredentials(
+        JsonObject object)
+    {
+        return new TestEncryptedCredentialsConfig(object.getString(SECRET_KEY_NAME), object.getString(PLAINTEXT_NAME));
     }
 
     private static TestSessionConfig readSession(

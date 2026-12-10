@@ -79,6 +79,15 @@ public class ConnectionManagementIT
 
     @Test
     @Specification({
+        "${app}/concurrent.requests.awaiting.response/client",
+        "${app}/concurrent.requests.awaiting.response/server" })
+    public void shouldProcessConcurrentRequestsAwaitingResponse() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/concurrent.requests.with.content/client",
         "${app}/concurrent.requests.with.content/server" })
     public void concurrentRequestsWithContent() throws Exception

@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.api;
 
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.Varuint32nFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.delete_acls_v2.DeleteAclsFilterRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.delete_acls_v2.DeleteAclsRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.delete_acls_v2.DeleteAclsRequestPart2FW;
@@ -95,7 +96,7 @@ public final class KafkaDeleteAclsRequest
             throw new UnsupportedOperationException("unsupported DeleteAcls API version: " + apiVersion);
         }
 
-        final int[] size = { 1 + varintWidth(source.filterCount() + 1) };
+        final int[] size = { 1 + Varuint32nFW.sizeof(source.filterCount()) };
 
         source.forEach(f ->
         {
@@ -125,22 +126,9 @@ public final class KafkaDeleteAclsRequest
         else
         {
             final int length = Strings.utf8Length(value);
-            sizeof = varintWidth(length + 1) + length;
+            sizeof = Varuint32nFW.sizeof(length) + length;
         }
         return sizeof;
-    }
-
-    private static int varintWidth(
-        int value)
-    {
-        int width = 1;
-        int remaining = value >>> 7;
-        while (remaining != 0)
-        {
-            width++;
-            remaining >>>= 7;
-        }
-        return width;
     }
 
     public static final class Generator

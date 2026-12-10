@@ -21,7 +21,6 @@ import static java.util.Optional.ofNullable;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static javax.net.ssl.StandardConstants.SNI_HOST_NAME;
 
-import java.nio.ByteBuffer;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.List;
@@ -33,7 +32,6 @@ import java.util.function.LongUnaryOperator;
 import javax.net.ssl.ExtendedSSLSession;
 import javax.net.ssl.SNIHostName;
 import javax.net.ssl.SNIServerName;
-import javax.net.ssl.SSLEngine;
 import javax.net.ssl.SSLEngineResult;
 import javax.net.ssl.SSLEngineResult.HandshakeStatus;
 import javax.net.ssl.SSLException;
@@ -66,6 +64,7 @@ import io.aklivity.zilla.runtime.binding.tls.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
+import io.aklivity.zilla.runtime.common.lang.SSLEngineEx;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
@@ -143,13 +142,7 @@ public final class TlsClientFactory implements TlsStreamFactory
     private final long handshakeTimeoutMillis;
     private final boolean proactiveReplyBegin;
 
-    private final ByteBuffer inNetByteBuffer;
-    private final MutableDirectBufferEx inNetBuffer;
-    private final ByteBuffer outNetByteBuffer;
     private final DirectBufferEx outNetBuffer;
-    private final ByteBuffer inAppByteBuffer;
-    private final MutableDirectBufferEx inAppBuffer;
-    private final ByteBuffer outAppByteBuffer;
     private final DirectBufferEx outAppBuffer;
 
     private final SecureRandom random;
@@ -180,14 +173,8 @@ public final class TlsClientFactory implements TlsStreamFactory
         this.context = context;
         this.clock = context.clock();
         this.event = new TlsEventContext(context);
-        this.inNetByteBuffer = ByteBuffer.allocate(writeBuffer.capacity());
-        this.inNetBuffer = new UnsafeBufferEx(inNetByteBuffer);
-        this.outNetByteBuffer = ByteBuffer.allocate(writeBuffer.capacity() << 1);
-        this.outNetBuffer = new UnsafeBufferEx(outNetByteBuffer);
-        this.inAppByteBuffer = ByteBuffer.allocate(writeBuffer.capacity());
-        this.inAppBuffer = new UnsafeBufferEx(inAppByteBuffer);
-        this.outAppByteBuffer = ByteBuffer.allocate(writeBuffer.capacity());
-        this.outAppBuffer = new UnsafeBufferEx(outAppByteBuffer);
+        this.outNetBuffer = new UnsafeBufferEx(new byte[writeBuffer.capacity() << 1]);
+        this.outAppBuffer = new UnsafeBufferEx(new byte[writeBuffer.capacity()]);
 
         this.random = new SecureRandom();
     }
@@ -249,7 +236,7 @@ public final class TlsClientFactory implements TlsStreamFactory
         TlsRouteConfig route = binding != null ? binding.resolve(authorization, beginEx) : null;
         if (route != null)
         {
-            final SSLEngine tlsEngine = binding.newClientEngine(begin.traceId(), authorization, route, beginEx);
+            final SSLEngineEx tlsEngine = binding.newClientEngine(begin.traceId(), authorization, route, beginEx);
 
             if (tlsEngine != null)
             {
@@ -307,6 +294,16 @@ public final class TlsClientFactory implements TlsStreamFactory
         receiver.accept(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof());
 
         return receiver;
+    }
+
+    private SSLEngineResult unwrap(
+        SSLEngineEx tlsEngine,
+        DirectBufferEx buffer,
+        int offset,
+        int length) throws SSLException
+    {
+        return tlsEngine.unwrap(buffer.segment(), buffer.wrapAdjustment() + offset, length,
+            outAppBuffer.segment(), outAppBuffer.wrapAdjustment(), outAppBuffer.capacity());
     }
 
     private void doBegin(
@@ -536,7 +533,7 @@ public final class TlsClientFactory implements TlsStreamFactory
         int progress,
         int limit)
     {
-        final SSLEngine tlsEngine = client.tlsEngine;
+        final SSLEngineEx tlsEngine = client.tlsEngine;
         switch (tlsEngine.getHandshakeStatus())
         {
         case NOT_HANDSHAKING:
@@ -589,16 +586,11 @@ public final class TlsClientFactory implements TlsStreamFactory
 
                     assert tlsRecordBytes == tlsRecordDataLimit - progress;
 
-                    inNetByteBuffer.clear();
-                    inNetBuffer.putBytes(0, buffer, progress, tlsRecordBytes);
-                    inNetByteBuffer.limit(tlsRecordBytes);
-                    outAppByteBuffer.clear();
-
                     try
                     {
                         try
                         {
-                            final SSLEngineResult result = client.tlsEngine.unwrap(inNetByteBuffer, outAppByteBuffer);
+                            final SSLEngineResult result = unwrap(client.tlsEngine, buffer, progress, tlsRecordBytes);
                             final int bytesProduced = result.bytesProduced();
                             final int bytesConsumed = result.bytesConsumed();
 
@@ -785,16 +777,11 @@ public final class TlsClientFactory implements TlsStreamFactory
         final int length = limit - progress;
         if (length != 0 || !client.stream.isPresent())
         {
-            inNetByteBuffer.clear();
-            inNetBuffer.putBytes(0, buffer, progress, length);
-            inNetByteBuffer.limit(length);
-            outAppByteBuffer.clear();
-
             try
             {
                 try
                 {
-                    final SSLEngineResult result = client.tlsEngine.unwrap(inNetByteBuffer, outAppByteBuffer);
+                    final SSLEngineResult result = unwrap(client.tlsEngine, buffer, progress, length);
                     final int bytesConsumed = result.bytesConsumed();
                     final int bytesProduced = result.bytesProduced();
 
@@ -933,7 +920,7 @@ public final class TlsClientFactory implements TlsStreamFactory
             long initialId,
             long affinity,
             int port,
-            SSLEngine tlsEngine,
+            SSLEngineEx tlsEngine,
             long resolvedId)
         {
             this.app = application;
@@ -1318,7 +1305,7 @@ public final class TlsClientFactory implements TlsStreamFactory
 
         private final class TlsClient
         {
-            private final SSLEngine tlsEngine;
+            private final SSLEngineEx tlsEngine;
             private MessageConsumer net;
             private final long originId;
             private final long routedId;
@@ -1357,7 +1344,7 @@ public final class TlsClientFactory implements TlsStreamFactory
             private Optional<TlsStream> stream;
 
             private TlsClient(
-                SSLEngine tlsEngine,
+                SSLEngineEx tlsEngine,
                 long originId,
                 long routedId)
             {
@@ -2119,10 +2106,9 @@ public final class TlsClientFactory implements TlsStreamFactory
                 final int offset = payload.offset();
                 final int length = payload.sizeof();
 
-                inAppByteBuffer.clear();
-                inAppBuffer.putBytes(0, buffer, offset, length);
-                inAppByteBuffer.limit(length);
-                outNetByteBuffer.clear();
+                int inAppOffset = buffer.wrapAdjustment() + offset;
+                int inAppRemaining = length;
+                int outNetProduced = 0;
 
                 try
                 {
@@ -2131,8 +2117,14 @@ public final class TlsClientFactory implements TlsStreamFactory
                         loop:
                         do
                         {
-                            final SSLEngineResult result = tlsEngine.wrap(inAppByteBuffer, outNetByteBuffer);
+                            final SSLEngineResult result = tlsEngine.wrap(buffer.segment(), inAppOffset, inAppRemaining,
+                                outNetBuffer.segment(), outNetBuffer.wrapAdjustment() + outNetProduced,
+                                outNetBuffer.capacity() - outNetProduced);
                             final int bytesProduced = result.bytesProduced();
+
+                            inAppOffset += result.bytesConsumed();
+                            inAppRemaining -= result.bytesConsumed();
+                            outNetProduced += bytesProduced;
 
                             switch (result.getStatus())
                             {
@@ -2156,10 +2148,9 @@ public final class TlsClientFactory implements TlsStreamFactory
                                 }
                                 break;
                             }
-                        } while (inAppByteBuffer.hasRemaining());
+                        } while (inAppRemaining > 0);
 
-                        final int outNetBytesProduced = outNetByteBuffer.position();
-                        doNetData(traceId, budgetId, outNetBuffer, 0, outNetBytesProduced);
+                        doNetData(traceId, budgetId, outNetBuffer, 0, outNetProduced);
                     }
                     catch (SSLProtocolException ex)
                     {

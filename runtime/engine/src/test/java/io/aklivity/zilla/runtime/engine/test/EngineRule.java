@@ -46,6 +46,7 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Properties;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
 import java.util.function.Predicate;
@@ -483,11 +484,12 @@ public final class EngineRule implements TestRule
                 final EngineConfiguration config = configuration();
                 final Thread baseThread = Thread.currentThread();
                 final List<Throwable> errors = synchronizedList(new ArrayList<>());
+                final AtomicBoolean closing = new AtomicBoolean();
                 final ErrorHandler errorHandler = ex ->
                 {
                     errors.add(ex);
 
-                    if (interruptible)
+                    if (interruptible && !closing.get())
                     {
                         baseThread.interrupt();
                     }
@@ -570,6 +572,11 @@ public final class EngineRule implements TestRule
                 {
                     try
                     {
+                        // an interrupt raised for an engine error would cut short the waits for agents to stop,
+                        // letting close release resources the agents are still using
+                        closing.set(true);
+                        Thread.interrupted();
+
                         if (starter != null)
                         {
                             starter.join();
@@ -582,6 +589,8 @@ public final class EngineRule implements TestRule
                     }
                     finally
                     {
+                        Thread.interrupted();
+
                         if (clock != null)
                         {
                             TestClock.uninstall();

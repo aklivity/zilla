@@ -17,6 +17,7 @@ package io.aklivity.zilla.runtime.binding.kafka.api;
 
 import java.util.function.IntConsumer;
 
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.Varuint32nFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.create_topics.AssignmentRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.create_topics.AssignmentRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.create_topics.BrokerRequestFW;
@@ -123,18 +124,18 @@ public final class KafkaCreateTopicsRequest
             throw new UnsupportedOperationException("unsupported CreateTopics API version: " + apiVersion);
         }
 
-        final int[] size = { 1 + varintWidth(source.topicCount() + 1) };
+        final int[] size = { 1 + Varuint32nFW.sizeof(source.topicCount()) };
 
         source.forEach(t ->
         {
-            size[0] += stringSizeof(t.name()) + 4 + 2 + varintWidth(t.assignmentCount() + 1);
+            size[0] += stringSizeof(t.name()) + 4 + 2 + Varuint32nFW.sizeof(t.assignmentCount());
 
             t.forEachAssignment(a ->
             {
-                size[0] += 4 + varintWidth(a.brokerCount() + 1) + 4 * a.brokerCount() + 1;
+                size[0] += 4 + Varuint32nFW.sizeof(a.brokerCount()) + 4 * a.brokerCount() + 1;
             });
 
-            size[0] += varintWidth(t.configCount() + 1);
+            size[0] += Varuint32nFW.sizeof(t.configCount());
 
             t.forEachConfig(c -> size[0] += stringSizeof(c.name()) + stringSizeof(c.value()) + 1);
 
@@ -157,22 +158,9 @@ public final class KafkaCreateTopicsRequest
         else
         {
             final int length = Strings.utf8Length(value);
-            sizeof = varintWidth(length + 1) + length;
+            sizeof = Varuint32nFW.sizeof(length) + length;
         }
         return sizeof;
-    }
-
-    private static int varintWidth(
-        int value)
-    {
-        int width = 1;
-        int remaining = value >>> 7;
-        while (remaining != 0)
-        {
-            width++;
-            remaining >>>= 7;
-        }
-        return width;
     }
 
     public static final class Generator
