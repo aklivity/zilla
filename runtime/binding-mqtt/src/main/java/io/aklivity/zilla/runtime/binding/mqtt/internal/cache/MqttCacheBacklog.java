@@ -25,7 +25,7 @@ import org.agrona.collections.LongArrayQueue;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 
-public final class MqttCacheBacklog implements AutoCloseable
+public final class MqttCacheBacklog implements MqttCacheRegion, AutoCloseable
 {
     private static final long NO_REFERENCES = 0L;
 
@@ -52,11 +52,13 @@ public final class MqttCacheBacklog implements AutoCloseable
         this.buffer = new UnsafeBufferEx(mapped);
     }
 
+    @Override
     public UnsafeBufferEx buffer()
     {
         return buffer;
     }
 
+    @Override
     public int capacity()
     {
         return capacity;
@@ -68,6 +70,7 @@ public final class MqttCacheBacklog implements AutoCloseable
         this.released = released;
     }
 
+    @Override
     public long tryReserve(
         int length)
     {
@@ -89,18 +92,21 @@ public final class MqttCacheBacklog implements AutoCloseable
         return sequence;
     }
 
+    @Override
     public int offsetOf(
         long sequence)
     {
         return (int) (sequence % capacity);
     }
 
+    @Override
     public void retain(
         long sequence)
     {
         references.put(sequence, references.get(sequence) + 1L);
     }
 
+    @Override
     public void release(
         long sequence)
     {
@@ -126,6 +132,13 @@ public final class MqttCacheBacklog implements AutoCloseable
                 released.run();
             }
         }
+    }
+
+    @Override
+    public boolean valid(
+        long sequence)
+    {
+        return true;
     }
 
     public int available()
