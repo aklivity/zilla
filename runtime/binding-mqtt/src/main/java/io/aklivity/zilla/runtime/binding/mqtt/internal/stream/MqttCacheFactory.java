@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
 import org.agrona.LangUtil;
@@ -107,6 +108,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String BLOCKED_PUBLISHES_METRIC = "mqtt.cache.blocked.publishes";
     private static final int RESUME_SIGNAL_ID = 2;
     private static final int PEER_PUBLISH_MAXIMUM = 1024;
+    private static final int REASON_SUCCESS = 0;
     private static final int UPSTREAM_PUBLISH_SLOTS = 6;
     private static final byte[] LIVE_RETAINED = {1};
     private static final String PEER_CLIENT_ID_PREFIX = "zilla:peer:";
@@ -138,6 +140,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final MqttDataExFW.Builder mqttDataExRW = new MqttDataExFW.Builder();
     private final MqttFlushExFW.Builder mqttFlushExRW = new MqttFlushExFW.Builder();
     private final MqttResetExFW.Builder mqttResetExRW = new MqttResetExFW.Builder();
+    private final MqttResetExFW mqttResetExRO = new MqttResetExFW();
 
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
@@ -214,6 +217,20 @@ public final class MqttCacheFactory implements MqttStreamFactory
         }
 
         return backlog;
+    }
+
+    private int resetReasonCode(
+        ResetFW reset)
+    {
+        final OctetsFW extension = reset.extension();
+        final ExtensionFW resetEx = extension.get(extensionRO::tryWrap);
+        final MqttResetExFW mqttResetEx = resetEx != null && resetEx.typeId() == mqttTypeId
+            ? extension.get(mqttResetExRO::tryWrap)
+            : null;
+
+        return mqttResetEx != null
+            ? mqttResetEx.reasonCode()
+            : MqttReasonCodes.IMPLEMENTATION_SPECIFIC_ERROR & 0xff;
     }
 
     private int frameCapacity(
@@ -426,7 +443,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             final long cancelId = signaler.signalAt(System.currentTimeMillis() + delaySeconds * 1000L, WILL_SIGNAL_ID, id ->
             {
                 pendingWills.remove(clientId);
-                publish(message, () ->
+                publish(message, reasonCode ->
                 {
                 });
             });
@@ -471,7 +488,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private void publish(
             Message message,
-            Runnable acknowledged)
+            IntConsumer acknowledged)
         {
             final long owner = context.resolveAffinityId(message.topic.hashCode());
 
@@ -487,21 +504,24 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private void publishAtOwner(
             Message message,
-            Runnable acknowledged)
+            IntConsumer acknowledged)
         {
             if (sync())
             {
-                publishUpstream(message, () ->
+                publishUpstream(message, reasonCode ->
                 {
-                    deliver(message);
-                    acknowledged.run();
+                    if (reasonCode == REASON_SUCCESS)
+                    {
+                        deliver(message);
+                    }
+                    acknowledged.accept(reasonCode);
                 });
             }
             else
             {
                 deliver(message);
                 publishUpstream(message, null);
-                acknowledged.run();
+                acknowledged.accept(REASON_SUCCESS);
             }
         }
 
@@ -518,7 +538,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void forward(
             long owner,
             Message message,
-            Runnable acknowledged)
+            IntConsumer acknowledged)
         {
             final int retain = message.flags & RETAIN_FLAG;
             final String key = owner + "|" + message.topic + "|" + retain;
@@ -711,7 +731,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private void publishUpstream(
             Message message,
-            Runnable acknowledged)
+            IntConsumer acknowledged)
         {
             if (upstream == null || upstream.closed())
             {
@@ -1360,7 +1380,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
             else if (message != null)
             {
-                cache.publish(message, () ->
+                cache.publish(message, reasonCode ->
                 {
                 });
             }
@@ -1587,10 +1607,17 @@ public final class MqttCacheFactory implements MqttStreamFactory
                         assemblyRegion, assemblySequence);
                     assembling = false;
 
-                    final Runnable acknowledged = () ->
+                    final IntConsumer acknowledged = reasonCode ->
                     {
-                        initialAck = Math.max(initialAck, endSeq);
-                        doInitialWindow(traceId);
+                        if (reasonCode == REASON_SUCCESS)
+                        {
+                            initialAck = Math.max(initialAck, endSeq);
+                            doInitialWindow(traceId);
+                        }
+                        else
+                        {
+                            doInitialReset(traceId, reasonCode);
+                        }
                     };
 
                     if (peer)
@@ -2013,7 +2040,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final CacheBinding cache;
         private final Map<String, UpstreamPublishStream[]> publishes = new HashMap<>();
         private final List<Message> pending = new ArrayList<>();
-        private final Map<Message, Runnable> pendingAcks = new IdentityHashMap<>();
+        private final Map<Message, IntConsumer> pendingAcks = new IdentityHashMap<>();
         private final Int2ObjectHashMap<Runnable> inFlight = new Int2ObjectHashMap<>();
 
         private int nextPacketId = 1;
@@ -2059,13 +2086,13 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private void publish(
             Message message,
-            Runnable acknowledged)
+            IntConsumer acknowledged)
         {
             if (closed())
             {
                 if (acknowledged != null)
                 {
-                    acknowledged.run();
+                    acknowledged.accept(REASON_SUCCESS);
                 }
             }
             else if (StreamState.replyOpened(state))
@@ -2085,7 +2112,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private void dispatch(
             Message message,
-            Runnable acknowledged)
+            IntConsumer acknowledged)
         {
             if (message.valid())
             {
@@ -2112,7 +2139,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
             else if (acknowledged != null)
             {
-                acknowledged.run();
+                acknowledged.accept(REASON_SUCCESS);
             }
         }
 
@@ -2250,7 +2277,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 }
             });
             publishes.clear();
-            pendingAcks.values().forEach(Runnable::run);
+            pendingAcks.values().forEach(acknowledged -> acknowledged.accept(REASON_SUCCESS));
             pendingAcks.clear();
             pending.forEach(Message::release);
             pending.clear();
@@ -2318,7 +2345,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void enqueue(
             Message message,
             int packetId,
-            Runnable acknowledged)
+            IntConsumer acknowledged)
         {
             queue.add(new Outbound(message, packetId, acknowledged));
             drain(context.supplyTraceId());
@@ -2457,17 +2484,25 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             state = StreamState.closeInitial(state);
             session.release(this);
-            queue.forEach(Outbound::complete);
-            unacknowledged.forEach(Outbound::complete);
-            queue.clear();
-            unacknowledged.clear();
+            rejectAll(resetReasonCode(reset));
         }
 
         @Override
         protected void onAbort(
             AbortFW abort)
         {
-            onReset(null);
+            state = StreamState.closeInitial(state);
+            session.release(this);
+            rejectAll(MqttReasonCodes.IMPLEMENTATION_SPECIFIC_ERROR & 0xff);
+        }
+
+        private void rejectAll(
+            int reasonCode)
+        {
+            queue.forEach(outbound -> outbound.reject(reasonCode));
+            unacknowledged.forEach(outbound -> outbound.reject(reasonCode));
+            queue.clear();
+            unacknowledged.clear();
         }
 
         @Override
@@ -2523,7 +2558,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private void enqueue(
             Message message,
-            Runnable acknowledged)
+            IntConsumer acknowledged)
         {
             queue.add(new Outbound(message, NO_PACKET_ID, acknowledged));
             drain(context.supplyTraceId());
@@ -2646,14 +2681,25 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             state = StreamState.closeInitial(state);
             cache.peerPublishes.values().remove(this);
-            completeAll();
+            rejectAll(resetReasonCode(reset));
         }
 
         @Override
         protected void onAbort(
             AbortFW abort)
         {
-            onReset(null);
+            state = StreamState.closeInitial(state);
+            cache.peerPublishes.values().remove(this);
+            rejectAll(MqttReasonCodes.IMPLEMENTATION_SPECIFIC_ERROR & 0xff);
+        }
+
+        private void rejectAll(
+            int reasonCode)
+        {
+            queue.forEach(outbound -> outbound.reject(reasonCode));
+            unacknowledged.forEach(outbound -> outbound.reject(reasonCode));
+            queue.clear();
+            unacknowledged.clear();
         }
 
         @Override
@@ -3053,14 +3099,14 @@ public final class MqttCacheFactory implements MqttStreamFactory
     {
         private final Message message;
         private final int packetId;
-        private final Runnable acknowledged;
+        private final IntConsumer acknowledged;
         private int offset;
         private long endSeq;
 
         private Outbound(
             Message message,
             int packetId,
-            Runnable acknowledged)
+            IntConsumer acknowledged)
         {
             this.message = message;
             this.packetId = packetId;
@@ -3070,9 +3116,15 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private void complete()
         {
+            reject(REASON_SUCCESS);
+        }
+
+        private void reject(
+            int reasonCode)
+        {
             if (acknowledged != null)
             {
-                acknowledged.run();
+                acknowledged.accept(reasonCode);
             }
 
             message.release();

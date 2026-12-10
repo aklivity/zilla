@@ -117,4 +117,13 @@ public class CacheUpstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${upstream}/publish.qos1.reset.quota.exceeded/client",
+        "${upstream}/publish.qos1.reset.quota.exceeded/server"})
+    public void shouldPublishQos1ResetQuotaExceeded() throws Exception
+    {
+        k3po.finish();
+    }
 }
