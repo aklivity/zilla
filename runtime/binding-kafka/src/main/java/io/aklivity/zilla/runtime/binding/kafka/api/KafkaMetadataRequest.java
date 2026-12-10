@@ -17,6 +17,7 @@ package io.aklivity.zilla.runtime.binding.kafka.api;
 
 import java.util.function.Consumer;
 
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.Varuint32nFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.MetadataRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.MetadataRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.TopicNameRequestFW;
@@ -66,7 +67,7 @@ public final class KafkaMetadataRequest
         }
 
         final int count = source.allTopics() ? -1 : source.topicCount();
-        final int[] size = { 1 + varintWidth(count + 1) };
+        final int[] size = { 1 + Varuint32nFW.sizeof(count) };
 
         if (!source.allTopics())
         {
@@ -82,20 +83,7 @@ public final class KafkaMetadataRequest
         String value)
     {
         final int length = Strings.utf8Length(value);
-        return varintWidth(length + 1) + length;
-    }
-
-    private static int varintWidth(
-        int value)
-    {
-        int width = 1;
-        int remaining = value >>> 7;
-        while (remaining != 0)
-        {
-            width++;
-            remaining >>>= 7;
-        }
-        return width;
+        return Varuint32nFW.sizeof(length) + length;
     }
 
     public static final class Generator

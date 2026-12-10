@@ -17,6 +17,7 @@ package io.aklivity.zilla.runtime.binding.kafka.api;
 
 import java.util.function.IntConsumer;
 
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.Varuint32nFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.list_offsets_v6.ListOffsetsRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.list_offsets_v6.ListOffsetsRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.list_offsets_v6.PartitionRequestFW;
@@ -95,11 +96,11 @@ public final class KafkaListOffsetsRequest
             throw new UnsupportedOperationException("unsupported ListOffsets API version: " + apiVersion);
         }
 
-        final int[] size = { 1 + FIELD_SIZE_REPLICA_ID + FIELD_SIZE_ISOLATION_LEVEL + varintWidth(source.topicCount() + 1) };
+        final int[] size = { 1 + FIELD_SIZE_REPLICA_ID + FIELD_SIZE_ISOLATION_LEVEL + Varuint32nFW.sizeof(source.topicCount()) };
 
         source.forEach(t ->
         {
-            size[0] += stringSizeof(t.name()) + varintWidth(t.partitionCount() + 1);
+            size[0] += stringSizeof(t.name()) + Varuint32nFW.sizeof(t.partitionCount());
 
             t.forEachPartition(p ->
                 size[0] += FIELD_SIZE_PARTITION_INDEX + FIELD_SIZE_CURRENT_LEADER_EPOCH + FIELD_SIZE_TIMESTAMP + 1);
@@ -116,20 +117,7 @@ public final class KafkaListOffsetsRequest
         String value)
     {
         final int length = Strings.utf8Length(value);
-        return varintWidth(length + 1) + length;
-    }
-
-    private static int varintWidth(
-        int value)
-    {
-        int width = 1;
-        int remaining = value >>> 7;
-        while (remaining != 0)
-        {
-            width++;
-            remaining >>>= 7;
-        }
-        return width;
+        return Varuint32nFW.sizeof(length) + length;
     }
 
     public static final class Generator

@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.api;
 
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.Varuint32nFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.create_acls_v2.AclCreationRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.create_acls_v2.CreateAclsRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.create_acls_v2.CreateAclsRequestPart2FW;
@@ -85,7 +86,7 @@ public final class KafkaCreateAclsRequest
             throw new UnsupportedOperationException("unsupported CreateAcls API version: " + apiVersion);
         }
 
-        final int[] size = { 1 + varintWidth(source.creationCount() + 1) };
+        final int[] size = { 1 + Varuint32nFW.sizeof(source.creationCount()) };
 
         source.forEach(c ->
         {
@@ -115,22 +116,9 @@ public final class KafkaCreateAclsRequest
         else
         {
             final int length = Strings.utf8Length(value);
-            sizeof = varintWidth(length + 1) + length;
+            sizeof = Varuint32nFW.sizeof(length) + length;
         }
         return sizeof;
-    }
-
-    private static int varintWidth(
-        int value)
-    {
-        int width = 1;
-        int remaining = value >>> 7;
-        while (remaining != 0)
-        {
-            width++;
-            remaining >>>= 7;
-        }
-        return width;
     }
 
     public static final class Generator
