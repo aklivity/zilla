@@ -43,4 +43,3 @@ bindings:
           jwt0:
             - "read"
         exit: app0
-      - exit: app1

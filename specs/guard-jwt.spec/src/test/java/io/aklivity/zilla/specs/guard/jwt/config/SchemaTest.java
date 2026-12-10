@@ -72,7 +72,7 @@ public class SchemaTest
     @Test
     public void shouldValidateGuardWithOptionContributedByExtension()
     {
-        JsonObject config = schema.validate("authorize.ext.unwrap.yaml");
+        JsonObject config = schema.validate("guard.ext.yaml");
 
         assertThat(config, not(nullValue()));
         JsonObject optionsConfig = (JsonObject) config.getValue("/guards/jwt0/options");

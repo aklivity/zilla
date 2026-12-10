@@ -22,6 +22,7 @@ import java.util.Map;
 import java.util.Optional;
 import java.util.function.Function;
 
+import io.aklivity.zilla.config.engine.Config;
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public class JwtOptionsConfig extends OptionsConfig
@@ -54,9 +55,11 @@ public class JwtOptionsConfig extends OptionsConfig
         Duration challenge,
         String identity,
         String keysURL,
-        Map<String, String> attributes)
+        Map<String, String> attributes,
+        Map<String, Config> extensions,
+        List<Config.Reference> refs)
     {
-        super(null, null);
+        super(extensions, refs);
         this.issuer = issuer;
         this.audience = audience;
         this.roles = roles;

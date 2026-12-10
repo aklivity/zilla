@@ -16,9 +16,11 @@ package io.aklivity.zilla.config.engine;
 
 import java.net.URL;
 import java.util.List;
+import java.util.ServiceLoader;
 
 import jakarta.json.JsonObject;
 
+import io.aklivity.zilla.config.engine.factory.Factory;
 import io.aklivity.zilla.config.engine.factory.FactorySpi;
 
 public interface GuardInfo extends FactorySpi
@@ -31,4 +33,12 @@ public interface GuardInfo extends FactorySpi
     URL schema();
 
     ConfigAdapter<OptionsConfig, JsonObject> options();
+
+    default List<GuardExtInfo> extensions()
+    {
+        return Factory.instantiate(ServiceLoader.load(GuardExtInfo.class))
+            .stream()
+            .filter(info -> info.type().equals(type()))
+            .toList();
+    }
 }

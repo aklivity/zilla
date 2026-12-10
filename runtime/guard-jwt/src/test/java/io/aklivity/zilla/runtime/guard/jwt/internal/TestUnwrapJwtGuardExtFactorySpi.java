@@ -52,9 +52,19 @@ public final class TestUnwrapJwtGuardExtFactorySpi implements JwtGuardExtFactory
     {
         final TestUnwrapConfig unwrap = options.ext(TestUnwrapConfig.NAME, TestUnwrapConfig.class);
 
-        return unwrap != null ? TestUnwrapJwtGuardExtFactorySpi::decode : new JwtGuardExtHandler()
+        return unwrap != null ? new UnwrapHandler() : new JwtGuardExtHandler()
         {
         };
+    }
+
+    private static final class UnwrapHandler implements JwtGuardExtHandler
+    {
+        @Override
+        public String transform(
+            String credentials)
+        {
+            return decode(credentials);
+        }
     }
 
     private static String decode(
