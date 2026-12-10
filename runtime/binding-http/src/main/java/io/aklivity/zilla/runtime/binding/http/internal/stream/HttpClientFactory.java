@@ -5012,7 +5012,6 @@ public final class HttpClientFactory implements HttpStreamFactory
             SortedSet<HttpVersion> versions)
         {
             return encoder == HttpEncoder.HTTP_2 ||
-                encoder == HttpEncoder.H2C ||
                 !StreamState.replyOpened(state) && versions.contains(HTTP_2) ||
                 exchange == null && httpQueueSlotLimit == 0;
         }
@@ -5021,8 +5020,7 @@ public final class HttpClientFactory implements HttpStreamFactory
         {
             return !StreamState.replyOpened(state) ||
                 encoder == HttpEncoder.HTTP_2 ||
-                exchange == null && encoder == HttpEncoder.HTTP_1_1 ||
-                encoder == HttpEncoder.H2C;
+                exchange == null && (encoder == HttpEncoder.HTTP_1_1 || encoder == HttpEncoder.H2C);
         }
 
         // dequeuing calls out to the exchange, which can close and re-enter here. A nested
