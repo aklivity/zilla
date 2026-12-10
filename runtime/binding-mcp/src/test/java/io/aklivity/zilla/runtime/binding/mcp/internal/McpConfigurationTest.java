@@ -29,12 +29,12 @@ import static io.aklivity.zilla.runtime.binding.mcp.internal.McpConfiguration.MC
 import static io.aklivity.zilla.runtime.binding.mcp.internal.McpConfiguration.MCP_SERVER_VERSION;
 import static io.aklivity.zilla.runtime.binding.mcp.internal.McpConfiguration.MCP_SESSION_ID;
 import static io.aklivity.zilla.runtime.binding.mcp.internal.McpConfiguration.MCP_SESSION_ID_AFFINITY;
+import static io.aklivity.zilla.runtime.binding.mcp.internal.McpConfiguration.NO_SESSION_ID_AFFINITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DETACH_ON_CLOSE;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_SYNTHETIC_ABORT;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
-import static org.junit.Assert.assertThrows;
 
 import java.time.Duration;
 import java.util.UUID;
@@ -157,10 +157,29 @@ public class McpConfigurationTest
     }
 
     @Test
-    public void shouldAssertWhenExtractingFromSessionIdThatIsNotUuidLength()
+    public void shouldReportNoAffinityForSessionIdThatIsNotUuidLength()
     {
         McpConfiguration config = new McpConfiguration();
 
-        assertThrows(AssertionError.class, () -> config.sessionIdAffinity().applyAsLong("session-1"));
+        assertEquals(NO_SESSION_ID_AFFINITY, config.sessionIdAffinity().applyAsLong("session-1"));
+        assertEquals(NO_SESSION_ID_AFFINITY, config.sessionIdAffinity().applyAsLong("<session-id>"));
+        assertEquals(NO_SESSION_ID_AFFINITY, config.sessionIdAffinity().applyAsLong(""));
+    }
+
+    @Test
+    public void shouldReportNoAffinityForSessionIdWithNonHexAffinity()
+    {
+        McpConfiguration config = new McpConfiguration();
+
+        assertEquals(NO_SESSION_ID_AFFINITY,
+            config.sessionIdAffinity().applyAsLong("5ca1ab1e-c0de-4a11-1057-00000000000g"));
+    }
+
+    @Test
+    public void shouldExtractAffinityFromWellFormedSessionId()
+    {
+        McpConfiguration config = new McpConfiguration();
+
+        assertEquals(0x0000003fL, config.sessionIdAffinity().applyAsLong("5ca1ab1e-c0de-4a11-1057-00000000003f"));
     }
 }
