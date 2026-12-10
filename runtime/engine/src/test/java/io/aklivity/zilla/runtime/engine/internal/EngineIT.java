@@ -827,4 +827,114 @@ public class EngineIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.binding.credentials.encrypted.yaml")
+    @Specification({
+        "${net}/client.sent.data/client",
+        "${app}/client.sent.data.authorized/server"
+    })
+    public void shouldAcceptCredentialsEncryptedUnderVaultKey() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.credentials.encrypted.ciphertext.tampered.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResetWhenCredentialsEncryptedCiphertextTampered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.credentials.encrypted.aad.mismatch.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResetWhenCredentialsEncryptedHeaderBytesDifferFromAuthenticated() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.credentials.encrypted.header.inexact.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResetWhenCredentialsEncryptedHeaderNotExact() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.credentials.encrypted.alg.invalid.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResetWhenCredentialsEncryptedAlgorithmInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.credentials.encrypted.enc.invalid.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResetWhenCredentialsEncryptedEncryptionInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.credentials.encrypted.key.unknown.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResetWhenCredentialsEncryptedKeyUnknownToVault() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.credentials.encrypted.parts.invalid.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResetWhenCredentialsEncryptedPartsInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.credentials.encrypted.plaintext.differs.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResetWhenCredentialsEncryptedPlaintextDiffers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.credentials.encrypted.key.forged.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResetWhenCredentialsEncryptedKeyForged() throws Exception
+    {
+        k3po.finish();
+    }
 }
