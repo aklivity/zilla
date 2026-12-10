@@ -84,6 +84,15 @@ public class CacheUpstreamIT
 
     @Test
     @Specification({
+        "${upstream}/publish.qos1.two.messages/client",
+        "${upstream}/publish.qos1.two.messages/server"})
+    public void shouldPublishQos1TwoMessages() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${upstream}/publish.qos2.abort.republish.in.order/client",
         "${upstream}/publish.qos2.abort.republish.in.order/server"})
     public void shouldPublishQos2AbortRepublishInOrder() throws Exception
