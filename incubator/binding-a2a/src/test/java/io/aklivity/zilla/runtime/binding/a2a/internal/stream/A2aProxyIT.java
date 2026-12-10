@@ -49,6 +49,17 @@ public class A2aProxyIT
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
 
     @Test
+    @Configuration("proxy.metrics.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${app}/send.message/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRecordMessageSendMetric() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.yaml")
     @Specification({
         "${app}/send.message/client",

@@ -86,6 +86,16 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.metrics.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${net}/discover.send.message/server"})
+    public void shouldRecordMessageSendMetric() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.yaml")
     @Specification({
         "${app}/send.message/client",
