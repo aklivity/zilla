@@ -295,4 +295,45 @@ public class Varuint32nFWTest
             assertEquals("index " + index, (byte) 0xab, buffer.getByte(index));
         }
     }
+
+    @Test
+    public void shouldSizeofEachEncodedWidth() throws Exception
+    {
+        assertEquals(1, Varuint32nFW.sizeof(-1));
+        assertEquals(1, Varuint32nFW.sizeof(0));
+        assertEquals(1, Varuint32nFW.sizeof(0x7e));
+        assertEquals(2, Varuint32nFW.sizeof(0x7f));
+        assertEquals(2, Varuint32nFW.sizeof(0x3ffe));
+        assertEquals(3, Varuint32nFW.sizeof(0x3fff));
+        assertEquals(3, Varuint32nFW.sizeof(0x1ffffe));
+        assertEquals(4, Varuint32nFW.sizeof(0x1fffff));
+        assertEquals(5, Varuint32nFW.sizeof(0x0fffffff));
+    }
+
+    @Test
+    public void shouldSizeofMatchBuilderAtEveryBitBoundary() throws Exception
+    {
+        for (int shift = 0; shift < 28; shift++)
+        {
+            for (int value : new int[] {(1 << shift) - 2, (1 << shift) - 1, 1 << shift, (1 << shift) + 1})
+            {
+                final int written = varuint32nRW.wrap(buffer, 0, buffer.capacity()).set(value).build().sizeof();
+                assertEquals("value " + value, written, Varuint32nFW.sizeof(value));
+            }
+        }
+        final int written = varuint32nRW.wrap(buffer, 0, buffer.capacity()).set(0x0fffffff).build().sizeof();
+        assertEquals(written, Varuint32nFW.sizeof(0x0fffffff));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void shouldNotSizeofBelowNullValue() throws Exception
+    {
+        Varuint32nFW.sizeof(-2);
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void shouldNotSizeofAboveMaximumValue() throws Exception
+    {
+        Varuint32nFW.sizeof(0x10000000);
+    }
 }

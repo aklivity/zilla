@@ -50,6 +50,7 @@ public final class Varuint32nFlyweightGenerator extends ClassSpecGenerator
     public TypeSpec generate()
     {
         return classBuilder.addField(fieldSize())
+                           .addMethod(sizeofMethod())
                            .addMethod(limitMethod())
                            .addMethod(valueMethod())
                            .addMethod(tryWrapMethod())
@@ -64,6 +65,23 @@ public final class Varuint32nFlyweightGenerator extends ClassSpecGenerator
     private FieldSpec fieldSize()
     {
         return FieldSpec.builder(int.class, "size", PRIVATE)
+                .build();
+    }
+
+    private MethodSpec sizeofMethod()
+    {
+        return methodBuilder("sizeof")
+                .addModifiers(PUBLIC, STATIC)
+                .returns(int.class)
+                .addParameter(int.class, "nvalue")
+                .beginControlFlow("if (nvalue < -1 || nvalue > 0x0FFFFFFF)")
+                    .addStatement("throw new $T(String.format($S, nvalue))", IllegalArgumentException.class,
+                            "Input value %d out of range")
+                .endControlFlow()
+                .addStatement("int value = nvalue + 1")
+                .addStatement("int bits = $1T.SIZE - $1T.numberOfLeadingZeros(value)", java.lang.Integer.class)
+                .addStatement("int size = Math.max(1, (bits + 6) / 7)")
+                .addStatement("return size")
                 .build();
     }
 
