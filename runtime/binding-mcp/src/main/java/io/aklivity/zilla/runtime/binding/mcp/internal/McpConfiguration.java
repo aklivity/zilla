@@ -40,6 +40,8 @@ import io.aklivity.zilla.runtime.engine.EngineConfiguration;
 
 public class McpConfiguration extends Configuration
 {
+    public static final long NO_SESSION_ID_AFFINITY = -1L;
+
     private static final ConfigurationDef MCP_CONFIG;
 
     public static final PropertyDef<LongFunction<String>> MCP_SESSION_ID;
@@ -284,14 +286,18 @@ public class McpConfiguration extends Configuration
     private static long defaultSessionIdAffinity(
         String sessionId)
     {
-        // newSessionId embeds affinity into the last 8 hex chars (offset 28) of the 36-char UUID
-        // string it mints; parsed digit-by-digit here to avoid the allocation of a substring
-        assert sessionId.length() == 36 : "session id must be a UUID-length value";
-        long affinity = 0L;
-        for (int i = 28; i < 36; i++)
+        long affinity = NO_SESSION_ID_AFFINITY;
+
+        if (sessionId.length() == SESSION_ID_LENGTH)
         {
-            affinity = (affinity << 4) | Character.digit(sessionId.charAt(i), 16);
+            affinity = 0L;
+            for (int i = SESSION_ID_AFFINITY_OFFSET; i < SESSION_ID_LENGTH && affinity != NO_SESSION_ID_AFFINITY; i++)
+            {
+                final int digit = Character.digit(sessionId.charAt(i), 16);
+                affinity = digit != -1 ? (affinity << 4) | digit : NO_SESSION_ID_AFFINITY;
+            }
         }
+
         return affinity;
     }
 
@@ -385,4 +391,6 @@ public class McpConfiguration extends Configuration
     private static final SecureRandom ELICITATION_ID_RANDOM = new SecureRandom();
     private static final HexFormat ELICITATION_ID_HEX = HexFormat.of();
     private static final SecureRandom SESSION_ID_RANDOM = new SecureRandom();
+    private static final int SESSION_ID_LENGTH = 36;
+    private static final int SESSION_ID_AFFINITY_OFFSET = 28;
 }

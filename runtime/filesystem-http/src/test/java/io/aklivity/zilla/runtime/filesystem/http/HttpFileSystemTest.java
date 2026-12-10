@@ -28,15 +28,21 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.junit.Assert.assertThrows;
 
 import java.io.IOException;
+import java.io.OutputStream;
+import java.net.InetSocketAddress;
+import java.net.ServerSocket;
 import java.net.URI;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
+import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.WatchKey;
 import java.nio.file.WatchService;
 import java.util.Map;
 
 import org.junit.Test;
+
+import com.sun.net.httpserver.HttpServer;
 
 public class HttpFileSystemTest
 {
@@ -234,6 +240,83 @@ public class HttpFileSystemTest
         try (FileSystem fs = FileSystems.newFileSystem(uri, Map.of()))
         {
             assertThat(fs.getPath(uri.toString()).toString(), equalTo("https://localhost:4252/hello.txt"));
+        }
+    }
+
+    @Test
+    public void shouldFailReadWhenServerUnavailableOnFirstRead() throws Exception
+    {
+        int port;
+        try (ServerSocket socket = new ServerSocket(0))
+        {
+            port = socket.getLocalPort();
+        }
+        URI uri = URI.create("http://localhost:%d/hello.txt".formatted(port));
+
+        try (FileSystem fs = FileSystems.newFileSystem(uri, Map.of()))
+        {
+            Path path = fs.getPath(uri.toString());
+
+            IOException failure = assertThrows(IOException.class, () -> Files.readString(path));
+            assertThat(failure.getMessage(), containsString(uri.toString()));
+            assertThrows(IOException.class, () -> Files.readAllBytes(path));
+        }
+    }
+
+    @Test
+    public void shouldFailReadWhenFirstResponseIsServerError() throws Exception
+    {
+        HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/hello.txt", exchange ->
+        {
+            exchange.sendResponseHeaders(500, -1);
+            exchange.close();
+        });
+        server.start();
+
+        try
+        {
+            URI uri = URI.create("http://localhost:%d/hello.txt".formatted(server.getAddress().getPort()));
+            try (FileSystem fs = FileSystems.newFileSystem(uri, Map.of()))
+            {
+                Path path = fs.getPath(uri.toString());
+
+                IOException failure = assertThrows(IOException.class, () -> Files.readString(path));
+                assertThat(failure.getMessage(), containsString(uri.toString()));
+            }
+        }
+        finally
+        {
+            server.stop(0);
+        }
+    }
+
+    @Test
+    public void shouldKeepContentWhenLaterReadFails() throws Exception
+    {
+        HttpServer server = HttpServer.create(new InetSocketAddress("localhost", 0), 0);
+        server.createContext("/hello.txt", exchange ->
+        {
+            byte[] body = "Hello World!".getBytes();
+            exchange.sendResponseHeaders(200, body.length);
+            try (OutputStream out = exchange.getResponseBody())
+            {
+                out.write(body);
+            }
+        });
+        server.start();
+        URI uri = URI.create("http://localhost:%d/hello.txt".formatted(server.getAddress().getPort()));
+
+        try (FileSystem fs = FileSystems.newFileSystem(uri, Map.of()))
+        {
+            Path path = fs.getPath(uri.toString());
+
+            String first = Files.readString(path);
+            server.stop(0);
+            String second = Files.readString(path);
+
+            assertThat(first, equalTo("Hello World!"));
+            assertThat(second, equalTo("Hello World!"));
         }
     }
 

@@ -105,7 +105,7 @@ public class HttpFileSystemProvider extends FileSystemProvider
     @Override
     public InputStream newInputStream(
         Path path,
-        OpenOption... options)
+        OpenOption... options) throws IOException
     {
         HttpPath httpPath = checkPath(path);
         return new ByteArrayInputStream(httpPath.readBody());
@@ -142,7 +142,7 @@ public class HttpFileSystemProvider extends FileSystemProvider
     public SeekableByteChannel newByteChannel(
         Path path,
         Set<? extends OpenOption> options,
-        FileAttribute<?>... attrs)
+        FileAttribute<?>... attrs) throws IOException
     {
         HttpPath httpPath = checkPath(path);
         return new ReadOnlyByteArrayChannel(httpPath.readBody());

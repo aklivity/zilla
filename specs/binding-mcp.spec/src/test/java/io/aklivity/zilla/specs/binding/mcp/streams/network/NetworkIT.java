@@ -263,6 +263,15 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/reject.request.session.malformed/client",
+        "${net}/reject.request.session.malformed/server"})
+    public void shouldRejectRequestSessionMalformed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/reject.request.session.unknown/client",
         "${net}/reject.request.session.unknown/server"})
     public void shouldRejectRequestSessionUnknown() throws Exception

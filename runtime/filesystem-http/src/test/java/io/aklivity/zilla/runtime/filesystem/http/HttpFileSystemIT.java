@@ -28,9 +28,10 @@ import static java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.nullValue;
+import static org.junit.Assert.assertThrows;
 import static org.junit.rules.RuleChain.outerRule;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.FileSystem;
@@ -297,12 +298,11 @@ public class HttpFileSystemIT
 
         // WHEN
         k3po.start();
-        String untrustedBody = readStringOrNull(helloURI, Map.of());
-        String trustedBody = readStringOrNull(helloURI, trusting);
+        assertThrows(IOException.class, () -> readString(helloURI, Map.of()));
+        String trustedBody = readString(helloURI, trusting);
         k3po.finish();
 
         // THEN
-        assertThat(untrustedBody, nullValue());
         assertThat(trustedBody, equalTo("Hello World!"));
     }
 
@@ -325,12 +325,11 @@ public class HttpFileSystemIT
 
         // WHEN
         k3po.start();
-        String rejectedBody = readStringOrNull(helloURI, withoutClientCertificate);
-        String acceptedBody = readStringOrNull(helloURI, withClientCertificate);
+        assertThrows(IOException.class, () -> readString(helloURI, withoutClientCertificate));
+        String acceptedBody = readString(helloURI, withClientCertificate);
         k3po.finish();
 
         // THEN
-        assertThat(rejectedBody, nullValue());
         assertThat(acceptedBody, equalTo("Hello World!"));
     }
 
@@ -352,29 +351,21 @@ public class HttpFileSystemIT
 
         // WHEN
         k3po.start();
-        String body = readStringOrNull(helloURI, env);
+        String body = readString(helloURI, env);
         k3po.finish();
 
         // THEN
         assertThat(body, equalTo("Hello World!"));
     }
 
-    private static String readStringOrNull(
+    private static String readString(
         URI uri,
         Map<String, String> env) throws Exception
     {
-        String body = null;
-
         try (FileSystem fs = FileSystems.newFileSystem(uri, env))
         {
-            body = Files.readString(fs.getPath(uri.toString()));
+            return Files.readString(fs.getPath(uri.toString()));
         }
-        catch (RuntimeException ex)
-        {
-            // read failed, no content was obtained
-        }
-
-        return body;
     }
 
     @Test

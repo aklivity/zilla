@@ -904,6 +904,15 @@ public class McpServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
+        "${net}/reject.request.session.malformed/client"})
+    public void shouldRejectRequestSessionMalformed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
         "${net}/reject.request.session.unknown/client"})
     public void shouldRejectRequestSessionUnknown() throws Exception
     {
