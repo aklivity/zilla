@@ -31,6 +31,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.LongConsumer;
 
 import org.agrona.LangUtil;
 import org.agrona.collections.Int2ObjectHashMap;
@@ -84,6 +85,7 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
+import io.aklivity.zilla.runtime.engine.metrics.Metric;
 
 public final class MqttCacheFactory implements MqttStreamFactory
 {
@@ -100,6 +102,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int WILL_FLAG = 0b0000_0100;
     private static final int NO_PACKET_ID = 0;
     private static final int WILL_SIGNAL_ID = 1;
+    private static final String DROPPED_AT_MOST_ONCE_METRIC = "mqtt.cache.dropped.at.most.once";
+    private static final String REJECTED_OVERSIZE_METRIC = "mqtt.cache.rejected.oversize";
+    private static final String BLOCKED_PUBLISHES_METRIC = "mqtt.cache.blocked.publishes";
     private static final int RESUME_SIGNAL_ID = 2;
     private static final int PEER_PUBLISH_MAXIMUM = 1024;
     private static final int UPSTREAM_PUBLISH_SLOTS = 6;
@@ -174,8 +179,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        bindings.put(binding.id, new MqttBindingConfig(binding, context));
-        caches.put(binding.id, new CacheBinding(binding.id));
+        final MqttBindingConfig config = new MqttBindingConfig(binding, context);
+        bindings.put(binding.id, config);
+        caches.put(binding.id, new CacheBinding(config));
     }
 
     @Override
@@ -208,6 +214,14 @@ public final class MqttCacheFactory implements MqttStreamFactory
         }
 
         return backlog;
+    }
+
+    private LongConsumer metricWriter(
+        Metric.Kind kind,
+        String name,
+        MqttBindingConfig binding)
+    {
+        return context.supplyMetricWriter(kind, binding.id, context.supplyTypeId(name), 0, binding.kind);
     }
 
     private MqttCacheRing newRing(
@@ -299,12 +313,17 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Set<CacheStream> blocked = new LinkedHashSet<>();
         private UpstreamSessionStream upstream;
         private long resumeId = Signaler.NO_CANCEL_ID;
-        private long droppedAtMostOnce;
+        private final LongConsumer droppedMetric;
+        private final LongConsumer rejectedMetric;
+        private final LongConsumer blockedMetric;
 
         private CacheBinding(
-            long id)
+            MqttBindingConfig binding)
         {
-            this.id = id;
+            this.id = binding.id;
+            this.droppedMetric = metricWriter(Metric.Kind.COUNTER, DROPPED_AT_MOST_ONCE_METRIC, binding);
+            this.rejectedMetric = metricWriter(Metric.Kind.COUNTER, REJECTED_OVERSIZE_METRIC, binding);
+            this.blockedMetric = metricWriter(Metric.Kind.GAUGE, BLOCKED_PUBLISHES_METRIC, binding);
             this.ring = newRing(id);
             this.backlog = newBacklog(id);
             this.backlog.onReleased(this::scheduleResume);
@@ -325,13 +344,19 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void block(
             CacheStream stream)
         {
-            blocked.add(stream);
+            if (blocked.add(stream))
+            {
+                blockedMetric.accept(1L);
+            }
         }
 
         private void unblock(
             CacheStream stream)
         {
-            blocked.remove(stream);
+            if (blocked.remove(stream))
+            {
+                blockedMetric.accept(-1L);
+            }
         }
 
         private void scheduleResume()
@@ -1517,6 +1542,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
                 if (dataEx != null && !fits)
                 {
+                    cache.rejectedMetric.accept(1L);
                     doInitialReset(traceId, MqttReasonCodes.QUOTA_EXCEEDED & 0xff);
                     doReplyAbort(traceId);
                 }
@@ -1827,7 +1853,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             {
                 while (queuedBytes + length > subscribeQueueCapacity && dropOldestAtMostOnce())
                 {
-                    cache.droppedAtMostOnce++;
+                    cache.droppedMetric.accept(1L);
                 }
             }
 
@@ -1842,7 +1868,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
             else if (atMostOnce && !detached)
             {
-                cache.droppedAtMostOnce++;
+                cache.droppedMetric.accept(1L);
             }
         }
 
