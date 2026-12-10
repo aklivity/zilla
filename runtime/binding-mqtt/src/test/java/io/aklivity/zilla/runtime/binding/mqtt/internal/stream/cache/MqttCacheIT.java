@@ -37,6 +37,7 @@ import io.aklivity.zilla.runtime.engine.test.internal.router.TestRouter;
 
 public class MqttCacheIT
 {
+    private static final String ENGINE_BUFFER_SLOT_CAPACITY_NAME = "zilla.engine.buffer.slot.capacity";
     private static final String ENGINE_WORKERS_NAME = "zilla.engine.workers";
     private static final String ENGINE_ROUTER_NAME = "zilla.engine.router";
     private static final String CACHE_RING_CAPACITY_NAME = "zilla.binding.mqtt.cache.ring.capacity";
@@ -502,6 +503,52 @@ public class MqttCacheIT
     @Specification({
         "${downstream}/publish.qos0.drop.oldest.when.subscriber.queue.full/client"})
     public void shouldPublishQos0DropOldestWhenSubscriberQueueFull() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${network}/publish.qos1.deliver.large.message/client"})
+    public void shouldPublishQos1DeliverLargeMessageThroughServer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Configure(name = ENGINE_ROUTER_NAME, value = "test")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${network}/publish.qos1.deliver.large.message/client"})
+    public void shouldPublishQos1DeliverLargeMessageThroughServerPeerOwned() throws Exception
+    {
+        TestRouter.affinityResolver = (keyHash, affinity) -> PEER_AFFINITY;
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Configure(name = ENGINE_ROUTER_NAME, value = "test")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${network}/publish.qos1.deliver.large.message/client",
+        "${upstream}/publish.qos1.large.message/server"})
+    public void shouldPublishQos1DeliverLargeMessageThroughServerPeerOwnedUpstreamAsync() throws Exception
+    {
+        TestRouter.affinityResolver = (keyHash, affinity) -> PEER_AFFINITY;
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${network}/publish.qos1.deliver.large.message/client",
+        "${upstream}/publish.qos1.large.message/server"})
+    public void shouldPublishQos1DeliverLargeMessageThroughServerUpstreamAsync() throws Exception
     {
         k3po.finish();
     }

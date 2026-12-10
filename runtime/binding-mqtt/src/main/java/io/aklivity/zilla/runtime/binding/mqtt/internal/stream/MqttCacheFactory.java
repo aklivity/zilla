@@ -216,6 +216,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
         return backlog;
     }
 
+    private int frameCapacity(
+        Flyweight extension)
+    {
+        return writeBuffer.capacity() - DataFW.FIELD_OFFSET_PAYLOAD - extension.sizeof();
+    }
+
     private LongConsumer metricWriter(
         Metric.Kind kind,
         String name,
@@ -942,6 +948,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final List<Subscription> matched = new ArrayList<>();
         private boolean replay;
         private int offset;
+        private int packetId = NO_PACKET_ID;
 
         private Delivery(
             Message message)
@@ -1902,34 +1909,39 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final Message message = delivery.message;
                 final int remaining = message.payloadLength - delivery.offset;
                 final boolean init = delivery.offset == 0;
-                final int available = replyAvailable() - replyPad;
-                final int length = Math.min(remaining, available);
-
                 final boolean expired = init && !message.valid();
+
                 if (expired)
                 {
                     queue.poll();
                     queuedBytes -= message.payloadLength;
                     message.release();
                 }
-
-                progress = expired || available >= 0 && (length > 0 || remaining == 0 && init);
-
-                if (progress && !expired)
+                else
                 {
-                    final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
-                    final Flyweight extension = init ? subscribeDataEx(delivery, remaining - length) : emptyRO;
+                    final int available = replyAvailable() - replyPad;
+                    final int permitted = Math.min(remaining, available);
+                    final Flyweight initialExtension = init ? subscribeDataEx(delivery, remaining - permitted) : emptyRO;
+                    final int length = Math.min(permitted, frameCapacity(initialExtension));
 
-                    doReplyData(traceId, flags, length + replyPad, message.buffer, message.payloadOffset() + delivery.offset,
-                        length, extension);
+                    progress = available >= 0 && (length > 0 || remaining == 0 && init);
 
-                    delivery.offset += length;
-                    queuedBytes -= length;
-
-                    if (length == remaining)
+                    if (progress)
                     {
-                        queue.poll();
-                        message.release();
+                        final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
+                        final Flyweight extension = init ? subscribeDataEx(delivery, remaining - length) : emptyRO;
+
+                        doReplyData(traceId, flags, length + replyPad, message.buffer,
+                            message.payloadOffset() + delivery.offset, length, extension);
+
+                        delivery.offset += length;
+                        queuedBytes -= length;
+
+                        if (length == remaining)
+                        {
+                            queue.poll();
+                            message.release();
+                        }
                     }
                 }
             }
@@ -1964,7 +1976,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 subscribeQos = Math.max(subscribeQos, subscription.qos);
             }
             final int deliveryQos = Math.min(publish.qos(), subscribeQos);
-            final int packetId = deliveryQos > 0 ? allocatePacketId() : NO_PACKET_ID;
+            if (deliveryQos > 0 && delivery.packetId == NO_PACKET_ID)
+            {
+                delivery.packetId = allocatePacketId();
+            }
+            final int packetId = delivery.packetId;
 
             return mqttDataExRW.wrap(dataExtBuffer, 0, dataExtBuffer.capacity())
                 .typeId(mqttTypeId)
@@ -2319,7 +2335,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final int remaining = message.payloadLength - outbound.offset;
                 final boolean init = outbound.offset == 0;
                 final int available = (int) (initialMax - (initialSeq - initialAck)) - initialPad;
-                final int length = Math.min(remaining, available);
+                final int permitted = Math.min(remaining, available);
+                final Flyweight initialExtension = init ? publishDataEx(outbound, remaining - permitted) : emptyRO;
+                final int length = Math.min(permitted, frameCapacity(initialExtension));
 
                 final boolean expired = init && !message.valid();
                 if (expired)
@@ -2522,7 +2540,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final int remaining = message.payloadLength - outbound.offset;
                 final boolean init = outbound.offset == 0;
                 final int available = (int) (initialMax - (initialSeq - initialAck)) - initialPad;
-                final int length = Math.min(remaining, available);
+                final int permitted = Math.min(remaining, available);
+                final Flyweight initialExtension = init ? peerDataEx(message, remaining - permitted) : emptyRO;
+                final int length = Math.min(permitted, frameCapacity(initialExtension));
 
                 final boolean expired = init && !message.valid();
                 if (expired)
