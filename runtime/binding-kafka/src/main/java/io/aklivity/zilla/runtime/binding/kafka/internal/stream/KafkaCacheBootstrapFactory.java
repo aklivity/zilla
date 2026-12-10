@@ -58,6 +58,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
+import io.aklivity.zilla.runtime.engine.AffinityScope;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
@@ -1432,7 +1433,8 @@ public final class KafkaCacheBootstrapFactory implements BindingHandler
             state = StreamState.openingInitial(state);
 
             this.initialId = context.supplyInitialId(bootstrap.resolvedId,
-                context.resolveAffinityId(KafkaCacheRoute.partitionPlacementKey(bootstrap.topic, partitionId)));
+                context.resolveAffinityId(KafkaCacheRoute.partitionPlacementKey(bootstrap.topic, partitionId),
+                    AffinityScope.LOCAL));
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.receiver = newStream(this::onFetchReply,
                 bootstrap.routedId, bootstrap.resolvedId, initialId, initialSeq, initialAck, state, initialMax,
@@ -1699,7 +1701,7 @@ public final class KafkaCacheBootstrapFactory implements BindingHandler
             state = StreamState.openingInitial(state);
 
             this.initialId = context.supplyInitialId(bootstrap.resolvedId,
-                context.resolveAffinityId(bootstrap.groupId.hashCode()));
+                context.resolveAffinityId(bootstrap.groupId.hashCode(), AffinityScope.LOCAL));
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.receiver = newStream(this::onConsumerReply,
                 bootstrap.routedId,  bootstrap.resolvedId, initialId, initialSeq, initialAck, state, initialMax,

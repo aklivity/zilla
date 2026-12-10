@@ -16,6 +16,7 @@
 package io.aklivity.zilla.runtime.engine.test.internal.router;
 
 import java.util.function.LongBinaryOperator;
+import java.util.function.UnaryOperator;
 
 import io.aklivity.zilla.config.engine.RouterConfig;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
@@ -65,6 +66,14 @@ public final class TestRouterContext implements RouterContext
         int labelId)
     {
         return router.supplyLabel(labelId);
+    }
+
+    @Override
+    public long[] resolveAffinityIds(
+        long[] local)
+    {
+        final UnaryOperator<long[]> resolver = TestRouter.affinityIdsResolver;
+        return resolver != null ? resolver.apply(local) : local;
     }
 
     @Override

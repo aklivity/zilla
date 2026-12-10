@@ -29,6 +29,7 @@ import java.util.Deque;
 import org.junit.Test;
 
 import io.aklivity.zilla.config.guard.inline.InlineOptionsConfig;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler.CompletionCallback;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
 
 public class InlineGuardHandlerTest
@@ -69,6 +70,45 @@ public class InlineGuardHandlerTest
 
         assertThat(completed[0], equalTo(42L));
         assertTrue(handler.verify(completed[1], emptyList()));
+    }
+
+    @Test
+    public void shouldDeferAsyncPreauthorize()
+    {
+        Deque<Runnable> dispatched = new ArrayDeque<>();
+        InlineGuardHandler handler = new InlineGuardHandler(() -> 1L, null, dispatched::offer);
+
+        long[] completedContextId = new long[] { Long.MIN_VALUE };
+        String[] completedUrl = new String[] { "pending" };
+        CompletionCallback<String> completion = new CompletionCallback<>()
+        {
+            @Override
+            public void completed(
+                long contextId,
+                String url)
+            {
+                completedContextId[0] = contextId;
+                completedUrl[0] = url;
+            }
+
+            @Override
+            public void failed(
+                long contextId,
+                Throwable ex)
+            {
+                throw new AssertionError("unexpected failure", ex);
+            }
+        };
+
+        handler.preauthorize(0L, 0L, 42L, 0L, null, completion);
+
+        assertThat("completed on the caller's stack", completedUrl[0], equalTo("pending"));
+        assertThat(dispatched.size(), equalTo(1));
+
+        dispatched.remove().run();
+
+        assertThat(completedContextId[0], equalTo(42L));
+        assertThat(completedUrl[0], nullValue());
     }
 
     @Test

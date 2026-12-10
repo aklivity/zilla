@@ -34,8 +34,14 @@ import static org.junit.Assert.assertTrue;
 import static org.junit.rules.RuleChain.outerRule;
 
 import java.io.IOException;
+import java.nio.file.FileVisitResult;
 import java.nio.file.Files;
+import java.nio.file.NoSuchFileException;
 import java.nio.file.Path;
+import java.nio.file.SimpleFileVisitor;
+import java.nio.file.attribute.BasicFileAttributes;
+import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.Properties;
 import java.util.stream.Stream;
@@ -675,19 +681,38 @@ public class CacheProduceIT
     private static List<String> produceLogs(
         Path directory) throws IOException
     {
-        List<String> logs = List.of();
+        List<String> logs = new ArrayList<>();
         if (Files.exists(directory))
         {
-            try (Stream<Path> files = Files.walk(directory))
+            Files.walkFileTree(directory, new SimpleFileVisitor<>()
             {
-                logs = files
-                    .filter(f -> f.getFileName().toString().endsWith(".log"))
-                    .filter(f -> f.getParent().getFileName().toString().equals("test-0-0"))
-                    .map(f -> f.getFileName().toString())
-                    .sorted()
-                    .toList();
-            }
+                @Override
+                public FileVisitResult visitFile(
+                    Path file,
+                    BasicFileAttributes attributes)
+                {
+                    if (file.getFileName().toString().endsWith(".log") &&
+                        file.getParent().getFileName().toString().equals("test-0-0"))
+                    {
+                        logs.add(file.getFileName().toString());
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+
+                @Override
+                public FileVisitResult visitFileFailed(
+                    Path file,
+                    IOException failure) throws IOException
+                {
+                    if (!(failure instanceof NoSuchFileException))
+                    {
+                        throw failure;
+                    }
+                    return FileVisitResult.CONTINUE;
+                }
+            });
         }
+        Collections.sort(logs);
         return logs;
     }
 }
