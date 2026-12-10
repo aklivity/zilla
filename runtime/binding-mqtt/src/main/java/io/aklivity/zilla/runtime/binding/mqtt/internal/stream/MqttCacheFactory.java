@@ -106,6 +106,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String DROPPED_AT_MOST_ONCE_METRIC = "mqtt.cache.dropped.at.most.once";
     private static final String REJECTED_OVERSIZE_METRIC = "mqtt.cache.rejected.oversize";
     private static final String BLOCKED_PUBLISHES_METRIC = "mqtt.cache.blocked.publishes";
+    private static final String UPSTREAM_FAILED_METRIC = "mqtt.cache.upstream.failed";
     private static final int RESUME_SIGNAL_ID = 2;
     private static final int PEER_PUBLISH_MAXIMUM = 1024;
     private static final int REASON_SUCCESS = 0;
@@ -339,6 +340,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final LongConsumer droppedMetric;
         private final LongConsumer rejectedMetric;
         private final LongConsumer blockedMetric;
+        private final LongConsumer upstreamFailedMetric;
 
         private CacheBinding(
             MqttBindingConfig binding)
@@ -347,6 +349,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.droppedMetric = metricWriter(Metric.Kind.COUNTER, DROPPED_AT_MOST_ONCE_METRIC, binding);
             this.rejectedMetric = metricWriter(Metric.Kind.COUNTER, REJECTED_OVERSIZE_METRIC, binding);
             this.blockedMetric = metricWriter(Metric.Kind.GAUGE, BLOCKED_PUBLISHES_METRIC, binding);
+            this.upstreamFailedMetric = metricWriter(Metric.Kind.COUNTER, UPSTREAM_FAILED_METRIC, binding);
             this.ring = newRing(id);
             this.backlog = newBacklog(id);
             this.backlog.onReleased(this::scheduleResume);
@@ -2499,6 +2502,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void rejectAll(
             int reasonCode)
         {
+            session.cache.upstreamFailedMetric.accept(queue.size() + unacknowledged.size());
             queue.forEach(outbound -> outbound.reject(reasonCode));
             unacknowledged.forEach(outbound -> outbound.reject(reasonCode));
             queue.clear();

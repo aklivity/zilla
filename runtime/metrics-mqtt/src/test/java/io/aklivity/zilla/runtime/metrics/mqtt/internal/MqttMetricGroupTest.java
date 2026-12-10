@@ -43,7 +43,8 @@ public class MqttMetricGroupTest
         assertThat(metricNames, containsInAnyOrder(
             "mqtt.cache.dropped.at.most.once",
             "mqtt.cache.blocked.publishes",
-            "mqtt.cache.rejected.oversize"
+            "mqtt.cache.rejected.oversize",
+            "mqtt.cache.upstream.failed"
         ));
     }
 
@@ -136,6 +137,35 @@ public class MqttMetricGroupTest
         MetricContext context = metric.supply(null);
 
         assertThat(context, instanceOf(MqttCacheRejectedOversizeMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheUpstreamFailed()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.upstream.failed");
+
+        assertThat(metric, instanceOf(MqttCacheUpstreamFailedMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.upstream.failed"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+        assertThat(metric.description(), equalTo("MQTT publishes the cache upstream failed after the cache accepted them"));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheUpstreamFailedContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.upstream.failed");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCacheUpstreamFailedMetricContext.class));
         assertThat(context.group(), equalTo("mqtt"));
         assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));

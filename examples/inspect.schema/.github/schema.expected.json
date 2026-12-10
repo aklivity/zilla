@@ -597,6 +597,7 @@
                         "mqtt.cache.dropped.at.most.once",
                         "mqtt.cache.blocked.publishes",
                         "mqtt.cache.rejected.oversize",
+                        "mqtt.cache.upstream.failed",
                         "stream.active.received",
                         "stream.active.sent",
                         "stream.opens.received",

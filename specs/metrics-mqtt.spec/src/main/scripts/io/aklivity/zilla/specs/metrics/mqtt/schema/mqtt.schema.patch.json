@@ -13,5 +13,10 @@
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
     "value": "mqtt.cache.rejected.oversize"
+  },
+  {
+    "op": "add",
+    "path": "/$defs/telemetry/metrics/items/enum/-",
+    "value": "mqtt.cache.upstream.failed"
   }
 ]
