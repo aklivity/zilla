@@ -23,7 +23,7 @@ import org.agrona.IoUtil;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 
-public final class MqttCacheRing implements AutoCloseable
+public final class MqttCacheRing implements MqttCacheRegion, AutoCloseable
 {
     private final File file;
     private final MappedByteBuffer mapped;
@@ -43,14 +43,35 @@ public final class MqttCacheRing implements AutoCloseable
         this.buffer = new UnsafeBufferEx(mapped);
     }
 
+    @Override
     public UnsafeBufferEx buffer()
     {
         return buffer;
     }
 
+    @Override
     public int capacity()
     {
         return capacity;
+    }
+
+    @Override
+    public long tryReserve(
+        int length)
+    {
+        return reserve(length);
+    }
+
+    @Override
+    public void retain(
+        long sequence)
+    {
+    }
+
+    @Override
+    public void release(
+        long sequence)
+    {
     }
 
     public long reserve(
@@ -70,12 +91,14 @@ public final class MqttCacheRing implements AutoCloseable
         return sequence;
     }
 
+    @Override
     public int offsetOf(
         long sequence)
     {
         return (int) (sequence % capacity);
     }
 
+    @Override
     public boolean valid(
         long sequence)
     {

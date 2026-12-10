@@ -235,6 +235,17 @@ public class MqttCacheIT
 
     @Test
     @Configuration("cache.publish.async.yaml")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${downstream}/publish.qos1.deliver.many.messages/client",
+        "${upstream}/publish.qos1.many.messages/server"})
+    public void shouldPublishQos1DeliverManyMessages() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
     @Specification({
         "${downstream}/publish.qos2.deliver.release.flow/client"})
     public void shouldPublishQos2DeliverReleaseFlow() throws Exception
@@ -354,7 +365,7 @@ public class MqttCacheIT
 
     @Test
     @Configuration("cache.publish.async.yaml")
-    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "1024")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "4096")
     @Specification({
         "${downstream}/publish.qos0.many.messages.upstream.pending/client",
         "${upstream}/publish.qos0.skip.overwritten.messages/server"})

@@ -26,8 +26,10 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.UUID;
 
 import org.agrona.LangUtil;
@@ -38,6 +40,8 @@ import io.aklivity.zilla.config.binding.mqtt.MqttCachePublish;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttBinding;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttCacheBacklog;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttCacheRegion;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttCacheRing;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttPeerReconciler;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttQosPartition;
@@ -76,6 +80,7 @@ import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
+import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 
 public final class MqttCacheFactory implements MqttStreamFactory
@@ -93,6 +98,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int WILL_FLAG = 0b0000_0100;
     private static final int NO_PACKET_ID = 0;
     private static final int WILL_SIGNAL_ID = 1;
+    private static final int RESUME_SIGNAL_ID = 2;
     private static final int PEER_PUBLISH_MAXIMUM = 1024;
     private static final int UPSTREAM_PUBLISH_SLOTS = 6;
     private static final byte[] LIVE_RETAINED = {1};
@@ -135,7 +141,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final String cacheClientId;
     private final Path cacheDirectory;
     private final int cacheRingCapacity;
+    private final int cacheBacklogCapacity;
     private final Signaler signaler;
+    private final BufferPool bufferPool;
 
     private final Long2ObjectHashMap<MqttBindingConfig> bindings = new Long2ObjectHashMap<>();
     private final Long2ObjectHashMap<CacheBinding> caches = new Long2ObjectHashMap<>();
@@ -152,8 +160,10 @@ public final class MqttCacheFactory implements MqttStreamFactory
         this.mqttTypeId = context.supplyTypeId(MqttBinding.NAME);
         this.cacheClientId = config.cacheClientId();
         this.cacheDirectory = config.cacheDirectory();
-        this.cacheRingCapacity = config.cacheRingCapacity();
+        this.cacheRingCapacity = config.cacheRingAtMostOnceCapacity();
+        this.cacheBacklogCapacity = config.cacheBacklogCapacity();
         this.signaler = context.signaler();
+        this.bufferPool = context.bufferPool();
     }
 
     @Override
@@ -175,6 +185,25 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             cache.close();
         }
+    }
+
+    private MqttCacheBacklog newBacklog(
+        long bindingId)
+    {
+        MqttCacheBacklog backlog = null;
+
+        try
+        {
+            final Path directory = Files.createDirectories(cacheDirectory);
+            backlog = new MqttCacheBacklog(directory.resolve(String.format("%016x-%d.backlog", bindingId, context.index())),
+                cacheBacklogCapacity);
+        }
+        catch (IOException ex)
+        {
+            LangUtil.rethrowUnchecked(ex);
+        }
+
+        return backlog;
     }
 
     private MqttCacheRing newRing(
@@ -254,6 +283,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Map<String, Integer> sharedCounters = new HashMap<>();
         private final String upstreamClientId = cacheClientId != null ? cacheClientId : "zilla:" + UUID.randomUUID();
         private final MqttCacheRing ring;
+        private final MqttCacheBacklog backlog;
         private final Map<String, Long> pendingWills = new HashMap<>();
         private final Map<String, Integer> sessionExpiries = new HashMap<>();
         private final Map<String, CacheSubscribeStream> detached = new HashMap<>();
@@ -262,19 +292,53 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Map<String, PeerPublishStream> peerPublishes = new LinkedHashMap<>(16, 0.75f, true);
         private final Map<String, PeerFilter> peerFilters = new HashMap<>();
         private final Runnable affinityListener = this::reconcileAllPeers;
+        private final Set<CacheStream> blocked = new LinkedHashSet<>();
         private UpstreamSessionStream upstream;
+        private long resumeId = Signaler.NO_CANCEL_ID;
 
         private CacheBinding(
             long id)
         {
             this.id = id;
             this.ring = newRing(id);
+            this.backlog = newBacklog(id);
+            this.backlog.onReleased(this::scheduleResume);
             context.addAffinityListener(affinityListener);
         }
 
         private MqttBindingConfig config()
         {
             return bindings.get(id);
+        }
+
+        private MqttCacheRegion region(
+            int qos)
+        {
+            return qos == MqttQoS.AT_MOST_ONCE.value() ? ring : backlog;
+        }
+
+        private void block(
+            CacheStream stream)
+        {
+            blocked.add(stream);
+        }
+
+        private void unblock(
+            CacheStream stream)
+        {
+            blocked.remove(stream);
+        }
+
+        private void scheduleResume()
+        {
+            if (!blocked.isEmpty() && resumeId == Signaler.NO_CANCEL_ID)
+            {
+                resumeId = signaler.signalAt(System.currentTimeMillis(), RESUME_SIGNAL_ID, id ->
+                {
+                    resumeId = Signaler.NO_CANCEL_ID;
+                    new ArrayList<>(blocked).forEach(CacheStream::onResume);
+                });
+            }
         }
 
         private boolean sync()
@@ -586,7 +650,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void close()
         {
             context.removeAffinityListener(affinityListener);
+            if (resumeId != Signaler.NO_CANCEL_ID)
+            {
+                signaler.cancel(resumeId);
+            }
             ring.close();
+            backlog.close();
         }
 
         private void routeGroup(
@@ -763,7 +832,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final int offset;
         private final int extensionLength;
         private final int payloadLength;
-        private final MqttCacheRing ring;
+        private final MqttCacheRegion region;
         private final long sequence;
 
         private Message(
@@ -773,7 +842,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             int offset,
             int extensionLength,
             int payloadLength,
-            MqttCacheRing ring,
+            MqttCacheRegion region,
             long sequence)
         {
             this.topic = topic;
@@ -782,7 +851,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.offset = offset;
             this.extensionLength = extensionLength;
             this.payloadLength = payloadLength;
-            this.ring = ring;
+            this.region = region;
             this.sequence = sequence;
         }
 
@@ -793,7 +862,23 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private boolean valid()
         {
-            return ring == null || ring.valid(sequence);
+            return region == null || region.valid(sequence);
+        }
+
+        private void retain()
+        {
+            if (region != null)
+            {
+                region.retain(sequence);
+            }
+        }
+
+        private void release()
+        {
+            if (region != null)
+            {
+                region.release(sequence);
+            }
         }
 
         private MqttPublishDataExFW publish()
@@ -946,6 +1031,10 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         protected void onWindow(
             WindowFW window)
+        {
+        }
+
+        protected void onResume()
         {
         }
 
@@ -1284,11 +1373,13 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private final boolean peer;
         private boolean assembling;
+        private MqttCacheRegion assemblyRegion;
         private long assemblySequence;
         private int assemblyOffset;
         private int assemblyExtensionLength;
         private int assemblyPayloadLength;
         private int assemblyFlags;
+        private final HeldFrames held = new HeldFrames();
 
         private CachePublishStream(
             CacheBinding cache,
@@ -1328,80 +1419,182 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onData(
             DataFW data)
         {
-            final long traceId = data.traceId();
-            final int flags = data.flags();
+            final OctetsFW extension = data.extension();
             final OctetsFW payload = data.payload();
 
             initialSeq = data.sequence() + data.reserved();
-            final long endSeq = initialSeq;
 
-            if ((flags & FLAG_INIT) != 0)
+            if (!held.isEmpty() ||
+                !process(data.traceId(), data.flags(), initialSeq, extension.buffer(), extension.offset(), extension.sizeof(),
+                    payload.buffer(), payload.offset(), payload.sizeof()))
             {
-                final MqttDataExFW dataEx = data.extension().get(mqttDataExRO::tryWrap);
-                final int deferred = dataEx != null ? dataEx.publish().deferred() : 0;
-                final int total = dataEx != null ? dataEx.sizeof() + payload.sizeof() + deferred : 0;
+                hold(data.traceId(), data.flags(), initialSeq, extension, payload);
+            }
+        }
 
-                assembling = dataEx != null && total <= cache.ring.capacity() / 2;
-                if (assembling)
+        @Override
+        protected void onResume()
+        {
+            held.drain(this::process);
+
+            if (held.isEmpty())
+            {
+                cache.unblock(this);
+
+                if (StreamState.initialClosing(state))
                 {
-                    assemblySequence = cache.ring.reserve(total);
-                    assemblyOffset = cache.ring.offsetOf(assemblySequence);
-                    assemblyExtensionLength = dataEx.sizeof();
-                    assemblyPayloadLength = payload.sizeof() + deferred;
-                    assemblyFlags = dataEx.publish().flags();
-                    cache.ring.buffer().putBytes(assemblyOffset, dataEx.buffer(), dataEx.offset(), dataEx.sizeof());
-                    assemblyOffset += assemblyExtensionLength;
+                    abandonAssembly();
+                    doReplyEnd(context.supplyTraceId());
                 }
             }
+        }
 
-            if (assembling && payload.sizeof() > 0)
+        private void hold(
+            long traceId,
+            int flags,
+            long endSeq,
+            OctetsFW extension,
+            OctetsFW payload)
+        {
+            if (held.add(initialId, traceId, flags, endSeq, extension.buffer(), extension.offset(), extension.sizeof(),
+                payload.buffer(), payload.offset(), payload.sizeof()))
             {
-                cache.ring.buffer().putBytes(assemblyOffset, payload.buffer(), payload.offset(), payload.sizeof());
-                assemblyOffset += payload.sizeof();
-            }
-
-            if ((flags & FLAG_FIN) != 0 && assembling && cache.ring.valid(assemblySequence))
-            {
-                final Message message = new Message(topic, assemblyFlags, cache.ring.buffer(),
-                    cache.ring.offsetOf(assemblySequence), assemblyExtensionLength, assemblyPayloadLength,
-                    cache.ring, assemblySequence);
-                assembling = false;
-
-                final Runnable acknowledged = () ->
-                {
-                    initialAck = Math.max(initialAck, endSeq);
-                    doInitialWindow(traceId);
-                };
-
-                if (peer)
-                {
-                    cache.publishAtOwner(message, acknowledged);
-                }
-                else
-                {
-                    cache.publish(message, acknowledged);
-                }
+                cache.block(this);
             }
             else
             {
-                initialAck = endSeq;
-                doInitialWindow(traceId);
+                cleanup(traceId);
+                doInitialReset(traceId);
             }
+        }
+
+        private boolean process(
+            long traceId,
+            int flags,
+            long endSeq,
+            DirectBufferEx extensionBuffer,
+            int extensionOffset,
+            int extensionLength,
+            DirectBufferEx payloadBuffer,
+            int payloadOffset,
+            int payloadLength)
+        {
+            boolean consumed = true;
+
+            if ((flags & FLAG_INIT) != 0)
+            {
+                final MqttDataExFW dataEx = mqttDataExRO.tryWrap(extensionBuffer, extensionOffset,
+                    extensionOffset + extensionLength);
+                final int deferred = dataEx != null ? dataEx.publish().deferred() : 0;
+                final int total = dataEx != null ? dataEx.sizeof() + payloadLength + deferred : 0;
+                final MqttCacheRegion region = dataEx != null ? cache.region(dataEx.publish().qos()) : null;
+                final boolean fits = dataEx != null && total <= region.capacity() / 2;
+                final long sequence = fits ? region.tryReserve(total) : -1L;
+
+                consumed = !fits || sequence >= 0L;
+
+                if (consumed)
+                {
+                    assembling = fits;
+
+                    if (assembling)
+                    {
+                        assemblyRegion = region;
+                        assemblySequence = sequence;
+                        assemblyOffset = region.offsetOf(sequence);
+                        assemblyExtensionLength = dataEx.sizeof();
+                        assemblyPayloadLength = payloadLength + deferred;
+                        assemblyFlags = dataEx.publish().flags();
+                        region.buffer().putBytes(assemblyOffset, dataEx.buffer(), dataEx.offset(), dataEx.sizeof());
+                        assemblyOffset += assemblyExtensionLength;
+                    }
+                }
+            }
+
+            if (consumed)
+            {
+                if (assembling && payloadLength > 0)
+                {
+                    assemblyRegion.buffer().putBytes(assemblyOffset, payloadBuffer, payloadOffset, payloadLength);
+                    assemblyOffset += payloadLength;
+                }
+
+                if ((flags & FLAG_FIN) != 0 && assembling && assemblyRegion.valid(assemblySequence))
+                {
+                    final Message message = new Message(topic, assemblyFlags, assemblyRegion.buffer(),
+                        assemblyRegion.offsetOf(assemblySequence), assemblyExtensionLength, assemblyPayloadLength,
+                        assemblyRegion, assemblySequence);
+                    assembling = false;
+
+                    final Runnable acknowledged = () ->
+                    {
+                        initialAck = Math.max(initialAck, endSeq);
+                        doInitialWindow(traceId);
+                    };
+
+                    if (peer)
+                    {
+                        cache.publishAtOwner(message, acknowledged);
+                    }
+                    else
+                    {
+                        cache.publish(message, acknowledged);
+                    }
+
+                    message.release();
+                }
+                else
+                {
+                    if ((flags & FLAG_FIN) != 0)
+                    {
+                        abandonAssembly();
+                    }
+
+                    initialAck = endSeq;
+                    doInitialWindow(traceId);
+                }
+            }
+
+            return consumed;
+        }
+
+        private void abandonAssembly()
+        {
+            if (assembling)
+            {
+                assembling = false;
+                assemblyRegion.release(assemblySequence);
+            }
+        }
+
+        private void cleanup(
+            long traceId)
+        {
+            held.release();
+            cache.unblock(this);
+            abandonAssembly();
         }
 
         @Override
         protected void onEnd(
             EndFW end)
         {
-            assembling = false;
-            doReplyEnd(end.traceId());
+            if (held.isEmpty())
+            {
+                abandonAssembly();
+                doReplyEnd(end.traceId());
+            }
+            else
+            {
+                state = StreamState.closingInitial(state);
+            }
         }
 
         @Override
         protected void onAbort(
             AbortFW abort)
         {
-            assembling = false;
+            cleanup(abort.traceId());
             doReplyAbort(abort.traceId());
         }
 
@@ -1409,7 +1602,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onReset(
             ResetFW reset)
         {
-            assembling = false;
+            cleanup(reset.traceId());
             doInitialReset(reset.traceId());
         }
     }
@@ -1466,6 +1659,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             {
                 queue.addAll(previous.queue);
                 queuedBytes += previous.queuedBytes;
+                previous.queue.clear();
                 previous.unsubscribe();
             }
 
@@ -1530,7 +1724,15 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
             if (expiry != null)
             {
-                queue.removeIf(d -> !d.message.valid() || deliveryQos(d) == 0);
+                queue.removeIf(d ->
+                {
+                    final boolean removed = !d.message.valid() || deliveryQos(d) == 0;
+                    if (removed)
+                    {
+                        d.message.release();
+                    }
+                    return removed;
+                });
                 cache.discardDetached(clientId);
                 cache.detached.put(clientId, this);
                 signaler.signalAt(System.currentTimeMillis() + expiry * 1000L, WILL_SIGNAL_ID, id ->
@@ -1564,6 +1766,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void unsubscribe()
         {
             filters.forEach(cache::unregister);
+            queue.forEach(d -> d.message.release());
             queue.clear();
             queuedBytes = 0;
         }
@@ -1593,6 +1796,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             if (queuedBytes + delivery.message.payloadLength <= MAXIMUM_QUEUED_BYTES &&
                 (!detached || deliveryQos(delivery) > 0))
             {
+                delivery.message.retain();
                 queue.add(delivery);
                 queuedBytes += delivery.message.payloadLength;
                 drain(context.supplyTraceId());
@@ -1617,6 +1821,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 {
                     queue.poll();
                     queuedBytes -= message.payloadLength;
+                    message.release();
                 }
 
                 progress = expired || available >= 0 && (length > 0 || remaining == 0 && init);
@@ -1635,6 +1840,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     if (length == remaining)
                     {
                         queue.poll();
+                        message.release();
                     }
                 }
             }
@@ -1767,6 +1973,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 {
                     pendingAcks.put(message, acknowledged);
                 }
+                message.retain();
                 pending.add(message);
             }
         }
@@ -1869,7 +2076,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
             if (!StreamState.replyOpened(state))
             {
                 state = StreamState.openReply(state);
-                pending.forEach(message -> dispatch(message, pendingAcks.remove(message)));
+                pending.forEach(message ->
+                {
+                    dispatch(message, pendingAcks.remove(message));
+                    message.release();
+                });
                 pending.clear();
             }
 
@@ -1936,6 +2147,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             publishes.clear();
             pendingAcks.values().forEach(Runnable::run);
             pendingAcks.clear();
+            pending.forEach(Message::release);
             pending.clear();
             inFlight.clear();
 
@@ -2353,6 +2565,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final String groupKey;
 
         private boolean assembling;
+        private MqttCacheRegion assemblyRegion;
         private long assemblySequence;
         private int assemblyOffset;
         private int assemblyExtensionLength;
@@ -2360,6 +2573,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private String assemblyTopic;
         private boolean assemblyReplay;
         private int assemblyFlags;
+        private final HeldFrames held = new HeldFrames();
 
         private PeerSubscribeStream(
             CacheBinding cache,
@@ -2428,14 +2642,67 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onData(
             DataFW data)
         {
-            final int flags = data.flags();
+            final OctetsFW extension = data.extension();
             final OctetsFW payload = data.payload();
 
             replySeq = data.sequence() + data.reserved();
 
+            if (!held.isEmpty() ||
+                !process(data.traceId(), data.flags(), replySeq, extension.buffer(), extension.offset(), extension.sizeof(),
+                    payload.buffer(), payload.offset(), payload.sizeof()))
+            {
+                hold(data.traceId(), data.flags(), replySeq, extension, payload);
+            }
+        }
+
+        @Override
+        protected void onResume()
+        {
+            held.drain(this::process);
+
+            if (held.isEmpty())
+            {
+                cache.unblock(this);
+            }
+        }
+
+        private void hold(
+            long traceId,
+            int flags,
+            long endSeq,
+            OctetsFW extension,
+            OctetsFW payload)
+        {
+            if (held.add(replyId, traceId, flags, endSeq, extension.buffer(), extension.offset(), extension.sizeof(),
+                payload.buffer(), payload.offset(), payload.sizeof()))
+            {
+                cache.block(this);
+            }
+            else
+            {
+                cleanup();
+                doInitialEnd();
+            }
+        }
+
+        private boolean process(
+            long traceId,
+            int flags,
+            long endSeq,
+            DirectBufferEx extensionBuffer,
+            int extensionOffset,
+            int extensionLength,
+            DirectBufferEx payloadBuffer,
+            int payloadOffset,
+            int payloadLength)
+        {
+            boolean consumed = true;
+
             if ((flags & FLAG_INIT) != 0)
             {
-                final MqttDataExFW dataEx = data.extension().get(mqttDataExRO::tryWrap);
+                final MqttDataExFW dataEx = mqttDataExRO.tryWrap(extensionBuffer, extensionOffset,
+                    extensionOffset + extensionLength);
+
                 if (dataEx != null && dataEx.kind() == MqttDataExFW.KIND_SUBSCRIBE)
                 {
                     final MqttSubscribeDataExFW subscribe = dataEx.subscribe();
@@ -2456,21 +2723,32 @@ public final class MqttCacheFactory implements MqttStreamFactory
                         })
                         .build();
 
-                    final int total = publishEx.sizeof() + payload.sizeof() + deferred;
-                    assembling = total <= cache.ring.capacity() / 2;
-                    if (assembling)
+                    final int total = publishEx.sizeof() + payloadLength + deferred;
+                    final MqttCacheRegion region = cache.region(subscribe.qos());
+                    final boolean fits = total <= region.capacity() / 2;
+                    final long sequence = fits ? region.tryReserve(total) : -1L;
+
+                    consumed = !fits || sequence >= 0L;
+
+                    if (consumed)
                     {
-                        assemblySequence = cache.ring.reserve(total);
-                        assemblyOffset = cache.ring.offsetOf(assemblySequence);
-                        assemblyExtensionLength = publishEx.sizeof();
-                        assemblyPayloadLength = payload.sizeof() + deferred;
-                        assemblyTopic = subscribe.topic().asString();
-                        final boolean liveRetained = subscribe.metadata().length() > 0;
-                        assemblyReplay = (subscribe.flags() & RETAIN_FLAG) != 0 && !liveRetained;
-                        assemblyFlags = liveRetained ? RETAIN_FLAG : 0;
-                        cache.ring.buffer().putBytes(assemblyOffset, publishEx.buffer(), publishEx.offset(),
-                            publishEx.sizeof());
-                        assemblyOffset += assemblyExtensionLength;
+                        assembling = fits;
+
+                        if (assembling)
+                        {
+                            assemblyRegion = region;
+                            assemblySequence = sequence;
+                            assemblyOffset = region.offsetOf(sequence);
+                            assemblyExtensionLength = publishEx.sizeof();
+                            assemblyPayloadLength = payloadLength + deferred;
+                            assemblyTopic = subscribe.topic().asString();
+                            final boolean liveRetained = subscribe.metadata().length() > 0;
+                            assemblyReplay = (subscribe.flags() & RETAIN_FLAG) != 0 && !liveRetained;
+                            assemblyFlags = liveRetained ? RETAIN_FLAG : 0;
+                            region.buffer().putBytes(assemblyOffset, publishEx.buffer(), publishEx.offset(),
+                                publishEx.sizeof());
+                            assemblyOffset += assemblyExtensionLength;
+                        }
                     }
                 }
                 else
@@ -2479,37 +2757,65 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 }
             }
 
-            if (assembling && payload.sizeof() > 0)
+            if (consumed)
             {
-                cache.ring.buffer().putBytes(assemblyOffset, payload.buffer(), payload.offset(), payload.sizeof());
-                assemblyOffset += payload.sizeof();
+                if (assembling && payloadLength > 0)
+                {
+                    assemblyRegion.buffer().putBytes(assemblyOffset, payloadBuffer, payloadOffset, payloadLength);
+                    assemblyOffset += payloadLength;
+                }
+
+                if ((flags & FLAG_FIN) != 0 && assembling && assemblyRegion.valid(assemblySequence))
+                {
+                    final Message message = new Message(assemblyTopic, assemblyFlags, assemblyRegion.buffer(),
+                        assemblyRegion.offsetOf(assemblySequence), assemblyExtensionLength, assemblyPayloadLength,
+                        assemblyRegion, assemblySequence);
+                    assembling = false;
+
+                    if (groupKey != null)
+                    {
+                        cache.routeGroup(groupKey, message);
+                    }
+                    else
+                    {
+                        filter.deliver(message, assemblyReplay);
+                    }
+
+                    message.release();
+                }
+                else if ((flags & FLAG_FIN) != 0)
+                {
+                    abandonAssembly();
+                }
+
+                replyAck = endSeq;
+                doWindow(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, 0L, 0L, 0);
             }
 
-            if ((flags & FLAG_FIN) != 0 && assembling && cache.ring.valid(assemblySequence))
+            return consumed;
+        }
+
+        private void abandonAssembly()
+        {
+            if (assembling)
             {
-                final Message message = new Message(assemblyTopic, assemblyFlags, cache.ring.buffer(),
-                    cache.ring.offsetOf(assemblySequence), assemblyExtensionLength, assemblyPayloadLength,
-                    cache.ring, assemblySequence);
                 assembling = false;
-
-                if (groupKey != null)
-                {
-                    cache.routeGroup(groupKey, message);
-                }
-                else
-                {
-                    filter.deliver(message, assemblyReplay);
-                }
+                assemblyRegion.release(assemblySequence);
             }
+        }
 
-            replyAck = replySeq;
-            doWindow(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, data.traceId(), 0L, 0L, 0);
+        private void cleanup()
+        {
+            held.release();
+            cache.unblock(this);
+            abandonAssembly();
         }
 
         @Override
         protected void onEnd(
             EndFW end)
         {
+            cleanup();
             state = StreamState.closeReply(state);
         }
 
@@ -2517,6 +2823,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onAbort(
             AbortFW abort)
         {
+            cleanup();
             state = StreamState.closeReply(state);
         }
 
@@ -2524,7 +2831,112 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onReset(
             ResetFW reset)
         {
+            cleanup();
             state = StreamState.closeInitial(state);
+        }
+    }
+
+    @FunctionalInterface
+    private interface FrameProcessor
+    {
+        boolean process(
+            long traceId,
+            int flags,
+            long endSeq,
+            DirectBufferEx extensionBuffer,
+            int extensionOffset,
+            int extensionLength,
+            DirectBufferEx payloadBuffer,
+            int payloadOffset,
+            int payloadLength);
+    }
+
+    private final class HeldFrames
+    {
+        private static final int HEADER_LENGTH = 28;
+
+        private int slot = BufferPool.NO_SLOT;
+        private int limit;
+        private int position;
+
+        private boolean isEmpty()
+        {
+            return slot == BufferPool.NO_SLOT;
+        }
+
+        private boolean add(
+            long streamId,
+            long traceId,
+            int flags,
+            long endSeq,
+            DirectBufferEx extensionBuffer,
+            int extensionOffset,
+            int extensionLength,
+            DirectBufferEx payloadBuffer,
+            int payloadOffset,
+            int payloadLength)
+        {
+            final int next = bufferPool.reacquire(streamId, slot, limit + HEADER_LENGTH + extensionLength + payloadLength);
+            final boolean added = next != BufferPool.NO_SLOT;
+
+            if (added)
+            {
+                slot = next;
+
+                final MutableDirectBufferEx buffer = bufferPool.buffer(slot);
+                buffer.putInt(limit, flags);
+                buffer.putLong(limit + 4, traceId);
+                buffer.putLong(limit + 12, endSeq);
+                buffer.putInt(limit + 20, extensionLength);
+                buffer.putInt(limit + 24, payloadLength);
+                buffer.putBytes(limit + HEADER_LENGTH, extensionBuffer, extensionOffset, extensionLength);
+                buffer.putBytes(limit + HEADER_LENGTH + extensionLength, payloadBuffer, payloadOffset, payloadLength);
+                limit += HEADER_LENGTH + extensionLength + payloadLength;
+            }
+
+            return added;
+        }
+
+        private void drain(
+            FrameProcessor processor)
+        {
+            boolean progress = true;
+
+            while (progress && !isEmpty() && position < limit)
+            {
+                final MutableDirectBufferEx buffer = bufferPool.buffer(slot);
+                final int flags = buffer.getInt(position);
+                final long traceId = buffer.getLong(position + 4);
+                final long endSeq = buffer.getLong(position + 12);
+                final int extensionLength = buffer.getInt(position + 20);
+                final int payloadLength = buffer.getInt(position + 24);
+                final int extensionOffset = position + HEADER_LENGTH;
+                final int payloadOffset = extensionOffset + extensionLength;
+
+                progress = processor.process(traceId, flags, endSeq, buffer, extensionOffset, extensionLength,
+                    buffer, payloadOffset, payloadLength);
+
+                if (progress)
+                {
+                    position = payloadOffset + payloadLength;
+                }
+            }
+
+            if (position >= limit)
+            {
+                release();
+            }
+        }
+
+        private void release()
+        {
+            if (!isEmpty())
+            {
+                bufferPool.release(slot);
+                slot = BufferPool.NO_SLOT;
+                limit = 0;
+                position = 0;
+            }
         }
     }
 
@@ -2544,6 +2956,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.message = message;
             this.packetId = packetId;
             this.acknowledged = acknowledged;
+            message.retain();
         }
 
         private void complete()
@@ -2552,6 +2965,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
             {
                 acknowledged.run();
             }
+
+            message.release();
         }
     }
 
