@@ -22,6 +22,8 @@ module io.aklivity.zilla.runtime.binding.tls
     requires io.aklivity.zilla.runtime.common.x509;
     requires io.aklivity.zilla.runtime.engine;
 
+    uses java.security.Provider;
+
     provides io.aklivity.zilla.runtime.engine.binding.BindingFactorySpi
         with io.aklivity.zilla.runtime.binding.tls.internal.TlsBindingFactorySpi;
 
