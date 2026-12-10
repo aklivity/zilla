@@ -107,7 +107,6 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String PEER_CLIENT_ID_PREFIX = "zilla:peer:";
     private static final int SESSION_STATE_STORED_MASK = 1 << 6;
     private static final int CLEAN_START_FLAG = 0b0000_0010;
-    private static final int MAXIMUM_QUEUED_BYTES = 1 << 20;
 
     private final BeginFW beginRO = new BeginFW();
     private final DataFW dataRO = new DataFW();
@@ -144,6 +143,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final String cacheClientId;
     private final Path cacheDirectory;
     private final int cacheRingCapacity;
+    private final int subscribeQueueCapacity;
     private final int cacheBacklogCapacity;
     private final Signaler signaler;
     private final BufferPool bufferPool;
@@ -164,6 +164,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         this.cacheClientId = config.cacheClientId();
         this.cacheDirectory = config.cacheDirectory();
         this.cacheRingCapacity = config.cacheRingAtMostOnceCapacity();
+        this.subscribeQueueCapacity = config.cacheSubscribeQueueCapacity();
         this.cacheBacklogCapacity = config.cacheBacklogCapacity();
         this.signaler = context.signaler();
         this.bufferPool = context.bufferPool();
@@ -298,6 +299,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Set<CacheStream> blocked = new LinkedHashSet<>();
         private UpstreamSessionStream upstream;
         private long resumeId = Signaler.NO_CANCEL_ID;
+        private long droppedAtMostOnce;
 
         private CacheBinding(
             long id)
@@ -1818,15 +1820,50 @@ public final class MqttCacheFactory implements MqttStreamFactory
             Delivery delivery)
         {
             final boolean detached = StreamState.replyClosed(state);
+            final boolean atMostOnce = deliveryQos(delivery) == 0;
+            final int length = delivery.message.payloadLength;
 
-            if (queuedBytes + delivery.message.payloadLength <= MAXIMUM_QUEUED_BYTES &&
-                (!detached || deliveryQos(delivery) > 0))
+            if (atMostOnce)
+            {
+                while (queuedBytes + length > subscribeQueueCapacity && dropOldestAtMostOnce())
+                {
+                    cache.droppedAtMostOnce++;
+                }
+            }
+
+            final boolean fits = !atMostOnce || queuedBytes + length <= subscribeQueueCapacity;
+
+            if (fits && (!detached || !atMostOnce))
             {
                 delivery.message.retain();
                 queue.add(delivery);
-                queuedBytes += delivery.message.payloadLength;
+                queuedBytes += length;
                 drain(context.supplyTraceId());
             }
+            else if (atMostOnce && !detached)
+            {
+                cache.droppedAtMostOnce++;
+            }
+        }
+
+        private boolean dropOldestAtMostOnce()
+        {
+            boolean dropped = false;
+
+            for (Iterator<Delivery> iterator = queue.iterator(); iterator.hasNext() && !dropped; )
+            {
+                final Delivery delivery = iterator.next();
+
+                if (delivery.offset == 0 && deliveryQos(delivery) == 0)
+                {
+                    iterator.remove();
+                    queuedBytes -= delivery.message.payloadLength;
+                    delivery.message.release();
+                    dropped = true;
+                }
+            }
+
+            return dropped;
         }
 
         private void drain(
