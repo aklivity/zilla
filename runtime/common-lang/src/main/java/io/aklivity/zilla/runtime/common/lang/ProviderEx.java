@@ -45,12 +45,13 @@ public abstract class ProviderEx extends Provider
      * Returns a provider configured from the named properties.
      * <p>
      * The returned provider may be this provider or a new one, and this provider is left unchanged when a new one
-     * is returned. Implementations reject properties that conflict with those of a configuration that
-     * cannot be replaced, such as a native library bound once per process.
+     * is returned. An implementation may fail here when it cannot be used with the properties, for example when a
+     * native library they name is missing or conflicts with one already bound for the process, so that the failure
+     * surfaces when the provider is configured and not when it is first used.
      *
      * @param properties  reads a property by name, returning {@code null} when the property is not set
      * @return the configured provider
-     * @throws IllegalArgumentException  if the properties are invalid or conflict with an earlier configuration
+     * @throws IllegalArgumentException  if a property is invalid
      */
     public abstract ProviderEx configure(
         Function<String, String> properties);
