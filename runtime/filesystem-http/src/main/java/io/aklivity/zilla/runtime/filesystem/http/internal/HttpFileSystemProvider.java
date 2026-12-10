@@ -14,6 +14,8 @@
  */
 package io.aklivity.zilla.runtime.filesystem.http.internal;
 
+import static org.agrona.LangUtil.rethrowUnchecked;
+
 import java.io.ByteArrayInputStream;
 import java.io.IOException;
 import java.io.InputStream;
@@ -43,6 +45,10 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.ExecutorService;
 
+import javax.net.ssl.SSLContext;
+
+import io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment;
+
 public class HttpFileSystemProvider extends FileSystemProvider
 {
     private final Map<URI, HttpFileSystem> fileSystems = new ConcurrentHashMap<>();
@@ -56,7 +62,7 @@ public class HttpFileSystemProvider extends FileSystemProvider
     @Override
     public FileSystem newFileSystem(
         URI uri,
-        Map<String, ?> env)
+        Map<String, ?> env) throws IOException
     {
         checkURI(uri);
 
@@ -91,7 +97,7 @@ public class HttpFileSystemProvider extends FileSystemProvider
     @Override
     public FileSystem newFileSystem(
         Path path,
-        Map<String, ?> env)
+        Map<String, ?> env) throws IOException
     {
         return newFileSystem(path.toUri(), env);
     }
@@ -330,12 +336,23 @@ public class HttpFileSystemProvider extends FileSystemProvider
             throw new FileSystemAlreadyExistsException();
         }
 
-        return new HttpFileSystem(this, uri, env);
+        SSLContext sslContext = null;
+
+        try
+        {
+            sslContext = HttpFileSystemSslContext.of(HttpFilesystemEnvironment.of(env));
+        }
+        catch (IOException ex)
+        {
+            rethrowUnchecked(ex);
+        }
+
+        return new HttpFileSystem(this, uri, env, sslContext);
     }
 
     private HttpFileSystem newHttpFileSystem(
         URI uri)
     {
-        return new HttpFileSystem(this, uri, Map.of());
+        return new HttpFileSystem(this, uri, Map.of(), null);
     }
 }

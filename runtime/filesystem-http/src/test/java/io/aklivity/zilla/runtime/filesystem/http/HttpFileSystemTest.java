@@ -14,11 +14,20 @@
  */
 package io.aklivity.zilla.runtime.filesystem.http;
 
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.KEYSTORE_PASSWORD_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.KEYSTORE_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.KEYSTORE_TYPE_PROPERTY_NAME;
 import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.POLL_INTERVAL_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.TRUSTSTORE_PASSWORD_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.TRUSTSTORE_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.TRUSTSTORE_TYPE_PROPERTY_NAME;
 import static java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
+import static org.junit.Assert.assertThrows;
 
+import java.io.IOException;
 import java.net.URI;
 import java.nio.file.FileSystem;
 import java.nio.file.FileSystems;
@@ -31,6 +40,13 @@ import org.junit.Test;
 
 public class HttpFileSystemTest
 {
+    private static final String PASSWORD = "generated";
+    private static final String CLIENT_TRUST = Path.of("src/test/democa/client/trust").toAbsolutePath().toString();
+    private static final String CLIENT_KEYS = Path.of("src/test/democa/client/keys").toAbsolutePath().toString();
+    private static final String CLIENT_TRUST_JKS = Path.of("src/test/democa/client/trust.jks").toAbsolutePath().toString();
+    private static final String CLIENT_KEYS_JKS = Path.of("src/test/democa/client/keys.jks").toAbsolutePath().toString();
+    private static final String MISSING_STORE = Path.of("src/test/democa/client/missing").toAbsolutePath().toString();
+
     @Test
     public void testHttpPath() throws Exception
     {
@@ -92,6 +108,133 @@ public class HttpFileSystemTest
         assertThat(sibling.getFileSystem().getClass().getSimpleName(), equalTo("HttpFileSystem"));
         assertThat(sibling.getFileSystem().provider().getClass().getSimpleName(), equalTo("HttpsFileSystemProvider"));
         assertThat(sibling.toString(), equalTo("https://localhost:4242/greeting/bye.txt"));
+    }
+
+    @Test
+    public void shouldCreateFileSystemWithTruststoreAndKeystore() throws Exception
+    {
+        URI uri = URI.create("https://localhost:4244/hello.txt");
+        Map<String, String> env = Map.of(
+            TRUSTSTORE_PROPERTY_NAME, CLIENT_TRUST,
+            TRUSTSTORE_PASSWORD_PROPERTY_NAME, PASSWORD,
+            KEYSTORE_PROPERTY_NAME, CLIENT_KEYS,
+            KEYSTORE_PASSWORD_PROPERTY_NAME, PASSWORD);
+
+        try (FileSystem fs = FileSystems.newFileSystem(uri, env))
+        {
+            assertThat(fs.getPath(uri.toString()).toString(), equalTo("https://localhost:4244/hello.txt"));
+        }
+    }
+
+    @Test
+    public void shouldCreateFileSystemWithTruststoreAndKeystoreOfStoreType() throws Exception
+    {
+        URI uri = URI.create("https://localhost:4245/hello.txt");
+        Map<String, String> env = Map.of(
+            TRUSTSTORE_PROPERTY_NAME, CLIENT_TRUST_JKS,
+            TRUSTSTORE_TYPE_PROPERTY_NAME, "JKS",
+            TRUSTSTORE_PASSWORD_PROPERTY_NAME, PASSWORD,
+            KEYSTORE_PROPERTY_NAME, CLIENT_KEYS_JKS,
+            KEYSTORE_TYPE_PROPERTY_NAME, "JKS",
+            KEYSTORE_PASSWORD_PROPERTY_NAME, PASSWORD);
+
+        try (FileSystem fs = FileSystems.newFileSystem(uri, env))
+        {
+            assertThat(fs.getPath(uri.toString()).toString(), equalTo("https://localhost:4245/hello.txt"));
+        }
+    }
+
+    @Test
+    public void shouldFailNewFileSystemWhenTruststoreUnreadable() throws Exception
+    {
+        URI uri = URI.create("https://localhost:4246/hello.txt");
+        Map<String, String> env = Map.of(
+            TRUSTSTORE_PROPERTY_NAME, MISSING_STORE,
+            TRUSTSTORE_PASSWORD_PROPERTY_NAME, PASSWORD);
+
+        IOException failure = assertThrows(IOException.class, () -> FileSystems.newFileSystem(uri, env));
+
+        assertThat(failure.getMessage(), containsString(TRUSTSTORE_PROPERTY_NAME));
+    }
+
+    @Test
+    public void shouldFailNewFileSystemWhenKeystoreUnreadable() throws Exception
+    {
+        URI uri = URI.create("https://localhost:4247/hello.txt");
+        Map<String, String> env = Map.of(
+            KEYSTORE_PROPERTY_NAME, MISSING_STORE,
+            KEYSTORE_PASSWORD_PROPERTY_NAME, PASSWORD);
+
+        IOException failure = assertThrows(IOException.class, () -> FileSystems.newFileSystem(uri, env));
+
+        assertThat(failure.getMessage(), containsString(KEYSTORE_PROPERTY_NAME));
+    }
+
+    @Test
+    public void shouldFailNewFileSystemWhenTruststorePasswordWrong() throws Exception
+    {
+        URI uri = URI.create("https://localhost:4248/hello.txt");
+        Map<String, String> env = Map.of(
+            TRUSTSTORE_PROPERTY_NAME, CLIENT_TRUST,
+            TRUSTSTORE_PASSWORD_PROPERTY_NAME, "wrong");
+
+        IOException failure = assertThrows(IOException.class, () -> FileSystems.newFileSystem(uri, env));
+
+        assertThat(failure.getMessage(), containsString(TRUSTSTORE_PASSWORD_PROPERTY_NAME));
+    }
+
+    @Test
+    public void shouldFailNewFileSystemWhenKeystorePasswordWrong() throws Exception
+    {
+        URI uri = URI.create("https://localhost:4249/hello.txt");
+        Map<String, String> env = Map.of(
+            KEYSTORE_PROPERTY_NAME, CLIENT_KEYS,
+            KEYSTORE_PASSWORD_PROPERTY_NAME, "wrong");
+
+        IOException failure = assertThrows(IOException.class, () -> FileSystems.newFileSystem(uri, env));
+
+        assertThat(failure.getMessage(), containsString(KEYSTORE_PASSWORD_PROPERTY_NAME));
+    }
+
+    @Test
+    public void shouldFailNewFileSystemWhenTruststoreTypeUnknown() throws Exception
+    {
+        URI uri = URI.create("https://localhost:4250/hello.txt");
+        Map<String, String> env = Map.of(
+            TRUSTSTORE_PROPERTY_NAME, CLIENT_TRUST,
+            TRUSTSTORE_TYPE_PROPERTY_NAME, "UNKNOWN",
+            TRUSTSTORE_PASSWORD_PROPERTY_NAME, PASSWORD);
+
+        IOException failure = assertThrows(IOException.class, () -> FileSystems.newFileSystem(uri, env));
+
+        assertThat(failure.getMessage(), containsString(TRUSTSTORE_TYPE_PROPERTY_NAME));
+    }
+
+    @Test
+    public void shouldFailNewFileSystemWhenKeystoreTypeUnknown() throws Exception
+    {
+        URI uri = URI.create("https://localhost:4251/hello.txt");
+        Map<String, String> env = Map.of(
+            KEYSTORE_PROPERTY_NAME, CLIENT_KEYS,
+            KEYSTORE_TYPE_PROPERTY_NAME, "UNKNOWN",
+            KEYSTORE_PASSWORD_PROPERTY_NAME, PASSWORD);
+
+        IOException failure = assertThrows(IOException.class, () -> FileSystems.newFileSystem(uri, env));
+
+        assertThat(failure.getMessage(), containsString(KEYSTORE_TYPE_PROPERTY_NAME));
+    }
+
+    @Test
+    public void shouldCreateFileSystemAfterFailedNewFileSystem() throws Exception
+    {
+        URI uri = URI.create("https://localhost:4252/hello.txt");
+
+        assertThrows(IOException.class, () -> FileSystems.newFileSystem(uri, Map.of(TRUSTSTORE_PROPERTY_NAME, MISSING_STORE)));
+
+        try (FileSystem fs = FileSystems.newFileSystem(uri, Map.of()))
+        {
+            assertThat(fs.getPath(uri.toString()).toString(), equalTo("https://localhost:4252/hello.txt"));
+        }
     }
 
     @Test
