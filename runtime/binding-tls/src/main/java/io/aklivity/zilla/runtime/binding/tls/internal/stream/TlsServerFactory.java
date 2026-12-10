@@ -22,6 +22,7 @@ import static java.util.Objects.requireNonNull;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.security.Principal;
+import java.security.Provider;
 import java.security.SecureRandom;
 import java.security.cert.Certificate;
 import java.time.Clock;
@@ -145,6 +146,7 @@ public final class TlsServerFactory implements TlsStreamFactory
     private final BufferPool decodePool;
     private final BufferPool encodePool;
     private final TlsConfiguration config;
+    private final Provider provider;
     private final long awaitSyncCloseMillis;
     private final LongFunction<VaultHandler> supplyVault;
     private final LongUnaryOperator supplyInitialId;
@@ -167,9 +169,11 @@ public final class TlsServerFactory implements TlsStreamFactory
 
     public TlsServerFactory(
         TlsConfiguration config,
+        Provider provider,
         EngineContext context)
     {
         this.config = config;
+        this.provider = provider;
         this.awaitSyncCloseMillis = config.awaitSyncCloseMillis();
 
         this.proxyTypeId = context.supplyTypeId("proxy");
@@ -214,7 +218,7 @@ public final class TlsServerFactory implements TlsStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        TlsBindingConfig tlsBinding = new TlsBindingConfig(context, binding);
+        TlsBindingConfig tlsBinding = new TlsBindingConfig(context, binding, provider);
         assert tlsBinding.options != null;
 
         VaultHandler vault = supplyVault.apply(tlsBinding.vaultId);

@@ -16,9 +16,13 @@
 package io.aklivity.zilla.runtime.binding.tls.internal;
 
 import java.net.URL;
+import java.security.Provider;
+import java.security.Security;
+import java.util.ServiceLoader;
 
 import io.aklivity.zilla.config.binding.tls.TlsBindingInfo;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.runtime.common.lang.ProviderEx;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.Binding;
 
@@ -27,11 +31,18 @@ public final class TlsBinding implements Binding
     public static final String NAME = TlsBindingInfo.TYPE;
 
     private final TlsConfiguration config;
+    private final Provider provider;
 
     TlsBinding(
         TlsConfiguration config)
     {
         this.config = config;
+        this.provider = resolveProvider(config);
+    }
+
+    Provider provider()
+    {
+        return provider;
     }
 
     @Override
@@ -64,6 +75,38 @@ public final class TlsBinding implements Binding
     public TlsBindingContext supply(
         EngineContext context)
     {
-        return new TlsBindingContext(config, context);
+        return new TlsBindingContext(config, provider, context);
+    }
+
+    private static Provider resolveProvider(
+        TlsConfiguration config)
+    {
+        final String name = config.provider();
+
+        Provider provider = null;
+        if (name != null)
+        {
+            final Provider resolved = lookupProvider(name);
+
+            provider = resolved instanceof ProviderEx
+                ? ((ProviderEx) resolved).configure(config::getProperty)
+                : resolved;
+        }
+
+        return provider;
+    }
+
+    private static Provider lookupProvider(
+        String name)
+    {
+        final Provider installed = Security.getProvider(name);
+
+        return installed != null
+            ? installed
+            : ServiceLoader.load(Provider.class).stream()
+                .map(ServiceLoader.Provider::get)
+                .filter(p -> name.equals(p.getName()))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("TLS provider not found: " + name));
     }
 }

@@ -32,8 +32,8 @@ import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import java.security.NoSuchAlgorithmException;
+import java.security.Provider;
 import java.security.SecureRandom;
-import java.util.Properties;
 
 import javax.net.ssl.SSLEngine;
 import javax.net.ssl.TrustManagerFactory;
@@ -60,6 +60,14 @@ public class TlsBindingConfigTest
         KindConfig kind,
         TlsOptionsConfig options)
     {
+        return binding(kind, options, null);
+    }
+
+    private static TlsBindingConfig binding(
+        KindConfig kind,
+        TlsOptionsConfig options,
+        Provider provider)
+    {
         BindingConfig binding = GenericBindingConfig.builder()
             .namespace("test")
             .name("tls0")
@@ -68,7 +76,7 @@ public class TlsBindingConfigTest
             .options(options)
             .build();
 
-        return new TlsBindingConfig(mock(EngineContext.class), binding);
+        return new TlsBindingConfig(mock(EngineContext.class), binding, provider);
     }
 
     private static TrustManagerFactory mockTrust()
@@ -291,8 +299,8 @@ public class TlsBindingConfigTest
         when(vault.initTrust(isNull())).thenReturn(mockTrust());
 
         final int before = TestTlsContextSpi.ENGINES.get();
-        TlsBindingConfig binding = binding(KindConfig.SERVER, TlsOptionsConfig.builder().build());
-        binding.init(providerConfig(TestTlsProvider.NAME), null, vault, random);
+        TlsBindingConfig binding = binding(KindConfig.SERVER, TlsOptionsConfig.builder().build(), new TestTlsProvider());
+        binding.init(config, null, vault, random);
 
         assertThat(binding.newServerEngine(0), instanceOf(SSLEngineEx.class));
         assertThat(TestTlsContextSpi.ENGINES.get(), greaterThan(before));
@@ -313,37 +321,14 @@ public class TlsBindingConfigTest
     }
 
     @Test
-    public void shouldFailToInitWhenConfiguredProviderNotFound()
-    {
-        VaultHandler vault = mock(VaultHandler.class);
-        when(vault.initTrust(isNull())).thenReturn(mockTrust());
-
-        TlsBindingConfig binding = binding(KindConfig.SERVER, TlsOptionsConfig.builder().build());
-
-        IllegalArgumentException failure = assertThrows(IllegalArgumentException.class,
-            () -> binding.init(providerConfig("ZillaMissingTls"), null, vault, random));
-
-        assertThat(failure.getMessage(), equalTo("TLS provider not found: ZillaMissingTls"));
-    }
-
-    @Test
     public void shouldFailToInitWhenConfiguredProviderDoesNotSupportVersion()
     {
         VaultHandler vault = mock(VaultHandler.class);
         when(vault.initTrust(isNull())).thenReturn(mockTrust());
 
-        TlsBindingConfig binding = binding(KindConfig.SERVER, TlsOptionsConfig.builder().version("TLSv1.3").build());
+        TlsBindingConfig binding =
+            binding(KindConfig.SERVER, TlsOptionsConfig.builder().version("TLSv1.3").build(), new TestTlsProvider());
 
-        assertThrows(NoSuchAlgorithmException.class,
-            () -> binding.init(providerConfig(TestTlsProvider.NAME), null, vault, random));
-    }
-
-    private static TlsConfiguration providerConfig(
-        String provider)
-    {
-        final Properties properties = new Properties();
-        properties.setProperty("zilla.binding.tls.provider", provider);
-
-        return new TlsConfiguration(new Configuration(properties));
+        assertThrows(NoSuchAlgorithmException.class, () -> binding.init(config, null, vault, random));
     }
 }

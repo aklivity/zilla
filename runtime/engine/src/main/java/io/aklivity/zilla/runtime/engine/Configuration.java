@@ -904,6 +904,18 @@ public class Configuration
         return sb.toString();
     }
 
+    /**
+     * Returns the value of a property by name, or its default override when it is not set.
+     *
+     * @param name  the property name
+     * @return the property value, or {@code null} if the property is neither set nor overridden by default
+     */
+    public String getProperty(
+        String name)
+    {
+        return getProperty(name, null);
+    }
+
     String getProperty(
         String key,
         String defaultValue)

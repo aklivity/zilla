@@ -15,15 +15,43 @@
  */
 package io.aklivity.zilla.runtime.binding.tls.internal.config;
 
-import java.security.Provider;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Function;
 
-public final class TestTlsProvider extends Provider
+import io.aklivity.zilla.runtime.common.lang.ProviderEx;
+
+public final class TestTlsProvider extends ProviderEx
 {
     public static final String NAME = "ZillaTestTls";
+    public static final String SETTING = "zilla.crypto.test.setting";
+
+    public static final AtomicInteger CONFIGURED = new AtomicInteger();
+
+    private final String setting;
 
     public TestTlsProvider()
     {
+        this(null);
+    }
+
+    private TestTlsProvider(
+        String setting)
+    {
         super(NAME, "1.0", "TLS context that delegates to the default provider");
+        this.setting = setting;
         putService(new Service(this, "SSLContext", "TLS", TestTlsContextSpi.class.getName(), null, null));
+    }
+
+    public String setting()
+    {
+        return setting;
+    }
+
+    @Override
+    public ProviderEx configure(
+        Function<String, String> properties)
+    {
+        CONFIGURED.incrementAndGet();
+        return new TestTlsProvider(properties.apply(SETTING));
     }
 }
