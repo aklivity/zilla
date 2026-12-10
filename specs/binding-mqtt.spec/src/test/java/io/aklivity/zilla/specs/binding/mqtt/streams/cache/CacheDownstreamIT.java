@@ -210,6 +210,15 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
+        "${downstream}/publish.qos1.deliver.many.messages/client",
+        "${downstream}/publish.qos1.deliver.many.messages/server"})
+    public void shouldPublishQos1DeliverManyMessages() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${downstream}/publish.qos2.deliver.release.flow/client",
         "${downstream}/publish.qos2.deliver.release.flow/server"})
     public void shouldPublishQos2DeliverReleaseFlow() throws Exception
