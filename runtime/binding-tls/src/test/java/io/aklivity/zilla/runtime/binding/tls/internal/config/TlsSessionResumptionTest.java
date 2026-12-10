@@ -167,7 +167,7 @@ public class TlsSessionResumptionTest
                 .build())
             .build());
 
-        TlsBindingConfig tlsBinding = new TlsBindingConfig(mock(EngineContext.class), binding);
+        TlsBindingConfig tlsBinding = new TlsBindingConfig(mock(EngineContext.class), binding, null);
         tlsBinding.init(config, null, vault, random);
 
         return tlsBinding;
@@ -187,7 +187,7 @@ public class TlsSessionResumptionTest
             .build();
         binding.id = bindingId;
 
-        TlsBindingConfig tlsBinding = new TlsBindingConfig(mock(EngineContext.class), binding);
+        TlsBindingConfig tlsBinding = new TlsBindingConfig(mock(EngineContext.class), binding, null);
         tlsBinding.init(config, null, newWorkerVault(), random);
 
         return tlsBinding;

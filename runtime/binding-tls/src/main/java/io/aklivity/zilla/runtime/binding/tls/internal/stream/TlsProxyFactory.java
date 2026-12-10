@@ -19,6 +19,7 @@ import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
+import java.security.Provider;
 import java.time.Clock;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -71,6 +72,7 @@ public final class TlsProxyFactory implements TlsStreamFactory
 
     static final Optional<TlsProxy.TlsStream> NULL_STREAM = Optional.ofNullable(null);
 
+    private final Provider provider;
     private final BeginFW beginRO = new BeginFW();
     private final DataFW dataRO = new DataFW();
     private final FlushFW flushRO = new FlushFW();
@@ -127,8 +129,10 @@ public final class TlsProxyFactory implements TlsStreamFactory
 
     public TlsProxyFactory(
         TlsConfiguration config,
+        Provider provider,
         EngineContext context)
     {
+        this.provider = provider;
         this.proxyTypeId = context.supplyTypeId("proxy");
         this.signaler = context.signaler();
         this.writeBuffer = context.writeBuffer();
@@ -150,7 +154,7 @@ public final class TlsProxyFactory implements TlsStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        TlsBindingConfig tlsBinding = new TlsBindingConfig(context, binding);
+        TlsBindingConfig tlsBinding = new TlsBindingConfig(context, binding, provider);
         assert tlsBinding.options != null;
 
         bindings.put(binding.id, tlsBinding);

@@ -30,13 +30,11 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
 import java.security.Provider;
 import java.security.SecureRandom;
-import java.security.Security;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
 import java.util.Base64;
 import java.util.List;
 import java.util.Map;
-import java.util.ServiceLoader;
 import java.util.stream.Collectors;
 
 import javax.net.ssl.ExtendedSSLSession;
@@ -92,6 +90,8 @@ public final class TlsBindingConfig
     public final List<TlsRouteConfig> routes;
     public final GuardHandler guard;
 
+    private final Provider provider;
+
     private SSLContext context;
     private TlsEventContext events;
     private TlsClientX509ExtendedKeyManager clientKeyManager;
@@ -102,8 +102,10 @@ public final class TlsBindingConfig
 
     public TlsBindingConfig(
         EngineContext context,
-        BindingConfig binding)
+        BindingConfig binding,
+        Provider provider)
     {
+        this.provider = provider;
         this.id = binding.id;
         this.vaultId = binding.vaultId;
         this.qname = binding.qname;
@@ -200,9 +202,8 @@ public final class TlsBindingConfig
             }
 
             String version = options.version != null ? options.version : "TLS";
-            final String provider = config.provider();
             SSLContext context = provider != null
-                ? SSLContext.getInstance(version, resolveProvider(provider))
+                ? SSLContext.getInstance(version, provider)
                 : SSLContext.getInstance(version);
             context.init(keyManagers, trustManagers, random);
 
@@ -219,20 +220,6 @@ public final class TlsBindingConfig
         {
             LangUtil.rethrowUnchecked(ex);
         }
-    }
-
-    private static Provider resolveProvider(
-        String name)
-    {
-        final Provider installed = Security.getProvider(name);
-
-        return installed != null
-            ? installed
-            : ServiceLoader.load(Provider.class).stream()
-                .map(ServiceLoader.Provider::get)
-                .filter(p -> name.equals(p.getName()))
-                .findFirst()
-                .orElseThrow(() -> new IllegalArgumentException("TLS provider not found: " + name));
     }
 
     public TlsRouteConfig resolve(

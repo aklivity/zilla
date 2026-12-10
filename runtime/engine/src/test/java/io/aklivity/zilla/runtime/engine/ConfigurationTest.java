@@ -16,6 +16,7 @@
 package io.aklivity.zilla.runtime.engine;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
 
 import java.util.Map;
@@ -63,6 +64,29 @@ public final class ConfigurationTest
         Configuration config = new Configuration(properties);
 
         assertEquals("/path/to/zilla", config.getProperty("zilla.test", "default"));
+    }
+
+    @Test
+    public void shouldGetPropertyByNameFromProperties()
+    {
+        Properties properties = new Properties();
+        properties.setProperty("zilla.test", "/path/to/zilla");
+
+        Configuration config = new Configuration(properties);
+
+        assertEquals("/path/to/zilla", config.getProperty("zilla.test"));
+        assertNull(config.getProperty("zilla.missing"));
+    }
+
+    @Test
+    public void shouldGetPropertyByNameFromSystemProperties()
+    {
+        System.setProperty("zilla.test.system", "/path/to/system");
+
+        Configuration config = new Configuration();
+
+        assertEquals("/path/to/system", config.getProperty("zilla.test.system"));
+        assertNull(config.getProperty("zilla.missing"));
     }
 
     @Test

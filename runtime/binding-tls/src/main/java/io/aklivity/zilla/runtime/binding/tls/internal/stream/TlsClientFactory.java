@@ -21,6 +21,7 @@ import static java.util.Optional.ofNullable;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static javax.net.ssl.StandardConstants.SNI_HOST_NAME;
 
+import java.security.Provider;
 import java.security.SecureRandom;
 import java.time.Clock;
 import java.util.List;
@@ -127,6 +128,7 @@ public final class TlsClientFactory implements TlsStreamFactory
     private final BufferPool decodePool;
     private final BufferPool encodePool;
     private final TlsConfiguration config;
+    private final Provider provider;
     private final LongFunction<VaultHandler> supplyVault;
     private final LongUnaryOperator supplyInitialId;
     private final LongUnaryOperator supplyReplyId;
@@ -149,6 +151,7 @@ public final class TlsClientFactory implements TlsStreamFactory
 
     public TlsClientFactory(
         TlsConfiguration config,
+        Provider provider,
         EngineContext context)
     {
         this.proxyTypeId = context.supplyTypeId("proxy");
@@ -159,6 +162,7 @@ public final class TlsClientFactory implements TlsStreamFactory
         this.encodePool = context.bufferPool();
 
         this.config = config;
+        this.provider = provider;
         this.proactiveReplyBegin = config.proactiveClientReplyBegin();
         this.supplyVault = context::supplyVault;
         this.supplyInitialId = context::supplyInitialId;
@@ -195,7 +199,7 @@ public final class TlsClientFactory implements TlsStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        TlsBindingConfig tlsBinding = new TlsBindingConfig(context, binding);
+        TlsBindingConfig tlsBinding = new TlsBindingConfig(context, binding, provider);
         assert tlsBinding.options != null;
 
         VaultHandler vault = supplyVault.apply(tlsBinding.vaultId);
