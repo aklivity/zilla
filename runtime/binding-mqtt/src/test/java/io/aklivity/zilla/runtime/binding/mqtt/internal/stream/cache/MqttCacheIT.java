@@ -552,4 +552,14 @@ public class MqttCacheIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.cache.proxy.sync.yaml")
+    @Specification({
+        "${network}/publish.qos1.reject.upstream.failure/client",
+        "${upstream}/publish.qos1.reset.quota.exceeded/server"})
+    public void shouldPublishQos1RejectUpstreamFailureSync() throws Exception
+    {
+        k3po.finish();
+    }
 }
