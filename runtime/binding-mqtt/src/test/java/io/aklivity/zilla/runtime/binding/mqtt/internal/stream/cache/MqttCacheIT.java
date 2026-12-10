@@ -234,6 +234,15 @@ public class MqttCacheIT
     }
 
     @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/publish.qos2.deliver.release.flow/client"})
+    public void shouldPublishQos2DeliverReleaseFlow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("cache.publish.sync.yaml")
     @Specification({
         "${downstream}/publish.qos1.acknowledged/client",
