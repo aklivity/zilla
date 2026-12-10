@@ -48,7 +48,7 @@ public class A2aServerVersionIT
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/send.message.v0.3/client",
         "${app}/send.message/server"})
@@ -58,7 +58,7 @@ public class A2aServerVersionIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.v0.3/client",
         "${app}/stream.message/server"})
@@ -68,7 +68,7 @@ public class A2aServerVersionIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/get.task.v0.3/client",
         "${app}/get.task/server"})
@@ -78,7 +78,7 @@ public class A2aServerVersionIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/cancel.task.v0.3/client",
         "${app}/cancel.task/server"})
@@ -88,7 +88,7 @@ public class A2aServerVersionIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/subscribe.task.v0.3/client",
         "${app}/subscribe.task/server"})
@@ -98,7 +98,7 @@ public class A2aServerVersionIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/push.config.create.v0.3/client",
         "${app}/push.config.create/server"})

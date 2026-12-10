@@ -54,7 +54,7 @@ public class A2aServerIT
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
 
     @Test
-    @Configuration("server.url.metrics.yaml")
+    @Configuration("server.metrics.yaml")
     @Specification({
         "${net}/send.message/client",
         "${app}/send.message/server"})
@@ -64,7 +64,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/send.message/client",
         "${app}/send.message/server"})
@@ -74,7 +74,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/send.message.100k/client",
         "${app}/send.message.100k/server"})
@@ -84,7 +84,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/send.message.slug/client",
         "${app}/send.message.slug/server"})
@@ -94,7 +94,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/send.message.task/client",
         "${app}/send.message.task/server"})
@@ -104,7 +104,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/send.message.task.failed/client",
         "${app}/send.message.task.failed/server"})
@@ -114,7 +114,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/send.message.task.input.required/client",
         "${app}/send.message.task.input.required/server"})
@@ -124,7 +124,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/send.message.extensions/client",
         "${app}/send.message.extensions/server"})
@@ -134,7 +134,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/extension.required/client",
         "${app}/extension.required/server"})
@@ -144,7 +144,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/invalid.params/client",
         "${app}/invalid.params/server"})
@@ -154,7 +154,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/agent.not.found/client",
         "${app}/agent.not.found/server"})
@@ -164,7 +164,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/unauthorized.bearer/client",
         "${app}/unauthorized.bearer/server"})
@@ -174,7 +174,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/forbidden.bearer/client",
         "${app}/forbidden.bearer/server"})
@@ -184,7 +184,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/version.unsupported/client"})
     public void shouldRejectUnsupportedVersion() throws Exception
@@ -211,7 +211,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/parse.error/client"})
     public void shouldRejectParseError() throws Exception
@@ -220,7 +220,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/method.not.found/client"})
     public void shouldRejectMethodNotFound() throws Exception
@@ -337,7 +337,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/reject.method.not.allowed/client"})
     public void shouldRejectMethodNotAllowed() throws Exception
@@ -346,7 +346,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message/client",
         "${app}/stream.message/server"})
@@ -356,7 +356,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.100k/client",
         "${app}/stream.message.100k/server"})
@@ -366,7 +366,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.aborted/client",
         "${app}/stream.message.aborted/server"})
@@ -376,7 +376,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.client.aborted/client",
         "${app}/stream.message.client.aborted/server"})
@@ -386,7 +386,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.auth.required/client",
         "${app}/stream.message.auth.required/server"})
@@ -396,7 +396,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.canceled/client",
         "${app}/stream.message.canceled/server"})
@@ -406,7 +406,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.failed/client",
         "${app}/stream.message.failed/server"})
@@ -416,7 +416,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.input.required/client",
         "${app}/stream.message.input.required/server"})
@@ -426,7 +426,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.rejected/client",
         "${app}/stream.message.rejected/server"})
@@ -436,7 +436,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.status.message/client",
         "${app}/stream.message.status.message/server"})
@@ -446,7 +446,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/get.task/client",
         "${app}/get.task/server"})
@@ -456,7 +456,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/get.task.not.found/client",
         "${app}/get.task.not.found/server"})
@@ -466,7 +466,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/cancel.task/client",
         "${app}/cancel.task/server"})
@@ -476,7 +476,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/cancel.task.not.cancelable/client",
         "${app}/cancel.task.not.cancelable/server"})
@@ -486,7 +486,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/list.tasks/client",
         "${app}/list.tasks/server"})
@@ -496,7 +496,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/subscribe.task/client",
         "${app}/subscribe.task/server"})
@@ -506,7 +506,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/subscribe.task.terminal.unsupported/client",
         "${app}/subscribe.task.terminal.unsupported/server"})
@@ -516,7 +516,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/push.config.create/client",
         "${app}/push.config.create.subscribe/server"})
@@ -526,7 +526,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/send.message.push.inline.unsupported/client"})
     public void shouldRejectSendMessagePushInlineUnsupported() throws Exception
@@ -535,7 +535,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.push.inline.unsupported/client"})
     public void shouldRejectStreamMessagePushInlineUnsupported() throws Exception
@@ -544,7 +544,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/send.message.push.inline.unsupported.v03/client"})
     public void shouldRejectSendMessagePushInlineUnsupportedV03() throws Exception
@@ -553,7 +553,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/stream.message.push.inline.unsupported.v03/client"})
     public void shouldRejectStreamMessagePushInlineUnsupportedV03() throws Exception
@@ -562,7 +562,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/push.config.create.not.supported/client"})
     public void shouldRejectPushConfigCreateNotSupported() throws Exception
@@ -598,7 +598,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/get.task.fragmented/client",
         "${app}/get.task.fragmented/server"})
@@ -608,7 +608,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.yaml")
     @Specification({
         "${net}/send.message.fragmented/client",
         "${app}/send.message.fragmented/server"})
@@ -663,7 +663,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/push.config.create/client",
         "${app}/push.deliver/server",
@@ -676,7 +676,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/push.config.create/client",
         "${app}/push.deliver/server",
@@ -689,7 +689,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/push.config.create/client",
         "${app}/push.deliver.ordered/server",
@@ -702,7 +702,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/push.config.create/client",
         "${app}/push.deliver.100k/server",
@@ -778,7 +778,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/push.config.create.internal/client",
         "${app}/push.deliver.blocked.resolved/server"})
@@ -915,7 +915,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/push.config.create.get/client",
         "${app}/push.config.create/server"})

@@ -24,7 +24,6 @@ public final class A2aOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aOption
 {
     private final Function<OptionsConfig, T> mapper;
 
-    private String url;
     private List<String> versions;
     private A2aAuthorizationConfig authorization;
     private String server;
@@ -44,13 +43,6 @@ public final class A2aOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aOption
     protected Class<A2aOptionsConfigBuilder<T>> thisType()
     {
         return (Class<A2aOptionsConfigBuilder<T>>) getClass();
-    }
-
-    public A2aOptionsConfigBuilder<T> url(
-        String url)
-    {
-        this.url = url;
-        return this;
     }
 
     public A2aOptionsConfigBuilder<T> versions(
@@ -130,6 +122,6 @@ public final class A2aOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aOption
     @Override
     public T build()
     {
-        return mapper.apply(new A2aOptionsConfig(url, versions, authorization, server, cache, discovery, push, clientPush));
+        return mapper.apply(new A2aOptionsConfig(versions, authorization, server, cache, discovery, push, clientPush));
     }
 }

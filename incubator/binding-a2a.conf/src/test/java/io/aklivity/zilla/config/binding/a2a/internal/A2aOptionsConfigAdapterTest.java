@@ -57,7 +57,6 @@ public class A2aOptionsConfigAdapterTest
     {
         String text =
             """
-            url: "https://gateway.example.com/agents"
             versions:
               - "1.0"
               - "0.3"
@@ -69,7 +68,6 @@ public class A2aOptionsConfigAdapterTest
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
 
         assertThat(options, not(nullValue()));
-        assertThat(options.url, equalTo("https://gateway.example.com/agents"));
         assertThat(options.versions, contains("1.0", "0.3"));
         assertThat(options.authorization.name, equalTo("test0"));
         assertThat(options.authorization.credentials, equalTo("Bearer {credentials}"));
@@ -82,7 +80,6 @@ public class A2aOptionsConfigAdapterTest
     public void shouldWriteServerOptions()
     {
         A2aOptionsConfig options = A2aOptionsConfig.builder()
-            .url("https://gateway.example.com/agents")
             .versions(List.of("1.0", "0.3"))
             .authorization()
                 .name("test0")
@@ -94,7 +91,6 @@ public class A2aOptionsConfigAdapterTest
 
         assertThat(text, equalTo(
             """
-            url: "https://gateway.example.com/agents"
             versions:
               - "1.0"
               - "0.3"
@@ -109,7 +105,6 @@ public class A2aOptionsConfigAdapterTest
     {
         String text =
             """
-            url: "http://localhost:8080/a2a"
             versions:
               - "1.0"
             authorization:
@@ -127,7 +122,6 @@ public class A2aOptionsConfigAdapterTest
     {
         String text =
             """
-            url: "https://gateway.example.com/agents"
             push:
               exit: http0
               allow:
@@ -147,7 +141,6 @@ public class A2aOptionsConfigAdapterTest
     public void shouldWriteServerPush()
     {
         A2aOptionsConfig options = A2aOptionsConfig.builder()
-            .url("https://gateway.example.com/agents")
             .push()
                 .exit("http0")
                 .allow(List.of("https://*.example.com/hooks/*"))
@@ -159,7 +152,6 @@ public class A2aOptionsConfigAdapterTest
 
         assertThat(text, equalTo(
             """
-            url: "https://gateway.example.com/agents"
             push:
               exit: http0
               allow:
@@ -204,7 +196,6 @@ public class A2aOptionsConfigAdapterTest
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson("{}", OptionsConfig.class);
 
         assertThat(options, not(nullValue()));
-        assertThat(options.url, nullValue());
         assertThat(options.versions, nullValue());
         assertThat(options.authorization, nullValue());
         assertThat(options.server, nullValue());
@@ -230,7 +221,6 @@ public class A2aOptionsConfigAdapterTest
         assertThat(options.server, equalTo("https://weather.example.com"));
         assertThat(options.versions, contains("0.3"));
         assertThat(options.authorization.name, equalTo("test0"));
-        assertThat(options.url, nullValue());
     }
 
     @Test

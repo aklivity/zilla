@@ -15,10 +15,28 @@
 
 ---
 name: test
+telemetry:
+  metrics:
+    - a2a.message.send
+  exporters:
+    exporter0:
+      type: test
+      options:
+        metrics:
+          - name: a2a.message.send
+            binding: net0
+            kind: counter
+            value: 1
 bindings:
   net0:
     type: a2a
     kind: server
-    options:
-      url: ftp://localhost:8080/a2a
-    exit: app0
+    telemetry:
+      metrics:
+        - a2a.*
+    exit: relay0
+  relay0:
+    type: test
+    kind: proxy
+    routes:
+      - exit: app0

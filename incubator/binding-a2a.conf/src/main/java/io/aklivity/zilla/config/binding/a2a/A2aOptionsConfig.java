@@ -21,7 +21,6 @@ import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class A2aOptionsConfig extends OptionsConfig
 {
-    public final String url;
     public final List<String> versions;
     public final A2aAuthorizationConfig authorization;
     public final String server;
@@ -31,7 +30,6 @@ public final class A2aOptionsConfig extends OptionsConfig
     public final A2aClientPushConfig clientPush;
 
     A2aOptionsConfig(
-        String url,
         List<String> versions,
         A2aAuthorizationConfig authorization,
         String server,
@@ -41,7 +39,6 @@ public final class A2aOptionsConfig extends OptionsConfig
         A2aClientPushConfig clientPush)
     {
         super(null, discovery != null ? discovery.refs() : null);
-        this.url = url;
         this.versions = versions;
         this.authorization = authorization;
         this.server = server;

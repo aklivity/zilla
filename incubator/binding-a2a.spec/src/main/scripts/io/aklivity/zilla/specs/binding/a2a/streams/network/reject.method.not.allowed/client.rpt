@@ -22,6 +22,6 @@ write zilla:begin.ext ${http:beginEx()
                             .header(":method", "PUT")
                             .header(":scheme", "http")
                             .header(":authority", "localhost:8080")
-                            .header(":path", "/a2a")
+                            .header(":path", "/")
                             .header("a2a-version", "1.0")
                             .build()}

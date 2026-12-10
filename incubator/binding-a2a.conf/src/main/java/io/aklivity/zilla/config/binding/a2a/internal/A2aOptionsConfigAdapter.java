@@ -30,7 +30,6 @@ import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, JsonObject>
 {
-    private static final String URL_NAME = "url";
     private static final String SERVER_NAME = "server";
     private static final String VERSIONS_NAME = "versions";
     private static final String AUTHORIZATION_NAME = "authorization";
@@ -38,6 +37,7 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
     private static final String CACHE_NAME = "cache";
     private static final String DISCOVERY_NAME = "discovery";
     private static final String PUSH_NAME = "push";
+    private static final String URL_NAME = "url";
     private static final String PATH_NAME = "path";
 
     private final A2aAuthorizationConfigAdapter authorization =
@@ -65,11 +65,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         A2aOptionsConfig a2aOptions = (A2aOptionsConfig) options;
 
         JsonObjectBuilder object = Json.createObjectBuilder();
-
-        if (a2aOptions.url != null)
-        {
-            object.add(URL_NAME, a2aOptions.url);
-        }
 
         if (a2aOptions.server != null)
         {
@@ -115,11 +110,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         JsonObject object)
     {
         A2aOptionsConfigBuilder<A2aOptionsConfig> builder = A2aOptionsConfig.builder();
-
-        if (object.containsKey(URL_NAME))
-        {
-            builder.url(object.getString(URL_NAME));
-        }
 
         if (object.containsKey(SERVER_NAME))
         {

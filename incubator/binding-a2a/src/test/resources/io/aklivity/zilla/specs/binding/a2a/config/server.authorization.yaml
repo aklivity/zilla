@@ -28,7 +28,6 @@ bindings:
     type: a2a
     kind: server
     options:
-      url: https://gateway.example.com/agents
       authorization:
         test0:
           credentials: "Bearer {credentials}"

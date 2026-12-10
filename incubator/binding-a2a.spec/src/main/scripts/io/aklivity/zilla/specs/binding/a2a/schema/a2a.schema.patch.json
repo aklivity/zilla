@@ -56,13 +56,6 @@
                                 {
                                     "properties":
                                     {
-                                        "url":
-                                        {
-                                            "title": "URL",
-                                            "type": "string",
-                                            "format": "uri",
-                                            "pattern": "^https?://"
-                                        },
                                         "versions":
                                         {
                                             "title": "Versions",

@@ -26,7 +26,7 @@ A2A client ─────► │ tcp(7118) → http → a2a(server) → a2a(pro
 | --- | --- | --- |
 | `tcp` | `server` | Listens on port `7118` |
 | `http` | `server` | Terminates HTTP/1.1 |
-| `a2a` | `server` | Serves the agent card and JSON-RPC under `options.url`; the first path segment after it is the agent slug |
+| `a2a` | `server` | Serves the agent card and JSON-RPC; the last path segment is the agent slug |
 | `a2a` | `proxy` | `routes[].when.agent` selects the client by slug; `options.cache.store` caches agent cards in the `memory` store; `options.discovery` serves the discovery agent |
 | `a2a` | `client` | `options.server` is the A2A base URL of the agents, one client per agent |
 

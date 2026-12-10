@@ -21,7 +21,7 @@ A2A client ─────► │ tcp(7120) → http → a2a(server) → a2a-ope
 | --- | --- | --- |
 | `tcp` | `server` | Listens on port `7120` |
 | `http` | `server` | Terminates HTTP/1.1 |
-| `a2a` | `server` | Serves the agent card and JSON-RPC under `options.url` |
+| `a2a` | `server` | Serves the agent card and JSON-RPC; the request path names the agent |
 | `a2a-openapi` | `proxy` | Generates one skill per OpenAPI operation, calls the REST service through `routes[].exit` |
 
 ## How a call reaches the REST endpoint
