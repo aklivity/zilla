@@ -33,7 +33,7 @@ The token's `scope` claim is a space-separated list of roles, matched against th
 | --- | --- |
 | Scoped token for the agent | The agent answers |
 | Token scoped to the other agent, or valid but without an agent scope | `403` with `www-authenticate: Bearer realm="a2a", scope="agents:<slug>", error="insufficient_scope"` |
-| No token | `403 insufficient_scope`: the guarded route needs a scope the caller does not hold |
+| No token | `401` with the bare challenge `www-authenticate: Bearer realm="a2a"` (RFC 6750: no credentials were presented, so there is no error code) |
 | Token that does not validate | `401` with `www-authenticate: Bearer error="invalid_token"` |
 
 A rejected request is answered by Zilla and never reaches the agent.
@@ -97,7 +97,7 @@ It starts a one-off `verify` container inside the stack that mints the tokens it
 [clients/mint.mjs](clients/mint.mjs) and runs [etc/test/verify.sh](etc/test/verify.sh). It checks that:
 
 - a token scoped to one agent reaches only that agent, and is rejected on the other with `403`
-- a request with no token is rejected with `403`, and a malformed token with `401`
+- a request with no token is answered with `401` and a bare `Bearer realm="a2a"` challenge, and a malformed token with `401`
 - `SendMessage`, `SendStreamingMessage`, `GetTask` and `CancelTask` work with a scoped token
 - the agent card is served with the agent's scope and refused otherwise
 - each agent received the caller's own JWT and no rejected call reached an agent

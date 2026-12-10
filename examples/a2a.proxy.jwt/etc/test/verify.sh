@@ -102,8 +102,8 @@ check $? "a token with both scopes reaches the travel agent"
 # WHEN: a caller presents no token, or a token that does not validate
 OUTPUT=$(send weather "")
 echo "$OUTPUT"
-[ "$(status_of "$OUTPUT")" = "403" ]
-check $? "a request with no token is rejected with 403 insufficient_scope"
+[ "$(status_of "$OUTPUT")" = "401" ] && echo "$OUTPUT" | grep -qiE '^www-authenticate: Bearer realm="a2a"[[:space:]]*$'
+check $? "a request with no token is answered with 401 and a bare Bearer challenge"
 
 OUTPUT=$(send weather "not-a-jwt")
 echo "$OUTPUT"
