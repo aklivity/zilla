@@ -90,4 +90,27 @@ public class MqttCacheRingTest
 
         assertThat(ring.valid(first), is(false));
     }
+
+    @Test
+    public void shouldInvalidateRegionOnceReservationReachesOneRingPast()
+    {
+        final long first = ring.reserve(16);
+
+        ring.reserve(48);
+        assertThat(ring.valid(first), is(true));
+
+        ring.reserve(1);
+        assertThat(ring.valid(first), is(false));
+    }
+
+    @Test
+    public void shouldInvalidateRegionWhenReservationSkipsToStart()
+    {
+        final long first = ring.reserve(48);
+        final long wrapped = ring.reserve(32);
+
+        assertThat(wrapped, equalTo(64L));
+        assertThat(ring.valid(first), is(false));
+        assertThat(ring.valid(wrapped), is(true));
+    }
 }

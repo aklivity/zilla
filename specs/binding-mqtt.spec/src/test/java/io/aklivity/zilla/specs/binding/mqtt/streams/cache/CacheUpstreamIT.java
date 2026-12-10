@@ -75,6 +75,15 @@ public class CacheUpstreamIT
 
     @Test
     @Specification({
+        "${upstream}/publish.qos0.skip.overwritten.messages/client",
+        "${upstream}/publish.qos0.skip.overwritten.messages/server"})
+    public void shouldPublishQos0SkipOverwrittenMessages() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${upstream}/publish.qos2.abort.republish.in.order/client",
         "${upstream}/publish.qos2.abort.republish.in.order/server"})
     public void shouldPublishQos2AbortRepublishInOrder() throws Exception
