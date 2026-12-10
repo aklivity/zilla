@@ -40,12 +40,12 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttBinding;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttCacheRing;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttPeerReconciler;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttQosPartition;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttRetainedReplica;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttTopicFilterTrie;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttBindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttRouteConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Flyweight;
-import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttQoS;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttWillMessageFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.String16FW;
@@ -661,10 +661,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private boolean accepts(
             int publishQos)
         {
-            final int streamQos = stream.qos;
-            final boolean streamsAtOrAbove = qos == streamQos && qos < MqttQoS.EXACTLY_ONCE.value();
-
-            return stream.peer || (streamsAtOrAbove ? publishQos >= streamQos : publishQos == streamQos);
+            return stream.peer || MqttQosPartition.accepts(stream.qos, qos, publishQos);
         }
     }
 
@@ -690,9 +687,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
             {
                 retained.forEachMatching(pattern, message ->
                 {
-                    final Delivery delivery = new Delivery(message);
-                    delivery.add(target, true);
-                    target.stream.enqueue(delivery);
+                    if (target.accepts(message.publish().qos()))
+                    {
+                        final Delivery delivery = new Delivery(message);
+                        delivery.add(target, true);
+                        target.stream.enqueue(delivery);
+                    }
                 });
             }
         }
@@ -721,11 +721,13 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 }
             }
 
+            final int publishQos = message.publish().qos();
+
             if (targets.size() == 1)
             {
                 final Subscription target = targets.get(0);
 
-                if (!replay || (target.flags & SEND_RETAINED_FLAG) != 0)
+                if (target.accepts(publishQos) && (!replay || (target.flags & SEND_RETAINED_FLAG) != 0))
                 {
                     final Delivery delivery = new Delivery(message);
                     delivery.add(target, replay);
@@ -738,7 +740,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
                 for (Subscription target : targets)
                 {
-                    if (!replay || (target.flags & SEND_RETAINED_FLAG) != 0)
+                    if (target.accepts(publishQos) && (!replay || (target.flags & SEND_RETAINED_FLAG) != 0))
                     {
                         deliveries.computeIfAbsent(target.stream, stream -> new Delivery(message)).add(target, replay);
                     }
