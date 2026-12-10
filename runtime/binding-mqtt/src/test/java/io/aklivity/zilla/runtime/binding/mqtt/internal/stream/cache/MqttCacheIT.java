@@ -40,6 +40,7 @@ public class MqttCacheIT
     private static final String ENGINE_WORKERS_NAME = "zilla.engine.workers";
     private static final String ENGINE_ROUTER_NAME = "zilla.engine.router";
     private static final String CACHE_RING_CAPACITY_NAME = "zilla.binding.mqtt.cache.ring.capacity";
+    private static final long PEER_AFFINITY = 1L;
 
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("network", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/network")
@@ -63,6 +64,7 @@ public class MqttCacheIT
     @After
     public void resetRouter()
     {
+        TestRouter.affinityResolver = null;
         TestRouter.affinityIdsResolver = null;
         TestRouter.ROUTEABLES.clear();
     }
@@ -284,6 +286,26 @@ public class MqttCacheIT
     @Specification({
         "${network}/publish.qos1.deliver.two.messages.in.order/client"})
     public void shouldPublishQos1DeliverTwoMessagesInOrderThroughServer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Configure(name = ENGINE_ROUTER_NAME, value = "test")
+    @Specification({
+        "${network}/publish.qos1.deliver.two.messages.in.order/client"})
+    public void shouldPublishQos1DeliverTwoMessagesInOrderThroughServerPeerOwned() throws Exception
+    {
+        TestRouter.affinityResolver = (keyHash, affinity) -> PEER_AFFINITY;
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Specification({
+        "${network}/publish.qos1.deliver.two.messages.in.order.version4/client"})
+    public void shouldPublishQos1DeliverTwoMessagesInOrderVersion4ThroughServer() throws Exception
     {
         k3po.finish();
     }
