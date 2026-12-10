@@ -106,6 +106,16 @@ public class SubscribeIT
     @Test
     @Configuration("client.yaml")
     @Specification({
+        "${net}/subscribe.one.message.user.properties.large/server",
+        "${app}/subscribe.one.message.user.properties.large/client"})
+    public void shouldReceiveOneMessageWithLargeUserProperties() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
         "${net}/subscribe.publish.no.local/server",
         "${app}/subscribe.publish.no.local/client"})
     public void shouldNotReceivePublishLocal() throws Exception

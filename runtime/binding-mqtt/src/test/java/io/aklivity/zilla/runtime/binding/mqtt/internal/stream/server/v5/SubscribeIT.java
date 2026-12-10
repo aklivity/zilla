@@ -99,6 +99,16 @@ public class SubscribeIT
     @Test
     @Configuration("server.yaml")
     @Specification({
+        "${net}/subscribe.one.message.user.properties.large/client",
+        "${app}/subscribe.one.message.user.properties.large/server"})
+    public void shouldReceiveOneMessageWithLargeUserProperties() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
         "${net}/subscribe.one.message.with.invalid.subscription.id/client",
         "${app}/session.connect/server"})
     public void shouldReceiveOneMessageWithInvalidSubscriptionId() throws Exception
