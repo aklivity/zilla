@@ -541,6 +541,17 @@ public class MqttKafkaPublishProxyIT
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
+        "${mqtt}/publish.qos2.pipelined.offset.commit.window/client",
+        "${kafka}/publish.qos2.pipelined.offset.commit.window/server"})
+    public void shouldSendMessagesQos2PipelinedWithinOffsetCommitWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Specification({
         "${mqtt}/publish.qos2.pipelined.abort/client",
         "${kafka}/publish.qos2.pipelined.abort/server"})
     public void shouldAbortMessagesQos2PipelinedWhileQueued() throws Exception
