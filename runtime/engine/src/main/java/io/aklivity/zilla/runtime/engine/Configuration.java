@@ -905,10 +905,11 @@ public class Configuration
     }
 
     /**
-     * Returns the value of a property by name, or its default override when it is not set.
+     * Returns the stored value of a property by name, as the string a {@link Configuration} is constructed from,
+     * or its default override when it is not set.
      *
      * @param name  the property name
-     * @return the property value, or {@code null} if the property is neither set nor overridden by default
+     * @return the stored value, or {@code null} if the property is neither set nor overridden by default
      */
     public String getProperty(
         String name)
