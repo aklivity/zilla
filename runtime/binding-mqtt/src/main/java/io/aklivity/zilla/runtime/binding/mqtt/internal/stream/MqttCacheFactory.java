@@ -1734,7 +1734,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
             else if (StreamState.replyOpened(state))
             {
-                dispatch(message);
+                dispatch(message, acknowledged);
             }
             else
             {
@@ -1747,7 +1747,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
         }
 
         private void dispatch(
-            Message message)
+            Message message,
+            Runnable acknowledged)
         {
             if (message.valid())
             {
@@ -1770,15 +1771,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     streams[slot] = stream;
                 }
 
-                stream.enqueue(message, qos == 0 ? NO_PACKET_ID : allocatePacketId(), pendingAcks.remove(message));
+                stream.enqueue(message, qos == 0 ? NO_PACKET_ID : allocatePacketId(), acknowledged);
             }
-            else
+            else if (acknowledged != null)
             {
-                final Runnable acknowledged = pendingAcks.remove(message);
-                if (acknowledged != null)
-                {
-                    acknowledged.run();
-                }
+                acknowledged.run();
             }
         }
 
@@ -1847,7 +1844,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             if (!StreamState.replyOpened(state))
             {
                 state = StreamState.openReply(state);
-                pending.forEach(this::dispatch);
+                pending.forEach(message -> dispatch(message, pendingAcks.remove(message)));
                 pending.clear();
             }
 

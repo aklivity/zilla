@@ -309,6 +309,16 @@ public class MqttCacheIT
     }
 
     @Test
+    @Configuration("cache.publish.sync.yaml")
+    @Specification({
+        "${downstream}/publish.qos1.deliver.two.messages.in.order/client",
+        "${upstream}/publish.qos1.two.messages/server"})
+    public void shouldPublishQos1DeliverTwoMessagesInOrderUpstreamSync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("cache.publish.async.yaml")
     @Specification({
         "${downstream}/publish.qos2.acknowledged/client"})
