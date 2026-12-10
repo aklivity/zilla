@@ -2322,12 +2322,6 @@
                                     "properties": {
                                         "options": {
                                             "properties": {
-                                                "url": {
-                                                    "title": "URL",
-                                                    "type": "string",
-                                                    "format": "uri",
-                                                    "pattern": "^https?://"
-                                                },
                                                 "versions": {
                                                     "title": "Versions",
                                                     "type": "array",
@@ -2622,79 +2616,79 @@
                                                             },
                                                             "additionalProperties": false,
                                                             "maxProperties": 1
+                                                        },
+                                                        "discovery": {
+                                                            "title": "Discovery",
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "agent": {
+                                                                    "title": "Agent",
+                                                                    "type": "string",
+                                                                    "default": "discovery"
+                                                                },
+                                                                "search": {
+                                                                    "title": "Search",
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "limit": {
+                                                                            "title": "Limit",
+                                                                            "type": "integer",
+                                                                            "minimum": 1,
+                                                                            "default": 5
+                                                                        },
+                                                                        "fields": {
+                                                                            "title": "Fields",
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "enum": [
+                                                                                    "name",
+                                                                                    "description",
+                                                                                    "skills"
+                                                                                ]
+                                                                            },
+                                                                            "default": [
+                                                                                "name",
+                                                                                "description",
+                                                                                "skills"
+                                                                            ]
+                                                                        },
+                                                                        "weights": {
+                                                                            "title": "Weights",
+                                                                            "type": "object",
+                                                                            "patternProperties": {
+                                                                                "^[a-zA-Z0-9_-]+$": {
+                                                                                    "type": "number"
+                                                                                }
+                                                                            },
+                                                                            "additionalProperties": false
+                                                                        },
+                                                                        "type": {
+                                                                            "title": "Type",
+                                                                            "$ref": "#/$defs/binding-ext/a2a/indexes/flat"
+                                                                        },
+                                                                        "index": {
+                                                                            "title": "Index",
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "$ref": "#/$defs/binding-ext/a2a/indexes"
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "not": {
+                                                                        "required": [
+                                                                            "type",
+                                                                            "index"
+                                                                        ]
+                                                                    },
+                                                                    "additionalProperties": false
+                                                                }
+                                                            },
+                                                            "additionalProperties": false
                                                         }
                                                     },
                                                     "required": [
                                                         "store"
                                                     ],
-                                                    "additionalProperties": false
-                                                },
-                                                "discovery": {
-                                                    "title": "Discovery",
-                                                    "type": "object",
-                                                    "properties": {
-                                                        "agent": {
-                                                            "title": "Agent",
-                                                            "type": "string",
-                                                            "default": "discovery"
-                                                        },
-                                                        "search": {
-                                                            "title": "Search",
-                                                            "type": "object",
-                                                            "properties": {
-                                                                "limit": {
-                                                                    "title": "Limit",
-                                                                    "type": "integer",
-                                                                    "minimum": 1,
-                                                                    "default": 5
-                                                                },
-                                                                "fields": {
-                                                                    "title": "Fields",
-                                                                    "type": "array",
-                                                                    "items": {
-                                                                        "enum": [
-                                                                            "name",
-                                                                            "description",
-                                                                            "skills"
-                                                                        ]
-                                                                    },
-                                                                    "default": [
-                                                                        "name",
-                                                                        "description",
-                                                                        "skills"
-                                                                    ]
-                                                                },
-                                                                "weights": {
-                                                                    "title": "Weights",
-                                                                    "type": "object",
-                                                                    "patternProperties": {
-                                                                        "^[a-zA-Z0-9_-]+$": {
-                                                                            "type": "number"
-                                                                        }
-                                                                    },
-                                                                    "additionalProperties": false
-                                                                },
-                                                                "type": {
-                                                                    "title": "Type",
-                                                                    "$ref": "#/$defs/binding-ext/a2a/indexes/flat"
-                                                                },
-                                                                "index": {
-                                                                    "title": "Index",
-                                                                    "type": "array",
-                                                                    "items": {
-                                                                        "$ref": "#/$defs/binding-ext/a2a/indexes"
-                                                                    }
-                                                                }
-                                                            },
-                                                            "not": {
-                                                                "required": [
-                                                                    "type",
-                                                                    "index"
-                                                                ]
-                                                            },
-                                                            "additionalProperties": false
-                                                        }
-                                                    },
                                                     "additionalProperties": false
                                                 }
                                             },
@@ -2800,20 +2794,6 @@
                                                 "title": "Streaming",
                                                 "type": "boolean",
                                                 "default": true
-                                            },
-                                            "defaultInputModes": {
-                                                "type": "array",
-                                                "items": {
-                                                    "type": "string"
-                                                },
-                                                "title": "Default Input Modes"
-                                            },
-                                            "defaultOutputModes": {
-                                                "type": "array",
-                                                "items": {
-                                                    "type": "string"
-                                                },
-                                                "title": "Default Output Modes"
                                             }
                                         },
                                         "additionalProperties": false
@@ -3061,6 +3041,16 @@
                                         "patternProperties": {
                                             "^[A-Za-z0-9_-]+$": {
                                                 "type": "object",
+                                                "properties": {
+                                                    "credentials": {
+                                                        "title": "Credentials",
+                                                        "type": "string",
+                                                        "pattern": ".*\\{credentials\\}.*"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "credentials"
+                                                ],
                                                 "additionalProperties": false
                                             }
                                         },
@@ -3189,11 +3179,6 @@
                                         },
                                         "with": {
                                             "properties": {
-                                                "capability": {
-                                                    "title": "Capability",
-                                                    "type": "string",
-                                                    "const": "produce"
-                                                },
                                                 "topic": {
                                                     "title": "Topic",
                                                     "type": "string"
@@ -3215,7 +3200,6 @@
                                             },
                                             "additionalProperties": false,
                                             "required": [
-                                                "capability",
                                                 "topic",
                                                 "reply-to"
                                             ]
@@ -5632,6 +5616,16 @@
                                         "patternProperties": {
                                             "^[A-Za-z0-9_-]+$": {
                                                 "type": "object",
+                                                "properties": {
+                                                    "credentials": {
+                                                        "title": "Credentials",
+                                                        "type": "string",
+                                                        "pattern": ".*\\{credentials\\}.*"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "credentials"
+                                                ],
                                                 "additionalProperties": false
                                             }
                                         },
