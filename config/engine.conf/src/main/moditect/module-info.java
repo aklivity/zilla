@@ -31,6 +31,7 @@ module io.aklivity.zilla.config.engine
     uses io.aklivity.zilla.config.engine.ClassifierInfo;
     uses io.aklivity.zilla.config.engine.EmbeddingInfo;
     uses io.aklivity.zilla.config.engine.GuardInfo;
+    uses io.aklivity.zilla.config.engine.GuardExtInfo;
     uses io.aklivity.zilla.config.engine.VaultInfo;
     uses io.aklivity.zilla.config.engine.ExporterInfo;
     uses io.aklivity.zilla.config.engine.ModelInfo;

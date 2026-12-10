@@ -31,18 +31,23 @@ import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 import io.aklivity.zilla.runtime.engine.Configuration;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.Guard;
+import io.aklivity.zilla.runtime.guard.jwt.ext.JwtGuardExt;
+import io.aklivity.zilla.runtime.guard.jwt.ext.JwtGuardExtContext;
 
 public final class JwtGuard implements Guard
 {
     public static final String NAME = "jwt";
 
     private final Configuration config;
+    private final List<JwtGuardExt> exts;
     private final JwtGuardContext[] contexts;
 
     JwtGuard(
-        Configuration config)
+        Configuration config,
+        List<JwtGuardExt> exts)
     {
         this.config = config;
+        this.exts = exts;
         this.contexts = new JwtGuardContext[ENGINE_WORKERS.get(config)];
     }
 
@@ -56,7 +61,8 @@ public final class JwtGuard implements Guard
     public JwtGuardContext supply(
         EngineContext context)
     {
-        JwtGuardContext guard = new JwtGuardContext(config, context, this);
+        List<JwtGuardExtContext> extContexts = exts.stream().map(ext -> ext.supply(context)).toList();
+        JwtGuardContext guard = new JwtGuardContext(config, context, this, extContexts);
         contexts[context.index()] = guard;
         return guard;
     }

@@ -28,12 +28,13 @@ import jakarta.json.JsonString;
 import jakarta.json.JsonValue;
 
 import io.aklivity.zilla.config.engine.ConfigAdapter;
+import io.aklivity.zilla.config.engine.ConfigExtAdapter;
 import io.aklivity.zilla.config.engine.OptionsConfig;
 import io.aklivity.zilla.config.guard.jwt.JwtKeyConfig;
 import io.aklivity.zilla.config.guard.jwt.JwtOptionsConfig;
 import io.aklivity.zilla.config.guard.jwt.JwtOptionsConfigBuilder;
 
-public final class JwtOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, JsonObject>
+public final class JwtOptionsConfigAdapter extends ConfigAdapter.Extensible<OptionsConfig, JsonObject>
 {
     private static final String ISSUER_NAME = "issuer";
     private static final String AUDIENCE_NAME = "audience";
@@ -46,6 +47,12 @@ public final class JwtOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
     private static final List<JwtKeyConfig> KEYS_DEFAULT = emptyList();
 
     private final JwtKeyConfigAdapter key = new JwtKeyConfigAdapter();
+
+    public JwtOptionsConfigAdapter(
+        List<ConfigExtAdapter<OptionsConfig>> extensions)
+    {
+        super(extensions);
+    }
 
     @Override
     public JsonObject adaptToJson(
@@ -100,6 +107,8 @@ public final class JwtOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
 
             object.add(ATTRIBUTES_NAME, entries);
         }
+
+        injectExtensions(jwtOptions, object);
 
         return object.build();
     }
@@ -173,6 +182,8 @@ public final class JwtOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
             object.getJsonObject(ATTRIBUTES_NAME)
                 .forEach((key, value) -> jwtOptions.attribute(key, ((JsonString) value).getString()));
         }
+
+        injectExtensions(object, jwtOptions);
 
         return jwtOptions.build();
     }

@@ -19,6 +19,7 @@ import java.net.URL;
 import jakarta.json.JsonObject;
 
 import io.aklivity.zilla.config.engine.ConfigAdapter;
+import io.aklivity.zilla.config.engine.GuardExtInfo;
 import io.aklivity.zilla.config.engine.GuardInfo;
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
@@ -41,6 +42,6 @@ public final class JwtGuardInfo implements GuardInfo
     @Override
     public ConfigAdapter<OptionsConfig, JsonObject> options()
     {
-        return new JwtOptionsConfigAdapter();
+        return new JwtOptionsConfigAdapter(extensions().stream().map(GuardExtInfo::adapter).toList());
     }
 }

@@ -647,4 +647,25 @@ public class JwtGuardIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("authorize.ext.unwrap.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeCredentialsTransformedByExtension() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.ext.unwrap.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"
+    })
+    public void shouldRejectCredentialsRejectedByExtension() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -41,6 +41,7 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
     private static final String ACQUIRE_NAME = "acquire";
     private static final String ACQUIRE_DEFERRED = "deferred";
     private static final String MAX_SESSIONS_NAME = "max-sessions";
+    private static final String VAULT_NAME = "vault";
     private static final String INJECT_NAME = "inject";
     private static final String INJECT_IDENTITY_NAME = "identity";
     private static final String INJECT_CREDENTIALS_NAME = "credentials";
@@ -101,6 +102,11 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
         if (testOptions.maxSessions != DEFAULT_MAX_SESSIONS_UNLIMITED)
         {
             object.add(MAX_SESSIONS_NAME, testOptions.maxSessions);
+        }
+
+        if (testOptions.vault != null)
+        {
+            object.add(VAULT_NAME, testOptions.vault.name);
         }
 
         if (testOptions.inject != null)
@@ -178,6 +184,11 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
             if (object.containsKey(MAX_SESSIONS_NAME))
             {
                 testOptions.maxSessions(object.getInt(MAX_SESSIONS_NAME));
+            }
+
+            if (object.containsKey(VAULT_NAME))
+            {
+                testOptions.vault(object.getString(VAULT_NAME));
             }
 
             if (object.containsKey(INJECT_NAME))

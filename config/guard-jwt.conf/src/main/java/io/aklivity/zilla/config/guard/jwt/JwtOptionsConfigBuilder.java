@@ -24,7 +24,7 @@ import java.util.function.Function;
 import io.aklivity.zilla.config.engine.ConfigBuilder;
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
-public class JwtOptionsConfigBuilder<T> extends ConfigBuilder<T, JwtOptionsConfigBuilder<T>>
+public class JwtOptionsConfigBuilder<T> extends ConfigBuilder.Extensible<T, JwtOptionsConfigBuilder<T>>
 {
     public static final String ROLES_DEFAULT = "scope";
 
@@ -141,6 +141,7 @@ public class JwtOptionsConfigBuilder<T> extends ConfigBuilder<T, JwtOptionsConfi
     {
         String roles = this.roles != null ? this.roles : ROLES_DEFAULT;
 
-        return mapper.apply(new JwtOptionsConfig(issuer, audience, roles, keys, challenge, identity, keysURL, attributes));
+        return mapper.apply(new JwtOptionsConfig(issuer, audience, roles, keys, challenge, identity, keysURL, attributes,
+            extensions(), refs()));
     }
 }

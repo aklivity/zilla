@@ -18,6 +18,10 @@ module io.aklivity.zilla.runtime.guard.jwt
     requires io.aklivity.zilla.config.guard.jwt;
     requires io.aklivity.zilla.runtime.common.jwt;
 
+    exports io.aklivity.zilla.runtime.guard.jwt.ext;
+
+    uses io.aklivity.zilla.runtime.guard.jwt.ext.JwtGuardExtFactorySpi;
+
     provides io.aklivity.zilla.runtime.engine.guard.GuardFactorySpi
         with io.aklivity.zilla.runtime.guard.jwt.internal.JwtGuardFactorySpi;
 
