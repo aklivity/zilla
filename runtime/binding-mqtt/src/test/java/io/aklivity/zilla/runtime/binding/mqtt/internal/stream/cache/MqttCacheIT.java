@@ -41,6 +41,7 @@ public class MqttCacheIT
     private static final String ENGINE_ROUTER_NAME = "zilla.engine.router";
 
     private final K3poRule k3po = new K3poRule()
+        .addScriptRoot("network", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/network")
         .addScriptRoot("downstream", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/downstream")
         .addScriptRoot("upstream", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/upstream");
 
@@ -264,6 +265,33 @@ public class MqttCacheIT
     @Specification({
         "${downstream}/publish.qos1.acknowledged/client"})
     public void shouldPublishQos1Acknowledged() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/publish.qos1.deliver.two.messages.in.order/client"})
+    public void shouldPublishQos1DeliverTwoMessagesInOrder() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Specification({
+        "${network}/publish.qos1.deliver.two.messages.in.order/client"})
+    public void shouldPublishQos1DeliverTwoMessagesInOrderThroughServer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Specification({
+        "${network}/publish.qos2.deliver.two.messages.in.order/client"})
+    public void shouldPublishQos2DeliverTwoMessagesInOrderThroughServer() throws Exception
     {
         k3po.finish();
     }

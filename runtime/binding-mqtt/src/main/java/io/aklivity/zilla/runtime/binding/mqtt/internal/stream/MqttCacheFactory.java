@@ -45,6 +45,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttTopicFilterTrie
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttBindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttRouteConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Flyweight;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttQoS;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttWillMessageFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.String16FW;
@@ -285,17 +286,21 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final Map<CacheSubscribeStream, Delivery> deliveries = new IdentityHashMap<>();
             final Map<String, List<Subscription>> shared = new HashMap<>();
+            final int publishQos = message.publish().qos();
 
             subscriptions.match(message.topic, subscription ->
             {
-                if (subscription.shareName != null)
+                if (subscription.accepts(publishQos))
                 {
-                    shared.computeIfAbsent(subscription.shareName + "/" + subscription.pattern, k -> new ArrayList<>())
-                        .add(subscription);
-                }
-                else
-                {
-                    deliveries.computeIfAbsent(subscription.stream, s -> new Delivery(message)).add(subscription, false);
+                    if (subscription.shareName != null)
+                    {
+                        shared.computeIfAbsent(subscription.shareName + "/" + subscription.pattern, k -> new ArrayList<>())
+                            .add(subscription);
+                    }
+                    else
+                    {
+                        deliveries.computeIfAbsent(subscription.stream, s -> new Delivery(message)).add(subscription, false);
+                    }
                 }
             });
 
@@ -648,6 +653,15 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private String groupKey()
         {
             return shareName + "/" + pattern;
+        }
+
+        private boolean accepts(
+            int publishQos)
+        {
+            final int streamQos = stream.qos;
+            final boolean streamsAtOrAbove = qos == streamQos && qos < MqttQoS.EXACTLY_ONCE.value();
+
+            return stream.peer || (streamsAtOrAbove ? publishQos >= streamQos : publishQos == streamQos);
         }
     }
 
@@ -1399,6 +1413,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final UnsafeBufferEx payloadBuffer = new UnsafeBufferEx(new byte[0]);
 
         private final String clientId;
+        private final int qos;
         private final boolean peer;
         private int queuedBytes;
         private int nextPacketId = 1;
@@ -1417,6 +1432,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             super(sender, originId, routedId, initialId, affinity, authorization);
             this.cache = cache;
             this.peer = peer;
+            this.qos = subscribe.qos();
             this.clientId = subscribe.clientId().asString();
             subscribe.filters().forEach(f -> filters.add(new Subscription(
                 this,
@@ -1531,6 +1547,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             {
                 cache.retained.values().stream()
                     .filter(m -> MqttTopicFilterTrie.matches(subscription.pattern, m.topic))
+                    .filter(m -> subscription.accepts(m.publish().qos()))
                     .forEach(m ->
                     {
                         final Delivery delivery = new Delivery(m);
@@ -1624,7 +1641,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 subscribeQos = Math.max(subscribeQos, subscription.qos);
             }
             final int deliveryQos = Math.min(publish.qos(), subscribeQos);
-            final int packetId = subscribeQos > 0 ? allocatePacketId() : NO_PACKET_ID;
+            final int packetId = deliveryQos > 0 ? allocatePacketId() : NO_PACKET_ID;
 
             return mqttDataExRW.wrap(dataExtBuffer, 0, dataExtBuffer.capacity())
                 .typeId(mqttTypeId)
