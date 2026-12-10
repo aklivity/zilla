@@ -487,14 +487,7 @@ public final class EngineRule implements TestRule
                 final AtomicBoolean closing = new AtomicBoolean();
                 final ErrorHandler errorHandler = ex ->
                 {
-                    // an Error thrown by an agent closed from another agent's thread is reported by both runners
-                    synchronized (errors)
-                    {
-                        if (errors.stream().noneMatch(error -> error == ex))
-                        {
-                            errors.add(ex);
-                        }
-                    }
+                    errors.add(ex);
 
                     if (interruptible && !closing.get())
                     {
