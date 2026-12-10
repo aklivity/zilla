@@ -35,6 +35,7 @@ public class JwtGuardIT
 
     private final K3poRule k3po = new K3poRule()
             .addScriptRoot("keys", "io/aklivity/zilla/specs/guard/jwt/config/keys")
+            .addScriptRoot("streams", "io/aklivity/zilla/specs/guard/jwt/streams")
             .addScriptRoot("net", "io/aklivity/zilla/specs/engine/streams/network")
             .addScriptRoot("app", "io/aklivity/zilla/specs/engine/streams/application");
 
@@ -46,6 +47,7 @@ public class JwtGuardIT
             .configurationRoot("io/aklivity/zilla/specs/guard/jwt/config")
             .clock(TestClock.of(CLOCK_MILLIS))
             .external("app0")
+            .external("app1")
             .clean();
 
     @Rule
@@ -644,6 +646,28 @@ public class JwtGuardIT
         "${app}/handshake.authorized/server"
     })
     public void shouldNotReauthorizeWhenCredentialsMissing() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("authorize.ext.unwrap.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeCredentialsTransformedByExtension() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("reject.ext.unwrap.yaml")
+    @Specification({
+        "${streams}/reject.ext.unwrap/client",
+        "${streams}/reject.ext.unwrap/server"
+    })
+    public void shouldRejectCredentialsRejectedByExtension() throws Exception
     {
         k3po.finish();
     }

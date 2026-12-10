@@ -1,0 +1,21 @@
+[
+    {
+        "op": "add",
+        "path": "/$defs/guard-ext/jwt/options/properties/unwrap",
+        "value":
+        {
+            "title": "Unwrap",
+            "type": "object",
+            "properties":
+            {
+                "encoding":
+                {
+                    "type": "string",
+                    "enum": [ "base64url" ]
+                }
+            },
+            "required": [ "encoding" ],
+            "additionalProperties": false
+        }
+    }
+]

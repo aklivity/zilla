@@ -35,6 +35,7 @@ public class SchemaTest
     @Rule
     public final ConfigSchemaRule schema = new ConfigSchemaRule()
         .schemaPatch("io/aklivity/zilla/specs/guard/jwt/schema/jwt.schema.patch.json")
+        .schemaPatch("io/aklivity/zilla/specs/guard/jwt/schema/jwt.ext.test.schema.patch.json")
         .configurationRoot("io/aklivity/zilla/specs/guard/jwt/config");
 
     @Test
@@ -66,5 +67,15 @@ public class SchemaTest
         assertThat(config, not(nullValue()));
         JsonObject optionsConfig = (JsonObject) config.getValue("/guards/jwt0/options");
         assertThat(optionsConfig.containsKey("keys"), is(false));
+    }
+
+    @Test
+    public void shouldValidateGuardWithOptionContributedByExtension()
+    {
+        JsonObject config = schema.validate("authorize.ext.unwrap.yaml");
+
+        assertThat(config, not(nullValue()));
+        JsonObject optionsConfig = (JsonObject) config.getValue("/guards/jwt0/options");
+        assertThat(optionsConfig.containsKey("unwrap"), is(true));
     }
 }

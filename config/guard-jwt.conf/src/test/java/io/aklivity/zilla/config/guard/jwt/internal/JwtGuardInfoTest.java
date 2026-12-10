@@ -16,11 +16,17 @@ package io.aklivity.zilla.config.guard.jwt.internal;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
+import jakarta.json.Json;
+import jakarta.json.JsonObject;
+
 import org.junit.Test;
+
+import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public class JwtGuardInfoTest
 {
@@ -42,5 +48,26 @@ public class JwtGuardInfoTest
     public void shouldResolveOptionsAdapter()
     {
         assertThat(info.options(), instanceOf(JwtOptionsConfigAdapter.class));
+    }
+
+    @Test
+    public void shouldResolveExtensions()
+    {
+        assertThat(info.extensions(), hasSize(1));
+        assertThat(info.extensions().get(0), instanceOf(JwtTestExtInfo.class));
+    }
+
+    @Test
+    public void shouldAdaptOptionsContributedByExtensions()
+    {
+        JsonObject object = Json.createObjectBuilder()
+            .add("issuer", "https://auth.example.com")
+            .add("audience", "https://api.example.com")
+            .add(JwtTestExtConfig.NAME, Json.createObjectBuilder().add("value", "value0").add("vault", "vault0"))
+            .build();
+
+        OptionsConfig options = info.options().adaptFromJson(object);
+
+        assertThat(options.ext(JwtTestExtConfig.NAME, JwtTestExtConfig.class), not(nullValue()));
     }
 }
