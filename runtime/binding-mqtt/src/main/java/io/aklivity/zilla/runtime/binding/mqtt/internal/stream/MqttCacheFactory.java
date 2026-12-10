@@ -373,34 +373,35 @@ public final class MqttCacheFactory implements MqttStreamFactory
             Message message,
             Runnable acknowledged)
         {
+            final long owner = context.resolveAffinityId(message.topic.hashCode());
+
+            if (owner == context.affinity())
+            {
+                publishAtOwner(message, acknowledged);
+            }
+            else
+            {
+                forward(owner, message, acknowledged);
+            }
+        }
+
+        private void publishAtOwner(
+            Message message,
+            Runnable acknowledged)
+        {
             if (sync())
             {
                 publishUpstream(message, () ->
                 {
-                    deliverToOwner(message);
+                    deliver(message);
                     acknowledged.run();
                 });
             }
             else
             {
-                deliverToOwner(message);
+                deliver(message);
                 publishUpstream(message, null);
                 acknowledged.run();
-            }
-        }
-
-        private void deliverToOwner(
-            Message message)
-        {
-            final long owner = context.resolveAffinityId(message.topic.hashCode());
-
-            if (owner == context.affinity())
-            {
-                deliver(message);
-            }
-            else
-            {
-                forward(owner, message);
             }
         }
 
@@ -416,7 +417,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private void forward(
             long owner,
-            Message message)
+            Message message,
+            Runnable acknowledged)
         {
             final int retain = message.flags & RETAIN_FLAG;
             final String key = owner + "|" + message.topic + "|" + retain;
@@ -433,7 +435,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final PeerPublishStream stream = new PeerPublishStream(this, owner, message.topic, retain);
                 stream.doInitialBegin();
                 return stream;
-            }).enqueue(message);
+            }).enqueue(message, acknowledged);
         }
 
         private void register(
@@ -1365,19 +1367,19 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     cache.ring, assemblySequence);
                 assembling = false;
 
-                if (peer)
+                final Runnable acknowledged = () ->
                 {
-                    cache.deliver(message);
                     initialAck = Math.max(initialAck, endSeq);
                     doInitialWindow(traceId);
+                };
+
+                if (peer)
+                {
+                    cache.publishAtOwner(message, acknowledged);
                 }
                 else
                 {
-                    cache.publish(message, () ->
-                    {
-                        initialAck = Math.max(initialAck, endSeq);
-                        doInitialWindow(traceId);
-                    });
+                    cache.publish(message, acknowledged);
                 }
             }
             else
@@ -2164,6 +2166,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final String topic;
         private final int retain;
         private final Deque<Outbound> queue = new ArrayDeque<>();
+        private final Deque<Outbound> unacknowledged = new ArrayDeque<>();
 
         private int initialPad;
 
@@ -2200,9 +2203,10 @@ public final class MqttCacheFactory implements MqttStreamFactory
         }
 
         private void enqueue(
-            Message message)
+            Message message,
+            Runnable acknowledged)
         {
-            queue.add(new Outbound(message, NO_PACKET_ID, null));
+            queue.add(new Outbound(message, NO_PACKET_ID, acknowledged));
             drain(context.supplyTraceId());
         }
 
@@ -2223,6 +2227,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 if (expired)
                 {
                     queue.poll();
+                    outbound.complete();
                 }
 
                 progress = expired || available >= 0 && (length > 0 || remaining == 0 && init);
@@ -2241,6 +2246,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     if (length == remaining)
                     {
                         queue.poll();
+                        outbound.endSeq = initialSeq;
+                        unacknowledged.add(outbound);
                     }
                 }
             }
@@ -2275,7 +2282,15 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 doEnd(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
                     context.supplyTraceId(), 0L);
             }
+            completeAll();
+        }
+
+        private void completeAll()
+        {
+            queue.forEach(Outbound::complete);
+            unacknowledged.forEach(Outbound::complete);
             queue.clear();
+            unacknowledged.clear();
         }
 
         @Override
@@ -2295,6 +2310,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
             initialMax = window.maximum();
             initialPad = window.padding();
             state = StreamState.openInitial(state);
+
+            while (!unacknowledged.isEmpty() && unacknowledged.peek().endSeq <= initialAck)
+            {
+                unacknowledged.poll().complete();
+            }
+
             drain(window.traceId());
         }
 
@@ -2304,7 +2325,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             state = StreamState.closeInitial(state);
             cache.peerPublishes.values().remove(this);
-            queue.clear();
+            completeAll();
         }
 
         @Override
