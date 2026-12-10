@@ -156,6 +156,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttWillMessageFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.String16FW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Varint32FW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Varuint32FW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.codec.BinaryFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.codec.MqttAckHeaderFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.codec.MqttConnackV4FW;
@@ -247,8 +248,8 @@ public final class MqttServerFactory implements MqttStreamFactory
     public static final int MQTT_PROTOCOL_VERSION_4 = 4;
     private static final int LEGACY_GENERATED_SUBSCRIPTION_ID_MASK = 0x70;
     private static final int SESSION_EXPIRY_NEVER = -1;
-    private static final int CONNACK_FIXED_LENGTH = 3;
-    private static final int DISCONNECT_FIXED_LENGTH = 2;
+    private static final int CONNACK_FIXED_LENGTH = 2;
+    private static final int DISCONNECT_FIXED_LENGTH = 1;
     private static final int MAXIMUM_CLIENT_ID_LENGTH = 256;
     private static final int MAXIMUM_TOPIC_BYTES = 0xffff * 3;
     private static final int NO_PACKET_ID = -1;
@@ -6734,7 +6735,8 @@ public final class MqttServerFactory implements MqttStreamFactory
                     .wrap(writeBuffer,
                         DataFW.FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                         .typeAndFlags(publishNetworkTypeAndFlags)
-                        .remainingLength(3 + topicNameLength + propertiesSize + payloadSize + deferred)
+                        .remainingLength(2 + topicNameLength + Varuint32FW.sizeof(propertiesSize) + propertiesSize +
+                            payloadSize + deferred)
                         .topicName(topicName)
                         .properties(publishPropertiesBuilder)
                         .build();
@@ -6751,7 +6753,8 @@ public final class MqttServerFactory implements MqttStreamFactory
                     .wrap(writeBuffer,
                         DataFW.FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                         .typeAndFlags(publishNetworkTypeAndFlags)
-                        .remainingLength(5 + topicNameLength + propertiesSize + payloadSize + deferred)
+                        .remainingLength(4 + topicNameLength + Varuint32FW.sizeof(propertiesSize) + propertiesSize +
+                            payloadSize + deferred)
                         .topicName(topicName)
                         .packetId(packetId)
                         .properties(publishPropertiesBuilder)
@@ -7123,7 +7126,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             final MqttConnackV5FW connack =
                 mqttConnackV5RW.wrap(writeBuffer, FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                     .typeAndFlags(0x20)
-                    .remainingLength(3 + propertiesSize0)
+                    .remainingLength(2 + Varuint32FW.sizeof(propertiesSize0) + propertiesSize0)
                     .flags(flags)
                     .reasonCode(reasonCode & 0xff)
                     .properties(p -> p.length(propertiesSize0)
@@ -7274,7 +7277,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             final MqttDisconnectV5FW disconnect =
                 mqttDisconnectV5RW.wrap(writeBuffer, FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                     .typeAndFlags(0xe0)
-                    .remainingLength(2 + propertySize0)
+                    .remainingLength(1 + Varuint32FW.sizeof(propertySize0) + propertySize0)
                     .reasonCode(reasonCode & 0xff)
                     .properties(p -> p.length(propertySize0)
                         .value(propertyBuffer, 0, propertySize0))
@@ -7287,10 +7290,8 @@ public final class MqttServerFactory implements MqttStreamFactory
             int fixedLength,
             int propertiesLength)
         {
-            final int remainingLength = fixedLength + propertiesLength;
-            final int remainingLengthSize =
-                remainingLength < 0x80 ? 1 : remainingLength < 0x4000 ? 2 : remainingLength < 0x200000 ? 3 : 4;
-            return 1 + remainingLengthSize + remainingLength <= clientMaximumPacketSize;
+            final int remainingLength = fixedLength + Varuint32FW.sizeof(propertiesLength) + propertiesLength;
+            return 1 + Varuint32FW.sizeof(remainingLength) + remainingLength <= clientMaximumPacketSize;
         }
 
         private int sizeOfStringProperty(

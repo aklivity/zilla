@@ -45,7 +45,3 @@ write flush
 write close
 
 read closed
-
-# only once the full response round trip has completed can the client safely expect the
-# proxy to have already reacted to the non-2xx status and sent its abort
-write notify RESPONSE_SENT

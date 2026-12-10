@@ -254,6 +254,15 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/tools.call.reject.unrouted/client",
+        "${net}/tools.call.reject.unrouted/server"})
+    public void shouldRejectToolsCallUnrouted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/reject.request.session.unknown/client",
         "${net}/reject.request.session.unknown/server"})
     public void shouldRejectRequestSessionUnknown() throws Exception

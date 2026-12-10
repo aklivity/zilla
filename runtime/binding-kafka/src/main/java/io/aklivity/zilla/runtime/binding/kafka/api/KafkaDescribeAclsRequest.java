@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.api;
 
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.Varuint32nFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.describe_acls_v2.DescribeAclsRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.describe_acls_v2.DescribeAclsRequestPart2FW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
@@ -100,22 +101,9 @@ public final class KafkaDescribeAclsRequest
         else
         {
             final int length = Strings.utf8Length(value);
-            sizeof = varintWidth(length + 1) + length;
+            sizeof = Varuint32nFW.sizeof(length) + length;
         }
         return sizeof;
-    }
-
-    private static int varintWidth(
-        int value)
-    {
-        int width = 1;
-        int remaining = value >>> 7;
-        while (remaining != 0)
-        {
-            width++;
-            remaining >>>= 7;
-        }
-        return width;
     }
 
     public static final class Generator

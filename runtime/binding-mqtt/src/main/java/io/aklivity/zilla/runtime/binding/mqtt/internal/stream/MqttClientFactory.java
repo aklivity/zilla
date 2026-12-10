@@ -76,7 +76,6 @@ import java.util.EnumMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
-import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -219,6 +218,7 @@ public final class MqttClientFactory implements MqttStreamFactory
     private static final int CONNACK_SHARED_SUBSCRIPTION_AVAILABLE_MASK = 0b0000_1000_0000;
     private static final int CONNACK_KEEP_ALIVE_MASK = 0b0001_0000_0000;
     private static final int CONNACK_TOPIC_ALIAS_MAXIMUM_MASK = 0b0010_0000_0000;
+    private static final int CONNACK_RECEIVE_MAXIMUM_MASK = 0b0100_0000_0000;
 
     private static final int DISCONNECT_REASON_STRING_MASK = 0b0100_0000_0000;
     private static final int DISCONNECT_SERVER_REFERENCE_MASK = 0b1000_0000_0000;
@@ -1790,7 +1790,7 @@ public final class MqttClientFactory implements MqttStreamFactory
                     .typeId(mqttTypeId)
                     .session(sessionBuilder -> sessionBuilder
                         .flags(flags)
-                        .expiry((int) TimeUnit.MILLISECONDS.toSeconds(sessionExpiry))
+                        .expiry(sessionExpiry)
                         .subscribeQosMax(SUBSCRIBE_QOS_MAX)
                         .publishQosMax(maximumQos)
                         .packetSizeMax(maximumPacketSize)
@@ -1897,6 +1897,13 @@ public final class MqttClientFactory implements MqttStreamFactory
                     this.maximumQos = (byte) mqttProperty.maximumQoS();
                     break;
                 case KIND_RECEIVE_MAXIMUM:
+                    if (mqttProperty.receiveMaximum() == 0 || isSetReceiveMaximum(decodablePropertyMask))
+                    {
+                        reasonCode = PROTOCOL_ERROR;
+                        break decode;
+                    }
+                    this.decodablePropertyMask |= CONNACK_RECEIVE_MAXIMUM_MASK;
+                    break;
                 case KIND_MAXIMUM_PACKET_SIZE:
                     final int maxConnackPacketSize = (int) mqttProperty.maximumPacketSize();
                     if (maxConnackPacketSize == 0 || isSetMaximumPacketSize(decodablePropertyMask))
@@ -2645,14 +2652,16 @@ public final class MqttClientFactory implements MqttStreamFactory
                     final Flyweight publish = pending == null
                         ? mqttPublishV5RW.wrap(writeBuffer, DataFW.FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                             .typeAndFlags(publishNetworkTypeAndFlags)
-                            .remainingLength(3 + topicLength + propertiesSize0 + payloadSize + deferred)
+                            .remainingLength(2 + topicLength + Varuint32FW.sizeof(propertiesSize0) + propertiesSize0 +
+                                payloadSize + deferred)
                             .topicName(topic)
                             .properties(p -> p.length(propertiesSize0)
                                 .value(propertyBuffer, 0, propertiesSize0))
                             .build()
                         : mqttPublishQosV5RW.wrap(writeBuffer, DataFW.FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                             .typeAndFlags(publishNetworkTypeAndFlags)
-                            .remainingLength(5 + topicLength + propertiesSize0 + payloadSize + deferred)
+                            .remainingLength(4 + topicLength + Varuint32FW.sizeof(propertiesSize0) + propertiesSize0 +
+                                payloadSize + deferred)
                             .topicName(topic)
                             .packetId(packetId)
                             .properties(p -> p.length(propertiesSize0)
@@ -2832,7 +2841,8 @@ public final class MqttClientFactory implements MqttStreamFactory
             final MqttConnectV5FW connect =
                 mqttConnectV5RW.wrap(writeBuffer, FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                     .typeAndFlags(0x10)
-                    .remainingLength(11 + propertiesSize0 + clientId.length() + 2 + willSize + credentialsSize)
+                    .remainingLength(10 + Varuint32FW.sizeof(propertiesSize0) + propertiesSize0 + clientId.length() + 2 +
+                        willSize + credentialsSize)
                     .protocolName(MQTT_PROTOCOL_NAME)
                     .protocolVersion(MQTT_PROTOCOL_VERSION)
                     .flags(flags)
@@ -2891,7 +2901,7 @@ public final class MqttClientFactory implements MqttStreamFactory
             final MqttSubscribeV5FW subscribe =
                 mqttSubscribeV5RW.wrap(writeBuffer, FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                     .typeAndFlags(0x82)
-                    .remainingLength(3 + propertiesSize0 + encodePayload.sizeof())
+                    .remainingLength(2 + Varuint32FW.sizeof(propertiesSize0) + propertiesSize0 + encodePayload.sizeof())
                     .packetId(packetId)
                     .properties(p -> p.length(propertiesSize0)
                         .value(propertyBuffer, 0, propertiesSize0))
@@ -3000,7 +3010,7 @@ public final class MqttClientFactory implements MqttStreamFactory
             final MqttDisconnectV5FW disconnect =
                 mqttDisconnectV5RW.wrap(writeBuffer, FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                     .typeAndFlags(0xe0)
-                    .remainingLength(2 + propertySize0)
+                    .remainingLength(1 + Varuint32FW.sizeof(propertySize0) + propertySize0)
                     .reasonCode(reasonCode & 0xff)
                     .properties(p -> p.length(propertySize0)
                         .value(propertyBuffer, 0, propertySize0))
@@ -4654,6 +4664,12 @@ public final class MqttClientFactory implements MqttStreamFactory
         int flags)
     {
         return (flags & CONNACK_MAXIMUM_PACKET_SIZE_MASK) != 0;
+    }
+
+    private static boolean isSetReceiveMaximum(
+        int flags)
+    {
+        return (flags & CONNACK_RECEIVE_MAXIMUM_MASK) != 0;
     }
 
     private static boolean isSetRetainAvailable(

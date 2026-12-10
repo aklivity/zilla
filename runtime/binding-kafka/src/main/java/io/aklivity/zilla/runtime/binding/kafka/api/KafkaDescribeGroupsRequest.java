@@ -17,6 +17,7 @@ package io.aklivity.zilla.runtime.binding.kafka.api;
 
 import java.util.function.Consumer;
 
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.Varuint32nFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.describe_groups.DescribeGroupsRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.describe_groups.DescribeGroupsRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.describe_groups.GroupIdRequestFW;
@@ -61,7 +62,7 @@ public final class KafkaDescribeGroupsRequest
             throw new UnsupportedOperationException("unsupported DescribeGroups API version: " + apiVersion);
         }
 
-        final int[] size = { 1 + varintWidth(source.groupCount() + 1) };
+        final int[] size = { 1 + Varuint32nFW.sizeof(source.groupCount()) };
 
         source.forEach(groupId -> size[0] += stringSizeof(groupId));
 
@@ -74,20 +75,7 @@ public final class KafkaDescribeGroupsRequest
         String value)
     {
         final int length = Strings.utf8Length(value);
-        return varintWidth(length + 1) + length;
-    }
-
-    private static int varintWidth(
-        int value)
-    {
-        int width = 1;
-        int remaining = value >>> 7;
-        while (remaining != 0)
-        {
-            width++;
-            remaining >>>= 7;
-        }
-        return width;
+        return Varuint32nFW.sizeof(length) + length;
     }
 
     public static final class Generator

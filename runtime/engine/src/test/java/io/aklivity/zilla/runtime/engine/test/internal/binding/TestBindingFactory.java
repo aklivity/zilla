@@ -50,12 +50,12 @@ import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.CatalogedConfig;
 import io.aklivity.zilla.config.engine.GuardedConfig;
 import io.aklivity.zilla.config.engine.SchemaConfig;
+import io.aklivity.zilla.config.engine.test.internal.binding.config.TestAuthorizationConfig;
 import io.aklivity.zilla.config.engine.test.internal.binding.config.TestBindingConfig;
 import io.aklivity.zilla.config.engine.test.internal.binding.config.TestBindingOptionsConfig;
 import io.aklivity.zilla.config.engine.test.internal.binding.config.TestBindingOptionsConfig.CatalogAssertion;
 import io.aklivity.zilla.config.engine.test.internal.binding.config.TestBindingOptionsConfig.Event;
 import io.aklivity.zilla.config.engine.test.internal.binding.config.TestBindingOptionsConfig.StoreAssertion;
-import io.aklivity.zilla.config.engine.test.internal.binding.config.TestBindingOptionsConfig.VaultAssertion;
 import io.aklivity.zilla.config.engine.test.internal.binding.config.TestRouteConfig;
 import io.aklivity.zilla.config.engine.test.internal.binding.config.TestSessionConfig;
 import io.aklivity.zilla.config.engine.test.internal.binding.config.TestSessionConfig.Challenge;
@@ -144,6 +144,7 @@ final class TestBindingFactory implements BindingHandler
     private final EngineContext context;
     private final TestEventContext event;
     private final Long2ObjectHashMap<TestBindingConfig> bindings;
+    private final Long2ObjectHashMap<TestBindingResources> resourcesById;
     private final BufferPool decodePool;
     private final BufferPool encodePool;
     private final int decodeMax;
@@ -156,19 +157,8 @@ final class TestBindingFactory implements BindingHandler
     private SchemaConfig catalog;
     private List<CatalogHandler> catalogs;
     private List<CatalogAssertion> catalogAssertions;
-    private GuardHandler guard;
-    private String credentials;
-    private String callbackUri;
-    private Map<String, String> callbackParams;
-    private String expectIdentity;
-    private String expectCredentials;
-    private Map<String, String> attributes;
-    private boolean releaseOnEnd;
-    private TestSessionConfig session;
     private List<Event> events;
     private int eventIndex;
-    private VaultHandler vault;
-    private VaultAssertion vaultAssertion;
     private StoreHandler store;
     private List<StoreAssertion> storeAssertions;
     private EmbeddingHandler embedding;
@@ -185,6 +175,7 @@ final class TestBindingFactory implements BindingHandler
         this.context = context;
         this.event = new TestEventContext(context);
         this.bindings = new Long2ObjectHashMap<>();
+        this.resourcesById = new Long2ObjectHashMap<>();
         this.decodePool = context.bufferPool();
         this.encodePool = decodePool.duplicate();
         this.decodeMax = decodePool.slotCapacity();
@@ -229,30 +220,12 @@ final class TestBindingFactory implements BindingHandler
                     options.catalogAssertions.get(0).assertions : null;
             }
 
-            if (options.authorization != null)
-            {
-                int guardId = context.supplyTypeId(options.authorization.name);
-                this.guard = context.supplyGuard(NamespacedId.id(namespaceId, guardId));
-                this.credentials = options.authorization.credentials;
-                this.callbackUri = options.authorization.callback;
-                this.callbackParams = options.authorization.callbackParams;
-                this.expectIdentity = options.authorization.expectIdentity;
-                this.expectCredentials = options.authorization.expectCredentials;
-                this.attributes = options.authorization.attributes;
-                this.releaseOnEnd = options.authorization.releaseOnEnd;
-                this.session = options.authorization.session;
-            }
+            resourcesById.put(binding.id, newResources(binding, options, namespaceId));
 
             this.events = options.events;
 
             this.envelopeBootstrap = options.envelope;
             this.envelopeAssertions = options.envelopeAssertions;
-
-            if (binding.vault != null)
-            {
-                this.vault = context.supplyVault(binding.vaultId);
-                this.vaultAssertion = options.vaultAssertion;
-            }
 
             if (options.store != null)
             {
@@ -376,10 +349,50 @@ final class TestBindingFactory implements BindingHandler
         }
     }
 
+    private TestBindingResources newResources(
+        BindingConfig binding,
+        TestBindingOptionsConfig options,
+        int namespaceId)
+    {
+        final TestAuthorizationConfig authorization = options.authorization;
+
+        GuardHandler guard = null;
+        if (authorization != null)
+        {
+            int guardId = context.supplyTypeId(authorization.name);
+            guard = context.supplyGuard(NamespacedId.id(namespaceId, guardId));
+        }
+
+        VaultHandler vault = null;
+        if (binding.vault != null)
+        {
+            vault = context.supplyVault(binding.vaultId);
+        }
+
+        return authorization != null || vault != null
+            ? new TestBindingResources(
+                guard,
+                authorization != null ? authorization.credentials : null,
+                authorization != null ? authorization.callback : null,
+                authorization != null ? authorization.callbackParams : null,
+                authorization != null ? authorization.expectIdentity : null,
+                authorization != null ? authorization.expectCredentials : null,
+                authorization != null ? authorization.attributes : null,
+                authorization != null && authorization.releaseOnEnd,
+                authorization != null ? authorization.session : null,
+                vault,
+                vault != null ? options.vaultAssertion : null,
+                authorization != null && authorization.expectCredentialsEncrypted != null
+                    ? new TestEncryptedCredentials(vault, authorization.expectCredentialsEncrypted)
+                    : null)
+            : TestBindingResources.NONE;
+    }
+
     public void detach(
         BindingConfig binding)
     {
         bindings.remove(binding.id);
+        resourcesById.remove(binding.id);
     }
 
     @Override
@@ -399,8 +412,9 @@ final class TestBindingFactory implements BindingHandler
         MessageConsumer newStream =  null;
 
         TestBindingConfig binding = bindings.get(routedId);
+        TestBindingResources resources = resourcesById.getOrDefault(routedId, TestBindingResources.NONE);
 
-        if (guard == null)
+        if (resources.guard == null)
         {
             long authorization = begin.authorization();
             TestRouteConfig route = binding != null ? binding.resolve(authorization) : null;
@@ -644,6 +658,7 @@ final class TestBindingFactory implements BindingHandler
         private final long routedId;
         private final long initialId;
         private final long replyId;
+        private final TestBindingResources resources;
 
         private long authorization;
 
@@ -701,6 +716,7 @@ final class TestBindingFactory implements BindingHandler
             this.routedId = routedId;
             this.initialId = initialId;
             this.replyId = replyId;
+            this.resources = resourcesById.getOrDefault(routedId, TestBindingResources.NONE);
             this.authorization = authorization;
             this.target = resolvedId != 0L ? new TestTarget(routedId, resolvedId, authorization) : null;
             this.envelope = valueModels != null ? new TestModelEnvelope() : null;
@@ -745,20 +761,20 @@ final class TestBindingFactory implements BindingHandler
             long traceId,
             long authorization)
         {
-            if (guard == null || credentials == null)
+            if (resources.guard == null || resources.credentials == null)
             {
                 onAuthorized(traceId, authorization);
             }
             else
             {
-                guard.reauthorize(traceId, routedId, 0, credentials, new LongCompletionCallback()
+                resources.guard.reauthorize(traceId, routedId, 0, resources.credentials, new LongCompletionCallback()
                 {
                     @Override
                     public void completed(
                         long contextId,
                         long sessionId)
                     {
-                        if (sessionId == NEEDS_PREAUTHORIZE && callbackUri != null && !StreamState.initialClosed(state))
+                        if (sessionId == NEEDS_PREAUTHORIZE && resources.callbackUri != null && !StreamState.initialClosed(state))
                         {
                             doPreauthorizeAndCallback(traceId, authorization);
                         }
@@ -783,39 +799,40 @@ final class TestBindingFactory implements BindingHandler
             long traceId,
             long authorization)
         {
-            guard.preauthorize(traceId, routedId, 0, authorization, callbackUri, new CompletionCallback<String>()
-            {
-                @Override
-                public void completed(
-                    long contextId,
-                    String url)
+            resources.guard.preauthorize(traceId, routedId, 0, authorization, resources.callbackUri,
+                new CompletionCallback<String>()
                 {
-                    if (url == null)
+                    @Override
+                    public void completed(
+                        long contextId,
+                        String url)
+                    {
+                        if (url == null)
+                        {
+                            onAuthorized(traceId, NOT_AUTHORIZED);
+                        }
+                        else
+                        {
+                            doCallback(traceId, url);
+                        }
+                    }
+
+                    @Override
+                    public void failed(
+                        long contextId,
+                        Throwable ex)
                     {
                         onAuthorized(traceId, NOT_AUTHORIZED);
                     }
-                    else
-                    {
-                        doCallback(traceId, url);
-                    }
-                }
-
-                @Override
-                public void failed(
-                    long contextId,
-                    Throwable ex)
-                {
-                    onAuthorized(traceId, NOT_AUTHORIZED);
-                }
-            });
+                });
         }
 
         private void doCallback(
             long traceId,
             String url)
         {
-            String callbackResponse = buildCallbackResponse(callbackUri, url, callbackParams);
-            guard.reauthorize(traceId, routedId, 0, callbackResponse, new LongCompletionCallback()
+            String callbackResponse = buildCallbackResponse(resources.callbackUri, url, resources.callbackParams);
+            resources.guard.reauthorize(traceId, routedId, 0, callbackResponse, new LongCompletionCallback()
             {
                 @Override
                 public void completed(
@@ -981,31 +998,31 @@ final class TestBindingFactory implements BindingHandler
                 doInitialReset(traceId);
             }
 
-            if (vault != null && vaultAssertion != null)
+            if (resources.vault != null && resources.vaultAssertion != null)
             {
-                String key = vaultAssertion.key;
+                String key = resources.vaultAssertion.key;
                 if (key != null)
                 {
-                    vault.initKeys(List.of(key));
+                    resources.vault.initKeys(List.of(key));
                 }
 
-                String signer = vaultAssertion.signer;
+                String signer = resources.vaultAssertion.signer;
                 if (signer != null)
                 {
-                    vault.initSigners(List.of(signer));
+                    resources.vault.initSigners(List.of(signer));
                 }
 
-                String trust = vaultAssertion.trust;
-                boolean trustcacerts = vaultAssertion.trustcacerts;
+                String trust = resources.vaultAssertion.trust;
+                boolean trustcacerts = resources.vaultAssertion.trustcacerts;
                 if (trust != null || trustcacerts)
                 {
                     KeyStore cacerts = trustcacerts ? Trusted.cacerts(config) : null;
                     List<String> certRefs = trust != null ? List.of(trust) : emptyList();
-                    vault.initTrust(certRefs, cacerts);
+                    resources.vault.initTrust(certRefs, cacerts);
                 }
 
-                String secretKey = vaultAssertion.secretKey;
-                String wrap = vaultAssertion.wrap;
+                String secretKey = resources.vaultAssertion.secretKey;
+                String wrap = resources.vaultAssertion.wrap;
                 if (secretKey != null && wrap != null && !roundTripsSecretKey(secretKey, wrap))
                 {
                     doInitialReset(traceId);
@@ -1078,30 +1095,36 @@ final class TestBindingFactory implements BindingHandler
                 }
             }
 
-            if (guard != null && attributes != null && !attributes.isEmpty())
+            if (resources.guard != null && resources.attributes != null && !resources.attributes.isEmpty())
             {
-                for (Map.Entry<String, String> entry : attributes.entrySet())
+                for (Map.Entry<String, String> entry : resources.attributes.entrySet())
                 {
-                    if (!entry.getValue().equals(JsonStrings.asString(guard.attribute(authorization, entry.getKey()))))
+                    if (!entry.getValue().equals(JsonStrings.asString(resources.guard.attribute(authorization, entry.getKey()))))
                     {
                         doInitialReset(traceId);
                     }
                 }
             }
 
-            if (guard != null && expectIdentity != null &&
-                !expectIdentity.equals(guard.identity(authorization)))
+            if (resources.guard != null && resources.expectIdentity != null &&
+                !resources.expectIdentity.equals(resources.guard.identity(authorization)))
             {
                 doInitialReset(traceId);
             }
 
-            if (guard != null && expectCredentials != null &&
-                !expectCredentials.equals(guard.credentials(authorization)))
+            if (resources.guard != null && resources.expectCredentials != null &&
+                !resources.expectCredentials.equals(resources.guard.credentials(authorization)))
             {
                 doInitialReset(traceId);
             }
 
-            if (guard != null && session != null && !assertSession(traceId))
+            if (resources.guard != null && resources.expectCredentialsEncrypted != null &&
+                !resources.expectCredentialsEncrypted.verify(resources.guard.credentials(authorization)))
+            {
+                doInitialReset(traceId);
+            }
+
+            if (resources.guard != null && resources.session != null && !assertSession(traceId))
             {
                 doInitialReset(traceId);
             }
@@ -1119,31 +1142,33 @@ final class TestBindingFactory implements BindingHandler
         {
             boolean asserted = true;
 
-            asserted &= session.expiresAt == null || session.expiresAt == guard.expiresAt(authorization);
-            asserted &= session.expiringAt == null || session.expiringAt == guard.expiringAt(authorization);
+            asserted &= resources.session.expiresAt == null ||
+                resources.session.expiresAt == resources.guard.expiresAt(authorization);
+            asserted &= resources.session.expiringAt == null ||
+                resources.session.expiringAt == resources.guard.expiringAt(authorization);
 
-            if (session.challenges != null)
+            if (resources.session.challenges != null)
             {
-                for (Challenge challenge : session.challenges)
+                for (Challenge challenge : resources.session.challenges)
                 {
-                    asserted &= challenge.expect == guard.challenge(authorization, challenge.at);
+                    asserted &= challenge.expect == resources.guard.challenge(authorization, challenge.at);
                 }
             }
 
-            if (session.reauthorizations != null)
+            if (resources.session.reauthorizations != null)
             {
-                for (Reauthorization reauthorization : session.reauthorizations)
+                for (Reauthorization reauthorization : resources.session.reauthorizations)
                 {
                     asserted &= assertReauthorization(traceId, reauthorization);
                 }
             }
 
-            if (session.routeIdentity != null || session.routeAttributes != null)
+            if (resources.session.routeIdentity != null || resources.session.routeAttributes != null)
             {
                 asserted &= assertRouteGuarded();
             }
 
-            if (session.unknown)
+            if (resources.session.unknown)
             {
                 asserted &= assertUnknownSession(authorization + 1L) && assertUnknownSession(~authorization);
             }
@@ -1155,7 +1180,8 @@ final class TestBindingFactory implements BindingHandler
             long traceId,
             Reauthorization reauthorization)
         {
-            final long sessionId = guard.reauthorize(traceId, routedId, reauthorization.context, reauthorization.credentials);
+            final long sessionId =
+                resources.guard.reauthorize(traceId, routedId, reauthorization.context, reauthorization.credentials);
 
             final boolean resolved = switch (reauthorization.expect)
             {
@@ -1164,7 +1190,8 @@ final class TestBindingFactory implements BindingHandler
             default -> sessionId == NOT_AUTHORIZED;
             };
 
-            return resolved && (reauthorization.expiresAt == null || reauthorization.expiresAt == guard.expiresAt(sessionId));
+            return resolved &&
+                (reauthorization.expiresAt == null || reauthorization.expiresAt == resources.guard.expiresAt(sessionId));
         }
 
         private boolean assertRouteGuarded()
@@ -1175,14 +1202,14 @@ final class TestBindingFactory implements BindingHandler
 
             boolean asserted = guarded != null;
 
-            if (asserted && session.routeIdentity != null)
+            if (asserted && resources.session.routeIdentity != null)
             {
-                asserted = session.routeIdentity.equals(guarded.identity.apply(authorization));
+                asserted = resources.session.routeIdentity.equals(guarded.identity.apply(authorization));
             }
 
-            if (asserted && session.routeAttributes != null)
+            if (asserted && resources.session.routeAttributes != null)
             {
-                for (Map.Entry<String, String> entry : session.routeAttributes.entrySet())
+                for (Map.Entry<String, String> entry : resources.session.routeAttributes.entrySet())
                 {
                     asserted &= entry.getValue().equals(
                         JsonStrings.asString(guarded.attributes.apply(authorization, entry.getKey())));
@@ -1195,20 +1222,20 @@ final class TestBindingFactory implements BindingHandler
         private boolean assertUnknownSession(
             long sessionId)
         {
-            return guard.identity(sessionId) == null &&
-                guard.attribute(sessionId, "unknown") == null &&
-                guard.credentials(sessionId) == null &&
-                guard.expiresAt(sessionId) == GuardHandler.EXPIRES_NEVER &&
-                guard.expiringAt(sessionId) == GuardHandler.EXPIRES_NEVER &&
-                !guard.challenge(sessionId, 0L) &&
-                !guard.verify(sessionId, EMPTY_ROLES);
+            return resources.guard.identity(sessionId) == null &&
+                resources.guard.attribute(sessionId, "unknown") == null &&
+                resources.guard.credentials(sessionId) == null &&
+                resources.guard.expiresAt(sessionId) == GuardHandler.EXPIRES_NEVER &&
+                resources.guard.expiringAt(sessionId) == GuardHandler.EXPIRES_NEVER &&
+                !resources.guard.challenge(sessionId, 0L) &&
+                !resources.guard.verify(sessionId, EMPTY_ROLES);
         }
 
         private boolean roundTripsSecretKey(
             String secretKey,
             String wrap)
         {
-            SecretKeyManagerFactory factory = vault.initSecretKeys(List.of(secretKey));
+            SecretKeyManagerFactory factory = resources.vault.initSecretKeys(List.of(secretKey));
             SecretKeyManager manager = factory != null ? factory.getSecretKeyManager() : null;
             boolean roundTripped = false;
 
@@ -1790,9 +1817,10 @@ final class TestBindingFactory implements BindingHandler
 
         private void releaseSession()
         {
-            if (releaseOnEnd && guard != null && credentials != null && (authorization & MASK_AUTHORIZED) != 0)
+            if (resources.releaseOnEnd && resources.guard != null && resources.credentials != null &&
+                (authorization & MASK_AUTHORIZED) != 0)
             {
-                guard.deauthorize(authorization);
+                resources.guard.deauthorize(authorization);
             }
         }
 
@@ -1801,7 +1829,7 @@ final class TestBindingFactory implements BindingHandler
         {
             boolean verified = true;
 
-            if (releaseOnEnd && guard != null && guard.verify(authorization, EMPTY_ROLES))
+            if (resources.releaseOnEnd && resources.guard != null && resources.guard.verify(authorization, EMPTY_ROLES))
             {
                 doInitialReset(traceId);
                 verified = false;

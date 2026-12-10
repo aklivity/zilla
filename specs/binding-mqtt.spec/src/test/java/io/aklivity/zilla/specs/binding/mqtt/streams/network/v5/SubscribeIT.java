@@ -66,6 +66,15 @@ public class SubscribeIT
 
     @Test
     @Specification({
+        "${net}/subscribe.one.message.user.properties.large/client",
+        "${net}/subscribe.one.message.user.properties.large/server"})
+    public void shouldReceiveOneMessageWithLargeUserProperties() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/subscribe.receive.message.wildcard/client",
         "${net}/subscribe.receive.message.wildcard/server"})
     public void shouldReceiveOneMessageWithPatternTopic() throws Exception

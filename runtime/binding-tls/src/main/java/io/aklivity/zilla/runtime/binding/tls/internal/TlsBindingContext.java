@@ -19,6 +19,7 @@ import static io.aklivity.zilla.config.engine.KindConfig.CLIENT;
 import static io.aklivity.zilla.config.engine.KindConfig.PROXY;
 import static io.aklivity.zilla.config.engine.KindConfig.SERVER;
 
+import java.security.Provider;
 import java.util.EnumMap;
 import java.util.Map;
 
@@ -38,12 +39,13 @@ final class TlsBindingContext implements BindingContext
 
     TlsBindingContext(
         TlsConfiguration config,
+        Provider provider,
         EngineContext context)
     {
         Map<KindConfig, TlsStreamFactory> factories = new EnumMap<>(KindConfig.class);
-        factories.put(SERVER, new TlsServerFactory(config, context));
-        factories.put(PROXY, new TlsProxyFactory(config, context));
-        factories.put(CLIENT, new TlsClientFactory(config, context));
+        factories.put(SERVER, new TlsServerFactory(config, provider, context));
+        factories.put(PROXY, new TlsProxyFactory(config, provider, context));
+        factories.put(CLIENT, new TlsClientFactory(config, provider, context));
         this.factories = factories;
     }
 

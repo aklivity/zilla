@@ -21,12 +21,14 @@ import static io.aklivity.zilla.runtime.binding.tls.internal.types.ProxyInfoType
 import static io.aklivity.zilla.runtime.binding.tls.internal.types.ProxyInfoType.SECURE;
 import static io.aklivity.zilla.runtime.binding.tls.internal.types.ProxySecureInfoType.NAME;
 import static io.aklivity.zilla.runtime.common.x509.X509Fields.SUBJECT_CN;
+import static java.util.Collections.emptyList;
 import static java.util.Collections.singletonList;
 import static java.util.stream.Collectors.toList;
 import static javax.net.ssl.StandardConstants.SNI_HOST_NAME;
 
 import java.nio.charset.StandardCharsets;
 import java.security.KeyStore;
+import java.security.Provider;
 import java.security.SecureRandom;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateEncodingException;
@@ -64,6 +66,7 @@ import io.aklivity.zilla.runtime.binding.tls.internal.types.Array32FW;
 import io.aklivity.zilla.runtime.binding.tls.internal.types.ProxyAddressFW;
 import io.aklivity.zilla.runtime.binding.tls.internal.types.ProxyInfoFW;
 import io.aklivity.zilla.runtime.binding.tls.internal.types.stream.ProxyBeginExFW;
+import io.aklivity.zilla.runtime.common.lang.SSLEngineEx;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.security.Trusted;
@@ -87,6 +90,8 @@ public final class TlsBindingConfig
     public final List<TlsRouteConfig> routes;
     public final GuardHandler guard;
 
+    private final Provider provider;
+
     private SSLContext context;
     private TlsEventContext events;
     private TlsClientX509ExtendedKeyManager clientKeyManager;
@@ -97,8 +102,10 @@ public final class TlsBindingConfig
 
     public TlsBindingConfig(
         EngineContext context,
-        BindingConfig binding)
+        BindingConfig binding,
+        Provider provider)
     {
+        this.provider = provider;
         this.id = binding.id;
         this.vaultId = binding.vaultId;
         this.qname = binding.qname;
@@ -195,7 +202,9 @@ public final class TlsBindingConfig
             }
 
             String version = options.version != null ? options.version : "TLS";
-            SSLContext context = SSLContext.getInstance(version);
+            SSLContext context = provider != null
+                ? SSLContext.getInstance(version, provider)
+                : SSLContext.getInstance(version);
             context.init(keyManagers, trustManagers, random);
 
             this.context = context;
@@ -296,7 +305,7 @@ public final class TlsBindingConfig
                 .orElse(null);
     }
 
-    public SSLEngine newClientEngine(
+    public SSLEngineEx newClientEngine(
         long traceId,
         long authorization,
         TlsRouteConfig route,
@@ -306,9 +315,6 @@ public final class TlsBindingConfig
 
         if (context != null)
         {
-            engine = context.createSSLEngine();
-            engine.setUseClientMode(true);
-
             List<String> sni = options.sni;
             if (sni == null && beginEx != null)
             {
@@ -333,6 +339,13 @@ public final class TlsBindingConfig
                 }
             }
 
+            final String peerHost = sni != null && !sni.isEmpty() ? trimHostnameTrailingDot(sni.get(0)) : null;
+
+            engine = peerHost != null
+                ? context.createSSLEngine(peerHost, resolveDestinationPort(beginEx))
+                : context.createSSLEngine();
+            engine.setUseClientMode(true);
+
             final SSLParameters parameters = engine.getSSLParameters();
 
             if (clientHttpsIdentification)
@@ -347,6 +360,10 @@ public final class TlsBindingConfig
                         .map(SNIHostName::new)
                         .collect(toList());
                 parameters.setServerNames(serverNames);
+            }
+            else
+            {
+                parameters.setServerNames(emptyList());
             }
 
             if (alpn != null)
@@ -367,7 +384,7 @@ public final class TlsBindingConfig
             }
         }
 
-        return engine;
+        return engine != null ? SSLEngineEx.of(engine) : null;
     }
 
     /**
@@ -418,7 +435,7 @@ public final class TlsBindingConfig
         return certificate;
     }
 
-    public SSLEngine newServerEngine(
+    public SSLEngineEx newServerEngine(
         int port)
     {
         SSLEngine engine = null;
@@ -446,7 +463,7 @@ public final class TlsBindingConfig
             engine.setHandshakeApplicationProtocolSelector((ngin, alpns) -> selectAlpn(ngin, alpns, port));
         }
 
-        return engine;
+        return engine != null ? SSLEngineEx.of(engine) : null;
     }
 
     private static String asSelector(

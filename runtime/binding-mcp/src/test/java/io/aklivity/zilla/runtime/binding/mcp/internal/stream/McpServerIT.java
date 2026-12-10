@@ -317,6 +317,16 @@ public class McpServerIT
     }
 
     @Test
+    @Configuration("server.toolkit.yaml")
+    @Specification({
+        "${net}/tools.call.reject.unrouted/client",
+        "${app}/reject.request.method.unknown/server"})
+    public void shouldRejectToolsCallUnrouted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.yaml")
     @Specification({
         "${net}/reject.tools.call.without.content.length/client",
