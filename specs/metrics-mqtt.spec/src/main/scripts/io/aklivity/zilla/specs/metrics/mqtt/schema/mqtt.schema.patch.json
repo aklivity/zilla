@@ -1,0 +1,17 @@
+[
+  {
+    "op": "add",
+    "path": "/$defs/telemetry/metrics/items/enum/-",
+    "value": "mqtt.cache.dropped.at.most.once"
+  },
+  {
+    "op": "add",
+    "path": "/$defs/telemetry/metrics/items/enum/-",
+    "value": "mqtt.cache.blocked.publishes"
+  },
+  {
+    "op": "add",
+    "path": "/$defs/telemetry/metrics/items/enum/-",
+    "value": "mqtt.cache.rejected.oversize"
+  }
+]
