@@ -87,6 +87,15 @@ public class ConnectionManagementIT
 
     @Test
     @Specification({
+        "${net}/concurrent.requests.awaiting.response/client",
+        "${net}/concurrent.requests.awaiting.response/server" })
+    public void shouldProcessConcurrentRequestsAwaitingResponse() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/request.with.header.override/client",
         "${net}/request.with.header.override/server" })
     public void shouldSendRequestWithHeaderOverride() throws Exception
