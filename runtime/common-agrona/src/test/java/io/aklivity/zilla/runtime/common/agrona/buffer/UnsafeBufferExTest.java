@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.common.agrona.buffer;
 
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static java.lang.foreign.ValueLayout.JAVA_INT_UNALIGNED;
 import static java.nio.ByteOrder.BIG_ENDIAN;
 import static org.junit.Assert.assertArrayEquals;
@@ -71,6 +72,10 @@ public class UnsafeBufferExTest
                 {"heapArray", (BufferFactory) () -> new UnsafeBufferEx(new byte[256])},
                 {"heapArrayOffset", (BufferFactory) () -> new UnsafeBufferEx(new byte[512], 64, 256)},
                 {"heapByteBuffer", (BufferFactory) () -> new UnsafeBufferEx(ByteBuffer.allocate(256))},
+                {"heapByteBufferSlice",
+                    (BufferFactory) () -> new UnsafeBufferEx(ByteBuffer.wrap(new byte[512], 64, 256).slice())},
+                {"heapByteBufferSliceOffset",
+                    (BufferFactory) () -> new UnsafeBufferEx(ByteBuffer.wrap(new byte[512], 32, 400).slice(), 16, 256)},
                 {"directByteBuffer", (BufferFactory) () -> new UnsafeBufferEx(ByteBuffer.allocateDirect(256))},
                 {"directByteBufferOffset", (BufferFactory) () -> new UnsafeBufferEx(ByteBuffer.allocateDirect(512), 64, 256)},
                 {"heapSegment", (BufferFactory) () -> new UnsafeBufferEx(MemorySegment.ofArray(new byte[256]))},
@@ -230,6 +235,34 @@ public class UnsafeBufferExTest
 
             buffer.putNaturalPaddedIntAscii(32, 5, 42);
             assertEquals("00042", buffer.getStringWithoutLengthAscii(32, 5));
+        }
+
+        @Test
+        public void shouldAgreeAcrossByteBufferViewAndSegmentPaths()
+        {
+            final UnsafeBufferEx buffer = factory.create();
+
+            buffer.putBytes(0, new byte[] {9, 8, 7}, 0, 3);
+            assertEquals(9, buffer.getByte(0));
+            assertEquals(7, buffer.getByte(2));
+
+            buffer.putByte(10, (byte) 5);
+            final byte[] dst = new byte[1];
+            buffer.getBytes(10, dst, 0, 1);
+            assertEquals(5, dst[0]);
+
+            buffer.putBytes(20, ByteBuffer.wrap(new byte[] {4, 3, 2}), 0, 3);
+            assertEquals(4, buffer.getByte(20));
+            assertEquals(2, buffer.getByte(22));
+
+            final UnsafeBufferEx other = new UnsafeBufferEx(new byte[16]);
+            other.putBytes(0, new byte[] {1, 2, 3}, 0, 3);
+            buffer.putBytes(30, other, 0, 3);
+            assertEquals(1, buffer.getByte(30));
+            assertEquals(3, buffer.getByte(32));
+
+            assertEquals(buffer.getByte(0), buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustment()));
+            assertEquals(buffer.getByte(20), buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustment() + 20));
         }
 
         @Test
