@@ -224,6 +224,15 @@ public class McpKafkaProxyIT
     @Test
     @Configuration("proxy.produce.yaml")
     @Specification({
+        "${mcp}/tools.list.routed/client"})
+    public void shouldListToolsRouted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.all.yaml")
+    @Specification({
         "${mcp}/tools.list/client"})
     public void shouldListTools() throws Exception
     {
@@ -231,7 +240,7 @@ public class McpKafkaProxyIT
     }
 
     @Test
-    @Configuration("proxy.guarded.layered.yaml")
+    @Configuration("proxy.guarded.layered.all.yaml")
     @Specification({
         "${mcp}/tools.list.security.schemes/client"})
     public void shouldListToolsSecuritySchemes() throws Exception

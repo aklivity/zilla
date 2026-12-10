@@ -5,19 +5,19 @@ EXIT=0
 
 # GIVEN
 PORT="7183"
-INPUT='Hello Zilla!'
-EXPECTED='Hello Zilla!'
+RUN="$$"
+ATTEMPTS=10
+WORK=$(mktemp -d)
 echo \# Testing mqtt.kafka.proxy
 echo PORT="$PORT"
-echo INPUT="$INPUT"
-echo EXPECTED="$EXPECTED"
+echo RUN="$RUN"
 echo
 
 # WHEN
 
 for i in $(seq 1 5); do
   docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli \
-      mosquitto_pub --url mqtt://zilla.examples.dev:"$PORT"/zilla --message "Test"
+      mosquitto_pub -q 1 --url mqtt://zilla.examples.dev:"$PORT"/zilla --message "Test"
 
   if [ $? -eq 0 ]; then
     echo "✅ Zilla is reachable."
@@ -27,38 +27,46 @@ for i in $(seq 1 5); do
   sleep 2
 done
 
-WORK=$(mktemp -d)
-
+# a QoS 1 publish is acknowledged once it is in kafka, so a subscriber started after it only
+# receives newer messages; a subscribe that is still being established can miss a message, so
+# publish a fresh payload each second until the subscriber has received it
 docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli \
-  timeout 20s mosquitto_sub --url mqtt://zilla.examples.dev:"$PORT"/zilla > "$WORK/subscriber.out" &
+  timeout 20s mosquitto_sub --url mqtt://zilla.examples.dev:"$PORT"/zilla \
+  > "$WORK/received" 2> "$WORK/received.err" &
 SUB_PID=$!
 
-# the subscription becomes live in kafka after the SUBACK, so publish until the subscriber receives it,
-# ignoring any earlier message such as the reachability probe
-for i in $(seq 1 15); do
+: > "$WORK/published"
+for ATTEMPT in $(seq 1 "$ATTEMPTS"); do
+  EXPECTED="Hello Zilla! $RUN-$ATTEMPT"
+  echo "$EXPECTED" >> "$WORK/published"
+
   docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli \
-    mosquitto_pub --url mqtt://zilla.examples.dev:"$PORT"/zilla --message "$INPUT"
-  grep -qFx "$INPUT" "$WORK/subscriber.out" && break
+    mosquitto_pub -q 1 --url mqtt://zilla.examples.dev:"$PORT"/zilla --message "$EXPECTED"
+
   sleep 1
+  grep -qxF "$EXPECTED" "$WORK/received" && break
 done
 
 docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli pkill mosquitto_sub
-wait $SUB_PID
-OUTPUT=$(grep -Fx "$INPUT" "$WORK/subscriber.out" | head -1)
-if [ -n "$OUTPUT" ]; then RESULT=0; else RESULT=1; fi
-rm -rf "$WORK"
-echo RESULT="$RESULT"
+wait "$SUB_PID"
 
-# THEN
+# THEN the last published payload is received exactly once, and nothing else is received
+OUTPUT=$(grep -xF "$EXPECTED" "$WORK/received")
+UNEXPECTED=$(grep -cvxF -f "$WORK/published" "$WORK/received")
+echo ATTEMPT="$ATTEMPT"
 echo OUTPUT="$OUTPUT"
 echo EXPECTED="$EXPECTED"
+echo UNEXPECTED="$UNEXPECTED"
 echo
-if [ "$RESULT" -eq 0 ] && [ "$OUTPUT" = "$EXPECTED" ]; then
+if [ "$OUTPUT" = "$EXPECTED" ] && [ "$UNEXPECTED" = "0" ]; then
   echo ✅
 else
   echo ❌
+  cat "$WORK/received" "$WORK/received.err"
   EXIT=1
 fi
+
+rm -rf "$WORK"
 
 # GIVEN shared subscribers
 COUNT=20

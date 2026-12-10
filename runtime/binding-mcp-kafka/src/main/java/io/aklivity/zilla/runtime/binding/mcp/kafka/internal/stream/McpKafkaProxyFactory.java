@@ -922,6 +922,11 @@ public class McpKafkaProxyFactory implements BindingHandler
         final JsonArrayBuilder tools = Json.createArrayBuilder();
         for (String tool : TOOL_NAMES)
         {
+            if (!binding.routed(tool))
+            {
+                continue;
+            }
+
             final JsonObjectBuilder item = Json.createObjectBuilder().add("name", tool);
             item.add("title", buildToolTitle(tool));
             item.add("description", buildToolDescription(tool));

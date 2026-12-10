@@ -291,6 +291,52 @@ public interface GuardHandler
     }
 
     /**
+     * Async variant of {@link #preauthorize(long, long, long, long, String)} for callers
+     * prepared to wait for the pre-authorization URL, including one that is not yet
+     * available when the call is made.
+     * <p>
+     * A {@code null} result delivered to {@code completion} means pre-authorization is not
+     * applicable, exactly as a {@code null} return does from the synchronous overload. A
+     * guard whose result is still pending completes later, when it is ready, rather than
+     * answering {@code null} in the meantime.
+     * </p>
+     * <p>
+     * <b>Completes asynchronously, always.</b> {@code completion} fires <em>strictly
+     * later</em> than this call returns — never on the caller's stack, even when the guard
+     * could decide locally and inline. A guard that decides locally still defers delivery
+     * by one tick, typically via {@code EngineContext.dispatch}. The callback fires on the
+     * engine worker thread that invoked this method; an implementation doing off-thread
+     * work is responsible for hopping back onto that thread first. Exceptions raised while
+     * deciding are routed to {@link CompletionCallback#failed}, also strictly later than
+     * this call returns.
+     * </p>
+     * <p>
+     * The {@code contextId} supplied at the call site is echoed back through the
+     * callback so a single shared {@link CompletionCallback} instance can route
+     * results to the correct stream without per-call lambda capture.
+     * </p>
+     *
+     * @param traceId    the trace identifier for diagnostics
+     * @param bindingId  the binding identifier requesting authorization
+     * @param contextId  a context identifier (e.g., connection id), or {@code 0} if none
+     * @param sessionId  a session id already established for the request by another guard,
+     *                   or {@code 0} if none; the format and use are guard-specific
+     * @param callback   the URL the upstream should redirect the user back to once the
+     *                   pre-authorization step is complete; the guard treats this as
+     *                   opaque and embeds it on the returned URL in whatever form the
+     *                   upstream protocol requires
+     * @param completion callback invoked with the URL the user must visit, or {@code null}
+     *                   if not applicable
+     */
+    void preauthorize(
+        long traceId,
+        long bindingId,
+        long contextId,
+        long sessionId,
+        String callback,
+        CompletionCallback<String> completion);
+
+    /**
      * Generic completion handler for asynchronous guard operations, modelled after
      * {@link java.nio.channels.CompletionHandler}. The {@code contextId} supplied by
      * the caller is echoed back to both methods so a single shared callback instance
