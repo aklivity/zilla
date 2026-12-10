@@ -2645,7 +2645,7 @@ public final class MqttClientFactory implements MqttStreamFactory
                     final Flyweight publish = pending == null
                         ? mqttPublishV5RW.wrap(writeBuffer, DataFW.FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                             .typeAndFlags(publishNetworkTypeAndFlags)
-                            .remainingLength(2 + topicLength + varUint32Size(propertiesSize0) + propertiesSize0 +
+                            .remainingLength(2 + topicLength + Varuint32FW.sizeof(propertiesSize0) + propertiesSize0 +
                                 payloadSize + deferred)
                             .topicName(topic)
                             .properties(p -> p.length(propertiesSize0)
@@ -2653,7 +2653,7 @@ public final class MqttClientFactory implements MqttStreamFactory
                             .build()
                         : mqttPublishQosV5RW.wrap(writeBuffer, DataFW.FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                             .typeAndFlags(publishNetworkTypeAndFlags)
-                            .remainingLength(4 + topicLength + varUint32Size(propertiesSize0) + propertiesSize0 +
+                            .remainingLength(4 + topicLength + Varuint32FW.sizeof(propertiesSize0) + propertiesSize0 +
                                 payloadSize + deferred)
                             .topicName(topic)
                             .packetId(packetId)
@@ -2834,7 +2834,7 @@ public final class MqttClientFactory implements MqttStreamFactory
             final MqttConnectV5FW connect =
                 mqttConnectV5RW.wrap(writeBuffer, FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                     .typeAndFlags(0x10)
-                    .remainingLength(10 + varUint32Size(propertiesSize0) + propertiesSize0 + clientId.length() + 2 +
+                    .remainingLength(10 + Varuint32FW.sizeof(propertiesSize0) + propertiesSize0 + clientId.length() + 2 +
                         willSize + credentialsSize)
                     .protocolName(MQTT_PROTOCOL_NAME)
                     .protocolVersion(MQTT_PROTOCOL_VERSION)
@@ -2894,7 +2894,7 @@ public final class MqttClientFactory implements MqttStreamFactory
             final MqttSubscribeV5FW subscribe =
                 mqttSubscribeV5RW.wrap(writeBuffer, FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                     .typeAndFlags(0x82)
-                    .remainingLength(2 + varUint32Size(propertiesSize0) + propertiesSize0 + encodePayload.sizeof())
+                    .remainingLength(2 + Varuint32FW.sizeof(propertiesSize0) + propertiesSize0 + encodePayload.sizeof())
                     .packetId(packetId)
                     .properties(p -> p.length(propertiesSize0)
                         .value(propertyBuffer, 0, propertiesSize0))
@@ -3003,7 +3003,7 @@ public final class MqttClientFactory implements MqttStreamFactory
             final MqttDisconnectV5FW disconnect =
                 mqttDisconnectV5RW.wrap(writeBuffer, FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                     .typeAndFlags(0xe0)
-                    .remainingLength(1 + varUint32Size(propertySize0) + propertySize0)
+                    .remainingLength(1 + Varuint32FW.sizeof(propertySize0) + propertySize0)
                     .reasonCode(reasonCode & 0xff)
                     .properties(p -> p.length(propertySize0)
                         .value(propertyBuffer, 0, propertySize0))
@@ -4711,12 +4711,6 @@ public final class MqttClientFactory implements MqttStreamFactory
         int flags)
     {
         return (flags & MqttSessionFlags.WILL.value() << 1) != 0;
-    }
-
-    private static int varUint32Size(
-        int value)
-    {
-        return value < 0x80 ? 1 : value < 0x4000 ? 2 : value < 0x200000 ? 3 : 4;
     }
 
     private static int decodeConnackFlags(

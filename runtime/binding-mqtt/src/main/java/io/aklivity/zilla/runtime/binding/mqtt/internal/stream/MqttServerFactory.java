@@ -156,6 +156,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttWillMessageFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.String16FW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Varint32FW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Varuint32FW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.codec.BinaryFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.codec.MqttAckHeaderFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.codec.MqttConnackV4FW;
@@ -6734,7 +6735,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                     .wrap(writeBuffer,
                         DataFW.FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                         .typeAndFlags(publishNetworkTypeAndFlags)
-                        .remainingLength(2 + topicNameLength + varUint32Size(propertiesSize) + propertiesSize +
+                        .remainingLength(2 + topicNameLength + Varuint32FW.sizeof(propertiesSize) + propertiesSize +
                             payloadSize + deferred)
                         .topicName(topicName)
                         .properties(publishPropertiesBuilder)
@@ -6752,7 +6753,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                     .wrap(writeBuffer,
                         DataFW.FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                         .typeAndFlags(publishNetworkTypeAndFlags)
-                        .remainingLength(4 + topicNameLength + varUint32Size(propertiesSize) + propertiesSize +
+                        .remainingLength(4 + topicNameLength + Varuint32FW.sizeof(propertiesSize) + propertiesSize +
                             payloadSize + deferred)
                         .topicName(topicName)
                         .packetId(packetId)
@@ -7125,7 +7126,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             final MqttConnackV5FW connack =
                 mqttConnackV5RW.wrap(writeBuffer, FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                     .typeAndFlags(0x20)
-                    .remainingLength(2 + varUint32Size(propertiesSize0) + propertiesSize0)
+                    .remainingLength(2 + Varuint32FW.sizeof(propertiesSize0) + propertiesSize0)
                     .flags(flags)
                     .reasonCode(reasonCode & 0xff)
                     .properties(p -> p.length(propertiesSize0)
@@ -7276,7 +7277,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             final MqttDisconnectV5FW disconnect =
                 mqttDisconnectV5RW.wrap(writeBuffer, FIELD_OFFSET_PAYLOAD, writeBuffer.capacity())
                     .typeAndFlags(0xe0)
-                    .remainingLength(1 + varUint32Size(propertySize0) + propertySize0)
+                    .remainingLength(1 + Varuint32FW.sizeof(propertySize0) + propertySize0)
                     .reasonCode(reasonCode & 0xff)
                     .properties(p -> p.length(propertySize0)
                         .value(propertyBuffer, 0, propertySize0))
@@ -7289,8 +7290,8 @@ public final class MqttServerFactory implements MqttStreamFactory
             int fixedLength,
             int propertiesLength)
         {
-            final int remainingLength = fixedLength + varUint32Size(propertiesLength) + propertiesLength;
-            return 1 + varUint32Size(remainingLength) + remainingLength <= clientMaximumPacketSize;
+            final int remainingLength = fixedLength + Varuint32FW.sizeof(propertiesLength) + propertiesLength;
+            return 1 + Varuint32FW.sizeof(remainingLength) + remainingLength <= clientMaximumPacketSize;
         }
 
         private int sizeOfStringProperty(
@@ -10527,12 +10528,6 @@ public final class MqttServerFactory implements MqttStreamFactory
         int capabilities)
     {
         return (capabilities & WILDCARD_AVAILABLE_MASK) != 0;
-    }
-
-    private static int varUint32Size(
-        int value)
-    {
-        return value < 0x80 ? 1 : value < 0x4000 ? 2 : value < 0x200000 ? 3 : 4;
     }
 
     private static int resolveLegacySubscriptionId(
