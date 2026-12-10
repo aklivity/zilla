@@ -40,6 +40,7 @@ import io.aklivity.zilla.config.binding.mqtt.MqttCachePublish;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttBinding;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttCacheBacklog;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttCacheRegion;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttCacheRing;
@@ -66,6 +67,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttFlushExF
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttOffsetStateFlags;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttPublishBeginExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttPublishDataExFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttResetExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttSessionBeginExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttSessionDataKind;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttSubscribeBeginExFW;
@@ -131,6 +133,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final MqttBeginExFW.Builder mqttBeginExRW = new MqttBeginExFW.Builder();
     private final MqttDataExFW.Builder mqttDataExRW = new MqttDataExFW.Builder();
     private final MqttFlushExFW.Builder mqttFlushExRW = new MqttFlushExFW.Builder();
+    private final MqttResetExFW.Builder mqttResetExRW = new MqttResetExFW.Builder();
 
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
@@ -1106,6 +1109,23 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
         }
 
+        protected final void doInitialReset(
+            long traceId,
+            int reasonCode)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                final MqttResetExFW resetEx = mqttResetExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(mqttTypeId)
+                    .reasonCode(reasonCode)
+                    .build();
+
+                state = StreamState.closeInitial(state);
+                doReset(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId,
+                    authorization, resetEx);
+            }
+        }
+
         protected final int replyAvailable()
         {
             return (int) (replyMax - (replySeq - replyAck));
@@ -1492,6 +1512,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final long sequence = fits ? region.tryReserve(total) : -1L;
 
                 consumed = !fits || sequence >= 0L;
+
+                if (dataEx != null && !fits)
+                {
+                    doInitialReset(traceId, MqttReasonCodes.QUOTA_EXCEEDED & 0xff);
+                    doReplyAbort(traceId);
+                }
 
                 if (consumed)
                 {
@@ -3191,6 +3217,23 @@ public final class MqttCacheFactory implements MqttStreamFactory
         long traceId,
         long authorization)
     {
+        doReset(receiver, originId, routedId, streamId, sequence, acknowledge, state, maximum, traceId, authorization,
+            emptyRO);
+    }
+
+    private void doReset(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        Flyweight extension)
+    {
         final ResetFW reset = resetRW.wrap(writeBuffer, 0, writeBuffer.capacity())
             .originId(originId)
             .routedId(routedId)
@@ -3201,6 +3244,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             .maximum(maximum)
             .traceId(traceId)
             .authorization(authorization)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
             .build();
 
         receiver.accept(reset.typeId(), reset.buffer(), reset.offset(), reset.sizeof());
