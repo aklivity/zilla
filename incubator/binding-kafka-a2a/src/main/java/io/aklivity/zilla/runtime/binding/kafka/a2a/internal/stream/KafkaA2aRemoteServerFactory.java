@@ -210,6 +210,18 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     }
 
     @Override
+    public int originTypeId()
+    {
+        return kafkaTypeId;
+    }
+
+    @Override
+    public int routedTypeId()
+    {
+        return a2aTypeId;
+    }
+
+    @Override
     public MessageConsumer newStream(
         int msgTypeId,
         DirectBufferEx buffer,
