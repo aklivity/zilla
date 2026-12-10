@@ -1520,7 +1520,7 @@ public class EngineWorker implements EngineContext, Agent
         {
             ExporterRegistry exporter = registry.resolveExporter(exporterId);
             ExporterHandler handler = exporter.handler();
-            ExporterAgent agent = new ExporterAgent(config.exporterName(exporterId), handler);
+            ExporterAgent agent = new ExporterAgent(config.exporterName(exporterId), handler, errorHandler);
             AgentRunner runner = new AgentRunner(supplyIdleStrategy.apply(FALSE), errorHandler, null, agent);
             AgentRunner.startOnThread(runner);
             exportersById.put(exporterId, runner);

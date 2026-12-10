@@ -14,8 +14,14 @@
  */
 package io.aklivity.zilla.runtime.guard.jwt.internal;
 
+import java.util.List;
+import java.util.ServiceLoader;
+
+import io.aklivity.zilla.config.engine.factory.Factory;
 import io.aklivity.zilla.runtime.engine.Configuration;
 import io.aklivity.zilla.runtime.engine.guard.GuardFactorySpi;
+import io.aklivity.zilla.runtime.guard.jwt.ext.JwtGuardExt;
+import io.aklivity.zilla.runtime.guard.jwt.ext.JwtGuardExtFactorySpi;
 
 public final class JwtGuardFactorySpi implements GuardFactorySpi
 {
@@ -29,6 +35,10 @@ public final class JwtGuardFactorySpi implements GuardFactorySpi
     public JwtGuard create(
         Configuration config)
     {
-        return new JwtGuard(config);
+        List<JwtGuardExt> exts = Factory.instantiate(ServiceLoader.load(JwtGuardExtFactorySpi.class))
+            .stream()
+            .map(spi -> spi.create(config))
+            .toList();
+        return new JwtGuard(config, exts);
     }
 }

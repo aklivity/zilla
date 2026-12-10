@@ -51,6 +51,7 @@ import io.aklivity.zilla.runtime.common.jwt.JwtClaims;
 import io.aklivity.zilla.runtime.common.jwt.JwtException;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.guard.jwt.ext.JwtGuardExtHandler;
 
 public class JwtGuardHandler implements GuardHandler
 {
@@ -70,13 +71,16 @@ public class JwtGuardHandler implements GuardHandler
     private final Consumer<Runnable> dispatcher;
     private final LongFunction<String> credentialer;
     private final Clock clock;
+    private final List<JwtGuardExtHandler> exts;
 
     public JwtGuardHandler(
         JwtOptionsConfig options,
         EngineContext context,
         LongSupplier supplyAuthorizedId,
-        LongFunction<String> credentialer)
+        LongFunction<String> credentialer,
+        List<JwtGuardExtHandler> exts)
     {
+        this.exts = exts;
         this.issuer = options.issuer;
         this.audience = options.audience;
         this.roles = options.roles;
@@ -141,7 +145,14 @@ public class JwtGuardHandler implements GuardHandler
                 break authorize;
             }
 
-            Jws jws = Jws.parse(credentials);
+            String verifiable = transform(credentials);
+            if (verifiable == null)
+            {
+                reason = "Invalid credentials.";
+                break authorize;
+            }
+
+            Jws jws = Jws.parse(verifiable);
 
             String kid = jws.keyId();
             String alg = jws.algorithm();
@@ -204,7 +215,7 @@ public class JwtGuardHandler implements GuardHandler
             JwtSessionStore sessionStore = supplySessionStore(contextId);
             session = sessionStore.supplySession(identity, roles, attributes);
 
-            session.credentials = credentials;
+            session.credentials = verifiable;
             session.roles = roles;
             session.expiresAt = notAfter != null
                 ? Math.max(session.expiresAt, notAfter.toEpochMilli())
@@ -224,6 +235,23 @@ public class JwtGuardHandler implements GuardHandler
             event.authorizationFailed(traceId, bindingId, identity, reason);
         }
         return session != null ? session.authorized : NOT_AUTHORIZED;
+    }
+
+    private String transform(
+        String credentials)
+    {
+        String transformed = credentials;
+
+        for (JwtGuardExtHandler ext : exts)
+        {
+            transformed = ext.transform(transformed);
+            if (transformed == null)
+            {
+                break;
+            }
+        }
+
+        return transformed;
     }
 
     // a JWT is self-contained, so the decision above is always available locally; delivery is

@@ -71,6 +71,11 @@ public final class EngineInfo
         patches.addAll(embeddings.values().stream().map(EmbeddingInfo::schema).filter(Objects::nonNull).collect(toList()));
         patches.addAll(classifiers.values().stream().map(ClassifierInfo::schema).filter(Objects::nonNull).collect(toList()));
         patches.addAll(guards.values().stream().map(GuardInfo::schema).filter(Objects::nonNull).collect(toList()));
+        patches.addAll(guards.values().stream()
+            .flatMap(guard -> guard.extensions().stream())
+            .map(GuardExtInfo::schema)
+            .filter(Objects::nonNull)
+            .collect(toList()));
         patches.addAll(vaults.values().stream().map(VaultInfo::schema).filter(Objects::nonNull).collect(toList()));
         patches.addAll(exporters.values().stream().map(ExporterInfo::schema).filter(Objects::nonNull).collect(toList()));
         patches.addAll(stores.values().stream().map(StoreInfo::schema).filter(Objects::nonNull).collect(toList()));

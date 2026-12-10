@@ -28,6 +28,8 @@ import static org.hamcrest.Matchers.lessThan;
 import java.util.List;
 import java.util.concurrent.atomic.AtomicReference;
 
+import org.jboss.byteman.contrib.bmunit.BMRule;
+import org.jboss.byteman.contrib.bmunit.BMUnitRunner;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.DisableOnDebug;
@@ -35,6 +37,7 @@ import org.junit.rules.TestRule;
 import org.junit.rules.Timeout;
 import org.junit.runner.JUnitCore;
 import org.junit.runner.Result;
+import org.junit.runner.RunWith;
 import org.junit.runner.notification.Failure;
 
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
@@ -93,6 +96,15 @@ public class TestExporterIT
         assertThat(failure.getMessage(), containsString("expected 2 events, saw 1"));
         assertThat(failure.getMessage(), containsString("BINDING_TEST_CONNECTED"));
         assertThat(exporterThreads(), is(empty()));
+    }
+
+    @Test
+    public void shouldFailWithAssertionOnceWhenEngineClosesBeforeExporterThreadRuns() throws Exception
+    {
+        Failure failure = failureOf(MissingExporterStartsLateScenario.class);
+
+        assertThat(failure.getException(), instanceOf(AssertionError.class));
+        assertThat(failure.getMessage(), containsString("expected 2 events, saw 1"));
     }
 
     private static Failure failureOf(
@@ -196,6 +208,31 @@ public class TestExporterIT
 
         @Test
         @Configuration("server.event.exporter.missing.unobserved.yaml")
+        public void shouldRun() throws Exception
+        {
+        }
+    }
+
+    @RunWith(BMUnitRunner.class)
+    @BMRule(name = "exporter thread starts after engine close",
+        targetClass = "org.agrona.concurrent.AgentRunner",
+        targetMethod = "run()",
+        targetLocation = "ENTRY",
+        condition = "Thread.currentThread().getName().startsWith(\"engine/exporter\")",
+        action = "Thread.sleep(500L)")
+    public static class MissingExporterStartsLateScenario
+    {
+        private final EngineRule engine = new EngineRule()
+            .directory("target/zilla-itests")
+            .countersBufferCapacity(4096)
+            .configurationRoot("io/aklivity/zilla/specs/engine/config")
+            .clean();
+
+        @Rule
+        public final TestRule chain = engine;
+
+        @Test
+        @Configuration("server.event.exporter.missing.yaml")
         public void shouldRun() throws Exception
         {
         }
