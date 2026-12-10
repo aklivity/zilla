@@ -55,6 +55,17 @@ public class AguiA2aProxyIT
     }
 
     @Test
+    @Configuration("proxy.metrics.yaml")
+    @ScriptProperty("serverAddress \"zilla://streams/a2a0\"")
+    @Specification({
+        "${agui}/interrupt.input.required/client",
+        "${agent}/interrupt.input.required/server"})
+    public void shouldRecordMessageStreamMetric() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.yaml")
     @ScriptProperty("serverAddress \"zilla://streams/a2a0\"")
     @Specification({
