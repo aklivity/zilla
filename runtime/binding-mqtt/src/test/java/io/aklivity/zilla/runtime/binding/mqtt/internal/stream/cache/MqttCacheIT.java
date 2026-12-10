@@ -39,6 +39,7 @@ public class MqttCacheIT
 {
     private static final String ENGINE_WORKERS_NAME = "zilla.engine.workers";
     private static final String ENGINE_ROUTER_NAME = "zilla.engine.router";
+    private static final String CACHE_RING_CAPACITY_NAME = "zilla.binding.mqtt.cache.ring.capacity";
 
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("network", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/network")
@@ -292,6 +293,17 @@ public class MqttCacheIT
     @Specification({
         "${network}/publish.qos2.deliver.two.messages.in.order/client"})
     public void shouldPublishQos2DeliverTwoMessagesInOrderThroughServer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "1024")
+    @Specification({
+        "${downstream}/publish.qos0.many.messages.upstream.pending/client",
+        "${upstream}/publish.qos0.skip.overwritten.messages/server"})
+    public void shouldPublishQos0SkipOverwrittenMessages() throws Exception
     {
         k3po.finish();
     }

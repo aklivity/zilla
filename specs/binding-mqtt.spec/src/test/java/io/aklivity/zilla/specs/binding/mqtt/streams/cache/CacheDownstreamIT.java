@@ -210,6 +210,15 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
+        "${downstream}/publish.qos0.many.messages.upstream.pending/client",
+        "${downstream}/publish.qos0.many.messages.upstream.pending/server"})
+    public void shouldPublishQos0ManyMessagesUpstreamPending() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${downstream}/publish.qos2.acknowledged/client",
         "${downstream}/publish.qos2.acknowledged/server"})
     public void shouldPublishQos2Acknowledged() throws Exception

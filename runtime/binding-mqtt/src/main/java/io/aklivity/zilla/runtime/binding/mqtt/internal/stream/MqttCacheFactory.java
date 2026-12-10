@@ -405,8 +405,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void deliver(
             Message message)
         {
-            retain(message);
-            route(message);
+            if (message.valid())
+            {
+                retain(message);
+                route(message);
+            }
         }
 
         private void forward(
@@ -1502,7 +1505,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
             if (expiry != null)
             {
-                queue.removeIf(d -> deliveryQos(d) == 0);
+                queue.removeIf(d -> !d.message.valid() || deliveryQos(d) == 0);
                 cache.discardDetached(clientId);
                 cache.detached.put(clientId, this);
                 signaler.signalAt(System.currentTimeMillis() + expiry * 1000L, WILL_SIGNAL_ID, id ->
@@ -1746,26 +1749,37 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void dispatch(
             Message message)
         {
-            final int qos = message.publish().qos();
-            final int retain = message.flags & RETAIN_FLAG;
-
-            UpstreamPublishStream[] streams = publishes.get(message.topic);
-            if (streams == null)
+            if (message.valid())
             {
-                streams = new UpstreamPublishStream[UPSTREAM_PUBLISH_SLOTS];
-                publishes.put(message.topic, streams);
-            }
+                final int qos = message.publish().qos();
+                final int retain = message.flags & RETAIN_FLAG;
 
-            final int slot = publishSlot(qos, retain);
-            UpstreamPublishStream stream = streams[slot];
-            if (stream == null)
+                UpstreamPublishStream[] streams = publishes.get(message.topic);
+                if (streams == null)
+                {
+                    streams = new UpstreamPublishStream[UPSTREAM_PUBLISH_SLOTS];
+                    publishes.put(message.topic, streams);
+                }
+
+                final int slot = publishSlot(qos, retain);
+                UpstreamPublishStream stream = streams[slot];
+                if (stream == null)
+                {
+                    stream = new UpstreamPublishStream(this, message.topic, qos, retain);
+                    stream.doInitialBegin();
+                    streams[slot] = stream;
+                }
+
+                stream.enqueue(message, qos == 0 ? NO_PACKET_ID : allocatePacketId(), pendingAcks.remove(message));
+            }
+            else
             {
-                stream = new UpstreamPublishStream(this, message.topic, qos, retain);
-                stream.doInitialBegin();
-                streams[slot] = stream;
+                final Runnable acknowledged = pendingAcks.remove(message);
+                if (acknowledged != null)
+                {
+                    acknowledged.run();
+                }
             }
-
-            stream.enqueue(message, qos == 0 ? NO_PACKET_ID : allocatePacketId(), pendingAcks.remove(message));
         }
 
         private void release(
