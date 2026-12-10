@@ -81,4 +81,13 @@ public class CacheNetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${network}/publish.qos1.reject.upstream.failure/client",
+        "${network}/publish.qos1.reject.upstream.failure/server"})
+    public void shouldPublishQos1RejectUpstreamFailure() throws Exception
+    {
+        k3po.finish();
+    }
 }
