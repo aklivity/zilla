@@ -86,6 +86,57 @@ public class McpKafkaOptionsConfigAdapterTest
     }
 
     @Test
+    public void shouldReadTlsOption()
+    {
+        String yaml =
+                """
+                servers:
+                  - localhost:9092
+                tls: false
+                """;
+
+        McpKafkaOptionsConfig options = jsonb.fromJson(yaml, McpKafkaOptionsConfig.class);
+
+        assertThat(options, not(nullValue()));
+        assertThat(options.tls, equalTo(false));
+    }
+
+    @Test
+    public void shouldDefaultTlsOptionToUnset()
+    {
+        String yaml =
+                """
+                servers:
+                  - localhost:9092
+                """;
+
+        McpKafkaOptionsConfig options = jsonb.fromJson(yaml, McpKafkaOptionsConfig.class);
+
+        assertThat(options.tls, nullValue());
+    }
+
+    @Test
+    public void shouldWriteTlsOption()
+    {
+        McpKafkaOptionsConfig options = McpKafkaOptionsConfig.builder()
+            .server()
+                .host("localhost")
+                .port(9092)
+                .build()
+            .tls(true)
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+                """
+                servers:
+                  - "localhost:9092"
+                tls: true
+                """));
+    }
+
+    @Test
     public void shouldReadAuthorizationOptions()
     {
         String yaml = """

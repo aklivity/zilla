@@ -33,6 +33,7 @@ public final class McpKafkaOptionsConfigBuilder<T> extends ConfigBuilder<T, McpK
     private List<KafkaServerConfig> servers;
     private KafkaAuthorizationConfig authorization;
     private List<KafkaTopicConfig> topics;
+    private Boolean tls;
 
     McpKafkaOptionsConfigBuilder(
         Function<OptionsConfig, T> mapper)
@@ -85,9 +86,16 @@ public final class McpKafkaOptionsConfigBuilder<T> extends ConfigBuilder<T, McpK
         return KafkaTopicConfig.builder(this::topic);
     }
 
+    public McpKafkaOptionsConfigBuilder<T> tls(
+        Boolean tls)
+    {
+        this.tls = tls;
+        return this;
+    }
+
     @Override
     public T build()
     {
-        return mapper.apply(new McpKafkaOptionsConfig(servers, authorization, topics));
+        return mapper.apply(new McpKafkaOptionsConfig(servers, authorization, topics, tls));
     }
 }

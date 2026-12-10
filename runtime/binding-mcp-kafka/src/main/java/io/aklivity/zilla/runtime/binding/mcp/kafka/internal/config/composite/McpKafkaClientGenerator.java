@@ -60,7 +60,9 @@ public final class McpKafkaClientGenerator
         EngineContext context)
     {
         McpKafkaOptionsConfig options = (McpKafkaOptionsConfig) binding.options;
-        boolean secure = options.authorization != null || binding.vault != null;
+        boolean secure = options.tls != null
+            ? options.tls
+            : options.authorization != null || binding.vault != null;
 
         NamespaceConfig namespace = NamespaceConfig.builder()
             .name("%s/mcp-kafka".formatted(binding.qname))

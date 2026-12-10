@@ -104,6 +104,70 @@ public class McpKafkaClientGeneratorTest
     }
 
     @Test
+    public void shouldUsePlaintextForAuthorizationWhenTlsDisabled()
+    {
+        when(context.supplyBindingId(any(NamespaceConfig.class), any(BindingConfig.class))).thenReturn(0L);
+
+        McpKafkaOptionsConfig options = McpKafkaOptionsConfig.builder()
+            .server()
+                .host("localhost")
+                .port(9092)
+                .build()
+            .authorization()
+                .name("guard0")
+                .credentials()
+                    .mechanism("plain")
+                    .username("username")
+                    .password("password")
+                    .build()
+                .build()
+            .tls(false)
+            .build();
+
+        BindingConfig binding = GenericBindingConfig.builder()
+            .namespace("test")
+            .name("mcp0")
+            .type("mcp-kafka")
+            .kind(KindConfig.CLIENT)
+            .options(options)
+            .build();
+
+        McpKafkaCompositeConfig composite = generator.generate(binding, context);
+
+        List<BindingConfig> bindings = composite.namespaces.get(0).bindings;
+        assertThat(findBinding(bindings, "kafka_client0").routes.get(0).exit, equalTo("tcp_client0"));
+        assertThat(bindings.stream().anyMatch(b -> "tls_client0".equals(b.name)), equalTo(false));
+    }
+
+    @Test
+    public void shouldUseTlsWithoutAuthorizationWhenTlsEnabled()
+    {
+        when(context.supplyBindingId(any(NamespaceConfig.class), any(BindingConfig.class))).thenReturn(0L);
+
+        McpKafkaOptionsConfig options = McpKafkaOptionsConfig.builder()
+            .server()
+                .host("localhost")
+                .port(9092)
+                .build()
+            .tls(true)
+            .build();
+
+        BindingConfig binding = GenericBindingConfig.builder()
+            .namespace("test")
+            .name("mcp0")
+            .type("mcp-kafka")
+            .kind(KindConfig.CLIENT)
+            .options(options)
+            .build();
+
+        McpKafkaCompositeConfig composite = generator.generate(binding, context);
+
+        List<BindingConfig> bindings = composite.namespaces.get(0).bindings;
+        assertThat(findBinding(bindings, "kafka_client0").routes.get(0).exit, equalTo("tls_client0"));
+        assertThat(findBinding(bindings, "tls_client0").routes.get(0).exit, equalTo("tcp_client0"));
+    }
+
+    @Test
     public void shouldPropagateAuthorization()
     {
         when(context.supplyBindingId(any(NamespaceConfig.class), any(BindingConfig.class))).thenReturn(0L);

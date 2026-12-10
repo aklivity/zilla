@@ -153,6 +153,11 @@
                             {
                                 "$ref": "#/$defs/options/binding/kafka/authorization"
                             },
+                            "tls":
+                            {
+                                "title": "TLS",
+                                "type": "boolean"
+                            },
                             "topics":
                             {
                                 "title": "Topics",

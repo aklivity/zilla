@@ -97,6 +97,14 @@ public class SchemaTest
     }
 
     @Test
+    public void shouldValidateClientTls()
+    {
+        JsonObject config = schema.validate("client.tls.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
     public void shouldValidateClientVault()
     {
         JsonObject config = schema.validate("client.vault.yaml");

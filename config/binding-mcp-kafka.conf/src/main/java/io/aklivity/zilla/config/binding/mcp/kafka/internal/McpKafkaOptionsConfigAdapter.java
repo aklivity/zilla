@@ -42,6 +42,7 @@ public final class McpKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     private static final String CREDENTIALS_PASSWORD_NAME = "password";
     private static final String CREDENTIALS_TOKEN_NAME = "token";
     private static final String OAUTHBEARER_MECHANISM = "oauthbearer";
+    private static final String TLS_NAME = "tls";
     private static final String TOPICS_NAME = "topics";
     private static final String TOPIC_NAME_NAME = "name";
     private static final String TOPIC_KEY_NAME = "key";
@@ -89,6 +90,11 @@ public final class McpKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
             authorizations.add(mcpKafkaOptions.authorization.name, authorization);
 
             object.add(AUTHORIZATION_NAME, authorizations);
+        }
+
+        if (mcpKafkaOptions.tls != null)
+        {
+            object.add(TLS_NAME, mcpKafkaOptions.tls);
         }
 
         if (mcpKafkaOptions.topics != null &&
@@ -176,6 +182,11 @@ public final class McpKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
                         .build()
                     .build();
             }
+        }
+
+        if (object.containsKey(TLS_NAME))
+        {
+            options.tls(object.getBoolean(TLS_NAME));
         }
 
         if (object.containsKey(TOPICS_NAME))

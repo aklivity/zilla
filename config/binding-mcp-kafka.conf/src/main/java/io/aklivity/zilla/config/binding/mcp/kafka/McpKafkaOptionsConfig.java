@@ -27,6 +27,7 @@ public final class McpKafkaOptionsConfig extends OptionsConfig
     public final List<KafkaServerConfig> servers;
     public final KafkaAuthorizationConfig authorization;
     public final List<KafkaTopicConfig> topics;
+    public final Boolean tls;
 
     public static McpKafkaOptionsConfigBuilder<McpKafkaOptionsConfig> builder()
     {
@@ -42,11 +43,13 @@ public final class McpKafkaOptionsConfig extends OptionsConfig
     McpKafkaOptionsConfig(
         List<KafkaServerConfig> servers,
         KafkaAuthorizationConfig authorization,
-        List<KafkaTopicConfig> topics)
+        List<KafkaTopicConfig> topics,
+        Boolean tls)
     {
         super(null, null);
         this.servers = servers;
         this.authorization = authorization;
         this.topics = topics;
+        this.tls = tls;
     }
 }
