@@ -411,7 +411,7 @@ public final class Map16FWGenerator extends ParameterizedTypeSpecGenerator
                 .addParameter(typeVarKB, "keyRW")
                 .addParameter(typeVarVB, "valueRW")
                 .addParameter(ByteOrder.class, "byteOrder")
-                .addStatement("super(new Map16FW<>(keyRO, valueRO))")
+                .addStatement("super(new Map16FW<>(keyRO, valueRO, byteOrder))")
                 .addStatement("this.keyRW = keyRW")
                 .addStatement("this.valueRW = valueRW")
                 .addStatement("this.byteOrder = byteOrder")

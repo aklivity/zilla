@@ -43,6 +43,7 @@ import org.junit.Test;
 import io.aklivity.zilla.config.guard.x509.X509OptionsConfig;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler.CompletionCallback;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
 
 public class X509GuardHandlerTest
@@ -383,6 +384,49 @@ public class X509GuardHandlerTest
         assertThat(completed[0], equalTo(101L));
         assertThat(completed[1], not(equalTo(Long.MIN_VALUE)));
         assertThat(guard.identity(completed[1]), equalTo("platform.example.com"));
+    }
+
+    @Test
+    public void shouldDeferAsyncPreauthorize()
+    {
+        Deque<Runnable> dispatched = new ArrayDeque<>();
+        doAnswer(invocation -> dispatched.add(invocation.getArgument(0))).when(context).dispatch(any());
+
+        X509GuardHandler handler = newGuard(X509OptionsConfig.builder()
+            .identity("subject.cn")
+            .build());
+
+        long[] completedContextId = new long[] { Long.MIN_VALUE };
+        String[] completedUrl = new String[] { "pending" };
+        CompletionCallback<String> completion = new CompletionCallback<>()
+        {
+            @Override
+            public void completed(
+                long contextId,
+                String url)
+            {
+                completedContextId[0] = contextId;
+                completedUrl[0] = url;
+            }
+
+            @Override
+            public void failed(
+                long contextId,
+                Throwable ex)
+            {
+                throw new AssertionError("unexpected failure", ex);
+            }
+        };
+
+        handler.preauthorize(0L, 0L, 101L, 0L, null, completion);
+
+        assertThat("completed on the caller's stack", completedUrl[0], equalTo("pending"));
+        assertThat(dispatched.size(), equalTo(1));
+
+        dispatched.remove().run();
+
+        assertThat(completedContextId[0], equalTo(101L));
+        assertThat(completedUrl[0], nullValue());
     }
 
     private static X509OptionsConfig roles()

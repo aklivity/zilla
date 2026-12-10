@@ -702,6 +702,17 @@ public class MqttKafkaSubscribeProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Specification({
+        "${mqtt}/subscribe.retained.messages.qos1.ack.before.caught.up/client",
+        "${kafka}/subscribe.retained.messages.qos1.ack.before.caught.up/server"})
+    public void shouldSubscribeRetainedMessagesQoS1AckBeforeCaughtUp() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
         "${mqtt}/subscribe.close.qos1.outbound/client",

@@ -56,6 +56,15 @@ public class KafkaFetchIT
 
     @Test
     @Specification({
+        "${kafka}/reliable.unary.rpc.bounded.window/client",
+        "${kafka}/reliable.unary.rpc.bounded.window/server"})
+    public void shouldStreamReliableUnaryRpcBoundedWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/reject.request.body.unary.rpc/client",
         "${kafka}/reject.request.body.unary.rpc/server"})
     public void shouldRejectRequestBodyUnaryRpc() throws Exception

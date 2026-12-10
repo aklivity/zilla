@@ -226,8 +226,10 @@ public final class SafeBuffer implements AtomicBufferEx
         else
         {
             byteArray = BufferUtil.array(buffer);
-            addressOffset = BufferUtil.ARRAY_BASE_OFFSET + buffer.arrayOffset();
-            segment = MemorySegment.ofArray(byteArray);
+            final int arrayOffset = buffer.arrayOffset();
+            addressOffset = BufferUtil.ARRAY_BASE_OFFSET + arrayOffset;
+            final MemorySegment candidate = MemorySegment.ofArray(byteArray);
+            segment = arrayOffset == 0 ? candidate : candidate.asSlice(arrayOffset);
         }
         capacity = buffer.capacity();
         wrapAdjustment = 0;
@@ -250,8 +252,10 @@ public final class SafeBuffer implements AtomicBufferEx
         else
         {
             byteArray = BufferUtil.array(buffer);
-            addressOffset = BufferUtil.ARRAY_BASE_OFFSET + buffer.arrayOffset() + offset;
-            segment = MemorySegment.ofArray(byteArray);
+            final int arrayOffset = buffer.arrayOffset();
+            addressOffset = BufferUtil.ARRAY_BASE_OFFSET + arrayOffset + offset;
+            final MemorySegment candidate = MemorySegment.ofArray(byteArray);
+            segment = arrayOffset == 0 ? candidate : candidate.asSlice(arrayOffset);
         }
         capacity = length;
         wrapAdjustment = offset;
@@ -1566,7 +1570,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int value)
     {
-        return putStringWithoutLengthAscii(index, Integer.toString(value));
+        return AsciiDigits.putSigned(this, index, value);
     }
 
     @Override
@@ -1574,7 +1578,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         int value)
     {
-        return putStringWithoutLengthAscii(index, Integer.toUnsignedString(value));
+        return AsciiDigits.putUnsigned(this, index, Integer.toUnsignedLong(value));
     }
 
     @Override
@@ -1583,18 +1587,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int length,
         int value)
     {
-        final String str = Integer.toUnsignedString(value);
-        final int padding = length - str.length();
-        if (padding < 0)
-        {
-            throw new NumberFormatException(
-                String.format("value=%d too large for length=%d", value, length));
-        }
-        for (int i = 0; i < padding; i++)
-        {
-            segment.set(BYTE_LAYOUT, wrapAdjustment + index + i, (byte) '0');
-        }
-        putStringWithoutLengthAscii(index + padding, str);
+        AsciiDigits.putPaddedUnsignedInt(this, index, length, value);
     }
 
     @Override
@@ -1620,7 +1613,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long value)
     {
-        return putStringWithoutLengthAscii(index, Long.toUnsignedString(value));
+        return AsciiDigits.putUnsigned(this, index, value);
     }
 
     @Override
@@ -1628,7 +1621,7 @@ public final class SafeBuffer implements AtomicBufferEx
         int index,
         long value)
     {
-        return putStringWithoutLengthAscii(index, Long.toString(value));
+        return AsciiDigits.putSigned(this, index, value);
     }
 
     // -----------------------------------------------------------------------

@@ -22,6 +22,7 @@ import static org.agrona.IoUtil.unmap;
 import java.io.File;
 import java.nio.MappedByteBuffer;
 import java.nio.file.Path;
+import java.util.function.LongConsumer;
 
 import org.agrona.CloseHelper;
 
@@ -53,6 +54,12 @@ public final class BufferPoolLayout implements AutoCloseable
     {
         private int slotCount;
         private int slotCapacity;
+        private int maxSpanCapacity = DefaultBufferPool.DEFAULT_MAX_SPAN_CAPACITY;
+        private int maxOverflowSpanCapacity;
+        private int overflowCapacity;
+        private LongConsumer refusals = value -> {};
+        private LongConsumer overflows = value -> {};
+        private LongConsumer overflowUsage = value -> {};
         private Path path;
         private boolean readonly;
 
@@ -67,6 +74,48 @@ public final class BufferPoolLayout implements AutoCloseable
             int slotCapacity)
         {
             this.slotCapacity = slotCapacity;
+            return this;
+        }
+
+        public Builder maxSpanCapacity(
+            int maxSpanCapacity)
+        {
+            this.maxSpanCapacity = maxSpanCapacity;
+            return this;
+        }
+
+        public Builder maxOverflowSpanCapacity(
+            int maxOverflowSpanCapacity)
+        {
+            this.maxOverflowSpanCapacity = maxOverflowSpanCapacity;
+            return this;
+        }
+
+        public Builder overflowCapacity(
+            int overflowCapacity)
+        {
+            this.overflowCapacity = overflowCapacity;
+            return this;
+        }
+
+        public Builder refusals(
+            LongConsumer refusals)
+        {
+            this.refusals = refusals;
+            return this;
+        }
+
+        public Builder overflows(
+            LongConsumer overflows)
+        {
+            this.overflows = overflows;
+            return this;
+        }
+
+        public Builder overflowUsage(
+            LongConsumer overflowUsage)
+        {
+            this.overflowUsage = overflowUsage;
             return this;
         }
 
@@ -90,7 +139,7 @@ public final class BufferPoolLayout implements AutoCloseable
 
             if (!readonly)
             {
-                final int slotCountIndex = (slotCapacity + Long.BYTES) * slotCount;
+                final int slotCountIndex = (slotCapacity + DefaultBufferPool.TRAILER_ENTRY_LENGTH) * slotCount;
                 final int totalLength = slotCountIndex + Integer.BYTES;
                 CloseHelper.close(createEmptyFile(layoutFile, totalLength));
 
@@ -110,10 +159,11 @@ public final class BufferPoolLayout implements AutoCloseable
                 final int slotCountIndex = totalLength - Integer.BYTES;
 
                 slotCount = mapped.getInt(slotCountIndex);
-                slotCapacity = slotCountIndex / slotCount - Long.BYTES;
+                slotCapacity = slotCountIndex / slotCount - DefaultBufferPool.TRAILER_ENTRY_LENGTH;
             }
 
-            return new BufferPoolLayout(new DefaultBufferPool(slotCapacity, slotCount, mapped));
+            return new BufferPoolLayout(new DefaultBufferPool(slotCapacity, slotCount, maxSpanCapacity, maxOverflowSpanCapacity,
+                overflowCapacity, mapped, refusals, overflows, overflowUsage));
         }
     }
 }

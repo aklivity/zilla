@@ -5,19 +5,19 @@ EXIT=0
 
 # GIVEN
 PORT="7183"
-INPUT='Hello Zilla!'
-EXPECTED='Hello Zilla!'
+RUN="$$"
+ATTEMPTS=10
+WORK=$(mktemp -d)
 echo \# Testing mqtt.kafka.proxy
 echo PORT="$PORT"
-echo INPUT="$INPUT"
-echo EXPECTED="$EXPECTED"
+echo RUN="$RUN"
 echo
 
 # WHEN
 
 for i in $(seq 1 5); do
   docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli \
-      mosquitto_pub --url mqtt://zilla.examples.dev:"$PORT"/zilla --message "Test"
+      mosquitto_pub -q 1 --url mqtt://zilla.examples.dev:"$PORT"/zilla --message "Test"
 
   if [ $? -eq 0 ]; then
     echo "✅ Zilla is reachable."
@@ -27,33 +27,46 @@ for i in $(seq 1 5); do
   sleep 2
 done
 
-OUTPUT=$(
-  docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli \
-    timeout 5s mosquitto_sub --url mqtt://zilla.examples.dev:"$PORT"/zilla &
+# a QoS 1 publish is acknowledged once it is in kafka, so a subscriber started after it only
+# receives newer messages; a subscribe that is still being established can miss a message, so
+# publish a fresh payload each second until the subscriber has received it
+docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli \
+  timeout 20s mosquitto_sub --url mqtt://zilla.examples.dev:"$PORT"/zilla \
+  > "$WORK/received" 2> "$WORK/received.err" &
+SUB_PID=$!
 
-  SUB_PID=$!
+: > "$WORK/published"
+for ATTEMPT in $(seq 1 "$ATTEMPTS"); do
+  EXPECTED="Hello Zilla! $RUN-$ATTEMPT"
+  echo "$EXPECTED" >> "$WORK/published"
+
+  docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli \
+    mosquitto_pub -q 1 --url mqtt://zilla.examples.dev:"$PORT"/zilla --message "$EXPECTED"
 
   sleep 1
+  grep -qxF "$EXPECTED" "$WORK/received" && break
+done
 
-  docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli \
-    mosquitto_pub --url mqtt://zilla.examples.dev:"$PORT"/zilla --message "$INPUT"
+docker compose -p zilla-mqtt-kafka-proxy exec -T mosquitto-cli pkill mosquitto_sub
+wait "$SUB_PID"
 
-  wait $SUB_PID
-)
-
-RESULT=$?
-echo RESULT="$RESULT"
-
-# THEN
+# THEN the last published payload is received exactly once, and nothing else is received
+OUTPUT=$(grep -xF "$EXPECTED" "$WORK/received")
+UNEXPECTED=$(grep -cvxF -f "$WORK/published" "$WORK/received")
+echo ATTEMPT="$ATTEMPT"
 echo OUTPUT="$OUTPUT"
 echo EXPECTED="$EXPECTED"
+echo UNEXPECTED="$UNEXPECTED"
 echo
-if [ "$RESULT" -eq 0 ] && [ "$OUTPUT" = "$EXPECTED" ]; then
+if [ "$OUTPUT" = "$EXPECTED" ] && [ "$UNEXPECTED" = "0" ]; then
   echo ✅
 else
   echo ❌
+  cat "$WORK/received" "$WORK/received.err"
   EXIT=1
 fi
+
+rm -rf "$WORK"
 
 # GIVEN shared subscribers
 COUNT=20

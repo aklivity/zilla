@@ -109,6 +109,7 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.concurrent.MessageHandlerEx;
 import io.aklivity.zilla.runtime.common.agrona.concurrent.RingBufferEx;
+import io.aklivity.zilla.runtime.engine.AffinityScope;
 import io.aklivity.zilla.runtime.engine.EngineConfiguration;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.Binding;
@@ -156,6 +157,9 @@ import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.CountersLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.GaugesLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.HistogramsLayout;
 import io.aklivity.zilla.runtime.engine.internal.layouts.metrics.MetricsLayout;
+import io.aklivity.zilla.runtime.engine.internal.metrics.EngineBufferPoolOverflowUsageMetric;
+import io.aklivity.zilla.runtime.engine.internal.metrics.EngineBufferPoolOverflowsMetric;
+import io.aklivity.zilla.runtime.engine.internal.metrics.EngineBufferPoolRefusalsMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersCapacityMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersCountMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersListenersBoundMetric;
@@ -203,6 +207,7 @@ public class EngineWorker implements EngineContext, Agent
     private static final int NODE_SHIFT_SIZE = 48;
 
     private static final int SIGNAL_TASK_QUEUED = 1;
+    private static final int SIGNAL_AFFINITY_CHANGED = 2;
 
     private final FrameFW frameRO = new FrameFW();
     private final BeginFW beginRO = new BeginFW();
@@ -277,6 +282,7 @@ public class EngineWorker implements EngineContext, Agent
     private final Long2ObjectHashMap<AgentRunner> exportersById;
 
     private final Deque<Runnable> taskQueue;
+    private final List<Runnable> affinityListeners = new ArrayList<>();
     private final LongUnaryOperator affinityMask;
     private final Path configPath;
     private final Optional<Path> localConfigPath;
@@ -296,6 +302,9 @@ public class EngineWorker implements EngineContext, Agent
     private final EventFormatterFactory eventFormatterFactory;
     private final LongSupplier usageMetric;
     private final LongConsumer rebalancedMetric;
+    private final LongConsumer bufferPoolRefusalsMetric;
+    private final LongConsumer bufferPoolOverflowsMetric;
+    private final LongConsumer bufferPoolOverflowUsageMetric;
     private final boolean readonly;
     private final int maxIdleCount;
 
@@ -399,6 +408,12 @@ public class EngineWorker implements EngineContext, Agent
                 .path(config.directory().resolve(String.format("buffers%d", index)))
                 .slotCapacity(config.bufferSlotCapacity())
                 .slotCount(config.bufferPoolCapacity() / config.bufferSlotCapacity())
+                .maxSpanCapacity(config.bufferSpanCapacity())
+                .maxOverflowSpanCapacity(config.bufferSpanOverflowCapacity())
+                .overflowCapacity(config.bufferPoolOverflowCapacity())
+                .refusals(this::onBufferPoolRefusal)
+                .overflows(this::onBufferPoolOverflow)
+                .overflowUsage(this::onBufferPoolOverflowUsage)
                 .readonly(readonly)
                 .build();
 
@@ -466,7 +481,7 @@ public class EngineWorker implements EngineContext, Agent
 
         this.routerConfig = routerConfig;
         EngineRouteable routeable = new EngineRouteable(config, this::newStream,
-            this::attachComposite, this::detachComposite, this::supplyStore);
+            this::attachComposite, this::detachComposite, this::supplyStore, this::signalAffinityChanged);
         this.router = router.supply(routeable);
         this.streamFactory = this.router.streamFactory();
 
@@ -508,6 +523,30 @@ public class EngineWorker implements EngineContext, Agent
         this.streamsPending = () -> streamsBuffer.consumerPosition() != streamsBuffer.producerPosition();
         this.rebalancedMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
             router.supplyLabelId(EngineWorkersUsageRebalancedMetric.NAME), 0, null);
+        this.bufferPoolRefusalsMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
+            router.supplyLabelId(EngineBufferPoolRefusalsMetric.NAME), 0, null);
+        this.bufferPoolOverflowsMetric = supplyMetricWriter(COUNTER, NO_NAMESPACED_ID,
+            router.supplyLabelId(EngineBufferPoolOverflowsMetric.NAME), 0, null);
+        this.bufferPoolOverflowUsageMetric = supplyMetricWriter(GAUGE, NO_NAMESPACED_ID,
+            router.supplyLabelId(EngineBufferPoolOverflowUsageMetric.NAME), 0, null);
+    }
+
+    private void onBufferPoolRefusal(
+        long count)
+    {
+        bufferPoolRefusalsMetric.accept(count);
+    }
+
+    private void onBufferPoolOverflow(
+        long count)
+    {
+        bufferPoolOverflowsMetric.accept(count);
+    }
+
+    private void onBufferPoolOverflowUsage(
+        long usage)
+    {
+        bufferPoolOverflowUsageMetric.accept(usage);
     }
 
     public static int indexOfId(
@@ -618,12 +657,40 @@ public class EngineWorker implements EngineContext, Agent
     }
 
     @Override
+    public long[] resolveAffinityIds(
+        AffinityScope scope)
+    {
+        final long[] local = new long[config.workers()];
+        for (int index = 0; index < local.length; index++)
+        {
+            local[index] = (((long) selfNodeId & 0xffL) << 24) | index;
+        }
+
+        return scope == AffinityScope.LOCAL ? local : router.resolveAffinityIds(local);
+    }
+
+    @Override
+    public void addAffinityListener(
+        Runnable listener)
+    {
+        affinityListeners.add(listener);
+    }
+
+    @Override
+    public void removeAffinityListener(
+        Runnable listener)
+    {
+        affinityListeners.remove(listener);
+    }
+
+    @Override
     public long resolveAffinityId(
-        long keyHash)
+        long keyHash,
+        AffinityScope scope)
     {
         final long affinityId = (((long) selfNodeId & 0xffL) << 24) | Math.floorMod(keyHash, (long) config.workers());
 
-        return router.resolveAffinityId(keyHash, affinityId);
+        return scope == AffinityScope.LOCAL ? affinityId : router.resolveAffinityId(keyHash, affinityId);
     }
 
     @Override
@@ -1527,6 +1594,11 @@ public class EngineWorker implements EngineContext, Agent
         return clock;
     }
 
+    private void signalAffinityChanged()
+    {
+        signaler.signalNow(0L, 0L, 0L, 0L, SIGNAL_AFFINITY_CHANGED, 0);
+    }
+
     @Override
     public void dispatch(
         Runnable task)
@@ -1635,6 +1707,9 @@ public class EngineWorker implements EngineContext, Agent
             {
                 task.run();
             }
+            break;
+        case SIGNAL_AFFINITY_CHANGED:
+            new ArrayList<>(affinityListeners).forEach(Runnable::run);
             break;
         }
     }

@@ -184,6 +184,36 @@ public final class TestGuardHandler implements GuardHandler
         return result;
     }
 
+    @Override
+    public void preauthorize(
+        long traceId,
+        long bindingId,
+        long contextId,
+        long sessionId,
+        String callback,
+        CompletionCallback<String> completion)
+    {
+        dispatcher.accept(() -> completePreauthorize(traceId, bindingId, contextId, sessionId, callback, completion));
+    }
+
+    private void completePreauthorize(
+        long traceId,
+        long bindingId,
+        long contextId,
+        long sessionId,
+        String callback,
+        CompletionCallback<String> completion)
+    {
+        try
+        {
+            completion.completed(contextId, preauthorize(traceId, bindingId, contextId, sessionId, callback));
+        }
+        catch (Throwable ex)
+        {
+            completion.failed(contextId, ex);
+        }
+    }
+
     private long createSession()
     {
         long sessionId = NOT_AUTHORIZED;

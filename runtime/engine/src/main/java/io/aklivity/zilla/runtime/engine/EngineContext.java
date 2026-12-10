@@ -171,8 +171,8 @@ public interface EngineContext
      * {@link #supplyInitialId(long, long)}, so streams for the same logical key can be
      * pinned to the same worker.
      * <p>
-     * Returns {@link #affinity()} by default: no placement by key applies, meaning every
-     * key stays on the current worker.
+     * Equivalent to {@link #resolveAffinityId(long, AffinityScope)} with
+     * {@link AffinityScope#DEFAULT}.
      * </p>
      *
      * @param keyHash  the hash of the logical key to place
@@ -181,7 +181,87 @@ public interface EngineContext
     default long resolveAffinityId(
         long keyHash)
     {
+        return resolveAffinityId(keyHash, AffinityScope.DEFAULT);
+    }
+
+    /**
+     * Resolves the affinity value for the given key hash within the given scope, such that the
+     * same key hash always resolves to the same affinity within a scope. The result is a valid
+     * {@code affinityId} for {@link #supplyInitialId(long, long)}.
+     * <p>
+     * With {@link AffinityScope#LOCAL} the result belongs to this engine node. With
+     * {@link AffinityScope#DEFAULT} the result may belong to a remote engine node, in which case
+     * callers must first resolve the routed binding via {@link #resolveRoutedId(long, long)}.
+     * </p>
+     * <p>
+     * Returns {@link #affinity()} by default: no placement by key applies, meaning every
+     * key stays on the current worker.
+     * </p>
+     *
+     * @param keyHash  the hash of the logical key to place
+     * @param scope    the scope within which to place the key
+     * @return the affinity value that the logical key resolves to
+     */
+    default long resolveAffinityId(
+        long keyHash,
+        AffinityScope scope)
+    {
         return affinity();
+    }
+
+    /**
+     * Resolves the affinity of every worker within the given scope, ordered by engine node and
+     * then by worker index.
+     * <p>
+     * With {@link AffinityScope#LOCAL} the result holds every worker of this engine node. With
+     * {@link AffinityScope#DEFAULT} it holds every worker of every engine node known to the
+     * router, including the workers of this engine node. The result includes the affinity of the
+     * calling worker, see {@link #affinity()}.
+     * </p>
+     * <p>
+     * A result in {@link AffinityScope#DEFAULT} may name workers of remote engine nodes, so callers
+     * must first resolve the routed binding via {@link #resolveRoutedId(long, long)} before
+     * calling {@link #supplyInitialId(long, long)}.
+     * </p>
+     * <p>
+     * Returns the affinity of the calling worker only by default: no other worker is known.
+     * </p>
+     *
+     * @param scope  the scope within which to enumerate workers
+     * @return the affinity values of the workers within the scope
+     */
+    default long[] resolveAffinityIds(
+        AffinityScope scope)
+    {
+        return new long[] {affinity()};
+    }
+
+    /**
+     * Registers a listener that runs on this worker's thread whenever the affinities known to the
+     * router change, such as when an engine node joins or leaves. On notification, callers
+     * enumerate the workers again with {@link #resolveAffinityIds(AffinityScope)}.
+     * <p>
+     * Must be called from this worker's thread. The listener is not notified by default.
+     * </p>
+     *
+     * @param listener  the listener to register
+     */
+    default void addAffinityListener(
+        Runnable listener)
+    {
+    }
+
+    /**
+     * Unregisters a listener previously registered with {@link #addAffinityListener(Runnable)}.
+     * <p>
+     * Must be called from this worker's thread. Has no effect if the listener is not registered.
+     * </p>
+     *
+     * @param listener  the listener to unregister
+     */
+    default void removeAffinityListener(
+        Runnable listener)
+    {
     }
 
     /**

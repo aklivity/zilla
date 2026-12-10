@@ -182,6 +182,24 @@ public class LlmHeldTailTest
         }
 
         @Override
+        public int reacquire(
+            long streamId,
+            int slot,
+            int minCapacity)
+        {
+            return slot == NO_SLOT
+                ? minCapacity <= slotCapacity() ? acquire(streamId) : NO_SLOT
+                : minCapacity <= slotCapacity() ? slot : NO_SLOT;
+        }
+
+        @Override
+        public int capacity(
+            int slot)
+        {
+            return slotCapacity();
+        }
+
+        @Override
         public MutableDirectBufferEx buffer(
             int slot)
         {

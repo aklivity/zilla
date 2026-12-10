@@ -8,6 +8,26 @@
 
 - Wake an idle engine worker when another worker writes to its streams buffer [\#3615](https://github.com/aklivity/zilla/issues/3615) ([jfallows](https://github.com/jfallows))
 
+**Fixed bugs:**
+
+- flyweight-maven-plugin: union builder octets setters overwrite the kind byte [\#3689](https://github.com/aklivity/zilla/issues/3689) ([jfallows](https://github.com/jfallows))
+- flyweight-maven-plugin: Map16FW builder does not pass the byte order to its flyweight [\#3690](https://github.com/aklivity/zilla/issues/3690) ([jfallows](https://github.com/jfallows))
+- flyweight-maven-plugin: varuint32 builder writes past maxLimit before checking the limit [\#3691](https://github.com/aklivity/zilla/issues/3691) ([jfallows](https://github.com/jfallows))
+- flyweight-maven-plugin: list builder default-null mutator checks the limit with reversed arguments [\#3692](https://github.com/aklivity/zilla/issues/3692) ([jfallows](https://github.com/jfallows))
+- flyweight-maven-plugin: varuint32n builder writes past maxLimit before checking the limit [\#3707](https://github.com/aklivity/zilla/issues/3707) ([jfallows](https://github.com/jfallows))
+
+**Closed issues:**
+
+- SafeBuffer segment ignores ByteBuffer.arrayOffset\(\) for heap ByteBuffers [\#3646](https://github.com/aklivity/zilla/issues/3646) ([jfallows](https://github.com/jfallows))
+- UnsafeBufferEx.asReadOnly\(\) does not make native-backed buffers read-only [\#3647](https://github.com/aklivity/zilla/issues/3647) ([jfallows](https://github.com/jfallows))
+- flyweight-maven-plugin: 24-bit integer fields are read with the wrong sign extension [\#3657](https://github.com/aklivity/zilla/issues/3657) ([jfallows](https://github.com/jfallows))
+- flyweight-maven-plugin: lists with a missing field byte do not compile when they have string8 or fixed-size members [\#3672](https://github.com/aklivity/zilla/issues/3672) ([jfallows](https://github.com/jfallows))
+- flyweight-maven-plugin: a variant's int24 member does not read back as the builder wrote it on little-endian hosts [\#3673](https://github.com/aklivity/zilla/issues/3673) ([jfallows](https://github.com/jfallows))
+- flyweight-maven-plugin: unsigned union members are always read big-endian regardless of the declared byte order [\#3674](https://github.com/aklivity/zilla/issues/3674) ([jfallows](https://github.com/jfallows))
+- GrpcFetchProxy double counts reserved and mis-acknowledges the Kafka reply stream [\#3745](https://github.com/aklivity/zilla/issues/3745) ([jfallows](https://github.com/jfallows))
+- GrpcKafkaWithProduceResult reads request metadata from a flyweight over the begin frame after the frame is gone [\#3747](https://github.com/aklivity/zilla/issues/3747) ([jfallows](https://github.com/jfallows))
+- HTTP/1.1 server does not release its decode slot when a request is reset before the application opens its window [\#3754](https://github.com/aklivity/zilla/issues/3754) ([jfallows](https://github.com/jfallows))
+
 **Merged pull requests:**
 
 - fix\(binding-kafka\): place cache partitions by a stable hash of topic and partition [\#3565](https://github.com/aklivity/zilla/pull/3565) ([jfallows](https://github.com/jfallows))
@@ -43,6 +63,34 @@
 - feat\(manager\): install module-declared jvm options into the image [\#3625](https://github.com/aklivity/zilla/pull/3625) ([jfallows](https://github.com/jfallows))
 - test\(binding-kafka\): limit the produce requests in flight for the large headers scenario [\#3626](https://github.com/aklivity/zilla/pull/3626) ([jfallows](https://github.com/jfallows))
 - feat: make Prefer wait configurable [\#3629](https://github.com/aklivity/zilla/pull/3629) ([akrambek](https://github.com/akrambek))
+- fix\(common-agrona\): honor ByteBuffer.arrayOffset\(\) in SafeBuffer heap segment [\#3648](https://github.com/aklivity/zilla/pull/3648) ([jfallows](https://github.com/jfallows))
+- fix\(common-agrona\): reject writes on read-only native UnsafeBufferEx views [\#3649](https://github.com/aklivity/zilla/pull/3649) ([jfallows](https://github.com/jfallows))
+- fix\(flyweight-maven-plugin\): read int24 and uint24 fields with correct sign extension [\#3658](https://github.com/aklivity/zilla/pull/3658) ([jfallows](https://github.com/jfallows))
+- fix\(flyweight-maven-plugin\): generate lists with a missing field byte for string and fixed-size members [\#3676](https://github.com/aklivity/zilla/pull/3676) ([jfallows](https://github.com/jfallows))
+- fix\(flyweight-maven-plugin\): read and write variant int24 and uint24 members in the declared byte order [\#3677](https://github.com/aklivity/zilla/pull/3677) ([jfallows](https://github.com/jfallows))
+- fix\(flyweight-maven-plugin\): read unsigned union members in the declared byte order [\#3678](https://github.com/aklivity/zilla/pull/3678) ([jfallows](https://github.com/jfallows))
+- fix\(flyweight-maven-plugin\): write union octets members at their field offset [\#3693](https://github.com/aklivity/zilla/pull/3693) ([jfallows](https://github.com/jfallows))
+- fix\(flyweight-maven-plugin\): pass the byte order to the map16 builder flyweight [\#3694](https://github.com/aklivity/zilla/pull/3694) ([jfallows](https://github.com/jfallows))
+- fix\(flyweight-maven-plugin\): check the varuint32 builder limit before writing [\#3695](https://github.com/aklivity/zilla/pull/3695) ([jfallows](https://github.com/jfallows))
+- fix\(binding-mqtt-kafka\): end retained fetch only after caught up and acknowledged [\#3696](https://github.com/aklivity/zilla/pull/3696) ([jfallows](https://github.com/jfallows))
+- fix\(flyweight-maven-plugin\): check the list default-null mutator against maxLimit [\#3697](https://github.com/aklivity/zilla/pull/3697) ([jfallows](https://github.com/jfallows))
+- fix\(flyweight-maven-plugin\): check the varuint32n builder limit before writing [\#3708](https://github.com/aklivity/zilla/pull/3708) ([jfallows](https://github.com/jfallows))
+- fix\(binding-grpc-kafka\): honor flow control credit when re-encoding fetch data [\#3746](https://github.com/aklivity/zilla/pull/3746) ([jfallows](https://github.com/jfallows))
+- fix\(binding-grpc-kafka\): copy request metadata for produce headers [\#3748](https://github.com/aklivity/zilla/pull/3748) ([jfallows](https://github.com/jfallows))
+- fix\(common-json\): resume a partly consumed string view where the previous step stopped [\#3750](https://github.com/aklivity/zilla/pull/3750) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): acquire contiguous runs of slots in BufferPool [\#3752](https://github.com/aklivity/zilla/pull/3752) ([jfallows](https://github.com/jfallows))
+- fix\(binding-http\): release the decode slot when a rejected request ends [\#3755](https://github.com/aklivity/zilla/pull/3755) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): scale the default buffer pool by buffer.pool.slot.ratio [\#3756](https://github.com/aklivity/zilla/pull/3756) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): serve spans above the maximum from direct overflow buffers [\#3757](https://github.com/aklivity/zilla/pull/3757) ([jfallows](https://github.com/jfallows))
+- perf\(common-agrona\): write ASCII numbers into the buffer without building a String [\#3758](https://github.com/aklivity/zilla/pull/3758) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka\): stop flaky cache produce ITs from racing segment cleanup [\#3759](https://github.com/aklivity/zilla/pull/3759) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): scope the affinity resolved for a logical key [\#3760](https://github.com/aklivity/zilla/pull/3760) ([jfallows](https://github.com/jfallows))
+- docs\(runtime\): state the acknowledge plus maximum credit invariant for held units [\#3764](https://github.com/aklivity/zilla/pull/3764) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): enumerate the workers within an affinity scope and notify when they change [\#3765](https://github.com/aklivity/zilla/pull/3765) ([jfallows](https://github.com/jfallows))
+- feat\(engine\): complete guard preauthorize asynchronously [\#3780](https://github.com/aklivity/zilla/pull/3780) ([jfallows](https://github.com/jfallows))
+- fix\(binding-mcp-http\): reject a resources/read response that violates the output schema [\#3785](https://github.com/aklivity/zilla/pull/3785) ([jfallows](https://github.com/jfallows))
+- fix\(engine\): report buffer pool overflow usage as a change [\#3788](https://github.com/aklivity/zilla/pull/3788) ([jfallows](https://github.com/jfallows))
+- fix\(examples\): make the mqtt kafka proxy subscribe checks deterministic [\#3789](https://github.com/aklivity/zilla/pull/3789) ([jfallows](https://github.com/jfallows))
 
 ## [2.8.1](https://github.com/aklivity/zilla/tree/2.8.1) (2026-11-25)
 

@@ -325,7 +325,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
             }
             else if (size != -1 || sizeName != null)
             {
-                addIntegerArrayMember(name, astType, type, unsignedType, sizeName != null);
+                addIntegerArrayMember(name, astType, type, unsignedType, byteOrder, sizeName != null);
             }
             return this;
         }
@@ -335,6 +335,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
             AstType astType,
             TypeName type,
             TypeName unsignedType,
+            AstByteOrder byteOrder,
             boolean variableLength)
         {
             if (variableLength)
@@ -345,7 +346,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
             TypeName targetType = (unsignedType != null) ? unsignedType : type;
             targetType = targetType == TypeName.LONG ? targetType : TypeName.INT;
             CodeBlock.Builder accessor = CodeBlock.builder();
-            addBufferGet(accessor, targetType, astType, type, unsignedType, "o");
+            addBufferGet(accessor, targetType, astType, type, unsignedType, byteOrder, "o");
             builder.addField(FieldSpec.builder(iteratorClass, iterator(name), PRIVATE, FINAL)
                     .initializer("new $T($S, o -> $L)", iteratorClass, name, accessor.build())
                     .build());
@@ -717,20 +718,9 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                     codeBlock.addStatement("int offset = offset() + $L", offset(name));
                 }
 
-                codeBlock.add("$[")
-                         .add("int bits = (buffer().getByte(offset) & 0xff) << 16 |")
-                         .add(" (buffer().getByte(offset + 1) & 0xff) << 8 |")
-                         .add(" (buffer().getByte(offset + 2) & 0xff)")
-                         .add(";\n$]");
-
-                if (byteOrder != AstByteOrder.NETWORK)
-                {
-                    codeBlock.beginControlFlow("if ($T.NATIVE_BYTE_ORDER != $T.BIG_ENDIAN)", BUFFER_UTIL_TYPE, ByteOrder.class);
-                    codeBlock.addStatement("bits = Integer.reverseBytes(bits) >> 8");
-                    codeBlock.endControlFlow();
-                }
-
-                codeBlock.addStatement("return bits");
+                codeBlock.add("$[").add("return ");
+                addMediumGet(codeBlock, type, byteOrder, "offset");
+                codeBlock.add(";\n$]");
             }
             else
             {
@@ -3384,38 +3374,50 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
         return "limit" + initCap(fieldName);
     }
 
+    static void addMediumGet(
+        CodeBlock.Builder codeBlock,
+        AstType type,
+        AstByteOrder byteOrder,
+        String offset)
+    {
+        if (byteOrder == NETWORK)
+        {
+            addMediumGet(codeBlock, type, offset, offset + " + 1", offset + " + 2");
+        }
+        else
+        {
+            codeBlock.add("$T.NATIVE_BYTE_ORDER == $T.BIG_ENDIAN ? ", BUFFER_UTIL_TYPE, ByteOrder.class);
+            addMediumGet(codeBlock, type, offset, offset + " + 1", offset + " + 2");
+            codeBlock.add(" : ");
+            addMediumGet(codeBlock, type, offset + " + 2", offset + " + 1", offset);
+        }
+    }
+
+    private static void addMediumGet(
+        CodeBlock.Builder codeBlock,
+        AstType type,
+        String highOffset,
+        String middleOffset,
+        String lowOffset)
+    {
+        String highMask = type.isUnsignedInt() ? " & 0xff" : "";
+        codeBlock.add("((buffer().getByte($L)$L) << 16 |", highOffset, highMask)
+                 .add(" (buffer().getByte($L) & 0xff) << 8 |", middleOffset)
+                 .add(" (buffer().getByte($L) & 0xff))", lowOffset);
+    }
+
     private static void addBufferGet(
         CodeBlock.Builder codeBlock,
         TypeName targetType,
         AstType type,
         TypeName typeName,
         TypeName unsignedTypeName,
+        AstByteOrder byteOrder,
         String offset)
     {
         if (type.bits() == 24)
         {
-            if (type.isUnsignedInt())
-            {
-                codeBlock.add("$T.NATIVE_BYTE_ORDER == $T.BIG_ENDIAN ? ", BUFFER_UTIL_TYPE, ByteOrder.class)
-                         .add("(buffer().getByte($L) & 0xff) << 16 |", offset)
-                         .add(" (buffer().getByte($L + 1) & 0xff) << 8 |", offset)
-                         .add(" (buffer().getByte($L + 2) & 0xff)", offset)
-                         .add(" : ")
-                         .add("(buffer().getByte($L + 2) & 0xff) << 16 |", offset)
-                         .add(" (buffer().getByte($L + 1) & 0xff) << 8 |", offset)
-                         .add(" (buffer().getByte($L) & 0xff)", offset);
-            }
-            else
-            {
-                codeBlock.add("$T.NATIVE_BYTE_ORDER == $T.BIG_ENDIAN ? ", BUFFER_UTIL_TYPE, ByteOrder.class)
-                         .add("buffer().getByte($L) << 16 |", offset)
-                         .add(" (buffer().getByte($L + 1) & 0xff) << 8 |", offset)
-                         .add(" (buffer().getByte($L + 2) & 0xff)", offset)
-                         .add(" : ")
-                         .add("buffer().getByte($L + 2) << 16 |", offset)
-                         .add(" (buffer().getByte($L + 1) & 0xff) << 8 |", offset)
-                         .add(" (buffer().getByte($L) & 0xff)", offset);
-            }
+            addMediumGet(codeBlock, type, byteOrder, offset);
         }
         else
         {
