@@ -17,6 +17,7 @@ package io.aklivity.zilla.runtime.engine.internal.exporter;
 
 import java.time.Duration;
 
+import org.agrona.ErrorHandler;
 import org.agrona.concurrent.Agent;
 import org.agrona.hints.ThreadHints;
 
@@ -26,13 +27,16 @@ public class ExporterAgent implements Agent
 {
     private final String agentName;
     private final ExporterHandler handler;
+    private final ErrorHandler errorHandler;
 
     public ExporterAgent(
         String agentName,
-        ExporterHandler handler)
+        ExporterHandler handler,
+        ErrorHandler errorHandler)
     {
         this.agentName = agentName;
         this.handler = handler;
+        this.errorHandler = errorHandler;
     }
 
     @Override
@@ -50,15 +54,22 @@ public class ExporterAgent implements Agent
     @Override
     public void onClose()
     {
-        final long exporterDrainTimeout = Duration.ofSeconds(30).toNanos();
-        final long exporterStart = System.nanoTime();
-
-        while (handler.export() > 0 && System.nanoTime() - exporterStart < exporterDrainTimeout)
+        try
         {
-            ThreadHints.onSpinWait();
-        }
+            final long exporterDrainTimeout = Duration.ofSeconds(30).toNanos();
+            final long exporterStart = System.nanoTime();
 
-        handler.stop();
+            while (handler.export() > 0 && System.nanoTime() - exporterStart < exporterDrainTimeout)
+            {
+                ThreadHints.onSpinWait();
+            }
+
+            handler.stop();
+        }
+        catch (Throwable ex)
+        {
+            errorHandler.onError(ex);
+        }
     }
 
     @Override
