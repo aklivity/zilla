@@ -264,4 +264,42 @@ public class Varint32FWTest
         varint32RW.wrap(buffer, 10, 11)
             .set(70);
     }
+
+    @Test
+    public void shouldSizeofEachEncodedWidth() throws Exception
+    {
+        assertEquals(1, Varint32FW.sizeof(0));
+        assertEquals(1, Varint32FW.sizeof(-1));
+        assertEquals(1, Varint32FW.sizeof(63));
+        assertEquals(1, Varint32FW.sizeof(-64));
+        assertEquals(2, Varint32FW.sizeof(64));
+        assertEquals(2, Varint32FW.sizeof(-65));
+        assertEquals(2, Varint32FW.sizeof(8191));
+        assertEquals(2, Varint32FW.sizeof(-8192));
+        assertEquals(3, Varint32FW.sizeof(8192));
+        assertEquals(3, Varint32FW.sizeof(-8193));
+        assertEquals(5, Varint32FW.sizeof(Integer.MAX_VALUE));
+        assertEquals(5, Varint32FW.sizeof(Integer.MIN_VALUE));
+    }
+
+    @Test
+    public void shouldSizeofMatchBuilderAtEveryBitBoundary() throws Exception
+    {
+        for (int shift = 0; shift < Integer.SIZE - 1; shift++)
+        {
+            for (int magnitude : new int[] {(1 << shift) - 1, 1 << shift, (1 << shift) + 1})
+            {
+                for (int value : new int[] {magnitude, -magnitude, ~magnitude})
+                {
+                    final int written = varint32RW.wrap(buffer, 0, buffer.capacity()).set(value).build().sizeof();
+                    assertEquals("value " + value, written, Varint32FW.sizeof(value));
+                }
+            }
+        }
+        for (int value : new int[] {Integer.MAX_VALUE, Integer.MIN_VALUE})
+        {
+            final int written = varint32RW.wrap(buffer, 0, buffer.capacity()).set(value).build().sizeof();
+            assertEquals("value " + value, written, Varint32FW.sizeof(value));
+        }
+    }
 }

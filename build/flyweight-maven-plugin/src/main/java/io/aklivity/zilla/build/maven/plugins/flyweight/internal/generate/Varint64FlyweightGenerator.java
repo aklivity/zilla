@@ -50,6 +50,7 @@ public final class Varint64FlyweightGenerator extends ClassSpecGenerator
     public TypeSpec generate()
     {
         return classBuilder.addField(fieldSize())
+                           .addMethod(sizeofMethod())
                            .addMethod(limitMethod())
                            .addMethod(valueMethod())
                            .addMethod(tryWrapMethod())
@@ -63,6 +64,19 @@ public final class Varint64FlyweightGenerator extends ClassSpecGenerator
     private FieldSpec fieldSize()
     {
         return FieldSpec.builder(int.class, "size", PRIVATE)
+                .build();
+    }
+
+    private MethodSpec sizeofMethod()
+    {
+        return methodBuilder("sizeof")
+                .addModifiers(PUBLIC, STATIC)
+                .returns(int.class)
+                .addParameter(long.class, "value")
+                .addStatement("long zigzagged = (value << 1) ^ (value >> 63)")
+                .addStatement("int bits = $1T.SIZE - $1T.numberOfLeadingZeros(zigzagged)", java.lang.Long.class)
+                .addStatement("int size = Math.max(1, (bits + 6) / 7)")
+                .addStatement("return size")
                 .build();
     }
 
