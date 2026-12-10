@@ -1,8 +1,8 @@
 # Changelog
 
-## [Unreleased](https://github.com/aklivity/zilla/tree/HEAD)
+## [2.8.4](https://github.com/aklivity/zilla/tree/2.8.4) (2026-12-10)
 
-[Full Changelog](https://github.com/aklivity/zilla/compare/2.8.1...HEAD)
+[Full Changelog](https://github.com/aklivity/zilla/compare/2.8.1...2.8.4)
 
 **Implemented enhancements:**
 
@@ -32,6 +32,7 @@
 - HTTP/1.1 server does not release its decode slot when a request is reset before the application opens its window [\#3754](https://github.com/aklivity/zilla/issues/3754) ([jfallows](https://github.com/jfallows))
 - fix\(binding-http\): concurrent requests share an undecided h2c connection and receive each other responses [\#3795](https://github.com/aklivity/zilla/issues/3795) ([jfallows](https://github.com/jfallows))
 - feat\(guard-jwt\): extension point to transform credentials and contribute options [\#3804](https://github.com/aklivity/zilla/issues/3804) ([jfallows](https://github.com/jfallows))
+- filesystem-http: trust store and client key store for https [\#3807](https://github.com/aklivity/zilla/issues/3807) ([jfallows](https://github.com/jfallows))
 
 **Merged pull requests:**
 
@@ -114,6 +115,10 @@
 - feat\(binding-tls\): configure the TLS provider from engine properties [\#3802](https://github.com/aklivity/zilla/pull/3802) ([jfallows](https://github.com/jfallows))
 - fix\(engine\): report an exporter close failure once through the engine error handler [\#3803](https://github.com/aklivity/zilla/pull/3803) ([jfallows](https://github.com/jfallows))
 - feat\(guard-jwt\): add an extension point for credentials and options [\#3805](https://github.com/aklivity/zilla/pull/3805) ([jfallows](https://github.com/jfallows))
+- fix\(filesystem-http\): fail with IOException when no content could be read [\#3808](https://github.com/aklivity/zilla/pull/3808) ([jfallows](https://github.com/jfallows))
+- fix\(binding-mcp\): reject a malformed Mcp-Session-Id instead of stopping the engine [\#3809](https://github.com/aklivity/zilla/pull/3809) ([akrambek](https://github.com/akrambek))
+- feat\(filesystem-http\): trust store and key store settings for https [\#3810](https://github.com/aklivity/zilla/pull/3810) ([jfallows](https://github.com/jfallows))
+- fix\(binding-http\): offer an undecided h2c connection to one exchange at a time [\#3811](https://github.com/aklivity/zilla/pull/3811) ([jfallows](https://github.com/jfallows))
 
 ## [2.8.1](https://github.com/aklivity/zilla/tree/2.8.1) (2026-11-25)
 
