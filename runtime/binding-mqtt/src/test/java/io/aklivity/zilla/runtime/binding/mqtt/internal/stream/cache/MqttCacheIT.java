@@ -312,6 +312,30 @@ public class MqttCacheIT
 
     @Test
     @Configuration("server.cache.proxy.async.yaml")
+    @Configure(name = ENGINE_ROUTER_NAME, value = "test")
+    @Specification({
+        "${network}/publish.qos1.deliver.two.messages.in.order/client",
+        "${upstream}/publish.qos1.two.messages/server"})
+    public void shouldPublishQos1DeliverTwoMessagesInOrderThroughServerPeerOwnedUpstreamAsync() throws Exception
+    {
+        TestRouter.affinityResolver = (keyHash, affinity) -> PEER_AFFINITY;
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.sync.yaml")
+    @Configure(name = ENGINE_ROUTER_NAME, value = "test")
+    @Specification({
+        "${network}/publish.qos1.deliver.two.messages.in.order/client",
+        "${upstream}/publish.qos1.two.messages/server"})
+    public void shouldPublishQos1DeliverTwoMessagesInOrderThroughServerPeerOwnedUpstreamSync() throws Exception
+    {
+        TestRouter.affinityResolver = (keyHash, affinity) -> PEER_AFFINITY;
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
     @Specification({
         "${network}/publish.qos1.deliver.two.messages.in.order.version4/client"})
     public void shouldPublishQos1DeliverTwoMessagesInOrderVersion4ThroughServer() throws Exception
