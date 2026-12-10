@@ -20,6 +20,7 @@ telemetry:
         - mqtt.cache.dropped.at.most.once
         - mqtt.cache.blocked.publishes
         - mqtt.cache.rejected.oversize
+        - mqtt.cache.upstream.failed
     exporters:
         exporter0:
             type: test
@@ -34,6 +35,10 @@ telemetry:
                       kind: gauge
                       value: 0
                     - name: mqtt.cache.rejected.oversize
+                      binding: app0
+                      kind: counter
+                      value: 0
+                    - name: mqtt.cache.upstream.failed
                       binding: app0
                       kind: counter
                       value: 0

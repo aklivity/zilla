@@ -29,7 +29,8 @@ public class MqttMetricGroup implements MetricGroup
     private final Map<String, Supplier<Metric>> mqttMetrics = Map.of(
         MqttCacheDroppedAtMostOnceMetric.NAME, MqttCacheDroppedAtMostOnceMetric::new,
         MqttCacheBlockedPublishesMetric.NAME, MqttCacheBlockedPublishesMetric::new,
-        MqttCacheRejectedOversizeMetric.NAME, MqttCacheRejectedOversizeMetric::new
+        MqttCacheRejectedOversizeMetric.NAME, MqttCacheRejectedOversizeMetric::new,
+        MqttCacheUpstreamFailedMetric.NAME, MqttCacheUpstreamFailedMetric::new
     );
 
     public MqttMetricGroup(
