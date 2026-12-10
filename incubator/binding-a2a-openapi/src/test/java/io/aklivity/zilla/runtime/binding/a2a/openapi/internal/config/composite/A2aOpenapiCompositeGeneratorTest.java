@@ -1002,8 +1002,7 @@ public class A2aOpenapiCompositeGeneratorTest
         final StringBuilder text = new StringBuilder();
         text.append(options.embedding).append('|').append(options.store).append('|').append(options.threshold).append('|');
         text.append(options.card.name).append('|').append(options.card.description).append('|')
-            .append(options.card.version).append('|').append(options.card.streaming).append('|')
-            .append(options.card.defaultInputModes).append('|').append(options.card.defaultOutputModes).append('|');
+            .append(options.card.version).append('|').append(options.card.streaming).append('|');
         for (A2aHttpSkillConfig skill : options.skills)
         {
             text.append(skill.id).append('|').append(skill.name).append('|').append(skill.description).append('|')

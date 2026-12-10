@@ -153,7 +153,8 @@ public class A2aHttpBindingConfigTest
         assertThat(card, containsString("\"name\":\"app0\""));
         assertThat(card, containsString("\"version\":\"1.0.0\""));
         assertThat(card, containsString("\"capabilities\":{\"streaming\":true,\"pushNotifications\":false}"));
-        assertThat(card, containsString("\"defaultInputModes\":[\"text/plain\",\"application/json\"]"));
+        assertThat(card, containsString("\"defaultInputModes\":[\"text/plain\"]"));
+        assertThat(card, containsString("\"defaultOutputModes\":[\"application/json\"]"));
         assertThat(card, containsString("\"id\":\"get_item\",\"name\":\"Get item\""));
         assertThat(card, containsString("\"id\":\"create_item\",\"name\":\"create_item\""));
     }

@@ -14,7 +14,6 @@
  */
 package io.aklivity.zilla.config.binding.a2a.http;
 
-import java.util.List;
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.Config;
@@ -25,8 +24,6 @@ public final class A2aHttpCardConfig extends Config
     public final String description;
     public final String version;
     public final boolean streaming;
-    public final List<String> defaultInputModes;
-    public final List<String> defaultOutputModes;
 
     public static A2aHttpCardConfigBuilder<A2aHttpCardConfig> builder()
     {
@@ -43,15 +40,11 @@ public final class A2aHttpCardConfig extends Config
         String name,
         String description,
         String version,
-        boolean streaming,
-        List<String> defaultInputModes,
-        List<String> defaultOutputModes)
+        boolean streaming)
     {
         this.name = name;
         this.description = description;
         this.version = version;
         this.streaming = streaming;
-        this.defaultInputModes = defaultInputModes;
-        this.defaultOutputModes = defaultOutputModes;
     }
 }

@@ -65,20 +65,6 @@
                                         "title": "Streaming",
                                         "type": "boolean",
                                         "default": true
-                                    },
-                                    "defaultInputModes": {
-                                        "type": "array",
-                                        "items": {
-                                            "type": "string"
-                                        },
-                                        "title": "Default Input Modes"
-                                    },
-                                    "defaultOutputModes": {
-                                        "type": "array",
-                                        "items": {
-                                            "type": "string"
-                                        },
-                                        "title": "Default Output Modes"
                                     }
                                 },
                                 "additionalProperties": false

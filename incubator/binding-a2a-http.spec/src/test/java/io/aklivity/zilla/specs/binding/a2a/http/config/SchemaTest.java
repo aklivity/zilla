@@ -103,6 +103,12 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
+    public void shouldRejectCardModes()
+    {
+        schema.validate("proxy.card.modes.removed.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
     public void shouldRejectServerKind()
     {
         schema.validate("proxy.kind.invalid.yaml");

@@ -44,10 +44,6 @@ public class A2aHttpOptionsConfigAdapterTest
           name: items
           description: Items agent
           version: 2.0.0
-          defaultInputModes:
-            - text/plain
-          defaultOutputModes:
-            - application/json
         authorization:
           guard0:
             credentials:
@@ -99,8 +95,6 @@ public class A2aHttpOptionsConfigAdapterTest
         assertThat(options.card.name, equalTo("items"));
         assertThat(options.card.description, equalTo("Items agent"));
         assertThat(options.card.version, equalTo("2.0.0"));
-        assertThat(options.card.defaultInputModes, contains("text/plain"));
-        assertThat(options.card.defaultOutputModes, contains("application/json"));
         assertThat(options.authorization.name, equalTo("guard0"));
         assertThat(options.authorization.headers.get("authorization"), equalTo("Bearer {credentials}"));
 

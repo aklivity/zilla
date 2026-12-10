@@ -79,8 +79,6 @@ bindings:
         name: items
         description: Items agent
         version: 1.0.0
-        defaultInputModes: [ text/plain, application/json ]
-        defaultOutputModes: [ application/json, text/plain ]
       skills:
         get_item:
           name: Get item
