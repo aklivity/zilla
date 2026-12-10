@@ -201,6 +201,15 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
+        "${downstream}/publish.qos1.deliver.two.messages.in.order/client",
+        "${downstream}/publish.qos1.deliver.two.messages.in.order/server"})
+    public void shouldPublishQos1DeliverTwoMessagesInOrder() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${downstream}/publish.qos2.acknowledged/client",
         "${downstream}/publish.qos2.acknowledged/server"})
     public void shouldPublishQos2Acknowledged() throws Exception
