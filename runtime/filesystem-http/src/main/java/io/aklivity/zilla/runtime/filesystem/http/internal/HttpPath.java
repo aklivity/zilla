@@ -266,8 +266,10 @@ public final class HttpPath implements Path
         return Objects.hashCode(location);
     }
 
-    byte[] readBody()
+    byte[] readBody() throws IOException
     {
+        Exception failure = null;
+
         if (readCount == changeCount)
         {
             try
@@ -280,14 +282,21 @@ public final class HttpPath implements Path
             catch (InterruptedException ex)
             {
                 Thread.currentThread().interrupt();
+                failure = ex;
             }
             catch (Exception ex)
             {
                 // a failed request is not a deletion, keep the last known body and etag
+                failure = ex;
             }
         }
 
         readCount = changeCount;
+
+        if (body == null)
+        {
+            throw new IOException("cannot read " + location, failure);
+        }
 
         return body;
     }
