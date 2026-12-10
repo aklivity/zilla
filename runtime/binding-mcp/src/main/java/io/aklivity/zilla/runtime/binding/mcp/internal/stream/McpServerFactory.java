@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.mcp.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.mcp.internal.McpConfiguration.NO_SESSION_ID_AFFINITY;
 import static io.aklivity.zilla.runtime.binding.mcp.internal.types.McpCapabilities.CLIENT_ELICITATION;
 import static io.aklivity.zilla.runtime.binding.mcp.internal.types.McpCapabilities.CLIENT_ELICITATION_FORM;
 import static io.aklivity.zilla.runtime.binding.mcp.internal.types.McpCapabilities.CLIENT_ELICITATION_URL;
@@ -406,6 +407,12 @@ public final class McpServerFactory implements McpStreamFactory
                 .map(h -> h.value().asString())
                 .orElse(null);
             final String altSvc = buildAltSvc(authority);
+
+            if (sessionId != null && sessionIdAffinity.applyAsLong(sessionId) == NO_SESSION_ID_AFFINITY)
+            {
+                newStream = new McpRejectHandler(sender, STATUS_404)::onNetBegin;
+                return newStream;
+            }
 
             if (sessionId != null && !isSessionIdAligned(sessionId))
             {
