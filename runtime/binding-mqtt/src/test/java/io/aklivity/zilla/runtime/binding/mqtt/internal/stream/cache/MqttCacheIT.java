@@ -40,6 +40,7 @@ public class MqttCacheIT
     private static final String ENGINE_WORKERS_NAME = "zilla.engine.workers";
     private static final String ENGINE_ROUTER_NAME = "zilla.engine.router";
     private static final String CACHE_RING_CAPACITY_NAME = "zilla.binding.mqtt.cache.ring.capacity";
+    private static final String CACHE_SUBSCRIBE_QUEUE_CAPACITY_NAME = "zilla.binding.mqtt.cache.subscribe.queue.capacity";
     private static final long PEER_AFFINITY = 1L;
 
     private final K3poRule k3po = new K3poRule()
@@ -491,6 +492,16 @@ public class MqttCacheIT
     @Specification({
         "${network}/publish.qos1.reject.oversize.message/client"})
     public void shouldPublishQos1RejectOversizeMessageThroughServer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = CACHE_SUBSCRIBE_QUEUE_CAPACITY_NAME, value = "16")
+    @Specification({
+        "${downstream}/publish.qos0.drop.oldest.when.subscriber.queue.full/client"})
+    public void shouldPublishQos0DropOldestWhenSubscriberQueueFull() throws Exception
     {
         k3po.finish();
     }

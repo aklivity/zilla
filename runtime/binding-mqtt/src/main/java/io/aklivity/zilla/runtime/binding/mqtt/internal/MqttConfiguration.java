@@ -53,6 +53,7 @@ public class MqttConfiguration extends Configuration
     public static final PropertyDef<Path> CACHE_DIRECTORY;
     public static final IntPropertyDef CACHE_RING_CAPACITY;
     public static final IntPropertyDef CACHE_RING_AT_MOST_ONCE_PERCENTAGE;
+    public static final IntPropertyDef CACHE_SUBSCRIBE_QUEUE_CAPACITY;
     public static final PropertyDef<MqttQoS> PUBLISH_QOS_MAX;
     public static final PropertyDef<StringSupplier> INSTANCE_ID;
     public static final PropertyDef<Duration> SESSION_LEASE;
@@ -79,6 +80,7 @@ public class MqttConfiguration extends Configuration
         CACHE_DIRECTORY = config.property(Path.class, "cache.directory", MqttConfiguration::cacheDirectory, MqttBinding.NAME);
         CACHE_RING_CAPACITY = config.property("cache.ring.capacity", 16 * 1024 * 1024);
         CACHE_RING_AT_MOST_ONCE_PERCENTAGE = config.property("cache.ring.at.most.once.percentage", 25);
+        CACHE_SUBSCRIBE_QUEUE_CAPACITY = config.property("cache.subscribe.queue.capacity", 1024 * 1024);
         PUBLISH_QOS_MAX = config.property(MqttQoS.class, "publish.qos.max",
             MqttConfiguration::decodePublishQosMax, MqttQoS.EXACTLY_ONCE);
         INSTANCE_ID = config.property(StringSupplier.class, "instance.id",
@@ -179,6 +181,11 @@ public class MqttConfiguration extends Configuration
     public int cacheRingAtMostOnceCapacity()
     {
         return (int) ((long) cacheRingCapacity() * CACHE_RING_AT_MOST_ONCE_PERCENTAGE.get(this) / 100L);
+    }
+
+    public int cacheSubscribeQueueCapacity()
+    {
+        return CACHE_SUBSCRIBE_QUEUE_CAPACITY.get(this);
     }
 
     public int cacheBacklogCapacity()
