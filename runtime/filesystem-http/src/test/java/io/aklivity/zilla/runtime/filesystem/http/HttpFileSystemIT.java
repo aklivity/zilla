@@ -15,15 +15,23 @@
 package io.aklivity.zilla.runtime.filesystem.http;
 
 import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.AUTHORIZATION_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.KEYSTORE_PASSWORD_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.KEYSTORE_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.KEYSTORE_TYPE_PROPERTY_NAME;
 import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.POLL_INTERVAL_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.TRUSTSTORE_PASSWORD_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.TRUSTSTORE_PROPERTY_NAME;
+import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.TRUSTSTORE_TYPE_PROPERTY_NAME;
 import static io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment.WAIT_INTERVAL_PROPERTY_NAME;
 import static java.nio.file.StandardWatchEventKinds.ENTRY_CREATE;
 import static java.nio.file.StandardWatchEventKinds.ENTRY_MODIFY;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.junit.Assert.assertThrows;
 import static org.junit.rules.RuleChain.outerRule;
 
+import java.io.IOException;
 import java.io.InputStream;
 import java.net.URI;
 import java.nio.file.FileSystem;
@@ -48,6 +56,12 @@ import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 
 public class HttpFileSystemIT
 {
+    private static final String DEMOCA_PASSWORD = "generated";
+    private static final String DEMOCA_CLIENT_TRUST = Path.of("src/test/democa/client/trust").toAbsolutePath().toString();
+    private static final String DEMOCA_CLIENT_KEYS = Path.of("src/test/democa/client/keys").toAbsolutePath().toString();
+    private static final String DEMOCA_CLIENT_TRUST_JKS = Path.of("src/test/democa/client/trust.jks").toAbsolutePath().toString();
+    private static final String DEMOCA_CLIENT_KEYS_JKS = Path.of("src/test/democa/client/keys.jks").toAbsolutePath().toString();
+
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("app", "io/aklivity/zilla/specs/filesystem/http/application");
 
@@ -267,6 +281,90 @@ public class HttpFileSystemIT
 
             // THEN
             assertThat(notFoundBody, equalTo(""));
+        }
+    }
+
+    @Test
+    @Specification({
+        "${app}/read.success.secure.truststore/server",
+    })
+    public void shouldReadStringWithTruststore() throws Exception
+    {
+        // GIVEN
+        URI helloURI = URI.create("https://localhost:8443/hello.txt");
+        Map<String, String> trusting = Map.of(
+            TRUSTSTORE_PROPERTY_NAME, DEMOCA_CLIENT_TRUST,
+            TRUSTSTORE_PASSWORD_PROPERTY_NAME, DEMOCA_PASSWORD);
+
+        // WHEN
+        k3po.start();
+        assertThrows(IOException.class, () -> readString(helloURI, Map.of()));
+        String trustedBody = readString(helloURI, trusting);
+        k3po.finish();
+
+        // THEN
+        assertThat(trustedBody, equalTo("Hello World!"));
+    }
+
+    @Test
+    @Specification({
+        "${app}/read.success.secure.keystore/server",
+    })
+    public void shouldReadStringWithKeystore() throws Exception
+    {
+        // GIVEN
+        URI helloURI = URI.create("https://localhost:8443/hello.txt");
+        Map<String, String> withoutClientCertificate = Map.of(
+            TRUSTSTORE_PROPERTY_NAME, DEMOCA_CLIENT_TRUST,
+            TRUSTSTORE_PASSWORD_PROPERTY_NAME, DEMOCA_PASSWORD);
+        Map<String, String> withClientCertificate = Map.of(
+            TRUSTSTORE_PROPERTY_NAME, DEMOCA_CLIENT_TRUST,
+            TRUSTSTORE_PASSWORD_PROPERTY_NAME, DEMOCA_PASSWORD,
+            KEYSTORE_PROPERTY_NAME, DEMOCA_CLIENT_KEYS,
+            KEYSTORE_PASSWORD_PROPERTY_NAME, DEMOCA_PASSWORD);
+
+        // WHEN
+        k3po.start();
+        assertThrows(IOException.class, () -> readString(helloURI, withoutClientCertificate));
+        String acceptedBody = readString(helloURI, withClientCertificate);
+        k3po.finish();
+
+        // THEN
+        assertThat(acceptedBody, equalTo("Hello World!"));
+    }
+
+    @Test
+    @Specification({
+        "${app}/read.success.secure.truststore.keystore.jks/server",
+    })
+    public void shouldReadStringWithTruststoreAndKeystoreOfStoreType() throws Exception
+    {
+        // GIVEN
+        URI helloURI = URI.create("https://localhost:8443/hello.txt");
+        Map<String, String> env = Map.of(
+            TRUSTSTORE_PROPERTY_NAME, DEMOCA_CLIENT_TRUST_JKS,
+            TRUSTSTORE_TYPE_PROPERTY_NAME, "JKS",
+            TRUSTSTORE_PASSWORD_PROPERTY_NAME, DEMOCA_PASSWORD,
+            KEYSTORE_PROPERTY_NAME, DEMOCA_CLIENT_KEYS_JKS,
+            KEYSTORE_TYPE_PROPERTY_NAME, "JKS",
+            KEYSTORE_PASSWORD_PROPERTY_NAME, DEMOCA_PASSWORD);
+
+        // WHEN
+        k3po.start();
+        String body = readString(helloURI, env);
+        k3po.finish();
+
+        // THEN
+        assertThat(body, equalTo("Hello World!"));
+    }
+
+    private static String readString(
+        URI uri,
+        Map<String, String> env) throws Exception
+    {
+        try (FileSystem fs = FileSystems.newFileSystem(uri, env))
+        {
+            return Files.readString(fs.getPath(uri.toString()));
         }
     }
 

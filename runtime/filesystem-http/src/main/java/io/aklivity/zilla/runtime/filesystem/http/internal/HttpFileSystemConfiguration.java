@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.filesystem.http.internal;
 
+import java.security.KeyStore;
 import java.time.Duration;
 import java.util.Map;
 import java.util.Objects;
@@ -48,5 +49,37 @@ public final class HttpFileSystemConfiguration implements HttpFilesystemEnvironm
     public String authorization()
     {
         return (String) env.get(AUTHORIZATION_PROPERTY_NAME);
+    }
+
+    public String truststore()
+    {
+        return (String) env.get(TRUSTSTORE_PROPERTY_NAME);
+    }
+
+    public String truststoreType()
+    {
+        String value = (String) env.get(TRUSTSTORE_TYPE_PROPERTY_NAME);
+        return value != null ? value : KeyStore.getDefaultType();
+    }
+
+    public String truststorePassword()
+    {
+        return (String) env.get(TRUSTSTORE_PASSWORD_PROPERTY_NAME);
+    }
+
+    public String keystore()
+    {
+        return (String) env.get(KEYSTORE_PROPERTY_NAME);
+    }
+
+    public String keystoreType()
+    {
+        String value = (String) env.get(KEYSTORE_TYPE_PROPERTY_NAME);
+        return value != null ? value : KeyStore.getDefaultType();
+    }
+
+    public String keystorePassword()
+    {
+        return (String) env.get(KEYSTORE_PASSWORD_PROPERTY_NAME);
     }
 }

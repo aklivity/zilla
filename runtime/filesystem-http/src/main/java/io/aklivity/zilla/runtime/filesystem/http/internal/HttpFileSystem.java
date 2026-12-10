@@ -30,6 +30,8 @@ import java.time.Duration;
 import java.util.Map;
 import java.util.Set;
 
+import javax.net.ssl.SSLContext;
+
 import io.aklivity.zilla.runtime.filesystem.http.HttpFilesystemEnvironment;
 
 public final class HttpFileSystem extends FileSystem
@@ -46,15 +48,23 @@ public final class HttpFileSystem extends FileSystem
     HttpFileSystem(
         HttpFileSystemProvider provider,
         URI root,
-        Map<String, ?> env)
+        Map<String, ?> env,
+        SSLContext sslContext)
     {
         this.provider = provider;
         this.root = root;
         this.env =  HttpFilesystemEnvironment.of(env);
-        this.client = HttpClient.newBuilder()
+
+        HttpClient.Builder builder = HttpClient.newBuilder()
             .version(HTTP_2)
-            .followRedirects(NORMAL)
-            .build();
+            .followRedirects(NORMAL);
+
+        if (sslContext != null)
+        {
+            builder.sslContext(sslContext);
+        }
+
+        this.client = builder.build();
         this.authorization = (String) env.get(AUTHORIZATION_PROPERTY_NAME);
         this.waitInterval = this.env.waitInterval();
     }

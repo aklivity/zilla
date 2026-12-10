@@ -56,6 +56,33 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/read.success.secure.truststore/client",
+        "${app}/read.success.secure.truststore/server" })
+    public void shouldReadSecureTruststore() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/read.success.secure.keystore/client",
+        "${app}/read.success.secure.keystore/server" })
+    public void shouldReadSecureKeystore() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/read.success.secure.truststore.keystore.jks/client",
+        "${app}/read.success.secure.truststore.keystore.jks/server" })
+    public void shouldReadSecureTruststoreKeystoreJks() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/read.success.etag.not.modified/client",
         "${app}/read.success.etag.not.modified/server" })
     public void shouldReadStringEtagNotModified() throws Exception

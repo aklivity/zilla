@@ -24,12 +24,30 @@ public interface HttpFilesystemEnvironment
     String POLL_INTERVAL_PROPERTY_NAME = "zilla.filesystem.http.poll.interval";
     String AUTHORIZATION_PROPERTY_NAME = "zilla.filesystem.http.authorization";
     String WAIT_INTERVAL_PROPERTY_NAME = "zilla.filesystem.http.wait.interval";
+    String TRUSTSTORE_PROPERTY_NAME = "zilla.filesystem.http.truststore";
+    String TRUSTSTORE_TYPE_PROPERTY_NAME = "zilla.filesystem.http.truststore.type";
+    String TRUSTSTORE_PASSWORD_PROPERTY_NAME = "zilla.filesystem.http.truststore.password";
+    String KEYSTORE_PROPERTY_NAME = "zilla.filesystem.http.keystore";
+    String KEYSTORE_TYPE_PROPERTY_NAME = "zilla.filesystem.http.keystore.type";
+    String KEYSTORE_PASSWORD_PROPERTY_NAME = "zilla.filesystem.http.keystore.password";
 
     Duration pollInterval();
 
     Duration waitInterval();
 
     String authorization();
+
+    String truststore();
+
+    String truststoreType();
+
+    String truststorePassword();
+
+    String keystore();
+
+    String keystoreType();
+
+    String keystorePassword();
 
     static HttpFilesystemEnvironment of(
         Map<String, ?> env)
