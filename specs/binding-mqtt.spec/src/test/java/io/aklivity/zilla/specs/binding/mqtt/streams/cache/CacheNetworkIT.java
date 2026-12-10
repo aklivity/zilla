@@ -48,6 +48,15 @@ public class CacheNetworkIT
 
     @Test
     @Specification({
+        "${network}/publish.qos1.deliver.two.messages.in.order.version4/client",
+        "${network}/publish.qos1.deliver.two.messages.in.order.version4/server"})
+    public void shouldPublishQos1DeliverTwoMessagesInOrderVersion4() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${network}/publish.qos2.deliver.two.messages.in.order/client",
         "${network}/publish.qos2.deliver.two.messages.in.order/server"})
     public void shouldPublishQos2DeliverTwoMessagesInOrder() throws Exception
