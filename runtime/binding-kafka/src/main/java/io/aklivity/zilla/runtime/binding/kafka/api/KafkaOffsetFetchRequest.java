@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.api;
 
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.Varuint32nFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offset_fetch_v6.OffsetFetchRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offset_fetch_v6.OffsetFetchRequestPart2FW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
@@ -55,20 +56,7 @@ public final class KafkaOffsetFetchRequest
 
         final int length = Strings.utf8Length(groupId);
 
-        return 1 + varintWidth(length + 1) + length + 1 + 1;
-    }
-
-    private static int varintWidth(
-        int value)
-    {
-        int width = 1;
-        int remaining = value >>> 7;
-        while (remaining != 0)
-        {
-            width++;
-            remaining >>>= 7;
-        }
-        return width;
+        return 1 + Varuint32nFW.sizeof(length) + length + 1 + 1;
     }
 
     public static final class Generator
