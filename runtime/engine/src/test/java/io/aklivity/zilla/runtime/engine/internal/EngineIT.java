@@ -772,4 +772,59 @@ public class EngineIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.binding.authorization.each.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeEachBindingWithItsOwnOptions() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.authorization.inherit.yaml")
+    @Specification({
+        "${net}/handshake/client",
+        "${app}/handshake/server"
+    })
+    public void shouldNotInheritAuthorizationFromAnotherBinding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.authorization.inherit.options.yaml")
+    @Specification({
+        "${net}/handshake/client",
+        "${app}/handshake/server"
+    })
+    public void shouldNotInheritAuthorizationWhenOnlyOtherOptionsAreConfigured() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.authorization.reject.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client",
+        "${app}/exchange.rejected.authorized/server"
+    })
+    public void shouldAuthorizeStreamWithGuardOfBinding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.binding.vault.each.yaml")
+    @Specification({
+        "${net}/handshake/client",
+        "${app}/handshake/server"
+    })
+    public void shouldAssertVaultOfEachBinding() throws Exception
+    {
+        k3po.finish();
+    }
 }
