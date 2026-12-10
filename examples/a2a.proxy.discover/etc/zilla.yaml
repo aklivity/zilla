@@ -32,11 +32,11 @@ bindings:
     options:
       cache:
         store: card_store
-      discovery:
-        agent: discovery
-        search:
-          type: keyword
-          limit: 2
+        discovery:
+          agent: discovery
+          search:
+            type: keyword
+            limit: 2
     routes:
       - when:
           - agent: weather

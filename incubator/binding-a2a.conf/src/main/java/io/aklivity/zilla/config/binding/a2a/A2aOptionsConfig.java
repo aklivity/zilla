@@ -25,7 +25,6 @@ public final class A2aOptionsConfig extends OptionsConfig
     public final A2aAuthorizationConfig authorization;
     public final String server;
     public final A2aCacheConfig cache;
-    public final A2aDiscoveryConfig discovery;
     public final A2aServerPushConfig push;
     public final A2aClientPushConfig clientPush;
 
@@ -34,16 +33,14 @@ public final class A2aOptionsConfig extends OptionsConfig
         A2aAuthorizationConfig authorization,
         String server,
         A2aCacheConfig cache,
-        A2aDiscoveryConfig discovery,
         A2aServerPushConfig push,
         A2aClientPushConfig clientPush)
     {
-        super(null, discovery != null ? discovery.refs() : null);
+        super(null, cache != null && cache.discovery != null ? cache.discovery.refs() : null);
         this.versions = versions;
         this.authorization = authorization;
         this.server = server;
         this.cache = cache;
-        this.discovery = discovery;
         this.push = push;
         this.clientPush = clientPush;
     }

@@ -20,6 +20,8 @@ bindings:
     type: a2a
     kind: proxy
     options:
+      cache:
+        store: memory0
       discovery:
         agent: discovery
     routes:

@@ -26,6 +26,7 @@ public final class A2aCacheConfigBuilder<T> extends ConfigBuilder<T, A2aCacheCon
     private String store;
     private Duration ttl;
     private A2aAuthorizationConfig authorization;
+    private A2aDiscoveryConfig discovery;
 
     A2aCacheConfigBuilder(
         Function<A2aCacheConfig, T> mapper)
@@ -66,9 +67,21 @@ public final class A2aCacheConfigBuilder<T> extends ConfigBuilder<T, A2aCacheCon
         return A2aAuthorizationConfig.builder(this::authorization);
     }
 
+    public A2aCacheConfigBuilder<T> discovery(
+        A2aDiscoveryConfig discovery)
+    {
+        this.discovery = discovery;
+        return this;
+    }
+
+    public A2aDiscoveryConfigBuilder<A2aCacheConfigBuilder<T>> discovery()
+    {
+        return A2aDiscoveryConfig.builder(this::discovery);
+    }
+
     @Override
     public T build()
     {
-        return mapper.apply(new A2aCacheConfig(store, ttl, authorization));
+        return mapper.apply(new A2aCacheConfig(store, ttl, authorization, discovery));
     }
 }

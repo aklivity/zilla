@@ -25,9 +25,9 @@ bindings:
     options:
       cache:
         store: memory0
-      discovery:
-        search:
-          limit: 1
+        discovery:
+          search:
+            limit: 1
     routes:
       - when:
           - agent: weather

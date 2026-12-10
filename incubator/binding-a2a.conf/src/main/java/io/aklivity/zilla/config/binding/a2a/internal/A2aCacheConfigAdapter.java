@@ -15,6 +15,7 @@
 package io.aklivity.zilla.config.binding.a2a.internal;
 
 import java.time.Duration;
+import java.util.List;
 
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
@@ -23,6 +24,8 @@ import jakarta.json.JsonObjectBuilder;
 import io.aklivity.zilla.config.binding.a2a.A2aCacheConfig;
 import io.aklivity.zilla.config.binding.a2a.A2aCacheConfigBuilder;
 import io.aklivity.zilla.config.engine.ConfigAdapter;
+import io.aklivity.zilla.config.engine.ConfigExtAdapter;
+import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class A2aCacheConfigAdapter extends ConfigAdapter<A2aCacheConfig, JsonObject>
 {
@@ -30,8 +33,21 @@ public final class A2aCacheConfigAdapter extends ConfigAdapter<A2aCacheConfig, J
     private static final String TTL_NAME = "ttl";
     private static final String TTL_DEFAULT = "PT5M";
     private static final String AUTHORIZATION_NAME = "authorization";
+    private static final String DISCOVERY_NAME = "discovery";
 
     private final A2aAuthorizationConfigAdapter authorization = new A2aAuthorizationConfigAdapter(null);
+    private final A2aDiscoveryConfigAdapter discovery;
+
+    public A2aCacheConfigAdapter()
+    {
+        this(List.of());
+    }
+
+    public A2aCacheConfigAdapter(
+        List<ConfigExtAdapter<OptionsConfig>> extensions)
+    {
+        this.discovery = new A2aDiscoveryConfigAdapter(extensions);
+    }
 
     @Override
     public JsonObject adaptToJson(
@@ -51,6 +67,11 @@ public final class A2aCacheConfigAdapter extends ConfigAdapter<A2aCacheConfig, J
             object.add(AUTHORIZATION_NAME, authorization.adaptToJson(cache.authorization));
         }
 
+        if (cache.discovery != null)
+        {
+            object.add(DISCOVERY_NAME, discovery.adaptToJson(cache.discovery));
+        }
+
         return object.build();
     }
 
@@ -65,6 +86,11 @@ public final class A2aCacheConfigAdapter extends ConfigAdapter<A2aCacheConfig, J
         if (object.containsKey(AUTHORIZATION_NAME))
         {
             builder.authorization(authorization.adaptFromJson(object.getJsonObject(AUTHORIZATION_NAME)));
+        }
+
+        if (object.containsKey(DISCOVERY_NAME))
+        {
+            builder.discovery(discovery.adaptFromJson(object.getJsonObject(DISCOVERY_NAME)));
         }
 
         return builder.build();

@@ -31,7 +31,7 @@ import io.aklivity.zilla.runtime.engine.EngineContext;
 
 /**
  * Builds the runtime {@link A2aAgentSearchIndex} for a configured
- * {@code options.discovery.search}, dispatching each configured indexer to the
+ * {@code options.cache.discovery.search}, dispatching each configured indexer to the
  * {@link A2aAgentSearchIndexFactorySpi} registered for its {@code type}, and composing more than
  * one behind {@link A2aAgentSearchComposite}.
  */

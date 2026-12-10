@@ -40,7 +40,7 @@ public final class A2aProxyBindingConfig
 
         this.id = binding.id;
         this.cache = options != null ? options.cache : null;
-        this.discovery = options != null ? options.discovery : null;
+        this.discovery = cache != null ? cache.discovery : null;
         this.routes = binding.routes.stream()
             .map(A2aProxyRouteConfig::new)
             .toList();

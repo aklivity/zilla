@@ -26,6 +26,7 @@ public final class A2aCacheConfig extends Config
     public final String store;
     public final Duration ttl;
     public final A2aAuthorizationConfig authorization;
+    public final A2aDiscoveryConfig discovery;
 
     public static A2aCacheConfigBuilder<A2aCacheConfig> builder()
     {
@@ -41,10 +42,12 @@ public final class A2aCacheConfig extends Config
     A2aCacheConfig(
         String store,
         Duration ttl,
-        A2aAuthorizationConfig authorization)
+        A2aAuthorizationConfig authorization,
+        A2aDiscoveryConfig discovery)
     {
         this.store = store;
         this.ttl = ttl;
         this.authorization = authorization;
+        this.discovery = discovery;
     }
 }

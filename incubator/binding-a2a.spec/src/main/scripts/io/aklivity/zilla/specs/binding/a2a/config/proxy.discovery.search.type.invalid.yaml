@@ -20,8 +20,10 @@ bindings:
     type: a2a
     kind: proxy
     options:
-      discovery:
-        search:
-          type: unknown
+      cache:
+        store: memory0
+        discovery:
+          search:
+            type: unknown
     routes:
       - exit: app1

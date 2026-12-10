@@ -22,10 +22,10 @@ bindings:
     options:
       cache:
         store: memory0
-      discovery:
-        search:
-          limit: 3
-          type: keyword
+        discovery:
+          search:
+            limit: 3
+            type: keyword
     routes:
       - when:
           - agent: weather

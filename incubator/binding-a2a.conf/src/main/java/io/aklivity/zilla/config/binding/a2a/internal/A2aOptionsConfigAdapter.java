@@ -35,17 +35,15 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
     private static final String AUTHORIZATION_NAME = "authorization";
     private static final String AUTHORIZATION_CREDENTIALS_DEFAULT = "Bearer {credentials}";
     private static final String CACHE_NAME = "cache";
-    private static final String DISCOVERY_NAME = "discovery";
     private static final String PUSH_NAME = "push";
     private static final String URL_NAME = "url";
     private static final String PATH_NAME = "path";
 
     private final A2aAuthorizationConfigAdapter authorization =
         new A2aAuthorizationConfigAdapter(AUTHORIZATION_CREDENTIALS_DEFAULT);
-    private final A2aCacheConfigAdapter cache = new A2aCacheConfigAdapter();
+    private final A2aCacheConfigAdapter cache;
     private final A2aServerPushConfigAdapter push = new A2aServerPushConfigAdapter();
     private final A2aClientPushConfigAdapter clientPush = new A2aClientPushConfigAdapter();
-    private final A2aDiscoveryConfigAdapter discovery;
 
     public A2aOptionsConfigAdapter()
     {
@@ -55,7 +53,7 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
     public A2aOptionsConfigAdapter(
         List<ConfigExtAdapter<OptionsConfig>> extensions)
     {
-        this.discovery = new A2aDiscoveryConfigAdapter(extensions);
+        this.cache = new A2aCacheConfigAdapter(extensions);
     }
 
     @Override
@@ -95,11 +93,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         if (a2aOptions.cache != null)
         {
             object.add(CACHE_NAME, cache.adaptToJson(a2aOptions.cache));
-        }
-
-        if (a2aOptions.discovery != null)
-        {
-            object.add(DISCOVERY_NAME, discovery.adaptToJson(a2aOptions.discovery));
         }
 
         return object.build();
@@ -145,11 +138,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         if (object.containsKey(CACHE_NAME))
         {
             builder.cache(cache.adaptFromJson(object.getJsonObject(CACHE_NAME)));
-        }
-
-        if (object.containsKey(DISCOVERY_NAME))
-        {
-            builder.discovery(discovery.adaptFromJson(object.getJsonObject(DISCOVERY_NAME)));
         }
 
         return builder.build();

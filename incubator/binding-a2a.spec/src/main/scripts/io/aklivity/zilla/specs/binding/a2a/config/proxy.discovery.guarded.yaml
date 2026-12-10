@@ -35,8 +35,8 @@ bindings:
         authorization:
           test0:
             credentials: "{token}"
-      discovery:
-        agent: discovery
+        discovery:
+          agent: discovery
     routes:
       - when:
           - agent: weather
