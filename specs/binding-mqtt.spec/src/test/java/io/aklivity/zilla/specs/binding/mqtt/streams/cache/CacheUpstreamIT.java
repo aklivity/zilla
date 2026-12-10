@@ -108,4 +108,13 @@ public class CacheUpstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${upstream}/publish.qos1.large.message/client",
+        "${upstream}/publish.qos1.large.message/server"})
+    public void shouldPublishQos1LargeMessage() throws Exception
+    {
+        k3po.finish();
+    }
 }

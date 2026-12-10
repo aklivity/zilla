@@ -72,4 +72,13 @@ public class CacheNetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${network}/publish.qos1.deliver.large.message/client",
+        "${network}/publish.qos1.deliver.large.message/server"})
+    public void shouldPublishQos1DeliverLargeMessage() throws Exception
+    {
+        k3po.finish();
+    }
 }
