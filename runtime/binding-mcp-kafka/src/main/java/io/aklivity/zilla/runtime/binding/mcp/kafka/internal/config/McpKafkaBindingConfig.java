@@ -53,6 +53,12 @@ public final class McpKafkaBindingConfig
             .orElse(null);
     }
 
+    public boolean routed(
+        String tool)
+    {
+        return routes.stream().anyMatch(r -> r.matches(tool, null));
+    }
+
     public List<GuardedConfig> toolGuarded(
         String name)
     {
