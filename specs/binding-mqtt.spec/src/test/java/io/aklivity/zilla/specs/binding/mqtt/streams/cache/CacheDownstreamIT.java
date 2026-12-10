@@ -261,4 +261,13 @@ public class CacheDownstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.qos0.drop.oldest.when.subscriber.queue.full/client",
+        "${downstream}/publish.qos0.drop.oldest.when.subscriber.queue.full/server"})
+    public void shouldPublishQos0DropOldestWhenSubscriberQueueFull() throws Exception
+    {
+        k3po.finish();
+    }
 }
