@@ -23,6 +23,7 @@ public final class KafkaA2aAuthorizationConfigBuilder<T> extends ConfigBuilder<T
     private final Function<KafkaA2aAuthorizationConfig, T> mapper;
 
     private String name;
+    private String credentials;
 
     KafkaA2aAuthorizationConfigBuilder(
         Function<KafkaA2aAuthorizationConfig, T> mapper)
@@ -44,9 +45,16 @@ public final class KafkaA2aAuthorizationConfigBuilder<T> extends ConfigBuilder<T
         return this;
     }
 
+    public KafkaA2aAuthorizationConfigBuilder<T> credentials(
+        String credentials)
+    {
+        this.credentials = credentials;
+        return this;
+    }
+
     @Override
     public T build()
     {
-        return mapper.apply(new KafkaA2aAuthorizationConfig(name));
+        return mapper.apply(new KafkaA2aAuthorizationConfig(name, credentials));
     }
 }

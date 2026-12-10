@@ -28,12 +28,16 @@ import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
 public final class A2aKafkaBindingConfig
 {
+    private static final String CREDENTIALS_PLACEHOLDER = "{credentials}";
+
     public final long id;
     public final String name;
     public final KindConfig kind;
     public final A2aKafkaOptionsConfig options;
     public final GuardHandler guard;
     public final List<A2aKafkaRouteConfig> routes;
+
+    private final String credentialsExpression;
 
     public A2aKafkaBindingConfig(
         BindingConfig binding,
@@ -49,6 +53,9 @@ public final class A2aKafkaBindingConfig
             .map(a -> a.name)
             .map(binding.resolveId::applyAsLong)
             .map(context::supplyGuard)
+            .orElse(null);
+        this.credentialsExpression = Optional.ofNullable(options.authorization)
+            .map(a -> a.credentials)
             .orElse(null);
         this.routes = binding.routes.stream().map(A2aKafkaRouteConfig::new).collect(toList());
     }
@@ -67,8 +74,12 @@ public final class A2aKafkaBindingConfig
     public String credentials(
         long authorization)
     {
-        return guard != null && (authorization & GuardHandler.MASK_AUTHORIZED) != 0L
+        final String credentials = guard != null && (authorization & GuardHandler.MASK_AUTHORIZED) != 0L
             ? guard.credentials(authorization)
+            : null;
+
+        return credentials != null
+            ? credentialsExpression.replace(CREDENTIALS_PLACEHOLDER, credentials)
             : null;
     }
 }

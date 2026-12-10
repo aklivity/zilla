@@ -17,14 +17,16 @@ package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.when;
 
 import org.junit.Test;
 
-import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaCapability;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.runtime.engine.EngineContext;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
 public class A2aKafkaBindingConfigTest
 {
@@ -61,6 +63,72 @@ public class A2aKafkaBindingConfigTest
         assertThat(route.id, equalTo(11L));
     }
 
+    @Test
+    public void shouldFormatCredentialsFromExpression()
+    {
+        final A2aKafkaBindingConfig binding = authorized("Bearer {credentials}");
+
+        assertThat(binding.credentials(AUTHORIZED), equalTo("Bearer token-1"));
+    }
+
+    @Test
+    public void shouldFormatCredentialsFromIdentityExpression()
+    {
+        final A2aKafkaBindingConfig binding = authorized("{credentials}");
+
+        assertThat(binding.credentials(AUTHORIZED), equalTo("token-1"));
+    }
+
+    @Test
+    public void shouldNotFormatCredentialsWhenNotAuthorized()
+    {
+        final A2aKafkaBindingConfig binding = authorized("Bearer {credentials}");
+
+        assertThat(binding.credentials(0L), nullValue());
+    }
+
+    @Test
+    public void shouldNotFormatCredentialsWithoutGuard()
+    {
+        final A2aKafkaBindingConfig binding = guarded();
+
+        assertThat(binding.credentials(AUTHORIZED), nullValue());
+    }
+
+    private static A2aKafkaBindingConfig authorized(
+        String credentials)
+    {
+        final GuardHandler guard = mock(GuardHandler.class);
+        when(guard.credentials(AUTHORIZED)).thenReturn("token-1");
+        final EngineContext context = mock(EngineContext.class);
+        when(context.supplyGuard(anyLong())).thenReturn(guard);
+
+        final BindingConfig config = io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.PROXY)
+            .options()
+                .authorization()
+                    .name("test0")
+                    .credentials(credentials)
+                    .build()
+                .build()
+            .route()
+                .exit("kafka0")
+                .with()
+                    .topic("a2a-requests")
+                    .replyTo("a2a-replies")
+                    .build()
+                .build()
+            .build();
+
+        config.resolveId = name -> 0L;
+        config.routes.get(0).id = 11L;
+        config.routes.get(0).authorized = (authorization, identity) -> true;
+
+        return new A2aKafkaBindingConfig(config, context);
+    }
+
     private static A2aKafkaBindingConfig guarded()
     {
         final BindingConfig config = io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaBindingConfig.builder()
@@ -73,7 +141,6 @@ public class A2aKafkaBindingConfigTest
                     .agent("weather")
                     .build()
                 .with()
-                    .capability(A2aKafkaCapability.PRODUCE)
                     .topic("a2a-requests")
                     .replyTo("a2a-replies")
                     .build()
@@ -84,7 +151,6 @@ public class A2aKafkaBindingConfigTest
                     .agent("finance")
                     .build()
                 .with()
-                    .capability(A2aKafkaCapability.PRODUCE)
                     .topic("a2a-requests")
                     .replyTo("a2a-replies")
                     .build()

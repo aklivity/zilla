@@ -22,5 +22,4 @@ bindings:
     routes:
       - exit: kafka0
         with:
-          capability: produce
           topic: a2a-requests

@@ -28,13 +28,13 @@ bindings:
     kind: proxy
     options:
       authorization:
-        test0: {}
+        test0:
+          credentials: "Bearer {credentials}"
     routes:
       - exit: kafka0
         when:
           - agent: weather
         with:
-          capability: produce
           topic: a2a-requests
           acks: leader_only
           reply-to: a2a-replies

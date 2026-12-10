@@ -13,7 +13,7 @@
 # specific language governing permissions and limitations under the License.
 #
 
-property credentials "invalid-token"
+property credentials "Bearer invalid-token"
 
 connect "zilla://streams/kafka0"
     option zilla:window 8192

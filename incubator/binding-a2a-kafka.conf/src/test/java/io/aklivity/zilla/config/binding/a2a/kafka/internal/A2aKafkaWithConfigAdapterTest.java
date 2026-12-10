@@ -16,7 +16,6 @@ package io.aklivity.zilla.config.binding.a2a.kafka.internal;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.nullValue;
 
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbBuilder;
@@ -25,7 +24,6 @@ import jakarta.json.bind.JsonbConfig;
 import org.junit.Before;
 import org.junit.Test;
 
-import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaCapability;
 import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaWithConfig;
 import io.aklivity.zilla.runtime.common.yaml.json.YamlJson;
 
@@ -49,7 +47,6 @@ public class A2aKafkaWithConfigAdapterTest
     {
         String yaml =
             """
-            capability: produce
             topic: a2a-requests
             acks: leader_only
             reply-to: a2a-replies
@@ -57,7 +54,6 @@ public class A2aKafkaWithConfigAdapterTest
 
         A2aKafkaWithConfig with = jsonb.fromJson(yaml, A2aKafkaWithConfig.class);
 
-        assertThat(with.capability, equalTo(A2aKafkaCapability.PRODUCE));
         assertThat(with.topic, equalTo("a2a-requests"));
         assertThat(with.acks, equalTo("leader_only"));
         assertThat(with.replyTo, equalTo("a2a-replies"));
@@ -68,7 +64,6 @@ public class A2aKafkaWithConfigAdapterTest
     {
         String yaml =
             """
-            capability: produce
             topic: a2a-requests
             reply-to: a2a-replies
             """;
@@ -82,7 +77,6 @@ public class A2aKafkaWithConfigAdapterTest
     public void shouldWriteProduce()
     {
         A2aKafkaWithConfig with = A2aKafkaWithConfig.builder()
-            .capability(A2aKafkaCapability.PRODUCE)
             .topic("a2a-requests")
             .acks("leader_only")
             .replyTo("a2a-replies")
@@ -90,7 +84,6 @@ public class A2aKafkaWithConfigAdapterTest
 
         assertThat(jsonb.toJson(with), equalTo(
             """
-            capability: produce
             topic: a2a-requests
             acks: leader_only
             reply-to: a2a-replies
@@ -101,24 +94,14 @@ public class A2aKafkaWithConfigAdapterTest
     public void shouldWriteProduceOmittingDefaultAcks()
     {
         A2aKafkaWithConfig with = A2aKafkaWithConfig.builder()
-            .capability(A2aKafkaCapability.PRODUCE)
             .topic("a2a-requests")
             .replyTo("a2a-replies")
             .build();
 
         assertThat(jsonb.toJson(with), equalTo(
             """
-            capability: produce
             topic: a2a-requests
             reply-to: a2a-replies
             """));
-    }
-
-    @Test
-    public void shouldResolveCapabilityByName()
-    {
-        assertThat(A2aKafkaCapability.of("produce"), equalTo(A2aKafkaCapability.PRODUCE));
-        assertThat(A2aKafkaCapability.of("unknown"), nullValue());
-        assertThat(A2aKafkaCapability.PRODUCE.asString(), equalTo("produce"));
     }
 }

@@ -89,9 +89,21 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectProxyCapability()
+    public void shouldRejectProxyWithCapabilityRemoved()
     {
-        schema.validate("proxy.capability.invalid.yaml");
+        schema.validate("proxy.with.capability.removed.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyAuthorizationCredentialsMissing()
+    {
+        schema.validate("proxy.authorization.credentials.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyAuthorizationCredentialsPlaceholder()
+    {
+        schema.validate("proxy.authorization.credentials.placeholder.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

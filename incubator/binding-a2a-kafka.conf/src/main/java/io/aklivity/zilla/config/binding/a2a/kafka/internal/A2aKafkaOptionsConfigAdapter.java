@@ -27,6 +27,7 @@ import io.aklivity.zilla.config.engine.OptionsConfig;
 public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, JsonObject>
 {
     private static final String AUTHORIZATION_NAME = "authorization";
+    private static final String AUTHORIZATION_CREDENTIALS_NAME = "credentials";
     private static final String CORRELATION_NAME = "correlation";
     private static final String CORRELATION_HEADERS_NAME = "headers";
     private static final String CORRELATION_HEADERS_OPERATION_NAME = "operation";
@@ -92,7 +93,8 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
         if (authorization != null)
         {
             object.add(AUTHORIZATION_NAME, Json.createObjectBuilder()
-                .add(authorization.name, Json.createObjectBuilder()));
+                .add(authorization.name, Json.createObjectBuilder()
+                    .add(AUTHORIZATION_CREDENTIALS_NAME, authorization.credentials)));
         }
 
         return object.build();
@@ -127,8 +129,12 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
 
         if (object.containsKey(AUTHORIZATION_NAME))
         {
+            final JsonObject guards = object.getJsonObject(AUTHORIZATION_NAME);
+            final String guard = guards.keySet().iterator().next();
+
             newAuthorization = A2aKafkaAuthorizationConfig.builder()
-                .name(object.getJsonObject(AUTHORIZATION_NAME).keySet().iterator().next())
+                .name(guard)
+                .credentials(guards.getJsonObject(guard).getString(AUTHORIZATION_CREDENTIALS_NAME))
                 .build();
         }
 

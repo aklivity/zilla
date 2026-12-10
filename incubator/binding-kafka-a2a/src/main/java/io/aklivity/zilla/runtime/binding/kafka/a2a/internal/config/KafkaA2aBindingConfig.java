@@ -19,6 +19,8 @@ import static java.util.stream.Collectors.toList;
 
 import java.util.List;
 import java.util.Optional;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
@@ -28,6 +30,8 @@ import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
 public final class KafkaA2aBindingConfig
 {
+    private static final String CREDENTIALS_PLACEHOLDER = "{credentials}";
+
     public final long id;
     public final String name;
     public final KindConfig kind;
@@ -35,6 +39,8 @@ public final class KafkaA2aBindingConfig
     public final KafkaA2aOptionsConfig options;
     public final GuardHandler guard;
     public final List<KafkaA2aRouteConfig> routes;
+
+    private final Pattern credentialsPattern;
 
     public KafkaA2aBindingConfig(
         BindingConfig binding,
@@ -52,6 +58,10 @@ public final class KafkaA2aBindingConfig
             .map(binding.resolveId::applyAsLong)
             .map(context::supplyGuard)
             .orElse(null);
+        this.credentialsPattern = Optional.ofNullable(options.authorization)
+            .map(a -> a.credentials)
+            .map(c -> Pattern.compile(c.replace(CREDENTIALS_PLACEHOLDER, "(?<credentials>[^\\s]+)")))
+            .orElse(null);
         this.routes = binding.routes.stream().map(KafkaA2aRouteConfig::new).collect(toList());
     }
 
@@ -60,8 +70,13 @@ public final class KafkaA2aBindingConfig
         long contextId,
         String credentials)
     {
-        return credentials != null
-            ? guard.reauthorize(traceId, id, contextId, credentials)
+        final Matcher credentialsMatcher = credentials != null ? credentialsPattern.matcher(credentials) : null;
+        final String token = credentialsMatcher != null && credentialsMatcher.matches()
+            ? credentialsMatcher.group("credentials")
+            : null;
+
+        return token != null
+            ? guard.reauthorize(traceId, id, contextId, token)
             : GuardHandler.NOT_AUTHORIZED;
     }
 

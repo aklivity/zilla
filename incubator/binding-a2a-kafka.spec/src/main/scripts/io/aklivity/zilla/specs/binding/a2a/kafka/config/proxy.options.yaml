@@ -24,7 +24,8 @@ bindings:
     kind: proxy
     options:
       authorization:
-        test0: {}
+        test0:
+          credentials: "Bearer {credentials}"
       correlation:
         headers:
           operation: x-operation
@@ -41,6 +42,5 @@ bindings:
               - messageSend
               - tasksGet
         with:
-          capability: produce
           topic: a2a-requests
           reply-to: a2a-replies

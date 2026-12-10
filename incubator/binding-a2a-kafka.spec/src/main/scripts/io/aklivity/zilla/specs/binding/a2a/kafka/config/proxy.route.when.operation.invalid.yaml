@@ -24,6 +24,5 @@ bindings:
         when:
           - operation: unknown
         with:
-          capability: produce
           topic: a2a-requests
           reply-to: a2a-replies

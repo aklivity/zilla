@@ -21,6 +21,7 @@ import io.aklivity.zilla.config.engine.Config;
 public final class KafkaA2aAuthorizationConfig extends Config
 {
     public final String name;
+    public final String credentials;
 
     public static KafkaA2aAuthorizationConfigBuilder<KafkaA2aAuthorizationConfig> builder()
     {
@@ -34,8 +35,10 @@ public final class KafkaA2aAuthorizationConfig extends Config
     }
 
     KafkaA2aAuthorizationConfig(
-        String name)
+        String name,
+        String credentials)
     {
         this.name = name;
+        this.credentials = credentials;
     }
 }
