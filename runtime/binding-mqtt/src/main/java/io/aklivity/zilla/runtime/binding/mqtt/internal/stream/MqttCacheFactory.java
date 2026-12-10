@@ -46,6 +46,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttTopicFilterTrie
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttBindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttRouteConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Flyweight;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttQoS;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttWillMessageFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.String16FW;
@@ -58,6 +59,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.FlushFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttBeginExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttDataExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttFlushExFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttOffsetStateFlags;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttPublishBeginExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttPublishDataExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttSessionBeginExFW;
@@ -1475,6 +1477,25 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             acceptWindow(window);
             drain(window.traceId());
+        }
+
+        @Override
+        protected void onFlush(
+            FlushFW flush)
+        {
+            final MqttFlushExFW flushEx = flush.extension().get(mqttFlushExRO::tryWrap);
+
+            if (flushEx != null && flushEx.kind() == MqttFlushExFW.KIND_SUBSCRIBE &&
+                flushEx.subscribe().qos() == MqttQoS.EXACTLY_ONCE.value() &&
+                flushEx.subscribe().state() == MqttOffsetStateFlags.INCOMPLETE.value())
+            {
+                final int packetId = flushEx.subscribe().packetId();
+
+                doReplyFlush(flush.traceId(), mqttFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(mqttTypeId)
+                    .subscribe(b -> b.qos(MqttQoS.EXACTLY_ONCE.value()).packetId(packetId))
+                    .build());
+            }
         }
 
         @Override
