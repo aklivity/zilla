@@ -25,7 +25,7 @@ public class ExporterAgentTest
     @Test
     public void shouldUseConfiguredAgentName()
     {
-        final ExporterAgent agent = new ExporterAgent("custom-exporter#7", null);
+        final ExporterAgent agent = new ExporterAgent("custom-exporter#7", null, null);
 
         assertThat(agent.roleName(), equalTo("custom-exporter#7"));
     }
