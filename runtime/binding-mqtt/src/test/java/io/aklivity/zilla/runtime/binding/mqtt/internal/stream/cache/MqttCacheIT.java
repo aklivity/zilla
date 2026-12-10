@@ -484,4 +484,14 @@ public class MqttCacheIT
         TestRouter.ROUTEABLES.forEach(RouteableContext::affinityChanged);
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "512")
+    @Specification({
+        "${network}/publish.qos1.reject.oversize.message/client"})
+    public void shouldPublishQos1RejectOversizeMessageThroughServer() throws Exception
+    {
+        k3po.finish();
+    }
 }
