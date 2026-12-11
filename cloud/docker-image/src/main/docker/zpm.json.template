@@ -15,6 +15,7 @@
   [
     "io.aklivity.zilla:binding-a2a",
     "io.aklivity.zilla:binding-a2a-http",
+    "io.aklivity.zilla:binding-a2a-kafka",
     "io.aklivity.zilla:binding-a2a-openapi",
     "io.aklivity.zilla:binding-agui",
     "io.aklivity.zilla:binding-agui-a2a",
