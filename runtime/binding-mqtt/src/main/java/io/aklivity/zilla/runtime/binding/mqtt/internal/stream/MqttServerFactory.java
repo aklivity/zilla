@@ -2931,6 +2931,7 @@ public final class MqttServerFactory implements MqttStreamFactory
         private String ownerKey;
         private MqttClientStateEntry clientState;
         private Runnable subscribeRepliesClosing = REPLY_OPEN;
+        private Runnable sessionSurrendering = REPLY_OPEN;
         private long subscribeRepliesClosingAt = NO_CANCEL_ID;
         private byte[] resumedOutbound;
         private MqttSharedRegistry registry;
@@ -3858,7 +3859,14 @@ public final class MqttServerFactory implements MqttStreamFactory
                 {
                     if (value != null && !ownerNonce().equals(value))
                     {
-                        doSurrenderOwnership(traceId);
+                        if (session != null && !StreamState.replyOpening(session.state))
+                        {
+                            sessionSurrendering = () -> doSurrenderOwnership(traceId);
+                        }
+                        else
+                        {
+                            doSurrenderOwnership(traceId);
+                        }
                     }
                 }
                 else if (claimed && value == null)
@@ -8151,6 +8159,13 @@ public final class MqttServerFactory implements MqttStreamFactory
                 }
 
                 doSessionWindow(traceId, encodeSlotOffset, encodeBudgetMax);
+
+                final Runnable surrendering = sessionSurrendering;
+                if (surrendering != REPLY_OPEN)
+                {
+                    sessionSurrendering = REPLY_OPEN;
+                    surrendering.run();
+                }
             }
 
             private void onSessionFlush(
