@@ -104,9 +104,9 @@ public class CacheConsumerIT
     @Test
     @Configuration("cache.when.topic.yaml")
     @Specification({
-        "${app}/acknowledge.message.offsets.queued/client",
+        "${app}/acknowledge.message.offsets.ordered/client",
         "${app}/commit.acknowledge.message.offsets.coalesced/server"})
-    public void shouldCommitAcknowledgeMessageOffsetsQueued() throws Exception
+    public void shouldCommitAcknowledgeMessageOffsetsOrdered() throws Exception
     {
         k3po.finish();
     }

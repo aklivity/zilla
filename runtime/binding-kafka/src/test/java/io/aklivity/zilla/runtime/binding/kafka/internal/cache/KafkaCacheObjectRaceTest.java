@@ -35,7 +35,7 @@ public class KafkaCacheObjectRaceTest
     private static final int ACQUIRERS = 3;
 
     @Test(timeout = 60_000L)
-    public void shouldNeverAcquireObjectWhoseCloseActionHasRun() throws Exception
+    public void shouldNotAcquireClosedObject() throws Exception
     {
         final AtomicLong acquiredAfterClose = new AtomicLong();
         final AtomicLong closedMoreThanOnce = new AtomicLong();

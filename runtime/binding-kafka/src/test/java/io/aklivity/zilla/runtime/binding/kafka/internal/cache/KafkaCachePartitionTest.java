@@ -329,7 +329,7 @@ public class KafkaCachePartitionTest
     }
 
     @Test
-    public void shouldNeverPublishClosedSegmentAsNodeSegment() throws Exception
+    public void shouldNotPublishClosedSegment() throws Exception
     {
         final int swaps = 300;
         KafkaCacheTopicConfig config = new KafkaCacheTopicConfig(new KafkaConfiguration());
@@ -821,7 +821,7 @@ public class KafkaCachePartitionTest
     }
 
     @Test
-    public void shouldIgnoreUnacknowledgedOffsetOfSegmentRemovedWhenAcknowledged() throws Exception
+    public void shouldIgnoreOffsetOfSegmentRemovedWhenAcknowledged() throws Exception
     {
         KafkaCachePartition partition = newPartition();
         Node first = partition.append(10L);

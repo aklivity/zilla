@@ -162,7 +162,7 @@ public class KafkaConfigurationTest
     }
 
     @Test
-    public void shouldDefaultProduceSegmentBytesTo64MiBAndIndexBytesToCacheIndexBytes() throws Exception
+    public void shouldDefaultProduceSegmentSizes() throws Exception
     {
         Properties properties = new Properties();
         properties.setProperty("zilla.binding.kafka.cache.segment.bytes", "2097152");

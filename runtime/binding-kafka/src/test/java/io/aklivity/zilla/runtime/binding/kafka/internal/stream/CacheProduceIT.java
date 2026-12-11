@@ -293,7 +293,7 @@ public class CacheProduceIT
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
     @Configure(name = KAFKA_CACHE_PRODUCE_SEGMENT_BYTES_NAME, value = "1024")
     @Configure(name = KAFKA_CACHE_MAX_MESSAGE_BYTES_NAME, value = "100")
-    public void shouldReclaimProduceSegmentsOfFlushMarkersNeverAcknowledged() throws Exception
+    public void shouldReclaimProduceSegmentsOfUnacknowledgedFlushes() throws Exception
     {
         k3po.start();
         k3po.awaitBarrier("FLUSHES_WRITTEN");

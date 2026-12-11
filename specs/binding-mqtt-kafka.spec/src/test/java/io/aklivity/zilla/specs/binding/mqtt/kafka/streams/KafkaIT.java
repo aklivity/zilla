@@ -1707,9 +1707,9 @@ public class KafkaIT
 
     @Test
     @Specification({
-        "${kafka}/subscribe.retained.messages.qos1.ack.before.caught.up/client",
-        "${kafka}/subscribe.retained.messages.qos1.ack.before.caught.up/server"})
-    public void shouldSubscribeRetainedMessagesQoS1AckBeforeCaughtUp() throws Exception
+        "${kafka}/subscribe.retained.messages.qos1.ack/client",
+        "${kafka}/subscribe.retained.messages.qos1.ack/server"})
+    public void shouldSubscribeRetainedMessagesQoS1Ack() throws Exception
     {
         k3po.finish();
     }
