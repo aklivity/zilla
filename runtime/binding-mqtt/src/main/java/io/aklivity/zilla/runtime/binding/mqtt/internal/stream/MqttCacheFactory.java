@@ -16,6 +16,7 @@
 package io.aklivity.zilla.runtime.binding.mqtt.internal.stream;
 
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayDeque;
@@ -36,6 +37,7 @@ import java.util.function.LongConsumer;
 
 import org.agrona.LangUtil;
 import org.agrona.collections.Int2ObjectHashMap;
+import org.agrona.collections.IntHashSet;
 import org.agrona.collections.Long2ObjectHashMap;
 
 import io.aklivity.zilla.config.binding.mqtt.MqttCachePublish;
@@ -95,6 +97,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int PUBLISH_QOS_MAX = 2;
     private static final int PACKET_SIZE_MAX = 33792;
     private static final int CAPABILITIES = 0b1111;
+    private static final String UNRELEASED_FORMAT = "1;";
     private static final int SEND_RETAINED_FLAG = 1;
     private static final int RETAIN_AS_PUBLISHED_FLAG = 1 << 1;
     private static final int RETAIN_FLAG = 1;
@@ -333,6 +336,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final MqttCacheBacklog backlog;
         private final Map<String, Long> pendingWills = new HashMap<>();
         private final Map<String, Integer> sessionExpiries = new HashMap<>();
+        private final Map<String, CacheSessionStream> sessions = new HashMap<>();
         private final Map<String, CacheSubscribeStream> detached = new HashMap<>();
         private final Map<String, List<Subscription>> groups = new HashMap<>();
         private final Map<String, List<PeerSubscribeStream>> groupFeeds = new HashMap<>();
@@ -1253,6 +1257,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final String clientId;
         private final int flags;
         private final int expiry;
+        private final IntHashSet unreleased = new IntHashSet();
 
         private Message will;
         private long willDelay;
@@ -1275,6 +1280,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.clientId = session.clientId().asString();
             this.flags = session.flags();
             this.expiry = session.expiry();
+
+            final OctetsFW inbound = session.inbound();
+            if (inbound != null && (flags & CLEAN_START_FLAG) == 0)
+            {
+                restoreUnreleased(inbound);
+            }
         }
 
         @Override
@@ -1284,6 +1295,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             final long traceId = begin.traceId();
 
             acceptBegin(begin, traceId);
+            cache.sessions.put(clientId, this);
             cache.cancelWill(clientId);
 
             if ((flags & CLEAN_START_FLAG) != 0)
@@ -1302,17 +1314,87 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
             final MqttBeginExFW beginEx = mqttBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(mqttTypeId)
-                .session(s -> s
-                    .flags(flags)
-                    .expiry(expiry)
-                    .subscribeQosMax(SUBSCRIBE_QOS_MAX)
-                    .publishQosMax(PUBLISH_QOS_MAX)
-                    .packetSizeMax(PACKET_SIZE_MAX)
-                    .capabilities(CAPABILITIES)
-                    .clientId(clientId))
+                .session(this::sessionBeginEx)
                 .build();
 
             doReplyBegin(traceId, beginEx);
+        }
+
+        private void sessionBeginEx(
+            MqttSessionBeginExFW.Builder session)
+        {
+            session
+                .flags(flags)
+                .expiry(expiry)
+                .subscribeQosMax(SUBSCRIBE_QOS_MAX)
+                .publishQosMax(PUBLISH_QOS_MAX)
+                .packetSizeMax(PACKET_SIZE_MAX)
+                .capabilities(CAPABILITIES)
+                .clientId(clientId);
+
+            unreleased.forEachInt(packetId -> session.appendPacketIds((short) packetId));
+        }
+
+        private void restoreUnreleased(
+            OctetsFW inbound)
+        {
+            final byte[] bytes = new byte[inbound.sizeof()];
+            inbound.buffer().getBytes(inbound.offset(), bytes);
+            final String text = new String(bytes, StandardCharsets.US_ASCII);
+
+            if (text.startsWith(UNRELEASED_FORMAT))
+            {
+                for (String id : text.substring(UNRELEASED_FORMAT.length()).split(","))
+                {
+                    if (!id.isEmpty())
+                    {
+                        unreleased.add(Integer.parseInt(id));
+                    }
+                }
+            }
+        }
+
+        private void trackUnreleased(
+            long traceId,
+            int packetId)
+        {
+            if (unreleased.add(packetId))
+            {
+                doStoreUnreleased(traceId);
+            }
+        }
+
+        private void releaseUnreleased(
+            long traceId,
+            int packetId)
+        {
+            if (unreleased.remove(packetId))
+            {
+                doStoreUnreleased(traceId);
+            }
+        }
+
+        private void doStoreUnreleased(
+            long traceId)
+        {
+            if (expiry != 0)
+            {
+                final StringBuilder text = new StringBuilder(UNRELEASED_FORMAT);
+                unreleased.forEach(packetId -> text.append(text.length() > UNRELEASED_FORMAT.length() ? "," : "")
+                    .append(packetId));
+                final byte[] bytes = text.toString().getBytes(StandardCharsets.US_ASCII);
+
+                final MqttFlushExFW ex = mqttFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(mqttTypeId)
+                    .session(s -> s.inbound(i -> i.set(bytes)))
+                    .build();
+                doReplyFlush(traceId, ex);
+            }
+        }
+
+        private void detach()
+        {
+            cache.sessions.remove(clientId, this);
         }
 
         @Override
@@ -1391,6 +1473,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             if (flushEx != null && flushEx.kind() == MqttFlushExFW.KIND_SESSION)
             {
                 final int packetId = flushEx.session().packetId();
+                releaseUnreleased(flush.traceId(), packetId);
                 final MqttFlushExFW ex = mqttFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
                     .typeId(mqttTypeId)
                     .session(s -> s.packetId(packetId))
@@ -1404,6 +1487,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             EndFW end)
         {
             will = null;
+            detach();
             doReplyEnd(end.traceId());
         }
 
@@ -1413,6 +1497,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final Message message = will;
             will = null;
+            detach();
 
             if (message != null && willDelay > 0)
             {
@@ -1433,6 +1518,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             ResetFW reset)
         {
             will = null;
+            detach();
             doInitialReset(reset.traceId());
         }
 
@@ -1483,9 +1569,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final class CachePublishStream extends CacheStream
     {
         private final CacheBinding cache;
+        private final String clientId;
         private final String topic;
 
         private final boolean peer;
+        private int assemblyUnreleasedPacketId;
         private boolean assembling;
         private MqttCacheRegion assemblyRegion;
         private long assemblySequence;
@@ -1509,6 +1597,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             super(sender, originId, routedId, initialId, affinity, authorization);
             this.cache = cache;
             this.peer = peer;
+            this.clientId = publish.clientId().asString();
             this.topic = publish.topic().asString();
         }
 
@@ -1626,6 +1715,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
                         assemblyExtensionLength = dataEx.sizeof();
                         assemblyPayloadLength = payloadLength + deferred;
                         assemblyFlags = dataEx.publish().flags();
+                        assemblyUnreleasedPacketId = dataEx.publish().qos() == MqttQoS.EXACTLY_ONCE.value()
+                            ? dataEx.publish().packetId() : 0;
                         region.buffer().putBytes(assemblyOffset, dataEx.buffer(), dataEx.offset(), dataEx.sizeof());
                         assemblyOffset += assemblyExtensionLength;
                     }
@@ -1659,6 +1750,13 @@ public final class MqttCacheFactory implements MqttStreamFactory
                             doInitialReset(traceId, reasonCode);
                         }
                     };
+
+                    final CacheSessionStream session = assemblyUnreleasedPacketId != 0 && !peer
+                        ? cache.sessions.get(clientId) : null;
+                    if (session != null)
+                    {
+                        session.trackUnreleased(traceId, assemblyUnreleasedPacketId);
+                    }
 
                     if (peer)
                     {
