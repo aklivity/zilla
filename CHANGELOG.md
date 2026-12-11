@@ -76,6 +76,8 @@
 - feat\(command-dump\): add a2a dissector for a2a stream extensions [\#3787](https://github.com/aklivity/zilla/pull/3787) ([jfallows](https://github.com/jfallows))
 - fix\(a2a\): declare a2a handler stream types for metrics [\#3791](https://github.com/aklivity/zilla/pull/3791) ([jfallows](https://github.com/jfallows))
 - feat\(binding-a2a\): config review syntax changes for the a2a bindings [\#3812](https://github.com/aklivity/zilla/pull/3812) ([jfallows](https://github.com/jfallows))
+- fix\(binding-a2a\): retry a failed agent card hydration instead of negative caching it [\#3817](https://github.com/aklivity/zilla/pull/3817) ([jfallows](https://github.com/jfallows))
+- fix\(engine\): reject a begin no binding accepts through the initiator's pending reply [\#3819](https://github.com/aklivity/zilla/pull/3819) ([jfallows](https://github.com/jfallows))
 
 ## [2.8.4](https://github.com/aklivity/zilla/tree/2.8.4) (2026-12-10)
 
