@@ -94,6 +94,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core core_model</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.model.core.internal.types</packageName>
         </configuration>
         <executions>
