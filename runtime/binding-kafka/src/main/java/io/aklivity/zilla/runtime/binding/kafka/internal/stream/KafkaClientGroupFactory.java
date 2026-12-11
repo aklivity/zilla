@@ -1078,6 +1078,10 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
                 switch (errorCode)
                 {
+                case ERROR_COORDINATOR_LOAD_IN_PROGRESS:
+                case ERROR_COORDINATOR_NOT_AVAILABLE:
+                    client.onJoinGroupCoordinatorNotReady(traceId, authorization);
+                    break;
                 case ERROR_NOT_COORDINATOR_FOR_CONSUMER:
                     client.onNotCoordinatorError(traceId, authorization);
                     break;
@@ -4190,6 +4194,16 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
             cleanupNetwork(traceId, authorization);
 
             delegate.onNotCoordinatorError(traceId, authorization);
+        }
+
+        private void onJoinGroupCoordinatorNotReady(
+            long traceId,
+            long authorization)
+        {
+            nextResponseId++;
+
+            encoder = encodeJoinGroupRequest;
+            signaler.signalNow(originId, routedId, initialId, traceId, SIGNAL_NEXT_REQUEST, 0);
         }
 
         private void onJoinGroupMemberIdError(
