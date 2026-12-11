@@ -36,14 +36,6 @@ bindings:
             skills: 2.0
             description: 1.0
           type: keyword
-      push:
-        vault: secrets0
-        key: a2a-push
-        ttl: PT24H
-        maxLength: 2048
-        allow:
-          - https://*.example.com/hooks/*
-        exit: app2
     routes:
       - when:
           - agent: weather

@@ -23,35 +23,26 @@ public final class A2aOptionsConfig extends OptionsConfig
 {
     public final String url;
     public final List<String> versions;
-    public final A2aServerPushConfig serverPush;
     public final A2aAuthorizationConfig authorization;
     public final String server;
     public final A2aCacheConfig cache;
     public final A2aDiscoveryConfig discovery;
-    public final A2aProxyPushConfig proxyPush;
-    public final A2aClientPushConfig clientPush;
 
     A2aOptionsConfig(
         String url,
         List<String> versions,
-        A2aServerPushConfig serverPush,
         A2aAuthorizationConfig authorization,
         String server,
         A2aCacheConfig cache,
-        A2aDiscoveryConfig discovery,
-        A2aProxyPushConfig proxyPush,
-        A2aClientPushConfig clientPush)
+        A2aDiscoveryConfig discovery)
     {
         super(null, discovery != null ? discovery.refs() : null);
         this.url = url;
         this.versions = versions;
-        this.serverPush = serverPush;
         this.authorization = authorization;
         this.server = server;
         this.cache = cache;
         this.discovery = discovery;
-        this.proxyPush = proxyPush;
-        this.clientPush = clientPush;
     }
 
     public static A2aOptionsConfigBuilder<A2aOptionsConfig> builder()

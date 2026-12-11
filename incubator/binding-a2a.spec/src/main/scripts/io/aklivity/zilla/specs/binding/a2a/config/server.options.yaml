@@ -22,9 +22,6 @@ bindings:
     options:
       url: https://gateway.example.com/agents
       versions: [ "1.0", "0.3" ]
-      push:
-        url: https://gateway.example.com/agents/push
-        path: /agents/push
       authorization:
         test0:
           credentials: "Bearer {credentials}"
