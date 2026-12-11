@@ -183,6 +183,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core http openapi</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.openapi.internal.types</packageName>
         </configuration>
         <executions>

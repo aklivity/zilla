@@ -109,6 +109,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core fan</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.fan.internal.types</packageName>
         </configuration>
         <executions>
