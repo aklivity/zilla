@@ -22,6 +22,7 @@ import static org.junit.Assert.assertTrue;
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.nio.ByteOrder;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Random;
@@ -50,7 +51,11 @@ public class SegmentFlavorStructDifferentialTest
         "fixedNetwork.FixedNetworkAfterVariableFW",
         "inner.IntegersFW",
         "inner.FlatFW",
-        "String8FW");
+        "String8FW",
+        "String16FW",
+        "String16FW!network",
+        "String32FW",
+        "String32FW!network");
 
     private static final Set<String> EXCLUDED =
         Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");
@@ -80,8 +85,10 @@ public class SegmentFlavorStructDifferentialTest
         String struct,
         Supplier<DirectBufferEx> backing) throws Exception
     {
-        final Class<?> bufferFlavor = Class.forName(BUFFER_PACKAGE + "." + struct);
-        final Class<?> segmentFlavor = Class.forName(SEGMENT_PACKAGE + "." + struct);
+        final boolean network = struct.endsWith("!network");
+        final String name = network ? struct.substring(0, struct.indexOf('!')) : struct;
+        final Class<?> bufferFlavor = Class.forName(BUFFER_PACKAGE + "." + name);
+        final Class<?> segmentFlavor = Class.forName(SEGMENT_PACKAGE + "." + name);
         final Method bufferWrap = bufferFlavor.getMethod("wrap", DirectBufferEx.class, int.class, int.class);
         final Method segmentWrap = segmentFlavor.getMethod("wrap", DirectBufferEx.class, int.class, int.class);
 
@@ -106,8 +113,12 @@ public class SegmentFlavorStructDifferentialTest
             random.nextBytes(bytes);
             ((UnsafeBufferEx) buffer).putBytes(0, bytes);
 
-            final Object expected = bufferFlavor.getConstructor().newInstance();
-            final Object actual = segmentFlavor.getConstructor().newInstance();
+            final Object expected = network
+                ? bufferFlavor.getConstructor(ByteOrder.class).newInstance(ByteOrder.BIG_ENDIAN)
+                : bufferFlavor.getConstructor().newInstance();
+            final Object actual = network
+                ? segmentFlavor.getConstructor(ByteOrder.class).newInstance(ByteOrder.BIG_ENDIAN)
+                : segmentFlavor.getConstructor().newInstance();
 
             final String expectedWrap = outcome(() -> bufferWrap.invoke(expected, buffer, 0, CAPACITY));
             final String actualWrap = outcome(() -> segmentWrap.invoke(actual, buffer, 0, CAPACITY));
