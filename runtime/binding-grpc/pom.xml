@@ -126,6 +126,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core http grpc protocol</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.grpc.internal.types</packageName>
         </configuration>
         <executions>
