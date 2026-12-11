@@ -3691,8 +3691,32 @@ public final class MqttServerFactory implements MqttStreamFactory
             final int sessionCapabilities = versions.contains(MqttVersion.V_5) && versions.size() == 1
                 ? REDIRECT_MASK : 0;
 
-            final byte[] inbound = resumeInbound();
+            if (resumesInbound())
+            {
+                clientState.consumeInbound(inbound -> onInboundResumed(traceId, sessionCapabilities, inbound));
+            }
+            else
+            {
+                doBeginSession(traceId, sessionCapabilities, NO_INBOUND);
+            }
+        }
 
+        private void onInboundResumed(
+            long traceId,
+            int sessionCapabilities,
+            byte[] inbound)
+        {
+            if (!StreamState.initialClosed(state) && !StreamState.replyClosed(state))
+            {
+                doBeginSession(traceId, sessionCapabilities, isCleanStart(connectFlags) ? NO_INBOUND : inbound);
+            }
+        }
+
+        private void doBeginSession(
+            long traceId,
+            int sessionCapabilities,
+            byte[] inbound)
+        {
             MqttBeginExFW beginEx = buildSessionBeginEx(sessionCapabilities);
 
             if (inbound.length > 0 &&
@@ -3704,22 +3728,10 @@ public final class MqttServerFactory implements MqttStreamFactory
             session.doSessionBegin(traceId, affinity, beginEx);
         }
 
-        private byte[] resumeInbound()
+        private boolean resumesInbound()
         {
-            byte[] inbound = NO_INBOUND;
-
-            if (sessionStateStoreEnabled && publishQosMax == MqttQoS.EXACTLY_ONCE &&
-                clientState != null && clientState.ready())
-            {
-                if (!isCleanStart(connectFlags))
-                {
-                    inbound = clientState.inbound();
-                }
-
-                clientState.inbound(NO_INBOUND);
-            }
-
-            return inbound;
+            return sessionStateStoreEnabled && publishQosMax == MqttQoS.EXACTLY_ONCE &&
+                clientState != null && clientState.ready();
         }
 
         private MqttBeginExFW buildSessionBeginEx(
