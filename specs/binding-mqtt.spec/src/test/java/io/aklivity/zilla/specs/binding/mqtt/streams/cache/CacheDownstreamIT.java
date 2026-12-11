@@ -57,6 +57,15 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
+        "${downstream}/session.persistent.deliver.queued.qos1/client",
+        "${downstream}/session.persistent.deliver.queued.qos1/server"})
+    public void shouldDeliverQueuedQos1AfterPersistentSessionReconnects() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${downstream}/publish.qos0.no.subscribers/client",
         "${downstream}/publish.qos0.no.subscribers/server"})
     public void shouldPublishQos0NoSubscribers() throws Exception
