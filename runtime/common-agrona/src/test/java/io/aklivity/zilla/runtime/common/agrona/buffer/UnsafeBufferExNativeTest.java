@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.common.agrona.buffer;
 
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -43,6 +44,18 @@ import org.junit.Test;
  */
 public class UnsafeBufferExNativeTest
 {
+    @Test
+    public void shouldAddressSegmentThroughWrapAdjustmentEx()
+    {
+        final UnsafeBufferEx peer = new UnsafeBufferEx(ByteBuffer.allocateDirect(128), 16, 64);
+        peer.putByte(3, (byte) 0x6b);
+
+        final UnsafeBufferEx.Native buffer = peer.asNative();
+
+        assertEquals((byte) 0x6b, buffer.getByte(3));
+        assertEquals((byte) 0x6b, buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx() + 3));
+    }
+
     @Test
     public void asNativeRejectsHeapByteArray()
     {

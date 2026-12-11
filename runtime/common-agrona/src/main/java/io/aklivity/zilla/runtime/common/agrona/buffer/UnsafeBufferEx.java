@@ -369,7 +369,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         addressOffset = buffer.addressOffset();
         capacity = buffer.capacity();
         wrapAdjustment = buffer.wrapAdjustment();
-        isNative = buffer.byteArray() == null;
+        isNative = segment.isNative();
     }
 
     @Override
@@ -385,7 +385,7 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         addressOffset = buffer.addressOffset() + offset;
         capacity = length;
         wrapAdjustment = buffer.wrapAdjustment() + offset;
-        isNative = buffer.byteArray() == null;
+        isNative = segment.isNative();
     }
 
     @Override
