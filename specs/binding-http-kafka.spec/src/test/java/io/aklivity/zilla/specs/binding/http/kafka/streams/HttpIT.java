@@ -569,6 +569,15 @@ public class HttpIT
 
     @Test
     @Specification({
+        "${http}/post.items.reject.key.headers/client",
+        "${http}/post.items.reject.key.headers/server"})
+    public void shouldRejectPostItemsKeyHeaders() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${http}/post.items.prefer.async/client",
         "${http}/post.items.prefer.async/server"})
     public void shouldPostItemsPreferAsync() throws Exception
