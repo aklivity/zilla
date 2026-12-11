@@ -202,7 +202,6 @@ public class MqttCacheIT
 
     @Test
     @Configuration("cache.publish.async.yaml")
-    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
     @Configure(name = ENGINE_ROUTER_NAME, value = "test")
     @Specification({
         "${downstream}/subscribe.get.retained.wildcard/client"})
@@ -284,6 +283,16 @@ public class MqttCacheIT
         "${downstream}/publish.qos1.acknowledged/client",
         "${upstream}/publish.qos1.one.message/server"})
     public void shouldPublishQos1OneMessageUpstreamSync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.sync.retained.yaml")
+    @Specification({
+        "${downstream}/publish.qos1.retained.acknowledged/client",
+        "${upstream}/publish.qos1.retained.one.message/server"})
+    public void shouldPublishQos1RetainedWrittenToStoreBeforeAcknowledgeUpstreamSync() throws Exception
     {
         k3po.finish();
     }
