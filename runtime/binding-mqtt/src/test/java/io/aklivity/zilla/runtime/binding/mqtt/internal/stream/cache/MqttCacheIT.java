@@ -665,4 +665,49 @@ public class MqttCacheIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("cache.publish.sync.yaml")
+    @Configure(name = CACHE_UPSTREAM_RETRY_DELAY_NAME, value = "PT0.05S")
+    @Specification({
+        "${downstream}/publish.qos1.acknowledged/client",
+        "${upstream}/publish.qos1.reopen.after.transient.reset/server"})
+    public void shouldPublishQos1ReopenAfterTransientResetSync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = CACHE_UPSTREAM_RETRY_DELAY_NAME, value = "PT0.05S")
+    @Specification({
+        "${downstream}/publish.qos1.acknowledged/client",
+        "${upstream}/publish.qos1.session.abort.retry/server"})
+    public void shouldPublishQos1SessionAbortRetryAsync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.sync.yaml")
+    @Configure(name = CACHE_UPSTREAM_RETRY_DELAY_NAME, value = "PT0.05S")
+    @Specification({
+        "${downstream}/publish.qos1.acknowledged/client",
+        "${upstream}/publish.qos1.session.abort.retry/server"})
+    public void shouldPublishQos1SessionAbortRetrySync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.sync.yaml")
+    @Configure(name = CACHE_UPSTREAM_RETRY_DELAY_NAME, value = "PT0.05S")
+    @Configure(name = CACHE_UPSTREAM_RETRY_MAXIMUM_NAME, value = "2")
+    @Specification({
+        "${network}/publish.qos1.reject.after.retries.exhausted/client",
+        "${upstream}/publish.qos1.reject.after.retries.exhausted/server"})
+    public void shouldPublishQos1RejectAfterRetriesExhaustedSync() throws Exception
+    {
+        k3po.finish();
+    }
 }
