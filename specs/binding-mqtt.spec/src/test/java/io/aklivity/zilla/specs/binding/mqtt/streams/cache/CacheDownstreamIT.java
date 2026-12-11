@@ -66,6 +66,15 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
+        "${downstream}/session.persistent.qos2.resume.unreleased.packet/client",
+        "${downstream}/session.persistent.qos2.resume.unreleased.packet/server"})
+    public void shouldResumeUnreleasedQos2PacketAfterPersistentSessionReconnects() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${downstream}/publish.qos0.no.subscribers/client",
         "${downstream}/publish.qos0.no.subscribers/server"})
     public void shouldPublishQos0NoSubscribers() throws Exception
