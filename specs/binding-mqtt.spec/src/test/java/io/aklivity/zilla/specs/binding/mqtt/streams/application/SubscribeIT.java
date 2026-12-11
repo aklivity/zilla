@@ -201,6 +201,42 @@ public class SubscribeIT
 
     @Test
     @Specification({
+        "${app}/subscribe.reset.transient.established.reopen/client",
+        "${app}/subscribe.reset.transient.established.reopen/server"})
+    public void shouldReopenEstablishedSubscribeAfterTransientResets() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.reset.transient.exhausted/client",
+        "${app}/subscribe.reset.transient.exhausted/server"})
+    public void shouldFailSubackWhenTransientResetsExhaustRetries() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.restored.filter.reset.transient.reopen/client",
+        "${app}/subscribe.restored.filter.reset.transient.reopen/server"})
+    public void shouldReopenRestoredSubscribeAfterTransientReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.reset.transient.reopen/client",
+        "${app}/subscribe.reset.transient.reopen/server"})
+    public void shouldReopenSubscribeAfterTransientReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/subscribe.receive.message.wildcard/client",
         "${app}/subscribe.receive.message.wildcard/server"})
     public void shouldReceiveOneMessageWithPatternTopic() throws Exception

@@ -50,6 +50,8 @@ public class MqttConfiguration extends Configuration
     public static final PropertyDef<StringSupplier> INSTANCE_ID;
     public static final PropertyDef<Duration> SESSION_LEASE;
     public static final PropertyDef<Duration> SESSION_RENEW;
+    public static final PropertyDef<Duration> SUBSCRIBE_RETRY_DELAY;
+    public static final IntPropertyDef SUBSCRIBE_RETRY_MAXIMUM;
 
     static
     {
@@ -76,6 +78,9 @@ public class MqttConfiguration extends Configuration
             (c, v) -> Duration.parse(v), "PT30S");
         SESSION_RENEW = config.property(Duration.class, "session.renew",
             (c, v) -> Duration.parse(v), "PT10S");
+        SUBSCRIBE_RETRY_DELAY = config.property(Duration.class, "subscribe.retry.delay",
+            (c, v) -> Duration.parse(v), "PT0.1S");
+        SUBSCRIBE_RETRY_MAXIMUM = config.property("subscribe.retry.maximum", 5);
         MQTT_CONFIG = config;
     }
 
@@ -168,6 +173,16 @@ public class MqttConfiguration extends Configuration
     public Duration sessionRenew()
     {
         return SESSION_RENEW.get(this);
+    }
+
+    public Duration subscribeRetryDelay()
+    {
+        return SUBSCRIBE_RETRY_DELAY.get(this);
+    }
+
+    public int subscribeRetryMaximum()
+    {
+        return SUBSCRIBE_RETRY_MAXIMUM.getAsInt(this);
     }
 
     public String serviceHostname()
