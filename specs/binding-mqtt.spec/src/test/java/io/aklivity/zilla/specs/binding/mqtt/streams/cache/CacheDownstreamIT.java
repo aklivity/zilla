@@ -270,4 +270,13 @@ public class CacheDownstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.qos1.acknowledged.after.barrier/client",
+        "${downstream}/publish.qos1.acknowledged.after.barrier/server"})
+    public void shouldPublishQos1AcknowledgedAfterBarrier() throws Exception
+    {
+        k3po.finish();
+    }
 }

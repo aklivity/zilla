@@ -108,6 +108,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String BLOCKED_PUBLISHES_METRIC = "mqtt.cache.blocked.publishes";
     private static final String UPSTREAM_FAILED_METRIC = "mqtt.cache.upstream.failed";
     private static final int RESUME_SIGNAL_ID = 2;
+    private static final int RETRY_SIGNAL_ID = 16;
     private static final int PEER_PUBLISH_MAXIMUM = 1024;
     private static final int REASON_SUCCESS = 0;
     private static final int UPSTREAM_PUBLISH_SLOTS = 6;
@@ -153,6 +154,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final Path cacheDirectory;
     private final int cacheRingCapacity;
     private final int subscribeQueueCapacity;
+    private final long upstreamRetryDelayMillis;
+    private final int upstreamRetryMaximum;
     private final int cacheBacklogCapacity;
     private final Signaler signaler;
     private final BufferPool bufferPool;
@@ -174,6 +177,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
         this.cacheDirectory = config.cacheDirectory();
         this.cacheRingCapacity = config.cacheRingAtMostOnceCapacity();
         this.subscribeQueueCapacity = config.cacheSubscribeQueueCapacity();
+        this.upstreamRetryDelayMillis = config.cacheUpstreamRetryDelay().toMillis();
+        this.upstreamRetryMaximum = config.cacheUpstreamRetryMaximum();
         this.cacheBacklogCapacity = config.cacheBacklogCapacity();
         this.signaler = context.signaler();
         this.bufferPool = context.bufferPool();
@@ -335,6 +340,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Map<String, PeerFilter> peerFilters = new HashMap<>();
         private final Runnable affinityListener = this::reconcileAllPeers;
         private final Set<CacheStream> blocked = new LinkedHashSet<>();
+        private final Map<Integer, UpstreamRetry> upstreamRetries = new HashMap<>();
+        private int nextRetrySignalId = RETRY_SIGNAL_ID;
         private UpstreamSessionStream upstream;
         private long resumeId = Signaler.NO_CANCEL_ID;
         private final LongConsumer droppedMetric;
@@ -706,6 +713,29 @@ public final class MqttCacheFactory implements MqttStreamFactory
             });
         }
 
+        private void retryUpstream(
+            List<Outbound> outbounds)
+        {
+            int attempts = 0;
+            for (Outbound outbound : outbounds)
+            {
+                attempts = Math.max(attempts, ++outbound.message.upstreamAttempts);
+            }
+
+            final int signalId = nextRetrySignalId++;
+            final long delay = upstreamRetryDelayMillis << (attempts - 1);
+            final long cancelId = signaler.signalAt(System.currentTimeMillis() + delay, signalId, id ->
+            {
+                final UpstreamRetry retry = upstreamRetries.remove(id);
+                retry.outbounds.forEach(outbound ->
+                {
+                    publishUpstream(outbound.message, null);
+                    outbound.complete();
+                });
+            });
+            upstreamRetries.put(signalId, new UpstreamRetry(cancelId, outbounds));
+        }
+
         private void close()
         {
             context.removeAffinityListener(affinityListener);
@@ -713,6 +743,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
             {
                 signaler.cancel(resumeId);
             }
+            upstreamRetries.values().forEach(retry ->
+            {
+                signaler.cancel(retry.cancelId);
+                retry.outbounds.forEach(Outbound::complete);
+            });
+            upstreamRetries.clear();
             ring.close();
             backlog.close();
         }
@@ -893,6 +929,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final int payloadLength;
         private final MqttCacheRegion region;
         private final long sequence;
+        private int upstreamAttempts;
 
         private Message(
             String topic,
@@ -2502,11 +2539,37 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void rejectAll(
             int reasonCode)
         {
-            session.cache.upstreamFailedMetric.accept(queue.size() + unacknowledged.size());
-            queue.forEach(outbound -> outbound.reject(reasonCode));
-            unacknowledged.forEach(outbound -> outbound.reject(reasonCode));
+            final List<Outbound> retrying = new ArrayList<>();
+
+            unacknowledged.forEach(outbound -> failOrRetry(outbound, reasonCode, retrying));
+            queue.forEach(outbound -> failOrRetry(outbound, reasonCode, retrying));
             queue.clear();
             unacknowledged.clear();
+
+            if (!retrying.isEmpty())
+            {
+                session.cache.retryUpstream(retrying);
+            }
+        }
+
+        private void failOrRetry(
+            Outbound outbound,
+            int reasonCode,
+            List<Outbound> retrying)
+        {
+            if (outbound.acknowledged == null &&
+                qos > 0 &&
+                !MqttReasonCodes.permanentPublishFailure(reasonCode) &&
+                outbound.message.upstreamAttempts < upstreamRetryMaximum)
+            {
+                session.releasePacketId(outbound.packetId);
+                retrying.add(outbound);
+            }
+            else
+            {
+                session.cache.upstreamFailedMetric.accept(1L);
+                outbound.reject(reasonCode);
+            }
         }
 
         @Override
@@ -3096,6 +3159,20 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 limit = 0;
                 position = 0;
             }
+        }
+    }
+
+    private static final class UpstreamRetry
+    {
+        private final long cancelId;
+        private final List<Outbound> outbounds;
+
+        private UpstreamRetry(
+            long cancelId,
+            List<Outbound> outbounds)
+        {
+            this.cancelId = cancelId;
+            this.outbounds = outbounds;
         }
     }
 
