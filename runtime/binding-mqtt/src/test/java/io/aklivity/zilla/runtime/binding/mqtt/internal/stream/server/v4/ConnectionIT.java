@@ -352,6 +352,16 @@ public class ConnectionIT
         k3po.finish();
     }
 
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/connect.subscribe.batched.session.window.after.connack/client",
+        "${app}/subscribe.topic.filter.single.exact.session.window.after.connack.v4/server"})
+    public void shouldConnectAndSubscribeBatchedWithSessionWindowAfterConnack() throws Exception
+    {
+        k3po.finish();
+    }
+
     // [MQTT-1.5.3-1]
     @Test
     @Configuration("server.yaml")
