@@ -943,7 +943,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         private void doFlushClientInitialIfNecessary(
             long traceId)
         {
-            if (initialMax - (initialSeq - initialAck) >= SIZE_OF_FLUSH_WITH_EXTENSION &&
+            if (StreamState.initialOpened(state) && !StreamState.initialClosed(state) &&
+                initialMax - (initialSeq - initialAck) >= SIZE_OF_FLUSH_WITH_EXTENSION &&
                 initialDoorbell.ring(initialId))
             {
                 doFlush(receiver, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
@@ -1002,6 +1003,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
             if (reconnectDelay != 0 && !members.isEmpty() && KafkaError.of(error).isRetriable())
             {
+                releaseDoorbells();
+
                 if (reconnectAt != NO_CANCEL_ID)
                 {
                     signaler.cancel(reconnectAt);
@@ -1084,11 +1087,16 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             this.reconnectAttempt = 0;
         }
 
+        private void releaseDoorbells()
+        {
+            initialDoorbell.release(initialId);
+            partition.replyDoorbell().release(replyId);
+        }
+
         private void onClientFanInitialClosed()
         {
             state = StreamState.closeInitial(state);
-            initialDoorbell.release(initialId);
-            partition.replyDoorbell().release(replyId);
+            releaseDoorbells();
 
             if (partitionIndex != NO_CREDITOR_INDEX)
             {
