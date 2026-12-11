@@ -19,6 +19,7 @@ import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -113,6 +114,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int RESUME_SIGNAL_ID = 2;
     private static final int RETRY_SIGNAL_ID = 16;
     private static final int PEER_PUBLISH_MAXIMUM = 1024;
+    private static final Runnable NOOP = () ->
+    {
+    };
     private static final int REASON_SUCCESS = 0;
     private static final int UPSTREAM_PUBLISH_SLOTS = 6;
     private static final byte[] LIVE_RETAINED = {1};
@@ -334,6 +338,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final String upstreamClientId = cacheClientId != null ? cacheClientId : "zilla:" + UUID.randomUUID();
         private final MqttCacheRing ring;
         private final MqttCacheBacklog backlog;
+        private final MqttRetainedStore retainedStore;
         private final Map<String, Long> pendingWills = new HashMap<>();
         private final Map<String, Integer> sessionExpiries = new HashMap<>();
         private final Map<String, CacheSessionStream> sessions = new HashMap<>();
@@ -357,6 +362,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             MqttBindingConfig binding)
         {
             this.id = binding.id;
+            this.retainedStore = binding.store != null ? new MqttRetainedStore(binding.store) : null;
             this.droppedMetric = metricWriter(Metric.Kind.COUNTER, DROPPED_AT_MOST_ONCE_METRIC, binding);
             this.rejectedMetric = metricWriter(Metric.Kind.COUNTER, REJECTED_OVERSIZE_METRIC, binding);
             this.blockedMetric = metricWriter(Metric.Kind.GAUGE, BLOCKED_PUBLISHES_METRIC, binding);
@@ -492,10 +498,23 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 if (message.payloadLength == 0)
                 {
                     retained.remove(message.topic);
+                    if (retainedStore != null)
+                    {
+                        retainedStore.clear(message.topic, NOOP);
+                    }
                 }
                 else
                 {
-                    retained.put(message.topic, message.heap());
+                    final Message heap = message.heap();
+                    retained.put(message.topic, heap);
+                    if (retainedStore != null)
+                    {
+                        final int expiry = heap.publish().expiryInterval();
+                        final byte[] body = new byte[heap.extensionLength + heap.payloadLength];
+                        heap.buffer.getBytes(0, body, 0, body.length);
+                        retainedStore.write(heap.topic, heap.flags, heap.extensionLength, body,
+                            expiry > 0 ? Duration.ofSeconds(expiry) : null, NOOP, NOOP);
+                    }
                 }
             }
         }
@@ -859,7 +878,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             {
                 retained.forEachMatching(pattern, message ->
                 {
-                    if (target.accepts(message.publish().qos()))
+                    if (target.accepts(message.publish().qos()) && !message.expired())
                     {
                         final Delivery delivery = new Delivery(message);
                         delivery.add(target, true);
@@ -933,6 +952,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final int payloadLength;
         private final MqttCacheRegion region;
         private final long sequence;
+        private final long retainedAt;
         private int upstreamAttempts;
 
         private Message(
@@ -943,7 +963,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
             int extensionLength,
             int payloadLength,
             MqttCacheRegion region,
-            long sequence)
+            long sequence,
+            long retainedAt)
         {
             this.topic = topic;
             this.flags = flags;
@@ -953,6 +974,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.payloadLength = payloadLength;
             this.region = region;
             this.sequence = sequence;
+            this.retainedAt = retainedAt;
         }
 
         private int payloadOffset()
@@ -990,7 +1012,22 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final byte[] bytes = new byte[extensionLength + payloadLength];
             buffer.getBytes(offset, bytes, 0, bytes.length);
-            return new Message(topic, flags, new UnsafeBufferEx(bytes), 0, extensionLength, payloadLength, null, 0L);
+            return new Message(topic, flags, new UnsafeBufferEx(bytes), 0, extensionLength, payloadLength, null, 0L,
+                System.currentTimeMillis());
+        }
+
+        private int remainingExpiry()
+        {
+            final int expiry = publish().expiryInterval();
+
+            return expiry > 0 && retainedAt != 0L
+                ? Math.max(0, expiry - (int) ((System.currentTimeMillis() - retainedAt) / 1000L))
+                : expiry;
+        }
+
+        private boolean expired()
+        {
+            return publish().expiryInterval() > 0 && retainedAt != 0L && remainingExpiry() == 0;
         }
     }
 
@@ -1003,7 +1040,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         final byte[] bytes = new byte[extension.length + payload.length];
         System.arraycopy(extension, 0, bytes, 0, extension.length);
         System.arraycopy(payload, 0, bytes, extension.length, payload.length);
-        return new Message(topic, flags, new UnsafeBufferEx(bytes), 0, extension.length, payload.length, null, 0L);
+        return new Message(topic, flags, new UnsafeBufferEx(bytes), 0, extension.length, payload.length, null, 0L, 0L);
     }
 
     private final class Delivery
@@ -1735,7 +1772,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 {
                     final Message message = new Message(topic, assemblyFlags, assemblyRegion.buffer(),
                         assemblyRegion.offsetOf(assemblySequence), assemblyExtensionLength, assemblyPayloadLength,
-                        assemblyRegion, assemblySequence);
+                        assemblyRegion, assemblySequence, 0L);
                     assembling = false;
 
                     final IntConsumer acknowledged = reasonCode ->
@@ -2008,6 +2045,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 cache.retained.values().stream()
                     .filter(m -> MqttTopicFilterTrie.matches(subscription.pattern, m.topic))
                     .filter(m -> subscription.accepts(m.publish().qos()))
+                    .filter(m -> !m.expired())
                     .forEach(m ->
                     {
                         final Delivery delivery = new Delivery(m);
@@ -2161,7 +2199,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     }
                     b.flags(flags);
                     b.subscriptionIds(ids -> delivery.matched.forEach(s -> ids.item(i -> i.set(s.subscriptionId))));
-                    b.expiryInterval(publish.expiryInterval());
+                    b.expiryInterval(delivery.replay ? message.remainingExpiry() : publish.expiryInterval());
                     b.contentType(publish.contentType());
                     b.format(f -> f.set(publish.format().get()));
                     b.responseTopic(publish.responseTopic());
@@ -3092,7 +3130,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 {
                     final Message message = new Message(assemblyTopic, assemblyFlags, assemblyRegion.buffer(),
                         assemblyRegion.offsetOf(assemblySequence), assemblyExtensionLength, assemblyPayloadLength,
-                        assemblyRegion, assemblySequence);
+                        assemblyRegion, assemblySequence, 0L);
                     assembling = false;
 
                     if (groupKey != null)
