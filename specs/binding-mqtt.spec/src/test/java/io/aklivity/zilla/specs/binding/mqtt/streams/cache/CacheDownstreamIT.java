@@ -75,6 +75,15 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
+        "${downstream}/subscribe.get.retained.wildcard/client",
+        "${downstream}/subscribe.get.retained.wildcard/server"})
+    public void shouldSubscribeGetRetainedWildcard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${downstream}/publish.qos0.no.subscribers/client",
         "${downstream}/publish.qos0.no.subscribers/server"})
     public void shouldPublishQos0NoSubscribers() throws Exception

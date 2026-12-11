@@ -194,6 +194,27 @@ public class MqttCacheIT
     @Test
     @Configuration("cache.publish.async.yaml")
     @Specification({
+        "${downstream}/subscribe.get.retained.wildcard/client"})
+    public void shouldSubscribeGetRetainedWildcard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    @Configure(name = ENGINE_ROUTER_NAME, value = "test")
+    @Specification({
+        "${downstream}/subscribe.get.retained.wildcard/client"})
+    public void shouldSubscribeGetRetainedWildcardFromPeerOwner() throws Exception
+    {
+        TestRouter.affinityResolver = (keyHash, affinity) -> PEER_AFFINITY;
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
         "${downstream}/subscribe.get.retained.replaced/client"})
     public void shouldSubscribeGetRetainedReplaced() throws Exception
     {
