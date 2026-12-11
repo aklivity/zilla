@@ -2383,6 +2383,33 @@
                                                     "format": "uri",
                                                     "pattern": "^https?://"
                                                 },
+                                                "push": {
+                                                    "title": "Push",
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "url": {
+                                                            "title": "URL",
+                                                            "type": "string",
+                                                            "format": "uri",
+                                                            "pattern": "^https?://"
+                                                        },
+                                                        "path": {
+                                                            "title": "Path",
+                                                            "type": "string",
+                                                            "pattern": "^/"
+                                                        },
+                                                        "store": {
+                                                            "title": "Store",
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "url",
+                                                        "path",
+                                                        "store"
+                                                    ],
+                                                    "additionalProperties": false
+                                                },
                                                 "versions": {
                                                     "title": "Versions",
                                                     "type": "array",

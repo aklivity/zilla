@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfigurationTest.A2A_PUSH_ID_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.rules.RuleChain.outerRule;
 
@@ -28,11 +29,11 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 
 public class A2aClientIT
 {
-    private static final String HOST_RESOLVER =
-        "io.aklivity.zilla.runtime.binding.a2a.internal.stream.A2aPushFixtures::resolveHost";
+    private static final String ENGINE_WORKERS_NAME = "zilla.engine.workers";
 
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("net", "io/aklivity/zilla/specs/binding/a2a/streams/network")
@@ -43,6 +44,7 @@ public class A2aClientIT
     private final EngineRule engine = new EngineRule()
         .directory("target/zilla-itests")
         .countersBufferCapacity(8192)
+        .configure(A2A_PUSH_ID_NAME, "%s::pushId".formatted(A2aClientIT.class.getName()))
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config")
         .external("net0")
         .clean();
@@ -293,9 +295,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/push.config.create/client",
-        "${net}/discover.push.config.create/server"})
-    public void shouldPushConfigCreate() throws Exception
+        "${app}/push.config.create.not.supported/client"})
+    public void shouldRejectPushConfigCreateNotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -303,9 +304,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/push.config.get/client",
-        "${net}/discover.push.config.get/server"})
-    public void shouldPushConfigGet() throws Exception
+        "${app}/push.config.get.not.supported/client"})
+    public void shouldRejectPushConfigGetNotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -313,9 +313,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/push.config.list/client",
-        "${net}/discover.push.config.list/server"})
-    public void shouldPushConfigList() throws Exception
+        "${app}/push.config.list.not.supported/client"})
+    public void shouldRejectPushConfigListNotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -323,9 +322,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/push.config.delete/client",
-        "${net}/discover.push.config.delete/server"})
-    public void shouldPushConfigDelete() throws Exception
+        "${app}/push.config.delete.not.supported/client"})
+    public void shouldRejectPushConfigDeleteNotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -543,9 +541,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.versions.v03.yaml")
     @Specification({
-        "${app}/push.config.create/client",
-        "${net}/discover.push.config.create.v0.3/server"})
-    public void shouldPushConfigCreateV03() throws Exception
+        "${app}/push.config.create.not.supported/client"})
+    public void shouldRejectPushConfigCreateV03NotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -553,9 +550,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.versions.v03.yaml")
     @Specification({
-        "${app}/push.config.get/client",
-        "${net}/discover.push.config.get.v0.3/server"})
-    public void shouldPushConfigGetV03() throws Exception
+        "${app}/push.config.get.not.supported/client"})
+    public void shouldRejectPushConfigGetV03NotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -563,9 +559,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.versions.v03.yaml")
     @Specification({
-        "${app}/push.config.list/client",
-        "${net}/discover.push.config.list.v0.3/server"})
-    public void shouldPushConfigListV03() throws Exception
+        "${app}/push.config.list.not.supported/client"})
+    public void shouldRejectPushConfigListV03NotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -573,9 +568,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.versions.v03.yaml")
     @Specification({
-        "${app}/push.config.delete/client",
-        "${net}/discover.push.config.delete.v0.3/server"})
-    public void shouldPushConfigDeleteV03() throws Exception
+        "${app}/push.config.delete.not.supported/client"})
+    public void shouldRejectPushConfigDeleteV03NotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -630,5 +624,237 @@ public class A2aClientIT
     public void shouldAgentCardGuarded() throws Exception
     {
         k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.config.create.slug/client",
+        "${net}/discover.push.config.create.streaming/server"})
+    public void shouldCreatePushConfigStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.mint.yaml")
+    @Specification({
+        "${app}/push.config.create.forwarded/client",
+        "${net}/discover.push.config.create.forwarded/server"})
+    public void shouldCreatePushConfigForwarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.contended.yaml")
+    @Specification({
+        "${app}/push.config.create.slug/client",
+        "${net}/discover.push.config.create.contended/server"})
+    public void shouldCreatePushConfigContended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback/client",
+        "${net}/discover.subscribe.task.carrier/server"})
+    public void shouldCallbackPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.unknown/client"})
+    public void shouldRejectCallbackUnknown() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.expired.yaml")
+    @Specification({
+        "${app}/push.callback.expired/client"})
+    public void shouldRejectCallbackExpired() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.redirect.yaml")
+    @Specification({
+        "${app}/push.callback.redirect/client"})
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    public void shouldRedirectCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.again.yaml")
+    @Specification({
+        "${app}/push.config.create.again/client",
+        "${net}/discover.push.config.create.again/server"})
+    public void shouldCreatePushConfigAgain() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.failed.yaml")
+    @Specification({
+        "${app}/push.config.create.failed/client",
+        "${net}/discover.push.config.create.failed/server"})
+    public void shouldReleasePushTaskWhenCreateFails() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.config.delete.forwarded/client",
+        "${net}/discover.push.config.delete.forwarded/server"})
+    public void shouldDeletePushConfigForwarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.config.get/client",
+        "${net}/discover.push.config.get/server"})
+    public void shouldForwardPushConfigGet() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.versions.v03.yaml")
+    @Specification({
+        "${app}/push.config.get/client",
+        "${net}/discover.push.config.get.v0.3/server"})
+    public void shouldForwardPushConfigGetV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.config.list/client",
+        "${net}/discover.push.config.list/server"})
+    public void shouldForwardPushConfigList() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.versions.v03.yaml")
+    @Specification({
+        "${app}/push.config.list/client",
+        "${net}/discover.push.config.list.v0.3/server"})
+    public void shouldForwardPushConfigListV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.config.delete/client",
+        "${net}/discover.push.config.delete/server"})
+    public void shouldForwardPushConfigDelete() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.versions.v03.yaml")
+    @Specification({
+        "${app}/push.config.delete/client",
+        "${net}/discover.push.config.delete.v0.3/server"})
+    public void shouldForwardPushConfigDeleteV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.yaml")
+    @Specification({
+        "${app}/send.message.push.inline/client",
+        "${net}/discover.send.message.push.inline/server"})
+    public void shouldSendMessagePushInline() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.task/client",
+        "${net}/discover.send.message.push.inline.task/server"})
+    public void shouldSendMessagePushInlineTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.contended.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.contended/client",
+        "${net}/discover.send.message.push.inline.contended/server"})
+    public void shouldSendMessagePushInlineContended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.streaming/client",
+        "${net}/discover.send.message.push.inline.streaming/server"})
+    public void shouldSendMessagePushInlineStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/send.message.push.payload.too.large/client"})
+    public void shouldRejectSendMessagePushPayloadTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${net}/discover.send.message/server"})
+    public void shouldSendMessageWithPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/stream.message/client",
+        "${net}/discover.stream.message/server"})
+    public void shouldStreamMessageWithPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    public static String pushId()
+    {
+        return "c0ffee00c0ffee00c0ffee00c0ffee00";
     }
 }

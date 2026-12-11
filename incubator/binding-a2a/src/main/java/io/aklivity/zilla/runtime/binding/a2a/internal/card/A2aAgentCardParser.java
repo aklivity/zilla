@@ -51,6 +51,8 @@ public final class A2aAgentCardParser
         String itemBinding = null;
         String itemVersion = null;
         String itemTenant = null;
+        String capabilityKey = null;
+        boolean streaming = false;
         boolean legacy = true;
         int depth = 0;
 
@@ -92,10 +94,17 @@ public final class A2aAgentCardParser
                     topKey = parser.getString();
                     legacy &= !"supportedInterfaces".equals(topKey);
                 }
+                else if (depth == 2)
+                {
+                    capabilityKey = parser.getString();
+                }
                 else if (depth == 3)
                 {
                     itemKey = parser.getString();
                 }
+                break;
+            case VALUE_TRUE:
+                streaming |= depth == 2 && "capabilities".equals(topKey) && "streaming".equals(capabilityKey);
                 break;
             case VALUE_STRING:
                 final String value = parser.getString();
@@ -167,6 +176,6 @@ public final class A2aAgentCardParser
                 s.version != null ? s.version : DEFAULT_VERSION, s.tenant)));
         }
 
-        return new A2aAgentCard(legacy, interfaces, skills);
+        return new A2aAgentCard(legacy, streaming, interfaces, skills);
     }
 }

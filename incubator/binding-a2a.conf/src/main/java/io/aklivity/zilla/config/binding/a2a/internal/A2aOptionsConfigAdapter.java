@@ -38,11 +38,13 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
     private static final String CACHE_NAME = "cache";
     private static final String DISCOVERY_NAME = "discovery";
     private static final String PUSH_NAME = "push";
+    private static final String PATH_NAME = "path";
 
     private final A2aAuthorizationConfigAdapter authorization =
         new A2aAuthorizationConfigAdapter(AUTHORIZATION_CREDENTIALS_DEFAULT);
     private final A2aCacheConfigAdapter cache = new A2aCacheConfigAdapter();
     private final A2aServerPushConfigAdapter push = new A2aServerPushConfigAdapter();
+    private final A2aClientPushConfigAdapter clientPush = new A2aClientPushConfigAdapter();
     private final A2aDiscoveryConfigAdapter discovery;
 
     public A2aOptionsConfigAdapter()
@@ -90,6 +92,10 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         {
             object.add(PUSH_NAME, push.adaptToJson(a2aOptions.push));
         }
+        else if (a2aOptions.clientPush != null)
+        {
+            object.add(PUSH_NAME, clientPush.adaptToJson(a2aOptions.clientPush));
+        }
 
         if (a2aOptions.cache != null)
         {
@@ -134,7 +140,16 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
 
         if (object.containsKey(PUSH_NAME))
         {
-            builder.push(push.adaptFromJson(object.getJsonObject(PUSH_NAME)));
+            final JsonObject pushObject = object.getJsonObject(PUSH_NAME);
+
+            if (pushObject.containsKey(URL_NAME) || pushObject.containsKey(PATH_NAME))
+            {
+                builder.clientPush(clientPush.adaptFromJson(pushObject));
+            }
+            else
+            {
+                builder.push(push.adaptFromJson(pushObject));
+            }
         }
 
         if (object.containsKey(CACHE_NAME))

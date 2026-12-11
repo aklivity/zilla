@@ -380,4 +380,48 @@ public class A2aOptionsConfigAdapterTest
         assertThat(options.discovery.agent, equalTo("registry"));
         assertThat(options.discovery.search, nullValue());
     }
+
+    @Test
+    public void shouldReadClientPushOptions()
+    {
+        String text =
+            """
+            server: "https://weather.example.com"
+            push:
+              url: "https://gateway.example.com/agents/push"
+              path: "/agents/push"
+              store: push_store
+            """;
+
+        A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
+
+        assertThat(options, not(nullValue()));
+        assertThat(options.clientPush.url, equalTo("https://gateway.example.com/agents/push"));
+        assertThat(options.clientPush.path, equalTo("/agents/push"));
+        assertThat(options.clientPush.store, equalTo("push_store"));
+    }
+
+    @Test
+    public void shouldWriteClientPushOptions()
+    {
+        A2aOptionsConfig options = A2aOptionsConfig.builder()
+            .server("https://weather.example.com")
+            .clientPush()
+                .url("https://gateway.example.com/agents/push")
+                .path("/agents/push")
+                .store("push_store")
+                .build()
+            .build();
+
+        String text = jsonb.toJson(options);
+
+        assertThat(text, equalTo(
+            """
+            server: "https://weather.example.com"
+            push:
+              url: "https://gateway.example.com/agents/push"
+              path: /agents/push
+              store: push_store
+            """));
+    }
 }

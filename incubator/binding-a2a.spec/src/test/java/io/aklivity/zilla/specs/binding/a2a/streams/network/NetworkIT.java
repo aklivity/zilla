@@ -1484,4 +1484,103 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.config.create.streaming/client",
+        "${net}/discover.push.config.create.streaming/server"})
+    public void shouldDiscoverCreatePushConfigStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.config.create.forwarded/client",
+        "${net}/discover.push.config.create.forwarded/server"})
+    public void shouldDiscoverCreatePushConfigForwarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.config.create.contended/client",
+        "${net}/discover.push.config.create.contended/server"})
+    public void shouldDiscoverCreatePushConfigContended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.subscribe.task.carrier/client",
+        "${net}/discover.subscribe.task.carrier/server"})
+    public void shouldDiscoverSubscribeTaskCarrier() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.config.delete.forwarded/client",
+        "${net}/discover.push.config.delete.forwarded/server"})
+    public void shouldDiscoverDeletePushConfigForwarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.config.create.again/client",
+        "${net}/discover.push.config.create.again/server"})
+    public void shouldDiscoverCreatePushConfigAgain() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.config.create.failed/client",
+        "${net}/discover.push.config.create.failed/server"})
+    public void shouldDiscoverCreatePushConfigFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline/client",
+        "${net}/discover.send.message.push.inline/server"})
+    public void shouldDiscoverSendMessagePushInline() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.task/client",
+        "${net}/discover.send.message.push.inline.task/server"})
+    public void shouldDiscoverSendMessagePushInlineTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.contended/client",
+        "${net}/discover.send.message.push.inline.contended/server"})
+    public void shouldDiscoverSendMessagePushInlineContended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.streaming/client",
+        "${net}/discover.send.message.push.inline.streaming/server"})
+    public void shouldDiscoverSendMessagePushInlineStreaming() throws Exception
+    {
+        k3po.finish();
+    }
 }

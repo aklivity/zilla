@@ -291,6 +291,14 @@ public class SchemaTest
         assertThat(config, not(nullValue()));
     }
 
+    @Test
+    public void shouldValidateClientPush()
+    {
+        JsonObject config = schema.validate("client.push.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
     @Test(expected = JsonException.class)
     public void shouldRejectServerPushStoreMissing()
     {
@@ -307,6 +315,12 @@ public class SchemaTest
     public void shouldRejectServerPushAllowEmpty()
     {
         schema.validate("server.push.allow.empty.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientPushStoreMissing()
+    {
+        schema.validate("client.push.store.missing.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

@@ -58,6 +58,21 @@ public class A2aAgentCardParserTest
     }
 
     @Test
+    public void shouldParseStreamingCapability()
+    {
+        final A2aAgentCard streaming = parse("{\"capabilities\":{\"streaming\":true,\"pushNotifications\":false}," +
+            "\"supportedInterfaces\":[{\"url\":\"http://localhost:8080/a2a\",\"protocolBinding\":\"JSONRPC\"}]}");
+        final A2aAgentCard nonStreaming = parse("{\"capabilities\":{\"streaming\":false}," +
+            "\"supportedInterfaces\":[{\"url\":\"http://localhost:8080/a2a\",\"protocolBinding\":\"JSONRPC\"}]}");
+        final A2aAgentCard unspecified = parse("{\"supportedInterfaces\":" +
+            "[{\"url\":\"http://localhost:8080/a2a\",\"protocolBinding\":\"JSONRPC\"}]}");
+
+        assertThat(streaming.streaming, is(true));
+        assertThat(nonStreaming.streaming, is(false));
+        assertThat(unspecified.streaming, is(false));
+    }
+
+    @Test
     public void shouldParseLegacyCard()
     {
         final A2aAgentCard card = parse("{\"name\":\"Weather Agent\",\"url\":\"https://weather.example.com\"," +

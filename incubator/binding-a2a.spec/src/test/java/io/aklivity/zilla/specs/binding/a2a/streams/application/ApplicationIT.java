@@ -836,4 +836,157 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.forwarded/client",
+        "${app}/push.config.create.forwarded/server"})
+    public void shouldCreatePushConfigForwarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.callback/client",
+        "${app}/push.callback/server"})
+    public void shouldCallbackPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.callback.unknown/client",
+        "${app}/push.callback.unknown/server"})
+    public void shouldRejectCallbackUnknown() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.callback.expired/client",
+        "${app}/push.callback.expired/server"})
+    public void shouldRejectCallbackExpired() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.callback.redirect/client",
+        "${app}/push.callback.redirect/server"})
+    public void shouldRedirectCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.delete.forwarded/client",
+        "${app}/push.config.delete.forwarded/server"})
+    public void shouldDeletePushConfigForwarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.again/client",
+        "${app}/push.config.create.again/server"})
+    public void shouldCreatePushConfigAgain() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.failed/client",
+        "${app}/push.config.create.failed/server"})
+    public void shouldFailPushConfigCreate() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.not.supported/client",
+        "${app}/push.config.create.not.supported/server"})
+    public void shouldRejectPushConfigCreateNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.get.not.supported/client",
+        "${app}/push.config.get.not.supported/server"})
+    public void shouldRejectPushConfigGetNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.list.not.supported/client",
+        "${app}/push.config.list.not.supported/server"})
+    public void shouldRejectPushConfigListNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.delete.not.supported/client",
+        "${app}/push.config.delete.not.supported/server"})
+    public void shouldRejectPushConfigDeleteNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline/client",
+        "${app}/send.message.push.inline/server"})
+    public void shouldSendMessagePushInline() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.task/client",
+        "${app}/send.message.push.inline.task/server"})
+    public void shouldSendMessagePushInlineTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.contended/client",
+        "${app}/send.message.push.inline.contended/server"})
+    public void shouldSendMessagePushInlineContended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.streaming/client",
+        "${app}/send.message.push.inline.streaming/server"})
+    public void shouldSendMessagePushInlineStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.payload.too.large/client",
+        "${app}/send.message.push.payload.too.large/server"})
+    public void shouldRejectSendMessagePushPayloadTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
 }
