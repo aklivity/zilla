@@ -126,4 +126,22 @@ public class CacheUpstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${upstream}/publish.qos1.reopen.after.transient.reset/client",
+        "${upstream}/publish.qos1.reopen.after.transient.reset/server"})
+    public void shouldPublishQos1ReopenAfterTransientReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${upstream}/publish.qos1.drop.after.retries.exhausted/client",
+        "${upstream}/publish.qos1.drop.after.retries.exhausted/server"})
+    public void shouldPublishQos1DropAfterRetriesExhausted() throws Exception
+    {
+        k3po.finish();
+    }
 }

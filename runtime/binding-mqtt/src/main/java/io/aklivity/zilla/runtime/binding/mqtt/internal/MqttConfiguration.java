@@ -54,6 +54,8 @@ public class MqttConfiguration extends Configuration
     public static final IntPropertyDef CACHE_RING_CAPACITY;
     public static final IntPropertyDef CACHE_RING_AT_MOST_ONCE_PERCENTAGE;
     public static final IntPropertyDef CACHE_SUBSCRIBE_QUEUE_CAPACITY;
+    public static final PropertyDef<Duration> CACHE_UPSTREAM_RETRY_DELAY;
+    public static final IntPropertyDef CACHE_UPSTREAM_RETRY_MAXIMUM;
     public static final PropertyDef<MqttQoS> PUBLISH_QOS_MAX;
     public static final PropertyDef<StringSupplier> INSTANCE_ID;
     public static final PropertyDef<Duration> SESSION_LEASE;
@@ -81,6 +83,9 @@ public class MqttConfiguration extends Configuration
         CACHE_RING_CAPACITY = config.property("cache.ring.capacity", 16 * 1024 * 1024);
         CACHE_RING_AT_MOST_ONCE_PERCENTAGE = config.property("cache.ring.at.most.once.percentage", 25);
         CACHE_SUBSCRIBE_QUEUE_CAPACITY = config.property("cache.subscribe.queue.capacity", 1024 * 1024);
+        CACHE_UPSTREAM_RETRY_DELAY = config.property(Duration.class, "cache.upstream.retry.delay",
+            (c, v) -> Duration.parse(v), "PT1S");
+        CACHE_UPSTREAM_RETRY_MAXIMUM = config.property("cache.upstream.retry.maximum", 5);
         PUBLISH_QOS_MAX = config.property(MqttQoS.class, "publish.qos.max",
             MqttConfiguration::decodePublishQosMax, MqttQoS.EXACTLY_ONCE);
         INSTANCE_ID = config.property(StringSupplier.class, "instance.id",
@@ -186,6 +191,16 @@ public class MqttConfiguration extends Configuration
     public int cacheSubscribeQueueCapacity()
     {
         return CACHE_SUBSCRIBE_QUEUE_CAPACITY.get(this);
+    }
+
+    public Duration cacheUpstreamRetryDelay()
+    {
+        return CACHE_UPSTREAM_RETRY_DELAY.get(this);
+    }
+
+    public int cacheUpstreamRetryMaximum()
+    {
+        return CACHE_UPSTREAM_RETRY_MAXIMUM.get(this);
     }
 
     public int cacheBacklogCapacity()

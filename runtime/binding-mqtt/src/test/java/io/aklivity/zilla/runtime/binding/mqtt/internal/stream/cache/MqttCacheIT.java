@@ -38,6 +38,8 @@ import io.aklivity.zilla.runtime.engine.test.internal.router.TestRouter;
 public class MqttCacheIT
 {
     private static final String ENGINE_BUFFER_SLOT_CAPACITY_NAME = "zilla.engine.buffer.slot.capacity";
+    private static final String CACHE_UPSTREAM_RETRY_DELAY_NAME = "zilla.binding.mqtt.cache.upstream.retry.delay";
+    private static final String CACHE_UPSTREAM_RETRY_MAXIMUM_NAME = "zilla.binding.mqtt.cache.upstream.retry.maximum";
     private static final String ENGINE_WORKERS_NAME = "zilla.engine.workers";
     private static final String ENGINE_ROUTER_NAME = "zilla.engine.router";
     private static final String CACHE_RING_CAPACITY_NAME = "zilla.binding.mqtt.cache.ring.capacity";
@@ -580,6 +582,29 @@ public class MqttCacheIT
     @Specification({
         "${network}/publish.qos2.reject.oversize.fragmented.message/client"})
     public void shouldPublishQos2RejectOversizeFragmentedMessageThroughServer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = CACHE_UPSTREAM_RETRY_DELAY_NAME, value = "PT0.05S")
+    @Specification({
+        "${downstream}/publish.qos1.acknowledged/client",
+        "${upstream}/publish.qos1.reopen.after.transient.reset/server"})
+    public void shouldPublishQos1ReopenAfterTransientResetAsync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = CACHE_UPSTREAM_RETRY_DELAY_NAME, value = "PT0.05S")
+    @Configure(name = CACHE_UPSTREAM_RETRY_MAXIMUM_NAME, value = "2")
+    @Specification({
+        "${downstream}/publish.qos1.acknowledged.after.barrier/client",
+        "${upstream}/publish.qos1.drop.after.retries.exhausted/server"})
+    public void shouldPublishQos1DropAfterRetriesExhaustedAsync() throws Exception
     {
         k3po.finish();
     }
