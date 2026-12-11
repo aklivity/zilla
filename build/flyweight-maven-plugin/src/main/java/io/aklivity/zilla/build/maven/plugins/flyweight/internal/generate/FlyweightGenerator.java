@@ -402,7 +402,13 @@ public final class FlyweightGenerator extends ClassSpecGenerator
                   .returns(int.class)
                   .addStatement("int result = 1")
                   .beginControlFlow("for (int i = offset; i < limit(); i++)")
-                  .addStatement("result = 31 * result + buffer.getByte(i)")
+                  .addCode(accessor == Accessor.SEGMENT
+                      ? CodeBlock.builder()
+                          .addStatement("result = 31 * result + segment.get($T.JAVA_BYTE, base + i)", VALUE_LAYOUT_TYPE)
+                          .build()
+                      : CodeBlock.builder()
+                          .addStatement("result = 31 * result + buffer.getByte(i)")
+                          .build())
                   .endControlFlow()
                   .addStatement("return result")
                   .build();
