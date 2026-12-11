@@ -2347,7 +2347,40 @@
                                                                     "type": "string",
                                                                     "pattern": ".*\\{credentials\\}.*",
                                                                     "default": "Bearer {credentials}"
+                                                                },
+                                                                "callback": {
+                                                                    "title": "Callback Path",
+                                                                    "type": "string",
+                                                                    "default": "auth/callback"
+                                                                },
+                                                                "timeout": {
+                                                                    "title": "Authorization Timeout",
+                                                                    "type": "string",
+                                                                    "format": "duration"
+                                                                },
+                                                                "store": {
+                                                                    "title": "Store",
+                                                                    "type": "string"
                                                                 }
+                                                            },
+                                                            "if": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "required": [
+                                                                            "callback"
+                                                                        ]
+                                                                    },
+                                                                    {
+                                                                        "required": [
+                                                                            "timeout"
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "then": {
+                                                                "required": [
+                                                                    "store"
+                                                                ]
                                                             },
                                                             "additionalProperties": false
                                                         }

@@ -26,15 +26,23 @@ import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeg
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_SUBSCRIBE;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
+import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
+import java.io.StringReader;
+import java.net.URLDecoder;
+import java.net.URLEncoder;
+import java.time.Duration;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
+import java.util.function.LongSupplier;
 import java.util.function.LongUnaryOperator;
+import java.util.function.ToLongFunction;
 
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
@@ -65,16 +73,20 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerResetExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aChallengeExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aErrorResetExFW;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aFlushExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aResetExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.BeginFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.Capability;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.ChallengeFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.DataFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.EndFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.FlushFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpBeginExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpResetExFW;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.RedirectFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
@@ -90,6 +102,7 @@ import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
+import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 
 public final class A2aServerFactory implements A2aStreamFactory
 {
@@ -118,7 +131,11 @@ public final class A2aServerFactory implements A2aStreamFactory
     private static final String CONTENT_TYPE_JSON = "application/json";
     private static final String CONTENT_TYPE_EVENT_STREAM = "text/event-stream";
     private static final String STATUS_200 = "200";
+    private static final String STATUS_410 = "410";
     private static final String BEARER_REALM = "a2a";
+    private static final String AUTHORIZATION_TASK_KEY_FORMAT = "a2a/authz/task/%s/%s";
+    private static final String AUTHORIZATION_GONE_KEY_FORMAT = "a2a/authz/gone/%s/%s";
+    private static final Duration AUTHORIZATION_GRACE = Duration.ofMinutes(1);
     private static final String STATUS_401 = "401";
     private static final String STATUS_403 = "403";
     private static final String STATUS_404 = "404";
@@ -151,6 +168,10 @@ public final class A2aServerFactory implements A2aStreamFactory
     private final EndFW.Builder endRW = new EndFW.Builder();
     private final AbortFW.Builder abortRW = new AbortFW.Builder();
     private final FlushFW.Builder flushRW = new FlushFW.Builder();
+    private final RedirectFW.Builder redirectRW = new RedirectFW.Builder();
+    private final ChallengeFW challengeRO = new ChallengeFW();
+    private final A2aChallengeExFW a2aChallengeExRO = new A2aChallengeExFW();
+    private final A2aFlushExFW.Builder a2aFlushExRW = new A2aFlushExFW.Builder();
     private final WindowFW.Builder windowRW = new WindowFW.Builder();
     private final ResetFW.Builder resetRW = new ResetFW.Builder();
     private final HttpBeginExFW.Builder httpBeginExRW = new HttpBeginExFW.Builder();
@@ -158,6 +179,12 @@ public final class A2aServerFactory implements A2aStreamFactory
     private final A2aBeginExFW.Builder a2aBeginExRW = new A2aBeginExFW.Builder();
 
     private final EngineContext context;
+    private final Signaler signaler;
+    private final LongSupplier supplyTraceId;
+    private final long affinity;
+    private final Duration authorizationTimeout;
+    private final ToLongFunction<String> authorizationRequestIdAffinity;
+    private final Map<String, A2aStream> consents = new HashMap<>();
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx codecBuffer;
     private final MutableDirectBufferEx eventBuffer;
@@ -211,6 +238,11 @@ public final class A2aServerFactory implements A2aStreamFactory
     {
         this.config = config;
         this.context = context;
+        this.signaler = context.signaler();
+        this.supplyTraceId = context::supplyTraceId;
+        this.affinity = context.affinity();
+        this.authorizationTimeout = config.authorizationTimeout();
+        this.authorizationRequestIdAffinity = config.authorizationRequestIdAffinity();
         this.writeBuffer = context.writeBuffer();
         this.codecBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
         this.eventBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity() + EVENT_RECORD_HEADER + 1024]);
@@ -276,7 +308,12 @@ public final class A2aServerFactory implements A2aStreamFactory
                 .map(Integer::parseInt)
                 .orElse(-1);
 
-            if (HTTP_METHOD_POST.equals(method))
+            if (HTTP_METHOD_GET.equals(method) && binding.isCallbackPath(path))
+            {
+                newStream = new A2aCallbackHandler(sender, binding,
+                    header(httpBeginEx, HTTP_HEADER_PATH))::onNetBegin;
+            }
+            else if (HTTP_METHOD_POST.equals(method))
             {
                 final A2aTarget target = targetOf(binding, path);
 
@@ -718,7 +755,9 @@ public final class A2aServerFactory implements A2aStreamFactory
             server.decodedParamsProgress = (int) parser.getLocation().getStreamOffset() - 1;
             server.decodedSkipObjectDepth = 1;
 
-            if (server.operation.message() && server.dialect.verbatim())
+            if (server.operation.message() && server.dialect.verbatim() && !server.binding.consent() &&
+                (server.binding.pushSupported() || server.request.contentLength() < 0 ||
+                    server.request.contentLength() > decodeMax))
             {
                 server.onDecodeMessageParams(traceId, authorization);
                 server.decoder = decodeJsonRpcParamsStream;
@@ -950,6 +989,11 @@ public final class A2aServerFactory implements A2aStreamFactory
         private int decodedSkipObjectDepth;
 
         private A2aStream stream;
+        private Runnable forward;
+        private String taskAlias;
+        private String syntheticKey;
+        private JsonObject syntheticRecord;
+        private String realTaskId;
 
         private A2aServer(
             MessageConsumer sender,
@@ -1331,6 +1375,10 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 onDecodeInvalidParams(traceId, authorization);
             }
+            else if (operation.message() && !binding.pushSupported() && inlinePushOf(params))
+            {
+                onDecodePushNotificationNotSupported(traceId, authorization);
+            }
             else if (operation.pushConfigRead() && binding.pushSupported())
             {
                 onDecodePushRead(traceId, authorization, routed.taskId(),
@@ -1364,8 +1412,19 @@ public final class A2aServerFactory implements A2aStreamFactory
                     stream.pending = content != null ? new UnsafeBufferEx(content) : null;
                     stream.doAppBegin(traceId, authorization, beginEx(routed, content != null ? content.length : -1));
                 };
+                this.forward = forward;
 
-                if (pushDeletion != null)
+                final String taskId = binding.consent() && pushDeletion == null
+                    ? syntheticCandidateOf(routed, params)
+                    : null;
+
+                if (taskId != null)
+                {
+                    decoder = decodeIgnore;
+                    binding.authorizationStore.get(authorizationTaskKey(taskId), (key, record) ->
+                        onSyntheticTask(traceId, authorization, taskId, record, routed, params, forward));
+                }
+                else if (pushDeletion != null)
                 {
                     decoder = decodeIgnore;
                     push.exists(binding, pushDeletion, found ->
@@ -1383,6 +1442,166 @@ public final class A2aServerFactory implements A2aStreamFactory
                 else
                 {
                     forward.run();
+                }
+            }
+        }
+
+        private String authorizationTaskKey(
+            String taskId)
+        {
+            return String.format(AUTHORIZATION_TASK_KEY_FORMAT, request.agent() != null ? request.agent() : "", taskId);
+        }
+
+        private String authorizationGoneKey(
+            String taskId)
+        {
+            return String.format(AUTHORIZATION_GONE_KEY_FORMAT, request.agent() != null ? request.agent() : "", taskId);
+        }
+
+        private String syntheticCandidateOf(
+            A2aRequestParams routed,
+            JsonObject params)
+        {
+            String taskId = routed.taskId();
+
+            if (taskId == null && operation.message())
+            {
+                final JsonObject body = routed.body() instanceof JsonObject routedBody ? routedBody : params;
+                taskId = body != null && body.get("message") instanceof JsonObject message
+                    ? message.getString("taskId", null)
+                    : null;
+            }
+
+            return taskId;
+        }
+
+        private void onSyntheticTask(
+            long traceId,
+            long authorization,
+            String taskId,
+            String recordValue,
+            A2aRequestParams routed,
+            JsonObject params,
+            Runnable forward)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                if (recordValue == null)
+                {
+                    binding.authorizationStore.get(authorizationGoneKey(taskId), (key, gone) ->
+                    {
+                        if (StreamState.replyClosed(state))
+                        {
+                            return;
+                        }
+
+                        if (gone != null)
+                        {
+                            doEncodeResponseError(traceId, authorization, A2aError.TASK_NOT_FOUND.code(), null, idOrNull());
+                        }
+                        else
+                        {
+                            forward.run();
+                        }
+                    });
+                }
+                else
+                {
+                    final JsonObject record = Json.createReader(new StringReader(recordValue)).readObject();
+                    final String real = record.getString("real", null);
+                    final String url = record.getString("url");
+                    final boolean authorized = "authorized".equals(record.getString("state", null));
+                    final JsonObject base = routed.body() instanceof JsonObject routedBody ? routedBody : params;
+
+                    if (real != null)
+                    {
+                        forwardSynthetic(traceId, authorization, taskId, record, real, routed,
+                            withTaskId(base, taskId, real));
+                    }
+                    else if (operation == A2aOperation.TASKS_CANCEL)
+                    {
+                        final A2aStream held = consents.get(taskId);
+                        if (held != null)
+                        {
+                            held.cancelConsent(traceId, authorization);
+                        }
+                        else
+                        {
+                            dropAuthorizationRecord(taskId);
+                        }
+
+                        doEncodeResult(traceId, authorization, dialect.result(operation, Json.createObjectBuilder()
+                            .add("id", taskId)
+                            .add("contextId", taskId)
+                            .add("status", Json.createObjectBuilder().add("state", "TASK_STATE_CANCELED"))
+                            .build()));
+                    }
+                    else if (operation.message() && authorized)
+                    {
+                        forwardSynthetic(traceId, authorization, taskId, record, null, routed,
+                            withoutTaskId(base));
+                    }
+                    else
+                    {
+                        doEncodeAuthorizationRequest(traceId, authorization, taskId, url);
+                    }
+                }
+            }
+        }
+
+        private void forwardSynthetic(
+            long traceId,
+            long authorization,
+            String taskId,
+            JsonObject record,
+            String real,
+            A2aRequestParams routed,
+            JsonObject rewritten)
+        {
+            final byte[] content = rewritten.toString().getBytes(UTF_8);
+            final A2aRequestParams forwarded = new A2aRequestParams(
+                real != null && routed.taskId() != null ? real : routed.taskId(), rewritten);
+
+            this.taskAlias = taskId;
+            this.syntheticKey = authorizationTaskKey(taskId);
+            this.syntheticRecord = record;
+            this.realTaskId = real;
+
+            final Runnable forwardRewritten = () ->
+            {
+                stream = new A2aStream(this);
+                stream.pending = new UnsafeBufferEx(content);
+                stream.doAppBegin(traceId, authorization, beginEx(forwarded, content.length));
+            };
+            this.forward = forwardRewritten;
+            forwardRewritten.run();
+        }
+
+        private void dropAuthorizationRecord(
+            String taskId)
+        {
+            final Duration tombstone = binding.authorizationTimeout != null
+                ? binding.authorizationTimeout
+                : authorizationTimeout;
+
+            binding.authorizationStore.delete(authorizationTaskKey(taskId), ignored -> {});
+            binding.authorizationStore.put(authorizationGoneKey(taskId), taskId, tombstone, ignored -> {});
+        }
+
+        private void learnRealTaskId(
+            JsonValue canonical)
+        {
+            if (realTaskId == null && syntheticKey != null && canonical instanceof JsonObject object)
+            {
+                final String learned = realTaskIdOf(object);
+
+                if (learned != null)
+                {
+                    this.realTaskId = learned;
+                    binding.authorizationStore.put(syntheticKey, Json.createObjectBuilder(syntheticRecord)
+                        .add("real", learned)
+                        .build()
+                        .toString(), recordTtl(binding), ignored -> {});
                 }
             }
         }
@@ -1523,6 +1742,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.contentLength(contentLength);
+                    ifPresent(binding.consent() ? binding.authorizationCallbackUrl : null, b::authorizationCallback);
                 });
                 break;
             case MESSAGE_STREAM:
@@ -1531,6 +1751,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.contentLength(contentLength);
+                    ifPresent(binding.consent() ? binding.authorizationCallbackUrl : null, b::authorizationCallback);
                 });
                 break;
             case TASKS_GET:
@@ -1724,6 +1945,63 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 doNetEnd(traceId, authorization);
             }
+        }
+
+        private void doEncodeAuthorizationRequest(
+            long traceId,
+            long authorization,
+            String taskId,
+            String url)
+        {
+            final JsonObject message = Json.createObjectBuilder()
+                .add("messageId", taskId)
+                .add("role", "ROLE_AGENT")
+                .add("parts", Json.createArrayBuilder()
+                    .add(Json.createObjectBuilder().add("text", "Authorization required: " + url)))
+                .build();
+
+            if (operation.streaming())
+            {
+                doEncodeResponseBegin(traceId, authorization, CONTENT_TYPE_EVENT_STREAM);
+                doEncodeCanonicalEvent(traceId, authorization, Json.createObjectBuilder()
+                    .add("task", Json.createObjectBuilder()
+                        .add("id", taskId)
+                        .add("contextId", taskId)
+                        .add("status", Json.createObjectBuilder().add("state", "TASK_STATE_SUBMITTED")))
+                    .build());
+                doEncodeCanonicalEvent(traceId, authorization, Json.createObjectBuilder()
+                    .add("statusUpdate", Json.createObjectBuilder()
+                        .add("taskId", taskId)
+                        .add("contextId", taskId)
+                        .add("status", Json.createObjectBuilder()
+                            .add("state", "TASK_STATE_AUTH_REQUIRED")
+                            .add("message", message)))
+                    .build());
+            }
+            else
+            {
+                final JsonObject task = Json.createObjectBuilder()
+                    .add("id", taskId)
+                    .add("contextId", taskId)
+                    .add("status", Json.createObjectBuilder()
+                        .add("state", "TASK_STATE_AUTH_REQUIRED")
+                        .add("message", message))
+                    .build();
+
+                doEncodeResult(traceId, authorization, dialect.result(operation, operation.message()
+                    ? Json.createObjectBuilder().add("task", task).build()
+                    : task));
+            }
+        }
+
+        private void doEncodeCanonicalEvent(
+            long traceId,
+            long authorization,
+            JsonObject event)
+        {
+            final byte[] bytes = dialect.result(operation, event).toString().getBytes(UTF_8);
+
+            doNetEvent(traceId, authorization, INIT | FIN, new UnsafeBufferEx(bytes), 0, bytes.length, true, true);
         }
 
         private byte[] resultPreamble()
@@ -2164,6 +2442,10 @@ public final class A2aServerFactory implements A2aStreamFactory
         private int decodedDepth;
         private int eventFrom;
 
+        private String consentId;
+        private long consentTimerId = NO_CANCEL_ID;
+        private Runnable resume;
+
         private A2aStream(
             A2aServer server)
         {
@@ -2176,7 +2458,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             JsonParserEx parser = null;
 
             if (server.operation == null || server.operation == A2aOperation.EXTENDED_AGENT_CARD ||
-                !server.dialect.verbatim())
+                !server.dialect.verbatim() || server.taskAlias != null)
             {
                 parser = createReplyParser();
                 this.decoder = decodeReplyTranslated;
@@ -2369,7 +2651,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
-            if (pending != null)
+            if (pending != null && consentId == null)
             {
                 pendingOffset = doAppData(traceId, authorization, pending, pendingOffset, pending.capacity());
 
@@ -2403,6 +2685,8 @@ public final class A2aServerFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
+            releaseConsent();
+
             if (StreamState.initialOpening(state) &&
                 !StreamState.initialClosed(state))
             {
@@ -2435,6 +2719,8 @@ public final class A2aServerFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
+            releaseConsent();
+
             if (!StreamState.replyClosed(state))
             {
                 state = StreamState.closeReply(state);
@@ -2504,6 +2790,10 @@ public final class A2aServerFactory implements A2aStreamFactory
                 final ResetFW reset = resetRO.wrap(buffer, index, index + length);
                 onAppReset(reset);
                 break;
+            case ChallengeFW.TYPE_ID:
+                final ChallengeFW challenge = challengeRO.wrap(buffer, index, index + length);
+                onAppChallenge(challenge);
+                break;
             default:
                 break;
             }
@@ -2566,7 +2856,15 @@ public final class A2aServerFactory implements A2aStreamFactory
             else if (payload != null && !StreamState.replyClosed(state))
             {
                 decodeReply(traceId, authorization, payload.buffer(), payload.offset(), payload.limit());
-                flushAppWindow(traceId, authorization, 0L, 0, server.encodeSlotOffset, encodeMax);
+
+                if (server.taskAlias != null && decodeSlot != NO_SLOT && decodeSlotOffset >= encodeMax)
+                {
+                    cleanupApp(traceId, authorization);
+                }
+                else
+                {
+                    flushAppWindow(traceId, authorization, 0L, 0, server.encodeSlotOffset, encodeMax);
+                }
             }
         }
 
@@ -2585,18 +2883,32 @@ public final class A2aServerFactory implements A2aStreamFactory
             final long traceId = end.traceId();
             final long authorization = end.authorization();
 
-            final boolean replying = !StreamState.replyClosed(state);
-
-            state = StreamState.closeReply(state);
-
-            if (replying)
+            if (consentId != null)
             {
-                replyEnd.end(this, traceId, authorization);
-            }
+                state = StreamState.closeReply(state);
+                retireConsent();
+                doAppAbort(traceId, authorization);
 
-            cleanupDecodeSlot();
-            server.doDecodeEnd(traceId, authorization);
-            doAppEnd(traceId, authorization);
+                if (resume != null)
+                {
+                    resume.run();
+                }
+            }
+            else
+            {
+                final boolean replying = !StreamState.replyClosed(state);
+
+                state = StreamState.closeReply(state);
+
+                if (replying)
+                {
+                    replyEnd.end(this, traceId, authorization);
+                }
+
+                cleanupDecodeSlot();
+                server.doDecodeEnd(traceId, authorization);
+                doAppEnd(traceId, authorization);
+            }
         }
 
         private void onAppAbort(
@@ -2609,6 +2921,7 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             state = StreamState.closeReply(state);
 
+            releaseConsent();
             cleanupDecodeSlot();
 
             if (replying)
@@ -2654,7 +2967,10 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             final A2aResetExFW resetEx = extension.sizeof() > 0 ? extension.get(a2aResetExRO::tryWrap) : null;
 
-            if (StreamState.replyOpening(server.state))
+            final boolean consenting = consentId != null;
+            releaseConsent();
+
+            if (StreamState.replyOpening(server.state) && !consenting)
             {
                 server.doNetAbort(traceId, authorization);
             }
@@ -2702,6 +3018,131 @@ public final class A2aServerFactory implements A2aStreamFactory
                 decodeSlot = NO_SLOT;
                 decodeSlotOffset = 0;
             }
+        }
+
+        private void onAppChallenge(
+            ChallengeFW challenge)
+        {
+            final long traceId = challenge.traceId();
+            final long authorization = challenge.authorization();
+            final OctetsFW extension = challenge.extension();
+            final A2aChallengeExFW challengeEx = a2aChallengeExRO.tryWrap(extension.buffer(), extension.offset(),
+                extension.limit());
+
+            if (challengeEx != null && challengeEx.kind() == A2aChallengeExFW.KIND_REQUEST &&
+                consentId == null && server.binding.consent())
+            {
+                consentId = challengeEx.request().id().asString();
+                consents.put(consentId, this);
+
+                final Duration timeout = server.binding.authorizationTimeout != null
+                    ? server.binding.authorizationTimeout
+                    : authorizationTimeout;
+                consentTimerId = signaler.signalAt(context.clock().millis() + timeout.toMillis(), 0,
+                    id -> onConsentTimeout());
+                resume = server.operation.streaming() ? server.forward : null;
+                server.taskAlias = resume != null ? consentId : null;
+
+                final String url = withAuthorizationRequestId(challengeEx.request().url().asString(), consentId);
+
+                server.syntheticKey = server.authorizationTaskKey(consentId);
+                server.syntheticRecord = Json.createObjectBuilder()
+                    .add("url", url)
+                    .add("state", "held")
+                    .add("affinity", affinity)
+                    .build();
+                server.binding.authorizationStore.put(server.syntheticKey, server.syntheticRecord.toString(),
+                    recordTtl(server.binding), ignored -> {});
+
+                server.doEncodeAuthorizationRequest(traceId, authorization, consentId, url);
+            }
+            else
+            {
+                server.doEncodeResponseStatus(traceId, authorization, STATUS_401);
+                doAppReset(traceId, authorization);
+                doAppAbort(traceId, authorization);
+            }
+        }
+
+        private boolean onConsentCallback(
+            long traceId,
+            long authorization,
+            String callbackUrl)
+        {
+            final boolean pending = consentId != null && consentTimerId != NO_CANCEL_ID;
+
+            if (pending)
+            {
+                signaler.cancel(consentTimerId);
+                consentTimerId = NO_CANCEL_ID;
+
+                server.syntheticRecord = Json.createObjectBuilder(server.syntheticRecord)
+                    .add("state", "authorized")
+                    .build();
+                server.binding.authorizationStore.put(server.syntheticKey, server.syntheticRecord.toString(),
+                    recordTtl(server.binding), ignored -> {});
+
+                final A2aFlushExFW flushEx = a2aFlushExRW.wrap(codecBuffer, 0, codecBuffer.capacity())
+                    .typeId(a2aTypeId)
+                    .callback(c -> c.url(callbackUrl))
+                    .build();
+
+                doFlush(app, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, server.authorization, flushEx);
+            }
+
+            return pending;
+        }
+
+        private void onConsentTimeout()
+        {
+            consentTimerId = NO_CANCEL_ID;
+
+            final long traceId = supplyTraceId.getAsLong();
+            final long authorization = server.authorization;
+
+            if (resume != null)
+            {
+                server.doEncodeResponseAbort(traceId, authorization);
+            }
+
+            doAppReset(traceId, authorization);
+            doAppAbort(traceId, authorization);
+        }
+
+        private void releaseConsent()
+        {
+            if (consentId != null)
+            {
+                server.dropAuthorizationRecord(consentId);
+                retireConsent();
+            }
+        }
+
+        private void retireConsent()
+        {
+            consents.remove(consentId, this);
+
+            if (consentTimerId != NO_CANCEL_ID)
+            {
+                signaler.cancel(consentTimerId);
+                consentTimerId = NO_CANCEL_ID;
+            }
+
+            consentId = null;
+        }
+
+        private void cancelConsent(
+            long traceId,
+            long authorization)
+        {
+            if (resume != null)
+            {
+                server.doEncodeResponseAbort(traceId, server.authorization);
+            }
+
+            doAppReset(traceId, server.authorization);
+            doAppAbort(traceId, server.authorization);
         }
 
         private void cleanupApp(
@@ -2990,6 +3431,12 @@ public final class A2aServerFactory implements A2aStreamFactory
             stream.cleanupApp(traceId, authorization);
         }
 
+        if (canonical != null && server.taskAlias != null && operation != null)
+        {
+            server.learnRealTaskId(canonical);
+            canonical = aliased(canonical, server.taskAlias);
+        }
+
         if (canonical != null)
         {
             final boolean secured = operation == null && server.binding.secured();
@@ -3020,6 +3467,175 @@ public final class A2aServerFactory implements A2aStreamFactory
                 server.doNetBytes(traceId, authorization, "}".getBytes(UTF_8));
             }
         }
+    }
+
+    private Duration recordTtl(
+        A2aBindingConfig binding)
+    {
+        return (binding.authorizationTimeout != null ? binding.authorizationTimeout : authorizationTimeout)
+            .plus(AUTHORIZATION_GRACE);
+    }
+
+    private static String realTaskIdOf(
+        JsonObject canonical)
+    {
+        String real = null;
+
+        if (canonical.get("task") instanceof JsonObject task)
+        {
+            real = task.getString("id", null);
+        }
+        else if (canonical.get("statusUpdate") instanceof JsonObject update)
+        {
+            real = update.getString("taskId", null);
+        }
+        else if (canonical.get("artifactUpdate") instanceof JsonObject update)
+        {
+            real = update.getString("taskId", null);
+        }
+        else if (canonical.get("message") instanceof JsonObject message)
+        {
+            real = message.getString("taskId", null);
+        }
+        else if (canonical.containsKey("status"))
+        {
+            real = canonical.getString("id", null);
+        }
+
+        return real;
+    }
+
+    private static JsonObject withTaskId(
+        JsonObject body,
+        String from,
+        String to)
+    {
+        final JsonObjectBuilder builder = Json.createObjectBuilder(body);
+
+        for (String member : new String[] {"id", "taskId"})
+        {
+            if (from.equals(body.getString(member, null)))
+            {
+                builder.add(member, to);
+            }
+        }
+
+        if (body.get("message") instanceof JsonObject message && from.equals(message.getString("taskId", null)))
+        {
+            builder.add("message", Json.createObjectBuilder(message).add("taskId", to));
+        }
+
+        return builder.build();
+    }
+
+    private static JsonObject withoutTaskId(
+        JsonObject body)
+    {
+        JsonObject result = body;
+
+        if (body.get("message") instanceof JsonObject message)
+        {
+            result = Json.createObjectBuilder(body)
+                .add("message", Json.createObjectBuilder(message).remove("taskId"))
+                .build();
+        }
+
+        return result;
+    }
+
+    private static boolean inlinePushOf(
+        JsonObject params)
+    {
+        return params != null && params.get("configuration") instanceof JsonObject configuration &&
+            (configuration.containsKey("taskPushNotificationConfig") ||
+                configuration.containsKey("pushNotificationConfig"));
+    }
+
+    private static JsonValue aliased(
+        JsonValue canonical,
+        String alias)
+    {
+        JsonValue result = canonical;
+
+        if (canonical instanceof JsonObject unwrapped && unwrapped.containsKey("id") && unwrapped.containsKey("status"))
+        {
+            result = aliasedTask(canonical, alias);
+        }
+        else if (canonical instanceof JsonObject object)
+        {
+            final JsonObjectBuilder builder = Json.createObjectBuilder();
+
+            object.forEach((member, value) -> builder.add(member, switch (member)
+            {
+            case "task" -> aliasedTask(value, alias);
+            case "statusUpdate" -> aliasedStatusHolder(aliasedMembers(value, alias, "taskId", "contextId"), alias);
+            case "artifactUpdate", "message" -> aliasedMembers(value, alias, "taskId", "contextId");
+            default -> value;
+            }));
+
+            result = builder.build();
+        }
+
+        return result;
+    }
+
+    private static JsonValue aliasedTask(
+        JsonValue value,
+        String alias)
+    {
+        JsonValue result = aliasedStatusHolder(aliasedMembers(value, alias, "id", "contextId"), alias);
+
+        if (result instanceof JsonObject task && task.get("history") instanceof JsonArray history)
+        {
+            final JsonArrayBuilder messages = Json.createArrayBuilder();
+            history.forEach(message -> messages.add(aliasedMembers(message, alias, "taskId", "contextId")));
+            result = Json.createObjectBuilder(task).add("history", messages).build();
+        }
+
+        return result;
+    }
+
+    private static JsonValue aliasedStatusHolder(
+        JsonValue value,
+        String alias)
+    {
+        JsonValue result = value;
+
+        if (value instanceof JsonObject holder && holder.get("status") instanceof JsonObject status &&
+            status.containsKey("message"))
+        {
+            result = Json.createObjectBuilder(holder)
+                .add("status", Json.createObjectBuilder(status)
+                    .add("message", aliasedMembers(status.get("message"), alias, "taskId", "contextId")))
+                .build();
+        }
+
+        return result;
+    }
+
+    private static JsonValue aliasedMembers(
+        JsonValue value,
+        String alias,
+        String... members)
+    {
+        JsonValue result = value;
+
+        if (value instanceof JsonObject object)
+        {
+            final JsonObjectBuilder builder = Json.createObjectBuilder(object);
+
+            for (String member : members)
+            {
+                if (object.containsKey(member))
+                {
+                    builder.add(member, alias);
+                }
+            }
+
+            result = builder.build();
+        }
+
+        return result;
     }
 
     private static int integerOf(
@@ -3104,6 +3720,175 @@ public final class A2aServerFactory implements A2aStreamFactory
         int limit)
     {
         return limit;
+    }
+
+    private final class A2aCallbackHandler
+    {
+        private final MessageConsumer net;
+        private final A2aBindingConfig binding;
+        private final String target;
+
+        private A2aCallbackHandler(
+            MessageConsumer sender,
+            A2aBindingConfig binding,
+            String target)
+        {
+            this.net = sender;
+            this.binding = binding;
+            this.target = target;
+        }
+
+        private void onNetBegin(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            if (msgTypeId == BeginFW.TYPE_ID)
+            {
+                final BeginFW begin = beginRO.wrap(buffer, index, index + length);
+                final long traceId = begin.traceId();
+                final long authorization = begin.authorization();
+                final int state = StreamState.closeInitial(StreamState.openingInitial(0));
+
+                final String query = target.indexOf('?') >= 0 ? target.substring(target.indexOf('?') + 1) : "";
+                final String requestId = authorizationRequestIdOf(query);
+                final long owner = requestId != null ? ownerOf(requestId) : affinity;
+                final A2aStream consent = requestId != null ? consents.get(requestId) : null;
+
+                if (requestId != null && owner != affinity && begin.redirectedId() == 0L)
+                {
+                    doRedirect(net, begin.originId(), begin.routedId(), begin.streamId(),
+                        begin.sequence(), begin.acknowledge(), state, traceId, authorization, owner, begin.extension());
+                }
+                else
+                {
+                    final boolean delivered = consent != null &&
+                        consent.onConsentCallback(traceId, authorization, binding.authorizationCallbackUrl +
+                            "?" + stripAuthorizationRequestId(query, requestId));
+
+                    final long originId = begin.originId();
+                    final long routedId = begin.routedId();
+                    final long initialId = begin.streamId();
+                    final long replyId = supplyReplyId.applyAsLong(initialId);
+                    final long sequence = begin.sequence();
+                    final long acknowledge = begin.acknowledge();
+
+                    doWindow(net, originId, routedId, initialId, sequence, acknowledge,
+                        StreamState.openInitial(StreamState.openingInitial(0)), decodeMax, traceId, authorization, 0L, 0);
+                    doBegin(net, originId, routedId, replyId, 0L, 0L, StreamState.openingReply(0), 0, traceId,
+                        authorization, 0L, httpBeginExRW
+                            .wrap(codecBuffer, 0, codecBuffer.capacity())
+                            .typeId(httpTypeId)
+                            .headersItem(h -> h.name(HTTP_HEADER_STATUS).value(delivered ? STATUS_200 : STATUS_410))
+                            .build());
+                    doEnd(net, originId, routedId, replyId, 0L, 0L, StreamState.closeReply(StreamState.openingReply(0)), 0,
+                        traceId, authorization);
+                    doReset(net, originId, routedId, initialId, sequence, acknowledge, state, 0, traceId, authorization,
+                        emptyRO);
+                }
+            }
+        }
+
+        private long ownerOf(
+            String requestId)
+        {
+            long owner = affinity;
+
+            try
+            {
+                owner = authorizationRequestIdAffinity.applyAsLong(requestId);
+            }
+            catch (RuntimeException ex)
+            {
+                owner = affinity;
+            }
+
+            return owner;
+        }
+    }
+
+    private static String authorizationRequestIdOf(
+        String query)
+    {
+        String requestId = null;
+
+        for (String parameter : query.split("&"))
+        {
+            if (parameter.startsWith("state="))
+            {
+                final String state = URLDecoder.decode(parameter.substring("state=".length()), UTF_8);
+                final int separator = state.indexOf('.');
+                requestId = separator > 0 ? state.substring(0, separator) : null;
+            }
+        }
+
+        return requestId;
+    }
+
+    private static String stripAuthorizationRequestId(
+        String query,
+        String requestId)
+    {
+        final StringBuilder stripped = new StringBuilder();
+
+        for (String parameter : query.split("&"))
+        {
+            if (stripped.length() > 0)
+            {
+                stripped.append('&');
+            }
+
+            if (parameter.startsWith("state="))
+            {
+                final String state = URLDecoder.decode(parameter.substring("state=".length()), UTF_8);
+                stripped.append("state=").append(URLEncoder.encode(state.substring(requestId.length() + 1), UTF_8));
+            }
+            else
+            {
+                stripped.append(parameter);
+            }
+        }
+
+        return stripped.toString();
+    }
+
+    private static String withAuthorizationRequestId(
+        String url,
+        String requestId)
+    {
+        final int query = url.indexOf('?');
+        final String path = query >= 0 ? url.substring(0, query) : url;
+        final StringBuilder rewritten = new StringBuilder(path).append('?');
+        boolean found = false;
+
+        for (String parameter : (query >= 0 ? url.substring(query + 1) : "").split("&"))
+        {
+            if (!parameter.isEmpty())
+            {
+                if (parameter.startsWith("state="))
+                {
+                    rewritten.append("state=").append(requestId).append('.')
+                        .append(parameter.substring("state=".length())).append('&');
+                    found = true;
+                }
+                else
+                {
+                    rewritten.append(parameter).append('&');
+                }
+            }
+        }
+
+        if (!found)
+        {
+            rewritten.append("state=").append(requestId).append('.');
+        }
+        else
+        {
+            rewritten.setLength(rewritten.length() - 1);
+        }
+
+        return rewritten.toString();
     }
 
     private final class A2aRejectHandler
@@ -3629,5 +4414,66 @@ public final class A2aServerFactory implements A2aStreamFactory
             .build();
 
         receiver.accept(window.typeId(), window.buffer(), window.offset(), window.sizeof());
+    }
+
+    private void doRedirect(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        long traceId,
+        long authorization,
+        long affinity,
+        Flyweight extension)
+    {
+        final RedirectFW redirect = redirectRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(0)
+            .traceId(traceId)
+            .authorization(authorization)
+            .affinity(affinity)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
+            .build();
+
+        receiver.accept(redirect.typeId(), redirect.buffer(), redirect.offset(), redirect.sizeof());
+    }
+
+    private void doFlush(
+        MessageConsumer receiver,
+        long originId,
+        long routedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        Flyweight extension)
+    {
+        final FlushFW flush = flushRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+            .originId(originId)
+            .routedId(routedId)
+            .streamId(streamId)
+            .sequence(sequence)
+            .acknowledge(acknowledge)
+            .state(state)
+            .maximum(maximum)
+            .traceId(traceId)
+            .authorization(authorization)
+            .budgetId(0L)
+            .reserved(0)
+            .extension(extension.buffer(), extension.offset(), extension.sizeof())
+            .build();
+
+        receiver.accept(flush.typeId(), flush.buffer(), flush.offset(), flush.sizeof());
     }
 }

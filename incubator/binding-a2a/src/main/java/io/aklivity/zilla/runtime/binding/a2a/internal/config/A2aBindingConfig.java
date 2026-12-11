@@ -15,11 +15,13 @@
 package io.aklivity.zilla.runtime.binding.a2a.internal.config;
 
 import java.net.URI;
+import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.aklivity.zilla.config.binding.a2a.A2aAuthorizationConfig;
 import io.aklivity.zilla.config.binding.a2a.A2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aDialects;
@@ -34,6 +36,7 @@ public final class A2aBindingConfig
 {
     public static final String CREDENTIALS_PLACEHOLDER = "{credentials}";
 
+    private static final String DEFAULT_CALLBACK = "auth/callback";
     private static final String HTTP_HEADER_AUTHORIZATION = "authorization";
     private static final String PATH_ROOT = "/";
     private static final String WELL_KNOWN_CARD = "/.well-known/agent-card.json";
@@ -52,6 +55,10 @@ public final class A2aBindingConfig
     public final A2aPushPolicy pushPolicy;
     public final StoreHandler pushStore;
     public final long pushExitId;
+    public final StoreHandler authorizationStore;
+    public final Duration authorizationTimeout;
+    public final String authorizationCallbackPath;
+    public final String authorizationCallbackUrl;
 
     private final List<A2aRouteConfig> routes;
     private final Pattern credentialsPattern;
@@ -89,6 +96,17 @@ public final class A2aBindingConfig
 
         this.url = options != null ? options.url : null;
         this.basePath = url != null ? normalize(URI.create(url).getPath()) : null;
+
+        final A2aAuthorizationConfig authorization = options != null ? options.authorization : null;
+        final String callback = authorization != null && authorization.callback != null
+            ? authorization.callback
+            : DEFAULT_CALLBACK;
+        this.authorizationStore = authorization != null && authorization.store != null
+            ? context.supplyStore(binding.resolveId.applyAsLong(authorization.store))
+            : null;
+        this.authorizationTimeout = authorization != null ? authorization.timeout : null;
+        this.authorizationCallbackPath = basePath != null ? basePath + PATH_ROOT + callback : null;
+        this.authorizationCallbackUrl = url != null ? normalize(url) + PATH_ROOT + callback : null;
     }
 
     public long pushRouteId()
@@ -158,6 +176,17 @@ public final class A2aBindingConfig
     public boolean pushSupported()
     {
         return options != null && options.push != null;
+    }
+
+    public boolean consent()
+    {
+        return guard != null && authorizationStore != null && authorizationCallbackUrl != null;
+    }
+
+    public boolean isCallbackPath(
+        String path)
+    {
+        return consent() && authorizationCallbackPath.equals(path);
     }
 
     public boolean secured()

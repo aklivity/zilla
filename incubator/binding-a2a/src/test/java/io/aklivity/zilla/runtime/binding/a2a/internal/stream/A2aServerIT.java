@@ -219,6 +219,105 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/stream.message.authorization.request/client",
+        "${app}/stream.message.authorization.request/server"})
+    public void shouldRequestAuthorizationOnStreamMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/stream.message.authorization.request.alias/client",
+        "${app}/stream.message.authorization.request.alias/server"})
+    public void shouldAliasTaskIdsOnResumedStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/stream.message.authorization.request.oversize/client",
+        "${app}/stream.message.authorization.request.oversize/server"})
+    public void shouldAbortResumedStreamOnOversizeEvent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/tasks.get.authorization.request/client",
+        "${app}/tasks.get.authorization.request/server"})
+    public void shouldGetTaskWhileAuthorizationRequested() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/tasks.cancel.authorization.request/client",
+        "${app}/tasks.cancel.authorization.request/server"})
+    public void shouldCancelTaskWhileAuthorizationRequested() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/send.message.authorization.retry/client",
+        "${app}/send.message.authorization.retry/server"})
+    public void shouldRetrySendMessageAfterAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/send.message.authorization.request/client",
+        "${app}/send.message.authorization.request/server"})
+    public void shouldRequestAuthorizationOnSendMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.timeout.yaml")
+    @Specification({
+        "${net}/authorization.request.timeout/client",
+        "${app}/authorization.request.timeout/server"})
+    public void shouldTimeoutAuthorizationRequest() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.timeout.yaml")
+    @Specification({
+        "${net}/send.message.authorization.request.timeout/client",
+        "${app}/send.message.authorization.request.timeout/server"})
+    public void shouldTimeoutAuthorizationRequestOnSendMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.authorization.yaml")
+    @Specification({
+        "${net}/authorization.callback.unknown/client"})
+    public void shouldRejectAuthorizationCallbackUnknown() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.guard.yaml")
     @Specification({
         "${net}/reject.bearer.invalid/client"})
@@ -412,6 +511,42 @@ public class A2aServerIT
         "${net}/push.config.create/client",
         "${app}/push.config.create.subscribe/server"})
     public void shouldCreatePushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.url.yaml")
+    @Specification({
+        "${net}/send.message.push.inline.unsupported/client"})
+    public void shouldRejectSendMessagePushInlineUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.url.yaml")
+    @Specification({
+        "${net}/stream.message.push.inline.unsupported/client"})
+    public void shouldRejectStreamMessagePushInlineUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.url.yaml")
+    @Specification({
+        "${net}/send.message.push.inline.unsupported.v03/client"})
+    public void shouldRejectSendMessagePushInlineUnsupportedV03() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.url.yaml")
+    @Specification({
+        "${net}/stream.message.push.inline.unsupported.v03/client"})
+    public void shouldRejectStreamMessagePushInlineUnsupportedV03() throws Exception
     {
         k3po.finish();
     }

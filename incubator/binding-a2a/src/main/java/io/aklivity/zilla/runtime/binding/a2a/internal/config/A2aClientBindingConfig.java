@@ -38,6 +38,7 @@ public final class A2aClientBindingConfig
     public final List<String> versions;
     public final GuardHandler guard;
     public final String credentials;
+    public final boolean needsCredentials;
     public final String serverScheme;
     public final String serverAuthority;
     public final String serverPath;
@@ -63,6 +64,7 @@ public final class A2aClientBindingConfig
         this.credentials = authorization != null && authorization.credentials != null
             ? authorization.credentials
             : DEFAULT_CREDENTIALS;
+        this.needsCredentials = this.credentials.contains(CREDENTIALS_PLACEHOLDER);
 
         final URI server = options != null && options.server != null ? URI.create(options.server) : null;
         this.serverScheme = server != null ? server.getScheme() : null;

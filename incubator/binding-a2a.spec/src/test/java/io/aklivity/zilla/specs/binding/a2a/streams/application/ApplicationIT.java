@@ -560,6 +560,33 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/send.message.authorization.required/client",
+        "${app}/send.message.authorization.required/server"})
+    public void shouldSendMessageAuthorizationRequired() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.authorization.unavailable/client",
+        "${app}/send.message.authorization.unavailable/server"})
+    public void shouldSendMessageAuthorizationUnavailable() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.task.authorization.unavailable/client",
+        "${app}/subscribe.task.authorization.unavailable/server"})
+    public void shouldSubscribeTaskAuthorizationUnavailable() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/unauthorized.bearer/client",
         "${app}/unauthorized.bearer/server"})
     public void shouldUnauthorizedBearer() throws Exception

@@ -14,6 +14,9 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal;
 
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_AUTHORIZATION_REQUEST_ID;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_AUTHORIZATION_REQUEST_ID_AFFINITY;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_AUTHORIZATION_TIMEOUT;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_CACHE_LEASE_TTL;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_DELIVERY_BACKOFF;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_DELIVERY_RETRIES;
@@ -40,6 +43,7 @@ public class A2aConfigurationTest
     }
 
     public static final String A2A_PUSH_ID_NAME = "zilla.binding.a2a.push.id";
+    public static final String A2A_AUTHORIZATION_REQUEST_ID_NAME = "zilla.binding.a2a.authorization.request.id";
 
     @Test
     public void shouldVerifyPushConstants()
@@ -86,5 +90,52 @@ public class A2aConfigurationTest
     public void shouldDefaultCacheLeaseTtl()
     {
         assertThat(new A2aConfiguration(new Configuration()).cacheLeaseTtl(), equalTo(Duration.ofSeconds(30)));
+    }
+
+    @Test
+    public void shouldVerifyAuthorizationConstants()
+    {
+        assertThat(A2A_AUTHORIZATION_REQUEST_ID.name(), equalTo("zilla.binding.a2a.authorization.request.id"));
+        assertThat(A2A_AUTHORIZATION_REQUEST_ID_AFFINITY.name(),
+            equalTo("zilla.binding.a2a.authorization.request.id.affinity"));
+        assertThat(A2A_AUTHORIZATION_TIMEOUT.name(), equalTo("zilla.binding.a2a.authorization.timeout"));
+    }
+
+    @Test
+    public void shouldDefaultAuthorizationTimeout()
+    {
+        assertThat(new A2aConfiguration(new Configuration()).authorizationTimeout(), equalTo(Duration.ofMinutes(5)));
+    }
+
+    @Test
+    public void shouldEmbedAffinityInDefaultAuthorizationRequestId()
+    {
+        final A2aConfiguration configuration = new A2aConfiguration(new Configuration());
+
+        final String id = configuration.authorizationRequestIdSupplier().apply(0x0100_0007L);
+
+        assertThat(id.length(), equalTo(36));
+        assertThat(configuration.authorizationRequestIdAffinity().applyAsLong(id), equalTo(0x0100_0007L));
+    }
+
+    @Test
+    public void shouldMaskAffinityToThirtyTwoBitsInDefaultAuthorizationRequestId()
+    {
+        final A2aConfiguration configuration = new A2aConfiguration(new Configuration());
+
+        final String id = configuration.authorizationRequestIdSupplier().apply(0x1_0000_0007L);
+
+        assertThat(configuration.authorizationRequestIdAffinity().applyAsLong(id), equalTo(0x7L));
+    }
+
+    @Test
+    public void shouldMintDistinctAuthorizationRequestIds()
+    {
+        final A2aConfiguration configuration = new A2aConfiguration(new Configuration());
+
+        final String first = configuration.authorizationRequestIdSupplier().apply(1L);
+        final String second = configuration.authorizationRequestIdSupplier().apply(1L);
+
+        assertThat(first.equals(second), equalTo(false));
     }
 }

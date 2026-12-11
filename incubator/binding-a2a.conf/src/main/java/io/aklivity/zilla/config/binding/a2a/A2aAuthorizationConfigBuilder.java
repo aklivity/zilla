@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.config.binding.a2a;
 
+import java.time.Duration;
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.ConfigBuilder;
@@ -24,6 +25,9 @@ public final class A2aAuthorizationConfigBuilder<T> extends ConfigBuilder<T, A2a
 
     private String name;
     private String credentials;
+    private String callback;
+    private Duration timeout;
+    private String store;
 
     A2aAuthorizationConfigBuilder(
         Function<A2aAuthorizationConfig, T> mapper)
@@ -52,9 +56,30 @@ public final class A2aAuthorizationConfigBuilder<T> extends ConfigBuilder<T, A2a
         return this;
     }
 
+    public A2aAuthorizationConfigBuilder<T> callback(
+        String callback)
+    {
+        this.callback = callback;
+        return this;
+    }
+
+    public A2aAuthorizationConfigBuilder<T> timeout(
+        Duration timeout)
+    {
+        this.timeout = timeout;
+        return this;
+    }
+
+    public A2aAuthorizationConfigBuilder<T> store(
+        String store)
+    {
+        this.store = store;
+        return this;
+    }
+
     @Override
     public T build()
     {
-        return mapper.apply(new A2aAuthorizationConfig(name, credentials));
+        return mapper.apply(new A2aAuthorizationConfig(name, credentials, callback, timeout, store));
     }
 }
