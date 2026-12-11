@@ -115,6 +115,27 @@ public class A2aProxyCacheIT
     }
 
     @Test
+    @Configuration("proxy.cache.yaml")
+    @Specification({
+        "${cache}/cache.hydrate.error.retry/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRetryHydrateAfterError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.cache.yaml")
+    @Specification({
+        "${cache}/cache.hydrate.error.retry/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    public void shouldRetryHydrateAfterErrorAcrossWorkers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.cache.refresh.yaml")
     @Specification({
         "${cache}/cache.serve.card.expired/client",

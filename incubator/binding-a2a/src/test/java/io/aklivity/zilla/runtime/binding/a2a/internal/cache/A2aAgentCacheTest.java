@@ -18,9 +18,13 @@ import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.greaterThan;
 import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.lessThan;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.ArgumentMatchers.anyInt;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.ArgumentMatchers.anyString;
 import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.doAnswer;
@@ -36,6 +40,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
+import java.util.function.IntConsumer;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -55,6 +60,7 @@ public class A2aAgentCacheTest
 {
     private static final long CALLER = 1L;
     private static final long ANONYMOUS = 0L;
+    private static final long LEASE_TTL_MILLIS = 30_000L;
 
     private final EngineContext context = mock(EngineContext.class);
     private final StoreHandler store = mock(StoreHandler.class);
@@ -63,6 +69,7 @@ public class A2aAgentCacheTest
     private final TestClock clock = new TestClock();
     private final List<String> hydrated = new ArrayList<>();
     private final List<String> aborted = new ArrayList<>();
+    private final List<Signal> signals = new ArrayList<>();
 
     private A2aAgentCardSupplier supplier;
     private String storedCard;
@@ -101,6 +108,20 @@ public class A2aAgentCacheTest
             return null;
         }).when(store).unlock(anyString(), anyString(), any());
         when(store.watch(anyString(), any())).thenReturn(mock(Closeable.class));
+        doAnswer(invocation ->
+        {
+            signals.add(new Signal(invocation.getArgument(0), invocation.getArgument(2)));
+            return (long) signals.size();
+        }).when(signaler).signalAt(anyLong(), anyInt(), any(IntConsumer.class));
+        doAnswer(invocation ->
+        {
+            final long cancelId = invocation.getArgument(0);
+            if (cancelId > 0L)
+            {
+                signals.get((int) cancelId - 1).fired = true;
+            }
+            return true;
+        }).when(signaler).cancel(anyLong());
     }
 
     @Test
@@ -344,6 +365,84 @@ public class A2aAgentCacheTest
         assertThat(aborted, contains("weather"));
     }
 
+    @Test
+    public void shouldRetryHydrationWhenNoCardHydrated()
+    {
+        supplier.card = null;
+        final A2aAgentCache cache = cache(Duration.ofMinutes(5));
+        cache.start();
+        assertThat(hydrated, hasSize(1));
+        assertThat(cache.entryOf("weather").card(), nullValue());
+
+        supplier.card = card("1.0.0");
+        final long delay = fireNextRetry();
+
+        assertThat(delay, lessThan(LEASE_TTL_MILLIS));
+        assertThat(hydrated, hasSize(2));
+        assertThat(cache.entryOf("weather").card(), equalTo(card("1.0.0")));
+    }
+
+    @Test
+    public void shouldBackOffRetriesUpToLeaseTtl()
+    {
+        supplier.card = null;
+        final A2aAgentCache cache = cache(Duration.ofMinutes(5));
+        cache.start();
+
+        final List<Long> delays = new ArrayList<>();
+        for (int attempt = 0; attempt < 24; attempt++)
+        {
+            delays.add(fireNextRetry());
+        }
+
+        assertThat(delays.get(1), greaterThan(delays.get(0)));
+        assertThat(delays.get(delays.size() - 1), equalTo(LEASE_TTL_MILLIS));
+        assertThat(hydrated, hasSize(25));
+    }
+
+    @Test
+    public void shouldRetryLockWhenPeerHoldingItFailed()
+    {
+        lockToken = null;
+        final A2aAgentCache cache = cache(Duration.ofMinutes(5));
+        cache.start();
+        assertThat(hydrated, empty());
+
+        lockToken = "token";
+        final long delay = fireNextRetry();
+
+        assertThat(delay, lessThan(LEASE_TTL_MILLIS));
+        assertThat(hydrated, contains("weather"));
+        assertThat(cache.entryOf("weather").card(), equalTo(card("1.0.0")));
+    }
+
+    @Test
+    public void shouldSettleWaitersWhenHydrationFails()
+    {
+        supplier.card = null;
+        final A2aAgentCache cache = cache(Duration.ofMinutes(5));
+        cache.start();
+
+        final List<String> served = new ArrayList<>();
+        cache.request(cache.entryOf("weather"), () -> served.add("served"));
+
+        assertThat(served, hasSize(1));
+        assertThat(cache.entryOf("weather").card(), nullValue());
+    }
+
+    private long fireNextRetry()
+    {
+        final Signal next = signals.stream()
+            .filter(signal -> !signal.fired)
+            .min((a, b) -> Long.compare(a.at, b.at))
+            .orElseThrow();
+        final long delay = next.at - clock.millis();
+        clock.advance(Duration.ofMillis(delay));
+        next.fired = true;
+        next.handler.accept(0);
+        return delay;
+    }
+
     private A2aAgentCache cache(
         Duration ttl)
     {
@@ -397,6 +496,21 @@ public class A2aAgentCacheTest
         "\"protocolVersion\":\"1.0\"}],\"securitySchemes\":{\"oauth2\":{}},\"version\":\"%s\"," +
         "\"skills\":[{\"id\":\"weather\",\"name\":\"Weather\"},{\"id\":\"forecast\",\"name\":\"Forecast\"," +
         "\"securityRequirements\":[{\"schemes\":{\"oauth2\":{\"list\":[\"agents:forecast\"]}}}]}]}";
+
+    private static final class Signal
+    {
+        private final long at;
+        private final IntConsumer handler;
+        private boolean fired;
+
+        Signal(
+            long at,
+            IntConsumer handler)
+        {
+            this.at = at;
+            this.handler = handler;
+        }
+    }
 
     private static final class A2aAgentCardSupplier
     {

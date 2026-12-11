@@ -17,6 +17,7 @@ package io.aklivity.zilla.runtime.binding.a2a.internal;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_AUTHORIZATION_REQUEST_ID;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_AUTHORIZATION_REQUEST_ID_AFFINITY;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_AUTHORIZATION_TIMEOUT;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_CACHE_LEASE_RETRY;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_CACHE_LEASE_TTL;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_DELIVERY_BACKOFF;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_DELIVERY_RETRIES;
@@ -38,6 +39,7 @@ public class A2aConfigurationTest
     public void shouldVerifyConstants()
     {
         assertThat(A2A_CACHE_LEASE_TTL.name(), equalTo("zilla.binding.a2a.cache.lease.ttl"));
+        assertThat(A2A_CACHE_LEASE_RETRY.name(), equalTo("zilla.binding.a2a.cache.lease.retry"));
         assertThat(A2A_PUSH_DELIVERY_RETRIES.name(), equalTo("zilla.binding.a2a.push.delivery.retries"));
         assertThat(A2A_PUSH_DELIVERY_BACKOFF.name(), equalTo("zilla.binding.a2a.push.delivery.backoff"));
     }

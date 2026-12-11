@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.cache;
 
+import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.stream.Collectors.toList;
 
@@ -51,6 +52,8 @@ public final class A2aAgentEntry
 
     A2aAgentCache.Hydration hydration;
     long attemptedAt;
+    long retryId = NO_CANCEL_ID;
+    long retryBackoff;
     byte[] failure;
 
     private String card;
