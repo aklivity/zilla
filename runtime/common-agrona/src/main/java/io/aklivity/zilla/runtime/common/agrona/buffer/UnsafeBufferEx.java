@@ -1078,6 +1078,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int offset,
         int length)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustmentEx + index, dst, offset, length);
     }
 
@@ -1088,6 +1093,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int dstIndex,
         int length)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         if (dstBuffer instanceof UnsafeBufferEx safe)
         {
             MemorySegment.copy(segment, wrapAdjustmentEx + index, safe.segment, safe.wrapAdjustmentEx + dstIndex, length);
@@ -1140,6 +1150,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int dstOffset,
         int length)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         final MemorySegment dst = dstBuffer.isDirect()
             ? MemorySegment.ofAddress(BufferUtil.address(dstBuffer)).reinterpret(dstBuffer.capacity())
             : MemorySegment.ofArray(BufferUtil.array(dstBuffer));
@@ -1153,6 +1168,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int dstIndex,
         int length)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         MemorySegment.copy(segment, wrapAdjustmentEx + index, dstSegment, dstIndex, length);
     }
 
@@ -1171,6 +1191,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int offset,
         int length)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         // copy through the clean view so the intrinsified ByteBuffer.put fast path is taken without
         // consulting the wrapped buffer's NIO limit (Agrona scratch state, e.g. dirtied by CRC32)
         if (byteBufferView != null)
@@ -1201,6 +1226,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int srcOffset,
         int length)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         // the destination copies through the clean view; the source is a caller-owned ByteBuffer
         // whose NIO limit must still cover the range for the intrinsified ByteBuffer.put fast path,
         // else copy by capacity so a stale source limit does not reject a valid copy
@@ -1224,6 +1254,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int srcIndex,
         int length)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         final int srcAdjusted = srcBuffer.wrapAdjustment() + srcIndex;
         // both ends copy through their clean views, so the intrinsified ByteBuffer.put fast path is
         // always taken for ByteBuffer-backed buffers without consulting either NIO limit (Agrona
@@ -1247,6 +1282,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int srcIndex,
         int length)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         final int srcAdjusted = srcBuffer.wrapAdjustment() + srcIndex;
         // copy through clean views (Agrona treats NIO limit as scratch state); a DirectBufferEx
         // source falls to its capacity-sized segment, an external DirectBuffer to a byte[] view or
@@ -1291,6 +1331,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int srcIndex,
         int length)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         MemorySegment.copy(srcSegment, srcIndex, segment, wrapAdjustmentEx + index, length);
     }
 
@@ -1300,6 +1345,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int length,
         byte value)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         segment.asSlice(wrapAdjustmentEx + index, length).fill(value);
     }
 
@@ -2064,6 +2114,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int index,
         int length)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         final byte[] bytes = new byte[length];
         MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustmentEx + index,
             MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
@@ -2124,6 +2179,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         int index,
         int length)
     {
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, length, capacity);
+        }
+
         final byte[] bytes = new byte[length];
         MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustmentEx + index,
             MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
@@ -2291,6 +2351,12 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             ? value.getBytes(java.nio.charset.StandardCharsets.UTF_8)
             : new byte[0];
         final int length = Math.min(bytes.length, maxEncodedLength);
+
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, Integer.BYTES + length, capacity);
+        }
+
         segment.set(intLayout(byteOrder), wrapAdjustmentEx + index, length);
         MemorySegment.copy(MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0,
             segment, BYTE_LAYOUT, wrapAdjustmentEx + index + Integer.BYTES, length);
@@ -2315,6 +2381,12 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
         final byte[] bytes = value != null
             ? value.getBytes(java.nio.charset.StandardCharsets.UTF_8)
             : new byte[0];
+
+        if (SHOULD_BOUNDS_CHECK)
+        {
+            Objects.checkFromIndexSize(index, bytes.length, capacity);
+        }
+
         MemorySegment.copy(MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0,
             segment, BYTE_LAYOUT, wrapAdjustmentEx + index, bytes.length);
         return bytes.length;
@@ -2884,6 +2956,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int srcIndex,
             int length)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             final int srcAdjusted = srcBuffer.wrapAdjustment() + srcIndex;
             // copy through clean views (Agrona treats NIO limit as scratch state); a DirectBufferEx
             // source falls to its capacity-sized segment, an external DirectBuffer to a byte[] view
@@ -2920,6 +2997,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int length,
             byte value)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             segment.asSlice(wrapAdjustmentEx + index, length).fill(value);
         }
 
@@ -3345,6 +3427,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int offset,
             int length)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustmentEx + index, dst, offset, length);
         }
 
@@ -3355,6 +3442,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int dstIndex,
             int length)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             if (dstBuffer instanceof UnsafeBufferEx safe)
             {
                 MemorySegment.copy(segment, wrapAdjustmentEx + index, safe.segment, safe.wrapAdjustmentEx + dstIndex, length);
@@ -3407,6 +3499,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int dstOffset,
             int length)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             final MemorySegment dst = dstBuffer.isDirect()
                 ? MemorySegment.ofAddress(BufferUtil.address(dstBuffer)).reinterpret(dstBuffer.capacity())
                 : MemorySegment.ofArray(BufferUtil.array(dstBuffer));
@@ -3420,6 +3517,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int dstIndex,
             int length)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             MemorySegment.copy(segment, wrapAdjustmentEx + index, dstSegment, dstIndex, length);
         }
 
@@ -3438,6 +3540,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int offset,
             int length)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             // copy through the clean view so the intrinsified ByteBuffer.put fast path is taken
             // without consulting the wrapped buffer's NIO limit (Agrona scratch state)
             byteBufferView.put(index, src, offset, length);
@@ -3460,6 +3567,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int srcOffset,
             int length)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             // the destination copies through the clean view; the source is a caller-owned ByteBuffer
             // whose NIO limit must still cover the range for the intrinsified ByteBuffer.put fast
             // path, else copy by capacity so a stale source limit does not reject a valid copy
@@ -3483,6 +3595,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int srcIndex,
             int length)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             final int srcAdjusted = srcBuffer.wrapAdjustment() + srcIndex;
             // both ends copy through their clean views, so the intrinsified ByteBuffer.put fast path
             // is always taken for ByteBuffer-backed buffers without consulting either NIO limit
@@ -3506,6 +3623,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int srcIndex,
             int length)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             MemorySegment.copy(srcSegment, srcIndex, segment, wrapAdjustmentEx + index, length);
         }
 
@@ -3874,6 +3996,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int index,
             int length)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             final byte[] bytes = new byte[length];
             MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustmentEx + index,
                 MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
@@ -3932,6 +4059,11 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             int index,
             int length)
         {
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, length, capacity);
+            }
+
             final byte[] bytes = new byte[length];
             MemorySegment.copy(segment, BYTE_LAYOUT, wrapAdjustmentEx + index,
                 MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0, length);
@@ -4093,6 +4225,12 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
                 ? value.getBytes(java.nio.charset.StandardCharsets.UTF_8)
                 : new byte[0];
             final int length = Math.min(bytes.length, maxEncodedLength);
+
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, Integer.BYTES + length, capacity);
+            }
+
             segment.set(intLayout(byteOrder), wrapAdjustmentEx + index, length);
             MemorySegment.copy(MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0,
                 segment, BYTE_LAYOUT, wrapAdjustmentEx + index + Integer.BYTES, length);
@@ -4117,6 +4255,12 @@ public final class UnsafeBufferEx implements AtomicBufferEx, DirectBufferViewEx
             final byte[] bytes = value != null
                 ? value.getBytes(java.nio.charset.StandardCharsets.UTF_8)
                 : new byte[0];
+
+            if (SHOULD_BOUNDS_CHECK)
+            {
+                Objects.checkFromIndexSize(index, bytes.length, capacity);
+            }
+
             MemorySegment.copy(MemorySegment.ofArray(bytes), BYTE_LAYOUT, 0,
                 segment, BYTE_LAYOUT, wrapAdjustmentEx + index, bytes.length);
             return bytes.length;
