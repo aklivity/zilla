@@ -108,4 +108,13 @@ public class CacheNetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${network}/publish.qos1.reject.after.retries.exhausted/client",
+        "${network}/publish.qos1.reject.after.retries.exhausted/server"})
+    public void shouldPublishQos1RejectAfterRetriesExhausted() throws Exception
+    {
+        k3po.finish();
+    }
 }
