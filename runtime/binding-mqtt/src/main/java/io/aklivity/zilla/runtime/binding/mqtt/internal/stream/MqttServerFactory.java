@@ -3831,7 +3831,9 @@ public final class MqttServerFactory implements MqttStreamFactory
             long authorization)
         {
             doWatchChallenge(traceId, authorization);
-            store.put(challengeKey, ownerNonce(), sessionLease, ignored -> {});
+            store.put(challengeKey, ownerNonce(), sessionLease,
+                ignored -> store.lock(ownerKey, sessionLease,
+                    (key, token) -> onChallengeReleased(traceId, authorization, token)));
         }
 
         private void doWatchChallenge(
@@ -4616,6 +4618,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                     {
                         store.delete(ownerKey, ignored -> {});
                     }
+                    store.delete(challengeKey, ignored -> {});
                 }));
             }
             else if (deleteOwner)
