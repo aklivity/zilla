@@ -23,6 +23,7 @@ import io.aklivity.k3po.runtime.lang.el.spi.FunctionMapperSpi;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.A2aFlag;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.A2aTaskState;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.String16FW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aAbortExFW;
@@ -2152,6 +2153,7 @@ public final class A2aFunctions
             private String taskId;
             private String contextId;
             private A2aTaskState state = A2aTaskState.UNSPECIFIED;
+            private String messageId;
             private int deferred;
 
             public A2aTaskDataExBuilder taskId(
@@ -2175,6 +2177,13 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aTaskDataExBuilder messageId(
+                String messageId)
+            {
+                this.messageId = messageId;
+                return this;
+            }
+
             public A2aTaskDataExBuilder deferred(
                 int deferred)
             {
@@ -2184,7 +2193,8 @@ public final class A2aFunctions
 
             public A2aDataExBuilder build()
             {
-                dataExRW.task(b -> b.taskId(taskId).contextId(contextId).state(s -> s.set(state)).deferred(deferred));
+                dataExRW.task(b -> b.taskId(taskId).contextId(contextId).state(s -> s.set(state)).messageId(messageId)
+                    .deferred(deferred));
                 return A2aDataExBuilder.this;
             }
         }
@@ -2193,6 +2203,7 @@ public final class A2aFunctions
         {
             private String taskId;
             private String contextId;
+            private String messageId;
             private int deferred;
 
             public A2aMessageDataExBuilder taskId(
@@ -2209,6 +2220,13 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aMessageDataExBuilder messageId(
+                String messageId)
+            {
+                this.messageId = messageId;
+                return this;
+            }
+
             public A2aMessageDataExBuilder deferred(
                 int deferred)
             {
@@ -2218,7 +2236,7 @@ public final class A2aFunctions
 
             public A2aDataExBuilder build()
             {
-                dataExRW.message(b -> b.taskId(taskId).contextId(contextId).deferred(deferred));
+                dataExRW.message(b -> b.taskId(taskId).contextId(contextId).messageId(messageId).deferred(deferred));
                 return A2aDataExBuilder.this;
             }
         }
@@ -2228,6 +2246,7 @@ public final class A2aFunctions
             private String taskId;
             private String contextId;
             private A2aTaskState state = A2aTaskState.UNSPECIFIED;
+            private String messageId;
             private int deferred;
 
             public A2aStatusUpdateDataExBuilder taskId(
@@ -2251,6 +2270,13 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aStatusUpdateDataExBuilder messageId(
+                String messageId)
+            {
+                this.messageId = messageId;
+                return this;
+            }
+
             public A2aStatusUpdateDataExBuilder deferred(
                 int deferred)
             {
@@ -2260,7 +2286,8 @@ public final class A2aFunctions
 
             public A2aDataExBuilder build()
             {
-                dataExRW.statusUpdate(b -> b.taskId(taskId).contextId(contextId).state(s -> s.set(state)).deferred(deferred));
+                dataExRW.statusUpdate(b -> b.taskId(taskId).contextId(contextId).state(s -> s.set(state)).messageId(messageId)
+                    .deferred(deferred));
                 return A2aDataExBuilder.this;
             }
         }
@@ -2270,6 +2297,8 @@ public final class A2aFunctions
             private String taskId;
             private String contextId;
             private String artifactId;
+            private A2aFlag append = A2aFlag.UNSPECIFIED;
+            private A2aFlag lastChunk = A2aFlag.UNSPECIFIED;
             private int deferred;
 
             public A2aArtifactUpdateDataExBuilder taskId(
@@ -2293,6 +2322,20 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aArtifactUpdateDataExBuilder append(
+                boolean append)
+            {
+                this.append = append ? A2aFlag.TRUE : A2aFlag.FALSE;
+                return this;
+            }
+
+            public A2aArtifactUpdateDataExBuilder lastChunk(
+                boolean lastChunk)
+            {
+                this.lastChunk = lastChunk ? A2aFlag.TRUE : A2aFlag.FALSE;
+                return this;
+            }
+
             public A2aArtifactUpdateDataExBuilder deferred(
                 int deferred)
             {
@@ -2302,7 +2345,8 @@ public final class A2aFunctions
 
             public A2aDataExBuilder build()
             {
-                dataExRW.artifactUpdate(b -> b.taskId(taskId).contextId(contextId).artifactId(artifactId).deferred(deferred));
+                dataExRW.artifactUpdate(b -> b.taskId(taskId).contextId(contextId).artifactId(artifactId)
+                    .append(a -> a.set(append)).lastChunk(l -> l.set(lastChunk)).deferred(deferred));
                 return A2aDataExBuilder.this;
             }
         }
@@ -2407,6 +2451,7 @@ public final class A2aFunctions
             private String16FW taskId;
             private String16FW contextId;
             private A2aTaskState state;
+            private String16FW messageId;
             private Integer deferred;
 
             public A2aTaskDataExMatcherBuilder taskId(
@@ -2430,6 +2475,13 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aTaskDataExMatcherBuilder messageId(
+                String messageId)
+            {
+                this.messageId = new String16FW(messageId);
+                return this;
+            }
+
             public A2aTaskDataExMatcherBuilder deferred(
                 int deferred)
             {
@@ -2446,8 +2498,14 @@ public final class A2aFunctions
                 A2aDataExFW dataEx)
             {
                 final A2aTaskDataExFW task = dataEx.task();
-                return matchTaskId(task) && matchContextId(task) && matchState(task) &&
+                return matchTaskId(task) && matchContextId(task) && matchState(task) && matchMessageId(task) &&
                     matchDeferred(task);
+            }
+
+            private boolean matchMessageId(
+                A2aTaskDataExFW task)
+            {
+                return messageId == null || messageId.equals(task.messageId());
             }
 
             private boolean matchTaskId(
@@ -2479,6 +2537,7 @@ public final class A2aFunctions
         {
             private String16FW taskId;
             private String16FW contextId;
+            private String16FW messageId;
             private Integer deferred;
 
             public A2aMessageDataExMatcherBuilder taskId(
@@ -2492,6 +2551,13 @@ public final class A2aFunctions
                 String contextId)
             {
                 this.contextId = new String16FW(contextId);
+                return this;
+            }
+
+            public A2aMessageDataExMatcherBuilder messageId(
+                String messageId)
+            {
+                this.messageId = new String16FW(messageId);
                 return this;
             }
 
@@ -2511,8 +2577,13 @@ public final class A2aFunctions
                 A2aDataExFW dataEx)
             {
                 final A2aMessageDataExFW message = dataEx.message();
-                return matchTaskId(message) && matchContextId(message) &&
-                    matchDeferred(message);
+                return matchTaskId(message) && matchContextId(message) && matchMessageId(message) && matchDeferred(message);
+            }
+
+            private boolean matchMessageId(
+                A2aMessageDataExFW message)
+            {
+                return messageId == null || messageId.equals(message.messageId());
             }
 
             private boolean matchTaskId(
@@ -2539,6 +2610,7 @@ public final class A2aFunctions
             private String16FW taskId;
             private String16FW contextId;
             private A2aTaskState state;
+            private String16FW messageId;
             private Integer deferred;
 
             public A2aStatusUpdateDataExMatcherBuilder taskId(
@@ -2562,6 +2634,13 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aStatusUpdateDataExMatcherBuilder messageId(
+                String messageId)
+            {
+                this.messageId = new String16FW(messageId);
+                return this;
+            }
+
             public A2aStatusUpdateDataExMatcherBuilder deferred(
                 int deferred)
             {
@@ -2579,7 +2658,13 @@ public final class A2aFunctions
             {
                 final A2aStatusUpdateDataExFW statusUpdate = dataEx.statusUpdate();
                 return matchTaskId(statusUpdate) && matchContextId(statusUpdate) && matchState(statusUpdate) &&
-                    matchDeferred(statusUpdate);
+                    matchMessageId(statusUpdate) && matchDeferred(statusUpdate);
+            }
+
+            private boolean matchMessageId(
+                A2aStatusUpdateDataExFW statusUpdate)
+            {
+                return messageId == null || messageId.equals(statusUpdate.messageId());
             }
 
             private boolean matchTaskId(
@@ -2612,6 +2697,8 @@ public final class A2aFunctions
             private String16FW taskId;
             private String16FW contextId;
             private String16FW artifactId;
+            private A2aFlag append;
+            private A2aFlag lastChunk;
             private Integer deferred;
 
             public A2aArtifactUpdateDataExMatcherBuilder taskId(
@@ -2635,6 +2722,20 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aArtifactUpdateDataExMatcherBuilder append(
+                boolean append)
+            {
+                this.append = append ? A2aFlag.TRUE : A2aFlag.FALSE;
+                return this;
+            }
+
+            public A2aArtifactUpdateDataExMatcherBuilder lastChunk(
+                boolean lastChunk)
+            {
+                this.lastChunk = lastChunk ? A2aFlag.TRUE : A2aFlag.FALSE;
+                return this;
+            }
+
             public A2aArtifactUpdateDataExMatcherBuilder deferred(
                 int deferred)
             {
@@ -2652,7 +2753,19 @@ public final class A2aFunctions
             {
                 final A2aArtifactUpdateDataExFW artifactUpdate = dataEx.artifactUpdate();
                 return matchTaskId(artifactUpdate) && matchContextId(artifactUpdate) && matchArtifactId(artifactUpdate) &&
-                    matchDeferred(artifactUpdate);
+                    matchAppend(artifactUpdate) && matchLastChunk(artifactUpdate) && matchDeferred(artifactUpdate);
+            }
+
+            private boolean matchAppend(
+                A2aArtifactUpdateDataExFW artifactUpdate)
+            {
+                return append == null || append == artifactUpdate.append().get();
+            }
+
+            private boolean matchLastChunk(
+                A2aArtifactUpdateDataExFW artifactUpdate)
+            {
+                return lastChunk == null || lastChunk == artifactUpdate.lastChunk().get();
             }
 
             private boolean matchTaskId(
