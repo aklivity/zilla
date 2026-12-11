@@ -18,8 +18,6 @@ package io.aklivity.zilla.runtime.binding.kafka.internal.stream;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCachePartition.CACHE_ENTRY_FLAGS_ABORTED;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCachePartition.CACHE_ENTRY_FLAGS_ADVANCE;
 import static io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaOffsetFW.Builder.DEFAULT_LATEST_OFFSET;
-import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_WORKERS;
-import static io.aklivity.zilla.runtime.engine.budget.BudgetCreditor.NO_CREDITOR_INDEX;
 import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
@@ -31,6 +29,8 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.nio.ByteBuffer;
 import java.time.Clock;
+import java.util.HashSet;
+import java.util.Set;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongFunction;
@@ -44,7 +44,6 @@ import org.agrona.collections.MutableInteger;
 
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaBinding;
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaConfiguration;
-import io.aklivity.zilla.runtime.binding.kafka.internal.budget.KafkaCacheClientBudget;
 import io.aklivity.zilla.runtime.binding.kafka.internal.budget.KafkaCacheClientProduceBudget;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCache;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheAckRecord;
@@ -53,7 +52,9 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheCursorFa
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheDoorbell;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheModel;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCachePartition;
+import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheProduceIdleHead;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTopic;
+import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTopicConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTrailerEnvelope;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaBindingConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaRouteConfig;
@@ -131,6 +132,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             .wrap(new UnsafeBufferEx(new byte[64]), 0, 64).build();
 
     private static final int SIZE_OF_FLUSH_WITH_EXTENSION = 64;
+    private static final int INDEX_RECORD_BYTES = Long.BYTES;
 
     private static final String TRANSACTION_NONE = null;
 
@@ -169,6 +171,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
     private final int kafkaTypeId;
     private final KafkaEventContext event;
+    private final int produceSegmentBytes;
+    private final Set<String> undersizedTopics = new HashSet<>();
     private final BufferPool bufferPool;
     private final BudgetCreditor creditor;
     private final Clock clock;
@@ -188,6 +192,9 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
     private final LongFunction<KafkaCacheRoute> supplyCacheRoute;
     private final KafkaCacheCursorFactory cursorFactory;
     private final int initialBudgetMax;
+    private final int memberWindowMax;
+    private final int framePadding;
+    private final int keyHeadersSizeMax;
     private final int localIndex;
     private final int cleanupDelay;
     private final int trailersSizeMax;
@@ -200,7 +207,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         EngineContext context,
         LongFunction<KafkaBindingConfig> supplyBinding,
         Function<String, KafkaCache> supplyCache,
-        LongFunction<KafkaCacheRoute> supplyCacheRoute)
+        LongFunction<KafkaCacheRoute> supplyCacheRoute,
+        KafkaCacheClientProduceBudget produceBudget)
     {
         this.context = context;
         this.kafkaTypeId = context.supplyTypeId(KafkaBinding.NAME);
@@ -223,13 +231,17 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         this.supplyCache = supplyCache;
         this.supplyCacheRoute = supplyCacheRoute;
         this.initialBudgetMax = bufferPool.slotCapacity();
+        this.keyHeadersSizeMax = config.cacheClientProduceKeyHeadersSizeMax();
+        this.framePadding = KafkaCachePartition.produceEntryOverhead(config.cacheClientTrailersSizeMax()) +
+            keyHeadersSizeMax + INDEX_RECORD_BYTES;
+        this.memberWindowMax = initialBudgetMax + framePadding;
         this.localIndex = context.index();
         this.cleanupDelay = config.cacheClientCleanupDelay();
         this.cursorFactory = new KafkaCacheCursorFactory(context.writeBuffer().capacity());
         this.trailersSizeMax = config.cacheClientTrailersSizeMax();
         this.reconnectDelay = config.cacheServerReconnect();
-        this.produceBudget = new KafkaCacheClientProduceBudget(creditor, context::supplyDebitor, context.supplyBudgetId(),
-            config.cacheProduceCapacity() / ENGINE_WORKERS.getAsInt(config));
+        this.produceSegmentBytes = config.cacheProduceSegmentBytes();
+        this.produceBudget = produceBudget;
     }
 
     public void close()
@@ -279,22 +291,23 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             KafkaCacheClientProduceFan fan = cacheRoute.clientProduceFansByTopicPartition.get(partitionKey);
             if (fan == null)
             {
-                KafkaCacheClientBudget budget = cacheRoute.clientBudgetsByTopic.get(topicKey);
-
-                if (budget == null)
-                {
-                    budget = new KafkaCacheClientBudget(creditor, supplyBudgetId.getAsLong(), bufferPool.slotCapacity());
-                    cacheRoute.clientBudgetsByTopic.put(topicKey, budget);
-                }
-
                 final String cacheName =
                         String.format("%s.%s", supplyNamespace.apply(resolvedId), supplyLocalName.apply(resolvedId));
                 final KafkaCache cache = supplyCache.apply(cacheName);
                 final KafkaCacheTopic topic = cache.supplyTopic(topicName);
                 final KafkaCachePartition partition = topic.supplyProducePartition(clock, partitionId, localIndex);
                 final KafkaCacheDoorbell initialDoorbell = topic.supplyProduceDoorbell(partitionId);
+                final long derivedSegmentBytes =
+                    produceBudget.capacity() / KafkaCacheTopicConfig.PRODUCE_SEGMENTS_PER_WORKER_BUDGET;
+                final int segmentBytes = partition.segmentBytes();
+                final boolean raised = derivedSegmentBytes < produceSegmentBytes && segmentBytes > derivedSegmentBytes;
+                final boolean cannotHoldRollAndHead = produceBudget.capacity() < 2L * segmentBytes;
+                if ((raised || cannotHoldRollAndHead) && undersizedTopics.add(topicName))
+                {
+                    event.produceStagingUndersized(begin.traceId(), routedId, topicName, produceBudget.capacity(), segmentBytes);
+                }
                 final KafkaCacheClientProduceFan newFan =
-                        new KafkaCacheClientProduceFan(routedId, resolvedId, authorization, budget,
+                        new KafkaCacheClientProduceFan(routedId, resolvedId, authorization,
                             partition, initialDoorbell, cacheRoute, topicName);
 
                 cacheRoute.clientProduceFansByTopicPartition.put(partitionKey, newFan);
@@ -536,7 +549,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         sender.accept(reset.typeId(), reset.buffer(), reset.offset(), reset.sizeof());
     }
 
-    final class KafkaCacheClientProduceFan
+    final class KafkaCacheClientProduceFan implements KafkaCacheProduceIdleHead
     {
         private final KafkaCachePartition partition;
         private final KafkaCacheDoorbell initialDoorbell;
@@ -552,7 +565,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         private long initialId;
         private long replyId;
         private MessageConsumer receiver;
-        private KafkaCacheClientBudget budget;
         private KafkaCacheRoute cacheRoute;
         private String topicName;
 
@@ -578,7 +590,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         private int partitionOffset;
         private long memberLeaderId = KafkaCacheRoute.LEADER_UNKNOWN;
         private long groupCleanupId = NO_CANCEL_ID;
-        private long partitionIndex = NO_CREDITOR_INDEX;
         private long reconnectAt = NO_CANCEL_ID;
         private int reconnectAttempt;
 
@@ -586,7 +597,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             long originId,
             long routedId,
             long authorization,
-            KafkaCacheClientBudget budget,
             KafkaCachePartition partition,
             KafkaCacheDoorbell initialDoorbell,
             KafkaCacheRoute cacheRoute,
@@ -598,7 +608,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             this.authorization = authorization;
             this.partition = partition;
             this.partitionId = partition.id();
-            this.budget = budget;
             this.cacheRoute = cacheRoute;
             this.topicName = topicName;
             this.members = new Long2ObjectHashMap<>();
@@ -608,24 +617,28 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                         .asCondition(EMPTY_FILTER, KafkaEvaluation.LAZY),
                         KafkaDeltaType.NONE);
 
-            initClientFanCursor();
-        }
-
-        private void initClientFanCursor()
-        {
-            partition.newProduceHeadIfNecessary(0L, produceBudget);
-
             KafkaCachePartition.Node segmentNode = partition.seekNotBefore(0);
 
             if (segmentNode.sentinel())
             {
                 segmentNode = segmentNode.next();
             }
+            cursor.init(segmentNode, 0, 0);
+        }
 
-            if (!segmentNode.sentinel())
+        @Override
+        public boolean releaseIdleHead()
+        {
+            final boolean released = partition.releaseIdleHead(finalOffsetNext, produceBudget);
+
+            if (released)
             {
-                cursor.init(segmentNode, 0, 0);
+                final long traceId = supplyTraceId.getAsLong();
+                flushClientFanInitialIfNecessary(traceId);
+                doFlushClientInitialIfNecessary(traceId);
             }
+
+            return released;
         }
 
         private void onClientFanMemberOpening(
@@ -639,12 +652,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 groupCleanupId = NO_CANCEL_ID;
             }
 
-            if (!cursor.initialized())
-            {
-                initClientFanCursor();
-            }
-
-            if (cursor.initialized())
+            if (produceBudget.capacity() >= partition.segmentBytes())
             {
                 members.put(member.initialId, member);
                 memberLeaderId = member.leaderId;
@@ -655,7 +663,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
                 if (StreamState.initialOpened(state))
                 {
-                    member.doClientInitialWindow(traceId, 0, initialMax);
+                    member.doClientInitialWindow(traceId, 0, memberWindowMax);
                 }
 
                 if (StreamState.replyOpened(state))
@@ -725,11 +733,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
             final Int2IntHashMap leadersByPartitionId = cacheRoute.supplyLeadersByPartitionId(topicName);
             final int leaderId = KafkaCacheRoute.resolveLeaderId(leadersByPartitionId.get(partitionId), memberLeaderId);
-            if (partitionIndex == NO_CREDITOR_INDEX)
-            {
-                this.partitionIndex = budget.acquire(partitionId);
-            }
-            assert partitionIndex != NO_CREDITOR_INDEX;
 
             this.initialId = context.supplyInitialId(routedId,
                 context.resolveAffinityId(KafkaCacheRoute.partitionPlacementKey(topicName, partitionId),
@@ -760,6 +763,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             final OctetsFW valueFragment = data.payload();
 
             int error = NO_ERROR;
+            int charged = 0;
+            int staged = 0;
 
             init:
             if (hasInit(flags))
@@ -773,6 +778,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 assert kafkaDataEx.kind() == KafkaDataExFW.KIND_PRODUCE;
                 KafkaProduceDataExFW kafkaProduceDataExFW = kafkaDataEx.produce();
                 final int deferred = kafkaProduceDataExFW.deferred();
+                charged = reserved + deferred;
                 final long producerId = kafkaProduceDataExFW.producerId();
                 final short producerEpoch = kafkaProduceDataExFW.producerEpoch();
                 final int sequence = kafkaProduceDataExFW.sequence();
@@ -787,7 +793,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 final int valueLength = valueFragment != null ? valueFragment.sizeof() + deferred : -1;
                 final int maxValueLength = valueLength + headersSizeMax;
 
-                if (maxValueLength > partition.segmentBytes())
+                if (maxValueLength > partition.segmentBytes() || key.sizeof() + headers.sizeof() > keyHeadersSizeMax)
                 {
                     error = ERROR_RECORD_LIST_TOO_LARGE;
                     break init;
@@ -798,19 +804,23 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                     : 0;
 
                 stream.segment = partition.newProduceHeadIfNecessary(partitionOffset, key, valueLength,
-                    stream.valuePaddingMax, headers.sizeof(), trailersSizeMax, produceBudget);
+                    stream.valuePaddingMax, headers.sizeof(), trailersSizeMax);
 
                 if (stream.segment != null)
                 {
+                    produceBudget.markBusy(this);
                     final long nextOffset = partition.nextOffset(defaultOffset);
                     assert partitionOffset >= 0 && partitionOffset >= nextOffset
                         : String.format("%d >= 0 && %d >= %d", partitionOffset, partitionOffset, nextOffset);
 
-                    if (partition.writeProduceEntryStart(traceId, routedId, stream.authorization, partitionOffset,
-                        stream.segment, stream.entryMark, stream.valueMark, stream.valueLimit, stream.trailersClaimMark,
-                        timestamp, stream.initialId,
+                    final int written = partition.writeProduceEntryStart(traceId, routedId, stream.authorization,
+                        partitionOffset, stream.segment, stream.entryMark, stream.valueMark, stream.valueLimit,
+                        stream.trailersClaimMark, timestamp, stream.initialId,
                         producerId, producerEpoch, sequence, ackMode, key, valueLength, stream.valuePaddingMax,
-                        headers, trailersSizeMax, valueFragment, stream.transformKey, stream.transformValue) == -1)
+                        headers, trailersSizeMax, valueFragment, stream.transformKey, stream.transformValue);
+                    staged = stream.segment.segment().logFile().capacity() - stream.entryMark.value + INDEX_RECORD_BYTES;
+
+                    if (written == -1)
                     {
                         error = ERROR_INVALID_RECORD;
                         break init;
@@ -878,7 +888,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 markEntryAborted(stream.partitionOffset);
             }
 
-            creditor.credit(traceId, partitionIndex, reserved);
+            credit(traceId, charged - staged);
 
             if (error != NO_ERROR)
             {
@@ -888,60 +898,34 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             }
         }
 
-        private void onClientInitialFlush(
-            KafkaCacheClientProduceStream stream,
-            FlushFW flush)
+        private void creditDropped(
+            long traceId,
+            DataFW data)
         {
-            final long traceId = flush.traceId();
-            final int reserved = flush.reserved();
+            int charged = 0;
 
-            final int valuePaddingMax = stream.transformValue != KafkaCacheModel.NONE
-                ? stream.transformValue.padding(EMPTY_OCTETS.buffer(), EMPTY_OCTETS.offset(), 0)
-                : 0;
-
-            stream.segment = partition.newProduceHeadIfNecessary(partitionOffset, EMPTY_KEY, 0, valuePaddingMax,
-                EMPTY_TRAILERS.sizeof(), trailersSizeMax, produceBudget);
-
-            int error = NO_ERROR;
-            if (stream.segment != null)
+            if (hasInit(data.flags()))
             {
-                final long nextOffset = partition.nextOffset(defaultOffset);
-                assert partitionOffset >= 0 && partitionOffset >= nextOffset
-                    : String.format("%d >= 0 && %d >= %d", partitionOffset, partitionOffset, nextOffset);
-
-                partition.writeProduceEntryStart(traceId, routedId, stream.authorization, partitionOffset, stream.segment,
-                    stream.entryMark, stream.valueMark, stream.valueLimit, stream.trailersClaimMark, clock.millis(),
-                    stream.initialId,
-                    PRODUCE_FLUSH_PRODUCER_ID, PRODUCE_FLUSH_PRODUCER_EPOCH, PRODUCE_FLUSH_SEQUENCE, KafkaAckMode.LEADER_ONLY,
-                    EMPTY_KEY, 0, valuePaddingMax, EMPTY_TRAILERS, trailersSizeMax, EMPTY_OCTETS, stream.transformKey,
-                    stream.transformValue);
-                stream.partitionOffset = partitionOffset;
-                stream.unackedOffsets.addLong(partitionOffset);
-                partitionOffset++;
-
-                Array32FW<KafkaHeaderFW> trailers = EMPTY_TRAILERS;
-
-                partition.writeProduceEntryFin(stream.segment, stream.entryMark, stream.valueLimit, stream.initialSeq,
-                    trailers, false);
-                markEntryAborted(stream.partitionOffset);
-                reclaimSegments();
-                flushClientFanInitialIfNecessary(traceId);
-            }
-            else
-            {
-                error = partition.fitsProduceSegment(EMPTY_KEY, 0, valuePaddingMax, EMPTY_TRAILERS.sizeof(), trailersSizeMax)
-                    ? ERROR_KAFKA_STORAGE_ERROR : ERROR_RECORD_LIST_TOO_LARGE;
-                markEntryAborted(stream.partitionOffset);
+                final KafkaDataExFW kafkaDataEx = data.extension().get(kafkaDataExRO::tryWrap);
+                final int deferred = kafkaDataEx != null && kafkaDataEx.kind() == KafkaDataExFW.KIND_PRODUCE
+                    ? kafkaDataEx.produce().deferred()
+                    : 0;
+                charged = data.reserved() + deferred;
             }
 
-            creditor.credit(traceId, partitionIndex, reserved);
+            credit(traceId, charged);
+        }
 
-            if (error != NO_ERROR)
+        private void credit(
+            long traceId,
+            int bytes)
+        {
+            if (bytes > 0)
             {
-                event.produceError(traceId, originId, PRODUCE_API_KEY, PRODUCE_API_VERSION, error, topicName);
-                stream.cleanupClient(traceId, error);
-                onClientFanMemberClosed(traceId, stream);
+                produceBudget.credit(traceId, bytes);
             }
+
+            produceBudget.releaseIdleHeads(partition.entryBytesMax());
         }
 
         private void flushClientFanInitialIfNecessary(
@@ -1067,9 +1051,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 onClientFanInitialOpened();
 
                 this.initialMax = initialBudgetMax;
-                budget.credit(traceId, partitionIndex, initialMax);
 
-                members.forEach((s, m) -> m.doClientInitialWindow(traceId, 0, initialMax));
+                members.forEach((s, m) -> m.doClientInitialWindow(traceId, 0, memberWindowMax));
             }
             doFlushClientInitialIfNecessary(traceId);
         }
@@ -1121,12 +1104,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             state = StreamState.closeInitial(state);
             initialDoorbell.release(initialId);
             partition.replyDoorbell().release(replyId);
-
-            if (partitionIndex != NO_CREDITOR_INDEX)
-            {
-                budget.release(partitionIndex, initialMax - (int)(initialSeq - initialAck));
-                partitionIndex = NO_CREDITOR_INDEX;
-            }
 
             initialSeq = 0L;
             initialAck = 0L;
@@ -1222,13 +1199,19 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 }
             }
 
-            final long currentLastAckOffsetHighWatermark = lastAckOffsetHighWatermark;
             ackOffsetHighWatermark(error, traceId, partitionOffset, ackOffset, timestamp);
 
-            if (error != NO_ERROR && lastAckOffsetHighWatermark > currentLastAckOffsetHighWatermark)
+            if (error == NO_ERROR)
+            {
+                ackNoneEntries(traceId);
+            }
+
+            if (error != NO_ERROR)
             {
                 doClientFanReplyWindow(traceId);
             }
+
+            produceBudget.releaseIdleHeads(this.partition.entryBytesMax());
         }
 
         private void ackOffsetHighWatermark(
@@ -1266,6 +1249,30 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             reclaimSegments();
         }
 
+        private void ackNoneEntries(
+            long traceId)
+        {
+            final long consumedOffset = partition.consumed();
+
+            long offset = lastAckOffsetHighWatermark;
+            while (offset < partitionOffset && offset <= consumedOffset && isAckNone(offset))
+            {
+                offset++;
+            }
+
+            if (offset > lastAckOffsetHighWatermark)
+            {
+                ackOffsetHighWatermark(NO_ERROR, traceId, offset - 1, -1L, -1L);
+            }
+        }
+
+        private boolean isAckNone(
+            long offset)
+        {
+            final KafkaCacheEntryFW entry = findEntry(offset);
+            return entry != null && entry.ackMode() == KafkaAckMode.NONE.value();
+        }
+
         private void reclaimSegments()
         {
             finalOffsetNext = Math.max(finalOffsetNext, lastAckOffsetHighWatermark);
@@ -1276,6 +1283,16 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             }
 
             partition.removeAcknowledgedSegments(finalOffsetNext, produceBudget);
+
+            registerIdleHead();
+        }
+
+        private void registerIdleHead()
+        {
+            if (partition.isIdleHead(finalOffsetNext))
+            {
+                produceBudget.markIdle(this);
+            }
         }
 
         private boolean isEntryFinal(
@@ -1513,6 +1530,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
             if (initialSeq > initialAck + initialMax)
             {
+                fan.creditDropped(traceId, data);
                 doClientInitialResetIfNecessary(traceId, EMPTY_OCTETS);
                 doClientReplyAbortIfNecessary(traceId);
                 fan.onClientFanMemberClosed(traceId, this);
@@ -1521,11 +1539,15 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             {
                 fan.onClientInitialData(this, data);
             }
+            else
+            {
+                fan.creditDropped(traceId, data);
+            }
 
             // TODO: defer initialAck until previous DATA frames acked
             final boolean incomplete = hasIncomplete(dataFlags);
             final int noAck = incomplete ? 0 : (int) (initialSeq - initialAck);
-            final int initialMax = incomplete ? initialBudgetMax : noAck + initialBudgetMax;
+            final int initialMax = incomplete ? memberWindowMax : noAck + memberWindowMax;
             doClientInitialWindow(traceId, noAck, initialMax);
         }
 
@@ -1544,22 +1566,16 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
             assert initialAck <= initialSeq;
 
-            if (reserved > 0)
+            if (reserved > 0 && initialSeq > initialAck + initialMax)
             {
-                if (initialSeq > initialAck + initialMax)
-                {
-                    doClientInitialResetIfNecessary(traceId, EMPTY_OCTETS);
-                    doClientReplyAbortIfNecessary(traceId);
-                    fan.onClientFanMemberClosed(traceId, this);
-                }
-                else
-                {
-                    fan.onClientInitialFlush(this, flush);
-                }
+                doClientInitialResetIfNecessary(traceId, EMPTY_OCTETS);
+                doClientReplyAbortIfNecessary(traceId);
+                fan.onClientFanMemberClosed(traceId, this);
             }
 
-            final int noAck = (int) (initialSeq - initialAck - reserved);
-            doClientInitialWindow(traceId, noAck, Math.max(initialMax, initialBudgetMax));
+            final boolean pending = initialSeq - reserved > initialAck;
+            final int noAck = pending ? (int) (initialSeq - initialAck) : 0;
+            doClientInitialWindow(traceId, noAck, noAck + memberWindowMax);
         }
 
         private void onClientInitialEnd(
@@ -1621,7 +1637,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 state = StreamState.openInitial(state);
 
                 doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                        traceId, authorization, 0L, fan.initialPad);
+                        traceId, authorization, produceBudget.budgetId(), fan.initialPad + framePadding);
             }
         }
 
@@ -1797,7 +1813,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         {
             advanceAcknowledged(partitionOffset);
             doClientInitialWindow(traceId, initialSeq - acknowledge,
-                Math.max(initialMax - (int) (acknowledge - initialAck), initialBudgetMax));
+                Math.max(initialMax - (int) (acknowledge - initialAck), memberWindowMax));
             if (ackOffset >= 0)
             {
                 doClientReplyFlush(traceId, ackOffset, timestamp);

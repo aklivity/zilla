@@ -115,6 +115,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
 
     private static final int ERROR_NONE = 0;
     private static final int ERROR_NETWORK_EXCEPTION = 13;
+    private static final int ERROR_KAFKA_STORAGE_ERROR = 56;
 
     private static final int SIGNAL_NEXT_REQUEST = 1;
 
@@ -635,16 +636,18 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
             client.encodeableRecordBytesDeferred = deferred;
             client.valueCompleteSize = valueCompleteSize;
 
-            final long frameSequence = client.stream.initialSeq - reserved;
-            client.doEncodeRecordInit(traceId, frameSequence, timestamp, producerId, producerEpoch, sequence, ackMode, key,
-                payload, headers);
+            client.acquireRecordEncodeSlot();
+
             if (client.encodeSlot != NO_SLOT)
             {
+                final long frameSequence = client.stream.initialSeq - reserved;
+                client.doEncodeRecordInit(traceId, frameSequence, timestamp, producerId, producerEpoch, sequence, ackMode, key,
+                    payload, headers);
                 client.flusher = flushRecordContFin;
             }
             else
             {
-                client.cleanupNetwork(traceId);
+                client.cleanupNetwork(traceId, ERROR_KAFKA_STORAGE_ERROR);
                 client.flusher = flushRecordIgnoreAll;
             }
         }
@@ -1792,6 +1795,21 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                 }
             }
 
+            private void acquireRecordEncodeSlot()
+            {
+                if (encodeSlot == NO_SLOT)
+                {
+                    encodeSlot = encodePool.acquire(initialId);
+
+                    if (encodeSlot != NO_SLOT)
+                    {
+                        encodeSlotOffset = PRODUCE_REQUEST_RECORDS_OFFSET_MAX;
+                        encodeSlotLimit = encodeSlotOffset;
+                        encodeableRecordBatchSlotOffset = encodeSlotLimit;
+                    }
+                }
+            }
+
             private void doEncodeRecordInit(
                 long traceId,
                 long frameSequence,
@@ -1805,14 +1823,6 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                 Array32FW<KafkaHeaderFW> headers)
             {
                 encodeableAckMode = maxAckMode(encodeableAckMode, ackMode);
-
-                if (encodeSlot == NO_SLOT)
-                {
-                    encodeSlot = encodePool.acquire(initialId);
-                    encodeSlotOffset = PRODUCE_REQUEST_RECORDS_OFFSET_MAX;
-                    encodeSlotLimit = encodeSlotOffset;
-                    encodeableRecordBatchSlotOffset = encodeSlotLimit;
-                }
 
                 assert encodeSlot != NO_SLOT;
                 final int maxLimit = encodePool.slotCapacity();

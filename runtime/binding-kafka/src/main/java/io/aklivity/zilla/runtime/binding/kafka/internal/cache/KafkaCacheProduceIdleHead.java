@@ -15,15 +15,7 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.internal.cache;
 
-public interface KafkaCacheProduceClaims
+public interface KafkaCacheProduceIdleHead
 {
-    boolean claim(
-        int bytes);
-
-    void unclaim(
-        int bytes);
-
-    void remove(
-        KafkaCacheSegment segment,
-        int bytes);
+    boolean releaseIdleHead();
 }

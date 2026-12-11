@@ -152,6 +152,7 @@ public final class KafkaCachePartition
     private final IntFunction<long[]> sortSpaceRef;
     private final Node sentinel;
     private final CRC32C checksum;
+    private final boolean produceStaging;
 
     private long progress;
 
@@ -159,6 +160,7 @@ public final class KafkaCachePartition
     private final KafkaCacheDoorbell replyDoorbell = new KafkaCacheDoorbell();
     private final KafkaCacheAckRecord ackRecord = new KafkaCacheAckRecord();
     private volatile long committedOffset = -1L;
+    private volatile long consumedOffset = -1L;
     private final OctetsFW octetsRO = new OctetsFW();
     private final KafkaKeyFW keyRO = new KafkaKeyFW();
     private final Flyweight.Visitor<KafkaKeyFW> keyWrapper = keyRO::wrap;
@@ -183,6 +185,7 @@ public final class KafkaCachePartition
         this.sortSpaceRef = sortSpaceRef;
         this.sentinel = new Node();
         this.checksum = new CRC32C();
+        this.produceStaging = false;
         this.progress = OFFSET_HISTORICAL;
     }
 
@@ -209,6 +212,7 @@ public final class KafkaCachePartition
         this.sortSpaceRef = sortSpaceRef;
         this.sentinel = new Node();
         this.checksum = new CRC32C();
+        this.produceStaging = false;
         this.progress = OFFSET_HISTORICAL;
     }
 
@@ -233,7 +237,9 @@ public final class KafkaCachePartition
         this.sortSpaceRef = sortSpaceRef;
         this.sentinel = new Node();
         this.checksum = new CRC32C();
+        this.produceStaging = true;
         this.progress = OFFSET_HISTORICAL;
+        link(KafkaCacheSegment.fileless(clock, location, topic, id, KafkaOffsetType.LIVE.value()), 0);
     }
 
     static boolean isProducePartitionDirectory(
@@ -281,7 +287,12 @@ public final class KafkaCachePartition
         return config.effectiveSegmentBytes();
     }
 
-    static int produceEntryOverhead(
+    public int entryBytesMax()
+    {
+        return config.entryBytesMax();
+    }
+
+    public static int produceEntryOverhead(
         int trailersSizeMax)
     {
         return SIZEOF_ENTRY_INFO + SIZEOF_PADDING_LENGTH + SIZEOF_VALUE_INFO + SIZEOF_PADDING_LENGTH +
@@ -307,10 +318,19 @@ public final class KafkaCachePartition
     {
         assert offset >= progress;
 
+        final KafkaCacheSegment segment = produceStaging
+            ? KafkaCacheSegment.produce(clock, location, config, topic, id, offset, appendBuf)
+            : new KafkaCacheSegment(clock, location, config, topic, id, offset, appendBuf, sortSpaceRef);
+
+        return link(segment, segment.logFile().available());
+    }
+
+    private Node link(
+        KafkaCacheSegment segment,
+        int segmentBytes)
+    {
         final Node head = sentinel.previous;
 
-        KafkaCacheSegment segment = new KafkaCacheSegment(clock, location, config, topic, id, offset, appendBuf, sortSpaceRef);
-        final int segmentBytes = segment.logFile().available();
         Node node = new Node(segment, segmentBytes);
         node.previous = head;
         node.next = sentinel;
@@ -319,11 +339,60 @@ public final class KafkaCachePartition
 
         if (!head.sentinel())
         {
-            final KafkaCacheSegment tail = head.segment.freeze();
-            head.segment(tail);
+            head.segment(head.segment.freeze());
         }
 
         return node;
+    }
+
+    public void consume(
+        long offset)
+    {
+        if (offset > consumedOffset)
+        {
+            consumedOffset = offset;
+        }
+    }
+
+    public long consumed()
+    {
+        return consumedOffset;
+    }
+
+    public boolean isIdleHead(
+        long finalOffsetNext)
+    {
+        final Node head = sentinel.previous;
+        boolean idle = false;
+
+        if (head != sentinel && !head.segment.fileless())
+        {
+            final boolean empty = progress < head.segment.baseOffset();
+            idle = empty || finalOffsetNext > progress && consumedOffset >= progress;
+        }
+
+        return idle;
+    }
+
+    public boolean releaseIdleHead(
+        long finalOffsetNext,
+        KafkaCacheProduceReclaim reclaim)
+    {
+        final Node head = sentinel.previous;
+        final boolean idle = isIdleHead(finalOffsetNext);
+
+        if (idle)
+        {
+            final KafkaCacheSegment released = head.segment;
+            final int releasedBytes = head.allocatedBytes();
+            final long baseOffset = progress < released.baseOffset() ? released.baseOffset() : progress + 1;
+
+            released.delete();
+            head.segment(KafkaCacheSegment.fileless(clock, location, topic, id, baseOffset));
+            reclaim.reclaim(released, releasedBytes);
+        }
+
+        return idle;
     }
 
     public Node seekNotBefore(
@@ -341,7 +410,7 @@ public final class KafkaCachePartition
 
     public void removeAcknowledgedSegments(
         long acknowledgedOffsetNext,
-        KafkaCacheProduceClaims claims)
+        KafkaCacheProduceReclaim reclaim)
     {
         Node node = sentinel.next;
 
@@ -349,8 +418,9 @@ public final class KafkaCachePartition
         {
             final Node removed = node;
             node = node.next;
+            final int removedBytes = removed.allocatedBytes();
             removed.remove();
-            claims.remove(removed.segment, removed.segmentBytes);
+            reclaim.reclaim(removed.segment, removedBytes);
         }
     }
 
@@ -405,31 +475,19 @@ public final class KafkaCachePartition
             headersSizeMax + trailersSizeMax);
     }
 
-    public void newProduceHeadIfNecessary(
-        long offset,
-        KafkaCacheProduceClaims claims)
-    {
-        if (sentinel.previous.sentinel())
-        {
-            appendProduceHead(offset, claims);
-        }
-    }
-
     public Node newProduceHeadIfNecessary(
         long offset,
         KafkaKeyFW key,
         int valueLength,
         int valuePaddingMax,
         int headersSizeMax,
-        int trailersSizeMax,
-        KafkaCacheProduceClaims claims)
+        int trailersSizeMax)
     {
         final int trailersClaimMax = produceTrailersClaimMax(trailersSizeMax);
         final int logHeadersMax = headersSizeMax + trailersClaimMax;
-        final int hashHeadersMax = headersSizeMax + trailersSizeMax;
 
-        return fitsFreshSegment(key, valueLength, valuePaddingMax, logHeadersMax, hashHeadersMax)
-            ? rollProduceHeadIfNecessary(offset, key, valueLength, valuePaddingMax, logHeadersMax, hashHeadersMax, claims)
+        return fitsFreshProduceSegment(key, valueLength, valuePaddingMax, logHeadersMax)
+            ? rollProduceHeadIfNecessary(offset, key, valueLength, valuePaddingMax, logHeadersMax)
             : null;
     }
 
@@ -441,9 +499,8 @@ public final class KafkaCachePartition
         int trailersSizeMax)
     {
         final int logHeadersMax = headersSizeMax + produceTrailersClaimMax(trailersSizeMax);
-        final int hashHeadersMax = headersSizeMax + trailersSizeMax;
 
-        return fitsFreshSegment(key, valueLength, valuePaddingMax, logHeadersMax, hashHeadersMax);
+        return fitsFreshProduceSegment(key, valueLength, valuePaddingMax, logHeadersMax);
     }
 
     private Node rollProduceHeadIfNecessary(
@@ -451,44 +508,61 @@ public final class KafkaCachePartition
         KafkaKeyFW key,
         int valueLength,
         int valuePaddingMax,
-        int logHeadersMax,
-        int hashHeadersMax,
-        KafkaCacheProduceClaims claims)
+        int logHeadersMax)
     {
         final int logRequired = logRequired(key, valueLength, valuePaddingMax, logHeadersMax);
-        final int hashRequiredMax = hashRequiredMax(key, hashHeadersMax);
 
         Node head = sentinel.previous;
 
-        if (head == sentinel || !fits(head.segment, logRequired, hashRequiredMax))
+        if (head == sentinel || !fitsProduceHead(head.segment, logRequired))
         {
-            head = appendProduceHead(offset, claims);
+            head = appendProduceHead(offset);
         }
 
-        return head != null && reserve(head.segment, logRequired, hashRequiredMax) ? head : null;
+        return head != null && reserveProduceHead(head.segment, logRequired) ? head : null;
     }
 
     private Node appendProduceHead(
-        long offset,
-        KafkaCacheProduceClaims claims)
+        long offset)
     {
         Node head = null;
 
-        final int segmentBytes = config.effectiveSegmentBytes();
-
-        if (claims.claim(segmentBytes))
+        try
         {
-            try
-            {
-                head = append(offset);
-            }
-            catch (UncheckedIOException ex)
-            {
-                claims.unclaim(segmentBytes);
-            }
+            head = append(offset);
+        }
+        catch (UncheckedIOException ex)
+        {
+            // the segment files cannot be created, so the entry is rejected by the caller
         }
 
         return head;
+    }
+
+    private static boolean fitsProduceHead(
+        KafkaCacheSegment segment,
+        int logRequired)
+    {
+        return segment.logFile().available() >= logRequired &&
+            segment.indexFile().available() >= SIZEOF_INDEX_RECORD;
+    }
+
+    private static boolean reserveProduceHead(
+        KafkaCacheSegment segment,
+        int logRequired)
+    {
+        return segment.logFile().reserve(logRequired) &&
+            segment.indexFile().reserve(SIZEOF_INDEX_RECORD);
+    }
+
+    private boolean fitsFreshProduceSegment(
+        KafkaKeyFW key,
+        int valueLength,
+        int valuePaddingMax,
+        int logHeadersMax)
+    {
+        return logRequired(key, valueLength, valuePaddingMax, logHeadersMax) <= config.effectiveSegmentBytes() &&
+            SIZEOF_INDEX_RECORD <= config.segmentIndexBytes;
     }
 
     private static boolean fits(
@@ -1408,7 +1482,7 @@ public final class KafkaCachePartition
 
     public final class Node
     {
-        private final int segmentBytes;
+        private volatile int segmentBytes;
         private volatile KafkaCacheSegment segment;
         private volatile KafkaCachePartition.Node previous;
         private volatile KafkaCachePartition.Node next;
@@ -1434,6 +1508,11 @@ public final class KafkaCachePartition
         public boolean sentinel()
         {
             return this == sentinel;
+        }
+
+        public int allocatedBytes()
+        {
+            return segment.logFile().allocated() + segment.indexFile().allocated();
         }
 
         public Node previous()
@@ -1480,7 +1559,11 @@ public final class KafkaCachePartition
             assert segment != null;
             final KafkaCacheSegment previous = this.segment;
             this.segment = segment;
-            previous.close();
+
+            if (previous != segment)
+            {
+                previous.close();
+            }
         }
 
         public void clean(
