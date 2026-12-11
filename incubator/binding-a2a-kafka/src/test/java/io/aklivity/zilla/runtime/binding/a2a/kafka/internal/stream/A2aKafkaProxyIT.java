@@ -67,6 +67,16 @@ public class A2aKafkaProxyIT
     }
 
     @Test
+    @Configuration("proxy.metrics.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${kafka}/send.message/server"})
+    public void shouldRecordMessageSendMetric() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.guarded.yaml")
     @Specification({
         "${app}/send.message/client",

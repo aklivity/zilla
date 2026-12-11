@@ -59,6 +59,16 @@ public class A2aHttpProxyIT
     }
 
     @Test
+    @Configuration("proxy.metrics.yaml")
+    @Specification({
+        "${app}/get.item/client",
+        "${http}/get.item/server"})
+    public void shouldRecordMessageSendMetric() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.yaml")
     @Specification({
         "${app}/get.item/client",

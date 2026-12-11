@@ -60,6 +60,16 @@ public class A2aOpenapiProxyIT
     }
 
     @Test
+    @Configuration("proxy.metrics.yaml")
+    @Specification({
+        "${app}/read.order/client",
+        "${http}/read.order/server"})
+    public void shouldRecordMessageSendMetric() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.yaml")
     @Specification({
         "${app}/read.order/client",

@@ -172,6 +172,12 @@ public final class A2aProxyFactory implements A2aStreamFactory
     }
 
     @Override
+    public int originTypeId()
+    {
+        return a2aTypeId;
+    }
+
+    @Override
     public MessageConsumer newStream(
         int msgTypeId,
         DirectBufferEx buffer,

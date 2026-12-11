@@ -220,6 +220,18 @@ public final class AguiA2aProxyFactory implements BindingHandler
     }
 
     @Override
+    public int originTypeId()
+    {
+        return aguiTypeId;
+    }
+
+    @Override
+    public int routedTypeId()
+    {
+        return a2aTypeId;
+    }
+
+    @Override
     public MessageConsumer newStream(
         int msgTypeId,
         DirectBufferEx buffer,

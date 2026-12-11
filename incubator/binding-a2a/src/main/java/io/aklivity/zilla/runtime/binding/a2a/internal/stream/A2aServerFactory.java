@@ -278,6 +278,18 @@ public final class A2aServerFactory implements A2aStreamFactory
     }
 
     @Override
+    public int originTypeId()
+    {
+        return httpTypeId;
+    }
+
+    @Override
+    public int routedTypeId()
+    {
+        return a2aTypeId;
+    }
+
+    @Override
     public MessageConsumer newStream(
         int msgTypeId,
         DirectBufferEx buffer,

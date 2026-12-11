@@ -212,6 +212,18 @@ public final class A2aHttpProxyFactory implements BindingHandler
     }
 
     @Override
+    public int originTypeId()
+    {
+        return a2aTypeId;
+    }
+
+    @Override
+    public int routedTypeId()
+    {
+        return httpTypeId;
+    }
+
+    @Override
     public MessageConsumer newStream(
         int msgTypeId,
         DirectBufferEx buffer,

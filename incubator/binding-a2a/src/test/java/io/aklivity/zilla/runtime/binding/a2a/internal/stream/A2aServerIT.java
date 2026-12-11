@@ -54,6 +54,16 @@ public class A2aServerIT
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
 
     @Test
+    @Configuration("server.url.metrics.yaml")
+    @Specification({
+        "${net}/send.message/client",
+        "${app}/send.message/server"})
+    public void shouldRecordMessageSendMetric() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.url.yaml")
     @Specification({
         "${net}/send.message/client",

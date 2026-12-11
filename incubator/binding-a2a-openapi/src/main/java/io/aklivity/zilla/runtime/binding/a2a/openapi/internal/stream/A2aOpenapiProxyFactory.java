@@ -46,6 +46,9 @@ public final class A2aOpenapiProxyFactory implements BindingHandler
 {
     private static final OctetsFW EMPTY_OCTETS = new OctetsFW().wrap(new UnsafeBufferEx(new byte[0]), 0, 0);
 
+    private static final String A2A_TYPE_NAME = "a2a";
+    private static final String HTTP_TYPE_NAME = "http";
+
     private final BeginFW beginRO = new BeginFW();
     private final DataFW dataRO = new DataFW();
     private final EndFW endRO = new EndFW();
@@ -63,6 +66,8 @@ public final class A2aOpenapiProxyFactory implements BindingHandler
     private final FlushFW.Builder flushRW = new FlushFW.Builder();
 
     private final EngineContext context;
+    private final int a2aTypeId;
+    private final int httpTypeId;
     private final BindingHandler streamFactory;
     private final LongUnaryOperator supplyInitialId;
     private final LongUnaryOperator supplyReplyId;
@@ -78,6 +83,8 @@ public final class A2aOpenapiProxyFactory implements BindingHandler
         EngineContext context)
     {
         this.context = context;
+        this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
+        this.httpTypeId = context.supplyTypeId(HTTP_TYPE_NAME);
         this.writeBuffer = context.writeBuffer();
         this.streamFactory = context.streamFactory();
         this.supplyInitialId = context::supplyInitialId;
@@ -115,6 +122,18 @@ public final class A2aOpenapiProxyFactory implements BindingHandler
         {
             composite.namespaces.forEach(context::detachComposite);
         }
+    }
+
+    @Override
+    public int originTypeId()
+    {
+        return a2aTypeId;
+    }
+
+    @Override
+    public int routedTypeId()
+    {
+        return httpTypeId;
     }
 
     @Override

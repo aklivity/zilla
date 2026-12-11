@@ -158,6 +158,18 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     }
 
     @Override
+    public int originTypeId()
+    {
+        return a2aTypeId;
+    }
+
+    @Override
+    public int routedTypeId()
+    {
+        return kafkaTypeId;
+    }
+
+    @Override
     public MessageConsumer newStream(
         int msgTypeId,
         DirectBufferEx buffer,
