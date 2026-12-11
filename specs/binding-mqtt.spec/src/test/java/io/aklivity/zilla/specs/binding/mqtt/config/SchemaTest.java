@@ -197,6 +197,18 @@ public class SchemaTest
         schema.validate("server.cache.publish.invalid.yaml");
     }
 
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerCacheWithoutStore()
+    {
+        schema.validate("server.cache.store.missing.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectCacheWithoutStore()
+    {
+        schema.validate("cache.store.missing.yaml");
+    }
+
     @Test
     public void shouldValidateCachePublishSync()
     {
