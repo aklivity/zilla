@@ -13,6 +13,12 @@
 
   "dependencies":
   [
+    "io.aklivity.zilla:binding-a2a",
+    "io.aklivity.zilla:binding-a2a-http",
+    "io.aklivity.zilla:binding-a2a-kafka",
+    "io.aklivity.zilla:binding-a2a-openapi",
+    "io.aklivity.zilla:binding-agui",
+    "io.aklivity.zilla:binding-agui-a2a",
     "io.aklivity.zilla:binding-amqp",
     "io.aklivity.zilla:binding-asyncapi",
     "io.aklivity.zilla:binding-echo",
@@ -24,6 +30,7 @@
     "io.aklivity.zilla:binding-http-filesystem",
     "io.aklivity.zilla:binding-http-kafka",
     "io.aklivity.zilla:binding-kafka",
+    "io.aklivity.zilla:binding-kafka-a2a",
     "io.aklivity.zilla:binding-kafka-grpc",
     "io.aklivity.zilla:binding-llm",
     "io.aklivity.zilla:binding-mcp",
@@ -83,6 +90,7 @@
     "io.aklivity.zilla:guard-inline",
     "io.aklivity.zilla:guard-jwt",
     "io.aklivity.zilla:guard-x509",
+    "io.aklivity.zilla:metrics-a2a",
     "io.aklivity.zilla:metrics-grpc",
     "io.aklivity.zilla:metrics-http",
     "io.aklivity.zilla:metrics-llm",

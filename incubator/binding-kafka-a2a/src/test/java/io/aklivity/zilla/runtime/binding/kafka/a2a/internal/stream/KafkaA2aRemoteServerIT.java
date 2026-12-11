@@ -1,0 +1,366 @@
+/*
+ * Copyright 2021-2026 Aklivity Inc
+ *
+ * Licensed under the Aklivity Community License (the "License"); you may not use
+ * this file except in compliance with the License.  You may obtain a copy of the
+ * License at
+ *
+ *   https://www.aklivity.io/aklivity-community-license/
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations under the License.
+ */
+package io.aklivity.zilla.runtime.binding.kafka.a2a.internal.stream;
+
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.Assert.assertTrue;
+import static org.junit.rules.RuleChain.outerRule;
+
+import java.util.concurrent.CountDownLatch;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.DisableOnDebug;
+import org.junit.rules.TestRule;
+import org.junit.rules.Timeout;
+
+import io.aklivity.k3po.runtime.junit.annotation.Specification;
+import io.aklivity.k3po.runtime.junit.rules.K3poRule;
+import io.aklivity.zilla.runtime.engine.test.EngineRule;
+import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.internal.guard.TestGuardHandler;
+
+public class KafkaA2aRemoteServerIT
+{
+    private final K3poRule k3po = new K3poRule()
+        .addScriptRoot("app", "io/aklivity/zilla/specs/binding/kafka/a2a/streams/a2a")
+        .addScriptRoot("kafka", "io/aklivity/zilla/specs/binding/kafka/a2a/streams/kafka");
+
+    private final TestRule timeout = new DisableOnDebug(new Timeout(10, SECONDS));
+
+    private final EngineRule engine = new EngineRule()
+        .directory("target/zilla-itests")
+        .countersBufferCapacity(8192)
+        .configure(ENGINE_BUFFER_SLOT_CAPACITY, 8192)
+        .configure(ENGINE_DRAIN_ON_CLOSE, false)
+        .configurationRoot("io/aklivity/zilla/specs/binding/kafka/a2a/config")
+        .external("a2a0")
+        .external("kafka0")
+        .aroundStart(k3po::deferStartable)
+        .clean();
+
+    @Rule
+    public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
+
+    @Test
+    @Configuration("remote.server.metrics.yaml")
+    @Specification({
+        "${kafka}/send.message/server",
+        "${app}/send.message/server"})
+    public void shouldRecordMessageSendMetric() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message/server",
+        "${app}/send.message/server"})
+    public void shouldSendMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials/server",
+        "${app}/send.message.credentials/server"})
+    public void shouldSendMessageWithCredentials() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.unauthorized/server"})
+    public void shouldRejectSendMessageWithUnauthorizedCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.missing/server"})
+    public void shouldRejectSendMessageWithoutCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.guarded.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials/server",
+        "${app}/send.message.credentials/server"})
+    public void shouldSendMessageWhenRouteAuthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.guarded.denied.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.forbidden/server"})
+    public void shouldRejectSendMessageWhenRouteNotAuthorized() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.reply.aborted/server",
+        "${app}/send.message.credentials.reply.aborted/server"})
+    public void shouldDeauthorizeWhenReplyAborted() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.error/server",
+        "${app}/send.message.credentials.error/server"})
+    public void shouldDeauthorizeWhenAgentRejectsRequest() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.reply.too.large/server",
+        "${app}/send.message.credentials.reply.too.large/server"})
+    public void shouldDeauthorizeWhenReplyTooLarge() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.reset/server",
+        "${app}/send.message.credentials.reset/server"})
+    public void shouldRejectSendMessageWhenAgentChallengesBearer() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
+    private void finishAndAwaitDeauthorized() throws Exception
+    {
+        final CountDownLatch deauthorized = new CountDownLatch(1);
+        TestGuardHandler.onDeauthorized = deauthorized::countDown;
+        try
+        {
+            k3po.finish();
+            assertTrue(deauthorized.await(5, SECONDS));
+        }
+        finally
+        {
+            TestGuardHandler.onDeauthorized = null;
+        }
+    }
+
+    @Test
+    @Configuration("remote.server.guarded.anonymous.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.missing/server"})
+    public void shouldRejectSendMessageWhenRouteGuardedWithoutAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/get.task/server",
+        "${app}/get.task/server"})
+    public void shouldGetTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/cancel.task/server",
+        "${app}/cancel.task/server"})
+    public void shouldCancelTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/list.tasks/server",
+        "${app}/list.tasks/server"})
+    public void shouldListTasks() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/push.config.get/server",
+        "${app}/push.config.get/server"})
+    public void shouldGetPushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.extensions/server",
+        "${app}/send.message.extensions/server"})
+    public void shouldSendMessageExtensions() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.error/server",
+        "${app}/send.message.error/server"})
+    public void shouldSendMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/get.task.missing.task.id/server"})
+    public void shouldGetTaskMissingTaskId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.missing.operation/server"})
+    public void shouldSendMessageMissingOperation() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.missing.correlation.id/server"})
+    public void shouldSendMessageMissingCorrelationId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.fragmented/server",
+        "${app}/send.message.reply.fragmented/server"})
+    public void shouldSendMessageReplyFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.aborted/server",
+        "${app}/send.message.reply.aborted/server"})
+    public void shouldSendMessageReplyAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.aborted.mid.fragment/server",
+        "${app}/send.message.reply.aborted.mid.fragment/server"})
+    public void shouldSendMessageReplyAbortedMidFragment() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.aborted.no.reason/server",
+        "${app}/send.message.reply.aborted.no.reason/server"})
+    public void shouldSendMessageReplyAbortedNoReason() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.exact.capacity/server",
+        "${app}/send.message.reply.exact.capacity/server"})
+    public void shouldSendMessageReplyExactCapacity() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.known.length/server",
+        "${app}/send.message.reply.known.length/server"})
+    public void shouldSendMessageReplyKnownLength() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.known.length.aborted/server",
+        "${app}/send.message.reply.known.length.aborted/server"})
+    public void shouldSendMessageReplyKnownLengthAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.reply.too.large/server",
+        "${app}/send.message.reply.too.large/server"})
+    public void shouldSendMessageReplyTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.request.100k/server",
+        "${app}/send.message.request.100k/server"})
+    public void shouldSendMessageRequest100k() throws Exception
+    {
+        k3po.finish();
+    }
+}

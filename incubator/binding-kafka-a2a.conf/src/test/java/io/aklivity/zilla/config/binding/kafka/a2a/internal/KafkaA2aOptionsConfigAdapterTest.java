@@ -1,0 +1,221 @@
+/*
+ * Copyright 2021-2026 Aklivity Inc
+ *
+ * Licensed under the Aklivity Community License (the "License"); you may not use
+ * this file except in compliance with the License.  You may obtain a copy of the
+ * License at
+ *
+ *   https://www.aklivity.io/aklivity-community-license/
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations under the License.
+ */
+package io.aklivity.zilla.config.binding.kafka.a2a.internal;
+
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.not;
+import static org.hamcrest.Matchers.nullValue;
+
+import jakarta.json.bind.Jsonb;
+import jakarta.json.bind.JsonbBuilder;
+import jakarta.json.bind.JsonbConfig;
+
+import org.junit.Before;
+import org.junit.Test;
+
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aCorrelationConfig;
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig;
+import io.aklivity.zilla.runtime.common.yaml.json.YamlJson;
+
+public class KafkaA2aOptionsConfigAdapterTest
+{
+    private Jsonb jsonb;
+
+    @Before
+    public void initJson()
+    {
+        JsonbConfig config = new JsonbConfig()
+            .withAdapters(new KafkaA2aOptionsConfigAdapter());
+        jsonb = JsonbBuilder.newBuilder()
+            .withProvider(YamlJson.provider())
+            .withConfig(config)
+            .build();
+    }
+
+    @Test
+    public void shouldReadOptions()
+    {
+        String yaml =
+            """
+            acks: leader_only
+            correlation:
+              headers:
+                operation: x-operation
+                agent: x-agent
+                correlation-id: x-correlation-id
+                reply-to: x-reply-to
+                extensions: x-extensions
+                credentials: x-credentials
+            """;
+
+        KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
+
+        assertThat(options, not(nullValue()));
+        assertThat(options.acks, equalTo("leader_only"));
+        assertThat(options.correlation.operation, equalTo("x-operation"));
+        assertThat(options.correlation.agent, equalTo("x-agent"));
+        assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
+        assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
+        assertThat(options.correlation.extensions, equalTo("x-extensions"));
+        assertThat(options.correlation.credentials, equalTo("x-credentials"));
+    }
+
+    @Test
+    public void shouldReadOptionsWithDefaultHeaders()
+    {
+        String yaml =
+            """
+            correlation:
+              headers:
+                agent: x-agent
+            """;
+
+        KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
+
+        assertThat(options.correlation.operation, equalTo("zilla:operation"));
+        assertThat(options.correlation.agent, equalTo("x-agent"));
+        assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
+        assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
+        assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
+        assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
+    }
+
+    @Test
+    public void shouldReadOptionsWithAuthorization()
+    {
+        String yaml =
+            """
+            authorization:
+              test0:
+                credentials: "Bearer {credentials}"
+            """;
+
+        KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
+
+        assertThat(options.authorization, not(nullValue()));
+        assertThat(options.authorization.name, equalTo("test0"));
+        assertThat(options.authorization.credentials, equalTo("Bearer {credentials}"));
+        assertThat(options.correlation, equalTo(KafkaA2aOptionsConfig.DEFAULT.correlation));
+    }
+
+    @Test
+    public void shouldReadOptionsWithoutAuthorization()
+    {
+        KafkaA2aOptionsConfig options = jsonb.fromJson("{}", KafkaA2aOptionsConfig.class);
+
+        assertThat(options.authorization, nullValue());
+    }
+
+    @Test
+    public void shouldReadOptionsWithoutCorrelation()
+    {
+        KafkaA2aOptionsConfig options = jsonb.fromJson("{}", KafkaA2aOptionsConfig.class);
+
+        assertThat(options.acks, equalTo("in_sync_replicas"));
+        assertThat(options.correlation, equalTo(KafkaA2aOptionsConfig.DEFAULT.correlation));
+    }
+
+    @Test
+    public void shouldReadOptionsWithoutCorrelationHeaders()
+    {
+        String yaml =
+            """
+            correlation: {}
+            """;
+
+        KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
+
+        assertThat(options.correlation, equalTo(KafkaA2aOptionsConfig.DEFAULT.correlation));
+    }
+
+    @Test
+    public void shouldWriteOptions()
+    {
+        KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
+            .acks("none")
+            .correlation(KafkaA2aCorrelationConfig.builder()
+                .operation("x-operation")
+                .agent("x-agent")
+                .correlationId("x-correlation-id")
+                .replyTo("x-reply-to")
+                .extensions("x-extensions")
+                .credentials("x-credentials")
+                .build())
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+            """
+            acks: none
+            correlation:
+              headers:
+                operation: x-operation
+                agent: x-agent
+                correlation-id: x-correlation-id
+                reply-to: x-reply-to
+                extensions: x-extensions
+                credentials: x-credentials
+            """));
+    }
+
+    @Test
+    public void shouldWriteOptionsWithAuthorization()
+    {
+        KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
+            .authorization()
+                .name("test0")
+                .credentials("Bearer {credentials}")
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+            """
+            authorization:
+              test0:
+                credentials: "Bearer {credentials}"
+            """));
+    }
+
+    @Test
+    public void shouldWriteOptionsOmittingDefaultHeaders()
+    {
+        KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
+            .correlation()
+                .agent("x-agent")
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+            """
+            correlation:
+              headers:
+                agent: x-agent
+            """));
+    }
+
+    @Test
+    public void shouldWriteDefaultOptionsAsEmpty()
+    {
+        String yaml = jsonb.toJson(KafkaA2aOptionsConfig.builder().build());
+
+        assertThat(yaml, equalTo("{}\n"));
+    }
+}

@@ -1,0 +1,174 @@
+[
+    {
+        "op": "add",
+        "path": "/$defs/binding/properties/type/enum/-",
+        "value": "kafka-a2a"
+    },
+    {
+        "op": "add",
+        "path": "/$defs/binding/allOf/-",
+        "value": {
+            "if": {
+                "properties": {
+                    "type": {
+                        "const": "kafka-a2a"
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "type": {
+                        "const": "kafka-a2a"
+                    },
+                    "kind": {
+                        "enum": [
+                            "remote_server"
+                        ]
+                    },
+                    "catalog": false,
+                    "vault": false,
+                    "options": {
+                        "properties": {
+                            "acks": {
+                                "title": "Acks",
+                                "type": "string",
+                                "enum": [
+                                    "none",
+                                    "leader_only",
+                                    "in_sync_replicas"
+                                ],
+                                "default": "in_sync_replicas"
+                            },
+                            "authorization": {
+                                "title": "Authorization",
+                                "type": "object",
+                                "patternProperties": {
+                                    "^[A-Za-z0-9_-]+$": {
+                                        "type": "object",
+                                        "properties": {
+                                            "credentials": {
+                                                "title": "Credentials",
+                                                "type": "string",
+                                                "pattern": ".*\\{credentials\\}.*"
+                                            }
+                                        },
+                                        "required": [
+                                            "credentials"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "minProperties": 1,
+                                "maxProperties": 1
+                            },
+                            "correlation": {
+                                "title": "Correlation",
+                                "type": "object",
+                                "properties": {
+                                    "headers": {
+                                        "title": "Correlation Kafka Headers",
+                                        "type": "object",
+                                        "properties": {
+                                            "operation": {
+                                                "title": "A2A Operation Kafka Header",
+                                                "type": "string",
+                                                "default": "zilla:operation"
+                                            },
+                                            "agent": {
+                                                "title": "A2A Agent Kafka Header",
+                                                "type": "string",
+                                                "default": "zilla:agent"
+                                            },
+                                            "correlation-id": {
+                                                "title": "Correlation-Id Kafka Header",
+                                                "type": "string",
+                                                "default": "zilla:correlation-id"
+                                            },
+                                            "reply-to": {
+                                                "title": "Reply to Topic",
+                                                "type": "string",
+                                                "default": "zilla:reply-to"
+                                            },
+                                            "extensions": {
+                                                "title": "A2A Extensions Kafka Header",
+                                                "type": "string",
+                                                "default": "zilla:extensions"
+                                            },
+                                            "credentials": {
+                                                "title": "Credentials Kafka Header",
+                                                "type": "string",
+                                                "default": "zilla:credentials"
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "headers"
+                                ],
+                                "additionalProperties": false
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "routes": {
+                        "title": "Routes",
+                        "type": "array",
+                        "items": {
+                            "type": "object",
+                            "properties": {
+                                "when": {
+                                    "title": "When",
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "topic": {
+                                                "title": "Topic",
+                                                "type": "string"
+                                            },
+                                            "reply-to": {
+                                                "title": "ReplyTo",
+                                                "type": "string"
+                                            },
+                                            "agent": {
+                                                "title": "Agent",
+                                                "type": "string"
+                                            },
+                                            "operation": {
+                                                "title": "Operation",
+                                                "type": "string",
+                                                "enum": [
+                                                    "messageSend",
+                                                    "messageStream",
+                                                    "tasksGet",
+                                                    "tasksList",
+                                                    "tasksCancel",
+                                                    "tasksSubscribe",
+                                                    "pushConfigCreate",
+                                                    "pushConfigGet",
+                                                    "pushConfigList",
+                                                    "pushConfigDelete"
+                                                ]
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "required": [
+                                            "topic",
+                                            "reply-to"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    "exit": false
+                },
+                "required": [
+                    "routes"
+                ]
+            }
+        }
+    }
+]

@@ -1,0 +1,128 @@
+#
+# Copyright 2021-2026 Aklivity Inc
+#
+# Licensed under the Aklivity Community License (the "License"); you may not use
+# this file except in compliance with the License.  You may obtain a copy of the
+# License at
+#
+#   https://www.aklivity.io/aklivity-community-license/
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations under the License.
+#
+
+property authorization 1L
+
+property serverAddress "zilla://streams/app0"
+
+accept ${serverAddress}
+       option zilla:window 8192
+       option zilla:transmission "half-duplex"
+       option zilla:authorization ${authorization}
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .messageSend()
+                              .agent("weather")
+                              .contentLength(104)
+                              .authorizationCallback("https://gateway.example.com/agents/auth/callback")
+                              .build()
+                          .build()}
+
+read advise zilla:challenge ${a2a:challengeEx()
+                                  .typeId(zilla:id("a2a"))
+                                  .request()
+                                      .id("5ca1ab1e-c0de-4a11-5e55-000100000000")
+                                      .url("https://server.example.com/authorize?state=7f3a9b1c&redirect_uri=https%3A%2F%2Fgateway.example.com%2Fagents%2Fauth%2Fcallback")
+                                      .build()
+                                  .build()}
+
+connected
+
+read advised zilla:flush ${a2a:matchFlushEx()
+                               .typeId(zilla:id("a2a"))
+                               .callback()
+                                   .url("https://gateway.example.com/agents/auth/callback?code=xyz&state=7f3a9b1c")
+                                   .build()
+                               .build()}
+
+write close
+
+read aborted
+
+accept ${serverAddress}
+       option zilla:window 8192
+       option zilla:transmission "half-duplex"
+       option zilla:authorization 2L
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .messageSend()
+                              .agent("weather")
+                              .contentLength(77)
+                              .authorizationCallback("https://gateway.example.com/agents/auth/callback")
+                              .build()
+                          .build()}
+
+connected
+
+read '{"message":{"messageId":"m-5","role":"ROLE_USER","parts":[{"text":"retry"}]}}'
+
+write flush
+
+write zilla:data.ext ${a2a:dataEx()
+                          .typeId(zilla:id("a2a"))
+                          .task()
+                              .taskId("t-1")
+                              .contextId("c-1")
+                              .state("COMPLETED")
+                              .build()
+                          .build()}
+write '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
+write flush
+
+write close
+
+read closed
+
+accept ${serverAddress}
+       option zilla:window 8192
+       option zilla:transmission "half-duplex"
+       option zilla:authorization 3L
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .tasksGet()
+                              .taskId("t-1")
+                              .contentLength(12)
+                              .build()
+                          .build()}
+
+connected
+
+read '{"id":"t-1"}'
+
+write flush
+
+write zilla:data.ext ${a2a:dataEx()
+                          .typeId(zilla:id("a2a"))
+                          .task()
+                              .taskId("t-1")
+                              .contextId("c-1")
+                              .state("COMPLETED")
+                              .build()
+                          .build()}
+write '{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}'
+write flush
+
+write close
+
+read closed

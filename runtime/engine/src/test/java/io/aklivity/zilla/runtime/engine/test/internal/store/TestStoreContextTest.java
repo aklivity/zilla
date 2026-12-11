@@ -85,6 +85,32 @@ public class TestStoreContextTest
         context.detach(store);
     }
 
+    @Test
+    public void shouldExpireSeededEntryWithTtl()
+    {
+        final List<Runnable> scheduled = new java.util.ArrayList<>();
+        final EngineContext engine = newEngineContext();
+        final Signaler signaler = engine.signaler();
+        when(signaler.signalAt(org.mockito.ArgumentMatchers.anyLong(), org.mockito.ArgumentMatchers.anyInt(),
+            org.mockito.ArgumentMatchers.any(java.util.function.IntConsumer.class)))
+            .thenAnswer(invocation ->
+            {
+                final java.util.function.IntConsumer task = invocation.getArgument(2);
+                scheduled.add(() -> task.accept(0));
+                return 1L;
+            });
+
+        TestStoreContext context = new TestStore(new Configuration()).supply(engine);
+        StoreConfig store = newStore(TestStoreOptionsConfig.builder()
+            .entry("seed", "value")
+            .ttl("seed", Duration.ofMillis(1))
+            .build());
+
+        TestStoreHandler handler = context.attach(store);
+
+        assertEquals(1, scheduled.size());
+    }
+
     private static EngineContext newEngineContext()
     {
         EngineContext context = mock(EngineContext.class);

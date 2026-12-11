@@ -8,7 +8,7 @@
   <parent>
     <groupId>io.aklivity.zilla</groupId>
     <artifactId>zilla</artifactId>
-    <version>2.8.4</version>
+    <version>2.9.0-rc1</version>
     <relativePath>../pom.xml</relativePath>
   </parent>
 
@@ -17,6 +17,22 @@
   <name>zilla::incubator</name>
 
   <modules>
+    <module>binding-a2a.spec</module>
+    <module>binding-a2a.conf</module>
+    <module>metrics-a2a.spec</module>
+    <module>metrics-a2a.conf</module>
+    <module>binding-a2a-http.spec</module>
+    <module>binding-a2a-kafka.spec</module>
+    <module>binding-a2a-kafka.conf</module>
+    <module>binding-kafka-a2a.spec</module>
+    <module>binding-kafka-a2a.conf</module>
+    <module>binding-a2a-http.conf</module>
+    <module>binding-a2a-openapi.spec</module>
+    <module>binding-a2a-openapi.conf</module>
+    <module>binding-agui.spec</module>
+    <module>binding-agui.conf</module>
+    <module>binding-agui-a2a.spec</module>
+    <module>binding-agui-a2a.conf</module>
     <module>binding-amqp.spec</module>
     <module>binding-amqp.conf</module>
     <module>binding-pgsql.spec</module>
@@ -26,6 +42,14 @@
     <module>binding-risingwave.spec</module>
     <module>binding-risingwave.conf</module>
 
+    <module>binding-a2a</module>
+    <module>metrics-a2a</module>
+    <module>binding-a2a-http</module>
+    <module>binding-a2a-kafka</module>
+    <module>binding-kafka-a2a</module>
+    <module>binding-a2a-openapi</module>
+    <module>binding-agui</module>
+    <module>binding-agui-a2a</module>
     <module>binding-amqp</module>
     <module>binding-pgsql</module>
     <module>binding-pgsql-kafka</module>
@@ -42,6 +66,91 @@
       <dependency>
         <groupId>io.aklivity.zilla</groupId>
         <artifactId>common-agrona</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-a2a</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-a2a.conf</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>metrics-a2a</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>metrics-a2a.conf</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>metrics-a2a.spec</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-a2a-http</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-a2a-http.conf</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-a2a-kafka</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-a2a-kafka.conf</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-kafka-a2a</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-kafka-a2a.conf</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-a2a-openapi</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-a2a-openapi.conf</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-agui</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-agui.conf</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-agui-a2a</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>binding-agui-a2a.conf</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

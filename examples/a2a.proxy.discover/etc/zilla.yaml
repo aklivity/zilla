@@ -1,0 +1,85 @@
+---
+name: example
+stores:
+  card_store:
+    type: memory
+bindings:
+  north_tcp_server:
+    type: tcp
+    kind: server
+    options:
+      host: 0.0.0.0
+      port:
+        - 7118
+    routes:
+      - when:
+          - port: 7118
+        exit: north_http_server
+  north_http_server:
+    type: http
+    kind: server
+    options:
+      access-control:
+        policy: cross-origin
+    exit: north_a2a_server
+  north_a2a_server:
+    type: a2a
+    kind: server
+    exit: north_a2a_proxy
+  north_a2a_proxy:
+    type: a2a
+    kind: proxy
+    options:
+      cache:
+        store: card_store
+        discovery:
+          agent: discovery
+          search:
+            type: keyword
+            limit: 2
+    routes:
+      - when:
+          - agent: weather
+        exit: south_weather_client
+      - when:
+          - agent: flights
+        exit: south_flights_client
+      - when:
+          - agent: hotels
+        exit: south_hotels_client
+      - when:
+          - agent: cars
+        exit: south_cars_client
+      - when:
+          - agent: news
+        exit: south_news_client
+  south_weather_client:
+    type: a2a
+    kind: client
+    options:
+      server: http://agents:8080/a2a
+    exit: sys:http_client
+  south_flights_client:
+    type: a2a
+    kind: client
+    options:
+      server: http://agents:8080/a2a
+    exit: sys:http_client
+  south_hotels_client:
+    type: a2a
+    kind: client
+    options:
+      server: http://agents:8080/a2a
+    exit: sys:http_client
+  south_cars_client:
+    type: a2a
+    kind: client
+    options:
+      server: http://agents:8080/a2a
+    exit: sys:http_client
+  south_news_client:
+    type: a2a
+    kind: client
+    options:
+      server: http://agents:8080/a2a
+    exit: sys:http_client

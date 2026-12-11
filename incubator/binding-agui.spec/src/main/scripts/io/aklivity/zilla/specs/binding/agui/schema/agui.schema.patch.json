@@ -1,0 +1,225 @@
+[
+    {
+        "op": "add",
+        "path": "/$defs/binding/properties/type/enum/-",
+        "value": "agui"
+    },
+    {
+        "op": "add",
+        "path": "/$defs/binding/allOf/-",
+        "value": {
+            "if": {
+                "properties": {
+                    "type": {
+                        "const": "agui"
+                    }
+                }
+            },
+            "then": {
+                "properties": {
+                    "type": {
+                        "const": "agui"
+                    },
+                    "kind": {
+                        "enum": [
+                            "server",
+                            "client"
+                        ]
+                    },
+                    "catalog": false,
+                    "vault": false,
+                    "entry": false
+                },
+                "allOf": [
+                    {
+                        "if": {
+                            "properties": {
+                                "kind": {
+                                    "const": "server"
+                                }
+                            }
+                        },
+                        "then": {
+                            "properties": {
+                                "options": {
+                                    "properties": {
+                                        "authorization": {
+                                            "title": "Authorization",
+                                            "type": "object",
+                                            "patternProperties": {
+                                                "^[A-Za-z0-9_-]+$": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "credentials": {
+                                                            "title": "Credentials",
+                                                            "type": "string",
+                                                            "pattern": ".*\\{credentials\\}.*",
+                                                            "default": "Bearer {credentials}"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "maxProperties": 1
+                                        }
+                                    },
+                                    "additionalProperties": false
+                                },
+                                "routes": {
+                                    "title": "Routes",
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "when": {
+                                                "title": "When",
+                                                "type": "array",
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "path": {
+                                                            "title": "Path",
+                                                            "type": "string",
+                                                            "pattern": "^/"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false
+                                                }
+                                            },
+                                            "with": {
+                                                "title": "With",
+                                                "type": "object",
+                                                "properties": {
+                                                    "agent": {
+                                                        "title": "Agent",
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "agent"
+                                                ],
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "required": [
+                                            "with"
+                                        ]
+                                    }
+                                }
+                            }
+                        }
+                    },
+                    {
+                        "if": {
+                            "properties": {
+                                "kind": {
+                                    "const": "client"
+                                }
+                            }
+                        },
+                        "then": {
+                            "properties": {
+                                "routes": {
+                                    "title": "Routes",
+                                    "type": "array",
+                                    "items": {
+                                        "type": "object",
+                                        "properties": {
+                                            "when": {
+                                                "title": "When",
+                                                "type": "array",
+                                                "maxItems": 1,
+                                                "items": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "agent": {
+                                                            "title": "Agent",
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "required": [
+                                                        "agent"
+                                                    ]
+                                                }
+                                            },
+                                            "with": {
+                                                "title": "With",
+                                                "type": "object",
+                                                "properties": {
+                                                    "path": {
+                                                        "title": "Path",
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "path"
+                                                ]
+                                            }
+                                        },
+                                        "if": {
+                                            "required": [
+                                                "with"
+                                            ]
+                                        },
+                                        "then": {
+                                            "required": [
+                                                "exit",
+                                                "when"
+                                            ],
+                                            "properties": {
+                                                "when": {
+                                                    "minItems": 1
+                                                }
+                                            }
+                                        }
+                                    }
+                                },
+                                "options": {
+                                    "properties": {
+                                        "server": {
+                                            "title": "Server",
+                                            "type": "string",
+                                            "format": "uri",
+                                            "pattern": "^https?://"
+                                        },
+                                        "authorization": {
+                                            "title": "Authorization",
+                                            "type": "object",
+                                            "patternProperties": {
+                                                "^[A-Za-z0-9_-]+$": {
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "credentials": {
+                                                            "title": "Credentials",
+                                                            "type": "string",
+                                                            "pattern": ".*\\{credentials\\}.*",
+                                                            "default": "Bearer {credentials}"
+                                                        }
+                                                    },
+                                                    "additionalProperties": false
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "maxProperties": 1
+                                        }
+                                    },
+                                    "additionalProperties": false,
+                                    "required": [
+                                        "server"
+                                    ]
+                                }
+                            },
+                            "required": [
+                                "exit",
+                                "options"
+                            ]
+                        }
+                    }
+                ]
+            }
+        }
+    }
+]

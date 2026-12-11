@@ -202,4 +202,37 @@ public class TestStoreOptionsConfigAdapterTest
                 "{\"op\":\"put\",\"key\":\"key\",\"value\":\"value\",\"ttl\":\"PT1M\"}," +
                 "{\"op\":\"delete\",\"key\":\"key\"}]}"));
     }
+
+    @Test
+    public void shouldRoundTripTtls()
+    {
+        TestStoreOptionsConfig options = TestStoreOptionsConfig.builder()
+            .entry("seed", "value")
+            .ttl("seed", Duration.ofSeconds(2))
+            .build();
+
+        JsonObject object = adapter.adaptToJson(options);
+
+        assertThat(object.toString(), equalTo("{\"entries\":{\"seed\":\"value\"},\"ttls\":{\"seed\":\"PT2S\"}}"));
+
+        TestStoreOptionsConfig read = (TestStoreOptionsConfig) adapter.adaptFromJson(object);
+
+        assertThat(read.ttls.get("seed"), equalTo(Duration.ofSeconds(2)));
+    }
+
+    @Test
+    public void shouldRoundTripLocks()
+    {
+        TestStoreOptionsConfig options = TestStoreOptionsConfig.builder()
+            .lock("held", Duration.ofSeconds(30))
+            .build();
+
+        JsonObject object = adapter.adaptToJson(options);
+
+        assertThat(object.toString(), equalTo("{\"locks\":{\"held\":\"PT30S\"}}"));
+
+        TestStoreOptionsConfig read = (TestStoreOptionsConfig) adapter.adaptFromJson(object);
+
+        assertThat(read.locks.get("held"), equalTo(Duration.ofSeconds(30)));
+    }
 }

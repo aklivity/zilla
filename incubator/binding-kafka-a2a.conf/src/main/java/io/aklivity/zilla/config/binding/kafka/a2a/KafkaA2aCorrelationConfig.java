@@ -1,0 +1,63 @@
+/*
+ * Copyright 2021-2026 Aklivity Inc
+ *
+ * Licensed under the Aklivity Community License (the "License"); you may not use
+ * this file except in compliance with the License.  You may obtain a copy of the
+ * License at
+ *
+ *   https://www.aklivity.io/aklivity-community-license/
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations under the License.
+ */
+package io.aklivity.zilla.config.binding.kafka.a2a;
+
+import java.util.function.Function;
+
+import io.aklivity.zilla.config.engine.Config;
+
+public final class KafkaA2aCorrelationConfig extends Config
+{
+    public static final String OPERATION_DEFAULT = "zilla:operation";
+    public static final String AGENT_DEFAULT = "zilla:agent";
+    public static final String CORRELATION_ID_DEFAULT = "zilla:correlation-id";
+    public static final String REPLY_TO_DEFAULT = "zilla:reply-to";
+    public static final String EXTENSIONS_DEFAULT = "zilla:extensions";
+    public static final String CREDENTIALS_DEFAULT = "zilla:credentials";
+
+    public final String operation;
+    public final String agent;
+    public final String correlationId;
+    public final String replyTo;
+    public final String extensions;
+    public final String credentials;
+
+    public static KafkaA2aCorrelationConfigBuilder<KafkaA2aCorrelationConfig> builder()
+    {
+        return new KafkaA2aCorrelationConfigBuilder<>(KafkaA2aCorrelationConfig.class::cast);
+    }
+
+    public static <T> KafkaA2aCorrelationConfigBuilder<T> builder(
+        Function<KafkaA2aCorrelationConfig, T> mapper)
+    {
+        return new KafkaA2aCorrelationConfigBuilder<>(mapper);
+    }
+
+    KafkaA2aCorrelationConfig(
+        String operation,
+        String agent,
+        String correlationId,
+        String replyTo,
+        String extensions,
+        String credentials)
+    {
+        this.operation = operation;
+        this.agent = agent;
+        this.correlationId = correlationId;
+        this.replyTo = replyTo;
+        this.extensions = extensions;
+        this.credentials = credentials;
+    }
+}

@@ -1,0 +1,53 @@
+---
+name: example
+stores:
+  card_store:
+    type: memory
+bindings:
+  north_tcp_server:
+    type: tcp
+    kind: server
+    options:
+      host: 0.0.0.0
+      port:
+        - 7118
+    routes:
+      - when:
+          - port: 7118
+        exit: north_http_server
+  north_http_server:
+    type: http
+    kind: server
+    options:
+      access-control:
+        policy: cross-origin
+    exit: north_a2a_server
+  north_a2a_server:
+    type: a2a
+    kind: server
+    exit: north_a2a_proxy
+  north_a2a_proxy:
+    type: a2a
+    kind: proxy
+    options:
+      cache:
+        store: card_store
+    routes:
+      - when:
+          - agent: weather
+        exit: south_weather_client
+      - when:
+          - agent: travel
+        exit: south_travel_client
+  south_weather_client:
+    type: a2a
+    kind: client
+    options:
+      server: http://weather-agent:8080/a2a
+    exit: sys:http_client
+  south_travel_client:
+    type: a2a
+    kind: client
+    options:
+      server: http://travel-agent:8080/a2a
+    exit: sys:http_client

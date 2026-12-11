@@ -1,0 +1,179 @@
+---
+name: example
+embeddings:
+  embedding0:
+    type: openai
+    options:
+      model: sentence-transformers/all-MiniLM-L6-v2
+      endpoint: http://tei:80/v1/embeddings
+      credentials:
+        api-key: unused
+stores:
+  store0:
+    type: memory
+catalogs:
+  petstore_catalog:
+    type: inline
+    options:
+      subjects:
+        petstore:
+          version: latest
+          schema: |
+            {
+              "openapi": "3.1.0",
+              "info": {
+                "title": "Petstore Agent",
+                "description": "Lists, finds and adds the pets in the store",
+                "version": "1.0.0"
+              },
+              "servers": [ { "url": "https://api.petstore.example.com" } ],
+              "paths": {
+                "/pets": {
+                  "get": {
+                    "operationId": "list_pets",
+                    "summary": "List pets",
+                    "description": "List all the pets in the store",
+                    "responses": {
+                      "200": {
+                        "description": "ok",
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "type": "array",
+                              "items": {
+                                "type": "object",
+                                "properties": {
+                                  "id": { "type": "integer" },
+                                  "name": { "type": "string" },
+                                  "tag": { "type": "string" }
+                                }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  },
+                  "post": {
+                    "operationId": "create_pet",
+                    "summary": "Add a pet",
+                    "description": "Add a new pet to the store",
+                    "requestBody": {
+                      "required": true,
+                      "content": {
+                        "application/json": {
+                          "schema": {
+                            "type": "object",
+                            "required": [ "name" ],
+                            "properties": {
+                              "name": { "type": "string" },
+                              "tag": { "type": "string" }
+                            }
+                          }
+                        }
+                      }
+                    },
+                    "responses": {
+                      "201": {
+                        "description": "created",
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "type": "object",
+                              "properties": {
+                                "id": { "type": "integer" },
+                                "name": { "type": "string" },
+                                "tag": { "type": "string" }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                },
+                "/pets/{petId}": {
+                  "get": {
+                    "operationId": "get_pet",
+                    "summary": "Get a pet",
+                    "description": "Get a single pet by its identifier",
+                    "parameters": [
+                      { "name": "petId", "in": "path", "required": true, "schema": { "type": "integer" } }
+                    ],
+                    "responses": {
+                      "200": {
+                        "description": "ok",
+                        "content": {
+                          "application/json": {
+                            "schema": {
+                              "type": "object",
+                              "properties": {
+                                "id": { "type": "integer" },
+                                "name": { "type": "string" },
+                                "tag": { "type": "string" }
+                              }
+                            }
+                          }
+                        }
+                      }
+                    }
+                  }
+                }
+              }
+            }
+bindings:
+  north_tcp_server:
+    type: tcp
+    kind: server
+    options:
+      host: 0.0.0.0
+      port:
+        - 7120
+    routes:
+      - when:
+          - port: 7120
+        exit: north_http_server
+  north_http_server:
+    type: http
+    kind: server
+    options:
+      access-control:
+        policy: cross-origin
+    exit: north_a2a_server
+  north_a2a_server:
+    type: a2a
+    kind: server
+    exit: north_a2a_openapi
+  north_a2a_openapi:
+    type: a2a-openapi
+    kind: proxy
+    options:
+      specs:
+        petstore:
+          catalog:
+            petstore_catalog:
+              subject: petstore
+              version: latest
+          # the OpenAPI document declares the public https://api.petstore.example.com
+          # server; this overrides the actual outbound target to the local mock
+          server: http://petstore:4002
+      embedding: embedding0
+      store: store0
+      threshold: 0.5
+      skills:
+        list_pets:
+          examples:
+            - Which pets do you have?
+            - Show me all the pets
+        get_pet:
+          examples:
+            - Look up pet number 1
+            - Tell me about one pet by its id
+        create_pet:
+          examples:
+            - Add a new pet called Rex
+            - Register a new pet in the store
+    routes:
+      - with:
+          spec: petstore
+        exit: sys:http_client

@@ -1,0 +1,91 @@
+#
+# Copyright 2021-2026 Aklivity Inc
+#
+# Licensed under the Aklivity Community License (the "License"); you may not use
+# this file except in compliance with the License.  You may obtain a copy of the
+# License at
+#
+#   https://www.aklivity.io/aklivity-community-license/
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations under the License.
+#
+
+property authorization 1L
+
+property serverAddress "zilla://streams/app0"
+
+accept ${serverAddress}
+       option zilla:window 8192
+       option zilla:transmission "half-duplex"
+       option zilla:authorization ${authorization}
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .messageStream()
+                              .agent("weather")
+                              .contentLength(104)
+                              .authorizationCallback("https://gateway.example.com/agents/auth/callback")
+                              .build()
+                          .build()}
+
+read advise zilla:challenge ${a2a:challengeEx()
+                                  .typeId(zilla:id("a2a"))
+                                  .request()
+                                      .id("5ca1ab1e-c0de-4a11-5e55-000100000000")
+                                      .url("https://server.example.com/authorize?state=7f3a9b1c&redirect_uri=https%3A%2F%2Fgateway.example.com%2Fagents%2Fauth%2Fcallback")
+                                      .build()
+                                  .build()}
+
+connected
+
+read advised zilla:flush ${a2a:matchFlushEx()
+                               .typeId(zilla:id("a2a"))
+                               .callback()
+                                   .url("https://gateway.example.com/agents/auth/callback?code=xyz&state=7f3a9b1c")
+                                   .build()
+                               .build()}
+
+write close
+
+read aborted
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .messageStream()
+                              .agent("weather")
+                              .contentLength(104)
+                              .authorizationCallback("https://gateway.example.com/agents/auth/callback")
+                              .build()
+                          .build()}
+
+connected
+
+read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
+
+write flush
+
+write zilla:data.ext ${a2a:dataEx()
+                          .typeId(zilla:id("a2a"))
+                          .artifactUpdate()
+                              .taskId("t-1")
+                              .contextId("c-1")
+                              .artifactId("a-1")
+                              .build()
+                          .build()}
+write '{"artifactUpdate":{"taskId":"t-1","contextId":"c-1","artifact":{"artifactId":"a-1","parts":[{"text":"xxx'
+write flush
+write ${core:randomBase64(12000)}
+write flush
+write ${core:randomBase64(12498)}
+write flush
+
+write aborted
+
+read aborted
