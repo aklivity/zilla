@@ -1924,6 +1924,8 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 
                     doMqttFlush(traceId, authorization, 0, 0, packetId);
                 }
+
+                doCommitSessionOffsets(traceId, authorization);
             }
         }
 
@@ -2116,7 +2118,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             long authorization,
             long budgetId)
         {
-            final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encodeAcknowledged(metadata);
+            final MqttKafkaSessionOffsetsFW sessionOffsets = encodeSessionOffsets();
 
             final Flyweight offsetsDataEx = kafkaDataExRW
                 .wrap(extBuffer, 0, extBuffer.capacity())
@@ -2148,8 +2150,40 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             else
             {
                 unackedPacketIds.add(packetId);
-                doProduceSessionOffsets(traceId, authorization, 0);
-                unackedSeqs.addLong(offsetCommit.initialSeq);
+                doCommitSessionOffsets(traceId, authorization);
+            }
+        }
+
+        private MqttKafkaSessionOffsetsFW encodeSessionOffsets()
+        {
+            return sessionOffsetsHelper.encodeAcknowledged(metadata);
+        }
+
+        private void doCommitSessionOffsets(
+            long traceId,
+            long authorization)
+        {
+            final int uncommitted = unackedPacketIds.size() - unackedSeqs.size();
+
+            if (uncommitted > 0 && StreamState.initialOpened(offsetCommit.state))
+            {
+                final MqttKafkaSessionOffsetsFW sessionOffsets = encodeSessionOffsets();
+
+                if (offsetCommit.hasBudget(sessionOffsets.sizeof()))
+                {
+                    final Flyweight offsetsDataEx = kafkaDataExRW
+                        .wrap(extBuffer, 0, extBuffer.capacity())
+                        .typeId(kafkaTypeId)
+                        .merged(commitOffsetMerged)
+                        .build();
+
+                    offsetCommit.doKafkaData(traceId, authorization, 0, COMPLETE, sessionOffsets, offsetsDataEx);
+
+                    for (int i = 0; i < uncommitted; i++)
+                    {
+                        unackedSeqs.addLong(offsetCommit.initialSeq);
+                    }
+                }
             }
         }
 
@@ -6406,6 +6440,12 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             {
                 delegate.onOffsetCommitAck(traceId, authorization);
             }
+        }
+
+        private boolean hasBudget(
+            int length)
+        {
+            return length + initialPad <= initialMax - (initialSeq - initialAck);
         }
 
         private void doKafkaData(
