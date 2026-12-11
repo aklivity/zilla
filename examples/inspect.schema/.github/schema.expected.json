@@ -564,6 +564,18 @@
                         "mcp.prompts.list.duration",
                         "mcp.prompts.get",
                         "mcp.prompts.get.duration",
+                        "mqtt.cache.dropped.at.most.once",
+                        "mqtt.cache.blocked.publishes",
+                        "mqtt.cache.rejected.oversize",
+                        "mqtt.cache.upstream.failed",
+                        "mqtt.cache.peer.publish.opened",
+                        "mqtt.cache.peer.publish.evicted",
+                        "mqtt.cache.publish.forwarded",
+                        "mqtt.cache.publish.local",
+                        "mqtt.cache.peer.publish.streams",
+                        "mqtt.cache.upstream.publish.streams",
+                        "mqtt.cache.upstream.in.flight",
+                        "mqtt.cache.upstream.publish.ack.latency",
                         "stream.active.received",
                         "stream.active.sent",
                         "stream.opens.received",
@@ -2168,7 +2180,8 @@
                         "remote_client",
                         "remote_server",
                         "cache_client",
-                        "cache_server"
+                        "cache_server",
+                        "cache"
                     ]
                 },
                 "options": {
@@ -8000,9 +8013,13 @@
                                 "const": "mqtt"
                             },
                             "kind": {
-                                "enum": [
-                                    "server",
-                                    "client"
+                                "oneOf": [
+                                    {
+                                        "const": "server"
+                                    },
+                                    {
+                                        "const": "client"
+                                    }
                                 ]
                             },
                             "catalog": false,
@@ -8134,6 +8151,24 @@
                                             "store": {
                                                 "title": "Store Reference",
                                                 "type": "string"
+                                            },
+                                            "cache": {
+                                                "title": "Cache",
+                                                "type": "object",
+                                                "properties": {
+                                                    "publish": {
+                                                        "title": "Upstream Publish",
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "sync",
+                                                            "async"
+                                                        ]
+                                                    }
+                                                },
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "publish"
+                                                ]
                                             },
                                             "authorization": {
                                                 "$ref": "#/$defs/options/binding/mqtt/authorization"

@@ -44,6 +44,7 @@ import java.util.function.Function;
 import java.util.function.IntConsumer;
 import java.util.function.LongFunction;
 import java.util.function.LongUnaryOperator;
+import java.util.function.Predicate;
 import java.util.function.Supplier;
 
 import org.agrona.BitUtil;
@@ -112,6 +113,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.MqttDa
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.MqttFlushExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.MqttOffsetStateFlags;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.MqttResetExFW;
+import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.MqttServerCapabilities;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.MqttSubscribeBeginExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.MqttSubscribeDataExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.stream.MqttSubscribeFlushExFW;
@@ -269,9 +271,11 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
     private final int reconnectDelay;
     private static final long NO_RESUME_OFFSET = -3L;
     private static final int OUTBOUND_HEADROOM = 256;
+    private static final int SESSION_STATE_STORED_MASK = 1 << MqttServerCapabilities.SESSION_STATE_STORED.value();
 
     private final boolean bootstrapAvailable;
-    private final boolean sessionStateStored;
+    private final boolean sessionStateStoreConfigured;
+    private final Predicate<String> sessionStateStoredClient;
     private final List<KafkaMessagesBootstrap> bootstrapStreams;
     private final Int2ObjectHashMap<String16FW> qosNames;
     //TODO: rename
@@ -295,7 +299,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
     public MqttKafkaSubscribeFactory(
         MqttKafkaConfiguration config,
         EngineContext context,
-        LongFunction<MqttKafkaBindingConfig> supplyBinding)
+        LongFunction<MqttKafkaBindingConfig> supplyBinding,
+        Predicate<String> sessionStateStoredClient)
     {
         this.clock = context.clock();
         this.mqttTypeId = context.supplyTypeId(MQTT_TYPE_NAME);
@@ -316,7 +321,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
         this.supplyBinding = supplyBinding;
         this.helper = new MqttKafkaHeaderHelper();
         this.bootstrapAvailable = config.bootstrapAvailable();
-        this.sessionStateStored = config.sessionStateStoreEnabled();
+        this.sessionStateStoreConfigured = config.sessionStateStoreEnabled();
+        this.sessionStateStoredClient = sessionStateStoredClient;
         this.reconnectDelay = config.bootstrapStreamReconnectDelay();
         this.bootstrapStreams = new ArrayList<>();
         this.qosNames = new Int2ObjectHashMap<>();
@@ -465,6 +471,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
         private final Long2ObjectHashMap<KafkaMessagesProxy> messages;
         private final Long2LongHashMap messagesPerTopicKey;
         private KafkaRetainedProxy retained;
+        private boolean sessionStateStored;
 
         private int state;
 
@@ -581,6 +588,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
 
             qos = mqttSubscribeBeginEx.qos();
             clientId = newString16FW(mqttSubscribeBeginEx.clientId());
+            sessionStateStored = sessionStateStoreConfigured ||
+                (mqttSubscribeBeginEx.capabilities() & SESSION_STATE_STORED_MASK) != 0;
             clientHighWaterMarks = highWaterMarksByClient.computeIfAbsent(clientId.asString(), ClientHighWaterMarks::new);
             clientHighWaterMarks.streams.add(this);
 
@@ -1820,14 +1829,14 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
             }
             else
             {
-                if (kafkaMergedBeginEx != null && sessionStateStored && mqtt.qos > 0)
+                if (kafkaMergedBeginEx != null && mqtt.sessionStateStored && mqtt.qos > 0)
                 {
                     final Long2LongHashMap resume = mqtt.resumeOffsets(topicKey);
                     kafkaMergedBeginEx.partitions().forEach(p ->
                         nextOffsets.put(p.partitionId(), startOffset(resume, p)));
                 }
 
-                if (kafkaMergedBeginEx != null && !sessionStateStored)
+                if (kafkaMergedBeginEx != null && !mqtt.sessionStateStored)
                 {
                     kafkaMergedBeginEx.partitions().forEach(p ->
                     {
@@ -1912,7 +1921,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
 
                     final int messageQos = helper.qos != -1 ? helper.qos : MqttQoS.AT_MOST_ONCE.value();
                     final boolean acknowledged = messageQos >= MqttQoS.AT_LEAST_ONCE.value();
-                    final boolean replayable = acknowledged && sessionStateStored && mqtt.qos > 0;
+                    final boolean replayable = acknowledged && mqtt.sessionStateStored && mqtt.qos > 0;
                     final int unackedPacketId = replayable ?
                         mqtt.unackedPacketId(topicKey, partition.partitionId(), partition.partitionOffset()) : NO_PACKET_ID;
 
@@ -1946,14 +1955,14 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
                         break sendData;
                     }
 
-                    if (acknowledged && !sessionStateStored)
+                    if (acknowledged && !mqtt.sessionStateStored)
                     {
                         final OffsetHighWaterMark highWaterMark = mqtt.clientHighWaterMarks.marks.get(
                             topicPartitionKey(topicKey, partition.partitionId()));
                         highWaterMark.awaitAcknowledge(partition.partitionOffset());
                     }
 
-                    if (sessionStateStored && mqtt.qos > 0)
+                    if (mqtt.sessionStateStored && mqtt.qos > 0)
                     {
                         nextOffsets.put(partition.partitionId(), partition.partitionOffset() + 1);
                     }
@@ -2155,7 +2164,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
         {
             if (!StreamState.initialOpening(state))
             {
-                if (sessionStateStored)
+                if (mqtt.sessionStateStored)
                 {
                     beginFilters = new byte[filters.sizeof()];
                     filters.buffer().getBytes(filters.offset(), beginFilters);
@@ -2569,7 +2578,7 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
             }
             else
             {
-                if (kafkaMergedBeginEx != null && !sessionStateStored)
+                if (kafkaMergedBeginEx != null && !mqtt.sessionStateStored)
                 {
                     kafkaMergedBeginEx.partitions().forEach(p ->
                     {
@@ -2671,14 +2680,14 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
                         break sendData;
                     }
 
-                    if (acknowledged && !sessionStateStored)
+                    if (acknowledged && !mqtt.sessionStateStored)
                     {
                         final OffsetHighWaterMark highWaterMark = mqtt.clientHighWaterMarks.marks.get(
                             topicPartitionKey(topicKey, partition.partitionId()));
                         highWaterMark.awaitAcknowledge(partition.partitionOffset());
                     }
 
-                    if (sessionStateStored && mqtt.qos > 0)
+                    if (mqtt.sessionStateStored && mqtt.qos > 0)
                     {
                         nextOffsets.put(partition.partitionId(), partition.partitionOffset() + 1);
                     }
@@ -5128,7 +5137,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
                 {
                     m.capabilities(c -> c.set(KafkaCapabilities.FETCH_ONLY));
                     m.topic(topic);
-                    if (qos >= MqttQoS.AT_LEAST_ONCE.value() && !sessionStateStored)
+                    if (qos >= MqttQoS.AT_LEAST_ONCE.value() &&
+                        !(sessionStateStoreConfigured || sessionStateStoredClient.test(clientId.asString())))
                     {
                         m.groupId(groupIdPrefix + "-" + clientId.asString());
                     }

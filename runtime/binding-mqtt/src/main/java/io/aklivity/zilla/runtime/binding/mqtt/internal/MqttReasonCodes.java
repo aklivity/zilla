@@ -105,6 +105,28 @@ public final class MqttReasonCodes
         return acknowledges;
     }
 
+    public static boolean permanentPublishFailure(
+        int reasonCode)
+    {
+        boolean permanent;
+
+        switch ((byte) reasonCode)
+        {
+        case NOT_AUTHORIZED:
+        case TOPIC_NAME_INVALID:
+        case PACKET_TOO_LARGE:
+        case QUOTA_EXCEEDED:
+        case PAYLOAD_FORMAT_INVALID:
+            permanent = true;
+            break;
+        default:
+            permanent = false;
+            break;
+        }
+
+        return permanent;
+    }
+
     public static boolean isConnackReasonCode(
         int reasonCode)
     {

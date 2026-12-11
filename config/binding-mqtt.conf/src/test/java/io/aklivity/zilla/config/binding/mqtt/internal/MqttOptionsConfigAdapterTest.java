@@ -32,6 +32,7 @@ import jakarta.json.bind.JsonbConfig;
 import org.junit.Before;
 import org.junit.Test;
 
+import io.aklivity.zilla.config.binding.mqtt.MqttCachePublish;
 import io.aklivity.zilla.config.binding.mqtt.MqttOptionsConfig;
 import io.aklivity.zilla.config.binding.mqtt.MqttPatternConfig;
 import io.aklivity.zilla.config.binding.mqtt.MqttTopicConfig;
@@ -65,6 +66,8 @@ public class MqttOptionsConfigAdapterTest
                   - v5
                 store: memory0
                 server: mqtt://mosquitto:1883
+                cache:
+                  publish: async
                 authorization:
                   test0:
                     credentials:
@@ -102,6 +105,8 @@ public class MqttOptionsConfigAdapterTest
         assertThat(options.versions.get(0), equalTo(MqttVersion.V3_1_1));
         assertThat(options.versions.get(1), equalTo(MqttVersion.V_5));
         assertThat(options.store, equalTo("memory0"));
+        assertThat(options.cache, not(nullValue()));
+        assertThat(options.cache.publish, equalTo(MqttCachePublish.ASYNC));
         assertThat(options.server, equalTo("mqtt://mosquitto:1883"));
     }
 
@@ -138,6 +143,9 @@ public class MqttOptionsConfigAdapterTest
             .versions(versions)
             .store("memory0")
             .server("mqtt://mosquitto:1883")
+            .cache()
+                .publish(MqttCachePublish.ASYNC)
+                .build()
             .build();
 
         String text = jsonb.toJson(options);
@@ -160,6 +168,8 @@ public class MqttOptionsConfigAdapterTest
                   - v5
                 store: memory0
                 server: "mqtt://mosquitto:1883"
+                cache:
+                  publish: async
                 """));
     }
 }

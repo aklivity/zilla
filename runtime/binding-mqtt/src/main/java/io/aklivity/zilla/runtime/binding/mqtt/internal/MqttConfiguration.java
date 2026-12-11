@@ -15,9 +15,12 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.internal;
 
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CACHE_DIRECTORY;
+
 import java.lang.invoke.MethodHandle;
 import java.lang.invoke.MethodHandles;
 import java.lang.invoke.MethodType;
+import java.nio.file.Path;
 import java.time.Duration;
 import java.util.UUID;
 import java.util.concurrent.TimeUnit;
@@ -46,6 +49,13 @@ public class MqttConfiguration extends Configuration
     public static final BooleanPropertyDef NO_LOCAL;
     public static final BooleanPropertyDef SESSION_STATE_STORE_ENABLED;
     public static final PropertyDef<String> CLIENT_ID;
+    public static final PropertyDef<String> CACHE_CLIENT_ID;
+    public static final PropertyDef<Path> CACHE_DIRECTORY;
+    public static final IntPropertyDef CACHE_RING_CAPACITY;
+    public static final IntPropertyDef CACHE_RING_AT_MOST_ONCE_PERCENTAGE;
+    public static final IntPropertyDef CACHE_SUBSCRIBE_QUEUE_CAPACITY;
+    public static final PropertyDef<Duration> CACHE_UPSTREAM_RETRY_DELAY;
+    public static final IntPropertyDef CACHE_UPSTREAM_RETRY_MAXIMUM;
     public static final PropertyDef<MqttQoS> PUBLISH_QOS_MAX;
     public static final PropertyDef<StringSupplier> INSTANCE_ID;
     public static final PropertyDef<Duration> SESSION_LEASE;
@@ -68,6 +78,14 @@ public class MqttConfiguration extends Configuration
         NO_LOCAL = config.property("no.local", true);
         SESSION_STATE_STORE_ENABLED = config.property("session.state.store.enabled", false);
         CLIENT_ID = config.property("client.id");
+        CACHE_CLIENT_ID = config.property("cache.client.id");
+        CACHE_DIRECTORY = config.property(Path.class, "cache.directory", MqttConfiguration::cacheDirectory, MqttBinding.NAME);
+        CACHE_RING_CAPACITY = config.property("cache.ring.capacity", 16 * 1024 * 1024);
+        CACHE_RING_AT_MOST_ONCE_PERCENTAGE = config.property("cache.ring.at.most.once.percentage", 25);
+        CACHE_SUBSCRIBE_QUEUE_CAPACITY = config.property("cache.subscribe.queue.capacity", 1024 * 1024);
+        CACHE_UPSTREAM_RETRY_DELAY = config.property(Duration.class, "cache.upstream.retry.delay",
+            (c, v) -> Duration.parse(v), "PT1S");
+        CACHE_UPSTREAM_RETRY_MAXIMUM = config.property("cache.upstream.retry.maximum", 5);
         PUBLISH_QOS_MAX = config.property(MqttQoS.class, "publish.qos.max",
             MqttConfiguration::decodePublishQosMax, MqttQoS.EXACTLY_ONCE);
         INSTANCE_ID = config.property(StringSupplier.class, "instance.id",
@@ -150,6 +168,46 @@ public class MqttConfiguration extends Configuration
         return CLIENT_ID.get(this);
     }
 
+    public String cacheClientId()
+    {
+        return CACHE_CLIENT_ID.get(this);
+    }
+
+    public Path cacheDirectory()
+    {
+        return CACHE_DIRECTORY.get(this);
+    }
+
+    public int cacheRingCapacity()
+    {
+        return CACHE_RING_CAPACITY.get(this);
+    }
+
+    public int cacheRingAtMostOnceCapacity()
+    {
+        return (int) ((long) cacheRingCapacity() * CACHE_RING_AT_MOST_ONCE_PERCENTAGE.get(this) / 100L);
+    }
+
+    public int cacheSubscribeQueueCapacity()
+    {
+        return CACHE_SUBSCRIBE_QUEUE_CAPACITY.get(this);
+    }
+
+    public Duration cacheUpstreamRetryDelay()
+    {
+        return CACHE_UPSTREAM_RETRY_DELAY.get(this);
+    }
+
+    public int cacheUpstreamRetryMaximum()
+    {
+        return CACHE_UPSTREAM_RETRY_MAXIMUM.get(this);
+    }
+
+    public int cacheBacklogCapacity()
+    {
+        return cacheRingCapacity() - cacheRingAtMostOnceCapacity();
+    }
+
     public MqttQoS publishQosMax()
     {
         return PUBLISH_QOS_MAX.get(this);
@@ -179,6 +237,13 @@ public class MqttConfiguration extends Configuration
         String value)
     {
         return MqttQoS.valueOf(value.toUpperCase());
+    }
+
+    private static Path cacheDirectory(
+        Configuration config,
+        String cacheDirectory)
+    {
+        return ENGINE_CACHE_DIRECTORY.get(config).resolve(cacheDirectory);
     }
 
     private static StringSupplier decodeStringSupplier(

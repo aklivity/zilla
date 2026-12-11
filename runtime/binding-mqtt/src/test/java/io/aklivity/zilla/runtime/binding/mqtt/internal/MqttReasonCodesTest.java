@@ -21,6 +21,7 @@ import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.NO
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.NO_CONNACK;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.NO_MATCHING_SUBSCRIBERS;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.PACKET_IDENTIFIER_IN_USE;
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.PACKET_TOO_LARGE;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.PAYLOAD_FORMAT_INVALID;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.QUOTA_EXCEEDED;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.RETAIN_NOT_SUPPORTED;
@@ -32,6 +33,7 @@ import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.co
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.isConnackReasonCode;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.isDisconnectReasonCode;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.isError;
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.permanentPublishFailure;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -140,5 +142,24 @@ public class MqttReasonCodesTest
         assertFalse(isDisconnectReasonCode(0x86));
         assertFalse(isDisconnectReasonCode(0xa3));
         assertFalse(isDisconnectReasonCode(0xff));
+    }
+
+    @Test
+    public void shouldClassifyPermanentPublishFailures()
+    {
+        assertTrue(permanentPublishFailure(NOT_AUTHORIZED));
+        assertTrue(permanentPublishFailure(TOPIC_NAME_INVALID));
+        assertTrue(permanentPublishFailure(PACKET_TOO_LARGE));
+        assertTrue(permanentPublishFailure(QUOTA_EXCEEDED));
+        assertTrue(permanentPublishFailure(PAYLOAD_FORMAT_INVALID));
+    }
+
+    @Test
+    public void shouldClassifyOtherPublishFailuresAsTransient()
+    {
+        assertFalse(permanentPublishFailure(SUCCESS));
+        assertFalse(permanentPublishFailure(UNSPECIFIED_ERROR));
+        assertFalse(permanentPublishFailure(IMPLEMENTATION_SPECIFIC_ERROR));
+        assertFalse(permanentPublishFailure(0x88));
     }
 }

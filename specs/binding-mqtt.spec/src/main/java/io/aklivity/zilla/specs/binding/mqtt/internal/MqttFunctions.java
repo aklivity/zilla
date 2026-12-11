@@ -424,6 +424,16 @@ public final class MqttFunctions
                 return this;
             }
 
+            public MqttSubscribeBeginExBuilder capabilities(
+                String... capabilityNames)
+            {
+                int capabilities = Arrays.stream(capabilityNames)
+                    .mapToInt(flag -> 1 << MqttServerCapabilities.valueOf(flag).value())
+                    .reduce(0, (a, b) -> a | b);
+                subscribeBeginExRW.capabilities(capabilities);
+                return this;
+            }
+
             public MqttSubscribeBeginExBuilder outbound(
                 byte[] outbound)
             {
@@ -1966,6 +1976,7 @@ public final class MqttFunctions
             private Array32FW.Builder<MqttPacketFW.Builder, MqttPacketFW> packets;
             private byte[] outbound;
             private boolean withoutOutbound;
+            private Integer capabilities;
 
             private MqttSubscribeBeginExMatcherBuilder()
             {
@@ -1974,6 +1985,15 @@ public final class MqttFunctions
                 String clientId)
             {
                 this.clientId = new String16FW(clientId);
+                return this;
+            }
+
+            public MqttSubscribeBeginExMatcherBuilder capabilities(
+                String... capabilityNames)
+            {
+                this.capabilities = Arrays.stream(capabilityNames)
+                    .mapToInt(flag -> 1 << MqttServerCapabilities.valueOf(flag).value())
+                    .reduce(0, (a, b) -> a | b);
                 return this;
             }
 
@@ -2176,7 +2196,8 @@ public final class MqttFunctions
                     matchFilters(subscribeBeginEx) &&
                     matchGeneration(subscribeBeginEx) &&
                     matchPackets(subscribeBeginEx) &&
-                    matchOutbound(subscribeBeginEx);
+                    matchOutbound(subscribeBeginEx) &&
+                    (capabilities == null || capabilities == subscribeBeginEx.capabilities());
             }
 
             private boolean matchOutbound(

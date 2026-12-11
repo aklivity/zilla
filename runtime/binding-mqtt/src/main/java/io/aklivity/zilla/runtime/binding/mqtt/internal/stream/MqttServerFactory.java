@@ -139,8 +139,10 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttEventContext;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.MqttValidator;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttBindingConfig;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttCacheCompositeConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttModel;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttRouteConfig;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.config.composite.MqttCacheCompositeGenerator;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Array32FW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttBinaryFW;
@@ -288,6 +290,7 @@ public final class MqttServerFactory implements MqttStreamFactory
     private static final int SHARED_GENERATION_MASK = 1 << MqttServerCapabilities.SHARED_GENERATION.value();
 
     private static final int REDIRECT_MASK = 1 << MqttServerCapabilities.REDIRECT.value();
+    private static final int SESSION_STATE_STORED_MASK = 1 << MqttServerCapabilities.SESSION_STATE_STORED.value();
     private static final int WILL_FLAG_MASK = 0b0000_0100;
     private static final int CLEAN_START_FLAG_MASK = 0b0000_0010;
     private static final int WILL_QOS_MASK = 0b0001_1000;
@@ -593,6 +596,8 @@ public final class MqttServerFactory implements MqttStreamFactory
     private final MqttEventContext events;
     private final InstanceId instanceId;
     private final Duration sessionLease;
+    private final MqttCacheCompositeGenerator cacheGenerator = new MqttCacheCompositeGenerator();
+    private final Long2ObjectHashMap<MqttCacheCompositeConfig> composites = new Long2ObjectHashMap<>();
     private final boolean sessionStateStoreEnabled;
     private final Duration sessionRenew;
     private final String serviceHostname;
@@ -672,6 +677,14 @@ public final class MqttServerFactory implements MqttStreamFactory
         MqttBindingConfig mqttBinding = new MqttBindingConfig(binding, context);
         bindings.put(binding.id, mqttBinding);
 
+        if (mqttBinding.cache != null)
+        {
+            MqttCacheCompositeConfig composite = cacheGenerator.generate(binding, context);
+            mqttBinding.routes.forEach(route -> route.id = composite.cacheId);
+            composite.namespaces.forEach(context::attachComposite);
+            composites.put(binding.id, composite);
+        }
+
         if (context.index() == 0)
         {
             final StoreHandler store = mqttBinding.store;
@@ -680,11 +693,54 @@ public final class MqttServerFactory implements MqttStreamFactory
         }
     }
 
+    private long resolvePlacement(
+        long routedId,
+        String key)
+    {
+        final boolean cached = composites.values().stream().anyMatch(c -> c.cacheId == routedId);
+
+        return cached ? context.resolveAffinityId(key.hashCode()) : context.affinity();
+    }
+
+    private long supplyRoutedInitialId(
+        long routedId,
+        long placement)
+    {
+        final boolean cached = composites.values().stream().anyMatch(c -> c.cacheId == routedId);
+
+        return cached
+            ? context.supplyInitialId(context.resolveRoutedId(routedId, placement), placement)
+            : supplyInitialId.applyAsLong(routedId);
+    }
+
+    private long resolveRoutedId(
+        long routedId,
+        long placement)
+    {
+        final boolean cached = composites.values().stream().anyMatch(c -> c.cacheId == routedId);
+
+        return cached ? context.resolveRoutedId(routedId, placement) : routedId;
+    }
+
+    private boolean sessionStateStoreEnabled(
+        long routedId)
+    {
+        final MqttBindingConfig binding = bindings.get(routedId);
+
+        return sessionStateStoreEnabled || binding != null && binding.cache != null;
+    }
+
     @Override
     public void detach(
         long bindingId)
     {
         bindings.remove(bindingId);
+
+        final MqttCacheCompositeConfig composite = composites.remove(bindingId);
+        if (composite != null)
+        {
+            composite.namespaces.forEach(context::detachComposite);
+        }
 
         final Closeable expirer = sessionExpirers.remove(bindingId);
 
@@ -772,6 +828,7 @@ public final class MqttServerFactory implements MqttStreamFactory
         MessageConsumer sender,
         long originId,
         long routedId,
+        long redirectedId,
         long streamId,
         long sequence,
         long acknowledge,
@@ -793,6 +850,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             .traceId(traceId)
             .authorization(authorization)
             .affinity(affinity)
+            .redirectedId(redirectedId)
             .extension(extension.buffer(), extension.offset(), extension.sizeof())
             .build();
 
@@ -3696,8 +3754,8 @@ public final class MqttServerFactory implements MqttStreamFactory
                 this.session = new MqttSessionStream(routedId, pendingSessionRoutedId, 0);
             }
 
-            final int sessionCapabilities = versions.contains(MqttVersion.V_5) && versions.size() == 1
-                ? REDIRECT_MASK : 0;
+            final int sessionCapabilities = (versions.contains(MqttVersion.V_5) && versions.size() == 1
+                ? REDIRECT_MASK : 0) | (sessionStateStoreEnabled(routedId) ? SESSION_STATE_STORED_MASK : 0);
 
             if (resumesInbound())
             {
@@ -3738,7 +3796,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
         private boolean resumesInbound()
         {
-            return sessionStateStoreEnabled && publishQosMax == MqttQoS.EXACTLY_ONCE &&
+            return sessionStateStoreEnabled(routedId) && publishQosMax == MqttQoS.EXACTLY_ONCE &&
                 clientState != null && clientState.ready();
         }
 
@@ -3984,17 +4042,17 @@ public final class MqttServerFactory implements MqttStreamFactory
 
         private boolean sessionStateRestored()
         {
-            return !sessionStateStoreEnabled || connected;
+            return !sessionStateStoreEnabled(routedId) || connected;
         }
 
         private boolean stateHeld()
         {
-            return sessionStateStoreEnabled && clientState.held();
+            return sessionStateStoreEnabled(routedId) && clientState.held();
         }
 
         private boolean storedSubscriptions()
         {
-            return sessionStateStoreEnabled && sessionExpiry != 0;
+            return sessionStateStoreEnabled(routedId) && sessionExpiry != 0;
         }
 
         private byte[] emptySubscriptions()
@@ -4127,7 +4185,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             long traceId,
             Runnable continuation)
         {
-            if (clientState != null && sessionStateStoreEnabled && session != null)
+            if (clientState != null && sessionStateStoreEnabled(routedId) && session != null)
             {
                 session.awaitReplyClosed(traceId, () -> awaitSubscribeRepliesClosed(traceId, () ->
                 {
@@ -4315,9 +4373,9 @@ public final class MqttServerFactory implements MqttStreamFactory
             final long traceId = renewTraceId;
             if (token != null)
             {
-                if (!sessionStateStoreEnabled || owns && token.equals(ownerToken))
+                if (!sessionStateStoreEnabled(routedId) || owns && token.equals(ownerToken))
                 {
-                    if (sessionStateStoreEnabled)
+                    if (sessionStateStoreEnabled(routedId))
                     {
                         // the entry lifetime is independent of the lock lease, so it is rewritten with each renewal;
                         // StoreHandler.touch is expected to replace this rewrite
@@ -7843,6 +7901,8 @@ public final class MqttServerFactory implements MqttStreamFactory
 
             private long originId;
             private long routedId;
+            private long redirectedId;
+            private long placement;
             private long initialId;
             private long replyId;
             private long budgetId;
@@ -7871,8 +7931,10 @@ public final class MqttServerFactory implements MqttStreamFactory
             {
                 this.subscriptions = Collections.emptyList();
                 this.originId = originId;
-                this.routedId = routedId;
-                this.initialId = supplyInitialId.applyAsLong(routedId);
+                this.placement = resolvePlacement(routedId, clientId().asString());
+                this.routedId = resolveRoutedId(routedId, placement);
+                this.redirectedId = routedId != this.routedId ? routedId : 0L;
+                this.initialId = supplyRoutedInitialId(routedId, placement);
                 this.replyId = supplyReplyId.applyAsLong(initialId);
                 this.packetId = packetId;
                 this.unAckedSubscriptions = Collections.emptyList();
@@ -8071,7 +8133,8 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                     sessionExpiry = mqttSessionBeginEx.expiry();
 
-                    if (sessionStateStoreEnabled && owns && (sessionExpiry > 0 || storedSubscriptions()) && clientState.ready())
+                    if (sessionStateStoreEnabled(MqttServer.this.routedId) && owns &&
+                        (sessionExpiry > 0 || storedSubscriptions()) && clientState.ready())
                     {
                         clientState.hold(ownerNonce(), () -> {});
                     }
@@ -8255,7 +8318,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                     decoder = decodePacketTypeByVersion.get(version);
                     decodeNetwork(traceId);
                 }
-                else if (sessionStateStoreEnabled)
+                else if (sessionStateStoreEnabled(MqttServer.this.routedId))
                 {
                     decodeNetwork(traceId);
                 }
@@ -8530,9 +8593,9 @@ public final class MqttServerFactory implements MqttStreamFactory
                     assert state == 0;
                     state = StreamState.openingInitial(state);
 
-                    application = newStream(this::onSession, originId, routedId, initialId, initialSeq, initialAck, state,
-                            initialMax,
-                        traceId, sessionId, affinity, beginEx);
+                    application = newStream(this::onSession, originId, routedId, redirectedId, initialId,
+                        initialSeq, initialAck, state, initialMax, traceId, sessionId,
+                        redirectedId != 0L ? placement : affinity, beginEx);
 
                     doSessionWindow(traceId, 0, 0);
                 }
@@ -8737,6 +8800,8 @@ public final class MqttServerFactory implements MqttStreamFactory
             private final String topic;
             private final long originId;
             private final long routedId;
+            private final long redirectedId;
+            private final long placement;
             private final long initialId;
             private final long replyId;
             private final long compositeId;
@@ -8774,8 +8839,10 @@ public final class MqttServerFactory implements MqttStreamFactory
                 ModelConfig config)
             {
                 this.originId = originId;
-                this.routedId = routedId;
-                this.initialId = supplyInitialId.applyAsLong(routedId);
+                this.placement = resolvePlacement(routedId, clientId().asString());
+                this.routedId = resolveRoutedId(routedId, placement);
+                this.redirectedId = routedId != this.routedId ? routedId : 0L;
+                this.initialId = supplyRoutedInitialId(routedId, placement);
                 this.replyId = supplyReplyId.applyAsLong(initialId);
                 this.compositeId = compositeId;
                 this.topic = topic;
@@ -8805,9 +8872,9 @@ public final class MqttServerFactory implements MqttStreamFactory
                                 .qos(qos))
                         .build();
 
-                    application = newStream(this::onPublish, originId, routedId, initialId, initialSeq, initialAck, state,
-                            initialMax,
-                        traceId, sessionId, affinity, beginEx);
+                    application = newStream(this::onPublish, originId, routedId, redirectedId, initialId,
+                        initialSeq, initialAck, state, initialMax, traceId, sessionId,
+                        redirectedId != 0L ? placement : affinity, beginEx);
 
                     doSignalPublishExpiration(traceId);
                     doPublishWindow(traceId, 0, 0);
@@ -9318,6 +9385,8 @@ public final class MqttServerFactory implements MqttStreamFactory
             private MessageConsumer application;
             private final long originId;
             private final long routedId;
+            private final long redirectedId;
+            private final long placement;
             private final long initialId;
             private final long replyId;
             private final long compositeId;
@@ -9359,8 +9428,10 @@ public final class MqttServerFactory implements MqttStreamFactory
                 String sharedFilter)
             {
                 this.originId = originId;
-                this.routedId = routedId;
-                this.initialId = supplyInitialId.applyAsLong(routedId);
+                this.placement = resolvePlacement(routedId, sharedFilter != null ? sharedFilter : clientId().asString());
+                this.routedId = resolveRoutedId(routedId, placement);
+                this.redirectedId = routedId != this.routedId ? routedId : 0L;
+                this.initialId = supplyRoutedInitialId(routedId, placement);
                 this.replyId = supplyReplyId.applyAsLong(initialId);
                 this.compositeId = compositeId;
                 this.subscriptions = new ArrayList<>();
@@ -9570,12 +9641,16 @@ public final class MqttServerFactory implements MqttStreamFactory
                                 subscribeBuilder.outbound(o -> o.set(outbound));
                             }
                         }
+                        if (sessionStateStoreEnabled(MqttServer.this.routedId))
+                        {
+                            subscribeBuilder.capabilities(SESSION_STATE_STORED_MASK);
+                        }
                     })
                     .build();
 
-                application = newStream(this::onSubscribe, originId, routedId, initialId, initialSeq, initialAck, state,
-                        initialMax,
-                    traceId, sessionId, affinity, beginEx);
+                application = newStream(this::onSubscribe, originId, routedId, redirectedId, initialId,
+                    initialSeq, initialAck, state, initialMax, traceId, sessionId,
+                        redirectedId != 0L ? placement : affinity, beginEx);
 
                 doSubscribeWindow(traceId, 0, 0);
             }
@@ -10476,7 +10551,8 @@ public final class MqttServerFactory implements MqttStreamFactory
 
             private boolean handsBackState()
             {
-                return sessionStateStoreEnabled && clientState != null && clientState.ready() && StreamState.replyOpening(state);
+                return sessionStateStoreEnabled(MqttServer.this.routedId) && clientState != null && clientState.ready() &&
+                    StreamState.replyOpening(state);
             }
 
 

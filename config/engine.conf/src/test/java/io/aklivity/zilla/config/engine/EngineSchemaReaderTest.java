@@ -103,6 +103,34 @@ public class EngineSchemaReaderTest
     }
 
     @Test
+    public void shouldStripInternalAlternative()
+    {
+        JsonObject schema = Json.createObjectBuilder()
+            .add("properties", Json.createObjectBuilder()
+                .add("kind", Json.createObjectBuilder()
+                    .add("oneOf", Json.createArrayBuilder()
+                        .add(Json.createObjectBuilder().add("const", "server"))
+                        .add(Json.createObjectBuilder().add("const", "cache").add("x-internal", true)))))
+            .build();
+
+        JsonObject stripped = reader.stripInternalSchema(schema);
+
+        assertThat(stripped.getJsonObject("properties").getJsonObject("kind").getJsonArray("oneOf"),
+            equalTo(Json.createArrayBuilder().add(Json.createObjectBuilder().add("const", "server")).build()));
+    }
+
+    @Test
+    public void shouldLeaveIncubatingUntouchedWhenStrippingInternal()
+    {
+        JsonObject schema = Json.createObjectBuilder()
+            .add("properties", Json.createObjectBuilder()
+                .add("incubating", Json.createObjectBuilder().add("type", "string").add("x-incubating", true)))
+            .build();
+
+        assertThat(reader.stripInternalSchema(schema), equalTo(schema));
+    }
+
+    @Test
     public void shouldLeaveSchemaWithoutIncubatingUnchanged()
     {
         JsonObject schema = Json.createObjectBuilder()

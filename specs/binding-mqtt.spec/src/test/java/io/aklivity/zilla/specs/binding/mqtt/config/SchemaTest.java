@@ -169,6 +169,68 @@ public class SchemaTest
         assertThat(config, not(nullValue()));
     }
 
+    @Test
+    public void shouldValidateServerCachePublishSync()
+    {
+        JsonObject config = schema.validate("server.cache.publish.sync.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateServerCachePublishAsync()
+    {
+        JsonObject config = schema.validate("server.cache.publish.async.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerCacheWithoutPublish()
+    {
+        schema.validate("server.cache.publish.missing.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerCacheWithInvalidPublish()
+    {
+        schema.validate("server.cache.publish.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerCacheWithoutStore()
+    {
+        schema.validate("server.cache.store.missing.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectCacheWithoutStore()
+    {
+        schema.validate("cache.store.missing.yaml");
+    }
+
+    @Test
+    public void shouldValidateCachePublishSync()
+    {
+        JsonObject config = schema.validate("cache.publish.sync.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateCachePublishAsync()
+    {
+        JsonObject config = schema.validate("cache.publish.async.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectCacheWithoutPublish()
+    {
+        schema.validate("cache.publish.missing.yaml");
+    }
+
     @Test(expected = JsonException.class)
     public void shouldRejectServerWhenPublishTopicInvalid()
     {

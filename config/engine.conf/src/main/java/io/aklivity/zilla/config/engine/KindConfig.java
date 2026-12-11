@@ -22,5 +22,6 @@ public enum KindConfig
     REMOTE_CLIENT,
     REMOTE_SERVER,
     CACHE_CLIENT,
-    CACHE_SERVER
+    CACHE_SERVER,
+    CACHE
 }

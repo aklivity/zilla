@@ -282,7 +282,8 @@ scope mqtt
             SUBSCRIPTION_IDS (2),
             SHARED_SUBSCRIPTIONS (3),
             REDIRECT(4),
-            SHARED_GENERATION (5)
+            SHARED_GENERATION (5),
+            SESSION_STATE_STORED (6)
         }
 
         struct MqttSessionBeginEx
@@ -309,6 +310,7 @@ scope mqtt
             MqttPacket[] packets;
             int32 outboundLength;
             octets[outboundLength] outbound = null;
+            uint8 capabilities = 0;
         }
 
         struct MqttPublishBeginEx
