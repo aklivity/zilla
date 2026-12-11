@@ -22,6 +22,7 @@ import java.util.List;
 import io.aklivity.zilla.config.binding.mqtt.MqttOptionsConfig;
 import io.aklivity.zilla.config.binding.mqtt.MqttOptionsConfigBuilder;
 import io.aklivity.zilla.config.engine.BindingConfig;
+import io.aklivity.zilla.config.engine.ConfigException;
 import io.aklivity.zilla.config.engine.NamespaceConfig;
 import io.aklivity.zilla.config.engine.NamespaceConfigBuilder;
 import io.aklivity.zilla.config.engine.RouteConfig;
@@ -38,6 +39,11 @@ public final class MqttCacheCompositeGenerator
         EngineContext context)
     {
         MqttOptionsConfig options = (MqttOptionsConfig) binding.options;
+
+        if (options.store == null)
+        {
+            throw new ConfigException("%s: options.cache requires options.store".formatted(binding.qname));
+        }
 
         NamespaceConfig namespace = NamespaceConfig.builder()
             .name("%s%s".formatted(binding.qname, MqttBinding.CACHE_NAMESPACE_SUFFIX))
@@ -83,12 +89,9 @@ public final class MqttCacheCompositeGenerator
         BindingConfig binding,
         MqttOptionsConfig options)
     {
-        if (options.store != null)
-        {
-            builder.store("%s:%s".formatted(binding.namespace, options.store));
-        }
-
-        builder.cache(options.cache);
+        builder
+            .store("%s:%s".formatted(binding.namespace, options.store))
+            .cache(options.cache);
 
         return builder;
     }
