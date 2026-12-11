@@ -17,6 +17,7 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generated;
 
 import static java.nio.ByteBuffer.allocateDirect;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 import static org.junit.Assert.assertTrue;
@@ -31,6 +32,9 @@ import java.util.function.Consumer;
 import org.junit.Test;
 
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.List8FW;
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner.ListWithMissingFieldByteOfMixedFW;
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner.ListWithMissingFieldByteOfPrimitivesFW;
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner.ListWithMissingFieldByteOfStringsFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 
@@ -40,6 +44,81 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
  */
 public class SegmentFlavorListTest
 {
+    @Test
+    public void shouldReadListWithMissingFieldByteOfStringsThroughSegment()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(256), 16, 128);
+        final int limit = new ListWithMissingFieldByteOfStringsFW.Builder().wrap(backing, 4, 100)
+            .field0("string0")
+            .field2("string2")
+            .build()
+            .limit();
+
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+            .ListWithMissingFieldByteOfStringsFW list =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+                .ListWithMissingFieldByteOfStringsFW().wrap(withoutLengthGetters(backing), 4, limit);
+
+        assertEquals(limit, list.limit());
+        assertEquals(3, list.fieldCount());
+        assertEquals("string0", list.field0().asString());
+        assertFalse(list.hasField1());
+        assertEquals("string2", list.field2().asString());
+        assertNotNull(list.tryWrap(withoutLengthGetters(backing), 4, limit));
+        assertNull(list.tryWrap(withoutLengthGetters(backing), 4, limit - 1));
+    }
+
+    @Test
+    public void shouldReadListWithMissingFieldByteOfPrimitivesThroughSegment()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(256), 16, 128);
+        final int limit = new ListWithMissingFieldByteOfPrimitivesFW.Builder().wrap(backing, 4, 100)
+            .field0(0xFEDC)
+            .field2(0x1234)
+            .build()
+            .limit();
+
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+            .ListWithMissingFieldByteOfPrimitivesFW list =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+                .ListWithMissingFieldByteOfPrimitivesFW().wrap(withoutLengthGetters(backing), 4, limit);
+
+        assertEquals(limit, list.limit());
+        assertEquals(3, list.fieldCount());
+        assertEquals(0xFEDC, list.field0());
+        assertFalse(list.hasField1());
+        assertEquals(0x1234, list.field2());
+        assertNotNull(list.tryWrap(withoutLengthGetters(backing), 4, limit));
+        assertNull(list.tryWrap(withoutLengthGetters(backing), 4, limit - 1));
+    }
+
+    @Test
+    public void shouldReadListWithMissingFieldByteOfMixedThroughSegment()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(256), 16, 128);
+        final int limit = new ListWithMissingFieldByteOfMixedFW.Builder().wrap(backing, 4, 100)
+            .field0("string0")
+            .field2("string2")
+            .field3(0xFEDCBA98L)
+            .build()
+            .limit();
+
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+            .ListWithMissingFieldByteOfMixedFW list =
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+                .ListWithMissingFieldByteOfMixedFW().wrap(withoutLengthGetters(backing), 4, limit);
+
+        assertEquals(limit, list.limit());
+        assertEquals(4, list.fieldCount());
+        assertEquals("string0", list.field0().asString());
+        assertFalse(list.hasField1());
+        assertEquals("string2", list.field2().asString());
+        assertEquals(0xFEDCBA98L, list.field3());
+        assertFalse(list.hasField4());
+        assertNotNull(list.tryWrap(withoutLengthGetters(backing), 4, limit));
+        assertNull(list.tryWrap(withoutLengthGetters(backing), 4, limit - 1));
+    }
+
     private static final Set<String> LENGTH_GETTERS = Set.of("getByte", "getShort", "getInt");
 
     @Test
