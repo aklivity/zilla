@@ -98,4 +98,28 @@ public final class A2aProxyBindingConfig
 
         return resolution;
     }
+
+    public A2aProxyResolution resolveByAgent(
+        String agent)
+    {
+        A2aProxyResolution resolution = null;
+
+        for (A2aProxyRouteConfig route : routes)
+        {
+            if (route.matches(agent))
+            {
+                resolution = A2aProxyResolution.routed(route);
+                break;
+            }
+        }
+
+        if (resolution == null)
+        {
+            resolution = agent == null
+                ? A2aProxyResolution.agentRequired()
+                : A2aProxyResolution.agentNotFound();
+        }
+
+        return resolution;
+    }
 }

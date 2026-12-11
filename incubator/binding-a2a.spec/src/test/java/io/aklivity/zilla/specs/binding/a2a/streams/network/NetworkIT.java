@@ -1466,4 +1466,22 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/reject.bearer.missing/client",
+        "${net}/reject.bearer.missing/server"})
+    public void shouldRejectBearerMissing() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.create.secured/client",
+        "${net}/push.config.create.secured/server"})
+    public void shouldCreatePushConfigSecured() throws Exception
+    {
+        k3po.finish();
+    }
 }

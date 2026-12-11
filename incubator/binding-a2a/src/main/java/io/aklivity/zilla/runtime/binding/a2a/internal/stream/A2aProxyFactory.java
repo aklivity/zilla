@@ -204,7 +204,17 @@ public final class A2aProxyFactory implements A2aStreamFactory
                 }
                 else
                 {
-                    final A2aProxyResolution resolution = binding.resolve(agent, authorization);
+                    final A2aProxyResolution resolution = switch (beginEx.kind())
+                    {
+                    case KIND_TASKS_SUBSCRIBE,
+                         KIND_PUSH_CONFIG_CREATE,
+                         KIND_PUSH_CONFIG_GET,
+                         KIND_PUSH_CONFIG_LIST,
+                         KIND_PUSH_CONFIG_DELETE -> authorization == 0L
+                        ? binding.resolveByAgent(agent)
+                        : binding.resolve(agent, authorization);
+                    default -> binding.resolve(agent, authorization);
+                    };
                     final A2aAgentCache cache = caches.get(routedId);
                     final A2aAgentEntry entry =
                         beginEx.kind() == KIND_AGENT_CARD && cache != null ? cache.entryOf(agent) : null;

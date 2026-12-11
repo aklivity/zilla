@@ -114,7 +114,7 @@ public final class A2aBindingConfig
         long authorization,
         HttpBeginExFW httpBeginEx)
     {
-        A2aAuthorizationResult result = new A2aAuthorizationResult(authorization, null, NOOP);
+        A2aAuthorizationResult result = new A2aAuthorizationResult(authorization, null, false, NOOP);
 
         if (guard != null)
         {
@@ -135,10 +135,14 @@ public final class A2aBindingConfig
                     : GuardHandler.NOT_AUTHORIZED;
 
                 result = (sessionAuth & GuardHandler.MASK_AUTHORIZED) != 0L
-                    ? new A2aAuthorizationResult(sessionAuth, null, () -> guard.deauthorize(sessionAuth))
+                    ? new A2aAuthorizationResult(sessionAuth, null, false, () -> guard.deauthorize(sessionAuth))
                     : new A2aAuthorizationResult(authorization, credentials == null
                         ? A2aBearerError.INVALID_REQUEST
-                        : A2aBearerError.INVALID_TOKEN, NOOP);
+                        : A2aBearerError.INVALID_TOKEN, true, NOOP);
+            }
+            else if ((authorization & GuardHandler.MASK_AUTHORIZED) == 0L)
+            {
+                result = new A2aAuthorizationResult(authorization, null, true, NOOP);
             }
         }
 
