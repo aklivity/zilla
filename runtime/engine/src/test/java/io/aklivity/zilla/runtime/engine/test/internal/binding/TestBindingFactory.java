@@ -106,6 +106,7 @@ import io.aklivity.zilla.runtime.engine.vault.VaultHandler;
 
 final class TestBindingFactory implements BindingHandler
 {
+    private static final String MODE_BEGIN_END = "begin.end";
     private static final int DATA_FRAME_HEADER_SIZE = 85;
     private static final List<String> EMPTY_ROLES = emptyList();
 
@@ -154,6 +155,7 @@ final class TestBindingFactory implements BindingHandler
     private List<ModelHandler> valueModels;
     private TestBindingOptionsConfig.PipelineAssertion pipelineAssertion;
     private String schema;
+    private String mode;
     private SchemaConfig catalog;
     private List<CatalogHandler> catalogs;
     private List<CatalogAssertion> catalogAssertions;
@@ -205,6 +207,7 @@ final class TestBindingFactory implements BindingHandler
             this.pipelineAssertion = options.pipelineAssertion;
 
             this.schema = options.schema;
+            this.mode = options.mode;
 
             if (options.cataloged != null)
             {
@@ -992,6 +995,11 @@ final class TestBindingFactory implements BindingHandler
             state = StreamState.openInitial(state);
 
             target.doInitialBegin(traceId, extension);
+
+            if (MODE_BEGIN_END.equals(mode))
+            {
+                target.doInitialEnd(traceId, null);
+            }
 
             if (!encodeAsserted || !target.decodeAsserted)
             {

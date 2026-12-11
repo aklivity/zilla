@@ -1962,7 +1962,17 @@ public class EngineWorker implements EngineContext, Agent
                 final long acknowledge = frame.acknowledge();
                 final int maximum = frame.maximum();
 
-                doReset(originId, routedId, streamId, sequence, acknowledge, maximum);
+                final MessageConsumer pendingStream = correlations.remove(replyId(streamId));
+                if (pendingStream != null)
+                {
+                    throttles[throttleIndex(streamId)].remove(instanceId(streamId));
+                    budgetHandles.release(streamId);
+                    doSyntheticReset(streamId, pendingStream);
+                }
+                else
+                {
+                    doReset(originId, routedId, streamId, sequence, acknowledge, maximum);
+                }
             }
             break;
         case DataFW.TYPE_ID:

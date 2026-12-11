@@ -452,6 +452,11 @@ public final class TestBindingOptionsConfigAdapter extends ConfigAdapter<Options
                 testOptions.mode(object.getString(MODE_NAME));
             }
 
+            if (object.containsKey(MODE_NAME))
+            {
+                testOptions.mode(object.getString(MODE_NAME));
+            }
+
             if (object.containsKey(SCHEMA_NAME))
             {
                 testOptions.schema(object.getString(SCHEMA_NAME));
