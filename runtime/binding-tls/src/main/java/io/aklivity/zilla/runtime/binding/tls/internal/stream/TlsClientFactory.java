@@ -306,8 +306,8 @@ public final class TlsClientFactory implements TlsStreamFactory
         int offset,
         int length) throws SSLException
     {
-        return tlsEngine.unwrap(buffer.segment(), buffer.wrapAdjustment() + offset, length,
-            outAppBuffer.segment(), outAppBuffer.wrapAdjustment(), outAppBuffer.capacity());
+        return tlsEngine.unwrap(buffer.segment(), buffer.wrapAdjustmentEx() + offset, length,
+            outAppBuffer.segment(), outAppBuffer.wrapAdjustmentEx(), outAppBuffer.capacity());
     }
 
     private void doBegin(
@@ -2110,7 +2110,7 @@ public final class TlsClientFactory implements TlsStreamFactory
                 final int offset = payload.offset();
                 final int length = payload.sizeof();
 
-                int inAppOffset = buffer.wrapAdjustment() + offset;
+                long inAppOffset = buffer.wrapAdjustmentEx() + offset;
                 int inAppRemaining = length;
                 int outNetProduced = 0;
 
@@ -2122,7 +2122,7 @@ public final class TlsClientFactory implements TlsStreamFactory
                         do
                         {
                             final SSLEngineResult result = tlsEngine.wrap(buffer.segment(), inAppOffset, inAppRemaining,
-                                outNetBuffer.segment(), outNetBuffer.wrapAdjustment() + outNetProduced,
+                                outNetBuffer.segment(), outNetBuffer.wrapAdjustmentEx() + outNetProduced,
                                 outNetBuffer.capacity() - outNetProduced);
                             final int bytesProduced = result.bytesProduced();
 
