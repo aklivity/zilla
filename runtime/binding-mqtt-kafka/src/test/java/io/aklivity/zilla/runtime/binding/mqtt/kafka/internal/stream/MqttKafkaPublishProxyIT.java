@@ -16,6 +16,7 @@ package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.BOOTSTRAP_AVAILABLE_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.INSTANCE_ID_NAME;
+import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SESSION_ID_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SESSION_STATE_STORE_ENABLED_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SHARED_SUBSCRIPTION_AVAILABLE_NAME;
@@ -355,6 +356,18 @@ public class MqttKafkaPublishProxyIT
         "${mqtt}/publish.qos2/client",
         "${kafka}/publish.qos2/server"})
     public void shouldSendMessageQos2() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "16")
+    @Specification({
+        "${mqtt}/publish.qos2.reject.key.headers/client",
+        "${kafka}/publish.qos2.reject.key.headers/server"})
+    public void shouldPublishQos2RejectKeyHeaders() throws Exception
     {
         k3po.finish();
     }
@@ -748,6 +761,18 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "16")
+    @Specification({
+        "${mqtt}/publish.reject.key.headers/client",
+        "${kafka}/publish.reject.key.headers/server"})
+    public void shouldPublishRejectKeyHeaders() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/publish.server.sent.abort.before.begin/client",
         "${kafka}/publish.server.sent.abort.before.begin/server"})
@@ -818,6 +843,18 @@ public class MqttKafkaPublishProxyIT
         "${mqtt}/publish.qos1.reject.large.message/client",
         "${kafka}/publish.qos1.reject.large.message/server"})
     public void shouldPublishQos1RejectLargeMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME, value = "16")
+    @Specification({
+        "${mqtt}/publish.qos1.reject.key.headers/client",
+        "${kafka}/publish.qos1.reject.key.headers/server"})
+    public void shouldPublishQos1RejectKeyHeaders() throws Exception
     {
         k3po.finish();
     }

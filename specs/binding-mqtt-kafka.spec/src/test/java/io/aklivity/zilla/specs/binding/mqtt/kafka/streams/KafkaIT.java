@@ -1318,6 +1318,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/publish.qos2.reject.key.headers/client",
+        "${kafka}/publish.qos2.reject.key.headers/server"})
+    public void shouldPublishQoS2RejectKeyHeaders() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/publish.qos2.before.session.offsets/client",
         "${kafka}/publish.qos2.before.session.offsets/server"})
     public void shouldPublishQoS2MessageBeforeSessionOffsets() throws Exception
@@ -1665,6 +1674,15 @@ public class KafkaIT
         "${kafka}/publish.reject.large.message/client",
         "${kafka}/publish.reject.large.message/server"})
     public void shouldRejectLargeMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.reject.key.headers/client",
+        "${kafka}/publish.reject.key.headers/server"})
+    public void shouldPublishRejectKeyHeaders() throws Exception
     {
         k3po.finish();
     }
@@ -2187,6 +2205,15 @@ public class KafkaIT
         "${kafka}/publish.qos1.reject.large.message/client",
         "${kafka}/publish.qos1.reject.large.message/server"})
     public void shouldPublishQos1RejectLargeMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos1.reject.key.headers/client",
+        "${kafka}/publish.qos1.reject.key.headers/server"})
+    public void shouldPublishQos1RejectKeyHeaders() throws Exception
     {
         k3po.finish();
     }
