@@ -311,7 +311,7 @@ class JsonParserStringViewTest
         MutableDirectBufferEx dst,
         int dstOffset)
     {
-        final SegmentTransferTarget target = new SegmentTransferTarget().wrap(dst.segment(), dst.wrapAdjustment() + dstOffset);
+        final SegmentTransferTarget target = new SegmentTransferTarget().wrap(dst.segment(), dst.wrapAdjustmentEx() + dstOffset);
 
         return view.transferTo(fromChar, toChar, target);
     }
