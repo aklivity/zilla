@@ -27,6 +27,7 @@ public final class A2aOptionsConfig extends OptionsConfig
     public final String server;
     public final A2aCacheConfig cache;
     public final A2aDiscoveryConfig discovery;
+    public final A2aServerPushConfig push;
 
     A2aOptionsConfig(
         String url,
@@ -34,7 +35,8 @@ public final class A2aOptionsConfig extends OptionsConfig
         A2aAuthorizationConfig authorization,
         String server,
         A2aCacheConfig cache,
-        A2aDiscoveryConfig discovery)
+        A2aDiscoveryConfig discovery,
+        A2aServerPushConfig push)
     {
         super(null, discovery != null ? discovery.refs() : null);
         this.url = url;
@@ -43,6 +45,7 @@ public final class A2aOptionsConfig extends OptionsConfig
         this.server = server;
         this.cache = cache;
         this.discovery = discovery;
+        this.push = push;
     }
 
     public static A2aOptionsConfigBuilder<A2aOptionsConfig> builder()

@@ -23,10 +23,12 @@ import java.util.regex.Pattern;
 import io.aklivity.zilla.config.binding.a2a.A2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aDialects;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushPolicy;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpBeginExFW;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 public final class A2aBindingConfig
 {
@@ -47,6 +49,9 @@ public final class A2aBindingConfig
     public final A2aDialects dialects;
     public final String url;
     public final String basePath;
+    public final A2aPushPolicy pushPolicy;
+    public final StoreHandler pushStore;
+    public final long pushExitId;
 
     private final List<A2aRouteConfig> routes;
     private final Pattern credentialsPattern;
@@ -75,10 +80,22 @@ public final class A2aBindingConfig
             .map(c -> Pattern.compile(c.replace(CREDENTIALS_PLACEHOLDER, "(?<credentials>[^\\s]+)")))
             .orElse(null);
 
+        this.pushPolicy = options != null && options.push != null ? new A2aPushPolicy(options.push.allow) : null;
+        this.pushStore = options != null && options.push != null
+            ? context.supplyStore(binding.resolveId.applyAsLong(options.push.store))
+            : null;
+        this.pushExitId = options != null && options.push != null ? binding.resolveId.applyAsLong(options.push.exit) : 0L;
         this.dialects = new A2aDialects(options != null ? options.versions : null);
 
         this.url = options != null ? options.url : null;
         this.basePath = url != null ? normalize(URI.create(url).getPath()) : null;
+    }
+
+    public long pushRouteId()
+    {
+        final A2aRouteConfig route = resolve(0L);
+
+        return route != null ? route.id : 0L;
     }
 
     public A2aRouteConfig resolve(
@@ -126,6 +143,11 @@ public final class A2aBindingConfig
         }
 
         return result;
+    }
+
+    public boolean pushSupported()
+    {
+        return options != null && options.push != null;
     }
 
     public boolean secured()

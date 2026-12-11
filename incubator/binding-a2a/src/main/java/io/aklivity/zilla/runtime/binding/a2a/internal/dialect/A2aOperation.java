@@ -70,6 +70,12 @@ public enum A2aOperation
         return this == MESSAGE_SEND || this == MESSAGE_STREAM;
     }
 
+    public boolean pushConfig()
+    {
+        return this == PUSH_CONFIG_CREATE || this == PUSH_CONFIG_GET ||
+            this == PUSH_CONFIG_LIST || this == PUSH_CONFIG_DELETE;
+    }
+
     public boolean wrapped()
     {
         return this == MESSAGE_SEND || this == MESSAGE_STREAM || this == TASKS_SUBSCRIBE;

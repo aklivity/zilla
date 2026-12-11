@@ -2308,6 +2308,33 @@
                                                         "0.3"
                                                     ]
                                                 },
+                                                "push": {
+                                                    "title": "Push",
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "exit": {
+                                                            "title": "Exit",
+                                                            "type": "string"
+                                                        },
+                                                        "allow": {
+                                                            "title": "Allow",
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "minItems": 1
+                                                        },
+                                                        "store": {
+                                                            "title": "Store",
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "exit",
+                                                        "store"
+                                                    ],
+                                                    "additionalProperties": false
+                                                },
                                                 "authorization": {
                                                     "title": "Authorization",
                                                     "type": "object",

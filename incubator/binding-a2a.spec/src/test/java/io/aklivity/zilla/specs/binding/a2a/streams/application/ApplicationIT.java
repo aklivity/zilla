@@ -218,6 +218,87 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/push.config.create.subscribe/client",
+        "${app}/push.config.create.subscribe/server"})
+    public void shouldPushConfigCreateSubscribe() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.deliver/client",
+        "${app}/push.deliver/server"})
+    public void shouldPushDeliver() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.deliver.ordered/client",
+        "${app}/push.deliver.ordered/server"})
+    public void shouldPushDeliverOrdered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.deliver.100k/client",
+        "${app}/push.deliver.100k/server"})
+    public void shouldPushDeliver100k() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.replay/client",
+        "${app}/push.replay/server"})
+    public void shouldPushReplay() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.replay.retry/client",
+        "${app}/push.replay.retry/server"})
+    public void shouldPushReplayRetry() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.deliver.fanout/client",
+        "${app}/push.deliver.fanout/server"})
+    public void shouldPushDeliverFanout() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.deliver.blocked.resolved/client",
+        "${app}/push.deliver.blocked.resolved/server"})
+    public void shouldPushDeliverBlockedResolved() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.delete/client",
+        "${app}/push.config.create.delete/server"})
+    public void shouldPushConfigCreateDelete() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/push.config.create.slug/client",
         "${app}/push.config.create.slug/server"})
     public void shouldPushConfigCreateSlug() throws Exception

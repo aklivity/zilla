@@ -97,7 +97,7 @@ public class A2aServerVersionIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.create.v0.3/client",
         "${app}/push.config.create/server"})
@@ -107,7 +107,7 @@ public class A2aServerVersionIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.get.v0.3/client",
         "${app}/push.config.get/server"})
@@ -117,7 +117,7 @@ public class A2aServerVersionIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.list.v0.3/client",
         "${app}/push.config.list/server"})
@@ -127,7 +127,7 @@ public class A2aServerVersionIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.delete.v0.3/client",
         "${app}/push.config.delete/server"})

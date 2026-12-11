@@ -830,6 +830,114 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/push.config.create.blocked/client",
+        "${net}/push.config.create.blocked/server"})
+    public void shouldPushConfigCreateBlocked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver/client",
+        "${net}/push.deliver/server"})
+    public void shouldPushDeliver() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver.retry/client",
+        "${net}/push.deliver.retry/server"})
+    public void shouldPushDeliverRetry() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver.unreachable/client",
+        "${net}/push.deliver.unreachable/server"})
+    public void shouldPushDeliverUnreachable() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver.ordered/client",
+        "${net}/push.deliver.ordered/server"})
+    public void shouldPushDeliverOrdered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver.100k/client",
+        "${net}/push.deliver.100k/server"})
+    public void shouldPushDeliver100k() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.create.fanout/client",
+        "${net}/push.config.create.fanout/server"})
+    public void shouldPushConfigCreateFanout() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver.fanout/client",
+        "${net}/push.deliver.fanout/server"})
+    public void shouldPushDeliverFanout() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.create.internal/client",
+        "${net}/push.config.create.internal/server"})
+    public void shouldPushConfigCreateInternal() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.create.delete/client",
+        "${net}/push.config.create.delete/server"})
+    public void shouldPushConfigCreateDelete() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.config.create.not.supported/client",
+        "${net}/push.config.create.not.supported/server"})
+    public void shouldPushConfigCreateNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/agent.card.push.unsupported/client",
+        "${net}/agent.card.push.unsupported/server"})
+    public void shouldGetAgentCardPushUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/push.config.create.slug/client",
         "${net}/push.config.create.slug/server"})
     public void shouldPushConfigCreateSlug() throws Exception

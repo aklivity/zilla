@@ -27,9 +27,13 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 
 public class A2aServerIT
 {
+    private static final String HOST_RESOLVER =
+        "io.aklivity.zilla.runtime.binding.a2a.internal.stream.A2aPushFixtures::resolveHost";
+
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("net", "io/aklivity/zilla/specs/binding/a2a/streams/network")
         .addScriptRoot("app", "io/aklivity/zilla/specs/binding/a2a/streams/application");
@@ -41,6 +45,7 @@ public class A2aServerIT
         .countersBufferCapacity(8192)
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config")
         .external("app0")
+        .external("net1")
         .clean();
 
     @Rule
@@ -400,10 +405,10 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.create/client",
-        "${app}/push.config.create/server"})
+        "${app}/push.config.create.subscribe/server"})
     public void shouldCreatePushConfig() throws Exception
     {
         k3po.finish();
@@ -411,6 +416,24 @@ public class A2aServerIT
 
     @Test
     @Configuration("server.url.yaml")
+    @Specification({
+        "${net}/push.config.create.not.supported/client"})
+    public void shouldRejectPushConfigCreateNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.allow.yaml")
+    @Specification({
+        "${net}/push.config.create.blocked/client"})
+    public void shouldRejectPushConfigCreateBlocked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.get/client",
         "${app}/push.config.get/server"})
@@ -420,7 +443,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.list/client",
         "${app}/push.config.list/server"})
@@ -450,7 +473,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.url.yaml")
+    @Configuration("server.push.url.yaml")
     @Specification({
         "${net}/push.config.delete/client",
         "${app}/push.config.delete/server"})
@@ -460,7 +483,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.guard.yaml")
+    @Configuration("server.guard.push.yaml")
     @Specification({
         "${net}/extended.agent.card/client",
         "${app}/extended.agent.card/server"})
@@ -475,6 +498,147 @@ public class A2aServerIT
         "${net}/extended.agent.card.not.configured/client",
         "${app}/extended.agent.card.not.configured/server"})
     public void shouldRejectExtendedAgentCardNotConfigured() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.store.yaml")
+    @Specification({
+        "${net}/push.config.create/client",
+        "${app}/push.deliver/server",
+        "${net}/push.deliver/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.url.yaml")
+    @Specification({
+        "${net}/push.config.create/client",
+        "${app}/push.deliver/server",
+        "${net}/push.deliver.retry/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPushRetry() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.url.yaml")
+    @Specification({
+        "${net}/push.config.create/client",
+        "${app}/push.deliver/server",
+        "${net}/push.deliver.unreachable/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPushUnreachable() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.url.yaml")
+    @Specification({
+        "${net}/push.config.create/client",
+        "${app}/push.deliver.ordered/server",
+        "${net}/push.deliver.ordered/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPushOrdered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.url.yaml")
+    @Specification({
+        "${net}/push.config.create/client",
+        "${app}/push.deliver.100k/server",
+        "${net}/push.deliver.100k/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPush100k() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.replay.yaml")
+    @Specification({
+        "${app}/push.replay/server",
+        "${net}/push.deliver/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldReplayPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.replay.yaml")
+    @Specification({
+        "${app}/subscribe.task.terminal.unsupported/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldReplayPushTerminalUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.replay.yaml")
+    @Specification({
+        "${app}/push.replay.retry/server",
+        "${net}/push.deliver/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldReplayPushRetry() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.store.yaml")
+    @Specification({
+        "${net}/push.config.create.delete/client",
+        "${app}/push.config.create.delete/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldDeletePersistedPushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.fanout.yaml")
+    @Specification({
+        "${net}/push.config.create.fanout/client",
+        "${app}/push.deliver.fanout/server",
+        "${net}/push.deliver.fanout/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPushFanout() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.url.yaml")
+    @Specification({
+        "${net}/push.config.create.internal/client",
+        "${app}/push.deliver.blocked.resolved/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPushBlockedResolved() throws Exception
     {
         k3po.finish();
     }

@@ -123,6 +123,67 @@ public class A2aOptionsConfigAdapterTest
     }
 
     @Test
+    public void shouldReadServerPush()
+    {
+        String text =
+            """
+            url: "https://gateway.example.com/agents"
+            push:
+              exit: http0
+              allow:
+                - "https://*.example.com/hooks/*"
+              store: memory0
+            """;
+
+        A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
+
+        assertThat(options.push, not(nullValue()));
+        assertThat(options.push.exit, equalTo("http0"));
+        assertThat(options.push.allow, contains("https://*.example.com/hooks/*"));
+        assertThat(options.push.store, equalTo("memory0"));
+    }
+
+    @Test
+    public void shouldWriteServerPush()
+    {
+        A2aOptionsConfig options = A2aOptionsConfig.builder()
+            .url("https://gateway.example.com/agents")
+            .push()
+                .exit("http0")
+                .allow(List.of("https://*.example.com/hooks/*"))
+                .store("memory0")
+                .build()
+            .build();
+
+        String text = jsonb.toJson(options);
+
+        assertThat(text, equalTo(
+            """
+            url: "https://gateway.example.com/agents"
+            push:
+              exit: http0
+              allow:
+                - "https://*.example.com/hooks/*"
+              store: memory0
+            """));
+    }
+
+    @Test
+    public void shouldRoundTripServerPush()
+    {
+        String text =
+            """
+            push:
+              exit: http0
+              store: memory0
+            """;
+
+        OptionsConfig options = jsonb.fromJson(text, OptionsConfig.class);
+
+        assertThat(jsonb.toJson(options), equalTo(text));
+    }
+
+    @Test
     public void shouldReadServerAuthorizationDefaultCredentials()
     {
         String text =
