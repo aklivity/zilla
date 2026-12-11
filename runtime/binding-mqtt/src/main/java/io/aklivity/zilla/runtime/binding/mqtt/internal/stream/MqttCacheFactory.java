@@ -840,8 +840,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final UpstreamRetry retry = upstreamRetries.remove(id);
                 retry.outbounds.forEach(outbound ->
                 {
-                    publishUpstream(outbound.message, null);
-                    outbound.complete();
+                    publishUpstream(outbound.message, outbound.acknowledged);
+                    outbound.discard();
                 });
             });
             upstreamRetries.put(signalId, new UpstreamRetry(cancelId, outbounds));
@@ -857,7 +857,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             upstreamRetries.values().forEach(retry ->
             {
                 signaler.cancel(retry.cancelId);
-                retry.outbounds.forEach(Outbound::complete);
+                retry.outbounds.forEach(outbound -> outbound.reject(REASON_UNSPECIFIED_ERROR));
             });
             upstreamRetries.clear();
             ring.close();
@@ -2440,6 +2440,25 @@ public final class MqttCacheFactory implements MqttStreamFactory
             return packetId;
         }
 
+        private void failOrRetry(
+            Outbound outbound,
+            int reasonCode,
+            List<Outbound> retrying)
+        {
+            if (outbound.message.publish().qos() > 0 &&
+                !MqttReasonCodes.permanentPublishFailure(reasonCode) &&
+                outbound.message.upstreamAttempts < upstreamRetryMaximum)
+            {
+                releasePacketId(outbound.packetId);
+                retrying.add(outbound);
+            }
+            else
+            {
+                cache.upstreamFailedMetric.accept(1L);
+                outbound.reject(reasonCode);
+            }
+        }
+
         private void releasePacketId(
             int packetId)
         {
@@ -2551,10 +2570,20 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 }
             });
             publishes.clear();
-            pendingAcks.values().forEach(acknowledged -> acknowledged.accept(REASON_SUCCESS));
-            pendingAcks.clear();
-            pending.forEach(Message::release);
+
+            final List<Outbound> retrying = new ArrayList<>();
+            pending.forEach(message ->
+            {
+                final Outbound outbound = new Outbound(message, NO_PACKET_ID, pendingAcks.remove(message));
+                failOrRetry(outbound, MqttReasonCodes.IMPLEMENTATION_SPECIFIC_ERROR & 0xff, retrying);
+                message.release();
+            });
             pending.clear();
+            pendingAcks.clear();
+            if (!retrying.isEmpty())
+            {
+                cache.retryUpstream(retrying);
+            }
             cache.upstreamInFlightMetric.accept(-inFlight.size());
             inFlight.clear();
 
@@ -2712,10 +2741,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 doAbort(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L);
             }
 
-            queue.forEach(Outbound::complete);
-            unacknowledged.forEach(Outbound::complete);
-            queue.clear();
-            unacknowledged.clear();
+            rejectAll(MqttReasonCodes.IMPLEMENTATION_SPECIFIC_ERROR & 0xff);
         }
 
         @Override
@@ -2777,34 +2803,14 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final List<Outbound> retrying = new ArrayList<>();
 
-            unacknowledged.forEach(outbound -> failOrRetry(outbound, reasonCode, retrying));
-            queue.forEach(outbound -> failOrRetry(outbound, reasonCode, retrying));
+            unacknowledged.forEach(outbound -> session.failOrRetry(outbound, reasonCode, retrying));
+            queue.forEach(outbound -> session.failOrRetry(outbound, reasonCode, retrying));
             queue.clear();
             unacknowledged.clear();
 
             if (!retrying.isEmpty())
             {
                 session.cache.retryUpstream(retrying);
-            }
-        }
-
-        private void failOrRetry(
-            Outbound outbound,
-            int reasonCode,
-            List<Outbound> retrying)
-        {
-            if (outbound.acknowledged == null &&
-                qos > 0 &&
-                !MqttReasonCodes.permanentPublishFailure(reasonCode) &&
-                outbound.message.upstreamAttempts < upstreamRetryMaximum)
-            {
-                session.releasePacketId(outbound.packetId);
-                retrying.add(outbound);
-            }
-            else
-            {
-                session.cache.upstreamFailedMetric.accept(1L);
-                outbound.reject(reasonCode);
             }
         }
 
@@ -3441,6 +3447,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void complete()
         {
             reject(REASON_SUCCESS);
+        }
+
+        private void discard()
+        {
+            message.release();
         }
 
         private void reject(

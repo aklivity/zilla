@@ -153,4 +153,22 @@ public class CacheUpstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${upstream}/publish.qos1.session.abort.retry/client",
+        "${upstream}/publish.qos1.session.abort.retry/server"})
+    public void shouldPublishQos1SessionAbortRetry() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${upstream}/publish.qos1.reject.after.retries.exhausted/client",
+        "${upstream}/publish.qos1.reject.after.retries.exhausted/server"})
+    public void shouldPublishQos1RejectAfterRetriesExhausted() throws Exception
+    {
+        k3po.finish();
+    }
 }
