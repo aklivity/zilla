@@ -218,6 +218,15 @@ public class A2aRunIT
 
     @Test
     @Specification({
+        "${app}/run.reset.abort.before.reply.begin/client",
+        "${app}/run.reset.abort.before.reply.begin/server"})
+    public void shouldRunResetAbortBeforeReplyBegin() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/run.outcome.end.error/client",
         "${app}/run.outcome.end.error/server"})
     public void shouldRunOutcomeEndError() throws Exception
