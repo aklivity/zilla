@@ -1,0 +1,209 @@
+/*
+ * Copyright 2021-2026 Aklivity Inc
+ *
+ * Licensed under the Aklivity Community License (the "License"); you may not use
+ * this file except in compliance with the License.  You may obtain a copy of the
+ * License at
+ *
+ *   https://www.aklivity.io/aklivity-community-license/
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations under the License.
+ */
+package io.aklivity.zilla.specs.binding.kafka.a2a.streams;
+
+import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.rules.RuleChain.outerRule;
+
+import org.junit.Rule;
+import org.junit.Test;
+import org.junit.rules.DisableOnDebug;
+import org.junit.rules.TestRule;
+import org.junit.rules.Timeout;
+
+import io.aklivity.k3po.runtime.junit.annotation.Specification;
+import io.aklivity.k3po.runtime.junit.rules.K3poRule;
+
+public class KafkaIT
+{
+    private final K3poRule k3po = new K3poRule()
+        .addScriptRoot("kafka", "io/aklivity/zilla/specs/binding/kafka/a2a/streams/kafka");
+
+    private final TestRule timeout = new DisableOnDebug(new Timeout(10, SECONDS));
+
+    @Rule
+    public final TestRule chain = outerRule(k3po).around(timeout);
+
+    @Test
+    @Specification({
+        "${kafka}/send.message/client",
+        "${kafka}/send.message/server"})
+    public void shouldSendMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/get.task/client",
+        "${kafka}/get.task/server"})
+    public void shouldGetTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/cancel.task/client",
+        "${kafka}/cancel.task/server"})
+    public void shouldCancelTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/list.tasks/client",
+        "${kafka}/list.tasks/server"})
+    public void shouldListTasks() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.config.get/client",
+        "${kafka}/push.config.get/server"})
+    public void shouldGetPushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.extensions/client",
+        "${kafka}/send.message.extensions/server"})
+    public void shouldSendMessageExtensions() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.error/client",
+        "${kafka}/send.message.error/server"})
+    public void shouldSendMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/get.task.missing.task.id/client",
+        "${kafka}/get.task.missing.task.id/server"})
+    public void shouldGetTaskMissingTaskId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.missing.operation/client",
+        "${kafka}/send.message.missing.operation/server"})
+    public void shouldSendMessageMissingOperation() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.missing.correlation.id/client",
+        "${kafka}/send.message.missing.correlation.id/server"})
+    public void shouldSendMessageMissingCorrelationId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.fragmented/client",
+        "${kafka}/send.message.reply.fragmented/server"})
+    public void shouldSendMessageReplyFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.aborted/client",
+        "${kafka}/send.message.reply.aborted/server"})
+    public void shouldSendMessageReplyAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.aborted.mid.fragment/client",
+        "${kafka}/send.message.reply.aborted.mid.fragment/server"})
+    public void shouldSendMessageReplyAbortedMidFragment() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.aborted.no.reason/client",
+        "${kafka}/send.message.reply.aborted.no.reason/server"})
+    public void shouldSendMessageReplyAbortedNoReason() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.exact.capacity/client",
+        "${kafka}/send.message.reply.exact.capacity/server"})
+    public void shouldSendMessageReplyExactCapacity() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.known.length/client",
+        "${kafka}/send.message.reply.known.length/server"})
+    public void shouldSendMessageReplyKnownLength() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.known.length.aborted/client",
+        "${kafka}/send.message.reply.known.length.aborted/server"})
+    public void shouldSendMessageReplyKnownLengthAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.too.large/client",
+        "${kafka}/send.message.reply.too.large/server"})
+    public void shouldSendMessageReplyTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.request.100k/client",
+        "${kafka}/send.message.request.100k/server"})
+    public void shouldSendMessageRequest100k() throws Exception
+    {
+        k3po.finish();
+    }
+}
