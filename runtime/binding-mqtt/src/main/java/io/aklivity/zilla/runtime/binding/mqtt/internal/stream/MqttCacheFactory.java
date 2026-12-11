@@ -1291,7 +1291,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 cache.discardDetached(clientId);
             }
 
-            if (expiry > 0)
+            if (expiry != 0)
             {
                 cache.sessionExpiries.put(clientId, expiry);
             }
@@ -1863,13 +1863,16 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 });
                 cache.discardDetached(clientId);
                 cache.detached.put(clientId, this);
-                signaler.signalAt(System.currentTimeMillis() + expiry * 1000L, WILL_SIGNAL_ID, id ->
+                if (expiry > 0)
                 {
-                    if (cache.detached.get(clientId) == this)
+                    signaler.signalAt(System.currentTimeMillis() + expiry * 1000L, WILL_SIGNAL_ID, id ->
                     {
-                        cache.discardDetached(clientId);
-                    }
-                });
+                        if (cache.detached.get(clientId) == this)
+                        {
+                            cache.discardDetached(clientId);
+                        }
+                    });
+                }
             }
             else
             {
