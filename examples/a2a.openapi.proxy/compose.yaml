@@ -1,0 +1,71 @@
+name: ${NAMESPACE:-zilla-a2a-openapi-proxy}
+services:
+  zilla:
+    image: ghcr.io/aklivity/zilla:${ZILLA_VERSION:-latest}
+    restart: unless-stopped
+    hostname: zilla.examples.dev
+    ports:
+      - 7120:7120
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 15s
+      start_interval: 250ms
+      test: ["CMD", "sh", "-c", "test -f /var/run/zilla/ready"]
+    environment:
+      ZILLA_INCUBATOR_ENABLED: "true"
+    volumes:
+      - ./etc:/etc/zilla
+    command: start -v -e
+    depends_on:
+      petstore:
+        condition: service_healthy
+      tei:
+        condition: service_healthy
+
+  # Mock Petstore REST API described by the OpenAPI document in etc/zilla.yaml.
+  petstore:
+    image: node:20-alpine
+    hostname: petstore
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      PORT: "4002"
+    volumes:
+      - ./petstore:/app:ro
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+      start_interval: 250ms
+      test: ["CMD", "nc", "-z", "127.0.0.1", "4002"]
+
+  # Serves the embeddings a2a-openapi matches a message to a skill with. Downloads
+  # sentence-transformers/all-MiniLM-L6-v2 the first time it starts, cached in the
+  # tei-cache volume. The cpu-1.9 image is x86_64 only; set TEI_VERSION=cpu-arm64-1.9
+  # on an arm64 host.
+  tei:
+    image: ghcr.io/huggingface/text-embeddings-inference:${TEI_VERSION:-cpu-1.9}
+    restart: unless-stopped
+    hostname: tei
+    command:
+      - --model-id=sentence-transformers/all-MiniLM-L6-v2
+    volumes:
+      - tei-cache:/data
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 20
+      start_period: 180s
+      start_interval: 500ms
+      test: ["CMD", "curl", "-fsS", "http://127.0.0.1:80/health"]
+
+volumes:
+  tei-cache:
+
+networks:
+  default:
+    driver: bridge
