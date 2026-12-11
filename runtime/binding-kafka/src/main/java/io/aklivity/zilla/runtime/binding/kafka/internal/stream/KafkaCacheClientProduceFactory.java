@@ -39,7 +39,6 @@ import java.util.function.LongUnaryOperator;
 
 import org.agrona.collections.Int2IntHashMap;
 import org.agrona.collections.Long2ObjectHashMap;
-import org.agrona.collections.LongArrayQueue;
 import org.agrona.collections.MutableInteger;
 
 import io.aklivity.zilla.runtime.binding.kafka.internal.KafkaBinding;
@@ -56,6 +55,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheProduceI
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheProduceLog;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTopic;
 import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTrailerEnvelope;
+import io.aklivity.zilla.runtime.binding.kafka.internal.cache.KafkaCacheTrailerWorkBuffers;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaBindingConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaRouteConfig;
 import io.aklivity.zilla.runtime.binding.kafka.internal.config.KafkaTopicType;
@@ -114,7 +114,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 .wrap(new UnsafeBufferEx(new byte[8]), 0, 8)
                 .build();
     private static final long PRODUCE_FLUSH_PRODUCER_ID = -1;
-    private static final long NO_UNACKED_OFFSET = -1L;
     private static final short PRODUCE_FLUSH_PRODUCER_EPOCH = -1;
     private static final int PRODUCE_FLUSH_SEQUENCE = -1;
 
@@ -181,6 +180,23 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
     private final MutableDirectBufferEx extBuffer;
     private final MutableDirectBufferEx transformBuffer;
     private final MutableDirectBufferEx trailersMergeBuffer;
+    private final KafkaCacheTrailerWorkBuffers trailerWorkBuffers;
+    private final KafkaCacheTrailerEnvelope noTransformEnvelope;
+
+    private int ackPartitionId;
+    private long ackPartitionOffset;
+    private long ackTimestamp;
+
+    private final MutableInteger entryMark = new MutableInteger();
+    private final MutableInteger valueMark = new MutableInteger();
+    private final MutableInteger valueLimit = new MutableInteger();
+    private final MutableInteger trailersClaimMark = new MutableInteger();
+    private final Consumer<KafkaOffsetFW.Builder> ackPartitionWriter = this::writeAckPartition;
+    private final Consumer<KafkaProduceFlushExFW.Builder> ackProduceWriter = p -> p
+        .partition(ackPartitionWriter)
+        .timestamp(ackTimestamp);
+    private final Flyweight.Builder.Visitor ackExtensionVisitor = this::writeAckExtension;
+    private final Consumer<OctetsFW.Builder> ackExtension = ex -> ex.set(ackExtensionVisitor);
     private final LongUnaryOperator supplyReplyId;
     private final LongSupplier supplyTraceId;
     private final LongSupplier supplyBudgetId;
@@ -217,6 +233,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         this.extBuffer = context.writeBuffer("extension");
         this.transformBuffer = context.writeBuffer("transform");
         this.trailersMergeBuffer = context.writeBuffer("trailersMerge");
+        this.trailerWorkBuffers = new KafkaCacheTrailerWorkBuffers();
+        this.noTransformEnvelope = new KafkaCacheTrailerEnvelope(trailerWorkBuffers);
         this.bufferPool = context.bufferPool();
         this.creditor = context.creditor();
         this.clock = context.clock();
@@ -395,6 +413,24 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                 .build();
 
         receiver.accept(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof());
+    }
+
+    private int writeAckExtension(
+        MutableDirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        return kafkaFlushExRW.wrap(buffer, offset, limit)
+            .typeId(kafkaTypeId)
+            .produce(ackProduceWriter)
+            .build()
+            .sizeof();
+    }
+
+    private void writeAckPartition(
+        KafkaOffsetFW.Builder partition)
+    {
+        partition.partitionId(ackPartitionId).partitionOffset(ackPartitionOffset);
     }
 
     private void doFlush(
@@ -689,7 +725,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         {
             members.remove(member.initialId);
 
-            member.markEntriesAborted();
+            markEntriesAborted(member);
 
             if (members.isEmpty())
             {
@@ -819,12 +855,14 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                     assert partitionOffset >= 0 && partitionOffset >= nextOffset
                         : String.format("%d >= 0 && %d >= %d", partitionOffset, partitionOffset, nextOffset);
 
+                    stream.loadMarks();
                     final int written = partition.writeProduceEntryStart(traceId, routedId, stream.authorization,
-                        partitionOffset, stream.segment, stream.entryMark, stream.valueMark, stream.valueLimit,
-                        stream.trailersClaimMark, timestamp, stream.initialId,
+                        partitionOffset, stream.segment, entryMark, valueMark, valueLimit,
+                        trailersClaimMark, timestamp, stream.initialId,
                         producerId, producerEpoch, sequence, ackMode, key, valueLength, stream.valuePaddingMax,
                         headers, trailersSizeMax, valueFragment, stream.transformKey, stream.transformValue);
-                    staged = stream.segment.segment().logFile().capacity() - stream.entryMark.value + INDEX_RECORD_BYTES;
+                    stream.storeMarks();
+                    staged = stream.segment.segment().logFile().capacity() - entryMark.value + INDEX_RECORD_BYTES;
 
                     if (written == -1)
                     {
@@ -832,9 +870,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                         break init;
                     }
                     stream.transformValueEnvelope.claim(stream.segment.segment().logFile(),
-                        stream.trailersClaimMark.value, trailersSizeMax);
+                        trailersClaimMark.value, trailersSizeMax);
                     stream.partitionOffset = partitionOffset;
-                    stream.unackedOffsets.addLong(partitionOffset);
                     partitionOffset++;
                 }
                 else
@@ -846,9 +883,12 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
             if (valueFragment != null && error == NO_ERROR)
             {
-                if (partition.writeProduceEntryContinue(traceId, routedId, stream.authorization, flags, stream.segment,
-                        stream.entryMark, stream.valueMark, stream.valueLimit,
-                        valueFragment, stream.transformValue, stream.valuePaddingMax) == -1)
+                stream.loadMarks();
+                final int continued = partition.writeProduceEntryContinue(traceId, routedId, stream.authorization, flags,
+                    stream.segment, entryMark, valueMark, valueLimit,
+                    valueFragment, stream.transformValue, stream.valuePaddingMax);
+                stream.storeMarks();
+                if (continued == -1)
                 {
                     error = ERROR_INVALID_RECORD;
                 }
@@ -884,8 +924,10 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
                     trailers = mergedTrailers.build();
                 }
 
-                partition.writeProduceEntryFin(stream.segment, stream.entryMark, stream.valueLimit, stream.initialSeq,
+                stream.loadMarks();
+                partition.writeProduceEntryFin(stream.segment, entryMark, valueLimit, stream.initialSeq,
                     trailers, stream.transformValueEnvelope.isOverflowed());
+                stream.storeMarks();
                 flushClientFanInitialIfNecessary(traceId);
             }
 
@@ -1314,6 +1356,13 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             return this.partition.seekNotAfter(partitionOffset).findEntry(entryRO, partitionOffset);
         }
 
+        private void markEntriesAborted(
+            KafkaCacheClientProduceStream member)
+        {
+            this.partition.markAbortedByOwner(entryRO,
+                member.acknowledgedOffset + 1, member.partitionOffset + 1, member.initialId);
+        }
+
         private void markEntryAborted(
             long partitionOffset)
         {
@@ -1382,21 +1431,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
     private final class KafkaCacheClientProduceStream
     {
-        private long ackPartitionOffset;
-        private long ackTimestamp;
-
-        private final Consumer<KafkaOffsetFW.Builder> ackPartitionWriter = this::writeAckPartition;
-        private final Consumer<KafkaProduceFlushExFW.Builder> ackProduceWriter = p -> p
-            .partition(ackPartitionWriter)
-            .timestamp(ackTimestamp);
-        private final Flyweight.Builder.Visitor ackExtensionVisitor = this::writeAckExtension;
-        private final Consumer<OctetsFW.Builder> ackExtension = ex -> ex.set(ackExtensionVisitor);
-
-        private final LongArrayQueue unackedOffsets;
-        private final MutableInteger entryMark;
-        private final MutableInteger valueLimit;
-        private final MutableInteger valueMark;
-        private final MutableInteger trailersClaimMark;
         private final KafkaCacheClientProduceFan fan;
         private final MessageConsumer sender;
         private final long originId;
@@ -1408,6 +1442,10 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         private final KafkaCacheModel transformKey;
         private final KafkaCacheModel transformValue;
         private final KafkaCacheTrailerEnvelope transformValueEnvelope;
+
+        private int entryMarkAt;
+        private int valueMarkAt;
+        private int valueLimitAt;
 
         private long partitionOffset = DEFAULT_LATEST_OFFSET;
         private long acknowledgedOffset;
@@ -1437,11 +1475,6 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             long authorization,
             KafkaTopicType topicType)
         {
-            this.unackedOffsets = new LongArrayQueue(NO_UNACKED_OFFSET);
-            this.entryMark = new MutableInteger(0);
-            this.valueMark = new MutableInteger(0);
-            this.valueLimit = new MutableInteger(0);
-            this.trailersClaimMark = new MutableInteger(0);
             this.fan = fan;
             this.sender = sender;
             this.originId = originId;
@@ -1450,7 +1483,9 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.leaderId = leaderId;
             this.authorization = authorization;
-            this.transformValueEnvelope = new KafkaCacheTrailerEnvelope();
+            this.transformValueEnvelope = topicType.valueModel != null
+                ? new KafkaCacheTrailerEnvelope(trailerWorkBuffers)
+                : noTransformEnvelope;
             this.transformKey = KafkaCacheModel.encoder(topicType.keyModel, ModelEnvelope.NONE, transformBuffer);
             this.transformValue =
                 KafkaCacheModel.encoder(topicType.valueModel, transformValueEnvelope, transformBuffer);
@@ -1704,29 +1739,12 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             long partitionOffset,
             long timestamp)
         {
-            this.ackPartitionOffset = partitionOffset;
-            this.ackTimestamp = timestamp;
+            ackPartitionId = fan.partition.id();
+            ackPartitionOffset = partitionOffset;
+            ackTimestamp = timestamp;
 
             doFlush(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
                     traceId, authorization, 0L, SIZE_OF_FLUSH_WITH_EXTENSION, ackExtension);
-        }
-
-        private int writeAckExtension(
-            MutableDirectBufferEx buffer,
-            int offset,
-            int limit)
-        {
-            return kafkaFlushExRW.wrap(buffer, offset, limit)
-                .typeId(kafkaTypeId)
-                .produce(ackProduceWriter)
-                .build()
-                .sizeof();
-        }
-
-        private void writeAckPartition(
-            KafkaOffsetFW.Builder partition)
-        {
-            partition.partitionId(fan.partition.id()).partitionOffset(ackPartitionOffset);
         }
 
         private void doClientReplyEnd(
@@ -1851,23 +1869,24 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             fan.onClientFanMemberClosed(traceId, this);
         }
 
+        private void loadMarks()
+        {
+            entryMark.value = entryMarkAt;
+            valueMark.value = valueMarkAt;
+            valueLimit.value = valueLimitAt;
+        }
+
+        private void storeMarks()
+        {
+            entryMarkAt = entryMark.value;
+            valueMarkAt = valueMark.value;
+            valueLimitAt = valueLimit.value;
+        }
+
         private void advanceAcknowledged(
             long partitionOffset)
         {
             acknowledgedOffset = partitionOffset;
-
-            while (!unackedOffsets.isEmpty() && unackedOffsets.peekLong() <= partitionOffset)
-            {
-                unackedOffsets.removeLong();
-            }
-        }
-
-        private void markEntriesAborted()
-        {
-            while (!unackedOffsets.isEmpty())
-            {
-                fan.markEntryAborted(unackedOffsets.removeLong());
-            }
         }
     }
 }
