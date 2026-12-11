@@ -124,6 +124,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     private final int kafkaTypeId;
 
     private final Long2ObjectHashMap<A2aKafkaBindingConfig> bindings;
+    private final EngineContext context;
 
     public A2aKafkaProxyFactory(
         A2aKafkaConfiguration config,
@@ -141,12 +142,13 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.kafkaTypeId = context.supplyTypeId(KAFKA_TYPE_NAME);
         this.bindings = new Long2ObjectHashMap<>();
+        this.context = context;
     }
 
     public void attach(
         BindingConfig binding)
     {
-        bindings.put(binding.id, new A2aKafkaBindingConfig(binding));
+        bindings.put(binding.id, new A2aKafkaBindingConfig(binding, context));
     }
 
     public void detach(
@@ -256,7 +258,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 .header(correlation.agent, agent)
                 .header(correlation.extensions, extensions != null && !extensions.isEmpty() ? extensions : null)
                 .header(correlation.replyTo, route.with.replyTo)
-                .header(correlation.correlationId, correlationId);
+                .header(correlation.correlationId, correlationId)
+                .header(correlation.credentials, binding.credentials(authorization));
             final A2aKafkaRecord reply = new A2aKafkaRecord(correlationId)
                 .header(correlation.correlationId, correlationId);
 

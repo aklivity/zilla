@@ -23,6 +23,8 @@ import java.util.Optional;
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.runtime.engine.EngineContext;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
 public final class KafkaA2aBindingConfig
 {
@@ -31,10 +33,12 @@ public final class KafkaA2aBindingConfig
     public final KindConfig kind;
     public final long entryId;
     public final KafkaA2aOptionsConfig options;
+    public final GuardHandler guard;
     public final List<KafkaA2aRouteConfig> routes;
 
     public KafkaA2aBindingConfig(
-        BindingConfig binding)
+        BindingConfig binding,
+        EngineContext context)
     {
         this.id = binding.id;
         this.name = binding.name;
@@ -43,6 +47,27 @@ public final class KafkaA2aBindingConfig
         this.options = Optional.ofNullable(binding.options)
             .map(KafkaA2aOptionsConfig.class::cast)
             .orElse(DEFAULT);
+        this.guard = Optional.ofNullable(options.authorization)
+            .map(a -> a.name)
+            .map(binding.resolveId::applyAsLong)
+            .map(context::supplyGuard)
+            .orElse(null);
         this.routes = binding.routes.stream().map(KafkaA2aRouteConfig::new).collect(toList());
+    }
+
+    public long authorize(
+        long traceId,
+        long contextId,
+        String credentials)
+    {
+        return credentials != null
+            ? guard.reauthorize(traceId, id, contextId, credentials)
+            : GuardHandler.NOT_AUTHORIZED;
+    }
+
+    public void deauthorize(
+        long sessionId)
+    {
+        guard.deauthorize(sessionId);
     }
 }

@@ -3020,6 +3020,19 @@
                             "vault": false,
                             "options": {
                                 "properties": {
+                                    "authorization": {
+                                        "title": "Authorization",
+                                        "type": "object",
+                                        "patternProperties": {
+                                            "^[A-Za-z0-9_-]+$": {
+                                                "type": "object",
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "minProperties": 1,
+                                        "maxProperties": 1
+                                    },
                                     "correlation": {
                                         "title": "Correlation",
                                         "type": "object",
@@ -3052,6 +3065,11 @@
                                                         "title": "A2A Extensions Kafka Header",
                                                         "type": "string",
                                                         "default": "zilla:extensions"
+                                                    },
+                                                    "credentials": {
+                                                        "title": "Credentials Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:credentials"
                                                     }
                                                 },
                                                 "additionalProperties": false
@@ -5573,6 +5591,19 @@
                                         ],
                                         "default": "in_sync_replicas"
                                     },
+                                    "authorization": {
+                                        "title": "Authorization",
+                                        "type": "object",
+                                        "patternProperties": {
+                                            "^[A-Za-z0-9_-]+$": {
+                                                "type": "object",
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "minProperties": 1,
+                                        "maxProperties": 1
+                                    },
                                     "correlation": {
                                         "title": "Correlation",
                                         "type": "object",
@@ -5605,6 +5636,11 @@
                                                         "title": "A2A Extensions Kafka Header",
                                                         "type": "string",
                                                         "default": "zilla:extensions"
+                                                    },
+                                                    "credentials": {
+                                                        "title": "Credentials Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:credentials"
                                                     }
                                                 },
                                                 "additionalProperties": false

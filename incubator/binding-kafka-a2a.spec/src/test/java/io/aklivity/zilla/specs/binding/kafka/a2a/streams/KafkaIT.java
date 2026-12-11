@@ -47,6 +47,78 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.credentials/client",
+        "${kafka}/send.message.credentials/server"})
+    public void shouldSendMessageWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.reply.aborted/client",
+        "${kafka}/send.message.credentials.reply.aborted/server"})
+    public void shouldSendMessageWithCredentialsReplyAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.error/client",
+        "${kafka}/send.message.credentials.error/server"})
+    public void shouldSendMessageWithCredentialsError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.reply.too.large/client",
+        "${kafka}/send.message.credentials.reply.too.large/server"})
+    public void shouldSendMessageWithCredentialsReplyTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.reset/client",
+        "${kafka}/send.message.credentials.reset/server"})
+    public void shouldSendMessageWithCredentialsReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.unauthorized/client",
+        "${kafka}/send.message.credentials.unauthorized/server"})
+    public void shouldRejectSendMessageWithUnauthorizedCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.missing/client",
+        "${kafka}/send.message.credentials.missing/server"})
+    public void shouldRejectSendMessageWithoutCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.forbidden/client",
+        "${kafka}/send.message.credentials.forbidden/server"})
+    public void shouldRejectSendMessageWithForbiddenCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/get.task/client",
         "${kafka}/get.task/server"})
     public void shouldGetTask() throws Exception

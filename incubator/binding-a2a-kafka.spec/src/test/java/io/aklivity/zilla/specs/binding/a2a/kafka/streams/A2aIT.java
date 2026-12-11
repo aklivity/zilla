@@ -47,6 +47,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/send.message.credentials/client",
+        "${app}/send.message.credentials/server"})
+    public void shouldSendMessageWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.not.authorized/client",
         "${app}/send.message.not.authorized/server"})
     public void shouldRejectSendMessageNotAuthorized() throws Exception

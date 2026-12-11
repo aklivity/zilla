@@ -47,6 +47,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.credentials/client",
+        "${kafka}/send.message.credentials/server"})
+    public void shouldSendMessageWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.reply.streamed/client",
         "${kafka}/send.message.reply.streamed/server"})
     public void shouldSendMessageReplyStreamed() throws Exception

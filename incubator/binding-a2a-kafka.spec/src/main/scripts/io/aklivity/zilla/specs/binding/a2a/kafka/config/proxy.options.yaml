@@ -15,11 +15,16 @@
 
 ---
 name: test
+guards:
+  test0:
+    type: test
 bindings:
   app0:
     type: a2a-kafka
     kind: proxy
     options:
+      authorization:
+        test0: {}
       correlation:
         headers:
           operation: x-operation
@@ -27,6 +32,7 @@ bindings:
           correlation-id: x-correlation-id
           reply-to: x-reply-to
           extensions: x-extensions
+          credentials: x-credentials
     routes:
       - exit: kafka0
         when:

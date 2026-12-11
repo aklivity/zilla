@@ -20,6 +20,8 @@ final class KafkaA2aError
 {
     static final int INVALID_REQUEST_CODE = -32600;
     static final String INVALID_REQUEST_MESSAGE = "Invalid Request";
+    static final int UNAUTHORIZED_CODE = -32000;
+    static final String UNAUTHORIZED_MESSAGE = "Unauthorized";
     static final int INTERNAL_ERROR_CODE = -32603;
     static final String INTERNAL_ERROR_MESSAGE = "Internal error";
     static final String REPLY_TOO_LARGE_MESSAGE = "Reply too large";
@@ -41,6 +43,11 @@ final class KafkaA2aError
         }
 
         return json.append("\"}").toString().getBytes(UTF_8);
+    }
+
+    static byte[] unauthorized()
+    {
+        return json(UNAUTHORIZED_CODE, UNAUTHORIZED_MESSAGE);
     }
 
     private static void escape(

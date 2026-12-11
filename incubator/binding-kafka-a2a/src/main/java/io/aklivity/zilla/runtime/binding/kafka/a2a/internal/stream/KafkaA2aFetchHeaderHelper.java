@@ -41,6 +41,7 @@ final class KafkaA2aFetchHeaderHelper
     String extensions;
     String replyTo;
     String correlationId;
+    String credentials;
 
     KafkaA2aFetchHeaderHelper(
         KafkaA2aCorrelationConfig correlation)
@@ -51,6 +52,7 @@ final class KafkaA2aFetchHeaderHelper
         visitors.put(name(correlation.extensions), value -> extensions = string(value));
         visitors.put(name(correlation.replyTo), value -> replyTo = string(value));
         visitors.put(name(correlation.correlationId), value -> correlationId = string(value));
+        visitors.put(name(correlation.credentials), value -> credentials = string(value));
         this.visitors = visitors;
     }
 
@@ -63,6 +65,7 @@ final class KafkaA2aFetchHeaderHelper
         extensions = null;
         replyTo = null;
         correlationId = null;
+        credentials = null;
 
         if (dataEx != null)
         {

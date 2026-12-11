@@ -14,17 +14,22 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.a2a.internal.config;
 
+import static java.util.function.UnaryOperator.identity;
 import static java.util.stream.Collectors.toList;
 
 import java.util.List;
+import java.util.function.UnaryOperator;
 
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aConditionConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
+import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 
 public final class KafkaA2aRouteConfig
 {
     public final long id;
     public final List<KafkaA2aConditionConfig> when;
+
+    private final LongObjectPredicate<UnaryOperator<String>> authorized;
 
     public KafkaA2aRouteConfig(
         RouteConfig route)
@@ -33,5 +38,12 @@ public final class KafkaA2aRouteConfig
         this.when = route.when.stream()
             .map(KafkaA2aConditionConfig.class::cast)
             .collect(toList());
+        this.authorized = route.authorized;
+    }
+
+    public boolean authorized(
+        long authorization)
+    {
+        return authorized == null || authorized.test(authorization, identity());
     }
 }

@@ -43,6 +43,7 @@ import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aCorrelationConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.KafkaA2aConfiguration;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.config.KafkaA2aBindingConfig;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.config.KafkaA2aRouteConfig;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.KafkaAckMode;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.OctetsFW;
@@ -71,6 +72,7 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
 public final class KafkaA2aRemoteServerFactory implements BindingHandler
 {
@@ -113,6 +115,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final KafkaRequestDecoder decodeRecord = this::decodeRecord;
     private final KafkaRequestDecoder decodeRequestBody = this::decodeRequestBody;
     private final KafkaRequestDecoder decodeInvalidRequest = this::decodeInvalidRequest;
+    private final KafkaRequestDecoder decodeUnauthorizedRequest = this::decodeUnauthorizedRequest;
     private final KafkaRequestDecoder decodeIgnore = this::decodeIgnore;
 
     private final A2aReplyDecoder decodeReplyMessage = this::decodeReplyMessage;
@@ -169,7 +172,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     public void attach(
         BindingConfig binding)
     {
-        final KafkaA2aBindingConfig newBinding = new KafkaA2aBindingConfig(binding);
+        final KafkaA2aBindingConfig newBinding = new KafkaA2aBindingConfig(binding, context);
         bindings.put(binding.id, newBinding);
 
         if (activate.test(binding.id))
@@ -178,7 +181,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             newBinding.routes.forEach(r ->
                 r.when.forEach(c ->
-                    servers.add(new KafkaRemoteServer(newBinding, r.id, c, groupId))));
+                    servers.add(new KafkaRemoteServer(newBinding, r, c, groupId))));
 
             reconnects.put(binding.id, signaler.signalAt(
                 clock.millis(),
@@ -250,6 +253,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final KafkaAckMode acks;
         private final String topic;
         private final String groupId;
+        private final KafkaA2aBindingConfig binding;
+        private final KafkaA2aRouteConfig route;
         private final long originId;
         private final long routedId;
         private final long exitId;
@@ -273,13 +278,15 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         private KafkaRemoteServer(
             KafkaA2aBindingConfig binding,
-            long exitId,
+            KafkaA2aRouteConfig route,
             KafkaA2aConditionConfig condition,
             String groupId)
         {
+            this.binding = binding;
+            this.route = route;
             this.originId = binding.id;
             this.routedId = binding.entryId;
-            this.exitId = exitId;
+            this.exitId = route.id;
             this.initialId = supplyInitialId.applyAsLong(routedId);
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.correlation = binding.options.correlation;
@@ -551,7 +558,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             int size)
         {
             return new A2aClient(this, helper.operation, helper.agent, helper.extensions, helper.key, helper.replyTo,
-                helper.correlationId, helper.partitionId, helper.partitionOffset, size + helper.deferred);
+                helper.correlationId, helper.credentials, helper.partitionId, helper.partitionOffset, size + helper.deferred);
         }
 
         private void flushRequests(
@@ -710,6 +717,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final String taskId;
         private final String replyTo;
         private final String correlationId;
+        private final String credentials;
         private final int partitionId;
         private final long partitionOffset;
         private final int contentLength;
@@ -717,6 +725,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final long routedId;
 
         private MessageConsumer a2a;
+        private long sessionId = GuardHandler.NOT_AUTHORIZED;
         private KafkaProducer producer;
         private long initialId;
         private long replyId;
@@ -747,6 +756,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             String taskId,
             String replyTo,
             String correlationId,
+            String credentials,
             int partitionId,
             long partitionOffset,
             int contentLength)
@@ -758,6 +768,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.taskId = taskId;
             this.replyTo = replyTo;
             this.correlationId = correlationId;
+            this.credentials = credentials;
             this.partitionId = partitionId;
             this.partitionOffset = partitionOffset;
             this.contentLength = contentLength;
@@ -765,6 +776,47 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.replyDecoder = decodeReplyMessage;
             this.originId = server.originId;
             this.routedId = server.exitId;
+            this.initialId = supplyInitialId.applyAsLong(routedId);
+            this.replyId = supplyReplyId.applyAsLong(initialId);
+        }
+
+        private boolean authorized(
+            long traceId,
+            long authorization)
+        {
+            final GuardHandler guard = server.binding.guard;
+
+            if (guard != null)
+            {
+                sessionId = server.binding.authorize(traceId, initialId, credentials);
+            }
+
+            final boolean authorized = guard == null
+                ? server.route.authorized(authorization)
+                : (sessionId & GuardHandler.MASK_AUTHORIZED) != 0L && server.route.authorized(sessionId);
+
+            if (!authorized)
+            {
+                deauthorizeSession();
+            }
+
+            return authorized;
+        }
+
+        private long a2aAuthorization(
+            long authorization)
+        {
+            return (sessionId & GuardHandler.MASK_AUTHORIZED) != 0L ? sessionId : authorization;
+        }
+
+        private void deauthorizeSession()
+        {
+            if ((sessionId & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                server.binding.deauthorize(sessionId);
+            }
+
+            sessionId = GuardHandler.NOT_AUTHORIZED;
         }
 
         private boolean replyable()
@@ -798,8 +850,6 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             long traceId,
             long authorization)
         {
-            initialId = supplyInitialId.applyAsLong(routedId);
-            replyId = supplyReplyId.applyAsLong(initialId);
             state = StreamState.openingInitial(state);
 
             final A2aBeginExFW.Builder beginExRW = a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
@@ -847,7 +897,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             final A2aBeginExFW beginEx = beginExRW.build();
 
             a2a = newStream(this::onA2aMessage, originId, routedId, initialId, initialSeq, initialAck, state,
-                initialMax, traceId, authorization, 0L, beginEx);
+                initialMax, traceId, a2aAuthorization(authorization), 0L, beginEx);
         }
 
         private void doA2aData(
@@ -861,7 +911,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             final int reserved = length + initialPad;
 
             doData(a2a, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                traceId, authorization, flags, initialBud, reserved, buffer, offset, length, emptyRO);
+                traceId, a2aAuthorization(authorization), flags, initialBud, reserved, buffer, offset, length, emptyRO);
 
             initialSeq += reserved;
 
@@ -877,7 +927,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 state = StreamState.closeInitial(state);
 
                 doEnd(a2a, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                    traceId, authorization);
+                    traceId, a2aAuthorization(authorization));
             }
         }
 
@@ -920,7 +970,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 state = StreamState.closeInitial(StreamState.abortingInitial(state));
 
                 doAbort(a2a, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                    traceId, authorization);
+                    traceId, a2aAuthorization(authorization));
             }
         }
 
@@ -933,7 +983,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 state = StreamState.closeReply(state);
 
                 doReset(a2a, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
-                    traceId, authorization, emptyRO);
+                    traceId, a2aAuthorization(authorization), emptyRO);
             }
         }
 
@@ -944,7 +994,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             state = StreamState.openReply(state);
 
             doWindow(a2a, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
-                traceId, authorization, 0L, 0);
+                traceId, a2aAuthorization(authorization), 0L, 0);
         }
 
         private void cleanup(
@@ -960,6 +1010,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             }
 
             cleanupEncodeSlot();
+            deauthorizeSession();
             server.onRequestFailed(this, traceId, authorization);
         }
 
@@ -1144,6 +1195,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             doA2aReset(traceId, authorization);
             doA2aAbort(traceId, authorization);
+            deauthorizeSession();
         }
 
         private void onA2aEnd(
@@ -1161,6 +1213,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             state = StreamState.closeReply(state);
 
             assert replyAck <= replySeq;
+
+            deauthorizeSession();
 
             if (producer == null)
             {
@@ -1195,6 +1249,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             doKafkaReply(traceId, authorization, KafkaA2aError.json(KafkaA2aError.INTERNAL_ERROR_CODE,
                 reason != null ? reason : KafkaA2aError.INTERNAL_ERROR_MESSAGE));
             doA2aAbort(traceId, authorization);
+            deauthorizeSession();
             server.onRequestFailed(this, traceId, authorization);
         }
 
@@ -1252,6 +1307,13 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 final A2aErrorResetExFW error = a2aResetEx.error();
 
                 doKafkaReply(traceId, authorization, KafkaA2aError.json(error.code(), error.message().asString()));
+                deauthorizeSession();
+                server.onRequestFailed(this, traceId, authorization);
+            }
+            else if (a2aResetEx != null && a2aResetEx.kind() == A2aResetExFW.KIND_BEARER)
+            {
+                doKafkaReply(traceId, authorization, KafkaA2aError.unauthorized());
+                deauthorizeSession();
                 server.onRequestFailed(this, traceId, authorization);
             }
             else
@@ -1586,10 +1648,14 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         if (request != null)
         {
-            if (request.replyable() && request.requestable())
+            if (request.replyable() && request.requestable() && request.authorized(traceId, authorization))
             {
                 server.decoder = decodeRequestBody;
                 request.doA2aBegin(traceId, authorization);
+            }
+            else if (request.replyable() && request.requestable())
+            {
+                server.decoder = decodeUnauthorizedRequest;
             }
             else if (request.replyable() && request.invalid())
             {
@@ -1647,6 +1713,25 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         {
             request.doKafkaReply(traceId, authorization,
                 KafkaA2aError.json(KafkaA2aError.INVALID_REQUEST_CODE, KafkaA2aError.INVALID_REQUEST_MESSAGE));
+        }
+
+        return progress;
+    }
+
+    private int decodeUnauthorizedRequest(
+        KafkaRemoteServer server,
+        long traceId,
+        long authorization,
+        DirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        final A2aClient request = server.requests.peekFirst();
+        final int progress = decodeIgnore(server, traceId, authorization, buffer, offset, limit);
+
+        if (request.remaining == 0)
+        {
+            request.doKafkaReply(traceId, authorization, KafkaA2aError.unauthorized());
         }
 
         return progress;

@@ -58,6 +58,7 @@ public class KafkaA2aOptionsConfigAdapterTest
                 correlation-id: x-correlation-id
                 reply-to: x-reply-to
                 extensions: x-extensions
+                credentials: x-credentials
             """;
 
         KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
@@ -69,6 +70,7 @@ public class KafkaA2aOptionsConfigAdapterTest
         assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
         assertThat(options.correlation.extensions, equalTo("x-extensions"));
+        assertThat(options.correlation.credentials, equalTo("x-credentials"));
     }
 
     @Test
@@ -88,6 +90,31 @@ public class KafkaA2aOptionsConfigAdapterTest
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
+        assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
+    }
+
+    @Test
+    public void shouldReadOptionsWithAuthorization()
+    {
+        String yaml =
+            """
+            authorization:
+              test0: {}
+            """;
+
+        KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
+
+        assertThat(options.authorization, not(nullValue()));
+        assertThat(options.authorization.name, equalTo("test0"));
+        assertThat(options.correlation, equalTo(KafkaA2aOptionsConfig.DEFAULT.correlation));
+    }
+
+    @Test
+    public void shouldReadOptionsWithoutAuthorization()
+    {
+        KafkaA2aOptionsConfig options = jsonb.fromJson("{}", KafkaA2aOptionsConfig.class);
+
+        assertThat(options.authorization, nullValue());
     }
 
     @Test
@@ -123,6 +150,7 @@ public class KafkaA2aOptionsConfigAdapterTest
                 .correlationId("x-correlation-id")
                 .replyTo("x-reply-to")
                 .extensions("x-extensions")
+                .credentials("x-credentials")
                 .build())
             .build();
 
@@ -138,6 +166,25 @@ public class KafkaA2aOptionsConfigAdapterTest
                 correlation-id: x-correlation-id
                 reply-to: x-reply-to
                 extensions: x-extensions
+                credentials: x-credentials
+            """));
+    }
+
+    @Test
+    public void shouldWriteOptionsWithAuthorization()
+    {
+        KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
+            .authorization()
+                .name("test0")
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+            """
+            authorization:
+              test0: {}
             """));
     }
 
