@@ -450,6 +450,15 @@ public class ConnectionIT
 
     @Test
     @Specification({
+        "${net}/connect.subscribe.batched.session.window.after.connack/client",
+        "${net}/connect.subscribe.batched.session.window.after.connack/server"})
+    public void shouldConnectAndSubscribeBatchedWithSessionWindowAfterConnack() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/disconnect.after.subscribe.and.publish/client",
         "${net}/disconnect.after.subscribe.and.publish/server"})
     public void shouldDisconnectAfterSubscribeAndPublish() throws Exception

@@ -2485,9 +2485,11 @@ public final class MqttServerFactory implements MqttStreamFactory
                     //We don't know the server capabilities yet
                     break decode;
                 }
-                server.onDecodeSubscribeV4(traceId, authorization, subscribeV4);
-                server.decoder = decodePacketTypeByVersion.get(server.version);
-                progress = subscribeV4.limit();
+                if (server.onDecodeSubscribeV4(traceId, authorization, subscribeV4))
+                {
+                    server.decoder = decodePacketTypeByVersion.get(server.version);
+                    progress = subscribeV4.limit();
+                }
             }
             else
             {
@@ -2535,9 +2537,11 @@ public final class MqttServerFactory implements MqttStreamFactory
                     //We don't know the server capabilities yet
                     break decode;
                 }
-                server.onDecodeSubscribeV5(traceId, authorization, subscribeV5);
-                server.decoder = decodePacketTypeByVersion.get(server.version);
-                progress = subscribeV5.limit();
+                if (server.onDecodeSubscribeV5(traceId, authorization, subscribeV5))
+                {
+                    server.decoder = decodePacketTypeByVersion.get(server.version);
+                    progress = subscribeV5.limit();
+                }
             }
             else
             {
@@ -5098,11 +5102,13 @@ public final class MqttServerFactory implements MqttStreamFactory
             doSignalKeepAliveTimeout(traceId);
         }
 
-        private void onDecodeSubscribeV4(
+        private boolean onDecodeSubscribeV4(
             long traceId,
             long authorization,
             MqttSubscribeV4FW subscribe)
         {
+            boolean decoded = true;
+
             final int packetId = subscribe.packetId();
             final OctetsFW decodePayload = subscribe.payload();
 
@@ -5162,7 +5168,6 @@ public final class MqttServerFactory implements MqttStreamFactory
                     subscription.filter = filter;
                     subscription.flags = retainAvailable(capabilities) ? SEND_RETAINED_FLAG : 0;
                     subscription.qos = Math.min(options, subscribeQosMax);
-                    putPendingFilter(PENDING_SUBSCRIBE, filter, packetId);
 
                     newSubscriptions.add(subscription);
                 }
@@ -5173,11 +5178,6 @@ public final class MqttServerFactory implements MqttStreamFactory
                         .session(sessionBuilder -> sessionBuilder.kind(k -> k.set(MqttSessionDataKind.STATE)));
 
                 newSubscriptions.forEach(sub -> sub.reasonCode = resolveSubscribeReasonCode(sub));
-                if (session.unAckedSubscriptions == EMPTY_LIST)
-                {
-                    session.unAckedSubscriptions = new ArrayList<>();
-                }
-                session.unAckedSubscriptions.addAll(newSubscriptions);
 
                 if (subscribeFailed(newSubscriptions))
                 {
@@ -5190,18 +5190,30 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                 if (!session.hasSessionWindow(payloadSize))
                 {
+                    decoded = false;
                     break decode;
                 }
+
+                registerUnackedSubscriptions(packetId, newSubscriptions);
+
                 session.doSessionData(traceId, payloadSize, sessionDataExBuilder.build(), sessionState);
             }
-            doSignalKeepAliveTimeout(traceId);
+
+            if (decoded)
+            {
+                doSignalKeepAliveTimeout(traceId);
+            }
+
+            return decoded;
         }
 
-        private void onDecodeSubscribeV5(
+        private boolean onDecodeSubscribeV5(
             long traceId,
             long authorization,
             MqttSubscribeV5FW subscribe)
         {
+            boolean decoded = true;
+
             final int packetId = subscribe.packetId();
             final OctetsFW decodePayload = subscribe.payload();
 
@@ -5359,7 +5371,6 @@ public final class MqttServerFactory implements MqttStreamFactory
                         subscription.filter = filter;
                         subscription.flags = retainAvailable(capabilities) ? flags : flags & ~SEND_RETAINED_FLAG;
                         subscription.qos = Math.min(qos, subscribeQosMax);
-                        putPendingFilter(PENDING_SUBSCRIBE, filter, packetId);
 
                         newSubscriptions.add(subscription);
                     }
@@ -5370,11 +5381,6 @@ public final class MqttServerFactory implements MqttStreamFactory
                             .session(sessionBuilder -> sessionBuilder.kind(k -> k.set(MqttSessionDataKind.STATE)));
 
                     newSubscriptions.forEach(sub -> sub.reasonCode = resolveSubscribeReasonCode(sub));
-                    if (session.unAckedSubscriptions == EMPTY_LIST)
-                    {
-                        session.unAckedSubscriptions = new ArrayList<>();
-                    }
-                    session.unAckedSubscriptions.addAll(newSubscriptions);
 
                     if (subscribeFailed(newSubscriptions))
                     {
@@ -5387,12 +5393,22 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                     if (!session.hasSessionWindow(payloadSize))
                     {
+                        decoded = false;
                         break decode;
                     }
+
+                    registerUnackedSubscriptions(packetId, newSubscriptions);
+
                     session.doSessionData(traceId, payloadSize, sessionDataExBuilder.build(), sessionState);
                 }
             }
-            doSignalKeepAliveTimeout(traceId);
+
+            if (decoded)
+            {
+                doSignalKeepAliveTimeout(traceId);
+            }
+
+            return decoded;
         }
 
         private List<Subscription> replaceSubscriptions(
@@ -5550,6 +5566,18 @@ public final class MqttServerFactory implements MqttStreamFactory
             return version == 4 && subscription.shared() || binding == null
                 ? UNSPECIFIED_ERROR
                 : binding.resolveSubscribeReasonCode(sessionId, subscription.shareName(), subscription.pattern());
+        }
+
+        private void registerUnackedSubscriptions(
+            int packetId,
+            List<Subscription> newSubscriptions)
+        {
+            newSubscriptions.forEach(sub -> putPendingFilter(PENDING_SUBSCRIBE, sub.filter, packetId));
+            if (session.unAckedSubscriptions == EMPTY_LIST)
+            {
+                session.unAckedSubscriptions = new ArrayList<>();
+            }
+            session.unAckedSubscriptions.addAll(newSubscriptions);
         }
 
         private boolean subscribeFailed(
