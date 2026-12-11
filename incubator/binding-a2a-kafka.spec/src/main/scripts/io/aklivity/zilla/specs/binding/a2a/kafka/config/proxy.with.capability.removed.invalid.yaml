@@ -15,16 +15,13 @@
 
 ---
 name: test
-stores:
-  memory0:
-    type: test
 bindings:
-  net0:
-    type: a2a
-    kind: server
-    options:
-      url: http://localhost:8080/a2a
-      push:
-        exit: net1
-        store: memory0
-    exit: app0
+  app0:
+    type: a2a-kafka
+    kind: proxy
+    routes:
+      - exit: kafka0
+        with:
+          capability: produce
+          topic: a2a-events
+          reply-to: a2a-replies

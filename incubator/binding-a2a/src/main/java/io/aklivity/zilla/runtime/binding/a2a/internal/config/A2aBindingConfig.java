@@ -14,7 +14,6 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.config;
 
-import java.net.URI;
 import java.time.Duration;
 import java.util.List;
 import java.util.Optional;
@@ -39,6 +38,7 @@ public final class A2aBindingConfig
     private static final String DEFAULT_CALLBACK = "auth/callback";
     private static final String HTTP_HEADER_AUTHORIZATION = "authorization";
     private static final String PATH_ROOT = "/";
+    private static final String WELL_KNOWN = "/.well-known/";
     private static final String WELL_KNOWN_CARD = "/.well-known/agent-card.json";
     private static final String WELL_KNOWN_LEGACY_CARD = "/.well-known/agent.json";
 
@@ -50,15 +50,12 @@ public final class A2aBindingConfig
     public final A2aOptionsConfig options;
     public final GuardHandler guard;
     public final A2aDialects dialects;
-    public final String url;
-    public final String basePath;
     public final A2aPushPolicy pushPolicy;
     public final StoreHandler pushStore;
     public final long pushExitId;
     public final StoreHandler authorizationStore;
     public final Duration authorizationTimeout;
-    public final String authorizationCallbackPath;
-    public final String authorizationCallbackUrl;
+    public final String authorizationCallback;
 
     private final List<A2aRouteConfig> routes;
     private final Pattern credentialsPattern;
@@ -94,9 +91,6 @@ public final class A2aBindingConfig
         this.pushExitId = options != null && options.push != null ? binding.resolveId.applyAsLong(options.push.exit) : 0L;
         this.dialects = new A2aDialects(options != null ? options.versions : null);
 
-        this.url = options != null ? options.url : null;
-        this.basePath = url != null ? normalize(URI.create(url).getPath()) : null;
-
         final A2aAuthorizationConfig authorization = options != null ? options.authorization : null;
         final String callback = authorization != null && authorization.callback != null
             ? authorization.callback
@@ -105,8 +99,7 @@ public final class A2aBindingConfig
             ? context.supplyStore(binding.resolveId.applyAsLong(authorization.store))
             : null;
         this.authorizationTimeout = authorization != null ? authorization.timeout : null;
-        this.authorizationCallbackPath = basePath != null ? basePath + PATH_ROOT + callback : null;
-        this.authorizationCallbackUrl = url != null ? normalize(url) + PATH_ROOT + callback : null;
+        this.authorizationCallback = callback;
     }
 
     public long pushRouteId()
@@ -178,15 +171,49 @@ public final class A2aBindingConfig
         return options != null && options.push != null;
     }
 
+    public A2aTarget target(
+        String path)
+    {
+        String agentPath = path != null ? path : "";
+
+        final int query = agentPath.indexOf('?');
+        if (query >= 0)
+        {
+            agentPath = agentPath.substring(0, query);
+        }
+
+        final int wellKnown = agentPath.lastIndexOf(WELL_KNOWN);
+        if (wellKnown >= 0 && agentPath.indexOf(PATH_ROOT, wellKnown + WELL_KNOWN.length()) < 0)
+        {
+            agentPath = agentPath.substring(0, wellKnown);
+        }
+
+        agentPath = normalize(agentPath);
+
+        final int separator = agentPath.lastIndexOf(PATH_ROOT);
+
+        return separator >= 0
+            ? new A2aTarget(agentPath.substring(0, separator), agentPath.substring(separator + 1))
+            : new A2aTarget(agentPath, null);
+    }
+
     public boolean consent()
     {
-        return guard != null && authorizationStore != null && authorizationCallbackUrl != null;
+        return guard != null && authorizationStore != null;
+    }
+
+    public String callbackUrl(
+        String scheme,
+        String authority,
+        A2aTarget target)
+    {
+        return scheme + "://" + authority + target.base() + PATH_ROOT + authorizationCallback;
     }
 
     public boolean isCallbackPath(
         String path)
     {
-        return consent() && authorizationCallbackPath.equals(path);
+        return consent() && path != null && path.endsWith(PATH_ROOT + authorizationCallback);
     }
 
     public boolean secured()
@@ -204,15 +231,6 @@ public final class A2aBindingConfig
         String path)
     {
         return path != null && path.endsWith(WELL_KNOWN_LEGACY_CARD);
-    }
-
-    public static String cardPrefix(
-        String path)
-    {
-        final int suffix = path.endsWith(WELL_KNOWN_LEGACY_CARD)
-            ? path.length() - WELL_KNOWN_LEGACY_CARD.length()
-            : path.length() - WELL_KNOWN_CARD.length();
-        return path.substring(0, suffix);
     }
 
     private static String normalize(

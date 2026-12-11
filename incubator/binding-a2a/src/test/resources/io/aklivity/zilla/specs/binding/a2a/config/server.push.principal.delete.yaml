@@ -43,7 +43,6 @@ bindings:
     type: a2a
     kind: server
     options:
-      url: http://localhost:8080/a2a
       authorization:
         guard0:
           credentials: "Bearer {credentials}"
@@ -55,7 +54,6 @@ bindings:
     type: a2a
     kind: server
     options:
-      url: http://localhost:8080/a2a
       authorization:
         guard1:
           credentials: "Bearer {credentials}"
@@ -67,7 +65,6 @@ bindings:
     type: a2a
     kind: server
     options:
-      url: http://localhost:8080/a2a
       push:
         exit: net1
         store: memory0

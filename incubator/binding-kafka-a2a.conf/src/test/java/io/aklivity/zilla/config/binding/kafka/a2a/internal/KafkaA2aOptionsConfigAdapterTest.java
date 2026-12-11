@@ -99,13 +99,15 @@ public class KafkaA2aOptionsConfigAdapterTest
         String yaml =
             """
             authorization:
-              test0: {}
+              test0:
+                credentials: "Bearer {credentials}"
             """;
 
         KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
 
         assertThat(options.authorization, not(nullValue()));
         assertThat(options.authorization.name, equalTo("test0"));
+        assertThat(options.authorization.credentials, equalTo("Bearer {credentials}"));
         assertThat(options.correlation, equalTo(KafkaA2aOptionsConfig.DEFAULT.correlation));
     }
 
@@ -176,6 +178,7 @@ public class KafkaA2aOptionsConfigAdapterTest
         KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
             .authorization()
                 .name("test0")
+                .credentials("Bearer {credentials}")
                 .build()
             .build();
 
@@ -184,7 +187,8 @@ public class KafkaA2aOptionsConfigAdapterTest
         assertThat(yaml, equalTo(
             """
             authorization:
-              test0: {}
+              test0:
+                credentials: "Bearer {credentials}"
             """));
     }
 

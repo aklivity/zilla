@@ -20,7 +20,6 @@ bindings:
     type: a2a
     kind: server
     options:
-      url: https://gateway.example.com/agents
       versions: [ "1.0", "0.3" ]
       authorization:
         test0:

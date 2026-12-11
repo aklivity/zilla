@@ -73,6 +73,18 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
+    public void shouldRejectRemoteServerAuthorizationCredentialsMissing()
+    {
+        schema.validate("remote.server.authorization.credentials.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectRemoteServerAuthorizationCredentialsPlaceholder()
+    {
+        schema.validate("remote.server.authorization.credentials.placeholder.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
     public void shouldRejectRemoteServerWhenTopicMissing()
     {
         schema.validate("remote.server.when.topic.required.invalid.yaml");

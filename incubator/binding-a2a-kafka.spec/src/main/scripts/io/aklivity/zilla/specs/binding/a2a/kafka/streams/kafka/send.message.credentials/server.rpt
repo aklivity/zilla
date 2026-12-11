@@ -14,7 +14,7 @@
 #
 
 property authorization 1L
-property credentials "token-1"
+property credentials "Bearer token-1"
 
 accept "zilla://streams/kafka0"
     option zilla:window 8192

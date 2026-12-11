@@ -52,15 +52,17 @@ public class A2aSearchIndexExtensionTest
     {
         String text =
             """
-            discovery:
-              search:
-                type: test
+            cache:
+              store: memory0
+              discovery:
+                search:
+                  type: test
             """;
 
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
 
-        assertThat(options.discovery.search.indexes, hasSize(1));
-        assertThat(options.discovery.search.indexes.get(0), instanceOf(A2aTestSearchIndexConfig.class));
+        assertThat(options.cache.discovery.search.indexes, hasSize(1));
+        assertThat(options.cache.discovery.search.indexes.get(0), instanceOf(A2aTestSearchIndexConfig.class));
     }
 
     @Test
@@ -68,16 +70,18 @@ public class A2aSearchIndexExtensionTest
     {
         String text =
             """
-            discovery:
-              search:
-                index:
-                  - type: keyword
-                  - type: test
+            cache:
+              store: memory0
+              discovery:
+                search:
+                  index:
+                    - type: keyword
+                    - type: test
             """;
 
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
 
-        A2aDiscoveryConfig discovery = options.discovery;
+        A2aDiscoveryConfig discovery = options.cache.discovery;
         assertThat(discovery.search.indexes, hasSize(2));
         assertThat(discovery.search.indexes.get(0).type, equalTo(A2aKeywordSearchIndexConfig.NAME));
         assertThat(discovery.search.indexes.get(1).type, equalTo(A2aTestSearchIndexConfig.NAME));
@@ -87,11 +91,14 @@ public class A2aSearchIndexExtensionTest
     public void shouldWriteIndexListWithExtension()
     {
         A2aOptionsConfig options = A2aOptionsConfig.builder()
-            .discovery()
-                .search()
-                    .limit(3)
-                    .index(A2aKeywordSearchIndexConfig.builder().build())
-                    .index(new A2aTestSearchIndexConfig())
+            .cache()
+                .store("memory0")
+                .discovery()
+                    .search()
+                        .limit(3)
+                        .index(A2aKeywordSearchIndexConfig.builder().build())
+                        .index(new A2aTestSearchIndexConfig())
+                        .build()
                     .build()
                 .build()
             .build();
@@ -100,18 +107,20 @@ public class A2aSearchIndexExtensionTest
 
         assertThat(text, equalTo(
             """
-            discovery:
-              search:
-                limit: 3
-                index:
-                  - type: keyword
-                  - type: test
+            cache:
+              store: memory0
+              discovery:
+                search:
+                  limit: 3
+                  index:
+                    - type: keyword
+                    - type: test
             """));
     }
 
     @Test(expected = JsonbException.class)
     public void shouldRejectUnrecognizedType()
     {
-        jsonb.fromJson("discovery: { search: { type: unknown } }", OptionsConfig.class);
+        jsonb.fromJson("cache: { store: memory0, discovery: { search: { type: unknown } } }", OptionsConfig.class);
     }
 }

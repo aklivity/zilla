@@ -22,6 +22,6 @@ accepted
 read zilla:begin.ext ${http:matchBeginEx()
                            .typeId(zilla:id("http"))
                            .header(":method", "PUT")
-                           .header(":path", "/a2a")
+                           .header(":path", "/")
                            .header("a2a-version", "1.0")
                            .build()}

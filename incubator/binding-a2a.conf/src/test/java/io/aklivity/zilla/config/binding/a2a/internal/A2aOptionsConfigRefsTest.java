@@ -32,10 +32,13 @@ public class A2aOptionsConfigRefsTest
         final A2aReferencingSearchIndexConfig index = new A2aReferencingSearchIndexConfig();
 
         final A2aOptionsConfig options = A2aOptionsConfig.builder()
-            .discovery()
-                .search()
-                    .index(A2aKeywordSearchIndexConfig.builder().build())
-                    .index(index)
+            .cache()
+                .store("memory0")
+                .discovery()
+                    .search()
+                        .index(A2aKeywordSearchIndexConfig.builder().build())
+                        .index(index)
+                        .build()
                     .build()
                 .build()
             .build();
@@ -53,9 +56,12 @@ public class A2aOptionsConfigRefsTest
     public void shouldExposeNoReferencesForKeywordIndex()
     {
         final A2aOptionsConfig options = A2aOptionsConfig.builder()
-            .discovery()
-                .search()
-                    .index(A2aKeywordSearchIndexConfig.builder().build())
+            .cache()
+                .store("memory0")
+                .discovery()
+                    .search()
+                        .index(A2aKeywordSearchIndexConfig.builder().build())
+                        .build()
                     .build()
                 .build()
             .build();

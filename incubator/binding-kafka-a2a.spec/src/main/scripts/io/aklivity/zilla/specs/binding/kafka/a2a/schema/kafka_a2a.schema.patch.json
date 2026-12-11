@@ -45,6 +45,16 @@
                                 "patternProperties": {
                                     "^[A-Za-z0-9_-]+$": {
                                         "type": "object",
+                                        "properties": {
+                                            "credentials": {
+                                                "title": "Credentials",
+                                                "type": "string",
+                                                "pattern": ".*\\{credentials\\}.*"
+                                            }
+                                        },
+                                        "required": [
+                                            "credentials"
+                                        ],
                                         "additionalProperties": false
                                     }
                                 },

@@ -35,6 +35,16 @@
                                 "patternProperties": {
                                     "^[A-Za-z0-9_-]+$": {
                                         "type": "object",
+                                        "properties": {
+                                            "credentials": {
+                                                "title": "Credentials",
+                                                "type": "string",
+                                                "pattern": ".*\\{credentials\\}.*"
+                                            }
+                                        },
+                                        "required": [
+                                            "credentials"
+                                        ],
                                         "additionalProperties": false
                                     }
                                 },
@@ -163,11 +173,6 @@
                                 },
                                 "with": {
                                     "properties": {
-                                        "capability": {
-                                            "title": "Capability",
-                                            "type": "string",
-                                            "const": "produce"
-                                        },
                                         "topic": {
                                             "title": "Topic",
                                             "type": "string"
@@ -189,7 +194,6 @@
                                     },
                                     "additionalProperties": false,
                                     "required": [
-                                        "capability",
                                         "topic",
                                         "reply-to"
                                     ]

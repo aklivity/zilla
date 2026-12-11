@@ -28,7 +28,8 @@ bindings:
     options:
       acks: leader_only
       authorization:
-        test0: {}
+        test0:
+          credentials: "Bearer {credentials}"
     routes:
       - exit: a2a0
         when:

@@ -19,5 +19,3 @@ bindings:
   net0:
     type: a2a
     kind: server
-    options:
-      url: http://localhost:8080/a2a

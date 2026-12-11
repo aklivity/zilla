@@ -25,8 +25,6 @@ bindings:
   north_a2a_server:
     type: a2a
     kind: server
-    options:
-      url: http://localhost:7118/a2a
     exit: north_a2a_proxy
   north_a2a_proxy:
     type: a2a
@@ -34,11 +32,11 @@ bindings:
     options:
       cache:
         store: card_store
-      discovery:
-        agent: discovery
-        search:
-          type: keyword
-          limit: 2
+        discovery:
+          agent: discovery
+          search:
+            type: keyword
+            limit: 2
     routes:
       - when:
           - agent: weather

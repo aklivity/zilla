@@ -23,7 +23,6 @@ public final class A2aKafkaWithConfigBuilder<T> extends ConfigBuilder<T, A2aKafk
 {
     private final Function<WithConfig, T> mapper;
 
-    private A2aKafkaCapability capability;
     private String topic;
     private String acks = A2aKafkaWithConfig.ACKS_DEFAULT;
     private String replyTo;
@@ -39,13 +38,6 @@ public final class A2aKafkaWithConfigBuilder<T> extends ConfigBuilder<T, A2aKafk
     protected Class<A2aKafkaWithConfigBuilder<T>> thisType()
     {
         return (Class<A2aKafkaWithConfigBuilder<T>>) getClass();
-    }
-
-    public A2aKafkaWithConfigBuilder<T> capability(
-        A2aKafkaCapability capability)
-    {
-        this.capability = capability;
-        return this;
     }
 
     public A2aKafkaWithConfigBuilder<T> topic(
@@ -72,6 +64,6 @@ public final class A2aKafkaWithConfigBuilder<T> extends ConfigBuilder<T, A2aKafk
     @Override
     public T build()
     {
-        return mapper.apply(new A2aKafkaWithConfig(capability, topic, acks, replyTo));
+        return mapper.apply(new A2aKafkaWithConfig(topic, acks, replyTo));
     }
 }

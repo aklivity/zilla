@@ -57,7 +57,6 @@ public class A2aOptionsConfigAdapterTest
     {
         String text =
             """
-            url: "https://gateway.example.com/agents"
             versions:
               - "1.0"
               - "0.3"
@@ -69,20 +68,17 @@ public class A2aOptionsConfigAdapterTest
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
 
         assertThat(options, not(nullValue()));
-        assertThat(options.url, equalTo("https://gateway.example.com/agents"));
         assertThat(options.versions, contains("1.0", "0.3"));
         assertThat(options.authorization.name, equalTo("test0"));
         assertThat(options.authorization.credentials, equalTo("Bearer {credentials}"));
         assertThat(options.server, nullValue());
         assertThat(options.cache, nullValue());
-        assertThat(options.discovery, nullValue());
     }
 
     @Test
     public void shouldWriteServerOptions()
     {
         A2aOptionsConfig options = A2aOptionsConfig.builder()
-            .url("https://gateway.example.com/agents")
             .versions(List.of("1.0", "0.3"))
             .authorization()
                 .name("test0")
@@ -94,7 +90,6 @@ public class A2aOptionsConfigAdapterTest
 
         assertThat(text, equalTo(
             """
-            url: "https://gateway.example.com/agents"
             versions:
               - "1.0"
               - "0.3"
@@ -109,7 +104,6 @@ public class A2aOptionsConfigAdapterTest
     {
         String text =
             """
-            url: "http://localhost:8080/a2a"
             versions:
               - "1.0"
             authorization:
@@ -127,7 +121,6 @@ public class A2aOptionsConfigAdapterTest
     {
         String text =
             """
-            url: "https://gateway.example.com/agents"
             push:
               exit: http0
               allow:
@@ -147,7 +140,6 @@ public class A2aOptionsConfigAdapterTest
     public void shouldWriteServerPush()
     {
         A2aOptionsConfig options = A2aOptionsConfig.builder()
-            .url("https://gateway.example.com/agents")
             .push()
                 .exit("http0")
                 .allow(List.of("https://*.example.com/hooks/*"))
@@ -159,7 +151,6 @@ public class A2aOptionsConfigAdapterTest
 
         assertThat(text, equalTo(
             """
-            url: "https://gateway.example.com/agents"
             push:
               exit: http0
               allow:
@@ -204,12 +195,10 @@ public class A2aOptionsConfigAdapterTest
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson("{}", OptionsConfig.class);
 
         assertThat(options, not(nullValue()));
-        assertThat(options.url, nullValue());
         assertThat(options.versions, nullValue());
         assertThat(options.authorization, nullValue());
         assertThat(options.server, nullValue());
         assertThat(options.cache, nullValue());
-        assertThat(options.discovery, nullValue());
     }
 
     @Test
@@ -230,7 +219,6 @@ public class A2aOptionsConfigAdapterTest
         assertThat(options.server, equalTo("https://weather.example.com"));
         assertThat(options.versions, contains("0.3"));
         assertThat(options.authorization.name, equalTo("test0"));
-        assertThat(options.url, nullValue());
     }
 
     @Test
@@ -282,19 +270,19 @@ public class A2aOptionsConfigAdapterTest
               authorization:
                 test0:
                   credentials: test-token
-            discovery:
-              agent: discovery
-              search:
-                limit: 5
-                fields:
-                  - name
-                  - description
-                  - skills
-                weights:
-                  name: 3
-                  skills: 2
-                  description: 1
-                type: keyword
+              discovery:
+                agent: discovery
+                search:
+                  limit: 5
+                  fields:
+                    - name
+                    - description
+                    - skills
+                  weights:
+                    name: 3
+                    skills: 2
+                    description: 1
+                  type: keyword
             """;
 
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
@@ -303,14 +291,14 @@ public class A2aOptionsConfigAdapterTest
         assertThat(options.cache.ttl, equalTo(Duration.ofMinutes(10)));
         assertThat(options.cache.authorization.name, equalTo("test0"));
         assertThat(options.cache.authorization.credentials, equalTo("test-token"));
-        assertThat(options.discovery.agent, equalTo("discovery"));
-        assertThat(options.discovery.search.limit, equalTo(5));
-        assertThat(options.discovery.search.fields, contains("name", "description", "skills"));
-        assertThat(options.discovery.search.weights.get("name"), equalTo(3.0));
-        assertThat(options.discovery.search.weights.get("skills"), equalTo(2.0));
-        assertThat(options.discovery.search.weights.get("description"), equalTo(1.0));
-        assertThat(options.discovery.search.indexes, hasSize(1));
-        assertThat(options.discovery.search.indexes.get(0), instanceOf(A2aKeywordSearchIndexConfig.class));
+        assertThat(options.cache.discovery.agent, equalTo("discovery"));
+        assertThat(options.cache.discovery.search.limit, equalTo(5));
+        assertThat(options.cache.discovery.search.fields, contains("name", "description", "skills"));
+        assertThat(options.cache.discovery.search.weights.get("name"), equalTo(3.0));
+        assertThat(options.cache.discovery.search.weights.get("skills"), equalTo(2.0));
+        assertThat(options.cache.discovery.search.weights.get("description"), equalTo(1.0));
+        assertThat(options.cache.discovery.search.indexes, hasSize(1));
+        assertThat(options.cache.discovery.search.indexes.get(0), instanceOf(A2aKeywordSearchIndexConfig.class));
     }
 
     @Test
@@ -324,19 +312,19 @@ public class A2aOptionsConfigAdapterTest
               authorization:
                 test0:
                   credentials: test-token
-            discovery:
-              agent: discovery
-              search:
-                limit: 5
-                fields:
-                  - name
-                  - description
-                  - skills
-                weights:
-                  name: 3
-                  skills: 2
-                  description: 1
-                type: keyword
+              discovery:
+                agent: discovery
+                search:
+                  limit: 5
+                  fields:
+                    - name
+                    - description
+                    - skills
+                  weights:
+                    name: 3
+                    skills: 2
+                    description: 1
+                  type: keyword
             """;
 
         OptionsConfig options = jsonb.fromJson(text, OptionsConfig.class);
@@ -351,19 +339,19 @@ public class A2aOptionsConfigAdapterTest
             """
             cache:
               store: memory0
-            discovery:
-              search: {}
+              discovery:
+                search: {}
             """;
 
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
 
         assertThat(options.cache.ttl, equalTo(Duration.ofMinutes(5)));
         assertThat(options.cache.authorization, nullValue());
-        assertThat(options.discovery.agent, equalTo("discovery"));
-        assertThat(options.discovery.search.limit, equalTo(5));
-        assertThat(options.discovery.search.fields, contains("name", "description", "skills"));
-        assertThat(options.discovery.search.weights, nullValue());
-        assertThat(options.discovery.search.indexes, hasSize(1));
+        assertThat(options.cache.discovery.agent, equalTo("discovery"));
+        assertThat(options.cache.discovery.search.limit, equalTo(5));
+        assertThat(options.cache.discovery.search.fields, contains("name", "description", "skills"));
+        assertThat(options.cache.discovery.search.weights, nullValue());
+        assertThat(options.cache.discovery.search.indexes, hasSize(1));
     }
 
     @Test
@@ -371,14 +359,16 @@ public class A2aOptionsConfigAdapterTest
     {
         String text =
             """
-            discovery:
-              agent: registry
+            cache:
+              store: memory0
+              discovery:
+                agent: registry
             """;
 
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
 
-        assertThat(options.discovery.agent, equalTo("registry"));
-        assertThat(options.discovery.search, nullValue());
+        assertThat(options.cache.discovery.agent, equalTo("registry"));
+        assertThat(options.cache.discovery.search, nullValue());
     }
 
     @Test

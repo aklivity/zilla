@@ -58,8 +58,8 @@ public final class A2aHttpBindingConfig
     private static final String CREDENTIALS_TOKEN = "{credentials}";
     private static final String IDENTITY_TOKEN = "{identity}";
     private static final String DEFAULT_CARD_VERSION = "1.0.0";
-    private static final List<String> DEFAULT_INPUT_MODES = List.of("text/plain", "application/json");
-    private static final List<String> DEFAULT_OUTPUT_MODES = List.of("application/json", "text/plain");
+    private static final List<String> CARD_INPUT_MODES = List.of("text/plain");
+    private static final List<String> CARD_OUTPUT_MODES = List.of("application/json");
 
     public final long id;
     public final A2aHttpOptionsConfig options;
@@ -252,8 +252,8 @@ public final class A2aHttpBindingConfig
             object.add("capabilities", Json.createObjectBuilder()
                 .add("streaming", card == null || card.streaming)
                 .add("pushNotifications", false));
-            object.add("defaultInputModes", strings(card != null ? card.defaultInputModes : null, DEFAULT_INPUT_MODES));
-            object.add("defaultOutputModes", strings(card != null ? card.defaultOutputModes : null, DEFAULT_OUTPUT_MODES));
+            object.add("defaultInputModes", array(CARD_INPUT_MODES));
+            object.add("defaultOutputModes", array(CARD_OUTPUT_MODES));
 
             final JsonArrayBuilder skills = Json.createArrayBuilder();
             for (A2aHttpSkillConfig skill : skillsById.values())
@@ -387,8 +387,14 @@ public final class A2aHttpBindingConfig
         List<String> values,
         List<String> defaults)
     {
+        return array(values != null ? values : defaults);
+    }
+
+    private static JsonArrayBuilder array(
+        List<String> values)
+    {
         final JsonArrayBuilder array = Json.createArrayBuilder();
-        (values != null ? values : defaults).forEach(array::add);
+        values.forEach(array::add);
         return array;
     }
 

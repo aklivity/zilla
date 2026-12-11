@@ -51,14 +51,6 @@ public class A2aBindingValidateTest
     }
 
     @Test
-    public void shouldRejectDiscoveryWithoutCache() throws Exception
-    {
-        final BindingConfig config = bindingOf("proxy.discovery.cache.missing.invalid.yaml");
-
-        assertThrows(ConfigException.class, () -> binding.validate(config));
-    }
-
-    @Test
     public void shouldRejectDiscoverySearchIndexTypeWithoutFactory()
     {
         final BindingConfig config = A2aBindingConfig.builder()
@@ -68,10 +60,10 @@ public class A2aBindingValidateTest
             .options()
                 .cache()
                     .store("memory0")
-                    .build()
-                .discovery()
-                    .search()
-                        .index(new A2aUnregisteredSearchIndexConfig())
+                    .discovery()
+                        .search()
+                            .index(new A2aUnregisteredSearchIndexConfig())
+                            .build()
                         .build()
                     .build()
                 .build()

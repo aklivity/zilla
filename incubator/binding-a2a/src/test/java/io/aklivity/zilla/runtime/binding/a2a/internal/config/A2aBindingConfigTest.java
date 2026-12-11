@@ -32,21 +32,102 @@ import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 public class A2aBindingConfigTest
 {
     private final EngineContext context = mock(EngineContext.class);
 
     @Test
-    public void shouldDeriveBasePathFromUrl()
+    public void shouldDeriveAgentFromLastPathSegment()
     {
+        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
+
+        final A2aTarget target = binding.target("/a2a/weather");
+
+        assertThat(target.base(), equalTo("/a2a"));
+        assertThat(target.agent(), equalTo("weather"));
+        assertThat(target.path(), equalTo("/a2a/weather"));
+        assertThat(binding.secured(), equalTo(false));
+    }
+
+    @Test
+    public void shouldDeriveAgentIgnoringQueryAndTrailingSlash()
+    {
+        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
+
+        assertThat(binding.target("/a2a/weather?tenant=acme").agent(), equalTo("weather"));
+        assertThat(binding.target("/a2a/weather/").agent(), equalTo("weather"));
+        assertThat(binding.target("/a2a/weather/?tenant=acme").path(), equalTo("/a2a/weather"));
+    }
+
+    @Test
+    public void shouldDeriveAgentIgnoringWellKnownSuffix()
+    {
+        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
+
+        assertThat(binding.target("/a2a/weather/.well-known/agent-card.json").agent(), equalTo("weather"));
+        assertThat(binding.target("/a2a/weather/.well-known/agent-card.json").base(), equalTo("/a2a"));
+        assertThat(binding.target("/a2a/weather/.well-known/agent.json?x=1").agent(), equalTo("weather"));
+        assertThat(binding.target("/a2a/weather/.well-known/other").agent(), equalTo("weather"));
+        assertThat(binding.target("/weather/.well-known/agent-card.json").base(), equalTo(""));
+    }
+
+    @Test
+    public void shouldDeriveNoAgentFromRoot()
+    {
+        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
+
+        assertThat(binding.target("/").agent(), nullValue());
+        assertThat(binding.target("/").path(), equalTo(""));
+        assertThat(binding.target(null).agent(), nullValue());
+        assertThat(binding.target("/.well-known/agent-card.json").agent(), nullValue());
+        assertThat(binding.target("/.well-known/agent-card.json").path(), equalTo(""));
+    }
+
+    @Test
+    public void shouldDeriveConsentCallbackFromRequest()
+    {
+        final GuardHandler guard = mock(GuardHandler.class);
+        when(context.supplyGuard(anyLong())).thenReturn(guard);
+        when(context.supplyStore(anyLong())).thenReturn(mock(StoreHandler.class));
+
         final A2aBindingConfig binding = new A2aBindingConfig(server(A2aOptionsConfig.builder()
-            .url("http://localhost:8080/a2a/")
+            .authorization()
+                .name("test0")
+                .credentials("Bearer {credentials}")
+                .store("memory0")
+                .build()
             .build()), context);
 
-        assertThat(binding.url, equalTo("http://localhost:8080/a2a/"));
-        assertThat(binding.basePath, equalTo("/a2a"));
-        assertThat(binding.secured(), equalTo(false));
+        assertThat(binding.consent(), equalTo(true));
+        assertThat(binding.callbackUrl("https", "gateway.example.com", binding.target("/agents/weather")),
+            equalTo("https://gateway.example.com/agents/auth/callback"));
+        assertThat(binding.callbackUrl("http", "localhost:8080", binding.target("/")),
+            equalTo("http://localhost:8080/auth/callback"));
+        assertThat(binding.isCallbackPath("/agents/auth/callback"), equalTo(true));
+        assertThat(binding.isCallbackPath("/agents/weather"), equalTo(false));
+    }
+
+    @Test
+    public void shouldDeriveConsentCallbackFromConfiguredCallback()
+    {
+        final GuardHandler guard = mock(GuardHandler.class);
+        when(context.supplyGuard(anyLong())).thenReturn(guard);
+        when(context.supplyStore(anyLong())).thenReturn(mock(StoreHandler.class));
+
+        final A2aBindingConfig binding = new A2aBindingConfig(server(A2aOptionsConfig.builder()
+            .authorization()
+                .name("test0")
+                .credentials("Bearer {credentials}")
+                .store("memory0")
+                .callback("oauth/done")
+                .build()
+            .build()), context);
+
+        assertThat(binding.callbackUrl("https", "gateway.example.com", binding.target("/agents/weather")),
+            equalTo("https://gateway.example.com/agents/oauth/done"));
+        assertThat(binding.isCallbackPath("/agents/oauth/done"), equalTo(true));
     }
 
     @Test
@@ -54,8 +135,6 @@ public class A2aBindingConfigTest
     {
         final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
 
-        assertThat(binding.url, nullValue());
-        assertThat(binding.basePath, nullValue());
         assertThat(binding.dialects.resolve("1.0", "SendMessage"), notNullValue());
         assertThat(binding.dialects.resolve("0.3", "message/send"), notNullValue());
     }
@@ -98,8 +177,6 @@ public class A2aBindingConfigTest
         assertThat(A2aBindingConfig.isLegacyCardPath("/.well-known/agent.json"), equalTo(true));
         assertThat(A2aBindingConfig.isLegacyCardPath("/.well-known/agent-card.json"), equalTo(false));
         assertThat(A2aBindingConfig.isLegacyCardPath(null), equalTo(false));
-        assertThat(A2aBindingConfig.cardPrefix("/a2a/weather/.well-known/agent-card.json"), equalTo("/a2a/weather"));
-        assertThat(A2aBindingConfig.cardPrefix("/.well-known/agent.json"), equalTo(""));
     }
 
     @Test

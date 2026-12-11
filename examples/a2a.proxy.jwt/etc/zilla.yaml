@@ -43,7 +43,6 @@ bindings:
     type: a2a
     kind: server
     options:
-      url: http://localhost:7119/a2a
       authorization:
         authn_jwt:
           credentials: "Bearer {credentials}"

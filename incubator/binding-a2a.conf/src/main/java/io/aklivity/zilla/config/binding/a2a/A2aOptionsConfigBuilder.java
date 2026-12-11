@@ -24,12 +24,10 @@ public final class A2aOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aOption
 {
     private final Function<OptionsConfig, T> mapper;
 
-    private String url;
     private List<String> versions;
     private A2aAuthorizationConfig authorization;
     private String server;
     private A2aCacheConfig cache;
-    private A2aDiscoveryConfig discovery;
     private A2aServerPushConfig push;
     private A2aClientPushConfig clientPush;
 
@@ -44,13 +42,6 @@ public final class A2aOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aOption
     protected Class<A2aOptionsConfigBuilder<T>> thisType()
     {
         return (Class<A2aOptionsConfigBuilder<T>>) getClass();
-    }
-
-    public A2aOptionsConfigBuilder<T> url(
-        String url)
-    {
-        this.url = url;
-        return this;
     }
 
     public A2aOptionsConfigBuilder<T> versions(
@@ -91,18 +82,6 @@ public final class A2aOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aOption
         return A2aCacheConfig.builder(this::cache);
     }
 
-    public A2aOptionsConfigBuilder<T> discovery(
-        A2aDiscoveryConfig discovery)
-    {
-        this.discovery = discovery;
-        return this;
-    }
-
-    public A2aDiscoveryConfigBuilder<A2aOptionsConfigBuilder<T>> discovery()
-    {
-        return A2aDiscoveryConfig.builder(this::discovery);
-    }
-
     public A2aOptionsConfigBuilder<T> push(
         A2aServerPushConfig push)
     {
@@ -130,6 +109,6 @@ public final class A2aOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aOption
     @Override
     public T build()
     {
-        return mapper.apply(new A2aOptionsConfig(url, versions, authorization, server, cache, discovery, push, clientPush));
+        return mapper.apply(new A2aOptionsConfig(versions, authorization, server, cache, push, clientPush));
     }
 }

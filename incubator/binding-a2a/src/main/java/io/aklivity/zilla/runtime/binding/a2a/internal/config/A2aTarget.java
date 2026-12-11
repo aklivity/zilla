@@ -12,39 +12,16 @@
  * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations under the License.
  */
-package io.aklivity.zilla.config.binding.a2a.kafka;
+package io.aklivity.zilla.runtime.binding.a2a.internal.config;
 
-public enum A2aKafkaCapability
+public record A2aTarget(
+    String base,
+    String agent)
 {
-    PRODUCE("produce");
+    private static final String PATH_ROOT = "/";
 
-    private final String name;
-
-    A2aKafkaCapability(
-        String name)
+    public String path()
     {
-        this.name = name;
-    }
-
-    public String asString()
-    {
-        return name;
-    }
-
-    public static A2aKafkaCapability of(
-        String name)
-    {
-        A2aKafkaCapability capability = null;
-
-        switch (name)
-        {
-        case "produce":
-            capability = PRODUCE;
-            break;
-        default:
-            break;
-        }
-
-        return capability;
+        return agent != null ? base + PATH_ROOT + agent : base;
     }
 }

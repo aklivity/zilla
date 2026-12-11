@@ -15,12 +15,15 @@
 
 ---
 name: test
+stores:
+  memory0:
+    type: test
 bindings:
-  app0:
-    type: a2a-kafka
-    kind: proxy
-    routes:
-      - exit: kafka0
-        with:
-          capability: unknown
-          topic: a2a-events
+  net0:
+    type: a2a
+    kind: server
+    options:
+      push:
+        exit: net1
+        store: memory0
+    exit: app0

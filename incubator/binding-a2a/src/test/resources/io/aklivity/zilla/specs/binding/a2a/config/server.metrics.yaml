@@ -15,14 +15,28 @@
 
 ---
 name: test
+telemetry:
+  metrics:
+    - a2a.message.send
+  exporters:
+    exporter0:
+      type: test
+      options:
+        metrics:
+          - name: a2a.message.send
+            binding: net0
+            kind: counter
+            value: 1
 bindings:
-  app0:
+  net0:
     type: a2a
+    kind: server
+    telemetry:
+      metrics:
+        - a2a.*
+    exit: relay0
+  relay0:
+    type: test
     kind: proxy
-    options:
-      discovery:
-        agent: discovery
     routes:
-      - when:
-          - agent: weather
-        exit: app1
+      - exit: app0

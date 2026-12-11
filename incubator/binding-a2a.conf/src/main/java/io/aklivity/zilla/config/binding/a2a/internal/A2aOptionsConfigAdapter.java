@@ -30,22 +30,20 @@ import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, JsonObject>
 {
-    private static final String URL_NAME = "url";
     private static final String SERVER_NAME = "server";
     private static final String VERSIONS_NAME = "versions";
     private static final String AUTHORIZATION_NAME = "authorization";
     private static final String AUTHORIZATION_CREDENTIALS_DEFAULT = "Bearer {credentials}";
     private static final String CACHE_NAME = "cache";
-    private static final String DISCOVERY_NAME = "discovery";
     private static final String PUSH_NAME = "push";
+    private static final String URL_NAME = "url";
     private static final String PATH_NAME = "path";
 
     private final A2aAuthorizationConfigAdapter authorization =
         new A2aAuthorizationConfigAdapter(AUTHORIZATION_CREDENTIALS_DEFAULT);
-    private final A2aCacheConfigAdapter cache = new A2aCacheConfigAdapter();
+    private final A2aCacheConfigAdapter cache;
     private final A2aServerPushConfigAdapter push = new A2aServerPushConfigAdapter();
     private final A2aClientPushConfigAdapter clientPush = new A2aClientPushConfigAdapter();
-    private final A2aDiscoveryConfigAdapter discovery;
 
     public A2aOptionsConfigAdapter()
     {
@@ -55,7 +53,7 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
     public A2aOptionsConfigAdapter(
         List<ConfigExtAdapter<OptionsConfig>> extensions)
     {
-        this.discovery = new A2aDiscoveryConfigAdapter(extensions);
+        this.cache = new A2aCacheConfigAdapter(extensions);
     }
 
     @Override
@@ -65,11 +63,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         A2aOptionsConfig a2aOptions = (A2aOptionsConfig) options;
 
         JsonObjectBuilder object = Json.createObjectBuilder();
-
-        if (a2aOptions.url != null)
-        {
-            object.add(URL_NAME, a2aOptions.url);
-        }
 
         if (a2aOptions.server != null)
         {
@@ -102,11 +95,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
             object.add(CACHE_NAME, cache.adaptToJson(a2aOptions.cache));
         }
 
-        if (a2aOptions.discovery != null)
-        {
-            object.add(DISCOVERY_NAME, discovery.adaptToJson(a2aOptions.discovery));
-        }
-
         return object.build();
     }
 
@@ -115,11 +103,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         JsonObject object)
     {
         A2aOptionsConfigBuilder<A2aOptionsConfig> builder = A2aOptionsConfig.builder();
-
-        if (object.containsKey(URL_NAME))
-        {
-            builder.url(object.getString(URL_NAME));
-        }
 
         if (object.containsKey(SERVER_NAME))
         {
@@ -155,11 +138,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         if (object.containsKey(CACHE_NAME))
         {
             builder.cache(cache.adaptFromJson(object.getJsonObject(CACHE_NAME)));
-        }
-
-        if (object.containsKey(DISCOVERY_NAME))
-        {
-            builder.discovery(discovery.adaptFromJson(object.getJsonObject(DISCOVERY_NAME)));
         }
 
         return builder.build();

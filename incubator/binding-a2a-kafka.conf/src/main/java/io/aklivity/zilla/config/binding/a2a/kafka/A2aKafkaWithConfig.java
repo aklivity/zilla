@@ -22,7 +22,6 @@ public final class A2aKafkaWithConfig extends WithConfig
 {
     public static final String ACKS_DEFAULT = "in_sync_replicas";
 
-    public final A2aKafkaCapability capability;
     public final String topic;
     public final String acks;
     public final String replyTo;
@@ -39,12 +38,10 @@ public final class A2aKafkaWithConfig extends WithConfig
     }
 
     A2aKafkaWithConfig(
-        A2aKafkaCapability capability,
         String topic,
         String acks,
         String replyTo)
     {
-        this.capability = capability;
         this.topic = topic;
         this.acks = acks;
         this.replyTo = replyTo;

@@ -143,8 +143,6 @@ bindings:
   north_a2a_server:
     type: a2a
     kind: server
-    options:
-      url: http://localhost:7120/a2a
     exit: north_a2a_openapi
   north_a2a_openapi:
     type: a2a-openapi

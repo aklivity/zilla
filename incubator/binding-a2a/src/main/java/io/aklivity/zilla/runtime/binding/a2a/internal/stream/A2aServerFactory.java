@@ -62,6 +62,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aAuthorizationResult;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aRouteConfig;
+import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aTarget;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aDialect;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aOperation;
@@ -322,59 +323,51 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             if (HTTP_METHOD_GET.equals(method) && binding.isCallbackPath(path))
             {
-                newStream = new A2aCallbackHandler(sender, binding,
-                    header(httpBeginEx, HTTP_HEADER_PATH))::onNetBegin;
+                newStream = new A2aCallbackHandler(sender, binding, header(httpBeginEx, HTTP_HEADER_PATH),
+                    urlOf(httpBeginEx, path))::onNetBegin;
             }
             else if (HTTP_METHOD_POST.equals(method))
             {
-                final A2aTarget target = targetOf(binding, path);
+                final A2aAuthorizationResult authResult =
+                    binding.authorize(traceId, routedId, initialId, authorization, httpBeginEx);
 
-                if (!target.matched())
+                if (authResult.rejected())
                 {
-                    newStream = new A2aRejectHandler(sender, STATUS_404)::onNetBegin;
+                    newStream = new A2aBearerRejectHandler(sender, authResult.error())::onNetMessage;
                 }
                 else
                 {
-                    final A2aAuthorizationResult authResult =
-                        binding.authorize(traceId, routedId, initialId, authorization, httpBeginEx);
+                    final A2aTarget target = binding.target(path);
 
-                    if (authResult.rejected())
-                    {
-                        newStream = new A2aBearerRejectHandler(sender, authResult.error())::onNetMessage;
-                    }
-                    else
-                    {
-                        final A2aServerRequest request = new A2aServerRequest(
-                            target.agent(),
-                            header(httpBeginEx, HTTP_HEADER_A2A_EXTENSIONS),
-                            version,
-                            contentLength,
-                            urlOf(binding, httpBeginEx, target, path),
-                            null);
+                    final A2aServerRequest request = new A2aServerRequest(
+                        target.agent(),
+                        header(httpBeginEx, HTTP_HEADER_A2A_EXTENSIONS),
+                        version,
+                        contentLength,
+                        urlOf(httpBeginEx, target.path()),
+                        callbackUrlOf(binding, httpBeginEx, target),
+                        null);
 
-                        newStream = new A2aServer(sender, originId, routedId, initialId, authResult.authorization(),
-                            authResult.deauthorize(), route.id, binding, request, startRpc, decodeJsonRpc)::onNetMessage;
-                    }
+                    newStream = new A2aServer(sender, originId, routedId, initialId, authResult.authorization(),
+                        authResult.deauthorize(), route.id, binding, request, startRpc, decodeJsonRpc)::onNetMessage;
                 }
             }
             else if (HTTP_METHOD_GET.equals(method) && A2aBindingConfig.isCardPath(path))
             {
-                final String prefix = A2aBindingConfig.cardPrefix(path);
-                final A2aTarget target = prefix.isEmpty() ? new A2aTarget(true, null) : targetOf(binding, prefix);
+                final A2aTarget target = binding.target(path);
                 final A2aDialect dialect = A2aBindingConfig.isLegacyCardPath(path)
                     ? binding.dialects.legacy()
                     : binding.dialects.resolveCard(version);
 
-                if (!target.matched() || dialect == null)
+                if (dialect == null)
                 {
                     newStream = new A2aRejectHandler(sender, STATUS_404)::onNetBegin;
                 }
                 else
                 {
-                    final String url = urlOf(binding, httpBeginEx, target, prefix);
-
                     final A2aServerRequest request = new A2aServerRequest(
-                        target.agent(), null, version, -1, url, dialect);
+                        target.agent(), null, version, -1, urlOf(httpBeginEx, target.path()),
+                        callbackUrlOf(binding, httpBeginEx, target), dialect);
 
                     newStream = new A2aServer(sender, originId, routedId, initialId, authorization, NOOP,
                         route.id, binding, request, startCard, decodeDone)::onNetMessage;
@@ -400,14 +393,20 @@ public final class A2aServerFactory implements A2aStreamFactory
     }
 
     private static String urlOf(
+        HttpBeginExFW httpBeginEx,
+        String path)
+    {
+        return header(httpBeginEx, HTTP_HEADER_SCHEME) + "://" + header(httpBeginEx, HTTP_HEADER_AUTHORITY) + path;
+    }
+
+    private static String callbackUrlOf(
         A2aBindingConfig binding,
         HttpBeginExFW httpBeginEx,
-        A2aTarget target,
-        String prefix)
+        A2aTarget target)
     {
-        return binding.url != null
-            ? target.agent() != null ? binding.url + "/" + target.agent() : binding.url
-            : header(httpBeginEx, HTTP_HEADER_SCHEME) + "://" + header(httpBeginEx, HTTP_HEADER_AUTHORITY) + prefix;
+        return binding.consent()
+            ? binding.callbackUrl(header(httpBeginEx, HTTP_HEADER_SCHEME), header(httpBeginEx, HTTP_HEADER_AUTHORITY), target)
+            : null;
     }
 
     private static String pathOf(
@@ -417,51 +416,13 @@ public final class A2aServerFactory implements A2aStreamFactory
         return query >= 0 ? target.substring(0, query) : target;
     }
 
-    private static A2aTarget targetOf(
-        A2aBindingConfig binding,
-        String path)
-    {
-        A2aTarget target = new A2aTarget(false, null);
-
-        if (binding.basePath == null)
-        {
-            target = new A2aTarget(true, null);
-        }
-        else
-        {
-            String normalized = path != null ? path : "";
-            while (normalized.endsWith("/"))
-            {
-                normalized = normalized.substring(0, normalized.length() - 1);
-            }
-
-            final String base = binding.basePath;
-            if (normalized.equals(base))
-            {
-                target = new A2aTarget(true, null);
-            }
-            else if (normalized.startsWith(base + "/"))
-            {
-                final String agent = normalized.substring(base.length() + 1);
-                target = new A2aTarget(!agent.isEmpty() && agent.indexOf('/') < 0, agent);
-            }
-        }
-
-        return target;
-    }
-
-    private record A2aTarget(
-        boolean matched,
-        String agent)
-    {
-    }
-
     private record A2aServerRequest(
         String agent,
         String extensions,
         String version,
         int contentLength,
         String url,
+        String callbackUrl,
         A2aDialect dialect)
     {
     }
@@ -1754,7 +1715,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.contentLength(contentLength);
-                    ifPresent(binding.consent() ? binding.authorizationCallbackUrl : null, b::authorizationCallback);
+                    ifPresent(request.callbackUrl(), b::authorizationCallback);
                 });
                 break;
             case MESSAGE_STREAM:
@@ -1763,7 +1724,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.contentLength(contentLength);
-                    ifPresent(binding.consent() ? binding.authorizationCallbackUrl : null, b::authorizationCallback);
+                    ifPresent(request.callbackUrl(), b::authorizationCallback);
                 });
                 break;
             case TASKS_GET:
@@ -3739,15 +3700,18 @@ public final class A2aServerFactory implements A2aStreamFactory
         private final MessageConsumer net;
         private final A2aBindingConfig binding;
         private final String target;
+        private final String callbackUrl;
 
         private A2aCallbackHandler(
             MessageConsumer sender,
             A2aBindingConfig binding,
-            String target)
+            String target,
+            String callbackUrl)
         {
             this.net = sender;
             this.binding = binding;
             this.target = target;
+            this.callbackUrl = callbackUrl;
         }
 
         private void onNetBegin(
@@ -3776,7 +3740,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 else
                 {
                     final boolean delivered = consent != null &&
-                        consent.onConsentCallback(traceId, authorization, binding.authorizationCallbackUrl +
+                        consent.onConsentCallback(traceId, authorization, callbackUrl +
                             "?" + stripAuthorizationRequestId(query, requestId));
 
                     final long originId = begin.originId();

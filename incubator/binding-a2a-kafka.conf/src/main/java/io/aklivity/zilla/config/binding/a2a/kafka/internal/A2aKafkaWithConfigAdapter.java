@@ -18,14 +18,12 @@ import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 
-import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaCapability;
 import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaWithConfig;
 import io.aklivity.zilla.config.engine.ConfigAdapter;
 import io.aklivity.zilla.config.engine.WithConfig;
 
 public final class A2aKafkaWithConfigAdapter extends ConfigAdapter<WithConfig, JsonObject>
 {
-    private static final String CAPABILITY_NAME = "capability";
     private static final String TOPIC_NAME = "topic";
     private static final String ACKS_NAME = "acks";
     private static final String REPLY_TO_NAME = "reply-to";
@@ -38,7 +36,6 @@ public final class A2aKafkaWithConfigAdapter extends ConfigAdapter<WithConfig, J
 
         JsonObjectBuilder object = Json.createObjectBuilder();
 
-        object.add(CAPABILITY_NAME, a2aKafkaWith.capability.asString());
         object.add(TOPIC_NAME, a2aKafkaWith.topic);
 
         if (!A2aKafkaWithConfig.ACKS_DEFAULT.equals(a2aKafkaWith.acks))
@@ -59,7 +56,6 @@ public final class A2aKafkaWithConfigAdapter extends ConfigAdapter<WithConfig, J
         JsonObject object)
     {
         A2aKafkaWithConfig with = A2aKafkaWithConfig.builder()
-            .capability(A2aKafkaCapability.of(object.getString(CAPABILITY_NAME)))
             .topic(object.getString(TOPIC_NAME))
             .acks(object.getString(ACKS_NAME, A2aKafkaWithConfig.ACKS_DEFAULT))
             .replyTo(object.getString(REPLY_TO_NAME, null))

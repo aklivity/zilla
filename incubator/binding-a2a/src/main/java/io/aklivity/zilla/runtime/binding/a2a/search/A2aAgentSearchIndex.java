@@ -18,7 +18,7 @@ import java.util.Collection;
 import java.util.List;
 
 /**
- * A ranking backend behind {@code options.discovery.search}.
+ * A ranking backend behind {@code options.cache.discovery.search}.
  * <p>
  * Instances are single-threaded, owned by the worker that rebuilds and queries the
  * agent-search index; {@link #index(Collection, CompletionCallback)} replaces the prior

@@ -268,6 +268,12 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
+    public void shouldRejectProxyDiscoveryRemoved()
+    {
+        schema.validate("proxy.discovery.removed.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
     public void shouldRejectProxyOptionUnknown()
     {
         schema.validate("proxy.option.unknown.invalid.yaml");
@@ -368,9 +374,9 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectServerUrl()
+    public void shouldRejectServerUrlRemoved()
     {
-        schema.validate("server.url.invalid.yaml");
+        schema.validate("server.url.removed.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

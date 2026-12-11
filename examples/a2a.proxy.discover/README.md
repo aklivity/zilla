@@ -26,15 +26,15 @@ A2A client ─────► │ tcp(7118) → http → a2a(server) → a2a(pro
 | --- | --- | --- |
 | `tcp` | `server` | Listens on port `7118` |
 | `http` | `server` | Terminates HTTP/1.1 |
-| `a2a` | `server` | Serves the agent card and JSON-RPC under `options.url`; the first path segment after it is the agent slug |
-| `a2a` | `proxy` | `routes[].when.agent` selects the client by slug; `options.cache.store` caches agent cards in the `memory` store; `options.discovery` serves the discovery agent |
+| `a2a` | `server` | Serves the agent card and JSON-RPC; the last path segment is the agent slug |
+| `a2a` | `proxy` | `routes[].when.agent` selects the client by slug; `options.cache.store` caches agent cards in the `memory` store; `options.cache.discovery` serves the discovery agent |
 | `a2a` | `client` | `options.server` is the A2A base URL of the agents, one client per agent |
 
 ## Discovery agent
 
-`options.discovery.agent` names the slug of the discovery agent (default `discovery`). It is not routed to a backend:
+`options.cache.discovery.agent` names the slug of the discovery agent (default `discovery`). It is not routed to a backend:
 the proxy answers it itself from the cards it has cached, so a `memory` store is required (`options.cache.store`).
-`options.discovery.search` configures the search: `type: keyword` and `limit: 2`, the most agents one query returns.
+`options.cache.discovery.search` configures the search: `type: keyword` and `limit: 2`, the most agents one query returns.
 
 | Request | Path |
 | --- | --- |

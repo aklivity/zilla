@@ -26,16 +26,16 @@ bindings:
         authorization:
           test0:
             credentials: "test-token"
-      discovery:
-        agent: discovery
-        search:
-          limit: 5
-          fields: [ name, description, skills ]
-          weights:
-            name: 3.0
-            skills: 2.0
-            description: 1.0
-          type: keyword
+        discovery:
+          agent: discovery
+          search:
+            limit: 5
+            fields: [ name, description, skills ]
+            weights:
+              name: 3.0
+              skills: 2.0
+              description: 1.0
+            type: keyword
     routes:
       - when:
           - agent: weather

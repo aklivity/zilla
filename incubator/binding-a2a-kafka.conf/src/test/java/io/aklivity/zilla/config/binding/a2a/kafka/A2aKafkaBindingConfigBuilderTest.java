@@ -50,7 +50,6 @@ public class A2aKafkaBindingConfigBuilderTest
                     .operation("tasksGet")
                     .build()
                 .with()
-                    .capability(A2aKafkaCapability.PRODUCE)
                     .topic("a2a-requests")
                     .acks("leader_only")
                     .replyTo("a2a-replies")
@@ -76,7 +75,6 @@ public class A2aKafkaBindingConfigBuilderTest
 
         assertThat(binding.routes.get(0).with, instanceOf(A2aKafkaWithConfig.class));
         A2aKafkaWithConfig with = (A2aKafkaWithConfig) binding.routes.get(0).with;
-        assertThat(with.capability, equalTo(A2aKafkaCapability.PRODUCE));
         assertThat(with.topic, equalTo("a2a-requests"));
         assertThat(with.acks, equalTo("leader_only"));
         assertThat(with.replyTo, equalTo("a2a-replies"));
@@ -94,7 +92,6 @@ public class A2aKafkaBindingConfigBuilderTest
             .route()
                 .exit("kafka0")
                 .with()
-                    .capability(A2aKafkaCapability.PRODUCE)
                     .topic("a2a-requests")
                     .replyTo("a2a-replies")
                     .build()

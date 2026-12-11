@@ -23,7 +23,6 @@ bindings:
     type: a2a
     kind: server
     options:
-      url: https://gateway.example.com/agents
       push:
         exit: http0
         allow:

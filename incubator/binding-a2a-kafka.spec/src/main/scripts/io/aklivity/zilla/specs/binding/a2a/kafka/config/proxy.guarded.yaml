@@ -33,7 +33,6 @@ bindings:
           test0:
             - agents:weather
         with:
-          capability: produce
           topic: a2a-requests
           acks: leader_only
           reply-to: a2a-replies
@@ -44,7 +43,6 @@ bindings:
           test0:
             - agents:finance
         with:
-          capability: produce
           topic: a2a-requests
           acks: leader_only
           reply-to: a2a-replies

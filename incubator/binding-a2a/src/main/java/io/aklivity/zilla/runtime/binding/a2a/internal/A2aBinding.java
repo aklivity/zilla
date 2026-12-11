@@ -46,15 +46,10 @@ public final class A2aBinding implements Binding
         BindingConfig binding) throws ConfigException
     {
         final A2aOptionsConfig options = (A2aOptionsConfig) binding.options;
-        final A2aDiscoveryConfig discovery = options != null ? options.discovery : null;
+        final A2aDiscoveryConfig discovery = options != null && options.cache != null ? options.cache.discovery : null;
 
         if (discovery != null)
         {
-            if (options.cache == null)
-            {
-                throw new ConfigException(String.format("%s: discovery requires options.cache", binding.name));
-            }
-
             final A2aAgentSearchIndexFactory indexes = new A2aAgentSearchIndexFactory();
 
             if (discovery.search != null)
