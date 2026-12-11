@@ -57,6 +57,7 @@ import io.aklivity.zilla.runtime.binding.grpc.kafka.internal.types.stream.KafkaB
 import io.aklivity.zilla.runtime.binding.grpc.kafka.internal.types.stream.KafkaDataExFW;
 import io.aklivity.zilla.runtime.binding.grpc.kafka.internal.types.stream.KafkaMergedBeginExFW;
 import io.aklivity.zilla.runtime.binding.grpc.kafka.internal.types.stream.KafkaMergedFetchDataExFW;
+import io.aklivity.zilla.runtime.binding.grpc.kafka.internal.types.stream.KafkaMergedProduceDataExFW;
 import io.aklivity.zilla.runtime.binding.grpc.kafka.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.grpc.kafka.internal.types.stream.SignalFW;
 import io.aklivity.zilla.runtime.binding.grpc.kafka.internal.types.stream.WindowFW;
@@ -81,6 +82,7 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
     private static final String8FW HEADER_NAME_ZILLA_GRPC_STATUS = new String8FW("zilla:status");
     private static final String8FW HEADER_NAME_ZILLA_GRPC_MESSAGE = new String8FW("zilla:message");
     private static final String16FW HEADER_VALUE_GRPC_OK = new String16FW("0");
+    private static final String16FW HEADER_VALUE_GRPC_RESOURCE_EXHAUSTED = new String16FW("8");
     private static final String16FW HEADER_VALUE_GRPC_ABORTED = new String16FW("10");
     private static final String16FW HEADER_VALUE_GRPC_INTERNAL_ERROR = new String16FW("13");
     private static final Array32FW<KafkaHeaderFW> EMPTY_HEADERS =
@@ -149,11 +151,13 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
     private final int kafkaTypeId;
 
     private final Long2ObjectHashMap<GrpcKafkaBindingConfig> bindings;
+    private final int produceKeyHeadersSizeMax;
 
     public GrpcKafkaProxyFactory(
         GrpcKafkaConfiguration config,
         EngineContext context)
     {
+        this.produceKeyHeadersSizeMax = config.produceKeyHeadersSizeMax();
         this.writeBuffer = context.writeBuffer();
         this.progressBuffer = context.writeBuffer("progress");
         this.extBuffer = context.writeBuffer("extension");
@@ -274,6 +278,22 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
         }
 
         return newStream;
+    }
+
+    private boolean withinProduceKeyHeadersBound(
+        Flyweight kafkaDataEx)
+    {
+        boolean within = true;
+
+        if (kafkaDataEx.sizeof() > 0)
+        {
+            final KafkaDataExFW dataEx = kafkaDataExRO.wrap(kafkaDataEx.buffer(), kafkaDataEx.offset(), kafkaDataEx.limit());
+            final KafkaMergedProduceDataExFW produce = dataEx.merged().produce();
+
+            within = produce.key().sizeof() + produce.headers().sizeof() <= produceKeyHeadersSizeMax;
+        }
+
+        return within;
     }
 
     private abstract class GrpcProxy
@@ -1292,7 +1312,16 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
                     .build();
             }
 
-            producer.doKafkaData(traceId, authorization, budgetId, reserved, flags, payload, kafkaDataEx);
+            if (withinProduceKeyHeadersBound(kafkaDataEx))
+            {
+                producer.doKafkaData(traceId, authorization, budgetId, reserved, flags, payload, kafkaDataEx);
+            }
+            else
+            {
+                producer.doKafkaCancel(traceId, authorization);
+                correlater.doKafkaAbort(traceId, authorization);
+                doGrpcReset(traceId, authorization, HEADER_VALUE_GRPC_RESOURCE_EXHAUSTED);
+            }
         }
 
         private void onGrpcEnd(
@@ -1523,7 +1552,7 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
             long traceId,
             long authorization)
         {
-            doGrpcReset(traceId, authorization);
+            doGrpcReset(traceId, authorization, HEADER_VALUE_GRPC_INTERNAL_ERROR);
             doGrpcAbort(traceId, authorization, HEADER_VALUE_GRPC_INTERNAL_ERROR, null);
 
             producer.doKafkaAbort(traceId, authorization);
@@ -1670,7 +1699,8 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
 
         private void doGrpcReset(
             long traceId,
-            long authorization)
+            long authorization,
+            String16FW status)
         {
             if (!StreamState.initialClosed(state))
             {
@@ -1679,7 +1709,7 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
                 final GrpcResetExFW grpcResetEx =
                     grpcResetExRW.wrap(extBuffer, 0, extBuffer.capacity())
                         .typeId(grpcTypeId)
-                        .status(HEADER_VALUE_GRPC_INTERNAL_ERROR)
+                        .status(status)
                         .build();
 
                 doReset(grpc, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
@@ -1805,7 +1835,15 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
                     .build();
             }
 
-            delegate.doKafkaData(traceId, authorization, budgetId, reserved, flags, payload, kafkaDataEx);
+            if (withinProduceKeyHeadersBound(kafkaDataEx))
+            {
+                delegate.doKafkaData(traceId, authorization, budgetId, reserved, flags, payload, kafkaDataEx);
+            }
+            else
+            {
+                delegate.doKafkaCancel(traceId, authorization);
+                doGrpcReset(traceId, authorization, HEADER_VALUE_GRPC_RESOURCE_EXHAUSTED);
+            }
         }
 
         private void onGrpcEnd(
@@ -1963,7 +2001,7 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
             long traceId,
             long authorization)
         {
-            doGrpcReset(traceId, authorization);
+            doGrpcReset(traceId, authorization, HEADER_VALUE_GRPC_INTERNAL_ERROR);
             doGrpcAbort(traceId, authorization, HEADER_VALUE_GRPC_INTERNAL_ERROR, null);
 
             delegate.doKafkaAbort(traceId, authorization);
@@ -2056,7 +2094,8 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
 
         private void doGrpcReset(
             long traceId,
-            long authorization)
+            long authorization,
+            String16FW status)
         {
             if (!StreamState.initialClosed(state))
             {
@@ -2065,7 +2104,7 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
                 final GrpcResetExFW grpcResetEx =
                     grpcResetExRW.wrap(extBuffer, 0, extBuffer.capacity())
                         .typeId(grpcTypeId)
-                        .status(HEADER_VALUE_GRPC_INTERNAL_ERROR)
+                        .status(status)
                         .build();
 
                 doReset(grpc, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
@@ -2168,17 +2207,35 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
         {
             if (!StreamState.initialClosed(state))
             {
-                initialSeq = delegate.initialSeq;
-                initialAck = delegate.initialAck;
-                initialMax = delegate.initialMax;
-                state = StreamState.abortingInitial(state);
-                state = StreamState.closeInitial(state);
+                abortInitial();
 
                 doKafkaDataNull(traceId, authorization);
 
                 doAbort(kafka, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
                         traceId, authorization, emptyRO);
             }
+        }
+
+        protected void doKafkaCancel(
+            long traceId,
+            long authorization)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                abortInitial();
+
+                doAbort(kafka, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                        traceId, authorization, emptyRO);
+            }
+        }
+
+        private void abortInitial()
+        {
+            initialSeq = delegate.initialSeq;
+            initialAck = delegate.initialAck;
+            initialMax = delegate.initialMax;
+            state = StreamState.abortingInitial(state);
+            state = StreamState.closeInitial(state);
         }
 
         private void onKafkaMessage(
