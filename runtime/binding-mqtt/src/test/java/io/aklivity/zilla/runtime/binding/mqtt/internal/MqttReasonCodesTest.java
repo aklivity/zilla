@@ -32,6 +32,7 @@ import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.co
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.isConnackReasonCode;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.isDisconnectReasonCode;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.isError;
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.permanentSubscribeFailure;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
@@ -140,5 +141,25 @@ public class MqttReasonCodesTest
         assertFalse(isDisconnectReasonCode(0x86));
         assertFalse(isDisconnectReasonCode(0xa3));
         assertFalse(isDisconnectReasonCode(0xff));
+    }
+
+    @Test
+    public void shouldClassifyPermanentSubscribeFailures()
+    {
+        assertTrue(permanentSubscribeFailure(NOT_AUTHORIZED));
+        assertTrue(permanentSubscribeFailure(0x8f));
+        assertTrue(permanentSubscribeFailure(QUOTA_EXCEEDED));
+        assertTrue(permanentSubscribeFailure(0x9e));
+        assertTrue(permanentSubscribeFailure(0xa1));
+        assertTrue(permanentSubscribeFailure(0xa2));
+    }
+
+    @Test
+    public void shouldClassifyTransientSubscribeFailures()
+    {
+        assertFalse(permanentSubscribeFailure(UNSPECIFIED_ERROR));
+        assertFalse(permanentSubscribeFailure(IMPLEMENTATION_SPECIFIC_ERROR));
+        assertFalse(permanentSubscribeFailure(0x88));
+        assertFalse(permanentSubscribeFailure(0x89));
     }
 }

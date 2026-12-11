@@ -19,6 +19,8 @@ import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfigurationT
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfigurationTest.NO_LOCAL_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfigurationTest.SESSION_LEASE_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfigurationTest.SESSION_RENEW_NAME;
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfigurationTest.SUBSCRIBE_RETRY_DELAY_NAME;
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfigurationTest.SUBSCRIBE_RETRY_MAXIMUM_NAME;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.rules.RuleChain.outerRule;
@@ -333,6 +335,41 @@ public class SubscribeIT
         "${net}/subscribe.receive.message/client",
         "${app}/subscribe.receive.message/server"})
     public void shouldReceiveOneMessageAfterPublish() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Configure(name = SUBSCRIBE_RETRY_DELAY_NAME, value = "PT0.01S")
+    @Specification({
+        "${net}/subscribe.reset.transient.reopen/client",
+        "${app}/subscribe.reset.transient.reopen/server"})
+    public void shouldReopenSubscribeAfterTransientReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Configure(name = SUBSCRIBE_RETRY_DELAY_NAME, value = "PT0.01S")
+    @Configure(name = SUBSCRIBE_RETRY_MAXIMUM_NAME, value = "2")
+    @Specification({
+        "${net}/subscribe.reset.transient.established.reopen/client",
+        "${app}/subscribe.reset.transient.established.reopen/server"})
+    public void shouldReopenEstablishedSubscribeAfterTransientResets() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Configure(name = SUBSCRIBE_RETRY_DELAY_NAME, value = "PT0.01S")
+    @Configure(name = SUBSCRIBE_RETRY_MAXIMUM_NAME, value = "1")
+    @Specification({
+        "${net}/subscribe.reset.transient.exhausted/client",
+        "${app}/subscribe.reset.transient.exhausted/server"})
+    public void shouldFailSubackWhenTransientResetsExhaustRetries() throws Exception
     {
         k3po.finish();
     }

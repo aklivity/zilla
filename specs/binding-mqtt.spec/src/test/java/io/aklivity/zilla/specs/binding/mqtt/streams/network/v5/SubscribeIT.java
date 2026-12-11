@@ -287,6 +287,33 @@ public class SubscribeIT
 
     @Test
     @Specification({
+        "${net}/subscribe.reset.transient.established.reopen/client",
+        "${net}/subscribe.reset.transient.established.reopen/server"})
+    public void shouldReopenEstablishedSubscribeAfterTransientResets() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.reset.transient.exhausted/client",
+        "${net}/subscribe.reset.transient.exhausted/server"})
+    public void shouldFailSubackWhenTransientResetsExhaustRetries() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/subscribe.reset.transient.reopen/client",
+        "${net}/subscribe.reset.transient.reopen/server"})
+    public void shouldReopenSubscribeAfterTransientReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/subscribe.get.retained.as.published/client",
         "${net}/subscribe.get.retained.as.published/server"})
     public void shouldReceiveRetainedAsPublished() throws Exception

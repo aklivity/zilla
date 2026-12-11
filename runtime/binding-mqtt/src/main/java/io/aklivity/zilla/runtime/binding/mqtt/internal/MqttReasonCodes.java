@@ -105,6 +105,29 @@ public final class MqttReasonCodes
         return acknowledges;
     }
 
+    public static boolean permanentSubscribeFailure(
+        int reasonCode)
+    {
+        boolean permanent;
+
+        switch ((byte) reasonCode)
+        {
+        case NOT_AUTHORIZED:
+        case TOPIC_FILTER_INVALID:
+        case QUOTA_EXCEEDED:
+        case SHARED_SUBSCRIPTION_NOT_SUPPORTED:
+        case SUBSCRIPTION_IDS_NOT_SUPPORTED:
+        case WILDCARD_SUBSCRIPTIONS_NOT_SUPPORTED:
+            permanent = true;
+            break;
+        default:
+            permanent = false;
+            break;
+        }
+
+        return permanent;
+    }
+
     public static boolean isConnackReasonCode(
         int reasonCode)
     {

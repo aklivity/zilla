@@ -50,6 +50,7 @@ import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.co
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.isConnackReasonCode;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.isDisconnectReasonCode;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.isError;
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.permanentSubscribeFailure;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttPublishFlags.DUP;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttPublishFlags.RETAIN;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttSubscribeFlags.NO_LOCAL;
@@ -327,6 +328,9 @@ public final class MqttServerFactory implements MqttStreamFactory
     private static final int SIGNAL_AWAIT_STATE_RELEASE = 8;
     private static final int SIGNAL_AWAIT_SESSION_CLOSE = 9;
     private static final int SIGNAL_AWAIT_SUBSCRIBE_CLOSE = 10;
+    private static final int SIGNAL_RETRY_SUBSCRIBE = 11;
+    private static final int SUBSCRIBE_RETRY_SHIFT_MAXIMUM = 16;
+    private static final long SUBSCRIBE_RETRY_DELAY_MAXIMUM = Duration.ofSeconds(30).toMillis();
     private static final Runnable REPLY_OPEN = () -> {};
     private static final Runnable REPLY_CLOSED = () -> {};
     private static final byte[] NO_INBOUND = new byte[0];
@@ -594,6 +598,8 @@ public final class MqttServerFactory implements MqttStreamFactory
     private final InstanceId instanceId;
     private final Duration sessionLease;
     private final boolean sessionStateStoreEnabled;
+    private final Duration subscribeRetryDelay;
+    private final int subscribeRetryMaximum;
     private final Duration sessionRenew;
     private final String serviceHostname;
     private final String replicaId;
@@ -657,6 +663,8 @@ public final class MqttServerFactory implements MqttStreamFactory
         this.instanceId = instanceId;
         this.sessionLease = config.sessionLease();
         this.sessionStateStoreEnabled = config.sessionStateStoreEnabled();
+        this.subscribeRetryDelay = config.subscribeRetryDelay();
+        this.subscribeRetryMaximum = config.subscribeRetryMaximum();
         this.sessionRenew = config.sessionRenew();
         this.serviceHostname = config.serviceHostname();
         this.replicaId = instanceId.instanceId().asString();
@@ -5631,6 +5639,31 @@ public final class MqttServerFactory implements MqttStreamFactory
             }
         }
 
+        private void replaceSubscribeStream(
+            MqttSubscribeStream stream,
+            MqttSubscribeStream replacement)
+        {
+            final Int2ObjectHashMap<MqttSubscribeStream> routeSubscribes = subscribes.get(stream.routedId);
+            if (routeSubscribes != null && routeSubscribes.get(stream.qos) == stream)
+            {
+                routeSubscribes.put(stream.qos, replacement);
+            }
+
+            for (PendingSuback suback : pendingSubacks)
+            {
+                final int index = suback.streams.indexOf(stream);
+                if (index >= 0)
+                {
+                    suback.streams.set(index, replacement);
+                }
+            }
+
+            if (!awaitingAcknowledgeSubscribes.isEmpty())
+            {
+                awaitingAcknowledgeSubscribes.replaceAll((key, awaiting) -> awaiting == stream ? replacement : awaiting);
+            }
+        }
+
         private void onSubscribeStreamBegin(
             long traceId,
             long authorization,
@@ -9311,6 +9344,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             private int packetId;
             private int qos;
             private int deliveryQos;
+            private int retryAttempts;
             private final String sharedFilter;
             private final MqttSubscribeDecoder decodeSubscribeMessage = this::decodeSubscribeMessage;
             private final MqttSubscribeDecoder decodeSubscribeFragment = this::decodeSubscribeFragment;
@@ -9831,6 +9865,8 @@ public final class MqttServerFactory implements MqttStreamFactory
                 final long traceId = begin.traceId();
                 final long authorization = begin.authorization();
 
+                retryAttempts = 0;
+
                 onSubscribeStreamBegin(traceId, authorization, this);
 
                 if (!acknowledged)
@@ -10312,7 +10348,48 @@ public final class MqttServerFactory implements MqttStreamFactory
                 final int subackReasonCode = reasoned ? mqttResetEx.reasonCode() : UNSPECIFIED_ERROR;
                 final int disconnectReasonCode = reasoned ? mqttResetEx.reasonCode() : IMPLEMENTATION_SPECIFIC_ERROR;
 
-                onSubscribeRejected(traceId, authorization, subackReasonCode, disconnectReasonCode);
+                if (retryable(subackReasonCode))
+                {
+                    onSubscribeRetry(traceId);
+                }
+                else
+                {
+                    onSubscribeRejected(traceId, authorization, subackReasonCode, disconnectReasonCode);
+                }
+            }
+
+            private boolean retryable(
+                int reasonCode)
+            {
+                return !permanentSubscribeFailure(reasonCode) && !shared() && !subscriptions.isEmpty() &&
+                    !StreamState.initialClosed(MqttServer.this.state) && !StreamState.replyClosed(MqttServer.this.state) &&
+                    decoder != decodeIgnoreAll && (!rejectable(this) || retryAttempts < subscribeRetryMaximum);
+            }
+
+            private void onSubscribeRetry(
+                long traceId)
+            {
+                final MqttSubscribeStream replacement = new MqttSubscribeStream(originId, routedId, compositeId, qos, null);
+                replacement.subscriptions.addAll(subscriptions);
+                replacement.retryAttempts = retryAttempts + 1;
+
+                replaceSubscribeStream(this, replacement);
+                cleanupAbort(traceId);
+
+                final int shift = Math.min(retryAttempts, SUBSCRIBE_RETRY_SHIFT_MAXIMUM);
+                final long delay = Math.min(subscribeRetryDelay.toMillis() << shift, SUBSCRIBE_RETRY_DELAY_MAXIMUM);
+                signaler.signalAt(clock.millis() + delay, SIGNAL_RETRY_SUBSCRIBE,
+                    id -> replacement.onSubscribeRetrySignal(traceId));
+            }
+
+            private void onSubscribeRetrySignal(
+                long traceId)
+            {
+                if (state == 0 && !StreamState.initialClosed(MqttServer.this.state) &&
+                    !StreamState.replyClosed(MqttServer.this.state))
+                {
+                    doSubscribeBegin(traceId, affinity);
+                }
             }
 
             private void onSubscribeRejected(
