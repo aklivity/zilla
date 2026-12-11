@@ -44,8 +44,248 @@ public class MqttMetricGroupTest
             "mqtt.cache.dropped.at.most.once",
             "mqtt.cache.blocked.publishes",
             "mqtt.cache.rejected.oversize",
-            "mqtt.cache.upstream.failed"
+            "mqtt.cache.upstream.failed",
+            "mqtt.cache.peer.publish.opened",
+            "mqtt.cache.peer.publish.evicted",
+            "mqtt.cache.publish.forwarded",
+            "mqtt.cache.publish.local",
+            "mqtt.cache.peer.publish.streams",
+            "mqtt.cache.upstream.publish.streams",
+            "mqtt.cache.upstream.in.flight",
+            "mqtt.cache.upstream.publish.ack.latency"
         ));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePeerPublishOpened()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.peer.publish.opened");
+
+        assertThat(metric, instanceOf(MqttCachePeerPublishOpenedMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.peer.publish.opened"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+        assertThat(metric.description(), equalTo("MQTT peer publish streams the cache opened to a topic owner"));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePeerPublishOpenedContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.peer.publish.opened");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCachePeerPublishOpenedMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePeerPublishEvicted()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.peer.publish.evicted");
+
+        assertThat(metric, instanceOf(MqttCachePeerPublishEvictedMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.peer.publish.evicted"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+        assertThat(metric.description(), equalTo("MQTT peer publish streams the cache evicted to make room"));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePeerPublishEvictedContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.peer.publish.evicted");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCachePeerPublishEvictedMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePublishForwarded()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.publish.forwarded");
+
+        assertThat(metric, instanceOf(MqttCachePublishForwardedMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.publish.forwarded"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+        assertThat(metric.description(), equalTo("MQTT publishes the cache forwarded to a topic owner on another worker"));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePublishForwardedContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.publish.forwarded");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCachePublishForwardedMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePublishLocal()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.publish.local");
+
+        assertThat(metric, instanceOf(MqttCachePublishLocalMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.publish.local"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+        assertThat(metric.description(), equalTo("MQTT publishes the cache accepted for a topic it owns"));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePublishLocalContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.publish.local");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCachePublishLocalMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePeerPublishStreams()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.peer.publish.streams");
+
+        assertThat(metric, instanceOf(MqttCachePeerPublishStreamsMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.peer.publish.streams"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+        assertThat(metric.description(), equalTo("MQTT peer publish streams currently open from the cache to topic owners"));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePeerPublishStreamsContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.peer.publish.streams");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCachePeerPublishStreamsMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheUpstreamPublishStreams()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.upstream.publish.streams");
+
+        assertThat(metric, instanceOf(MqttCacheUpstreamPublishStreamsMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.upstream.publish.streams"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+        assertThat(metric.description(), equalTo("MQTT upstream publish streams currently open from the cache"));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheUpstreamPublishStreamsContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.upstream.publish.streams");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCacheUpstreamPublishStreamsMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheUpstreamInFlight()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.upstream.in.flight");
+
+        assertThat(metric, instanceOf(MqttCacheUpstreamInFlightMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.upstream.in.flight"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+        assertThat(metric.description(), equalTo("MQTT upstream publishes awaiting acknowledgement from the cache"));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheUpstreamInFlightContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.upstream.in.flight");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCacheUpstreamInFlightMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheUpstreamPublishAckLatency()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.upstream.publish.ack.latency");
+
+        assertThat(metric, instanceOf(MqttCacheUpstreamPublishAckLatencyMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.upstream.publish.ack.latency"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.HISTOGRAM));
+        assertThat(metric.unit(), equalTo(Metric.Unit.NANOSECONDS));
+        assertThat(metric.description(), equalTo("MQTT upstream publish acknowledgement latency observed by the cache"));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheUpstreamPublishAckLatencyContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.upstream.publish.ack.latency");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCacheUpstreamPublishAckLatencyMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.HISTOGRAM));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
     }
 
     @Test
