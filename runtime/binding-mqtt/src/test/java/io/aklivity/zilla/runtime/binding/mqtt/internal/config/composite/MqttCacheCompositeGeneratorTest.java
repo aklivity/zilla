@@ -28,6 +28,7 @@ import org.junit.Test;
 import io.aklivity.zilla.config.binding.mqtt.MqttCachePublish;
 import io.aklivity.zilla.config.binding.mqtt.MqttOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
+import io.aklivity.zilla.config.engine.ConfigException;
 import io.aklivity.zilla.config.engine.GenericBindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.config.engine.NamespaceConfig;
@@ -84,5 +85,29 @@ public class MqttCacheCompositeGeneratorTest
         assertThat(cacheOptions.store, equalTo("test:store0"));
         assertThat(cacheOptions.cache, not(nullValue()));
         assertThat(cacheOptions.cache.publish, equalTo(MqttCachePublish.ASYNC));
+    }
+
+    @Test(expected = ConfigException.class)
+    public void shouldRejectCacheWithoutStore()
+    {
+        MqttOptionsConfig options = MqttOptionsConfig.builder()
+            .cache()
+                .publish(MqttCachePublish.ASYNC)
+                .build()
+            .build();
+
+        BindingConfig binding = GenericBindingConfig.builder()
+            .namespace("test")
+            .name("net0")
+            .type("mqtt")
+            .kind(KindConfig.SERVER)
+            .options(options)
+            .route()
+                .exit("app0")
+                .build()
+            .build();
+        binding.qname = "test:net0";
+
+        generator.generate(binding, context);
     }
 }
