@@ -315,6 +315,15 @@ public class MqttCacheIT
     }
 
     @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/session.persistent.deliver.queued.qos1/client"})
+    public void shouldDeliverQueuedQos1AfterPersistentSessionReconnects() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.cache.proxy.async.yaml")
     @Specification({
         "${network}/publish.qos1.deliver.two.messages.in.order/client"})
