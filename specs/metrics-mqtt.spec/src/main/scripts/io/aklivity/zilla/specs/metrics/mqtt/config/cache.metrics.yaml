@@ -21,6 +21,14 @@ telemetry:
         - mqtt.cache.blocked.publishes
         - mqtt.cache.rejected.oversize
         - mqtt.cache.upstream.failed
+        - mqtt.cache.peer.publish.opened
+        - mqtt.cache.peer.publish.evicted
+        - mqtt.cache.publish.forwarded
+        - mqtt.cache.publish.local
+        - mqtt.cache.peer.publish.streams
+        - mqtt.cache.upstream.publish.streams
+        - mqtt.cache.upstream.in.flight
+        - mqtt.cache.upstream.publish.ack.latency
     exporters:
         exporter0:
             type: test
@@ -42,6 +50,38 @@ telemetry:
                       binding: app0
                       kind: counter
                       value: 0
+                    - name: mqtt.cache.peer.publish.opened
+                      binding: app0
+                      kind: counter
+                      value: 0
+                    - name: mqtt.cache.peer.publish.evicted
+                      binding: app0
+                      kind: counter
+                      value: 0
+                    - name: mqtt.cache.publish.forwarded
+                      binding: app0
+                      kind: counter
+                      value: 0
+                    - name: mqtt.cache.publish.local
+                      binding: app0
+                      kind: counter
+                      value: 0
+                    - name: mqtt.cache.peer.publish.streams
+                      binding: app0
+                      kind: gauge
+                      value: 0
+                    - name: mqtt.cache.upstream.publish.streams
+                      binding: app0
+                      kind: gauge
+                      value: 0
+                    - name: mqtt.cache.upstream.in.flight
+                      binding: app0
+                      kind: gauge
+                      value: 0
+                    - name: mqtt.cache.upstream.publish.ack.latency
+                      binding: app0
+                      kind: histogram
+                      count: 0
 bindings:
     app0:
         type: test

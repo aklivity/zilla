@@ -26,11 +26,19 @@ public class MqttMetricGroup implements MetricGroup
 {
     public static final String NAME = "mqtt";
 
-    private final Map<String, Supplier<Metric>> mqttMetrics = Map.of(
-        MqttCacheDroppedAtMostOnceMetric.NAME, MqttCacheDroppedAtMostOnceMetric::new,
-        MqttCacheBlockedPublishesMetric.NAME, MqttCacheBlockedPublishesMetric::new,
-        MqttCacheRejectedOversizeMetric.NAME, MqttCacheRejectedOversizeMetric::new,
-        MqttCacheUpstreamFailedMetric.NAME, MqttCacheUpstreamFailedMetric::new
+    private final Map<String, Supplier<Metric>> mqttMetrics = Map.ofEntries(
+        Map.entry(MqttCacheDroppedAtMostOnceMetric.NAME, (Supplier<Metric>) MqttCacheDroppedAtMostOnceMetric::new),
+        Map.entry(MqttCacheBlockedPublishesMetric.NAME, (Supplier<Metric>) MqttCacheBlockedPublishesMetric::new),
+        Map.entry(MqttCacheRejectedOversizeMetric.NAME, (Supplier<Metric>) MqttCacheRejectedOversizeMetric::new),
+        Map.entry(MqttCacheUpstreamFailedMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamFailedMetric::new),
+        Map.entry(MqttCachePeerPublishOpenedMetric.NAME, (Supplier<Metric>) MqttCachePeerPublishOpenedMetric::new),
+        Map.entry(MqttCachePeerPublishEvictedMetric.NAME, (Supplier<Metric>) MqttCachePeerPublishEvictedMetric::new),
+        Map.entry(MqttCachePublishForwardedMetric.NAME, (Supplier<Metric>) MqttCachePublishForwardedMetric::new),
+        Map.entry(MqttCachePublishLocalMetric.NAME, (Supplier<Metric>) MqttCachePublishLocalMetric::new),
+        Map.entry(MqttCachePeerPublishStreamsMetric.NAME, (Supplier<Metric>) MqttCachePeerPublishStreamsMetric::new),
+        Map.entry(MqttCacheUpstreamPublishStreamsMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamPublishStreamsMetric::new),
+        Map.entry(MqttCacheUpstreamInFlightMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamInFlightMetric::new),
+        Map.entry(MqttCacheUpstreamPublishAckLatencyMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamPublishAckLatencyMetric::new)
     );
 
     public MqttMetricGroup(
