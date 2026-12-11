@@ -28,7 +28,8 @@ module io.aklivity.zilla.runtime.command.dump
         with io.aklivity.zilla.runtime.command.dump.internal.ZillaDumpCommandSpi;
 
     provides io.aklivity.zilla.runtime.command.dump.ZillaDumpDissectorSpi
-        with io.aklivity.zilla.runtime.command.dump.internal.dissector.AmqpDumpDissector,
+        with io.aklivity.zilla.runtime.command.dump.internal.dissector.A2aDumpDissector,
+            io.aklivity.zilla.runtime.command.dump.internal.dissector.AmqpDumpDissector,
             io.aklivity.zilla.runtime.command.dump.internal.dissector.FilesystemDumpDissector,
             io.aklivity.zilla.runtime.command.dump.internal.dissector.GrpcDumpDissector,
             io.aklivity.zilla.runtime.command.dump.internal.dissector.HttpDumpDissector,
