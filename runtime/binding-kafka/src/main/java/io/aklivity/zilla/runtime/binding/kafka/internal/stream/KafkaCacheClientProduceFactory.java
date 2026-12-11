@@ -563,7 +563,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
         private final Consumer<OctetsFW.Builder> flushExtension = ex -> ex.set(flushExtensionVisitor);
 
         private long lastAckOffsetHighWatermark;
-        private long reclaimOffsetNext;
+        private long finalOffsetNext;
         private long offsetHighWatermark = DEFAULT_LATEST_OFFSET;
         private int partitionOffset;
         private long memberLeaderId = KafkaCacheRoute.LEADER_UNKNOWN;
@@ -1236,14 +1236,14 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
         private void reclaimSegments()
         {
-            reclaimOffsetNext = Math.max(reclaimOffsetNext, lastAckOffsetHighWatermark);
+            finalOffsetNext = Math.max(finalOffsetNext, lastAckOffsetHighWatermark);
 
-            while (reclaimOffsetNext < partitionOffset && isEntryFinal(reclaimOffsetNext))
+            while (finalOffsetNext < partitionOffset && isEntryFinal(finalOffsetNext))
             {
-                reclaimOffsetNext++;
+                finalOffsetNext++;
             }
 
-            partition.removeAcknowledgedSegments(reclaimOffsetNext);
+            partition.removeAcknowledgedSegments(finalOffsetNext);
         }
 
         private boolean isEntryFinal(
