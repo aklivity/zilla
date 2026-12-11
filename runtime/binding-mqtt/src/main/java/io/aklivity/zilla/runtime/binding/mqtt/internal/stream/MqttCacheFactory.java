@@ -118,6 +118,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     {
     };
     private static final int REASON_SUCCESS = 0;
+    private static final int REASON_UNSPECIFIED_ERROR = 0x80;
     private static final int UPSTREAM_PUBLISH_SLOTS = 6;
     private static final byte[] LIVE_RETAINED = {1};
     private static final String PEER_CLIENT_ID_PREFIX = "zilla:peer:";
@@ -491,32 +492,73 @@ public final class MqttCacheFactory implements MqttStreamFactory
         }
 
         private void retain(
-            Message message)
+            Message message,
+            boolean durable,
+            Runnable stored,
+            Runnable failed)
         {
-            if ((message.flags & RETAIN_FLAG) != 0)
+            if ((message.flags & RETAIN_FLAG) == 0)
             {
-                if (message.payloadLength == 0)
+                stored.run();
+            }
+            else if (message.payloadLength == 0)
+            {
+                if (retainedStore != null && durable)
                 {
-                    retained.remove(message.topic);
+                    retainedStore.clear(message.topic, () -> onRetainCleared(message, stored));
+                }
+                else
+                {
                     if (retainedStore != null)
                     {
                         retainedStore.clear(message.topic, NOOP);
                     }
+                    onRetainCleared(message, stored);
+                }
+            }
+            else
+            {
+                final Message heap = message.heap();
+
+                if (retainedStore != null)
+                {
+                    final int expiry = heap.publish().expiryInterval();
+                    final byte[] body = new byte[heap.extensionLength + heap.payloadLength];
+                    heap.buffer.getBytes(0, body, 0, body.length);
+                    final Duration ttl = expiry > 0 ? Duration.ofSeconds(expiry) : null;
+
+                    if (durable)
+                    {
+                        retainedStore.write(heap.topic, heap.flags, heap.extensionLength, body, ttl,
+                            () -> onRetainWritten(heap, stored), failed);
+                    }
+                    else
+                    {
+                        retainedStore.write(heap.topic, heap.flags, heap.extensionLength, body, ttl, NOOP, NOOP);
+                        onRetainWritten(heap, stored);
+                    }
                 }
                 else
                 {
-                    final Message heap = message.heap();
-                    retained.put(message.topic, heap);
-                    if (retainedStore != null)
-                    {
-                        final int expiry = heap.publish().expiryInterval();
-                        final byte[] body = new byte[heap.extensionLength + heap.payloadLength];
-                        heap.buffer.getBytes(0, body, 0, body.length);
-                        retainedStore.write(heap.topic, heap.flags, heap.extensionLength, body,
-                            expiry > 0 ? Duration.ofSeconds(expiry) : null, NOOP, NOOP);
-                    }
+                    onRetainWritten(heap, stored);
                 }
             }
+        }
+
+        private void onRetainCleared(
+            Message message,
+            Runnable stored)
+        {
+            retained.remove(message.topic);
+            stored.run();
+        }
+
+        private void onRetainWritten(
+            Message heap,
+            Runnable stored)
+        {
+            retained.put(heap.topic, heap);
+            stored.run();
         }
 
         private void publish(
@@ -545,26 +587,41 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 {
                     if (reasonCode == REASON_SUCCESS)
                     {
-                        deliver(message);
+                        deliver(message, true,
+                            () -> acknowledged.accept(REASON_SUCCESS),
+                            () -> acknowledged.accept(REASON_UNSPECIFIED_ERROR));
                     }
-                    acknowledged.accept(reasonCode);
+                    else
+                    {
+                        acknowledged.accept(reasonCode);
+                    }
                 });
             }
             else
             {
-                deliver(message);
+                deliver(message, false, NOOP, NOOP);
                 publishUpstream(message, null);
                 acknowledged.accept(REASON_SUCCESS);
             }
         }
 
         private void deliver(
-            Message message)
+            Message message,
+            boolean durable,
+            Runnable delivered,
+            Runnable failed)
         {
             if (message.valid())
             {
-                retain(message);
-                route(message);
+                retain(message, durable, () ->
+                {
+                    route(message);
+                    delivered.run();
+                }, failed);
+            }
+            else
+            {
+                delivered.run();
             }
         }
 

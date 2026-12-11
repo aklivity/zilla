@@ -48,6 +48,15 @@ public class CacheUpstreamIT
 
     @Test
     @Specification({
+        "${upstream}/publish.qos1.retained.one.message/client",
+        "${upstream}/publish.qos1.retained.one.message/server"})
+    public void shouldPublishQos1RetainedOneMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${upstream}/publish.qos1.one.message/client",
         "${upstream}/publish.qos1.one.message/server"})
     public void shouldPublishQos1OneMessage() throws Exception

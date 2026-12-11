@@ -228,6 +228,15 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
+        "${downstream}/publish.qos1.retained.acknowledged/client",
+        "${downstream}/publish.qos1.retained.acknowledged/server"})
+    public void shouldPublishQos1RetainedAcknowledged() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${downstream}/publish.qos1.acknowledged/client",
         "${downstream}/publish.qos1.acknowledged/server"})
     public void shouldPublishQos1Acknowledged() throws Exception
