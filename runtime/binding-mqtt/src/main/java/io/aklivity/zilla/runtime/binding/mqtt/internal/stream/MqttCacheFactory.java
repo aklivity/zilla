@@ -111,6 +111,14 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String REJECTED_OVERSIZE_METRIC = "mqtt.cache.rejected.oversize";
     private static final String BLOCKED_PUBLISHES_METRIC = "mqtt.cache.blocked.publishes";
     private static final String UPSTREAM_FAILED_METRIC = "mqtt.cache.upstream.failed";
+    private static final String PEER_PUBLISH_OPENED_METRIC = "mqtt.cache.peer.publish.opened";
+    private static final String PEER_PUBLISH_EVICTED_METRIC = "mqtt.cache.peer.publish.evicted";
+    private static final String PUBLISH_FORWARDED_METRIC = "mqtt.cache.publish.forwarded";
+    private static final String PUBLISH_LOCAL_METRIC = "mqtt.cache.publish.local";
+    private static final String PEER_PUBLISH_STREAMS_METRIC = "mqtt.cache.peer.publish.streams";
+    private static final String UPSTREAM_PUBLISH_STREAMS_METRIC = "mqtt.cache.upstream.publish.streams";
+    private static final String UPSTREAM_IN_FLIGHT_METRIC = "mqtt.cache.upstream.in.flight";
+    private static final String UPSTREAM_PUBLISH_ACK_LATENCY_METRIC = "mqtt.cache.upstream.publish.ack.latency";
     private static final int RESUME_SIGNAL_ID = 2;
     private static final int RETRY_SIGNAL_ID = 16;
     private static final int PEER_PUBLISH_MAXIMUM = 1024;
@@ -358,6 +366,14 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final LongConsumer rejectedMetric;
         private final LongConsumer blockedMetric;
         private final LongConsumer upstreamFailedMetric;
+        private final LongConsumer peerPublishOpenedMetric;
+        private final LongConsumer peerPublishEvictedMetric;
+        private final LongConsumer publishForwardedMetric;
+        private final LongConsumer publishLocalMetric;
+        private final LongConsumer peerPublishStreamsMetric;
+        private final LongConsumer upstreamPublishStreamsMetric;
+        private final LongConsumer upstreamInFlightMetric;
+        private final LongConsumer upstreamPublishAckLatencyMetric;
 
         private CacheBinding(
             MqttBindingConfig binding)
@@ -368,6 +384,15 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.rejectedMetric = metricWriter(Metric.Kind.COUNTER, REJECTED_OVERSIZE_METRIC, binding);
             this.blockedMetric = metricWriter(Metric.Kind.GAUGE, BLOCKED_PUBLISHES_METRIC, binding);
             this.upstreamFailedMetric = metricWriter(Metric.Kind.COUNTER, UPSTREAM_FAILED_METRIC, binding);
+            this.peerPublishOpenedMetric = metricWriter(Metric.Kind.COUNTER, PEER_PUBLISH_OPENED_METRIC, binding);
+            this.peerPublishEvictedMetric = metricWriter(Metric.Kind.COUNTER, PEER_PUBLISH_EVICTED_METRIC, binding);
+            this.publishForwardedMetric = metricWriter(Metric.Kind.COUNTER, PUBLISH_FORWARDED_METRIC, binding);
+            this.publishLocalMetric = metricWriter(Metric.Kind.COUNTER, PUBLISH_LOCAL_METRIC, binding);
+            this.peerPublishStreamsMetric = metricWriter(Metric.Kind.GAUGE, PEER_PUBLISH_STREAMS_METRIC, binding);
+            this.upstreamPublishStreamsMetric = metricWriter(Metric.Kind.GAUGE, UPSTREAM_PUBLISH_STREAMS_METRIC, binding);
+            this.upstreamInFlightMetric = metricWriter(Metric.Kind.GAUGE, UPSTREAM_IN_FLIGHT_METRIC, binding);
+            this.upstreamPublishAckLatencyMetric = metricWriter(Metric.Kind.HISTOGRAM, UPSTREAM_PUBLISH_ACK_LATENCY_METRIC,
+                binding);
             this.ring = newRing(id);
             this.backlog = newBacklog(id);
             this.backlog.onReleased(this::scheduleResume);
@@ -569,10 +594,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
             if (owner == context.affinity())
             {
+                publishLocalMetric.accept(1L);
                 publishAtOwner(message, acknowledged);
             }
             else
             {
+                publishForwardedMetric.accept(1L);
                 forward(owner, message, acknowledged);
             }
         }
@@ -638,12 +665,16 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final Iterator<PeerPublishStream> eldest = peerPublishes.values().iterator();
                 eldest.next().doInitialEnd();
                 eldest.remove();
+                peerPublishEvictedMetric.accept(1L);
+                peerPublishStreamsMetric.accept(-1L);
             }
 
             peerPublishes.computeIfAbsent(key, k ->
             {
                 final PeerPublishStream stream = new PeerPublishStream(this, owner, message.topic, retain);
                 stream.doInitialBegin();
+                peerPublishOpenedMetric.accept(1L);
+                peerPublishStreamsMetric.accept(1L);
                 return stream;
             }).enqueue(message, acknowledged);
         }
@@ -2369,6 +2400,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     stream = new UpstreamPublishStream(this, message.topic, qos, retain);
                     stream.doInitialBegin();
                     streams[slot] = stream;
+                    cache.upstreamPublishStreamsMetric.accept(1L);
                 }
 
                 stream.enqueue(message, qos == 0 ? NO_PACKET_ID : allocatePacketId(), acknowledged);
@@ -2388,6 +2420,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             if (streams != null && streams[slot] == stream)
             {
                 streams[slot] = null;
+                cache.upstreamPublishStreamsMetric.accept(-1L);
             }
         }
 
@@ -2403,13 +2436,17 @@ public final class MqttCacheFactory implements MqttStreamFactory
             inFlight.put(packetId, () ->
             {
             });
+            cache.upstreamInFlightMetric.accept(1L);
             return packetId;
         }
 
         private void releasePacketId(
             int packetId)
         {
-            inFlight.remove(packetId);
+            if (inFlight.remove(packetId) != null)
+            {
+                cache.upstreamInFlightMetric.accept(-1L);
+            }
         }
 
         private void doPubrel(
@@ -2509,6 +2546,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     if (stream != null)
                     {
                         stream.doInitialAbort(traceId);
+                        cache.upstreamPublishStreamsMetric.accept(-1L);
                     }
                 }
             });
@@ -2517,6 +2555,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             pendingAcks.clear();
             pending.forEach(Message::release);
             pending.clear();
+            cache.upstreamInFlightMetric.accept(-inFlight.size());
             inFlight.clear();
 
             if (!StreamState.initialClosed(state))
@@ -2700,6 +2739,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             while (!unacknowledged.isEmpty() && unacknowledged.peek().endSeq <= initialAck)
             {
                 final Outbound outbound = unacknowledged.poll();
+                session.cache.upstreamPublishAckLatencyMetric.accept(System.nanoTime() - outbound.startNanos);
                 if (qos == 1)
                 {
                     session.releasePacketId(outbound.packetId);
@@ -2943,7 +2983,10 @@ public final class MqttCacheFactory implements MqttStreamFactory
             ResetFW reset)
         {
             state = StreamState.closeInitial(state);
-            cache.peerPublishes.values().remove(this);
+            if (cache.peerPublishes.values().remove(this))
+            {
+                cache.peerPublishStreamsMetric.accept(-1L);
+            }
             rejectAll(resetReasonCode(reset));
         }
 
@@ -2952,7 +2995,10 @@ public final class MqttCacheFactory implements MqttStreamFactory
             AbortFW abort)
         {
             state = StreamState.closeInitial(state);
-            cache.peerPublishes.values().remove(this);
+            if (cache.peerPublishes.values().remove(this))
+            {
+                cache.peerPublishStreamsMetric.accept(-1L);
+            }
             rejectAll(MqttReasonCodes.IMPLEMENTATION_SPECIFIC_ERROR & 0xff);
         }
 
@@ -3377,6 +3423,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Message message;
         private final int packetId;
         private final IntConsumer acknowledged;
+        private final long startNanos = System.nanoTime();
         private int offset;
         private long endSeq;
 
