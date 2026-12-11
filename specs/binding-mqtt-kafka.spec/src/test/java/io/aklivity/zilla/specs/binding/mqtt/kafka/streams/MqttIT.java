@@ -1123,6 +1123,16 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/publish.qos2.pipelined.offset.commit.window/client",
+        "${mqtt}/publish.qos2.pipelined.offset.commit.window/server"})
+    public void shouldPublishQoS2MessagesPipelinedWithinOffsetCommitWindow() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/publish.qos2.pipelined.abort/client",
         "${mqtt}/publish.qos2.pipelined.abort/server"})
     public void shouldPublishQoS2MessagesPipelinedAbort() throws Exception
@@ -1434,6 +1444,15 @@ public class MqttIT
         "${mqtt}/publish.reject.key.headers/client",
         "${mqtt}/publish.reject.key.headers/server"})
     public void shouldPublishRejectKeyHeaders() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.retained.window.padding/client",
+        "${mqtt}/publish.retained.window.padding/server"})
+    public void shouldPublishRetainedWindowPadding() throws Exception
     {
         k3po.finish();
     }

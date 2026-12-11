@@ -1345,6 +1345,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/publish.qos2.pipelined.offset.commit.window/client",
+        "${kafka}/publish.qos2.pipelined.offset.commit.window/server"})
+    public void shouldPublishQoS2MessagesPipelinedWithinOffsetCommitWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/publish.qos2.pipelined.abort/client",
         "${kafka}/publish.qos2.pipelined.abort/server"})
     public void shouldPublishQoS2MessagesPipelinedAbort() throws Exception
@@ -1683,6 +1692,15 @@ public class KafkaIT
         "${kafka}/publish.reject.key.headers/client",
         "${kafka}/publish.reject.key.headers/server"})
     public void shouldPublishRejectKeyHeaders() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.retained.window.padding/client",
+        "${kafka}/publish.retained.window.padding/server"})
+    public void shouldPublishRetainedWindowPadding() throws Exception
     {
         k3po.finish();
     }

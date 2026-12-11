@@ -93,6 +93,7 @@ import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 {
     private static final OctetsFW EMPTY_OCTETS = new OctetsFW().wrap(new UnsafeBufferEx(new byte[0]), 0, 0);
+    private static final long NO_UNCOMMITTED_ACK = -1L;
     private static final String KAFKA_TYPE_NAME = "kafka";
     private static final String MQTT_TYPE_NAME = "mqtt";
     private static final byte SLASH_BYTE = (byte) '/';
@@ -277,7 +278,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         private final long initialId;
         private final long replyId;
         private final LongArrayList unackedSeqs = new LongArrayList();
-        private final OffsetsListener offsetsListener = (traceId, authorization) -> doMqttWindow(traceId, authorization, 0, 0, 0);
+        private final OffsetsListener offsetsListener = (traceId, authorization) -> doMqttWindow(traceId, authorization, 0);
         private final IntArrayList unackedPacketIds = new IntArrayList();
         private final LongArrayList inboundUnackedSeqs = new LongArrayList();
         private final IntArrayList inboundUnackedPacketIds = new IntArrayList();
@@ -285,6 +286,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         private final LongArrayList committingSeqs = new LongArrayList();
         private final LongArrayList committingAcks = new LongArrayList();
         private long committedAck;
+        private long uncommittedAck = NO_UNCOMMITTED_ACK;
         private final List<Function<String, String>> clients;
 
         private KafkaMessagesProxy messages;
@@ -1105,8 +1107,6 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         private void doMqttWindow(
             long traceId,
             long authorization,
-            long budgetId,
-            int padding,
             int capabilities)
         {
             final int messagesNoAck = (int)(messages.initialSeq - messages.initialAck);
@@ -1131,7 +1131,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                 doCommitOffsets(traceId, authorization, kafkaAck);
             }
 
-            final long newInitialAck = offsetCommit != null && !committingSeqs.isEmpty()
+            final long newInitialAck = offsetCommit != null && (!committingSeqs.isEmpty() || uncommittedAck != NO_UNCOMMITTED_ACK)
                 ? Math.max(initialAck, Math.min(kafkaAck, committedAck))
                 : kafkaAck;
 
@@ -1159,8 +1159,10 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                 }
 
                 assert initialAck <= initialSeq;
+                final int padding = retainAvailable ? Math.max(messages.initialPad, retained.initialPad) : messages.initialPad;
+
                 doWindow(mqtt, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                    traceId, authorization, budgetId,
+                    traceId, authorization, messages.initialBud,
                     padding,
                     minimum, capabilities);
             }
@@ -1218,28 +1220,30 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             long authorization,
             long kafkaAck)
         {
-            long acknowledgedSeq = -1L;
-
             while (!inboundUnackedSeqs.isEmpty() && inboundUnackedSeqs.getLong(0) <= kafkaAck)
             {
-                acknowledgedSeq = inboundUnackedSeqs.getLong(0);
+                uncommittedAck = inboundUnackedSeqs.getLong(0);
                 inboundUnackedSeqs.removeAt(0);
                 inboundUnackedOffsets.remove(0).unackedPacketIds.removeInt(inboundUnackedPacketIds.removeAt(0));
             }
 
-            if (acknowledgedSeq != -1L)
+            if (uncommittedAck != NO_UNCOMMITTED_ACK && StreamState.initialOpened(offsetCommit.state))
             {
                 final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encodeAcknowledged(orderedOffsets);
 
-                final Flyweight offsetsDataEx = kafkaDataExRW
-                    .wrap(extBuffer, 0, extBuffer.capacity())
-                    .typeId(kafkaTypeId)
-                    .merged(commitOffsetMerged)
-                    .build();
+                if (offsetCommit.hasBudget(sessionOffsets.sizeof()))
+                {
+                    final Flyweight offsetsDataEx = kafkaDataExRW
+                        .wrap(extBuffer, 0, extBuffer.capacity())
+                        .typeId(kafkaTypeId)
+                        .merged(commitOffsetMerged)
+                        .build();
 
-                offsetCommit.doKafkaData(traceId, authorization, 0, COMPLETE, sessionOffsets, offsetsDataEx);
-                committingSeqs.addLong(offsetCommit.initialSeq);
-                committingAcks.addLong(acknowledgedSeq);
+                    offsetCommit.doKafkaData(traceId, authorization, 0, COMPLETE, sessionOffsets, offsetsDataEx);
+                    committingSeqs.addLong(offsetCommit.initialSeq);
+                    committingAcks.addLong(uncommittedAck);
+                    uncommittedAck = NO_UNCOMMITTED_ACK;
+                }
             }
         }
 
@@ -1255,9 +1259,9 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
                 committedAck = committingAcks.removeAt(0);
             }
 
-            if (committingSeqs.size() != committing)
+            if (committingSeqs.size() != committing || uncommittedAck != NO_UNCOMMITTED_ACK)
             {
-                doMqttWindow(traceId, authorization, 0, 0, 0);
+                doMqttWindow(traceId, authorization, 0);
                 doOffsetCommitEnd(traceId, authorization);
             }
         }
@@ -1267,7 +1271,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             long authorization)
         {
             if (offsetCommit != null && StreamState.initialClosed(state) &&
-                inboundUnackedSeqs.isEmpty() && committingSeqs.isEmpty())
+                inboundUnackedSeqs.isEmpty() && uncommittedAck == NO_UNCOMMITTED_ACK && committingSeqs.isEmpty())
             {
                 offsetCommit.doKafkaEnd(traceId, authorization);
             }
@@ -1415,6 +1419,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
         protected long initialAck;
         protected int initialMax;
         protected int initialPad;
+        protected long initialBud;
 
         protected long replySeq;
         protected long replyAck;
@@ -1577,7 +1582,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
                 if (!delegate.retainAvailable || delegate.retained.qos2PartitionId != -1)
                 {
-                    delegate.doMqttWindow(traceId, authorization, 0, 0, 0);
+                    delegate.doMqttWindow(traceId, authorization, 0);
                 }
             }
         }
@@ -1692,6 +1697,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             initialAck = acknowledge;
             initialMax = maximum;
             initialPad = padding;
+            initialBud = budgetId;
             state = StreamState.openInitial(state);
 
             assert initialAck <= initialSeq;
@@ -1703,7 +1709,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             if (wasOpen || delegate.qos < MqttQoS.EXACTLY_ONCE.value())
             {
-                delegate.doMqttWindow(traceId, authorization, budgetId, padding, capabilities);
+                delegate.doMqttWindow(traceId, authorization, capabilities);
             }
             else
             {
@@ -1967,7 +1973,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
                 if (delegate.messages.qos2PartitionId != -1)
                 {
-                    delegate.doMqttWindow(traceId, authorization, 0, 0, 0);
+                    delegate.doMqttWindow(traceId, authorization, 0);
                 }
             }
         }
@@ -2062,6 +2068,7 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             initialAck = acknowledge;
             initialPad = padding;
+            initialBud = budgetId;
             initialMax = maximum;
             state = StreamState.openInitial(state);
 
@@ -2074,11 +2081,11 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
 
             if (wasOpen)
             {
-                delegate.doMqttWindow(traceId, authorization, budgetId, padding, capabilities);
+                delegate.doMqttWindow(traceId, authorization, capabilities);
             }
             else if (delegate.qos < MqttQoS.EXACTLY_ONCE.value())
             {
-                delegate.doMqttWindow(traceId, authorization, budgetId, padding, capabilities);
+                delegate.doMqttWindow(traceId, authorization, capabilities);
             }
             else
             {
@@ -2411,6 +2418,12 @@ public class MqttKafkaPublishFactory implements MqttKafkaStreamFactory
             assert acknowledge <= sequence;
 
             delegate.doMqttReset(traceId, EMPTY_OCTETS);
+        }
+
+        private boolean hasBudget(
+            int length)
+        {
+            return length + initialPad <= initialMax - (initialSeq - initialAck);
         }
 
         private void doKafkaData(

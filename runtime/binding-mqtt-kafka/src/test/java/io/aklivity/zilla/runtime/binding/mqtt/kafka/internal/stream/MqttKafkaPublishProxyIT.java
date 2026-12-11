@@ -541,6 +541,17 @@ public class MqttKafkaPublishProxyIT
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Specification({
+        "${mqtt}/publish.qos2.pipelined.offset.commit.window/client",
+        "${kafka}/publish.qos2.pipelined.offset.commit.window/server"})
+    public void shouldSendMessagesQos2PipelinedWithinOffsetCommitWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Specification({
         "${mqtt}/publish.qos2.pipelined.abort/client",
         "${kafka}/publish.qos2.pipelined.abort/server"})
     public void shouldAbortMessagesQos2PipelinedWhileQueued() throws Exception
@@ -766,6 +777,17 @@ public class MqttKafkaPublishProxyIT
         "${mqtt}/publish.reject.key.headers/client",
         "${kafka}/publish.reject.key.headers/server"})
     public void shouldPublishRejectKeyHeaders() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Specification({
+        "${mqtt}/publish.retained.window.padding/client",
+        "${kafka}/publish.retained.window.padding/server"})
+    public void shouldPublishRetainedWindowPadding() throws Exception
     {
         k3po.finish();
     }
