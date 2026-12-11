@@ -506,6 +506,12 @@
     </dependency>
     <dependency>
       <groupId>${project.groupId}</groupId>
+      <artifactId>metrics-a2a</artifactId>
+      <version>${project.version}</version>
+      <scope>runtime</scope>
+    </dependency>
+    <dependency>
+      <groupId>${project.groupId}</groupId>
       <artifactId>resolver-env</artifactId>
       <version>${project.version}</version>
       <scope>runtime</scope>

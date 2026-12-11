@@ -90,6 +90,7 @@
     "io.aklivity.zilla:guard-inline",
     "io.aklivity.zilla:guard-jwt",
     "io.aklivity.zilla:guard-x509",
+    "io.aklivity.zilla:metrics-a2a",
     "io.aklivity.zilla:metrics-grpc",
     "io.aklivity.zilla:metrics-http",
     "io.aklivity.zilla:metrics-llm",

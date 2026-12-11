@@ -19,6 +19,8 @@
   <modules>
     <module>binding-a2a.spec</module>
     <module>binding-a2a.conf</module>
+    <module>metrics-a2a.spec</module>
+    <module>metrics-a2a.conf</module>
     <module>binding-a2a-http.spec</module>
     <module>binding-a2a-kafka.spec</module>
     <module>binding-a2a-kafka.conf</module>
@@ -41,6 +43,7 @@
     <module>binding-risingwave.conf</module>
 
     <module>binding-a2a</module>
+    <module>metrics-a2a</module>
     <module>binding-a2a-http</module>
     <module>binding-a2a-kafka</module>
     <module>binding-kafka-a2a</module>
@@ -73,6 +76,21 @@
       <dependency>
         <groupId>${project.groupId}</groupId>
         <artifactId>binding-a2a.conf</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>metrics-a2a</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>metrics-a2a.conf</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>metrics-a2a.spec</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
