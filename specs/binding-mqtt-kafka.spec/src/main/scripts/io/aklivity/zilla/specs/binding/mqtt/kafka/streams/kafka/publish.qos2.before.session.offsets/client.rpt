@@ -256,6 +256,7 @@ write zilla:begin.ext ${kafka:beginEx()
 connected
 write notify OPENED_COMMIT
 
+write await ACKNOWLEDGED_MESSAGE_ONE
 write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -274,6 +275,7 @@ write ${mqtt_kafka:sessionOffsets()
             .build()}
 write flush
 
+write await ACKNOWLEDGED_MESSAGE_TWO
 write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -345,7 +347,6 @@ write zilla:data.ext ${kafka:dataEx()
                            .build()}
 write "message"
 write flush
-write notify SENT_DATA_ONE
 
 write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
