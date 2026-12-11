@@ -920,7 +920,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             assert acknowledge <= initialAck;
 
             initialSeq = sequence;
-            state = StreamState.closeReply(StreamState.closeInitial(state));
+            state = StreamState.closeInitial(state);
 
             assert initialAck <= initialSeq;
 
