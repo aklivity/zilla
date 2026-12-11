@@ -219,6 +219,15 @@ public class SubscribeIT
 
     @Test
     @Specification({
+        "${app}/subscribe.restored.filter.reset.transient.reopen/client",
+        "${app}/subscribe.restored.filter.reset.transient.reopen/server"})
+    public void shouldReopenRestoredSubscribeAfterTransientReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/subscribe.reset.transient.reopen/client",
         "${app}/subscribe.reset.transient.reopen/server"})
     public void shouldReopenSubscribeAfterTransientReset() throws Exception

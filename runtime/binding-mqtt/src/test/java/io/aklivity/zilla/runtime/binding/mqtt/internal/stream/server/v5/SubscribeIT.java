@@ -376,6 +376,17 @@ public class SubscribeIT
 
     @Test
     @Configuration("server.yaml")
+    @Configure(name = SUBSCRIBE_RETRY_DELAY_NAME, value = "PT0.01S")
+    @Specification({
+        "${net}/subscribe.restored.filter.reset.transient.reopen/client",
+        "${app}/subscribe.restored.filter.reset.transient.reopen/server"})
+    public void shouldReopenRestoredSubscribeAfterTransientReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
     @Specification({
         "${net}/subscribe.receive.message.overlapping.wildcard/client",
         "${app}/subscribe.receive.message.overlapping.wildcard/server"})
