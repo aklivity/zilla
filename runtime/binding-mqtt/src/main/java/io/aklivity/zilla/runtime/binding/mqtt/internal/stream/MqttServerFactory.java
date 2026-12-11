@@ -333,6 +333,7 @@ public final class MqttServerFactory implements MqttStreamFactory
     private static final byte[] NO_OUTBOUND = new byte[0];
 
     private static final String OWNER_KEY_POSTFIX = MqttClientStates.OWNER_KEY_POSTFIX;
+    private static final String CHALLENGE_KEY_POSTFIX = MqttClientStates.CHALLENGE_KEY_POSTFIX;
     private static final String STATE_KEY_POSTFIX = MqttClientStates.STATE_KEY_POSTFIX;
 
     private static final int PUBLISH_FRAMING = 255;
@@ -2930,6 +2931,7 @@ public final class MqttServerFactory implements MqttStreamFactory
         private String ownerKey;
         private MqttClientStateEntry clientState;
         private Runnable subscribeRepliesClosing = REPLY_OPEN;
+        private Runnable sessionSurrendering = REPLY_OPEN;
         private long subscribeRepliesClosingAt = NO_CANCEL_ID;
         private byte[] resumedOutbound;
         private MqttSharedRegistry registry;
@@ -2942,6 +2944,8 @@ public final class MqttServerFactory implements MqttStreamFactory
         private boolean claimed;
         private boolean ownershipResolved;
         private Closeable ownerWatch;
+        private String challengeKey;
+        private Closeable challengeWatch;
         private Closeable stateWatch;
         private long renewTraceId;
         private long pendingSessionRoutedId;
@@ -3770,6 +3774,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             long authorization)
         {
             this.ownerKey = clientId + OWNER_KEY_POSTFIX;
+            this.challengeKey = clientId + CHALLENGE_KEY_POSTFIX;
             store.get(ownerKey, (key, value) -> onOwnershipResolved(traceId, authorization, value));
         }
 
@@ -3816,8 +3821,93 @@ public final class MqttServerFactory implements MqttStreamFactory
             }
             else if (claimed)
             {
+                doChallengeOwnership(traceId, authorization);
                 stealAt = signaler.signalAt(clock.millis() + sessionRenew.toMillis(),
                     originId, routedId, replyId, traceId, SIGNAL_STEAL_SESSION_OWNERSHIP, 0);
+            }
+        }
+
+        private void doChallengeOwnership(
+            long traceId,
+            long authorization)
+        {
+            doWatchChallenge(traceId, authorization);
+            store.put(challengeKey, ownerNonce(), sessionLease,
+                ignored -> store.lock(ownerKey, sessionLease,
+                    (key, token) -> onChallengeReleased(traceId, authorization, token)));
+        }
+
+        private void doWatchChallenge(
+            long traceId,
+            long authorization)
+        {
+            if (challengeWatch == null)
+            {
+                challengeWatch = store.watch(challengeKey,
+                    (key, value) -> onChallengeChanged(traceId, authorization, value));
+            }
+        }
+
+        private void onChallengeChanged(
+            long traceId,
+            long authorization,
+            String value)
+        {
+            if (!StreamState.initialClosed(state) && !StreamState.replyClosed(state))
+            {
+                if (owns)
+                {
+                    if (value != null && !ownerNonce().equals(value))
+                    {
+                        if (session != null && !StreamState.replyOpening(session.state))
+                        {
+                            sessionSurrendering = () -> doSurrenderOwnership(traceId);
+                        }
+                        else
+                        {
+                            doSurrenderOwnership(traceId);
+                        }
+                    }
+                }
+                else if (claimed && value == null)
+                {
+                    store.lock(ownerKey, sessionLease,
+                        (key, token) -> onChallengeReleased(traceId, authorization, token));
+                }
+            }
+        }
+
+        private void onChallengeReleased(
+            long traceId,
+            long authorization,
+            String token)
+        {
+            if (StreamState.initialClosed(state) || StreamState.replyClosed(state) || owns)
+            {
+                if (token != null)
+                {
+                    store.unlock(ownerKey, token, ignored -> {});
+                }
+            }
+            else if (token != null)
+            {
+                completeOwnership(traceId, token, this::onClientStateLoaded);
+            }
+        }
+
+        private void doCloseChallengeWatch()
+        {
+            if (challengeWatch != null)
+            {
+                try
+                {
+                    challengeWatch.close();
+                }
+                catch (IOException ex)
+                {
+                    LangUtil.rethrowUnchecked(ex);
+                }
+                challengeWatch = null;
             }
         }
 
@@ -3831,6 +3921,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             ownershipResolved = true;
             store.put(ownerKey, ownershipRecord(token), sessionLease, ignored -> {});
             ownerWatch = store.watch(ownerKey, (key, value) -> onOwnershipChallenged(traceId, value));
+            doWatchChallenge(traceId, 0L);
             renewAt = signaler.signalAt(clock.millis() + sessionRenew.toMillis(),
                 originId, routedId, replyId, traceId, SIGNAL_RENEW_SESSION_OWNERSHIP, 0);
 
@@ -4473,7 +4564,8 @@ public final class MqttServerFactory implements MqttStreamFactory
             if (ownerToken != null)
             {
                 final String token = ownerToken;
-                releaseClientState(traceId, () -> store.unlock(ownerKey, token, ignored -> {}));
+                releaseClientState(traceId, () -> store.unlock(ownerKey, token,
+                    unlocked -> store.delete(challengeKey, ignored -> {})));
                 ownerToken = null;
             }
 
@@ -4508,6 +4600,8 @@ public final class MqttServerFactory implements MqttStreamFactory
                 stealAt = NO_CANCEL_ID;
             }
 
+            doCloseChallengeWatch();
+
             if (ownerWatch != null)
             {
                 try
@@ -4532,6 +4626,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                     {
                         store.delete(ownerKey, ignored -> {});
                     }
+                    store.delete(challengeKey, ignored -> {});
                 }));
             }
             else if (deleteOwner)
@@ -8064,6 +8159,13 @@ public final class MqttServerFactory implements MqttStreamFactory
                 }
 
                 doSessionWindow(traceId, encodeSlotOffset, encodeBudgetMax);
+
+                final Runnable surrendering = sessionSurrendering;
+                if (surrendering != REPLY_OPEN)
+                {
+                    sessionSurrendering = REPLY_OPEN;
+                    surrendering.run();
+                }
             }
 
             private void onSessionFlush(
