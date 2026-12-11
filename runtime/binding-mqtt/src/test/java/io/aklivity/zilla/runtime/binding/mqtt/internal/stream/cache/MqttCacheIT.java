@@ -324,6 +324,15 @@ public class MqttCacheIT
     }
 
     @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/session.persistent.qos2.resume.unreleased.packet/client"})
+    public void shouldResumeUnreleasedQos2PacketAfterPersistentSessionReconnects() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.cache.proxy.async.yaml")
     @Specification({
         "${network}/publish.qos1.deliver.two.messages.in.order/client"})
