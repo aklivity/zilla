@@ -562,4 +562,25 @@ public class MqttCacheIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "512")
+    @Specification({
+        "${network}/publish.qos2.reject.oversize.message/client"})
+    public void shouldPublishQos2RejectOversizeMessageThroughServer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "512")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${network}/publish.qos2.reject.oversize.fragmented.message/client"})
+    public void shouldPublishQos2RejectOversizeFragmentedMessageThroughServer() throws Exception
+    {
+        k3po.finish();
+    }
 }

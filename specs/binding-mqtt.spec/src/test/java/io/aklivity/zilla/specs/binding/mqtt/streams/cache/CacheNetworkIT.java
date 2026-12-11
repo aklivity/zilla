@@ -90,4 +90,22 @@ public class CacheNetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${network}/publish.qos2.reject.oversize.message/client",
+        "${network}/publish.qos2.reject.oversize.message/server"})
+    public void shouldPublishQos2RejectOversizeMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${network}/publish.qos2.reject.oversize.fragmented.message/client",
+        "${network}/publish.qos2.reject.oversize.fragmented.message/server"})
+    public void shouldPublishQos2RejectOversizeFragmentedMessage() throws Exception
+    {
+        k3po.finish();
+    }
 }
