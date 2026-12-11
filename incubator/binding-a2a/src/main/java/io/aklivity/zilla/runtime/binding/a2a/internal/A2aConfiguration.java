@@ -34,6 +34,7 @@ public class A2aConfiguration extends Configuration
     private static final ConfigurationDef A2A_CONFIG;
 
     public static final PropertyDef<Duration> A2A_CACHE_LEASE_TTL;
+    public static final PropertyDef<Duration> A2A_CACHE_LEASE_RETRY;
     public static final PropertyDef<PushIdSupplier> A2A_PUSH_ID;
     public static final PropertyDef<Duration> A2A_PUSH_LEASE_TTL;
     public static final PropertyDef<Duration> A2A_PUSH_LEASE_RETRY;
@@ -49,6 +50,8 @@ public class A2aConfiguration extends Configuration
         final ConfigurationDef config = new ConfigurationDef("zilla.binding.a2a");
         A2A_CACHE_LEASE_TTL = config.property(Duration.class, "cache.lease.ttl",
             (c, v) -> Duration.parse(v), "PT30S");
+        A2A_CACHE_LEASE_RETRY = config.property(Duration.class, "cache.lease.retry",
+            (c, v) -> Duration.parse(v), "PT0.1S");
         A2A_PUSH_LEASE_TTL = config.property(Duration.class, "push.lease.ttl",
             (c, v) -> Duration.parse(v), "PT30S");
         A2A_PUSH_LEASE_RETRY = config.property(Duration.class, "push.lease.retry",
@@ -83,6 +86,11 @@ public class A2aConfiguration extends Configuration
     public Duration cacheLeaseTtl()
     {
         return A2A_CACHE_LEASE_TTL.get(this);
+    }
+
+    public Duration cacheLeaseRetry()
+    {
+        return A2A_CACHE_LEASE_RETRY.get(this);
     }
 
     public Supplier<String> pushIdSupplier()

@@ -548,6 +548,34 @@ public class EngineIT
         assertThat(awaitEmpty(engine::correlationSize), equalTo(0));
     }
 
+    @Test
+    @Configuration("server.exit.unattached.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"})
+    public void shouldResetStreamWhenExitUnattached() throws Exception
+    {
+        k3po.finish();
+
+        assertThat(awaitEmpty(engine::streamSetSize), equalTo(0));
+        assertThat(awaitEmpty(engine::streamSize), equalTo(0));
+        assertThat(awaitEmpty(engine::throttleSize), equalTo(0));
+        assertThat(awaitEmpty(engine::correlationSize), equalTo(0));
+    }
+
+    @Test
+    @Configuration("server.exit.unattached.begin.end.yaml")
+    @Specification({
+        "${net}/exchange.rejected/client"})
+    public void shouldResetEndedStreamWhenExitUnattached() throws Exception
+    {
+        k3po.finish();
+
+        assertThat(awaitEmpty(engine::streamSetSize), equalTo(0));
+        assertThat(awaitEmpty(engine::streamSize), equalTo(0));
+        assertThat(awaitEmpty(engine::throttleSize), equalTo(0));
+        assertThat(awaitEmpty(engine::correlationSize), equalTo(0));
+    }
+
     private int awaitEmpty(
         IntSupplier size) throws InterruptedException
     {

@@ -38,6 +38,11 @@
                         "type": "object",
                         "properties":
                         {
+                            "mode":
+                            {
+                                "type": "string",
+                                "enum": [ "begin.end" ]
+                            },
                             "schema":
                             {
                                 "type": "string"

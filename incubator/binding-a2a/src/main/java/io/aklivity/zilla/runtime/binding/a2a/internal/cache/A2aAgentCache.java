@@ -51,6 +51,7 @@ public final class A2aAgentCache implements A2aAgentCards
     private final EngineContext context;
     private final Duration ttl;
     private final Duration leaseTtl;
+    private final Duration leaseRetry;
     private final GuardHandler guard;
     private final String credentials;
     private final Map<String, A2aAgentEntry> entries;
@@ -76,6 +77,7 @@ public final class A2aAgentCache implements A2aAgentCards
         this.clock = context.clock();
         this.ttl = cache.ttl;
         this.leaseTtl = configuration.cacheLeaseTtl();
+        this.leaseRetry = configuration.cacheLeaseRetry();
         this.guard = Optional.ofNullable(cache.authorization)
             .map(a -> a.name)
             .map(config.resolveId::applyAsLong)
@@ -123,6 +125,8 @@ public final class A2aAgentCache implements A2aAgentCards
             {
                 entry.hydration.cancel();
             }
+
+            cancelRetry(entry);
         }
     }
 
@@ -233,7 +237,47 @@ public final class A2aAgentCache implements A2aAgentCards
         String card)
     {
         entry.adopt(card);
+        entry.retryBackoff = 0L;
+        cancelRetry(entry);
         revision++;
+    }
+
+    private long backoff(
+        A2aAgentEntry entry)
+    {
+        entry.retryBackoff = entry.retryBackoff == 0L
+            ? leaseRetry.toMillis()
+            : Math.min(entry.retryBackoff * 2L, leaseTtl.toMillis());
+
+        return entry.retryBackoff;
+    }
+
+    private void scheduleRetry(
+        A2aAgentEntry entry)
+    {
+        cancelRetry(entry);
+        entry.retryId = signaler.signalAt(clock.millis() + backoff(entry), 0, id -> onRetry(entry));
+    }
+
+    private void cancelRetry(
+        A2aAgentEntry entry)
+    {
+        if (entry.retryId != NO_CANCEL_ID)
+        {
+            signaler.cancel(entry.retryId);
+            entry.retryId = NO_CANCEL_ID;
+        }
+    }
+
+    private void onRetry(
+        A2aAgentEntry entry)
+    {
+        entry.retryId = NO_CANCEL_ID;
+
+        if (entry.hydration == null && entry.card() == null)
+        {
+            hydrate(entry);
+        }
     }
 
     private void settle(
@@ -293,6 +337,25 @@ public final class A2aAgentCache implements A2aAgentCards
             }
         }
 
+        private void onPeerRetry()
+        {
+            leaseId = NO_CANCEL_ID;
+            store.lock(entry.lockKey, leaseTtl, (k, token) -> onPeerLock(token));
+        }
+
+        private void onPeerLock(
+            String token)
+        {
+            if (entry.hydration == this)
+            {
+                onLock(token);
+            }
+            else if (token != null)
+            {
+                store.unlock(entry.lockKey, token, k -> {});
+            }
+        }
+
         @Override
         public void onCard(
             String card)
@@ -331,6 +394,11 @@ public final class A2aAgentCache implements A2aAgentCards
                     store.unlock(entry.lockKey, token, k -> {});
                 }
 
+                if (entry.card() == null)
+                {
+                    scheduleRetry(entry);
+                }
+
                 settle(entry);
             }
         }
@@ -346,7 +414,7 @@ public final class A2aAgentCache implements A2aAgentCards
             }
             else
             {
-                leaseId = signaler.signalAt(clock.millis() + leaseTtl.toMillis(), 0, id -> finish());
+                leaseId = signaler.signalAt(clock.millis() + backoff(entry), 0, id -> onPeerRetry());
             }
         }
     }
