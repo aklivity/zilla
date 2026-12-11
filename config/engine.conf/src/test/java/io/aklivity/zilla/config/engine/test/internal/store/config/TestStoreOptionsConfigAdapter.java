@@ -33,6 +33,8 @@ public final class TestStoreOptionsConfigAdapter extends ConfigAdapter<OptionsCo
 {
     private static final String INCREMENT_OP = "increment";
     private static final String ENTRIES_NAME = "entries";
+    private static final String TTLS_NAME = "ttls";
+    private static final String LOCKS_NAME = "locks";
     private static final String ASSERTIONS_NAME = "assertions";
     private static final String OP_NAME = "op";
     private static final String KEY_NAME = "key";
@@ -57,6 +59,22 @@ public final class TestStoreOptionsConfigAdapter extends ConfigAdapter<OptionsCo
             JsonObjectBuilder entries = Json.createObjectBuilder();
             testOptions.entries.forEach(entries::add);
             object.add(ENTRIES_NAME, entries);
+        }
+
+        if (testOptions.ttls != null &&
+            !testOptions.ttls.isEmpty())
+        {
+            JsonObjectBuilder ttls = Json.createObjectBuilder();
+            testOptions.ttls.forEach((key, ttl) -> ttls.add(key, ttl.toString()));
+            object.add(TTLS_NAME, ttls);
+        }
+
+        if (testOptions.locks != null &&
+            !testOptions.locks.isEmpty())
+        {
+            JsonObjectBuilder locks = Json.createObjectBuilder();
+            testOptions.locks.forEach((key, lease) -> locks.add(key, lease.toString()));
+            object.add(LOCKS_NAME, locks);
         }
 
         if (testOptions.assertions != null)
@@ -114,6 +132,18 @@ public final class TestStoreOptionsConfigAdapter extends ConfigAdapter<OptionsCo
         {
             object.getJsonObject(ENTRIES_NAME)
                 .forEach((key, value) -> testOptions.entry(key, ((JsonString) value).getString()));
+        }
+
+        if (object != null && object.containsKey(TTLS_NAME))
+        {
+            object.getJsonObject(TTLS_NAME)
+                .forEach((key, value) -> testOptions.ttl(key, Duration.parse(((JsonString) value).getString())));
+        }
+
+        if (object != null && object.containsKey(LOCKS_NAME))
+        {
+            object.getJsonObject(LOCKS_NAME)
+                .forEach((key, value) -> testOptions.lock(key, Duration.parse(((JsonString) value).getString())));
         }
 
         if (object != null && object.containsKey(ASSERTIONS_NAME))

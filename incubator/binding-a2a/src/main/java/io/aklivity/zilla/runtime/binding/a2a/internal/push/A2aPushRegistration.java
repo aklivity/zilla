@@ -22,6 +22,7 @@ public record A2aPushRegistration(
     String webhook,
     String token,
     String scheme,
-    String credentials)
+    String credentials,
+    String principal)
 {
 }

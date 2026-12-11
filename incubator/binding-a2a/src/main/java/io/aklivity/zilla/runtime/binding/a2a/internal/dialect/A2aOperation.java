@@ -76,6 +76,11 @@ public enum A2aOperation
             this == PUSH_CONFIG_LIST || this == PUSH_CONFIG_DELETE;
     }
 
+    public boolean pushConfigRead()
+    {
+        return this == PUSH_CONFIG_GET || this == PUSH_CONFIG_LIST;
+    }
+
     public boolean wrapped()
     {
         return this == MESSAGE_SEND || this == MESSAGE_STREAM || this == TASKS_SUBSCRIBE;

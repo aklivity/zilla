@@ -46,6 +46,8 @@ public class A2aServerIT
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config")
         .external("app0")
         .external("net1")
+        .external("net2")
+        .aroundStart(k3po::deferStartable)
         .clean();
 
     @Rule
@@ -433,20 +435,18 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.get/client",
-        "${app}/push.config.get/server"})
+        "${net}/push.config.get/client"})
     public void shouldGetPushConfig() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.list/client",
-        "${app}/push.config.list/server"})
+        "${net}/push.config.list/client"})
     public void shouldListPushConfigs() throws Exception
     {
         k3po.finish();
@@ -473,10 +473,11 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.url.yaml")
+    @Configuration("server.push.delete.yaml")
     @Specification({
         "${net}/push.config.delete/client",
         "${app}/push.config.delete/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldDeletePushConfig() throws Exception
     {
         k3po.finish();
@@ -639,6 +640,235 @@ public class A2aServerIT
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
     @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
     public void shouldDeliverPushBlockedResolved() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.graceful.yaml")
+    @Specification({
+        "${net}/push.config.create/client",
+        "${app}/push.config.create.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldReleasePushOwnershipOnShutdown() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.takeover.yaml")
+    @Specification({
+        "${net}/push.config.create.takeover/client",
+        "${app}/push.config.create.takeover/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT0.6S")
+    public void shouldTakeOverPushOwnership() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.adopt.yaml")
+    @Specification({
+        "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
+    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
+    public void shouldAdoptPushRosterAfterOwnerExpires() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.orphan.yaml")
+    @Specification({
+        "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
+    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
+    public void shouldAdoptOrphanedWorkerRoster() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.changed.yaml")
+    @Specification({
+        "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-2")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
+    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
+    public void shouldAdoptRosterOfChangedInstanceId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.returning.yaml")
+    @Specification({
+        "${net}/push.config.get/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
+    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
+    public void shouldStartEmptyWhenRosterLocked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.get.slug/client"})
+    public void shouldGetPushConfigSlug() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.get.not.found/client"})
+    public void shouldRejectPushConfigGetNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.list.empty/client"})
+    public void shouldListPushConfigsEmpty() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.list.page.first/client"})
+    public void shouldListPushConfigsFirstPage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.list.page.last/client"})
+    public void shouldListPushConfigsLastPage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/push.config.list.invalid.page/client"})
+    public void shouldRejectPushConfigListInvalidPage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.url.yaml")
+    @Specification({
+        "${net}/push.config.create.get/client",
+        "${app}/push.config.create/server"})
+    public void shouldGetCreatedPushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.get.owner/client"})
+    public void shouldPushPrincipalGetOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.get.other/client"})
+    public void shouldPushPrincipalGetOther() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.list.owner/client"})
+    public void shouldPushPrincipalListOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.list.other/client"})
+    public void shouldPushPrincipalListOther() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.get.legacy/client"})
+    public void shouldPushPrincipalGetLegacy() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.get.legacy.open/client"})
+    public void shouldPushPrincipalGetLegacyOpen() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.get.unguarded/client"})
+    public void shouldPushPrincipalGetUnguarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.yaml")
+    @Specification({
+        "${net}/push.principal.delete.other/client"})
+    public void shouldPushPrincipalDeleteOther() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.delete.yaml")
+    @Specification({
+        "${net}/push.principal.delete.owner/client",
+        "${app}/push.principal.delete.owner/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldPushPrincipalDeleteOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.create.yaml")
+    @Specification({
+        "${net}/push.principal.create.other/client",
+        "${app}/push.principal.create/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldPushPrincipalCreateOther() throws Exception
     {
         k3po.finish();
     }

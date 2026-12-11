@@ -27,6 +27,10 @@ stores:
           key: a2a/push/node/node-1/0
           value: '["a2a/push/cfg//t-1"]'
         - op: put
+          key: a2a/push/own//t-1
+          value: 'regex:\{"instanceId":"node-1","worker":0,"affinity":\d+,"token":"[0-9a-f-]+","rosters":\["a2a/push/node/node-1/0"\]\}'
+          ttl: PT30S
+        - op: put
           key: a2a/push/cfg//t-1
           value: '[{"id":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"},{"id":"c-2","url":"https://client.example.com/hooks/2","token":"tok-2","scheme":"Bearer","credentials":"cred-2"}]'
         - op: put
@@ -37,6 +41,8 @@ stores:
         - op: put
           key: a2a/push/node/node-1/0
           value: '[]'
+        - op: delete
+          key: a2a/push/own//t-1
 bindings:
   net0:
     type: a2a

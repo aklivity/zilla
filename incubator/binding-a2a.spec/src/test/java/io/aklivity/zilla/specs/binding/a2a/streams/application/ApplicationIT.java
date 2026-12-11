@@ -299,6 +299,24 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/push.subscribe/client",
+        "${app}/push.subscribe/server"})
+    public void shouldPushSubscribe() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.config.create.takeover/client",
+        "${app}/push.config.create.takeover/server"})
+    public void shouldPushConfigCreateTakeover() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/push.config.create.slug/client",
         "${app}/push.config.create.slug/server"})
     public void shouldPushConfigCreateSlug() throws Exception
@@ -698,6 +716,24 @@ public class ApplicationIT
         "${app}/discovery.rank/client",
         "${app}/discovery.rank/server"})
     public void shouldDiscoveryRank() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.principal.delete.owner/client",
+        "${app}/push.principal.delete.owner/server"})
+    public void shouldPushPrincipalDeleteOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.principal.create/client",
+        "${app}/push.principal.create/server"})
+    public void shouldPushPrincipalCreate() throws Exception
     {
         k3po.finish();
     }

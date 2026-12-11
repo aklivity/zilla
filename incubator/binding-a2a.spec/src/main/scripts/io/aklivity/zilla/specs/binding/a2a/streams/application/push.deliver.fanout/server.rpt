@@ -100,4 +100,3 @@ write flush
 write close
 
 read closed
-write notify SECOND_CREATED
