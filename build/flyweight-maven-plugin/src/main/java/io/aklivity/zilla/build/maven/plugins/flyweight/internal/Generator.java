@@ -166,8 +166,8 @@ public class Generator
         typeSpecs.add(new Varuint32FlyweightGenerator(flyweightType, accessor));
         typeSpecs.add(new Varuint32nFlyweightGenerator(flyweightType, accessor));
         typeSpecs.add(new ListFWGenerator(flyweightType));
-        typeSpecs.add(new List32FWGenerator(flyweightType, listType));
-        typeSpecs.add(new List8FWGenerator(flyweightType, listType));
+        typeSpecs.add(new List32FWGenerator(flyweightType, listType, accessor));
+        typeSpecs.add(new List8FWGenerator(flyweightType, listType, accessor));
         typeSpecs.add(new List0FWGenerator(flyweightType, listType));
         typeSpecs.add(new MapFWGenerator(flyweightType, mapType));
         typeSpecs.add(new Map8FWGenerator(flyweightType, mapType, accessor));
