@@ -342,4 +342,13 @@ public class CacheDownstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.peer.topics.held.drain.in.order/client",
+        "${downstream}/publish.peer.topics.held.drain.in.order/server"})
+    public void shouldPublishPeerTopicsHeldDrainInOrder() throws Exception
+    {
+        k3po.finish();
+    }
 }

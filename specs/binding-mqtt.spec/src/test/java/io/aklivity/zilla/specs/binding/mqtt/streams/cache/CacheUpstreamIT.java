@@ -189,4 +189,13 @@ public class CacheUpstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${upstream}/publish.qos1.held.drain.in.order/client",
+        "${upstream}/publish.qos1.held.drain.in.order/server"})
+    public void shouldPublishQos1HeldDrainInOrder() throws Exception
+    {
+        k3po.finish();
+    }
 }
