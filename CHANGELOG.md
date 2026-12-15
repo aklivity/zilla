@@ -1,5 +1,13 @@
 # Changelog
 
+## [1.3.5](https://github.com/aklivity/zilla/tree/1.3.5) (2026-12-15)
+
+[Full Changelog](https://github.com/aklivity/zilla/compare/1.3.4...1.3.5)
+
+**Merged pull requests:**
+
+- ci\(release\): validate release version is semantic up front [\#2709](https://github.com/aklivity/zilla/pull/2709) ([jfallows](https://github.com/jfallows))
+
 ## [1.3.4](https://github.com/aklivity/zilla/tree/1.3.4) (2026-10-08)
 
 [Full Changelog](https://github.com/aklivity/zilla/compare/1.3.3...1.3.4)
@@ -460,13 +468,8 @@
 
 [Full Changelog](https://github.com/aklivity/zilla/compare/0.9.171...0.9.172)
 
-**Closed issues:**
-
-- Support `model-json` validation where catalog expects prefix with schema id [\#1605](https://github.com/aklivity/zilla/issues/1605) ([jfallows](https://github.com/jfallows))
-
 **Merged pull requests:**
 
-- Support `encoded` schema ID for validator [\#1604](https://github.com/aklivity/zilla/pull/1604) ([ankitk-me](https://github.com/ankitk-me))
 - Support catalog handler validate [\#1606](https://github.com/aklivity/zilla/pull/1606) ([jfallows](https://github.com/jfallows))
 
 ## [0.9.171](https://github.com/aklivity/zilla/tree/0.9.171) (2025-10-28)
@@ -818,6 +821,10 @@
 ## [0.9.136](https://github.com/aklivity/zilla/tree/0.9.136) (2025-04-17)
 
 [Full Changelog](https://github.com/aklivity/zilla/compare/0.9.135...0.9.136)
+
+**Implemented enhancements:**
+
+- Support implicit `mqtt` topic rewrite scoped by trusted identity [\#421](https://github.com/aklivity/zilla/issues/421) ([jfallows](https://github.com/jfallows))
 
 **Closed issues:**
 
