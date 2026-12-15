@@ -742,4 +742,15 @@ public class MqttCacheIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${downstream}/publish.peer.topics.held.drain.in.order/client",
+        "${upstream}/publish.qos1.held.drain.in.order/server"})
+    public void shouldPublishPeerTopicsHeldDrainInOrder() throws Exception
+    {
+        k3po.finish();
+    }
 }
