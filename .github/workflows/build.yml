@@ -230,6 +230,11 @@ jobs:
             ^ws.reflect$
             ^http.echo$
             ^grpc.kafka.proxy$
+            ^a2a.openapi.proxy$
+            ^a2a.proxy$
+            ^a2a.proxy.discover$
+            ^a2a.proxy.jwt$
+            ^agui.a2a.proxy$
 
       # Pull requests run the examples that changed or configure a module the build
       # rebuilt; set the repository variable EXAMPLES_SELECTION to "all" to run every example.
