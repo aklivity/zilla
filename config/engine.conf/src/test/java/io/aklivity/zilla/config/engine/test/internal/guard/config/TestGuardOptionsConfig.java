@@ -31,6 +31,7 @@ public final class TestGuardOptionsConfig extends OptionsConfig
     public final String identity;
     public final List<String> roles;
     public final Map<String, String> attributes;
+    public final List<TestGuardSubjectConfig> subjects;
     public final String preauthorize;
     public final boolean deferAcquire;
     public final int maxSessions;
@@ -55,6 +56,7 @@ public final class TestGuardOptionsConfig extends OptionsConfig
         String identity,
         List<String> roles,
         Map<String, String> attributes,
+        List<TestGuardSubjectConfig> subjects,
         String preauthorize,
         boolean deferAcquire,
         int maxSessions,
@@ -68,6 +70,7 @@ public final class TestGuardOptionsConfig extends OptionsConfig
         this.identity = identity;
         this.roles = roles;
         this.attributes = attributes;
+        this.subjects = subjects;
         this.preauthorize = preauthorize;
         this.deferAcquire = deferAcquire;
         this.maxSessions = maxSessions;

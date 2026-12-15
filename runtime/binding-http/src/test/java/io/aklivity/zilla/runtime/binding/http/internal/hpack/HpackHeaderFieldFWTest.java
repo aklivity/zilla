@@ -23,6 +23,7 @@ import static io.aklivity.zilla.runtime.binding.http.internal.hpack.HpackLiteral
 import static io.aklivity.zilla.runtime.binding.http.internal.hpack.HpackLiteralHeaderFieldFW.NameType.NEW;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
 
 import org.agrona.BitUtil;
 import org.junit.Test;
@@ -258,4 +259,36 @@ public class HpackHeaderFieldFWTest
         assertEquals("GET", context.value(index));
     }
 
+    @Test
+    public void decodeIndexedOverflowingInt()
+    {
+        byte[] bytes = BitUtil.fromHex("ff80808080" + "0f");
+        DirectBufferEx buf = new UnsafeBufferEx(bytes);
+
+        HpackHeaderFieldFW fw = new HpackHeaderFieldFW().wrap(buf, 0, buf.capacity());
+
+        assertTrue(fw.error());
+    }
+
+    @Test
+    public void decodeDynamicTableSizeUpdateOverflowingInt()
+    {
+        byte[] bytes = BitUtil.fromHex("3f" + "ffffffff0f");
+        DirectBufferEx buf = new UnsafeBufferEx(bytes);
+
+        HpackHeaderFieldFW fw = new HpackHeaderFieldFW().wrap(buf, 0, buf.capacity());
+
+        assertTrue(fw.error());
+    }
+
+    @Test
+    public void decodeLiteralNameIndexOverflowingInt()
+    {
+        byte[] bytes = BitUtil.fromHex("7f" + "ffffffff0f" + "00");
+        DirectBufferEx buf = new UnsafeBufferEx(bytes);
+
+        HpackHeaderFieldFW fw = new HpackHeaderFieldFW().wrap(buf, 0, buf.capacity());
+
+        assertTrue(fw.error());
+    }
 }

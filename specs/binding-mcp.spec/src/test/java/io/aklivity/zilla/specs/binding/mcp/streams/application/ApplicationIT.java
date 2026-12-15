@@ -234,6 +234,15 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/lifecycle.shutdown.guarded/client",
+        "${app}/lifecycle.shutdown.guarded/server"})
+    public void shouldShutdownLifecycleGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/lifecycle.shutdown.requests/client",
         "${app}/lifecycle.shutdown.requests/server"})
     public void shouldShutdownLifecycleRequests() throws Exception
@@ -561,6 +570,15 @@ public class ApplicationIT
         "${app}/lifecycle.events.open/client",
         "${app}/lifecycle.events.open/server"})
     public void shouldOpenLifecycleEvents() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/lifecycle.events.open.guarded/client",
+        "${app}/lifecycle.events.open.guarded/server"})
+    public void shouldOpenLifecycleEventsGuarded() throws Exception
     {
         k3po.finish();
     }

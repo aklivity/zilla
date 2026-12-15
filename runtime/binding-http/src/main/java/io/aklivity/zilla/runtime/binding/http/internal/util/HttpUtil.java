@@ -41,12 +41,29 @@ public final class HttpUtil
     private static final byte ASCII_DELETE = 0x7F;
 
     private static final byte ASCII_PERCENT = 0x25;
+    private static final int STATUS_CODE_LENGTH = 3;
+    private static final int MAXIMUM_PARSED_LENGTH_DIGITS = 18;
     private static final byte ASCII_ZERO = 0x30;
     private static final byte ASCII_NINE = 0x39;
     private static final byte ASCII_UPPERCASE_A = 0x41;
     private static final byte ASCII_UPPERCASE_F = 0x46;
     private static final byte ASCII_LOWERCASE_A = 0x61;
     private static final byte ASCII_LOWERCASE_F = 0x66;
+    private static final byte ASCII_UPPERCASE_Z = 0x5A;
+    private static final byte ASCII_LOWERCASE_Z = 0x7A;
+    private static final byte ASCII_CASE_BIT = 0x20;
+
+    private static final byte ASCII_NUL = 0x00;
+    private static final byte ASCII_HORIZONTAL_TAB = 0x09;
+    private static final byte ASCII_LINE_FEED = 0x0A;
+    private static final byte ASCII_CARRIAGE_RETURN = 0x0D;
+    private static final byte ASCII_PLUS = 0x2B;
+    private static final byte ASCII_HYPHEN = 0x2D;
+    private static final byte ASCII_PERIOD = 0x2E;
+    private static final byte ASCII_COLON = 0x3A;
+
+    private static final byte[] TOKEN_SYMBOLS = "!#$%&'*+-.^_`|~".getBytes(US_ASCII);
+    private static final boolean[] TOKEN_OCTETS = tokenOctets();
 
     private static final int MAXIMUM_PARSED_HEX_LENGTH = 7;
     private static final byte[] HEX_DIGITS = "0123456789abcdef".getBytes(US_ASCII);
@@ -89,6 +106,41 @@ public final class HttpUtil
         }
 
         return value;
+    }
+
+    /**
+     * @return the value of a plain run of one to eighteen decimal digits not above the maximum, or -1 for anything else
+     */
+    public static long parseLength(
+        CharSequence value,
+        long maximum)
+    {
+        final int length = value.length();
+
+        long parsed = length >= 1 && length <= MAXIMUM_PARSED_LENGTH_DIGITS ? 0L : -1L;
+
+        for (int index = 0; parsed != -1L && index < length; index++)
+        {
+            parsed = accumulateDigit(parsed, value.charAt(index));
+        }
+
+        return parsed <= maximum ? parsed : -1L;
+    }
+
+    public static long parseLength(
+        DirectBufferEx value,
+        long maximum)
+    {
+        final int length = value.capacity();
+
+        long parsed = length >= 1 && length <= MAXIMUM_PARSED_LENGTH_DIGITS ? 0L : -1L;
+
+        for (int index = 0; parsed != -1L && index < length; index++)
+        {
+            parsed = accumulateDigit(parsed, value.getByte(index));
+        }
+
+        return parsed <= maximum ? parsed : -1L;
     }
 
     public static void appendHeader(
@@ -219,6 +271,151 @@ public final class HttpUtil
         }
 
         return valid;
+    }
+
+    public static boolean isFieldNameValid(
+        DirectBufferEx name)
+    {
+        final int length = name.capacity();
+        final int start = length > 0 && name.getByte(0) == ASCII_COLON ? 1 : 0;
+
+        boolean valid = length > start;
+        for (int index = start; valid && index < length; index++)
+        {
+            final byte octet = name.getByte(index);
+            valid = isTokenOctet(octet) && (octet < ASCII_UPPERCASE_A || octet > ASCII_UPPERCASE_Z);
+        }
+
+        return valid;
+    }
+
+    public static boolean isFieldValueValid(
+        DirectBufferEx value)
+    {
+        final int length = value.capacity();
+
+        return isLineSafe(value) &&
+            (length == 0 || !isWhitespace(value.getByte(0)) && !isWhitespace(value.getByte(length - 1)));
+    }
+
+    public static boolean isLineSafe(
+        DirectBufferEx value)
+    {
+        final int length = value.capacity();
+
+        boolean valid = true;
+        for (int index = 0; valid && index < length; index++)
+        {
+            final byte octet = value.getByte(index);
+            valid = octet != ASCII_NUL && octet != ASCII_LINE_FEED && octet != ASCII_CARRIAGE_RETURN;
+        }
+
+        return valid;
+    }
+
+    public static boolean isTokenValid(
+        DirectBufferEx token)
+    {
+        final int length = token.capacity();
+
+        boolean valid = length > 0;
+        for (int index = 0; valid && index < length; index++)
+        {
+            valid = isTokenOctet(token.getByte(index));
+        }
+
+        return valid;
+    }
+
+    public static boolean isSchemeValid(
+        DirectBufferEx scheme)
+    {
+        final int length = scheme.capacity();
+
+        boolean valid = length > 0 && isAlpha(scheme.getByte(0));
+        for (int index = 1; valid && index < length; index++)
+        {
+            final byte octet = scheme.getByte(index);
+            valid = isAlpha(octet) || octet >= ASCII_ZERO && octet <= ASCII_NINE ||
+                octet == ASCII_PLUS || octet == ASCII_HYPHEN || octet == ASCII_PERIOD;
+        }
+
+        return valid;
+    }
+
+    public static boolean isStatusValid(
+        DirectBufferEx status)
+    {
+        final int length = status.capacity();
+
+        boolean valid = length == STATUS_CODE_LENGTH;
+        for (int index = 0; valid && index < length; index++)
+        {
+            final byte octet = status.getByte(index);
+            valid = octet >= ASCII_ZERO && octet <= ASCII_NINE;
+        }
+
+        return valid;
+    }
+
+    public static boolean isTargetValid(
+        DirectBufferEx target)
+    {
+        final int length = target.capacity();
+
+        boolean valid = true;
+        for (int index = 0; valid && index < length; index++)
+        {
+            final byte octet = target.getByte(index);
+            valid = Byte.toUnsignedInt(octet) > ASCII_SPACE && octet != ASCII_DELETE;
+        }
+
+        return valid;
+    }
+
+    private static long accumulateDigit(
+        long parsed,
+        int octet)
+    {
+        return octet >= ASCII_ZERO && octet <= ASCII_NINE ? parsed * 10 + octet - ASCII_ZERO : -1L;
+    }
+
+    private static boolean isTokenOctet(
+        byte octet)
+    {
+        return octet >= 0 && TOKEN_OCTETS[octet];
+    }
+
+    private static boolean isAlpha(
+        byte octet)
+    {
+        final int lowercase = octet | ASCII_CASE_BIT;
+        return lowercase >= ASCII_LOWERCASE_A && lowercase <= ASCII_LOWERCASE_Z;
+    }
+
+    private static boolean isWhitespace(
+        byte octet)
+    {
+        return octet == ASCII_SPACE || octet == ASCII_HORIZONTAL_TAB;
+    }
+
+    private static boolean[] tokenOctets()
+    {
+        final boolean[] octets = new boolean[ASCII_DELETE + 1];
+        for (byte delimiter : TOKEN_SYMBOLS)
+        {
+            octets[delimiter] = true;
+        }
+        for (int octet = ASCII_ZERO; octet <= ASCII_NINE; octet++)
+        {
+            octets[octet] = true;
+        }
+        for (int octet = ASCII_UPPERCASE_A; octet <= ASCII_UPPERCASE_Z; octet++)
+        {
+            octets[octet] = true;
+            octets[octet | ASCII_CASE_BIT] = true;
+        }
+        return octets;
     }
 
     private static boolean percentEncoded(

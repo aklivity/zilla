@@ -342,4 +342,14 @@ public class HttpFileSystemProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.with.path.yaml")
+    @Specification({
+        "${http}/client.read.file.prefer.wait.overflow/client",
+        "${filesystem}/client.read.file/server"})
+    public void shouldReceiveClientReadFileWithPreferWaitOverflow() throws Exception
+    {
+        k3po.finish();
+    }
 }

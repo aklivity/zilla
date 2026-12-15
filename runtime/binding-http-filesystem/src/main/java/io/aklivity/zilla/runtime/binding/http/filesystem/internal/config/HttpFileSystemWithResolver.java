@@ -57,7 +57,7 @@ public final class HttpFileSystemWithResolver
     private static final Pattern ATTRIBUTE_PATTERN =
         Pattern.compile("\\$\\{guarded(?:\\['([a-zA-Z]+[a-zA-Z0-9\\._\\:\\-]*)'\\]).attributes" +
             ".([a-zA-Z]+[a-zA-Z0-9\\._\\:\\-]*)\\}");
-    private static final Pattern PREFER_WAIT_PATTERN = Pattern.compile("wait=(\\d+)");
+    private static final Pattern PREFER_WAIT_PATTERN = Pattern.compile("wait=(\\d{1,9})(?!\\d)");
     private static final String8FW HEADER_METHOD_NAME = new String8FW(":method");
     private static final String8FW HEADER_IF_NONE_MATCH_NAME = new String8FW("if-none-match");
     private static final String8FW HEADER_IF_MATCH_NAME = new String8FW("if-match");

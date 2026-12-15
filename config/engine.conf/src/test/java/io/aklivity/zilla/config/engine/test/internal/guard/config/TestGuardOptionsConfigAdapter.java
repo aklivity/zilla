@@ -19,6 +19,7 @@ import static io.aklivity.zilla.config.engine.test.internal.guard.config.TestGua
 import static io.aklivity.zilla.config.engine.test.internal.guard.config.TestGuardOptionsConfigBuilder.DEFAULT_MAX_SESSIONS_UNLIMITED;
 
 import java.time.Duration;
+import java.util.List;
 
 import jakarta.json.Json;
 import jakarta.json.JsonArrayBuilder;
@@ -37,6 +38,7 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
     private static final String ROLES_NAME = "roles";
     private static final String IDENTITY_NAME = "identity";
     private static final String ATTRIBUTES_NAME = "attributes";
+    private static final String SUBJECTS_NAME = "subjects";
     private static final String PREAUTHORIZE_NAME = "preauthorize";
     private static final String ACQUIRE_NAME = "acquire";
     private static final String ACQUIRE_DEFERRED = "deferred";
@@ -54,7 +56,10 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
 
         JsonObjectBuilder object = Json.createObjectBuilder();
 
-        object.add(CREDENTIALS_NAME, testOptions.credentials);
+        if (testOptions.credentials != null)
+        {
+            object.add(CREDENTIALS_NAME, testOptions.credentials);
+        }
 
         if (testOptions.lifetime != DEFAULT_LIFETIME_FOREVER)
         {
@@ -66,7 +71,8 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
             object.add(CHALLENGE_NAME, testOptions.challenge.toString());
         }
 
-        if (testOptions.identity != null)
+        if (testOptions.identity != null &&
+            testOptions.subjects == null)
         {
             object.add(IDENTITY_NAME, testOptions.identity);
         }
@@ -87,6 +93,14 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
             testOptions.attributes.forEach((k, v) -> entries.add(k, v));
 
             object.add(ATTRIBUTES_NAME, entries);
+        }
+
+        if (testOptions.subjects != null)
+        {
+            JsonArrayBuilder entries = Json.createArrayBuilder();
+            testOptions.subjects.forEach(subject -> entries.add(adaptSubjectToJson(subject)));
+
+            object.add(SUBJECTS_NAME, entries);
         }
 
         if (testOptions.preauthorize != null)
@@ -171,6 +185,13 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
                     .forEach((key, value) -> testOptions.attribute(key, ((JsonString) value).getString()));
             }
 
+            if (object.containsKey(SUBJECTS_NAME))
+            {
+                object.getJsonArray(SUBJECTS_NAME).stream()
+                    .map(JsonObject.class::cast)
+                    .forEach(subject -> adaptSubjectFromJson(testOptions, subject));
+            }
+
             if (object.containsKey(PREAUTHORIZE_NAME))
             {
                 testOptions.preauthorize(object.getString(PREAUTHORIZE_NAME));
@@ -202,5 +223,62 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
         }
 
         return testOptions.build();
+    }
+
+    private static JsonObjectBuilder adaptSubjectToJson(
+        TestGuardSubjectConfig subject)
+    {
+        JsonObjectBuilder object = Json.createObjectBuilder();
+
+        object.add(IDENTITY_NAME, subject.identity);
+        object.add(CREDENTIALS_NAME, subject.credentials);
+
+        if (subject.roles != null)
+        {
+            JsonArrayBuilder entries = Json.createArrayBuilder();
+            subject.roles.forEach(entries::add);
+
+            object.add(ROLES_NAME, entries);
+        }
+
+        if (subject.attributes != null)
+        {
+            JsonObjectBuilder entries = Json.createObjectBuilder();
+            subject.attributes.forEach(entries::add);
+
+            object.add(ATTRIBUTES_NAME, entries);
+        }
+
+        return object;
+    }
+
+    private static void adaptSubjectFromJson(
+        TestGuardOptionsConfigBuilder<TestGuardOptionsConfig> testOptions,
+        JsonObject object)
+    {
+        TestGuardSubjectConfigBuilder<TestGuardOptionsConfigBuilder<TestGuardOptionsConfig>> subject = testOptions.subject()
+            .identity(object.getString(IDENTITY_NAME))
+            .credentials(object.getString(CREDENTIALS_NAME));
+
+        if (object.containsKey(ROLES_NAME))
+        {
+            object.getJsonArray(ROLES_NAME).stream()
+                .map(JsonString.class::cast)
+                .map(JsonString::getString)
+                .forEach(subject::role);
+
+            if (object.getJsonArray(ROLES_NAME).isEmpty())
+            {
+                subject.roles(List.of());
+            }
+        }
+
+        if (object.containsKey(ATTRIBUTES_NAME))
+        {
+            object.getJsonObject(ATTRIBUTES_NAME)
+                .forEach((key, value) -> subject.attribute(key, ((JsonString) value).getString()));
+        }
+
+        subject.build();
     }
 }

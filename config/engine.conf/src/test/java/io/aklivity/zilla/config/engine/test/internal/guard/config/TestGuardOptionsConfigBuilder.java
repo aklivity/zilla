@@ -42,6 +42,7 @@ public final class TestGuardOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
     private String identity;
     private List<String> roles;
     private Map<String, String> attributes;
+    private List<TestGuardSubjectConfig> subjects;
     private String preauthorize;
     private boolean deferAcquire;
     private Integer maxSessions;
@@ -112,6 +113,22 @@ public final class TestGuardOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
         return this;
     }
 
+    public TestGuardSubjectConfigBuilder<TestGuardOptionsConfigBuilder<T>> subject()
+    {
+        return TestGuardSubjectConfig.builder(this::subject);
+    }
+
+    public TestGuardOptionsConfigBuilder<T> subject(
+        TestGuardSubjectConfig subject)
+    {
+        if (subjects == null)
+        {
+            subjects = new LinkedList<>();
+        }
+        subjects.add(subject);
+        return this;
+    }
+
     public TestGuardOptionsConfigBuilder<T> deferAcquire(
         boolean deferAcquire)
     {
@@ -162,6 +179,7 @@ public final class TestGuardOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
             this.identity != null ? this.identity : DEFAULT_IDENTITY,
             roles,
             attributes,
+            subjects,
             preauthorize,
             deferAcquire,
             Optional.ofNullable(maxSessions).orElse(DEFAULT_MAX_SESSIONS_UNLIMITED),

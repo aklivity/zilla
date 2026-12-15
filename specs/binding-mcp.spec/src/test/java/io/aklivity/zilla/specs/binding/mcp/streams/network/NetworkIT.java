@@ -173,6 +173,24 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/lifecycle.shutdown.reject.identity/client",
+        "${net}/lifecycle.shutdown.reject.identity/server"})
+    public void shouldRejectLifecycleShutdownIdentity() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/lifecycle.shutdown.identity.same/client",
+        "${net}/lifecycle.shutdown.identity.same/server"})
+    public void shouldShutdownLifecycleIdentitySame() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/lifecycle.shutdown.requests/client",
         "${net}/lifecycle.shutdown.requests/server"})
     public void shouldShutdownLifecycleRequests() throws Exception
@@ -626,6 +644,15 @@ public class NetworkIT
         "${net}/lifecycle.events.open/client",
         "${net}/lifecycle.events.open/server"})
     public void shouldOpenLifecycleEvents() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/lifecycle.events.reject.identity/client",
+        "${net}/lifecycle.events.reject.identity/server"})
+    public void shouldRejectLifecycleEventsIdentity() throws Exception
     {
         k3po.finish();
     }

@@ -19,7 +19,6 @@ import static io.aklivity.zilla.config.engine.test.internal.guard.config.TestGua
 import static io.aklivity.zilla.config.engine.test.internal.guard.config.TestGuardOptionsConfigBuilder.DEFAULT_IDENTITY;
 import static io.aklivity.zilla.config.engine.test.internal.guard.config.TestGuardOptionsConfigBuilder.DEFAULT_LIFETIME_FOREVER;
 import static io.aklivity.zilla.config.engine.test.internal.guard.config.TestGuardOptionsConfigBuilder.DEFAULT_MAX_SESSIONS_UNLIMITED;
-import static java.util.stream.Collectors.toMap;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +26,7 @@ import java.time.Duration;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Function;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -34,8 +34,11 @@ import jakarta.json.Json;
 import jakarta.json.JsonValue;
 
 import org.agrona.collections.Long2LongHashMap;
+import org.agrona.collections.Long2ObjectHashMap;
 import org.agrona.collections.MutableLong;
 
+import io.aklivity.zilla.config.engine.test.internal.guard.config.TestGuardOptionsConfig;
+import io.aklivity.zilla.config.engine.test.internal.guard.config.TestGuardSubjectConfig;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.test.TestClock;
 
@@ -49,12 +52,9 @@ public final class TestGuardHandler implements GuardHandler
     // e.g. before opening a second guarded connection constrained by max-sessions
     public static volatile Runnable onDeauthorized;
 
-    private final String credentials;
+    private final List<TestGuardSubjectConfig> subjects;
     private final Duration challenge;
     private final Duration lifetime;
-    private final String identity;
-    private final List<String> roles;
-    private final Map<String, JsonValue> attributes;
     private final String preauthorize;
     private final boolean deferAcquire;
     private final int maxSessions;
@@ -63,6 +63,7 @@ public final class TestGuardHandler implements GuardHandler
     private final Consumer<Runnable> dispatcher;
 
     private final Long2LongHashMap sessions;
+    private final Long2ObjectHashMap<TestGuardSubjectConfig> sessionSubjects;
     private final MutableLong nextSessionId;
 
     public TestGuardHandler(
@@ -70,20 +71,15 @@ public final class TestGuardHandler implements GuardHandler
         Consumer<Runnable> dispatcher)
     {
         this.dispatcher = dispatcher;
-        this.credentials = config.options != null ? config.options.credentials : null;
+        this.subjects = supplySubjects(config);
         this.lifetime = config.options != null ? config.options.lifetime : DEFAULT_LIFETIME_FOREVER;
         this.challenge = config.options != null ? config.options.challenge : DEFAULT_CHALLENGE_NEVER;
-        this.identity = config.options != null ? config.options.identity : DEFAULT_IDENTITY;
-        this.roles = config.options != null ? config.options.roles : null;
         this.preauthorize = config.options != null ? config.options.preauthorize : null;
         this.deferAcquire = config.options != null && config.options.deferAcquire;
         this.maxSessions = config.options != null ? config.options.maxSessions : DEFAULT_MAX_SESSIONS_UNLIMITED;
         this.sessions = new Long2LongHashMap(-1L);
+        this.sessionSubjects = new Long2ObjectHashMap<>();
         this.nextSessionId = new MutableLong(1L);
-        this.attributes = config.options != null && config.options.attributes != null
-            ? config.options.attributes.entrySet().stream()
-                .collect(toMap(Map.Entry::getKey, e -> Json.createValue(e.getValue())))
-            : null;
         this.injectIdentity = config.options != null && config.options.inject != null
             ? config.options.inject.identity
             : null;
@@ -105,15 +101,15 @@ public final class TestGuardHandler implements GuardHandler
         {
             // no out-of-band credentials supplied and nothing to await turn-taking on
             // synchronously -- same shortcut the async completion path takes
-            sessionId = createSession();
+            sessionId = createSession(subjects.get(0));
         }
         else if (deferAcquire)
         {
             sessionId = NOT_AUTHORIZED;
         }
-        else if (this.credentials != null && this.credentials.equals(credentials))
+        else if (subject(credentials) != null)
         {
-            sessionId = createSession();
+            sessionId = createSession(subject(credentials));
         }
         else if (preauthorize != null)
         {
@@ -123,7 +119,7 @@ public final class TestGuardHandler implements GuardHandler
             }
             else if (credentials.contains("code="))
             {
-                sessionId = createSession();
+                sessionId = createSession(subjects.get(0));
             }
         }
 
@@ -154,7 +150,7 @@ public final class TestGuardHandler implements GuardHandler
             // session once given a turn -- that sync/async asymmetry is what `acquire: deferred`
             // models. The deferral itself is not part of it: every guard defers now
             long sessionId = deferAcquire && credentials == null
-                ? createSession()
+                ? createSession(subjects.get(0))
                 : reauthorize(traceId, bindingId, contextId, credentials);
             completion.completed(contextId, sessionId);
         }
@@ -214,7 +210,8 @@ public final class TestGuardHandler implements GuardHandler
         }
     }
 
-    private long createSession()
+    private long createSession(
+        TestGuardSubjectConfig subject)
     {
         long sessionId = NOT_AUTHORIZED;
 
@@ -226,6 +223,7 @@ public final class TestGuardHandler implements GuardHandler
 
             sessionId = nextSessionId.value++;
             sessions.put(sessionId, expiresAt);
+            sessionSubjects.put(sessionId, subject);
         }
 
         return sessionId;
@@ -236,6 +234,7 @@ public final class TestGuardHandler implements GuardHandler
         long sessionId)
     {
         sessions.remove(sessionId);
+        sessionSubjects.remove(sessionId);
 
         final Runnable notify = onDeauthorized;
         if (notify != null)
@@ -250,7 +249,7 @@ public final class TestGuardHandler implements GuardHandler
     {
         return sessionId == NO_AUTHORIZATION && injectIdentity != null
             ? injectIdentity
-            : authorized(sessionId) ? identity : null;
+            : authorized(sessionId) ? subject(sessionId).identity : null;
     }
 
     @Override
@@ -258,7 +257,9 @@ public final class TestGuardHandler implements GuardHandler
         long sessionId,
         String name)
     {
-        return authorized(sessionId) && attributes != null ? attributes.get(name) : null;
+        final Map<String, String> attributes = subject(sessionId).attributes;
+        final String value = authorized(sessionId) && attributes != null ? attributes.get(name) : null;
+        return value != null ? Json.createValue(value) : null;
     }
 
     @Override
@@ -269,7 +270,7 @@ public final class TestGuardHandler implements GuardHandler
         // unknown session yields nothing; the default behaviour is unchanged
         return sessionId == NO_AUTHORIZATION
             ? injectCredentials
-            : !deferAcquire || sessions.containsKey(sessionId) ? credentials : null;
+            : !deferAcquire || sessions.containsKey(sessionId) ? subject(sessionId).credentials : null;
     }
 
     @Override
@@ -300,7 +301,7 @@ public final class TestGuardHandler implements GuardHandler
     private boolean authorized(
         long sessionId)
     {
-        return sessionId != NO_AUTHORIZATION || credentials == null;
+        return sessionId != NO_AUTHORIZATION || subjects.get(0).credentials == null;
     }
 
     @Override
@@ -308,7 +309,38 @@ public final class TestGuardHandler implements GuardHandler
         long sessionId,
         List<String> roles)
     {
-        return (sessionId == 0L && credentials == null || sessions.containsKey(sessionId)) &&
-                (this.roles == null || this.roles.containsAll(roles));
+        final TestGuardSubjectConfig subject = subject(sessionId);
+        return (sessionId == 0L && subject.credentials == null || sessions.containsKey(sessionId)) &&
+                (subject.roles == null || subject.roles.containsAll(roles));
+    }
+
+    private TestGuardSubjectConfig subject(
+        String credentials)
+    {
+        return subjects.stream()
+            .filter(s -> s.credentials != null && s.credentials.equals(credentials))
+            .findFirst()
+            .orElse(null);
+    }
+
+    private TestGuardSubjectConfig subject(
+        long sessionId)
+    {
+        return sessionSubjects.getOrDefault(sessionId, subjects.get(0));
+    }
+
+    private static List<TestGuardSubjectConfig> supplySubjects(
+        TestGuardConfig config)
+    {
+        final TestGuardOptionsConfig options = config.options;
+
+        return options != null && options.subjects != null
+            ? options.subjects
+            : List.of(TestGuardSubjectConfig.builder(Function.<TestGuardSubjectConfig>identity())
+                .identity(options != null ? options.identity : DEFAULT_IDENTITY)
+                .credentials(options != null ? options.credentials : null)
+                .roles(options != null ? options.roles : null)
+                .attributes(options != null ? options.attributes : null)
+                .build());
     }
 }

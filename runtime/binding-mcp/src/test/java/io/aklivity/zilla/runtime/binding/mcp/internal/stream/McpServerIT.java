@@ -242,6 +242,26 @@ public class McpServerIT
     }
 
     @Test
+    @Configuration("server.guarded.subjects.yaml")
+    @Specification({
+        "${net}/lifecycle.shutdown.reject.identity/client",
+        "${app}/lifecycle.shutdown.guarded/server"})
+    public void shouldRejectLifecycleShutdownIdentity() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guarded.subjects.yaml")
+    @Specification({
+        "${net}/lifecycle.shutdown.identity.same/client",
+        "${app}/lifecycle.shutdown.guarded/server"})
+    public void shouldShutdownLifecycleIdentitySame() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.yaml")
     @Specification({
         "${net}/lifecycle.shutdown.requests/client",
@@ -767,6 +787,16 @@ public class McpServerIT
         "${net}/lifecycle.events.open/client",
         "${app}/lifecycle.events.open/server"})
     public void shouldOpenLifecycleEvents() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guarded.subjects.yaml")
+    @Specification({
+        "${net}/lifecycle.events.reject.identity/client",
+        "${app}/lifecycle.events.open.guarded/server"})
+    public void shouldRejectLifecycleEventsIdentity() throws Exception
     {
         k3po.finish();
     }
