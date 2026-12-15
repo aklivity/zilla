@@ -56,6 +56,7 @@ public class MqttConfiguration extends Configuration
     public static final IntPropertyDef CACHE_SUBSCRIBE_QUEUE_CAPACITY;
     public static final PropertyDef<Duration> CACHE_UPSTREAM_RETRY_DELAY;
     public static final IntPropertyDef CACHE_UPSTREAM_RETRY_MAXIMUM;
+    public static final PropertyDef<Duration> CACHE_UPSTREAM_PUBLISH_IDLE;
     public static final PropertyDef<MqttQoS> PUBLISH_QOS_MAX;
     public static final PropertyDef<StringSupplier> INSTANCE_ID;
     public static final PropertyDef<Duration> SESSION_LEASE;
@@ -86,6 +87,8 @@ public class MqttConfiguration extends Configuration
         CACHE_UPSTREAM_RETRY_DELAY = config.property(Duration.class, "cache.upstream.retry.delay",
             (c, v) -> Duration.parse(v), "PT1S");
         CACHE_UPSTREAM_RETRY_MAXIMUM = config.property("cache.upstream.retry.maximum", 5);
+        CACHE_UPSTREAM_PUBLISH_IDLE = config.property(Duration.class, "cache.upstream.publish.idle",
+            (c, v) -> Duration.parse(v), "PT60S");
         PUBLISH_QOS_MAX = config.property(MqttQoS.class, "publish.qos.max",
             MqttConfiguration::decodePublishQosMax, MqttQoS.EXACTLY_ONCE);
         INSTANCE_ID = config.property(StringSupplier.class, "instance.id",
@@ -196,6 +199,11 @@ public class MqttConfiguration extends Configuration
     public Duration cacheUpstreamRetryDelay()
     {
         return CACHE_UPSTREAM_RETRY_DELAY.get(this);
+    }
+
+    public Duration cacheUpstreamPublishIdle()
+    {
+        return CACHE_UPSTREAM_PUBLISH_IDLE.get(this);
     }
 
     public int cacheUpstreamRetryMaximum()

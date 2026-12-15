@@ -754,6 +754,13 @@ public final class MqttFunctions
                 return this;
             }
 
+            public MqttPublishDataExBuilder topic(
+                String topic)
+            {
+                publishDataExRW.topic(topic);
+                return this;
+            }
+
             public MqttPublishDataExBuilder qos(
                 String qos)
             {
@@ -2785,6 +2792,7 @@ public final class MqttFunctions
         {
             private MqttBinaryFW.Builder correlationRW;
             private final DirectBufferEx correlationRO = new UnsafeBufferEx(0, 0);
+            private String16FW topic;
             private Integer qos;
             private Integer flags;
             private Integer packetId;
@@ -2803,6 +2811,13 @@ public final class MqttFunctions
                 int deferred)
             {
                 this.deferred = deferred;
+                return this;
+            }
+
+            public MqttPublishDataExMatcherBuilder topic(
+                String topic)
+            {
+                this.topic = new String16FW(topic);
                 return this;
             }
 
@@ -2907,6 +2922,7 @@ public final class MqttFunctions
             {
                 final MqttPublishDataExFW publishDataEx = dataEx.publish();
                 return matchDeferred(publishDataEx) &&
+                    matchTopic(publishDataEx) &&
                     matchQos(publishDataEx) &&
                     matchFlags(publishDataEx) &&
                     matchPacketId(publishDataEx) &&
@@ -2922,6 +2938,12 @@ public final class MqttFunctions
                 final MqttPublishDataExFW data)
             {
                 return deferred == null || deferred == data.deferred();
+            }
+
+            private boolean matchTopic(
+                final MqttPublishDataExFW data)
+            {
+                return topic == null || topic.equals(data.topic());
             }
 
             private boolean matchQos(

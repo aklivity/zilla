@@ -23,7 +23,7 @@ stores:
             assertions:
                 - op: putIfAbsent
                   key: "c2Vuc29yL29uZQ#retained"
-                  value: "1;1;1;42;AAAAAAAAAAARAAAAAAAAAAABAQEA////////Af///////wQAAAAAAAAAbWVzc2FnZTE="
+                  value: "1;1;1;44;AAAAAAAAAAARAAAAAAAAAAD//wEBAQD///////8B////////BAAAAAAAAABtZXNzYWdlMQ=="
                   expiration: untracked
 bindings:
     app0:
