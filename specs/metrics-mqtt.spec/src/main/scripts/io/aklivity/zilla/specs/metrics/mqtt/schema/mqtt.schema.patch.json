@@ -58,5 +58,15 @@
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
     "value": "mqtt.cache.upstream.publish.ack.latency"
+  },
+  {
+    "op": "add",
+    "path": "/$defs/telemetry/metrics/items/enum/-",
+    "value": "mqtt.cache.backlog.used.bytes"
+  },
+  {
+    "op": "add",
+    "path": "/$defs/telemetry/metrics/items/enum/-",
+    "value": "mqtt.cache.backlog.oldest.age"
   }
 ]

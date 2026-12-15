@@ -38,7 +38,10 @@ public class MqttMetricGroup implements MetricGroup
         Map.entry(MqttCachePeerPublishStreamsMetric.NAME, (Supplier<Metric>) MqttCachePeerPublishStreamsMetric::new),
         Map.entry(MqttCacheUpstreamPublishStreamsMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamPublishStreamsMetric::new),
         Map.entry(MqttCacheUpstreamInFlightMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamInFlightMetric::new),
-        Map.entry(MqttCacheUpstreamPublishAckLatencyMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamPublishAckLatencyMetric::new)
+        Map.entry(MqttCacheUpstreamPublishAckLatencyMetric.NAME,
+            (Supplier<Metric>) MqttCacheUpstreamPublishAckLatencyMetric::new),
+        Map.entry(MqttCacheBacklogUsedBytesMetric.NAME, (Supplier<Metric>) MqttCacheBacklogUsedBytesMetric::new),
+        Map.entry(MqttCacheBacklogOldestAgeMetric.NAME, (Supplier<Metric>) MqttCacheBacklogOldestAgeMetric::new)
     );
 
     public MqttMetricGroup(
