@@ -26,6 +26,7 @@ import java.nio.charset.StandardCharsets;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.LongFunction;
 import java.util.function.LongUnaryOperator;
 import java.util.function.Supplier;
 import java.util.regex.Matcher;
@@ -78,6 +79,7 @@ import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.config.BindingConfig;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.util.function.LongLongFunction;
 
 public final class McpServerFactory implements McpStreamFactory
@@ -106,6 +108,7 @@ public final class McpServerFactory implements McpStreamFactory
     private static final String STATUS_200 = "200";
     private static final String STATUS_202 = "202";
     private static final String STATUS_400 = "400";
+    private static final String STATUS_404 = "404";
     private static final String STATUS_405 = "405";
     private static final String STATUS_406 = "406";
     private static final String STATUS_410 = "410";
@@ -196,6 +199,7 @@ public final class McpServerFactory implements McpStreamFactory
     private final LongUnaryOperator supplyInitialId;
     private final LongLongFunction<Long> supplyInitialIdByHash;
     private final LongUnaryOperator supplyReplyId;
+    private final LongFunction<GuardHandler> supplyGuard;
     private final int httpTypeId;
     private final int mcpTypeId;
     private final BufferPool decodePool;
@@ -254,6 +258,7 @@ public final class McpServerFactory implements McpStreamFactory
         this.supplyInitialId = context::supplyInitialId;
         this.supplyInitialIdByHash = (bindingId, hash) -> context.supplyInitialId(bindingId, (int) hash);
         this.supplyReplyId = context::supplyReplyId;
+        this.supplyGuard = context::supplyGuard;
         this.bindings = new Long2ObjectHashMap<>();
         this.httpTypeId = context.supplyTypeId(HTTP_TYPE_NAME);
         this.mcpTypeId = context.supplyTypeId(MCP_TYPE_NAME);
@@ -285,7 +290,7 @@ public final class McpServerFactory implements McpStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        McpBindingConfig newBinding = new McpBindingConfig(binding);
+        McpBindingConfig newBinding = new McpBindingConfig(binding, supplyGuard);
         bindings.put(binding.id, newBinding);
     }
 
@@ -363,6 +368,12 @@ public final class McpServerFactory implements McpStreamFactory
                     traceId,
                     extension,
                     sessionId)::onNetMessage;
+                return newStream;
+            }
+
+            if (session != null && session.isIdentityMismatch(binding, authorization))
+            {
+                newStream = new McpRejectHandler(sender, STATUS_404)::onNetBegin;
                 return newStream;
             }
 
@@ -458,13 +469,20 @@ public final class McpServerFactory implements McpStreamFactory
                 }
                 break;
             case "DELETE":
-                newStream = new McpShutdownHandler(
-                    sender,
-                    originId,
-                    routedId,
-                    initialId,
-                    resolvedId,
-                    session)::onNetMessage;
+                if (session == null)
+                {
+                    newStream = new McpRejectHandler(sender, STATUS_404)::onNetBegin;
+                }
+                else
+                {
+                    newStream = new McpShutdownHandler(
+                        sender,
+                        originId,
+                        routedId,
+                        initialId,
+                        resolvedId,
+                        session)::onNetMessage;
+                }
                 break;
             default:
                 newStream = new McpRejectHandler(sender, STATUS_405)::onNetBegin;
@@ -1741,7 +1759,10 @@ public final class McpServerFactory implements McpStreamFactory
             }
             else
             {
-                McpLifecycleStream session = new McpLifecycleStream(this, sessionId);
+                final McpBindingConfig binding = bindings.get(routedId);
+                final GuardHandler guard = binding != null ? binding.guard : null;
+                final String identity = guard != null ? guard.identity(authorization) : null;
+                McpLifecycleStream session = new McpLifecycleStream(this, sessionId, identity);
                 sessions.put(session.sessionId, session);
 
                 assert this.session == null;
@@ -2843,6 +2864,7 @@ public final class McpServerFactory implements McpStreamFactory
     private final class McpLifecycleStream
     {
         private final String sessionId;
+        private final String identity;
         private final Object2ObjectHashMap<String, McpRequestStream> requests;
         private final Object2ObjectHashMap<String, McpRequestStream> elicitations;
 
@@ -2868,15 +2890,26 @@ public final class McpServerFactory implements McpStreamFactory
 
         private McpLifecycleStream(
             McpServer server,
-            String sessionId)
+            String sessionId,
+            String identity)
         {
             this.sessionId = sessionId;
+            this.identity = identity;
             this.requests = new Object2ObjectHashMap<>();
             this.elicitations = new Object2ObjectHashMap<>();
             this.originId = server.routedId;
             this.routedId = server.resolvedId;
             this.initialId = supplyInitialId.applyAsLong(server.resolvedId);
             this.replyId = supplyReplyId.applyAsLong(initialId);
+        }
+
+        private boolean isIdentityMismatch(
+            McpBindingConfig binding,
+            long authorization)
+        {
+            return identity != null &&
+                binding.guard != null &&
+                !identity.equals(binding.guard.identity(authorization));
         }
 
         private void doAppBegin(

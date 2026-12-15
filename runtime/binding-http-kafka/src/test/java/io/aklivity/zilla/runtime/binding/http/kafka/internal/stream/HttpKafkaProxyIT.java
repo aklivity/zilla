@@ -827,4 +827,24 @@ public class HttpKafkaProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.get.items.yaml")
+    @Specification({
+        "${http}/get.items.prefer.wait.overflow/client",
+        "${kafka}/get.items/server"})
+    public void shouldGetItemsWithPreferWaitOverflow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.get.items.yaml")
+    @Specification({
+        "${http}/get.items.if.none.match.oversized/client",
+        "${kafka}/get.items/server"})
+    public void shouldGetItemsWithIfNoneMatchOversized() throws Exception
+    {
+        k3po.finish();
+    }
 }

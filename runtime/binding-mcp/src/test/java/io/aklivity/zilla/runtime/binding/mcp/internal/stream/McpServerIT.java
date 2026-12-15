@@ -242,6 +242,26 @@ public class McpServerIT
     }
 
     @Test
+    @Configuration("server.guarded.subjects.yaml")
+    @Specification({
+        "${net}/lifecycle.shutdown.reject.identity/client",
+        "${app}/lifecycle.shutdown.guarded/server"})
+    public void shouldRejectLifecycleShutdownIdentity() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guarded.subjects.yaml")
+    @Specification({
+        "${net}/lifecycle.shutdown.identity.same/client",
+        "${app}/lifecycle.shutdown.guarded/server"})
+    public void shouldShutdownLifecycleIdentitySame() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.yaml")
     @Specification({
         "${net}/tools.call.aborted/client",
@@ -357,6 +377,15 @@ public class McpServerIT
     @Specification({
         "${net}/lifecycle.events.session.unknown/client"})
     public void shouldRejectLifecycleEventsSessionUnknown() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/lifecycle.shutdown.session.unknown/client"})
+    public void shouldRejectLifecycleShutdownSessionUnknown() throws Exception
     {
         k3po.finish();
     }
@@ -584,6 +613,16 @@ public class McpServerIT
         "${net}/prompts.get.100k.with.progress/client",
         "${app}/prompts.get.100k.with.progress/server"})
     public void shouldGetPromptWith100kMessageWithProgress() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guarded.subjects.yaml")
+    @Specification({
+        "${net}/lifecycle.events.reject.identity/client",
+        "${app}/lifecycle.events.open.guarded/server"})
+    public void shouldRejectLifecycleEventsIdentity() throws Exception
     {
         k3po.finish();
     }

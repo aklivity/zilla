@@ -41,10 +41,12 @@ import io.aklivity.zilla.runtime.binding.http.internal.types.Flyweight;
 public class HpackIntegerFW extends Flyweight
 {
     private static final int[] TWON_TABLE;
+    private static final long OVERFLOW = Integer.MAX_VALUE + 1L;
+    private static final int MAX_SHIFT = 35;
     private final int n;
 
     private int decodedOctets;
-    private int value;
+    private long value;
 
     static
     {
@@ -62,12 +64,12 @@ public class HpackIntegerFW extends Flyweight
 
     public int integer()
     {
-        return value;
+        return (int) Math.min(value, Integer.MAX_VALUE);
     }
 
     public boolean error()
     {
-        return offset() + decodedOctets > maxLimit();
+        return offset() + decodedOctets > maxLimit() || value > Integer.MAX_VALUE;
     }
 
     @Override
@@ -95,21 +97,39 @@ public class HpackIntegerFW extends Flyweight
          *     while B & 128 == 128
          * return I
          */
-        int i = (TWON_TABLE[n] - 1) & buffer().getByte(offset());
-        decodedOctets++;
-        if (i >= TWON_TABLE[n] - 1)
+        if (offset() < maxLimit())
         {
-            int m = 0;
-            int b;
-            do
+            long i = (TWON_TABLE[n] - 1) & buffer().getByte(offset());
+            decodedOctets++;
+            if (i >= TWON_TABLE[n] - 1)
             {
-                b = buffer().getByte(offset() + decodedOctets);
-                decodedOctets++;
-                i = i + (b & 127) * TWON_TABLE[m];
-                m += 7;
-            } while ((b & 128) == 128);
+                int m = 0;
+                int b;
+                do
+                {
+                    if (offset() + decodedOctets >= maxLimit())
+                    {
+                        decodedOctets++;
+                        break;
+                    }
+
+                    b = buffer().getByte(offset() + decodedOctets);
+                    decodedOctets++;
+
+                    final int payload = b & 127;
+                    if (payload != 0)
+                    {
+                        i = m < MAX_SHIFT ? i + ((long) payload << m) : OVERFLOW;
+                    }
+                    m += 7;
+                } while ((b & 128) == 128);
+            }
+            value = i;
         }
-        value = i;
+        else
+        {
+            decodedOctets++;
+        }
 
         checkLimit(limit(), maxLimit);
 

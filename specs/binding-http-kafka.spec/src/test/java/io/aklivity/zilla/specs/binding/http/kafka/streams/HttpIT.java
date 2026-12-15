@@ -647,4 +647,22 @@ public class HttpIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${http}/get.items.prefer.wait.overflow/client",
+        "${http}/get.items.prefer.wait.overflow/server"})
+    public void shouldGetItemsWithPreferWaitOverflow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${http}/get.items.if.none.match.oversized/client",
+        "${http}/get.items.if.none.match.oversized/server"})
+    public void shouldGetItemsWithIfNoneMatchOversized() throws Exception
+    {
+        k3po.finish();
+    }
 }

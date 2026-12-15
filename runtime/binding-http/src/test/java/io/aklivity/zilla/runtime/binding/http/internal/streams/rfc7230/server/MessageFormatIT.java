@@ -279,4 +279,99 @@ public class MessageFormatIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.content.length.zero.with.transfer.encoding/client" })
+    public void shouldRejectRequestContentLengthZeroWithTransferEncoding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.transfer.encoding.with.content.length.zero/client" })
+    public void shouldRejectRequestTransferEncodingWithContentLengthZero() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.content.length.zero.with.content.length/client" })
+    public void shouldRejectRequestContentLengthZeroWithContentLength() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.response.header.value.with.crlf/client",
+        "${app}/reject.response.header.value.with.crlf/server" })
+    public void shouldRejectResponseHeaderValueWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.response.header.name.with.crlf/client",
+        "${app}/reject.response.header.name.with.crlf/server" })
+    public void shouldRejectResponseHeaderNameWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.response.header.value.with.nul/client",
+        "${app}/reject.response.header.value.with.nul/server" })
+    public void shouldRejectResponseHeaderValueWithNul() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.response.status.with.crlf/client",
+        "${app}/reject.response.status.with.crlf/server" })
+    public void shouldRejectResponseStatusWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.response.trailer.value.with.crlf/client",
+        "${app}/reject.response.trailer.value.with.crlf/server" })
+    public void shouldRejectResponseTrailerValueWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.content.length.invalid/client" })
+    public void shouldRejectRequestContentLengthInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.content.length.overflow/client" })
+    public void shouldRejectRequestContentLengthOverflow() throws Exception
+    {
+        k3po.finish();
+    }
 }

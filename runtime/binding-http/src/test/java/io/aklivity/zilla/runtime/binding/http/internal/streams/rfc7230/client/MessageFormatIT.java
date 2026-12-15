@@ -163,4 +163,74 @@ public class MessageFormatIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/reject.request.header.value.with.crlf/client",
+        "${net}/reject.request.header.value.with.crlf/server" })
+    public void shouldRejectRequestHeaderValueWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/reject.request.header.name.with.crlf/client",
+        "${net}/reject.request.header.name.with.crlf/server" })
+    public void shouldRejectRequestHeaderNameWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/reject.request.method.with.crlf/client",
+        "${net}/reject.request.method.with.crlf/server" })
+    public void shouldRejectRequestMethodWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/reject.request.path.with.crlf/client",
+        "${net}/reject.request.path.with.crlf/server" })
+    public void shouldRejectRequestPathWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.exit.yaml")
+    @Specification({
+        "${app}/reject.request.authority.with.crlf/client",
+        "${net}/reject.request.authority.with.crlf/server" })
+    public void shouldRejectRequestAuthorityWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/reject.response.content.length.invalid/client",
+        "${net}/reject.response.content.length.invalid/server" })
+    public void shouldRejectResponseContentLengthInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/reject.response.content.length.overflow/client",
+        "${net}/reject.response.content.length.overflow/server" })
+    public void shouldRejectResponseContentLengthOverflow() throws Exception
+    {
+        k3po.finish();
+    }
 }

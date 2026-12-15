@@ -176,4 +176,74 @@ public class MessageFormatIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.header.value.with.crlf/client",
+        "${app}/reject.response.header.value.with.crlf/server",
+    })
+    public void shouldRejectResponseHeaderValueWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.header.name.with.crlf/client",
+        "${app}/reject.response.header.name.with.crlf/server",
+    })
+    public void shouldRejectResponseHeaderNameWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.header.value.with.nul/client",
+        "${app}/reject.response.header.value.with.nul/server",
+    })
+    public void shouldRejectResponseHeaderValueWithNul() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.transfer.encoding/client",
+        "${app}/reject.response.transfer.encoding/server",
+    })
+    public void shouldRejectResponseTransferEncoding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.trailer.value.with.crlf/client",
+        "${app}/reject.response.trailer.value.with.crlf/server",
+    })
+    public void shouldRejectResponseTrailerValueWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.content.length.invalid/client",
+        "${app}/reject.response.content.length.invalid/server"
+    })
+    public void shouldRejectResponseContentLengthInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.content.length.overflow/client",
+        "${app}/reject.response.content.length.overflow/server"
+    })
+    public void shouldRejectResponseContentLengthOverflow() throws Exception
+    {
+        k3po.finish();
+    }
 }

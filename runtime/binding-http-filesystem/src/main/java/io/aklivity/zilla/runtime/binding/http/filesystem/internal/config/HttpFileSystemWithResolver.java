@@ -46,7 +46,7 @@ public final class HttpFileSystemWithResolver
     private static final int HEADER_METHOD_MASK_GET_DIRECTORY = 1 << READ_DIRECTORY.ordinal();
 
     private static final Pattern PARAMS_PATTERN = Pattern.compile("\\$\\{params\\.([a-zA-Z_]+)\\}");
-    private static final Pattern PREFER_WAIT_PATTERN = Pattern.compile("wait=(\\d+)");
+    private static final Pattern PREFER_WAIT_PATTERN = Pattern.compile("wait=(\\d{1,9})(?!\\d)");
     private static final String8FW HEADER_METHOD_NAME = new String8FW(":method");
     private static final String8FW HEADER_IF_NONE_MATCH_NAME = new String8FW("if-none-match");
     private static final String8FW HEADER_IF_MATCH_NAME = new String8FW("if-match");

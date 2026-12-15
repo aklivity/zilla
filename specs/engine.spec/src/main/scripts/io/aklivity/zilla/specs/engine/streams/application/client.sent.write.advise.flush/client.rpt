@@ -17,6 +17,7 @@
 connect "zilla://streams/app0"
         option zilla:transmission "duplex"
         option zilla:window 8192
+        option zilla:authorization 1L
 connected
 
 write advise zilla:flush

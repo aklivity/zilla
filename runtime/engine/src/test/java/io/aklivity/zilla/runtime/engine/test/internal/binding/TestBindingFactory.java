@@ -33,6 +33,7 @@ import org.agrona.DirectBuffer;
 import org.agrona.MutableDirectBuffer;
 import org.agrona.collections.Long2ObjectHashMap;
 import org.agrona.collections.MutableBoolean;
+import org.agrona.concurrent.UnsafeBuffer;
 
 import io.aklivity.zilla.runtime.engine.Configuration;
 import io.aklivity.zilla.runtime.engine.EngineContext;
@@ -50,6 +51,7 @@ import io.aklivity.zilla.runtime.engine.model.function.ValueConsumer;
 import io.aklivity.zilla.runtime.engine.namespace.NamespacedId;
 import io.aklivity.zilla.runtime.engine.security.Trusted;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
+import io.aklivity.zilla.runtime.engine.test.internal.binding.config.TestAuthorizationConfig;
 import io.aklivity.zilla.runtime.engine.test.internal.binding.config.TestBindingConfig;
 import io.aklivity.zilla.runtime.engine.test.internal.binding.config.TestBindingOptionsConfig;
 import io.aklivity.zilla.runtime.engine.test.internal.binding.config.TestBindingOptionsConfig.CatalogAssertion;
@@ -98,20 +100,17 @@ final class TestBindingFactory implements BindingHandler
     private final Configuration config;
     private final EngineContext context;
     private final TestEventContext event;
+    private static final byte[] EMPTY_EXTENSION = new byte[0];
+
     private final Long2ObjectHashMap<TestBindingConfig> bindings;
+    private final Long2ObjectHashMap<GuardHandler> guards;
+    private final Long2ObjectHashMap<TestAuthorizationConfig> authorizations;
 
     private ConverterHandler valueType;
     private String schema;
     private SchemaConfig catalog;
     private List<CatalogHandler> catalogs;
     private List<CatalogAssertion> catalogAssertions;
-    private GuardHandler guard;
-    private String credentials;
-    private String callbackUri;
-    private Map<String, String> callbackParams;
-    private String expectIdentity;
-    private String expectCredentials;
-    private Map<String, String> attributes;
     private List<Event> events;
     private int eventIndex;
     private VaultHandler vault;
@@ -128,6 +127,8 @@ final class TestBindingFactory implements BindingHandler
         this.context = context;
         this.event = new TestEventContext(context);
         this.bindings = new Long2ObjectHashMap<>();
+        this.guards = new Long2ObjectHashMap<>();
+        this.authorizations = new Long2ObjectHashMap<>();
     }
 
     public void attach(
@@ -164,13 +165,8 @@ final class TestBindingFactory implements BindingHandler
             if (options.authorization != null)
             {
                 int guardId = context.supplyTypeId(options.authorization.name);
-                this.guard = context.supplyGuard(NamespacedId.id(namespaceId, guardId));
-                this.credentials = options.authorization.credentials;
-                this.callbackUri = options.authorization.callback;
-                this.callbackParams = options.authorization.callbackParams;
-                this.expectIdentity = options.authorization.expectIdentity;
-                this.expectCredentials = options.authorization.expectCredentials;
-                this.attributes = options.authorization.attributes;
+                guards.put(binding.id, context.supplyGuard(NamespacedId.id(namespaceId, guardId)));
+                authorizations.put(binding.id, options.authorization);
             }
 
             this.events = options.events;
@@ -227,6 +223,8 @@ final class TestBindingFactory implements BindingHandler
         BindingConfig binding)
     {
         bindings.remove(binding.id);
+        guards.remove(binding.id);
+        authorizations.remove(binding.id);
     }
 
     @Override
@@ -247,7 +245,7 @@ final class TestBindingFactory implements BindingHandler
 
         TestBindingConfig binding = bindings.get(routedId);
 
-        if (guard == null)
+        if (guards.get(routedId) == null)
         {
             authorization = begin.authorization();
             TestRouteConfig route = binding != null ? binding.resolve(authorization) : null;
@@ -316,6 +314,8 @@ final class TestBindingFactory implements BindingHandler
         private int replyCap;
 
         private TestTarget target;
+        private byte[] initialExtension = EMPTY_EXTENSION;
+        private long initialAuthorization;
         private boolean pendingBegin;
         private long pendingTraceId;
 
@@ -339,20 +339,23 @@ final class TestBindingFactory implements BindingHandler
             long traceId,
             long authorization)
         {
+            final GuardHandler guard = guards.get(routedId);
+            final TestAuthorizationConfig config = authorizations.get(routedId);
+
             if (guard == null)
             {
                 onAuthorized(traceId, authorization);
             }
             else
             {
-                guard.reauthorize(traceId, routedId, 0, credentials, new LongCompletionCallback()
+                guard.reauthorize(traceId, routedId, 0, config.credentials, new LongCompletionCallback()
                 {
                     @Override
                     public void completed(
                         long contextId,
                         long sessionId)
                     {
-                        if (sessionId == NEEDS_PREAUTHORIZE && callbackUri != null)
+                        if (sessionId == NEEDS_PREAUTHORIZE && config.callback != null)
                         {
                             doPreauthorizeAndCallback(traceId);
                         }
@@ -376,14 +379,17 @@ final class TestBindingFactory implements BindingHandler
         private void doPreauthorizeAndCallback(
             long traceId)
         {
-            String url = guard.preauthorize(traceId, routedId, 0, callbackUri);
+            final GuardHandler guard = guards.get(routedId);
+            final TestAuthorizationConfig config = authorizations.get(routedId);
+
+            String url = guard.preauthorize(traceId, routedId, 0, config.callback);
             if (url == null)
             {
                 onAuthorized(traceId, NOT_AUTHORIZED);
                 return;
             }
 
-            String callbackResponse = buildCallbackResponse(callbackUri, url, callbackParams);
+            String callbackResponse = buildCallbackResponse(config.callback, url, config.callbackParams);
             guard.reauthorize(traceId, routedId, 0, callbackResponse, new LongCompletionCallback()
             {
                 @Override
@@ -409,6 +415,7 @@ final class TestBindingFactory implements BindingHandler
             long sessionId)
         {
             authorization = sessionId;
+            initialAuthorization = sessionId;
 
             TestBindingConfig binding = bindings.get(routedId);
             TestRouteConfig route = binding != null ? binding.resolve(authorization) : null;
@@ -487,6 +494,8 @@ final class TestBindingFactory implements BindingHandler
             BeginFW begin)
         {
             long traceId = begin.traceId();
+
+            initialExtension = copyOf(begin.extension());
 
             doAuthorize(traceId, authorization);
 
@@ -594,6 +603,12 @@ final class TestBindingFactory implements BindingHandler
                     }
                 }
             }
+
+            final GuardHandler guard = guards.get(routedId);
+            final TestAuthorizationConfig config = authorizations.get(routedId);
+            final Map<String, String> attributes = config != null ? config.attributes : null;
+            final String expectIdentity = config != null ? config.expectIdentity : null;
+            final String expectCredentials = config != null ? config.expectCredentials : null;
 
             if (guard != null && attributes != null && !attributes.isEmpty())
             {
@@ -832,9 +847,10 @@ final class TestBindingFactory implements BindingHandler
         }
 
         private void doReplyBegin(
-            long traceId)
+            long traceId,
+            byte[] extension)
         {
-            doBegin(source, originId, routedId, replyId, replySeq, replyAck, replyMax, traceId);
+            doBegin(source, originId, routedId, replyId, replySeq, replyAck, replyMax, traceId, extension);
         }
 
         private void doReplyData(
@@ -844,7 +860,7 @@ final class TestBindingFactory implements BindingHandler
             OctetsFW payload)
         {
             doData(source, originId, routedId, replyId, replySeq, replyAck, replyMax, replyBud,
-                    traceId, flags, reserved, payload);
+                    traceId, 0L, flags, reserved, payload);
 
             replySeq += reserved;
         }
@@ -852,20 +868,20 @@ final class TestBindingFactory implements BindingHandler
         private void doReplyEnd(
             long traceId)
         {
-            doEnd(source, originId, routedId, replyId, replySeq, replyAck, replyPad, traceId);
+            doEnd(source, originId, routedId, replyId, replySeq, replyAck, replyPad, traceId, 0L);
         }
 
         private void doReplyAbort(
             long traceId)
         {
-            doAbort(source, originId, routedId, replyId, replySeq, replyAck, replyPad, traceId);
+            doAbort(source, originId, routedId, replyId, replySeq, replyAck, replyPad, traceId, 0L);
         }
 
         private void doReplyFlush(
             long traceId,
             int reserved)
         {
-            doFlush(source, originId, routedId, replyId, replySeq, replyAck, replyPad, traceId, replyBud, reserved);
+            doFlush(source, originId, routedId, replyId, replySeq, replyAck, replyPad, traceId, 0L, replyBud, reserved);
         }
 
         private final class TestTarget
@@ -981,7 +997,7 @@ final class TestBindingFactory implements BindingHandler
             {
                 long traceId = begin.traceId();
 
-                source.doReplyBegin(traceId);
+                source.doReplyBegin(traceId, copyOf(begin.extension()));
             }
 
             private void onReplyData(
@@ -1026,7 +1042,8 @@ final class TestBindingFactory implements BindingHandler
             private void doInitialBegin(
                 long traceId)
             {
-                target = newStream(this::onMessage, originId, routedId, initialId, initialSeq, initialAck, initialMax, traceId);
+                target = newStream(this::onMessage, originId, routedId, initialId, initialSeq, initialAck, initialMax, traceId,
+                        source.initialAuthorization, source.initialExtension);
             }
 
             private void doInitialData(
@@ -1036,7 +1053,7 @@ final class TestBindingFactory implements BindingHandler
                 OctetsFW payload)
             {
                 doData(target, originId, routedId, initialId, initialSeq, initialAck, initialMax, initialBud,
-                        traceId, flags, reserved, payload);
+                        traceId, source.initialAuthorization, flags, reserved, payload);
 
                 initialSeq += reserved;
             }
@@ -1044,20 +1061,23 @@ final class TestBindingFactory implements BindingHandler
             private void doInitialEnd(
                 long traceId)
             {
-                doEnd(target, originId, routedId, initialId, initialSeq, initialAck, initialMax, traceId);
+                doEnd(target, originId, routedId, initialId, initialSeq, initialAck, initialMax, traceId,
+                        source.initialAuthorization);
             }
 
             private void doInitialAbort(
                 long traceId)
             {
-                doAbort(target, originId, routedId, initialId, initialSeq, initialAck, initialMax, traceId);
+                doAbort(target, originId, routedId, initialId, initialSeq, initialAck, initialMax, traceId,
+                        source.initialAuthorization);
             }
 
             private void doInitialFlush(
                 long traceId,
                 int reserved)
             {
-                doFlush(target, originId, routedId, initialId, initialSeq, initialAck, initialMax, traceId, initialBud, reserved);
+                doFlush(target, originId, routedId, initialId, initialSeq, initialAck, initialMax, traceId,
+                        source.initialAuthorization, initialBud, reserved);
             }
 
             private void doReplyReset(
@@ -1092,6 +1112,17 @@ final class TestBindingFactory implements BindingHandler
         }
     }
 
+    private static byte[] copyOf(
+        OctetsFW extension)
+    {
+        final byte[] copy = extension.sizeof() > 0 ? new byte[extension.sizeof()] : EMPTY_EXTENSION;
+        if (copy.length > 0)
+        {
+            extension.buffer().getBytes(extension.offset(), copy);
+        }
+        return copy;
+    }
+
     private MessageConsumer newStream(
         MessageConsumer source,
         long originId,
@@ -1100,12 +1131,14 @@ final class TestBindingFactory implements BindingHandler
         long sequence,
         long acknowledge,
         int maximum,
-        long traceId)
+        long traceId,
+        long authorization,
+        byte[] extension)
     {
         MutableDirectBuffer writeBuffer = context.writeBuffer();
         BindingHandler streamFactory = context.streamFactory();
 
-        BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+        BeginFW.Builder builder = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
                 .originId(originId)
                 .routedId(routedId)
                 .streamId(streamId)
@@ -1113,8 +1146,15 @@ final class TestBindingFactory implements BindingHandler
                 .acknowledge(acknowledge)
                 .maximum(maximum)
                 .traceId(traceId)
-                .affinity(0L)
-                .build();
+                .authorization(authorization)
+                .affinity(0L);
+
+        if (extension.length > 0)
+        {
+            builder.extension(new UnsafeBuffer(extension), 0, extension.length);
+        }
+
+        BeginFW begin = builder.build();
 
         MessageConsumer stream =
                 streamFactory.newStream(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof(), source);
@@ -1132,11 +1172,12 @@ final class TestBindingFactory implements BindingHandler
         long sequence,
         long acknowledge,
         int maximum,
-        long traceId)
+        long traceId,
+        byte[] extension)
     {
         MutableDirectBuffer writeBuffer = context.writeBuffer();
 
-        BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
+        BeginFW.Builder builder = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
                 .originId(originId)
                 .routedId(routedId)
                 .streamId(streamId)
@@ -1144,8 +1185,14 @@ final class TestBindingFactory implements BindingHandler
                 .acknowledge(acknowledge)
                 .maximum(maximum)
                 .traceId(traceId)
-                .affinity(0L)
-                .build();
+                .affinity(0L);
+
+        if (extension.length > 0)
+        {
+            builder.extension(new UnsafeBuffer(extension), 0, extension.length);
+        }
+
+        BeginFW begin = builder.build();
 
         stream.accept(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof());
     }
@@ -1160,6 +1207,7 @@ final class TestBindingFactory implements BindingHandler
         int maximum,
         long budgetId,
         long traceId,
+        long authorization,
         int flags,
         int reserved,
         OctetsFW payload)
@@ -1174,6 +1222,7 @@ final class TestBindingFactory implements BindingHandler
                 .acknowledge(acknowledge)
                 .maximum(maximum)
                 .traceId(traceId)
+                .authorization(authorization)
                 .flags(flags)
                 .budgetId(budgetId)
                 .reserved(reserved)
@@ -1191,7 +1240,8 @@ final class TestBindingFactory implements BindingHandler
         long sequence,
         long acknowledge,
         int maximum,
-        long traceId)
+        long traceId,
+        long authorization)
     {
         MutableDirectBuffer writeBuffer = context.writeBuffer();
 
@@ -1203,6 +1253,7 @@ final class TestBindingFactory implements BindingHandler
                 .acknowledge(acknowledge)
                 .maximum(maximum)
                 .traceId(traceId)
+                .authorization(authorization)
                 .build();
 
         stream.accept(end.typeId(), end.buffer(), end.offset(), end.sizeof());
@@ -1216,7 +1267,8 @@ final class TestBindingFactory implements BindingHandler
         long sequence,
         long acknowledge,
         int maximum,
-        long traceId)
+        long traceId,
+        long authorization)
     {
         MutableDirectBuffer writeBuffer = context.writeBuffer();
 
@@ -1228,6 +1280,7 @@ final class TestBindingFactory implements BindingHandler
                 .acknowledge(acknowledge)
                 .maximum(maximum)
                 .traceId(traceId)
+                .authorization(authorization)
                 .build();
 
         stream.accept(abort.typeId(), abort.buffer(), abort.offset(), abort.sizeof());
@@ -1242,6 +1295,7 @@ final class TestBindingFactory implements BindingHandler
         long acknowledge,
         int maximum,
         long traceId,
+        long authorization,
         long budgetId,
         int reserved)
     {
@@ -1255,6 +1309,7 @@ final class TestBindingFactory implements BindingHandler
                 .acknowledge(acknowledge)
                 .maximum(maximum)
                 .traceId(traceId)
+                .authorization(authorization)
                 .budgetId(budgetId)
                 .reserved(reserved)
                 .build();

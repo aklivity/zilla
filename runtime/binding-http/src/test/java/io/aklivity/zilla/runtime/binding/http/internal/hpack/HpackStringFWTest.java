@@ -18,6 +18,7 @@ package io.aklivity.zilla.runtime.binding.http.internal.hpack;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import java.util.stream.IntStream;
 
@@ -140,5 +141,26 @@ public class HpackStringFWTest
         assertFalse(fw.huffman());
         assertEquals(valueBuf, fw.payload());
         assertEquals(value.length() + 4, fw.limit());
+    }
+
+    @Test
+    public void decodeLengthOverflowingLimit()
+    {
+        // length = 2^31 - 1 would overflow limit arithmetic
+        byte[] bytes = new byte[] {0x7f, (byte) 0x80, (byte) 0xff, (byte) 0xff, (byte) 0xff, 0x07, 0x00};
+        DirectBuffer buffer = new UnsafeBuffer(bytes);
+        HpackStringFW fw = new HpackStringFW().wrap(buffer, 0, buffer.capacity());
+
+        assertTrue(fw.error());
+    }
+
+    @Test
+    public void decodeLengthOverflowingInt()
+    {
+        byte[] bytes = new byte[] {0x7f, (byte) 0xff, (byte) 0xff, (byte) 0xff, (byte) 0xff, 0x07, 0x00};
+        DirectBuffer buffer = new UnsafeBuffer(bytes);
+        HpackStringFW fw = new HpackStringFW().wrap(buffer, 0, buffer.capacity());
+
+        assertTrue(fw.error());
     }
 }

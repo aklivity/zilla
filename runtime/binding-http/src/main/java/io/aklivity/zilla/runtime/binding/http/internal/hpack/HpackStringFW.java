@@ -53,7 +53,7 @@ public class HpackStringFW extends Flyweight
 
     public boolean error()
     {
-        return integerRO.error() || integerRO.limit() + integerRO.integer() > maxLimit();
+        return integerRO.error() || (long) integerRO.limit() + integerRO.integer() > maxLimit();
     }
 
     @Override

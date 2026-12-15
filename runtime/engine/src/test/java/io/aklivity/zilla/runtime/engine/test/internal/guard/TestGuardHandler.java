@@ -23,37 +23,37 @@ import java.time.Duration;
 import java.time.Instant;
 import java.util.List;
 import java.util.Map;
+import java.util.function.Function;
 
 import org.agrona.collections.Long2LongHashMap;
+import org.agrona.collections.Long2ObjectHashMap;
 import org.agrona.collections.MutableLong;
 
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.test.internal.guard.config.TestGuardOptionsConfig;
+import io.aklivity.zilla.runtime.engine.test.internal.guard.config.TestGuardSubjectConfig;
 
 public final class TestGuardHandler implements GuardHandler
 {
-    private final String credentials;
+    private final List<TestGuardSubjectConfig> subjects;
     private final Duration challenge;
     private final Duration lifetime;
-    private final String identity;
-    private final List<String> roles;
-    private final Map<String, String> attributes;
     private final String preauthorize;
 
     private final Long2LongHashMap sessions;
+    private final Long2ObjectHashMap<TestGuardSubjectConfig> sessionSubjects;
     private final MutableLong nextSessionId;
 
     public TestGuardHandler(
         TestGuardConfig config)
     {
-        this.credentials = config.options != null ? config.options.credentials : null;
+        this.subjects = supplySubjects(config);
         this.lifetime = config.options != null ? config.options.lifetime : DEFAULT_LIFETIME_FOREVER;
         this.challenge = config.options != null ? config.options.challenge : DEFAULT_CHALLENGE_NEVER;
-        this.identity = config.options != null ? config.options.identity : DEFAULT_IDENTITY;
-        this.roles = config.options != null ? config.options.roles : null;
         this.preauthorize = config.options != null ? config.options.preauthorize : null;
         this.sessions = new Long2LongHashMap(-1L);
+        this.sessionSubjects = new Long2ObjectHashMap<>();
         this.nextSessionId = new MutableLong(1L);
-        this.attributes = config.options != null ? config.options.attributes : null;
     }
 
     @Override
@@ -65,9 +65,9 @@ public final class TestGuardHandler implements GuardHandler
     {
         long sessionId = NOT_AUTHORIZED;
 
-        if (this.credentials != null && this.credentials.equals(credentials))
+        if (subject(credentials) != null)
         {
-            sessionId = createSession();
+            sessionId = createSession(subject(credentials));
         }
         else if (preauthorize != null)
         {
@@ -77,7 +77,7 @@ public final class TestGuardHandler implements GuardHandler
             }
             else if (credentials.contains("code="))
             {
-                sessionId = createSession();
+                sessionId = createSession(subjects.get(0));
             }
         }
 
@@ -94,7 +94,8 @@ public final class TestGuardHandler implements GuardHandler
         return preauthorize;
     }
 
-    private long createSession()
+    private long createSession(
+        TestGuardSubjectConfig subject)
     {
         long expiresAt = DEFAULT_LIFETIME_FOREVER.equals(lifetime)
                 ? EXPIRES_NEVER
@@ -102,6 +103,7 @@ public final class TestGuardHandler implements GuardHandler
 
         long sessionId = nextSessionId.value++;
         sessions.put(sessionId, expiresAt);
+        sessionSubjects.put(sessionId, subject);
         return sessionId;
     }
 
@@ -110,13 +112,14 @@ public final class TestGuardHandler implements GuardHandler
         long sessionId)
     {
         sessions.remove(sessionId);
+        sessionSubjects.remove(sessionId);
     }
 
     @Override
     public String identity(
         long sessionId)
     {
-        return identity;
+        return subject(sessionId).identity;
     }
 
     @Override
@@ -124,6 +127,7 @@ public final class TestGuardHandler implements GuardHandler
         long sessionId,
         String name)
     {
+        final Map<String, String> attributes = subject(sessionId).attributes;
         return attributes != null ? attributes.get(name) : null;
     }
 
@@ -131,7 +135,7 @@ public final class TestGuardHandler implements GuardHandler
     public String credentials(
         long sessionId)
     {
-        return credentials;
+        return subject(sessionId).credentials;
     }
 
     @Override
@@ -163,7 +167,38 @@ public final class TestGuardHandler implements GuardHandler
         long sessionId,
         List<String> roles)
     {
-        return (sessionId == 0L && credentials == null || sessions.containsKey(sessionId)) &&
-                (this.roles == null || this.roles.containsAll(roles));
+        final TestGuardSubjectConfig subject = subject(sessionId);
+        return (sessionId == 0L && subject.credentials == null || sessions.containsKey(sessionId)) &&
+                (subject.roles == null || subject.roles.containsAll(roles));
+    }
+
+    private TestGuardSubjectConfig subject(
+        String credentials)
+    {
+        return subjects.stream()
+            .filter(s -> s.credentials != null && s.credentials.equals(credentials))
+            .findFirst()
+            .orElse(null);
+    }
+
+    private TestGuardSubjectConfig subject(
+        long sessionId)
+    {
+        return sessionSubjects.getOrDefault(sessionId, subjects.get(0));
+    }
+
+    private static List<TestGuardSubjectConfig> supplySubjects(
+        TestGuardConfig config)
+    {
+        final TestGuardOptionsConfig options = config.options;
+
+        return options != null && options.subjects != null
+            ? options.subjects
+            : List.of(TestGuardSubjectConfig.builder(Function.<TestGuardSubjectConfig>identity())
+                .identity(options != null ? options.identity : DEFAULT_IDENTITY)
+                .credentials(options != null ? options.credentials : null)
+                .roles(options != null ? options.roles : null)
+                .attributes(options != null ? options.attributes : null)
+                .build());
     }
 }

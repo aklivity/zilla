@@ -71,12 +71,15 @@ public final class HttpKafkaWithResolver
     private static final String16FW HEADER_VALUE_METHOD_GET = new String16FW("GET");
     private static final String16FW HEADER_VALUE_CONTENT_TYPE_APPLICATION_JSON = new String16FW("application/json");
 
+    private static final int ETAG_PROGRESS_MAXIMUM = 254;
+    private static final int ETAG_BUFFER_CAPACITY = ETAG_PROGRESS_MAXIMUM + Short.BYTES;
+
     private static final Pattern HEADER_VALUE_PREFER_WAIT_PATTERN =
-            Pattern.compile("(^|;)\\s*wait=(?<wait>\\d+)(;|$)");
+            Pattern.compile("(^|;)\\s*wait=(?<wait>\\d{1,9})(;|$)");
     private static final Pattern HEADER_VALUE_PREFER_ASYNC_PATTERN =
             Pattern.compile("(^|;)\\s*respond-async(;|$)");
     private static final Pattern HEADER_VALUE_ETAG_PATTERN =
-            Pattern.compile("(?<etag>(?<progress>[a-zA-Z0-9\\-_=]+)(/(?<ifmatch>.*))?)");
+            Pattern.compile("(?<etag>(?<progress>[a-zA-Z0-9\\-_=]{1," + ETAG_PROGRESS_MAXIMUM + "})(/(?<ifmatch>.*))?)");
 
     private static final OctetsFW MERGE_HEADER_JSON_ARRAY = new OctetsFW().wrap(new String8FW("[").value(), 0, 1);
     private static final OctetsFW MERGE_SEPARATOR_JSON_ARRAY = new OctetsFW().wrap(new String8FW(",").value(), 0, 1);
@@ -162,7 +165,7 @@ public final class HttpKafkaWithResolver
     }
 
     private final String16FW.Builder stringRW = new String16FW.Builder()
-            .wrap(new UnsafeBuffer(new byte[256]), 0, 256);
+            .wrap(new UnsafeBuffer(new byte[ETAG_BUFFER_CAPACITY]), 0, ETAG_BUFFER_CAPACITY);
 
     private final HttpKafkaEtagHelper etagHelper = new HttpKafkaEtagHelper();
 

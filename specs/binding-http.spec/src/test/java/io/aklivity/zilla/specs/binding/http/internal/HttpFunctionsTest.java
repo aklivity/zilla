@@ -27,6 +27,7 @@ import static io.aklivity.zilla.specs.binding.http.internal.HttpFunctions.random
 import static io.aklivity.zilla.specs.binding.http.internal.HttpFunctions.randomInvalidVersion;
 import static io.aklivity.zilla.specs.binding.http.internal.HttpFunctions.randomMethodNot;
 import static io.aklivity.zilla.specs.binding.http.internal.HttpFunctions.randomizeLetterCase;
+import static io.aklivity.zilla.specs.binding.http.internal.HttpFunctions.unescape;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.assertEquals;
@@ -116,6 +117,30 @@ public class HttpFunctionsTest
 
         assertNotNull(bytes);
         assertEquals(42, bytes.length);
+    }
+
+    @Test
+    public void shouldUnescapeControlCharacters() throws Exception
+    {
+        assertEquals("a\r\nb: c\0d\te\\f", unescape("a\\r\\nb: c\\0d\\te\\\\f"));
+    }
+
+    @Test
+    public void shouldUnescapeValueWithoutEscapes() throws Exception
+    {
+        assertEquals("text/html; charset=UTF-8", unescape("text/html; charset=UTF-8"));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void shouldNotUnescapeUnknownEscape() throws Exception
+    {
+        unescape("a\\xb");
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void shouldNotUnescapeTrailingBackslash() throws Exception
+    {
+        unescape("a\\");
     }
 
     @Test

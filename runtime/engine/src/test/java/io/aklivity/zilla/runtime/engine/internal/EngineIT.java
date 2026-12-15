@@ -26,6 +26,7 @@ import org.junit.rules.DisableOnDebug;
 import org.junit.rules.TestRule;
 import org.junit.rules.Timeout;
 
+import io.aklivity.k3po.runtime.junit.annotation.ScriptProperty;
 import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
@@ -52,6 +53,7 @@ public class EngineIT
 
     @Test
     @Configuration("server.yaml")
+    @ScriptProperty("authorization 1L")
     @Specification({
         "${net}/handshake/client",
         "${app}/handshake/server"})
@@ -62,6 +64,7 @@ public class EngineIT
 
     @Test
     @Configure(name = ENGINE_LOCAL_CONFIG_URI_NAME, value = "src/main/resources/config/local.server.yaml")
+    @ScriptProperty("authorization 1L")
     @Specification({
         "${net}/handshake/client",
         "${app}/handshake/server"})
@@ -73,6 +76,7 @@ public class EngineIT
     @Test
     @Configuration("server.yaml")
     @Configure(name = ENGINE_ROUTER_NAME, value = "test")
+    @ScriptProperty("authorization 1L")
     @Specification({
         "${net}/handshake/client",
         "${app}/handshake/server"})

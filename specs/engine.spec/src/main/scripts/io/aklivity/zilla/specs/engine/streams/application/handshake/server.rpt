@@ -14,9 +14,12 @@
 # under the License.
 #
 
+property authorization 0L
+
 accept "zilla://streams/app0"
        option zilla:transmission "duplex"
        option zilla:window 8192
+       option zilla:authorization ${authorization}
 
 accepted
 connected

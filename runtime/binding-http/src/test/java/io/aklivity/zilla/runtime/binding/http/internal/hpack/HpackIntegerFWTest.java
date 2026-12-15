@@ -16,6 +16,8 @@
 package io.aklivity.zilla.runtime.binding.http.internal.hpack;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.agrona.DirectBuffer;
 import org.agrona.MutableDirectBuffer;
@@ -193,5 +195,59 @@ public class HpackIntegerFWTest
         assertEquals(value, got);
         assertEquals(3, fw.limit());
         assertEquals(1, fw.sizeof());
+    }
+
+    @Test
+    public void decodeMaximumInteger()
+    {
+        // 2^31 - 1 using a 7-bit prefix
+        byte[] bytes = new byte[] {(byte) 0x7f, (byte) 0x80, (byte) 0xff, (byte) 0xff, (byte) 0xff, 0x07};
+        DirectBuffer buffer = new UnsafeBuffer(bytes);
+        HpackIntegerFW fw = new HpackIntegerFW(7).wrap(buffer, 0, buffer.capacity());
+
+        assertFalse(fw.error());
+        assertEquals(Integer.MAX_VALUE, fw.integer());
+        assertEquals(6, fw.limit());
+    }
+
+    @Test
+    public void decodeIntegerOverflowingInt()
+    {
+        // 2^31 + 126 using a 7-bit prefix
+        byte[] bytes = new byte[] {(byte) 0x7f, (byte) 0xff, (byte) 0xff, (byte) 0xff, (byte) 0xff, 0x07};
+        DirectBuffer buffer = new UnsafeBuffer(bytes);
+        HpackIntegerFW fw = new HpackIntegerFW(7).wrap(buffer, 0, buffer.capacity());
+
+        assertTrue(fw.error());
+        assertEquals(Integer.MAX_VALUE, fw.integer());
+    }
+
+    @Test
+    public void decodeIntegerOverflowingLong()
+    {
+        // continuation octets beyond the width of a long
+        byte[] bytes = new byte[16];
+        bytes[0] = (byte) 0xff;
+        for (int i = 1; i < 14; i++)
+        {
+            bytes[i] = (byte) 0xff;
+        }
+        bytes[14] = 0x01;
+        DirectBuffer buffer = new UnsafeBuffer(bytes);
+        HpackIntegerFW fw = new HpackIntegerFW(8).wrap(buffer, 0, buffer.capacity());
+
+        assertTrue(fw.error());
+        assertEquals(Integer.MAX_VALUE, fw.integer());
+    }
+
+    @Test
+    public void decodeIntegerTruncatedByContinuation()
+    {
+        // every octet signals continuation, running out of bytes
+        byte[] bytes = new byte[] {(byte) 0x7f, (byte) 0x80, (byte) 0x80};
+        DirectBuffer buffer = new UnsafeBuffer(bytes);
+        HpackIntegerFW fw = new HpackIntegerFW(7).wrap(buffer, 0, buffer.capacity());
+
+        assertTrue(fw.error());
     }
 }

@@ -171,4 +171,119 @@ public class MessageFormatIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/reject.request.header.value.with.crlf/client",
+        "${app}/reject.request.header.value.with.crlf/server" })
+    public void shouldRejectRequestHeaderValueWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.request.header.name.with.crlf/client",
+        "${app}/reject.request.header.name.with.crlf/server" })
+    public void shouldRejectRequestHeaderNameWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.request.method.with.crlf/client",
+        "${app}/reject.request.method.with.crlf/server" })
+    public void shouldRejectRequestMethodWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.request.path.with.crlf/client",
+        "${app}/reject.request.path.with.crlf/server" })
+    public void shouldRejectRequestPathWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.request.authority.with.crlf/client",
+        "${app}/reject.request.authority.with.crlf/server" })
+    public void shouldRejectRequestAuthorityWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.header.value.with.crlf/client",
+        "${app}/reject.response.header.value.with.crlf/server"
+    })
+    public void shouldRejectResponseHeaderValueWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.header.name.with.crlf/client",
+        "${app}/reject.response.header.name.with.crlf/server"
+    })
+    public void shouldRejectResponseHeaderNameWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.header.value.with.nul/client",
+        "${app}/reject.response.header.value.with.nul/server"
+    })
+    public void shouldRejectResponseHeaderValueWithNul() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.status.with.crlf/client",
+        "${app}/reject.response.status.with.crlf/server"
+    })
+    public void shouldRejectResponseStatusWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.trailer.value.with.crlf/client",
+        "${app}/reject.response.trailer.value.with.crlf/server"
+    })
+    public void shouldRejectResponseTrailerValueWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.content.length.invalid/client",
+        "${app}/reject.response.content.length.invalid/server"
+    })
+    public void shouldRejectResponseContentLengthInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/reject.response.content.length.overflow/client",
+        "${app}/reject.response.content.length.overflow/server"
+    })
+    public void shouldRejectResponseContentLengthOverflow() throws Exception
+    {
+        k3po.finish();
+    }
 }

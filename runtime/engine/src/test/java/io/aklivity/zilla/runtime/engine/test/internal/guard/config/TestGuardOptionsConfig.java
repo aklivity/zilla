@@ -31,6 +31,7 @@ public final class TestGuardOptionsConfig extends OptionsConfig
     public final String identity;
     public final List<String> roles;
     public final Map<String, String> attributes;
+    public final List<TestGuardSubjectConfig> subjects;
     public final String preauthorize;
 
     public static TestGuardOptionsConfigBuilder<TestGuardOptionsConfig> builder()
@@ -51,6 +52,7 @@ public final class TestGuardOptionsConfig extends OptionsConfig
         String identity,
         List<String> roles,
         Map<String, String> attributes,
+        List<TestGuardSubjectConfig> subjects,
         String preauthorize)
     {
         this.credentials = credentials;
@@ -59,6 +61,7 @@ public final class TestGuardOptionsConfig extends OptionsConfig
         this.identity = identity;
         this.roles = roles;
         this.attributes = attributes;
+        this.subjects = subjects;
         this.preauthorize = preauthorize;
     }
 }
