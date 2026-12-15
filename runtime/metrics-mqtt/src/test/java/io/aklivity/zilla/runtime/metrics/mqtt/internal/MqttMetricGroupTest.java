@@ -52,7 +52,9 @@ public class MqttMetricGroupTest
             "mqtt.cache.peer.publish.streams",
             "mqtt.cache.upstream.publish.streams",
             "mqtt.cache.upstream.in.flight",
-            "mqtt.cache.upstream.publish.ack.latency"
+            "mqtt.cache.upstream.publish.ack.latency",
+            "mqtt.cache.backlog.used.bytes",
+            "mqtt.cache.backlog.oldest.age"
         ));
     }
 
@@ -284,6 +286,64 @@ public class MqttMetricGroupTest
         assertThat(context, instanceOf(MqttCacheUpstreamPublishAckLatencyMetricContext.class));
         assertThat(context.group(), equalTo("mqtt"));
         assertThat(context.kind(), equalTo(Metric.Kind.HISTOGRAM));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheBacklogUsedBytes()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.backlog.used.bytes");
+
+        assertThat(metric, instanceOf(MqttCacheBacklogUsedBytesMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.backlog.used.bytes"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(metric.unit(), equalTo(Metric.Unit.BYTES));
+        assertThat(metric.description(), equalTo("MQTT cache backlog bytes reserved from its oldest unreleased entry"));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheBacklogUsedBytesContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.backlog.used.bytes");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCacheBacklogUsedBytesMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheBacklogOldestAge()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.backlog.oldest.age");
+
+        assertThat(metric, instanceOf(MqttCacheBacklogOldestAgeMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.backlog.oldest.age"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(metric.unit(), equalTo(Metric.Unit.NANOSECONDS));
+        assertThat(metric.description(), equalTo("MQTT cache backlog age of its oldest unreleased entry"));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheBacklogOldestAgeContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.backlog.oldest.age");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCacheBacklogOldestAgeMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.GAUGE));
         assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
         assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
     }

@@ -18,6 +18,7 @@ package io.aklivity.zilla.runtime.binding.mqtt.internal.cache;
 import java.io.File;
 import java.nio.MappedByteBuffer;
 import java.nio.file.Path;
+import java.util.function.LongSupplier;
 
 import org.agrona.IoUtil;
 import org.agrona.collections.Long2LongHashMap;
@@ -34,6 +35,8 @@ public final class MqttCacheBacklog implements MqttCacheRegion, AutoCloseable
     private final UnsafeBufferEx buffer;
     private final int capacity;
     private final LongArrayQueue sequences = new LongArrayQueue();
+    private final LongArrayQueue reservedAt = new LongArrayQueue();
+    private final LongSupplier clock;
     private final Long2LongHashMap references = new Long2LongHashMap(NO_REFERENCES);
 
     private long head;
@@ -45,6 +48,15 @@ public final class MqttCacheBacklog implements MqttCacheRegion, AutoCloseable
         Path path,
         int capacity)
     {
+        this(path, capacity, System::nanoTime);
+    }
+
+    public MqttCacheBacklog(
+        Path path,
+        int capacity,
+        LongSupplier clock)
+    {
+        this.clock = clock;
         this.file = path.toFile();
         this.capacity = capacity;
         IoUtil.delete(file, true);
@@ -85,6 +97,7 @@ public final class MqttCacheBacklog implements MqttCacheRegion, AutoCloseable
         {
             head = end;
             sequences.addLong(start);
+            reservedAt.addLong(clock.getAsLong());
             references.put(start, 1L);
             sequence = start;
         }
@@ -124,6 +137,7 @@ public final class MqttCacheBacklog implements MqttCacheRegion, AutoCloseable
             while (!sequences.isEmpty() && !references.containsKey(sequences.peekLong()))
             {
                 sequences.removeLong();
+                reservedAt.removeLong();
                 advanced = true;
             }
 
@@ -139,6 +153,16 @@ public final class MqttCacheBacklog implements MqttCacheRegion, AutoCloseable
         long sequence)
     {
         return true;
+    }
+
+    public long usedBytes()
+    {
+        return head - oldest();
+    }
+
+    public long oldestAgeNanos()
+    {
+        return reservedAt.isEmpty() ? 0L : clock.getAsLong() - reservedAt.peekLong();
     }
 
     public int available()

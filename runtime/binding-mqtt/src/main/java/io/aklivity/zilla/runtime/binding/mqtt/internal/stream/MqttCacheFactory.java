@@ -121,8 +121,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String UPSTREAM_PUBLISH_STREAMS_METRIC = "mqtt.cache.upstream.publish.streams";
     private static final String UPSTREAM_IN_FLIGHT_METRIC = "mqtt.cache.upstream.in.flight";
     private static final String UPSTREAM_PUBLISH_ACK_LATENCY_METRIC = "mqtt.cache.upstream.publish.ack.latency";
+    private static final String BACKLOG_USED_BYTES_METRIC = "mqtt.cache.backlog.used.bytes";
+    private static final String BACKLOG_OLDEST_AGE_METRIC = "mqtt.cache.backlog.oldest.age";
     private static final int RESUME_SIGNAL_ID = 2;
     private static final int PUBLISH_IDLE_SIGNAL_ID = 3;
+    private static final int BACKLOG_SAMPLE_SIGNAL_ID = 4;
+    private static final long BACKLOG_SAMPLE_PERIOD_MILLIS = 1000L;
     private static final long NO_IDLE_DEADLINE = Long.MAX_VALUE;
     private static final int RETRY_SIGNAL_ID = 16;
     private static final Runnable NOOP = () ->
@@ -379,6 +383,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final LongConsumer upstreamPublishStreamsMetric;
         private final LongConsumer upstreamInFlightMetric;
         private final LongConsumer upstreamPublishAckLatencyMetric;
+        private final LongConsumer backlogUsedBytesMetric;
+        private final LongConsumer backlogOldestAgeMetric;
+        private long backlogUsedBytesSampled;
+        private long backlogOldestAgeSampled;
+        private long backlogSampleId = Signaler.NO_CANCEL_ID;
 
         private CacheBinding(
             MqttBindingConfig binding)
@@ -398,10 +407,13 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.upstreamInFlightMetric = metricWriter(Metric.Kind.GAUGE, UPSTREAM_IN_FLIGHT_METRIC, binding);
             this.upstreamPublishAckLatencyMetric = metricWriter(Metric.Kind.HISTOGRAM, UPSTREAM_PUBLISH_ACK_LATENCY_METRIC,
                 binding);
+            this.backlogUsedBytesMetric = metricWriter(Metric.Kind.GAUGE, BACKLOG_USED_BYTES_METRIC, binding);
+            this.backlogOldestAgeMetric = metricWriter(Metric.Kind.GAUGE, BACKLOG_OLDEST_AGE_METRIC, binding);
             this.ring = newRing(id);
             this.backlog = newBacklog(id);
             this.backlog.onReleased(this::scheduleResume);
             context.addAffinityListener(affinityListener);
+            scheduleBacklogSample();
         }
 
         private MqttBindingConfig config()
@@ -415,9 +427,32 @@ public final class MqttCacheFactory implements MqttStreamFactory
             return qos == MqttQoS.AT_MOST_ONCE.value() ? ring : backlog;
         }
 
+        private void scheduleBacklogSample()
+        {
+            backlogSampleId = signaler.signalAt(System.currentTimeMillis() + BACKLOG_SAMPLE_PERIOD_MILLIS,
+                BACKLOG_SAMPLE_SIGNAL_ID, id ->
+                {
+                    sampleBacklog();
+                    scheduleBacklogSample();
+                });
+        }
+
+        private void sampleBacklog()
+        {
+            final long usedBytes = backlog.usedBytes();
+            final long oldestAge = backlog.oldestAgeNanos();
+
+            backlogUsedBytesMetric.accept(usedBytes - backlogUsedBytesSampled);
+            backlogOldestAgeMetric.accept(oldestAge - backlogOldestAgeSampled);
+            backlogUsedBytesSampled = usedBytes;
+            backlogOldestAgeSampled = oldestAge;
+        }
+
         private void block(
             CacheStream stream)
         {
+            sampleBacklog();
+
             if (blocked.add(stream))
             {
                 blockedMetric.accept(1L);
@@ -863,6 +898,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void close()
         {
             context.removeAffinityListener(affinityListener);
+            signaler.cancel(backlogSampleId);
             if (resumeId != Signaler.NO_CANCEL_ID)
             {
                 signaler.cancel(resumeId);
