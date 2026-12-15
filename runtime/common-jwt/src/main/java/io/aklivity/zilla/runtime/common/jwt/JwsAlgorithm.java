@@ -19,6 +19,7 @@ import static java.util.stream.Collectors.toMap;
 
 import java.security.GeneralSecurityException;
 import java.security.Key;
+import java.security.MessageDigest;
 import java.security.PrivateKey;
 import java.security.PublicKey;
 import java.security.Signature;
@@ -32,6 +33,9 @@ import java.security.spec.PSSParameterSpec;
 import java.util.Map;
 import java.util.stream.Stream;
 
+import javax.crypto.Mac;
+import javax.crypto.SecretKey;
+
 public enum JwsAlgorithm
 {
     RS256("RS256", Family.RSA, "SHA256withRSA", null, 0),
@@ -43,7 +47,10 @@ public enum JwsAlgorithm
     ES256("ES256", Family.ECDSA, "SHA256withECDSAinP1363Format", null, 256),
     ES384("ES384", Family.ECDSA, "SHA384withECDSAinP1363Format", null, 384),
     ES512("ES512", Family.ECDSA, "SHA512withECDSAinP1363Format", null, 521),
-    EDDSA("EdDSA", Family.EDDSA, "EdDSA", null, 0);
+    EDDSA("EdDSA", Family.EDDSA, "EdDSA", null, 0),
+    HS256("HS256", Family.HMAC, "HmacSHA256", null, 32),
+    HS384("HS384", Family.HMAC, "HmacSHA384", null, 48),
+    HS512("HS512", Family.HMAC, "HmacSHA512", null, 64);
 
     static final int MIN_RSA_MODULUS_BITS = 2048;
     private static final Map<String, JwsAlgorithm> BY_JOSE_NAME =
@@ -82,6 +89,17 @@ public enum JwsAlgorithm
         return joseName != null ? BY_JOSE_NAME.get(joseName) : null;
     }
 
+    boolean symmetric()
+    {
+        return family == Family.HMAC;
+    }
+
+    boolean accepts(
+        SecretKey key)
+    {
+        return symmetric() && compatible(key);
+    }
+
     byte[] sign(
         PrivateKey key,
         byte[] input) throws JwtException
@@ -105,6 +123,51 @@ public enum JwsAlgorithm
         }
 
         return signed;
+    }
+
+    byte[] sign(
+        SecretKey key,
+        byte[] input) throws JwtException
+    {
+        if (!compatible(key))
+        {
+            throw new JwtException("Key is not valid for algorithm " + joseName);
+        }
+
+        byte[] signed;
+        try
+        {
+            signed = mac(key, input);
+        }
+        catch (GeneralSecurityException ex)
+        {
+            throw new JwtException("Unable to sign using algorithm " + joseName, ex);
+        }
+
+        return signed;
+    }
+
+    boolean verify(
+        SecretKey key,
+        byte[] input,
+        byte[] signed) throws JwtException
+    {
+        if (!compatible(key))
+        {
+            throw new JwtException("Key is not valid for algorithm " + joseName);
+        }
+
+        boolean verified;
+        try
+        {
+            verified = MessageDigest.isEqual(mac(key, input), signed);
+        }
+        catch (GeneralSecurityException ex)
+        {
+            throw new JwtException("Unable to verify using algorithm " + joseName, ex);
+        }
+
+        return verified;
     }
 
     boolean verify(
@@ -153,6 +216,15 @@ public enum JwsAlgorithm
         return signature;
     }
 
+    private byte[] mac(
+        SecretKey key,
+        byte[] input) throws GeneralSecurityException
+    {
+        Mac mac = Mac.getInstance(signatureName);
+        mac.init(key);
+        return mac.doFinal(input);
+    }
+
     private boolean compatible(
         Key key)
     {
@@ -161,6 +233,7 @@ public enum JwsAlgorithm
         case RSA, PSS -> key instanceof RSAKey rsa && rsa.getModulus().bitLength() >= MIN_RSA_MODULUS_BITS;
         case ECDSA -> key instanceof ECKey ec && ec.getParams().getCurve().getField().getFieldSize() == size;
         case EDDSA -> key instanceof EdECKey;
+        case HMAC -> key instanceof SecretKey secret && secret.getEncoded() != null && secret.getEncoded().length >= size;
         };
     }
 
@@ -169,6 +242,7 @@ public enum JwsAlgorithm
         RSA,
         PSS,
         ECDSA,
-        EDDSA
+        EDDSA,
+        HMAC
     }
 }

@@ -32,7 +32,12 @@ import java.security.spec.EdECPublicKeySpec;
 import java.security.spec.EllipticCurve;
 import java.security.spec.NamedParameterSpec;
 import java.security.spec.RSAPublicKeySpec;
+import java.util.HashMap;
 import java.util.Map;
+import java.util.Set;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 
 import jakarta.json.JsonObject;
 import jakarta.json.JsonString;
@@ -57,11 +62,15 @@ public final class Jwk
         }
     }
 
+    private static final Set<String> MODELED_MEMBERS = Set.of("kty", "kid", "alg", "use", "n", "e", "crv", "x", "y", "k");
+
     private final String keyType;
     private final String keyId;
     private final String algorithm;
     private final String use;
     private final PublicKey publicKey;
+    private final SecretKey secretKey;
+    private final Map<String, JsonValue> additionalMembers;
 
     public static Jwk parse(
         JsonObject json) throws JwtException
@@ -72,15 +81,26 @@ public final class Jwk
             throw new JwtException("Missing key type");
         }
 
-        PublicKey publicKey = switch (keyType)
+        PublicKey publicKey = null;
+        SecretKey secretKey = null;
+        switch (keyType)
         {
-        case "RSA" -> rsa(json);
-        case "EC" -> ec(json);
-        case "OKP" -> okp(json);
+        case "RSA" -> publicKey = rsa(json);
+        case "EC" -> publicKey = ec(json);
+        case "OKP" -> publicKey = okp(json);
+        case "oct" -> secretKey = oct(json);
         default -> throw new JwtException("Unsupported key type: " + keyType);
-        };
+        }
 
-        return new Jwk(keyType, member(json, "kid"), member(json, "alg"), member(json, "use"), publicKey);
+        String algorithm = member(json, "alg");
+        JwsAlgorithm declared = JwsAlgorithm.of(algorithm);
+        if (secretKey != null && declared != null && declared.symmetric() && !declared.accepts(secretKey))
+        {
+            throw new JwtException("Key is too short for algorithm " + algorithm);
+        }
+
+        return new Jwk(keyType, member(json, "kid"), algorithm, member(json, "use"),
+            publicKey, secretKey, additionalMembers(json));
     }
 
     public static Jwk of(
@@ -95,7 +115,7 @@ public final class Jwk
                 throw new JwtException("RSA key is too weak");
             }
 
-            jwk = new Jwk("RSA", null, null, null, rsa(rsa.getModulus(), rsa.getPublicExponent()));
+            jwk = new Jwk("RSA", null, null, null, rsa(rsa.getModulus(), rsa.getPublicExponent()), null, Map.of());
         }
         else if (publicKey instanceof ECPublicKey ec)
         {
@@ -105,7 +125,8 @@ public final class Jwk
                 throw new JwtException("Unsupported curve");
             }
 
-            jwk = new Jwk("EC", null, null, null, ec(name, ec.getW().getAffineX(), ec.getW().getAffineY()));
+            jwk = new Jwk("EC", null, null, null,
+                ec(name, ec.getW().getAffineX(), ec.getW().getAffineY()), null, Map.of());
         }
         else if (publicKey instanceof EdECPublicKey ed)
         {
@@ -115,7 +136,7 @@ public final class Jwk
                 throw new JwtException("Unsupported curve: " + name);
             }
 
-            jwk = new Jwk("OKP", null, null, null, okp(name, ed.getPoint()));
+            jwk = new Jwk("OKP", null, null, null, okp(name, ed.getPoint()), null, Map.of());
         }
         else
         {
@@ -123,6 +144,18 @@ public final class Jwk
         }
 
         return jwk;
+    }
+
+    public static Jwk of(
+        SecretKey secretKey) throws JwtException
+    {
+        byte[] encoded = secretKey != null ? secretKey.getEncoded() : null;
+        if (encoded == null || encoded.length == 0)
+        {
+            throw new JwtException("Invalid secret key");
+        }
+
+        return new Jwk("oct", null, null, null, null, secretKey, Map.of());
     }
 
     public String keyType()
@@ -150,18 +183,68 @@ public final class Jwk
         return publicKey;
     }
 
+    public SecretKey secretKey()
+    {
+        return secretKey;
+    }
+
+    public JsonValue additionalMember(
+        String name)
+    {
+        return additionalMembers.get(name);
+    }
+
+    @Override
+    public String toString()
+    {
+        return String.format("%s [kty=%s, kid=%s, alg=%s, use=%s]", getClass().getSimpleName(), keyType, keyId, algorithm, use);
+    }
+
     private Jwk(
         String keyType,
         String keyId,
         String algorithm,
         String use,
-        PublicKey publicKey)
+        PublicKey publicKey,
+        SecretKey secretKey,
+        Map<String, JsonValue> additionalMembers)
     {
         this.keyType = keyType;
         this.keyId = keyId;
         this.algorithm = algorithm;
         this.use = use;
         this.publicKey = publicKey;
+        this.secretKey = secretKey;
+        this.additionalMembers = additionalMembers;
+    }
+
+    private static SecretKey oct(
+        JsonObject json) throws JwtException
+    {
+        byte[] encoded;
+        try
+        {
+            encoded = Base64Url.decode(required(json, "k"));
+        }
+        catch (JwtException ex)
+        {
+            throw new JwtException("Invalid key member: k");
+        }
+
+        if (encoded.length == 0)
+        {
+            throw new JwtException("Invalid key member: k");
+        }
+
+        return new SecretKeySpec(encoded, "RAW");
+    }
+
+    private static Map<String, JsonValue> additionalMembers(
+        JsonObject json)
+    {
+        Map<String, JsonValue> members = new HashMap<>(json);
+        members.keySet().removeAll(MODELED_MEMBERS);
+        return Map.copyOf(members);
     }
 
     private static PublicKey rsa(

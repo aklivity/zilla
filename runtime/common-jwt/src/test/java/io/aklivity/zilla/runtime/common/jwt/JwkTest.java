@@ -18,22 +18,32 @@ import static io.aklivity.zilla.runtime.common.jwt.JwtTestKeys.RFC7515_ES256_X;
 import static io.aklivity.zilla.runtime.common.jwt.JwtTestKeys.RFC7515_ES256_Y;
 import static io.aklivity.zilla.runtime.common.jwt.JwtTestKeys.RFC7515_RS256_E;
 import static io.aklivity.zilla.runtime.common.jwt.JwtTestKeys.RFC7515_RS256_N;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
 import static org.junit.jupiter.api.Assertions.assertThrows;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.math.BigInteger;
 import java.security.KeyPair;
 import java.security.KeyPairGenerator;
+import java.security.PublicKey;
 import java.security.interfaces.ECPublicKey;
 import java.security.interfaces.EdECPublicKey;
 import java.security.interfaces.RSAPublicKey;
 import java.security.spec.ECParameterSpec;
 import java.security.spec.ECPoint;
 import java.security.spec.EllipticCurve;
+import java.util.Arrays;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
+import jakarta.json.JsonString;
+import jakarta.json.JsonValue;
 
 import org.junit.jupiter.api.Test;
 
@@ -140,7 +150,7 @@ class JwkTest
     {
         assertThrows(JwtException.class, () -> Jwk.parse(Json.createObjectBuilder().build()));
         assertThrows(JwtException.class, () -> Jwk.parse(Json.createObjectBuilder()
-            .add("kty", "oct")
+            .add("kty", "other")
             .add("k", "AAAA")
             .build()));
     }
@@ -443,6 +453,210 @@ class JwkTest
     @Test
     void shouldRejectCreateFromNullKey()
     {
-        assertThrows(JwtException.class, () -> Jwk.of(null));
+        assertThrows(JwtException.class, () -> Jwk.of((PublicKey) null));
+    }
+
+    private static final byte[] SECRET = "0123456789abcdef0123456789abcdef-sentinel".getBytes(UTF_8);
+    private static final String SECRET_K = Base64Url.encode(SECRET);
+
+    @Test
+    void shouldParseOctKey() throws Exception
+    {
+        JsonObject json = Json.createObjectBuilder()
+            .add("kty", "oct")
+            .add("kid", "shared")
+            .add("alg", "HS256")
+            .add("use", "sig")
+            .add("k", SECRET_K)
+            .build();
+
+        Jwk jwk = Jwk.parse(json);
+
+        assertEquals("oct", jwk.keyType());
+        assertEquals("shared", jwk.keyId());
+        assertEquals("HS256", jwk.algorithm());
+        assertEquals("sig", jwk.use());
+        assertNull(jwk.publicKey());
+        assertTrue(Arrays.equals(SECRET, jwk.secretKey().getEncoded()));
+    }
+
+    @Test
+    void shouldExposeNoSecretKeyForAsymmetricKeys() throws Exception
+    {
+        assertNull(Jwk.parse(JwtTestKeys.jwk(JwtTestKeys.RSA_2048.getPublic(), null, null)).secretKey());
+        assertNull(Jwk.parse(JwtTestKeys.jwk(JwtTestKeys.EC_P256.getPublic(), null, null)).secretKey());
+        assertNull(Jwk.parse(JwtTestKeys.jwk(JwtTestKeys.ED25519.getPublic(), null, null)).secretKey());
+    }
+
+    @Test
+    void shouldCreateFromSecretKey() throws Exception
+    {
+        SecretKey secret = new SecretKeySpec(SECRET, "HmacSHA256");
+
+        Jwk jwk = Jwk.of(secret);
+
+        assertEquals("oct", jwk.keyType());
+        assertNull(jwk.keyId());
+        assertNull(jwk.algorithm());
+        assertNull(jwk.use());
+        assertNull(jwk.publicKey());
+        assertTrue(Arrays.equals(SECRET, jwk.secretKey().getEncoded()));
+    }
+
+    @Test
+    void shouldRejectCreateFromNullOrEmptySecretKey()
+    {
+        assertThrows(JwtException.class, () -> Jwk.of((SecretKey) null));
+        assertThrows(JwtException.class, () -> Jwk.of(new SecretKey()
+        {
+            private static final long serialVersionUID = 1L;
+
+            @Override
+            public String getAlgorithm()
+            {
+                return "HmacSHA256";
+            }
+
+            @Override
+            public String getFormat()
+            {
+                return null;
+            }
+
+            @Override
+            public byte[] getEncoded()
+            {
+                return null;
+            }
+        }));
+    }
+
+    @Test
+    void shouldRejectOctKeyWithMissingKeyValue()
+    {
+        assertThrows(JwtException.class, () -> Jwk.parse(Json.createObjectBuilder().add("kty", "oct").build()));
+        assertThrows(JwtException.class, () -> Jwk.parse(Json.createObjectBuilder()
+            .add("kty", "oct").add("k", JsonValue.NULL).build()));
+    }
+
+    @Test
+    void shouldRejectOctKeyWithEmptyKeyValue()
+    {
+        assertThrows(JwtException.class, () -> Jwk.parse(Json.createObjectBuilder()
+            .add("kty", "oct").add("k", "").build()));
+    }
+
+    @Test
+    void shouldRejectOctKeyWithInvalidKeyValue()
+    {
+        assertThrows(JwtException.class, () -> Jwk.parse(Json.createObjectBuilder()
+            .add("kty", "oct").add("k", "!!not base64url!!").build()));
+        assertThrows(JwtException.class, () -> Jwk.parse(Json.createObjectBuilder()
+            .add("kty", "oct").add("k", "a").build()));
+        assertThrows(JwtException.class, () -> Jwk.parse(Json.createObjectBuilder()
+            .add("kty", "oct").add("k", 42).build()));
+    }
+
+    @Test
+    void shouldRetainAdditionalMembers() throws Exception
+    {
+        JsonObject json = Json.createObjectBuilder()
+            .add("kty", "oct")
+            .add("k", SECRET_K)
+            .add("x5t", "thumbprint")
+            .add("ext", true)
+            .add("custom", Json.createObjectBuilder().add("a", 1))
+            .build();
+
+        Jwk jwk = Jwk.parse(json);
+
+        assertEquals("thumbprint", ((JsonString) jwk.additionalMember("x5t")).getString());
+        assertEquals(JsonValue.TRUE, jwk.additionalMember("ext"));
+        assertEquals(1, jwk.additionalMember("custom").asJsonObject().getInt("a"));
+        assertNull(jwk.additionalMember("missing"));
+    }
+
+    @Test
+    void shouldRetainAdditionalMembersOfAsymmetricKeys() throws Exception
+    {
+        JsonObject json = Json.createObjectBuilder()
+            .add("kty", "RSA")
+            .add("n", RFC7515_RS256_N)
+            .add("e", RFC7515_RS256_E)
+            .add("x5t", "thumbprint")
+            .build();
+
+        Jwk jwk = Jwk.parse(json);
+
+        assertEquals("thumbprint", ((JsonString) jwk.additionalMember("x5t")).getString());
+        assertNull(jwk.additionalMember("n"));
+        assertNull(jwk.additionalMember("kty"));
+    }
+
+    @Test
+    void shouldNotExposeKeyValueAsAdditionalMember() throws Exception
+    {
+        Jwk jwk = Jwk.parse(Json.createObjectBuilder().add("kty", "oct").add("k", SECRET_K).build());
+
+        assertNull(jwk.additionalMember("k"));
+    }
+
+    @Test
+    void shouldNotPrintKeyValue() throws Exception
+    {
+        Jwk jwk = Jwk.parse(Json.createObjectBuilder()
+            .add("kty", "oct").add("kid", "shared").add("k", SECRET_K).add("custom", "value").build());
+        String printed = jwk.toString();
+
+        assertFalse(printed.contains(SECRET_K));
+        assertFalse(printed.contains(new String(SECRET, UTF_8)));
+        assertFalse(printed.contains(Arrays.toString(SECRET)));
+        assertTrue(printed.contains("oct"));
+        assertTrue(printed.contains("shared"));
+        assertFalse(Jwk.of(new SecretKeySpec(SECRET, "HmacSHA256")).toString().contains(SECRET_K));
+    }
+
+    @Test
+    void shouldNotIncludeKeyValueInExceptionMessages() throws Exception
+    {
+        String sentinel = SECRET_K + "!";
+        JwtException invalid = assertThrows(JwtException.class, () -> Jwk.parse(Json.createObjectBuilder()
+            .add("kty", "oct").add("k", sentinel).build()));
+        JwtException shortKey = assertThrows(JwtException.class, () -> Jws.sign(
+            JwsAlgorithm.HS256, new SecretKeySpec(SECRET, 0, 16, "HmacSHA256"), null, "{}"));
+
+        for (Throwable thrown : new Throwable[] {invalid, shortKey})
+        {
+            for (Throwable t = thrown; t != null; t = t.getCause())
+            {
+                assertFalse(String.valueOf(t.getMessage()).contains(SECRET_K.substring(0, 8)), t.getMessage());
+            }
+        }
+    }
+
+    @Test
+    void shouldRejectOctKeyShorterThanDeclaredHmacAlgorithm() throws Exception
+    {
+        String[] algorithms = {"HS256", "HS384", "HS512"};
+        int[] sizes = {32, 48, 64};
+
+        for (int i = 0; i < algorithms.length; i++)
+        {
+            String alg = algorithms[i];
+            JsonObject full = Json.createObjectBuilder().add("kty", "oct").add("alg", alg)
+                .add("k", Base64Url.encode(new byte[sizes[i]])).build();
+            JsonObject shorter = Json.createObjectBuilder().add("kty", "oct").add("alg", alg)
+                .add("k", Base64Url.encode(new byte[sizes[i] - 1])).build();
+
+            assertEquals(alg, Jwk.parse(full).algorithm());
+            assertThrows(JwtException.class, () -> Jwk.parse(shorter), alg);
+        }
+    }
+
+    @Test
+    void shouldDeferKeyLengthCheckWhenOctKeyDeclaresNoAlgorithm() throws Exception
+    {
+        assertEquals("oct", Jwk.parse(Json.createObjectBuilder().add("kty", "oct")
+            .add("k", Base64Url.encode(new byte[16])).build()).keyType());
     }
 }
