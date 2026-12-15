@@ -171,4 +171,22 @@ public class CacheUpstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${upstream}/publish.qos1.two.topics.out.of.order.acknowledged/client",
+        "${upstream}/publish.qos1.two.topics.out.of.order.acknowledged/server"})
+    public void shouldPublishQos1TwoTopicsOutOfOrderAcknowledged() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${upstream}/publish.qos1.idle.close/client",
+        "${upstream}/publish.qos1.idle.close/server"})
+    public void shouldPublishQos1IdleClose() throws Exception
+    {
+        k3po.finish();
+    }
 }
