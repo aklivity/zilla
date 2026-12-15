@@ -23,6 +23,7 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.After;
 import org.junit.Before;
@@ -32,6 +33,8 @@ public class MqttCacheBacklogTest
 {
     private static final long REFUSED = -1L;
 
+    private final AtomicLong clock = new AtomicLong();
+
     private Path directory;
     private MqttCacheBacklog backlog;
 
@@ -39,7 +42,7 @@ public class MqttCacheBacklogTest
     public void init() throws IOException
     {
         directory = Files.createTempDirectory("mqtt-cache-backlog");
-        backlog = new MqttCacheBacklog(directory.resolve("test.backlog"), 64);
+        backlog = new MqttCacheBacklog(directory.resolve("test.backlog"), 64, clock::get);
     }
 
     @After
@@ -138,5 +141,57 @@ public class MqttCacheBacklogTest
 
         backlog.release(first);
         assertThat(notified.get(), equalTo(1));
+    }
+
+    @Test
+    public void shouldReportUsedBytesFromOldestUnreleasedEntry()
+    {
+        final long first = backlog.tryReserve(24);
+        final long second = backlog.tryReserve(24);
+
+        assertThat(backlog.usedBytes(), equalTo(48L));
+
+        backlog.release(second);
+
+        assertThat(backlog.usedBytes(), equalTo(48L));
+
+        backlog.release(first);
+
+        assertThat(backlog.usedBytes(), equalTo(0L));
+    }
+
+    @Test
+    public void shouldCountSkippedBytesAtWrapAsUsed()
+    {
+        final long first = backlog.tryReserve(24);
+        backlog.tryReserve(24);
+        backlog.release(first);
+        backlog.tryReserve(24);
+
+        assertThat(backlog.usedBytes(), equalTo(64L));
+    }
+
+    @Test
+    public void shouldReportAgeOfOldestUnreleasedEntry()
+    {
+        clock.set(1_000L);
+        final long first = backlog.tryReserve(16);
+        clock.set(3_000L);
+        backlog.tryReserve(16);
+        clock.set(7_000L);
+
+        assertThat(backlog.oldestAgeNanos(), equalTo(6_000L));
+
+        backlog.release(first);
+
+        assertThat(backlog.oldestAgeNanos(), equalTo(4_000L));
+    }
+
+    @Test
+    public void shouldReportNoAgeWhenEmpty()
+    {
+        clock.set(5_000L);
+
+        assertThat(backlog.oldestAgeNanos(), equalTo(0L));
     }
 }

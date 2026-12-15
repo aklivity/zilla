@@ -576,6 +576,8 @@
                         "mqtt.cache.upstream.publish.streams",
                         "mqtt.cache.upstream.in.flight",
                         "mqtt.cache.upstream.publish.ack.latency",
+                        "mqtt.cache.backlog.used.bytes",
+                        "mqtt.cache.backlog.oldest.age",
                         "stream.active.received",
                         "stream.active.sent",
                         "stream.opens.received",
