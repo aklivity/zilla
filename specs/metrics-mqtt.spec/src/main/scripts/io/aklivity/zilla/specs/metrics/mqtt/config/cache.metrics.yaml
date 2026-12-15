@@ -29,6 +29,8 @@ telemetry:
         - mqtt.cache.upstream.publish.streams
         - mqtt.cache.upstream.in.flight
         - mqtt.cache.upstream.publish.ack.latency
+        - mqtt.cache.backlog.used.bytes
+        - mqtt.cache.backlog.oldest.age
     exporters:
         exporter0:
             type: test
@@ -82,6 +84,14 @@ telemetry:
                       binding: app0
                       kind: histogram
                       count: 0
+                    - name: mqtt.cache.backlog.used.bytes
+                      binding: app0
+                      kind: gauge
+                      value: 0
+                    - name: mqtt.cache.backlog.oldest.age
+                      binding: app0
+                      kind: gauge
+                      value: 0
 bindings:
     app0:
         type: test
