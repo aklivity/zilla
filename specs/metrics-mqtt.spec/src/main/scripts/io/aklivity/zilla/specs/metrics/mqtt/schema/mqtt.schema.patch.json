@@ -27,7 +27,7 @@
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "mqtt.cache.peer.publish.evicted"
+    "value": "mqtt.cache.peer.publish.lost"
   },
   {
     "op": "add",

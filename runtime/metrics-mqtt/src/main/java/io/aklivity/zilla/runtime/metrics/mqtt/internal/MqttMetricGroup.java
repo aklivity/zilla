@@ -32,7 +32,7 @@ public class MqttMetricGroup implements MetricGroup
         Map.entry(MqttCacheRejectedOversizeMetric.NAME, (Supplier<Metric>) MqttCacheRejectedOversizeMetric::new),
         Map.entry(MqttCacheUpstreamFailedMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamFailedMetric::new),
         Map.entry(MqttCachePeerPublishOpenedMetric.NAME, (Supplier<Metric>) MqttCachePeerPublishOpenedMetric::new),
-        Map.entry(MqttCachePeerPublishEvictedMetric.NAME, (Supplier<Metric>) MqttCachePeerPublishEvictedMetric::new),
+        Map.entry(MqttCachePeerPublishLostMetric.NAME, (Supplier<Metric>) MqttCachePeerPublishLostMetric::new),
         Map.entry(MqttCachePublishForwardedMetric.NAME, (Supplier<Metric>) MqttCachePublishForwardedMetric::new),
         Map.entry(MqttCachePublishLocalMetric.NAME, (Supplier<Metric>) MqttCachePublishLocalMetric::new),
         Map.entry(MqttCachePeerPublishStreamsMetric.NAME, (Supplier<Metric>) MqttCachePeerPublishStreamsMetric::new),

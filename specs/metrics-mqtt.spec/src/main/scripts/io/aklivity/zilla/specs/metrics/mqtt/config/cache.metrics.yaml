@@ -22,7 +22,7 @@ telemetry:
         - mqtt.cache.rejected.oversize
         - mqtt.cache.upstream.failed
         - mqtt.cache.peer.publish.opened
-        - mqtt.cache.peer.publish.evicted
+        - mqtt.cache.peer.publish.lost
         - mqtt.cache.publish.forwarded
         - mqtt.cache.publish.local
         - mqtt.cache.peer.publish.streams
@@ -54,7 +54,7 @@ telemetry:
                       binding: app0
                       kind: counter
                       value: 0
-                    - name: mqtt.cache.peer.publish.evicted
+                    - name: mqtt.cache.peer.publish.lost
                       binding: app0
                       kind: counter
                       value: 0

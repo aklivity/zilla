@@ -46,7 +46,7 @@ public class MqttMetricGroupTest
             "mqtt.cache.rejected.oversize",
             "mqtt.cache.upstream.failed",
             "mqtt.cache.peer.publish.opened",
-            "mqtt.cache.peer.publish.evicted",
+            "mqtt.cache.peer.publish.lost",
             "mqtt.cache.publish.forwarded",
             "mqtt.cache.publish.local",
             "mqtt.cache.peer.publish.streams",
@@ -86,28 +86,28 @@ public class MqttMetricGroupTest
     }
 
     @Test
-    public void shouldResolveMqttCachePeerPublishEvicted()
+    public void shouldResolveMqttCachePeerPublishLost()
     {
         MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
 
-        Metric metric = metricGroup.supply("mqtt.cache.peer.publish.evicted");
+        Metric metric = metricGroup.supply("mqtt.cache.peer.publish.lost");
 
-        assertThat(metric, instanceOf(MqttCachePeerPublishEvictedMetric.class));
-        assertThat(metric.name(), equalTo("mqtt.cache.peer.publish.evicted"));
+        assertThat(metric, instanceOf(MqttCachePeerPublishLostMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.peer.publish.lost"));
         assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
-        assertThat(metric.description(), equalTo("MQTT peer publish streams the cache evicted to make room"));
+        assertThat(metric.description(), equalTo("MQTT peer publish streams the cache lost to a reset or abort"));
     }
 
     @Test
-    public void shouldResolveMqttCachePeerPublishEvictedContext()
+    public void shouldResolveMqttCachePeerPublishLostContext()
     {
         MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
-        Metric metric = metricGroup.supply("mqtt.cache.peer.publish.evicted");
+        Metric metric = metricGroup.supply("mqtt.cache.peer.publish.lost");
 
         MetricContext context = metric.supply(null);
 
-        assertThat(context, instanceOf(MqttCachePeerPublishEvictedMetricContext.class));
+        assertThat(context, instanceOf(MqttCachePeerPublishLostMetricContext.class));
         assertThat(context.group(), equalTo("mqtt"));
         assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));

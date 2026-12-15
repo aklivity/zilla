@@ -348,6 +348,7 @@ scope mqtt
         struct MqttPublishDataEx
         {
             int32 deferred = 0;             // INIT only (TODO: move to DATA frame)
+            string16 topic = null;          // peer publish only, the topic of each message on a shared stream
             uint8 qos = 0;
             uint8 flags = 0;
             uint16 packetId = 0;
