@@ -14,44 +14,49 @@
  */
 package io.aklivity.zilla.runtime.metrics.mqtt.internal;
 
-import io.aklivity.zilla.runtime.engine.EngineContext;
+import static io.aklivity.zilla.runtime.engine.metrics.MetricContext.Direction.BOTH;
+
+import java.util.function.LongConsumer;
+
+import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.metrics.MetricContext;
 
-public class MqttCachePeerPublishEvictedMetric implements Metric
+public final class MqttCachePeerPublishLostMetricContext implements MetricContext
 {
-    public static final String NAME = String.format("%s.%s", MqttMetricGroup.NAME, "cache.peer.publish.evicted");
+    private final String group;
+    private final Metric.Kind kind;
 
-    private static final String DESCRIPTION = "MQTT peer publish streams the cache evicted to make room";
-
-    @Override
-    public String name()
+    public MqttCachePeerPublishLostMetricContext(
+        String group,
+        Metric.Kind kind)
     {
-        return NAME;
+        this.group = group;
+        this.kind = kind;
     }
 
     @Override
-    public Kind kind()
+    public String group()
     {
-        return Kind.COUNTER;
+        return group;
     }
 
     @Override
-    public Unit unit()
+    public Metric.Kind kind()
     {
-        return Unit.COUNT;
+        return kind;
     }
 
     @Override
-    public String description()
+    public Direction direction()
     {
-        return DESCRIPTION;
+        return BOTH;
     }
 
     @Override
-    public MetricContext supply(
-        EngineContext context)
+    public MessageConsumer supply(
+        LongConsumer recorder)
     {
-        return new MqttCachePeerPublishEvictedMetricContext(MqttMetricGroup.NAME, kind());
+        return MessageConsumer.NOOP;
     }
 }

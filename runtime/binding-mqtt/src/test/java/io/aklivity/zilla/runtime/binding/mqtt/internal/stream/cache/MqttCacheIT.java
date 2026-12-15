@@ -39,6 +39,7 @@ public class MqttCacheIT
 {
     private static final String ENGINE_BUFFER_SLOT_CAPACITY_NAME = "zilla.engine.buffer.slot.capacity";
     private static final String CACHE_UPSTREAM_RETRY_DELAY_NAME = "zilla.binding.mqtt.cache.upstream.retry.delay";
+    private static final String CACHE_UPSTREAM_PUBLISH_IDLE_NAME = "zilla.binding.mqtt.cache.upstream.publish.idle";
     private static final String CACHE_UPSTREAM_RETRY_MAXIMUM_NAME = "zilla.binding.mqtt.cache.upstream.retry.maximum";
     private static final String ENGINE_WORKERS_NAME = "zilla.engine.workers";
     private static final String ENGINE_ROUTER_NAME = "zilla.engine.router";
@@ -707,6 +708,37 @@ public class MqttCacheIT
         "${network}/publish.qos1.reject.after.retries.exhausted/client",
         "${upstream}/publish.qos1.reject.after.retries.exhausted/server"})
     public void shouldPublishQos1RejectAfterRetriesExhaustedSync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/publish.peer.topics.multiplexed/client",
+        "${upstream}/publish.qos1.two.topics.out.of.order.acknowledged/server"})
+    public void shouldPublishPeerTopicsMultiplexedAsync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.sync.yaml")
+    @Specification({
+        "${downstream}/publish.peer.topics.acknowledged.out.of.order/client",
+        "${upstream}/publish.qos1.two.topics.out.of.order.acknowledged/server"})
+    public void shouldPublishPeerTopicsAcknowledgedOutOfOrderSync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = CACHE_UPSTREAM_PUBLISH_IDLE_NAME, value = "PT0.1S")
+    @Specification({
+        "${downstream}/publish.qos1.acknowledged/client",
+        "${upstream}/publish.qos1.idle.close/server"})
+    public void shouldPublishQos1IdleCloseAsync() throws Exception
     {
         k3po.finish();
     }

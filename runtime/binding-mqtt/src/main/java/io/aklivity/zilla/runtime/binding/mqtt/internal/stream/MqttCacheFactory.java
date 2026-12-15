@@ -27,12 +27,12 @@ import java.util.Deque;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Consumer;
 import java.util.function.IntConsumer;
 import java.util.function.LongConsumer;
 
@@ -72,6 +72,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttFlushExF
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttOffsetStateFlags;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttPublishBeginExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttPublishDataExFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttPublishFlushExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttResetExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttSessionBeginExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.MqttSessionDataKind;
@@ -112,7 +113,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String BLOCKED_PUBLISHES_METRIC = "mqtt.cache.blocked.publishes";
     private static final String UPSTREAM_FAILED_METRIC = "mqtt.cache.upstream.failed";
     private static final String PEER_PUBLISH_OPENED_METRIC = "mqtt.cache.peer.publish.opened";
-    private static final String PEER_PUBLISH_EVICTED_METRIC = "mqtt.cache.peer.publish.evicted";
+    private static final String PEER_PUBLISH_LOST_METRIC = "mqtt.cache.peer.publish.lost";
     private static final String PUBLISH_FORWARDED_METRIC = "mqtt.cache.publish.forwarded";
     private static final String PUBLISH_LOCAL_METRIC = "mqtt.cache.publish.local";
     private static final String PEER_PUBLISH_STREAMS_METRIC = "mqtt.cache.peer.publish.streams";
@@ -120,8 +121,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String UPSTREAM_IN_FLIGHT_METRIC = "mqtt.cache.upstream.in.flight";
     private static final String UPSTREAM_PUBLISH_ACK_LATENCY_METRIC = "mqtt.cache.upstream.publish.ack.latency";
     private static final int RESUME_SIGNAL_ID = 2;
+    private static final int PUBLISH_IDLE_SIGNAL_ID = 3;
     private static final int RETRY_SIGNAL_ID = 16;
-    private static final int PEER_PUBLISH_MAXIMUM = 1024;
     private static final Runnable NOOP = () ->
     {
     };
@@ -171,6 +172,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final int cacheRingCapacity;
     private final int subscribeQueueCapacity;
     private final long upstreamRetryDelayMillis;
+    private final long upstreamPublishIdleMillis;
     private final int upstreamRetryMaximum;
     private final int cacheBacklogCapacity;
     private final Signaler signaler;
@@ -194,6 +196,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         this.cacheRingCapacity = config.cacheRingAtMostOnceCapacity();
         this.subscribeQueueCapacity = config.cacheSubscribeQueueCapacity();
         this.upstreamRetryDelayMillis = config.cacheUpstreamRetryDelay().toMillis();
+        this.upstreamPublishIdleMillis = config.cacheUpstreamPublishIdle().toMillis();
         this.upstreamRetryMaximum = config.cacheUpstreamRetryMaximum();
         this.cacheBacklogCapacity = config.cacheBacklogCapacity();
         this.signaler = context.signaler();
@@ -354,7 +357,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Map<String, CacheSubscribeStream> detached = new HashMap<>();
         private final Map<String, List<Subscription>> groups = new HashMap<>();
         private final Map<String, List<PeerSubscribeStream>> groupFeeds = new HashMap<>();
-        private final Map<String, PeerPublishStream> peerPublishes = new LinkedHashMap<>(16, 0.75f, true);
+        private final Map<Long, PeerPublishStream> peerPublishes = new HashMap<>();
         private final Map<String, PeerFilter> peerFilters = new HashMap<>();
         private final Runnable affinityListener = this::reconcileAllPeers;
         private final Set<CacheStream> blocked = new LinkedHashSet<>();
@@ -367,7 +370,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final LongConsumer blockedMetric;
         private final LongConsumer upstreamFailedMetric;
         private final LongConsumer peerPublishOpenedMetric;
-        private final LongConsumer peerPublishEvictedMetric;
+        private final LongConsumer peerPublishLostMetric;
         private final LongConsumer publishForwardedMetric;
         private final LongConsumer publishLocalMetric;
         private final LongConsumer peerPublishStreamsMetric;
@@ -385,7 +388,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.blockedMetric = metricWriter(Metric.Kind.GAUGE, BLOCKED_PUBLISHES_METRIC, binding);
             this.upstreamFailedMetric = metricWriter(Metric.Kind.COUNTER, UPSTREAM_FAILED_METRIC, binding);
             this.peerPublishOpenedMetric = metricWriter(Metric.Kind.COUNTER, PEER_PUBLISH_OPENED_METRIC, binding);
-            this.peerPublishEvictedMetric = metricWriter(Metric.Kind.COUNTER, PEER_PUBLISH_EVICTED_METRIC, binding);
+            this.peerPublishLostMetric = metricWriter(Metric.Kind.COUNTER, PEER_PUBLISH_LOST_METRIC, binding);
             this.publishForwardedMetric = metricWriter(Metric.Kind.COUNTER, PUBLISH_FORWARDED_METRIC, binding);
             this.publishLocalMetric = metricWriter(Metric.Kind.COUNTER, PUBLISH_LOCAL_METRIC, binding);
             this.peerPublishStreamsMetric = metricWriter(Metric.Kind.GAUGE, PEER_PUBLISH_STREAMS_METRIC, binding);
@@ -657,26 +660,21 @@ public final class MqttCacheFactory implements MqttStreamFactory
             Message message,
             IntConsumer acknowledged)
         {
-            final int retain = message.flags & RETAIN_FLAG;
-            final String key = owner + "|" + message.topic + "|" + retain;
-
-            if (peerPublishes.size() >= PEER_PUBLISH_MAXIMUM && !peerPublishes.containsKey(key))
+            peerPublishes.computeIfAbsent(owner, k ->
             {
-                final Iterator<PeerPublishStream> eldest = peerPublishes.values().iterator();
-                eldest.next().doInitialEnd();
-                eldest.remove();
-                peerPublishEvictedMetric.accept(1L);
-                peerPublishStreamsMetric.accept(-1L);
-            }
-
-            peerPublishes.computeIfAbsent(key, k ->
-            {
-                final PeerPublishStream stream = new PeerPublishStream(this, owner, message.topic, retain);
+                final PeerPublishStream stream = new PeerPublishStream(this, owner);
                 stream.doInitialBegin();
                 peerPublishOpenedMetric.accept(1L);
                 peerPublishStreamsMetric.accept(1L);
                 return stream;
             }).enqueue(message, acknowledged);
+        }
+
+        private int peerWindow()
+        {
+            final int peers = Math.max(1, context.resolveAffinityIds(AffinityScope.DEFAULT).length - 1);
+
+            return Math.max(INITIAL_MAX, Math.min(ring.capacity() / peers, bufferPool.slotCapacity()));
         }
 
         private void register(
@@ -827,6 +825,13 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void retryUpstream(
             List<Outbound> outbounds)
         {
+            retry(outbounds, outbound -> publishUpstream(outbound.message, outbound.acknowledged));
+        }
+
+        private void retry(
+            List<Outbound> outbounds,
+            Consumer<Outbound> resend)
+        {
             int attempts = 0;
             for (Outbound outbound : outbounds)
             {
@@ -840,7 +845,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final UpstreamRetry retry = upstreamRetries.remove(id);
                 retry.outbounds.forEach(outbound ->
                 {
-                    publishUpstream(outbound.message, outbound.acknowledged);
+                    resend.accept(outbound);
                     outbound.discard();
                 });
             });
@@ -1358,9 +1363,17 @@ public final class MqttCacheFactory implements MqttStreamFactory
             BeginFW begin,
             long traceId)
         {
+            acceptBegin(begin, traceId, INITIAL_MAX);
+        }
+
+        protected final void acceptBegin(
+            BeginFW begin,
+            long traceId,
+            int max)
+        {
             state = StreamState.openingInitial(state);
             state = StreamState.openInitial(state);
-            initialMax = INITIAL_MAX;
+            initialMax = max;
             doInitialWindow(traceId);
         }
 
@@ -1699,6 +1712,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private final boolean peer;
         private int assemblyUnreleasedPacketId;
+        private int assemblyPacketId;
+        private String assemblyTopic;
         private boolean assembling;
         private MqttCacheRegion assemblyRegion;
         private long assemblySequence;
@@ -1732,7 +1747,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final long traceId = begin.traceId();
 
-            acceptBegin(begin, traceId);
+            acceptBegin(begin, traceId, peer ? cache.peerWindow() : INITIAL_MAX);
             doReplyBegin(traceId, emptyRO);
         }
 
@@ -1840,6 +1855,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
                         assemblyExtensionLength = dataEx.sizeof();
                         assemblyPayloadLength = payloadLength + deferred;
                         assemblyFlags = dataEx.publish().flags();
+                        assemblyPacketId = dataEx.publish().packetId();
+                        assemblyTopic = peer ? dataEx.publish().topic().asString() : topic;
                         assemblyUnreleasedPacketId = dataEx.publish().qos() == MqttQoS.EXACTLY_ONCE.value()
                             ? dataEx.publish().packetId() : 0;
                         region.buffer().putBytes(assemblyOffset, dataEx.buffer(), dataEx.offset(), dataEx.sizeof());
@@ -1858,23 +1875,33 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
                 if ((flags & FLAG_FIN) != 0 && assembling && assemblyRegion.valid(assemblySequence))
                 {
-                    final Message message = new Message(topic, assemblyFlags, assemblyRegion.buffer(),
+                    final Message message = new Message(assemblyTopic, assemblyFlags, assemblyRegion.buffer(),
                         assemblyRegion.offsetOf(assemblySequence), assemblyExtensionLength, assemblyPayloadLength,
                         assemblyRegion, assemblySequence, 0L);
                     assembling = false;
 
-                    final IntConsumer acknowledged = reasonCode ->
+                    final int packetId = assemblyPacketId;
+                    final boolean acknowledgeByFlush = peer && cache.sync();
+                    final IntConsumer acknowledged = acknowledgeByFlush
+                        ? reasonCode -> doReplyPublishFlush(traceId, packetId, reasonCode)
+                        : reasonCode ->
+                        {
+                            if (reasonCode == REASON_SUCCESS)
+                            {
+                                initialAck = Math.max(initialAck, endSeq);
+                                doInitialWindow(traceId);
+                            }
+                            else
+                            {
+                                doInitialReset(traceId, reasonCode);
+                            }
+                        };
+
+                    if (acknowledgeByFlush)
                     {
-                        if (reasonCode == REASON_SUCCESS)
-                        {
-                            initialAck = Math.max(initialAck, endSeq);
-                            doInitialWindow(traceId);
-                        }
-                        else
-                        {
-                            doInitialReset(traceId, reasonCode);
-                        }
-                    };
+                        initialAck = Math.max(initialAck, endSeq);
+                        doInitialWindow(traceId);
+                    }
 
                     final CacheSessionStream session = assemblyUnreleasedPacketId != 0 && !peer
                         ? cache.sessions.get(clientId) : null;
@@ -1907,6 +1934,22 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
 
             return consumed;
+        }
+
+        private void doReplyPublishFlush(
+            long traceId,
+            int packetId,
+            int reasonCode)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                final MqttFlushExFW flushEx = mqttFlushExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(mqttTypeId)
+                    .publish(p -> p.packetId(packetId).reasonCode(reasonCode))
+                    .build();
+
+                doReplyFlush(traceId, flushEx);
+            }
         }
 
         private void abandonAssembly()
@@ -2612,6 +2655,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final Deque<Outbound> unacknowledged = new ArrayDeque<>();
 
         private int initialPad;
+        private long idleId = Signaler.NO_CANCEL_ID;
 
         private UpstreamPublishStream(
             UpstreamSessionStream session,
@@ -2651,8 +2695,41 @@ public final class MqttCacheFactory implements MqttStreamFactory
             int packetId,
             IntConsumer acknowledged)
         {
+            cancelIdle();
             queue.add(new Outbound(message, packetId, acknowledged));
             drain(context.supplyTraceId());
+        }
+
+        private void scheduleIdle()
+        {
+            if (idleId == Signaler.NO_CANCEL_ID && queue.isEmpty() && unacknowledged.isEmpty() &&
+                !StreamState.initialClosed(state))
+            {
+                idleId = signaler.signalAt(System.currentTimeMillis() + upstreamPublishIdleMillis, PUBLISH_IDLE_SIGNAL_ID,
+                    id -> onIdle());
+            }
+        }
+
+        private void cancelIdle()
+        {
+            if (idleId != Signaler.NO_CANCEL_ID)
+            {
+                signaler.cancel(idleId);
+                idleId = Signaler.NO_CANCEL_ID;
+            }
+        }
+
+        private void onIdle()
+        {
+            idleId = Signaler.NO_CANCEL_ID;
+
+            if (queue.isEmpty() && unacknowledged.isEmpty() && !StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+                doEnd(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    context.supplyTraceId(), 0L);
+                session.release(this);
+            }
         }
 
         private void drain(
@@ -2705,6 +2782,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     }
                 }
             }
+
+            scheduleIdle();
         }
 
         private Flyweight publishDataEx(
@@ -2735,6 +2814,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void doInitialAbort(
             long traceId)
         {
+            cancelIdle();
             if (!StreamState.initialClosed(state) && sender != null)
             {
                 state = StreamState.closeInitial(state);
@@ -2784,6 +2864,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onReset(
             ResetFW reset)
         {
+            cancelIdle();
             state = StreamState.closeInitial(state);
             session.release(this);
             rejectAll(resetReasonCode(reset));
@@ -2793,6 +2874,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onAbort(
             AbortFW abort)
         {
+            cancelIdle();
             state = StreamState.closeInitial(state);
             session.release(this);
             rejectAll(MqttReasonCodes.IMPLEMENTATION_SPECIFIC_ERROR & 0xff);
@@ -2826,24 +2908,20 @@ public final class MqttCacheFactory implements MqttStreamFactory
     {
         private final CacheBinding cache;
         private final long owner;
-        private final String topic;
-        private final int retain;
         private final Deque<Outbound> queue = new ArrayDeque<>();
         private final Deque<Outbound> unacknowledged = new ArrayDeque<>();
+        private final Int2ObjectHashMap<Outbound> inFlight = new Int2ObjectHashMap<>();
 
         private int initialPad;
+        private int nextPacketId = 1;
 
         private PeerPublishStream(
             CacheBinding cache,
-            long owner,
-            String topic,
-            int retain)
+            long owner)
         {
             super(null, cache.id, cache.id, 0L, 0L, 0L);
             this.cache = cache;
             this.owner = owner;
-            this.topic = topic;
-            this.retain = retain;
         }
 
         private void doInitialBegin()
@@ -2857,8 +2935,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 .typeId(mqttTypeId)
                 .publish(p -> p
                     .clientId(PEER_CLIENT_ID_PREFIX + context.index())
-                    .topic(topic)
-                    .flags(retain))
+                    .topic(""))
                 .build();
 
             this.sender = newStream(this::onMessage, originId, routedId, redirectedId(cache.id, routedId), initialId,
@@ -2876,6 +2953,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void drain(
             long traceId)
         {
+            final boolean sync = cache.sync();
             boolean progress = true;
             while (progress && !queue.isEmpty() && StreamState.initialOpened(state) && !StreamState.initialClosed(state))
             {
@@ -2885,7 +2963,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final boolean init = outbound.offset == 0;
                 final int available = (int) (initialMax - (initialSeq - initialAck)) - initialPad;
                 final int permitted = Math.min(remaining, available);
-                final Flyweight initialExtension = init ? peerDataEx(message, remaining - permitted) : emptyRO;
+                final Flyweight initialExtension = init ? peerDataEx(outbound, remaining - permitted) : emptyRO;
                 final int length = Math.min(permitted, frameCapacity(initialExtension));
 
                 final boolean expired = init && !message.valid();
@@ -2899,8 +2977,14 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
                 if (progress && !expired)
                 {
+                    if (init && sync)
+                    {
+                        outbound.packetId = allocatePacketId();
+                        inFlight.put(outbound.packetId, outbound);
+                    }
+
                     final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
-                    final Flyweight extension = init ? peerDataEx(message, remaining - length) : emptyRO;
+                    final Flyweight extension = init ? peerDataEx(outbound, remaining - length) : emptyRO;
 
                     doData(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L, 0L,
                         flags, length + initialPad, message.buffer, message.payloadOffset() + outbound.offset, length,
@@ -2918,17 +3002,34 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
         }
 
+        private int allocatePacketId()
+        {
+            while (inFlight.containsKey(nextPacketId))
+            {
+                nextPacketId = nextPacketId == 0xffff ? 1 : nextPacketId + 1;
+            }
+
+            final int packetId = nextPacketId;
+            nextPacketId = nextPacketId == 0xffff ? 1 : nextPacketId + 1;
+            return packetId;
+        }
+
         private Flyweight peerDataEx(
-            Message message,
+            Outbound outbound,
             int deferred)
         {
+            final Message message = outbound.message;
             final MqttPublishDataExFW publish = message.publish();
 
             return mqttDataExRW.wrap(dataExtBuffer, 0, dataExtBuffer.capacity())
                 .typeId(mqttTypeId)
                 .publish(b ->
                 {
-                    b.deferred(deferred).qos(publish.qos()).flags(retain);
+                    b.deferred(deferred).topic(message.topic).qos(publish.qos()).flags(message.flags & RETAIN_FLAG);
+                    if (outbound.packetId != NO_PACKET_ID)
+                    {
+                        b.packetId(outbound.packetId);
+                    }
                     b.expiryInterval(publish.expiryInterval());
                     b.contentType(publish.contentType());
                     b.format(f -> f.set(publish.format().get()));
@@ -2937,25 +3038,6 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     b.properties(ps -> publish.properties().forEach(p -> ps.item(i -> i.key(p.key()).value(p.value()))));
                 })
                 .build();
-        }
-
-        private void doInitialEnd()
-        {
-            if (!StreamState.initialClosed(state) && sender != null)
-            {
-                state = StreamState.closeInitial(state);
-                doEnd(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                    context.supplyTraceId(), 0L);
-            }
-            completeAll();
-        }
-
-        private void completeAll()
-        {
-            queue.forEach(Outbound::complete);
-            unacknowledged.forEach(Outbound::complete);
-            queue.clear();
-            unacknowledged.clear();
         }
 
         @Override
@@ -2976,12 +3058,33 @@ public final class MqttCacheFactory implements MqttStreamFactory
             initialPad = window.padding();
             state = StreamState.openInitial(state);
 
-            while (!unacknowledged.isEmpty() && unacknowledged.peek().endSeq <= initialAck)
+            if (!cache.sync())
             {
-                unacknowledged.poll().complete();
+                while (!unacknowledged.isEmpty() && unacknowledged.peek().endSeq <= initialAck)
+                {
+                    unacknowledged.poll().complete();
+                }
             }
 
             drain(window.traceId());
+        }
+
+        @Override
+        protected void onFlush(
+            FlushFW flush)
+        {
+            final MqttFlushExFW flushEx = flush.extension().get(mqttFlushExRO::tryWrap);
+            if (flushEx != null && flushEx.kind() == MqttFlushExFW.KIND_PUBLISH)
+            {
+                final MqttPublishFlushExFW publishFlushEx = flushEx.publish();
+                final Outbound outbound = inFlight.remove(publishFlushEx.packetId());
+
+                if (outbound != null)
+                {
+                    unacknowledged.remove(outbound);
+                    outbound.reject(publishFlushEx.reasonCode());
+                }
+            }
         }
 
         @Override
@@ -2989,11 +3092,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             ResetFW reset)
         {
             state = StreamState.closeInitial(state);
-            if (cache.peerPublishes.values().remove(this))
-            {
-                cache.peerPublishStreamsMetric.accept(-1L);
-            }
-            rejectAll(resetReasonCode(reset));
+            lost(resetReasonCode(reset));
         }
 
         @Override
@@ -3001,20 +3100,48 @@ public final class MqttCacheFactory implements MqttStreamFactory
             AbortFW abort)
         {
             state = StreamState.closeInitial(state);
-            if (cache.peerPublishes.values().remove(this))
-            {
-                cache.peerPublishStreamsMetric.accept(-1L);
-            }
-            rejectAll(MqttReasonCodes.IMPLEMENTATION_SPECIFIC_ERROR & 0xff);
+            lost(MqttReasonCodes.IMPLEMENTATION_SPECIFIC_ERROR & 0xff);
         }
 
-        private void rejectAll(
+        private void lost(
             int reasonCode)
         {
-            queue.forEach(outbound -> outbound.reject(reasonCode));
-            unacknowledged.forEach(outbound -> outbound.reject(reasonCode));
-            queue.clear();
+            if (cache.peerPublishes.remove(owner, this))
+            {
+                cache.peerPublishStreamsMetric.accept(-1L);
+                cache.peerPublishLostMetric.accept(1L);
+            }
+
+            final List<Outbound> retrying = new ArrayList<>();
+            unacknowledged.forEach(outbound -> failOrRetry(outbound, reasonCode, retrying));
+            queue.forEach(outbound -> failOrRetry(outbound, reasonCode, retrying));
             unacknowledged.clear();
+            queue.clear();
+            inFlight.clear();
+
+            if (!retrying.isEmpty())
+            {
+                cache.retry(retrying, outbound -> cache.publish(outbound.message, outbound.acknowledged));
+            }
+        }
+
+        private void failOrRetry(
+            Outbound outbound,
+            int reasonCode,
+            List<Outbound> retrying)
+        {
+            outbound.packetId = NO_PACKET_ID;
+            outbound.offset = 0;
+
+            if (!MqttReasonCodes.permanentPublishFailure(reasonCode) &&
+                outbound.message.upstreamAttempts < upstreamRetryMaximum)
+            {
+                retrying.add(outbound);
+            }
+            else
+            {
+                outbound.reject(reasonCode);
+            }
         }
 
         @Override
@@ -3427,7 +3554,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final class Outbound
     {
         private final Message message;
-        private final int packetId;
+        private int packetId;
         private final IntConsumer acknowledged;
         private final long startNanos = System.nanoTime();
         private int offset;

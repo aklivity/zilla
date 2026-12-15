@@ -324,4 +324,22 @@ public class CacheDownstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.peer.topics.multiplexed/client",
+        "${downstream}/publish.peer.topics.multiplexed/server"})
+    public void shouldPublishPeerTopicsMultiplexed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.peer.topics.acknowledged.out.of.order/client",
+        "${downstream}/publish.peer.topics.acknowledged.out.of.order/server"})
+    public void shouldPublishPeerTopicsAcknowledgedOutOfOrder() throws Exception
+    {
+        k3po.finish();
+    }
 }
