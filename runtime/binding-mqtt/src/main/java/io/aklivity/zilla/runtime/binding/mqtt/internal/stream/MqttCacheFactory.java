@@ -107,6 +107,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int FLAG_INIT = 0x02;
     private static final int WILL_FLAG = 0b0000_0100;
     private static final int NO_PACKET_ID = 0;
+    private static final int PEER_FRAME_EXTENSION_ALLOWANCE = 256;
     private static final int WILL_SIGNAL_ID = 1;
     private static final String DROPPED_AT_MOST_ONCE_METRIC = "mqtt.cache.dropped.at.most.once";
     private static final String REJECTED_OVERSIZE_METRIC = "mqtt.cache.rejected.oversize";
@@ -122,6 +123,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String UPSTREAM_PUBLISH_ACK_LATENCY_METRIC = "mqtt.cache.upstream.publish.ack.latency";
     private static final int RESUME_SIGNAL_ID = 2;
     private static final int PUBLISH_IDLE_SIGNAL_ID = 3;
+    private static final long NO_IDLE_DEADLINE = Long.MAX_VALUE;
     private static final int RETRY_SIGNAL_ID = 16;
     private static final Runnable NOOP = () ->
     {
@@ -438,7 +440,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 resumeId = signaler.signalAt(System.currentTimeMillis(), RESUME_SIGNAL_ID, id ->
                 {
                     resumeId = Signaler.NO_CANCEL_ID;
-                    new ArrayList<>(blocked).forEach(CacheStream::onResume);
+                    new ArrayList<>(blocked).stream().filter(CacheStream::admitsFirst).forEach(CacheStream::onResume);
+                    new ArrayList<>(blocked).stream().filter(stream -> !stream.admitsFirst()).forEach(CacheStream::onResume);
                 });
             }
         }
@@ -670,11 +673,16 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }).enqueue(message, acknowledged);
         }
 
+        private int peerFramePadding()
+        {
+            return HeldFrames.HEADER_LENGTH + PEER_FRAME_EXTENSION_ALLOWANCE;
+        }
+
         private int peerWindow()
         {
             final int peers = Math.max(1, context.resolveAffinityIds(AffinityScope.DEFAULT).length - 1);
 
-            return Math.max(INITIAL_MAX, Math.min(ring.capacity() / peers, bufferPool.slotCapacity()));
+            return Math.max(2 * peerFramePadding(), Math.min(backlog.capacity() / peers, bufferPool.slotCapacity()));
         }
 
         private void register(
@@ -1046,6 +1054,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final MqttCacheRegion region;
         private final long sequence;
         private final long retainedAt;
+        private final int qos;
         private int upstreamAttempts;
 
         private Message(
@@ -1068,6 +1077,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.region = region;
             this.sequence = sequence;
             this.retainedAt = retainedAt;
+            this.qos = extensionLength > 0 ? publish().qos() : 0;
         }
 
         private int payloadOffset()
@@ -1178,6 +1188,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected int replyMax;
         protected int replyPad;
         protected long replyBud;
+        protected int initialPadding;
 
         private CacheStream(
             MessageConsumer sender,
@@ -1269,6 +1280,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
         }
 
+        protected boolean admitsFirst()
+        {
+            return false;
+        }
+
         protected final void doReplyBegin(
             long traceId,
             Flyweight extension)
@@ -1324,7 +1340,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             long traceId)
         {
             doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                traceId, authorization, 0L, 0);
+                traceId, authorization, 0L, initialPadding);
         }
 
         protected final void doInitialReset(
@@ -1747,6 +1763,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final long traceId = begin.traceId();
 
+            if (peer)
+            {
+                initialPadding = cache.peerFramePadding();
+            }
+
             acceptBegin(begin, traceId, peer ? cache.peerWindow() : INITIAL_MAX);
             doReplyBegin(traceId, emptyRO);
         }
@@ -1773,6 +1794,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
             {
                 hold(data.traceId(), data.flags(), initialSeq, extension, payload);
             }
+        }
+
+        @Override
+        protected boolean admitsFirst()
+        {
+            return peer;
         }
 
         @Override
@@ -2488,7 +2515,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             int reasonCode,
             List<Outbound> retrying)
         {
-            if (outbound.message.publish().qos() > 0 &&
+            if (outbound.message.qos > 0 &&
                 !MqttReasonCodes.permanentPublishFailure(reasonCode) &&
                 outbound.message.upstreamAttempts < upstreamRetryMaximum)
             {
@@ -2656,6 +2683,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private int initialPad;
         private long idleId = Signaler.NO_CANCEL_ID;
+        private long idleDeadline = NO_IDLE_DEADLINE;
 
         private UpstreamPublishStream(
             UpstreamSessionStream session,
@@ -2702,16 +2730,26 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private void scheduleIdle()
         {
-            if (idleId == Signaler.NO_CANCEL_ID && queue.isEmpty() && unacknowledged.isEmpty() &&
-                !StreamState.initialClosed(state))
+            if (queue.isEmpty() && unacknowledged.isEmpty() && !StreamState.initialClosed(state))
             {
-                idleId = signaler.signalAt(System.currentTimeMillis() + upstreamPublishIdleMillis, PUBLISH_IDLE_SIGNAL_ID,
-                    id -> onIdle());
+                idleDeadline = System.currentTimeMillis() + upstreamPublishIdleMillis;
+
+                if (idleId == Signaler.NO_CANCEL_ID)
+                {
+                    idleId = signaler.signalAt(idleDeadline, PUBLISH_IDLE_SIGNAL_ID, id -> onIdle());
+                }
             }
         }
 
         private void cancelIdle()
         {
+            idleDeadline = NO_IDLE_DEADLINE;
+        }
+
+        private void closeIdle()
+        {
+            cancelIdle();
+
             if (idleId != Signaler.NO_CANCEL_ID)
             {
                 signaler.cancel(idleId);
@@ -2723,12 +2761,19 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             idleId = Signaler.NO_CANCEL_ID;
 
-            if (queue.isEmpty() && unacknowledged.isEmpty() && !StreamState.initialClosed(state))
+            if (idleDeadline != NO_IDLE_DEADLINE && !StreamState.initialClosed(state))
             {
-                state = StreamState.closeInitial(state);
-                doEnd(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                    context.supplyTraceId(), 0L);
-                session.release(this);
+                if (System.currentTimeMillis() < idleDeadline)
+                {
+                    idleId = signaler.signalAt(idleDeadline, PUBLISH_IDLE_SIGNAL_ID, id -> onIdle());
+                }
+                else if (queue.isEmpty() && unacknowledged.isEmpty())
+                {
+                    state = StreamState.closeInitial(state);
+                    doEnd(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                        context.supplyTraceId(), 0L);
+                    session.release(this);
+                }
             }
         }
 
@@ -2814,7 +2859,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void doInitialAbort(
             long traceId)
         {
-            cancelIdle();
+            closeIdle();
             if (!StreamState.initialClosed(state) && sender != null)
             {
                 state = StreamState.closeInitial(state);
@@ -2864,7 +2909,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onReset(
             ResetFW reset)
         {
-            cancelIdle();
+            closeIdle();
             state = StreamState.closeInitial(state);
             session.release(this);
             rejectAll(resetReasonCode(reset));
@@ -2874,7 +2919,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         protected void onAbort(
             AbortFW abort)
         {
-            cancelIdle();
+            closeIdle();
             state = StreamState.closeInitial(state);
             session.release(this);
             rejectAll(MqttReasonCodes.IMPLEMENTATION_SPECIFIC_ERROR & 0xff);
