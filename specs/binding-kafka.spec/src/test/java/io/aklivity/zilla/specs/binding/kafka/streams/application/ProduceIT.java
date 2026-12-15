@@ -103,6 +103,24 @@ public class ProduceIT
 
     @Test
     @Specification({
+        "${app}/message.value.after.partition.not.leader/client",
+        "${app}/message.value.after.partition.not.leader/server"})
+    public void shouldProduceMessageValueAfterPartitionNotLeader() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/message.value.repeated.after.reset/client",
+        "${app}/message.value.repeated.after.reset/server"})
+    public void shouldProduceMessageValueRepeatedAfterReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/message.flushes/client",
         "${app}/message.flushes/server"})
     public void shouldSendMessageFlushes() throws Exception
