@@ -753,4 +753,30 @@ public class MqttCacheIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.cache.proxy.async.yaml")
+    @Configure(name = ENGINE_ROUTER_NAME, value = "test")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "8192")
+    @Specification({
+        "${network}/publish.qos1.pipelined.owner.admission/client",
+        "${upstream}/publish.qos1.pipelined.owner.admission/server"})
+    public void shouldPublishQos1PipelinedOwnerAdmissionPeerOwned() throws Exception
+    {
+        TestRouter.affinityResolver = (keyHash, affinity) -> PEER_AFFINITY;
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.cache.proxy.sync.yaml")
+    @Configure(name = ENGINE_ROUTER_NAME, value = "test")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "8192")
+    @Specification({
+        "${network}/publish.qos1.pipelined.owner.admission/client",
+        "${upstream}/publish.qos1.pipelined.owner.admission/server"})
+    public void shouldPublishQos1PipelinedOwnerAdmissionPeerOwnedSync() throws Exception
+    {
+        TestRouter.affinityResolver = (keyHash, affinity) -> PEER_AFFINITY;
+        k3po.finish();
+    }
 }

@@ -53,6 +53,7 @@ public class MqttConfiguration extends Configuration
     public static final PropertyDef<Path> CACHE_DIRECTORY;
     public static final IntPropertyDef CACHE_RING_CAPACITY;
     public static final IntPropertyDef CACHE_RING_AT_MOST_ONCE_PERCENTAGE;
+    public static final IntPropertyDef CACHE_RING_EDGE_PERCENTAGE;
     public static final IntPropertyDef CACHE_SUBSCRIBE_QUEUE_CAPACITY;
     public static final PropertyDef<Duration> CACHE_UPSTREAM_RETRY_DELAY;
     public static final IntPropertyDef CACHE_UPSTREAM_RETRY_MAXIMUM;
@@ -83,6 +84,7 @@ public class MqttConfiguration extends Configuration
         CACHE_DIRECTORY = config.property(Path.class, "cache.directory", MqttConfiguration::cacheDirectory, MqttBinding.NAME);
         CACHE_RING_CAPACITY = config.property("cache.ring.capacity", 16 * 1024 * 1024);
         CACHE_RING_AT_MOST_ONCE_PERCENTAGE = config.property("cache.ring.at.most.once.percentage", 25);
+        CACHE_RING_EDGE_PERCENTAGE = config.property("cache.ring.edge.percentage", 25);
         CACHE_SUBSCRIBE_QUEUE_CAPACITY = config.property("cache.subscribe.queue.capacity", 1024 * 1024);
         CACHE_UPSTREAM_RETRY_DELAY = config.property(Duration.class, "cache.upstream.retry.delay",
             (c, v) -> Duration.parse(v), "PT1S");
@@ -209,6 +211,11 @@ public class MqttConfiguration extends Configuration
     public int cacheUpstreamRetryMaximum()
     {
         return CACHE_UPSTREAM_RETRY_MAXIMUM.get(this);
+    }
+
+    public int cacheEdgeCapacity()
+    {
+        return (int) ((long) cacheRingCapacity() * CACHE_RING_EDGE_PERCENTAGE.get(this) / 100L);
     }
 
     public int cacheBacklogCapacity()

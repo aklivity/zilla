@@ -31,6 +31,8 @@ telemetry:
         - mqtt.cache.upstream.publish.ack.latency
         - mqtt.cache.backlog.used.bytes
         - mqtt.cache.backlog.oldest.age
+        - mqtt.cache.edge.used.bytes
+        - mqtt.cache.edge.oldest.age
     exporters:
         exporter0:
             type: test
@@ -89,6 +91,14 @@ telemetry:
                       kind: gauge
                       value: 0
                     - name: mqtt.cache.backlog.oldest.age
+                      binding: app0
+                      kind: gauge
+                      value: 0
+                    - name: mqtt.cache.edge.used.bytes
+                      binding: app0
+                      kind: gauge
+                      value: 0
+                    - name: mqtt.cache.edge.oldest.age
                       binding: app0
                       kind: gauge
                       value: 0
