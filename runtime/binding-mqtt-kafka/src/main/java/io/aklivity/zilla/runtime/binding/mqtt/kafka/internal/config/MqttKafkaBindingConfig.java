@@ -40,8 +40,6 @@ public class MqttKafkaBindingConfig
 
     private static final int SUCCESS = 0x00;
 
-    private final List<MqttKafkaRouteConfig> bootstrapRoutes;
-
     public final long id;
     public final KindConfig kind;
     public final MqttKafkaOptionsConfig options;
@@ -65,11 +63,6 @@ public class MqttKafkaBindingConfig
         this.routes = binding.routes.stream().map(r -> new MqttKafkaRouteConfig(options, r)).collect(toList());
         this.clients = options != null && options.clients != null ?
             asAccessor(options.clients) : null;
-        this.bootstrapRoutes = routes.stream()
-            .filter(r ->
-                options.clients != null &&
-                options.clients.stream().anyMatch(r::matchesClient))
-            .toList();
         this.publishQosMax = MqttQoS.valueOf(options.publish.qosMax.toUpperCase());
         this.messagesTopic = new String16FW(options.topics.messages);
         this.sessionsTopic = new String16FW(options.topics.sessions);
@@ -189,11 +182,6 @@ public class MqttKafkaBindingConfig
     public String16FW retainedTopic()
     {
         return retainedTopic;
-    }
-
-    public List<MqttKafkaRouteConfig> bootstrapRoutes()
-    {
-        return bootstrapRoutes;
     }
 
     private List<Function<String, String>> asAccessor(

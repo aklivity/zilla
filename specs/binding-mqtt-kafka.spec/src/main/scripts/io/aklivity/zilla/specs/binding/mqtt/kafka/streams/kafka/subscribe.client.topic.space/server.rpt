@@ -20,19 +20,6 @@ accept "zilla://streams/kafka0"
 accepted
 
 read zilla:begin.ext ${kafka:matchBeginEx()
-                              .typeId(zilla:id("kafka"))
-                              .bootstrap()
-                                  .topic("mqtt-clients")
-                                  .build()
-                              .build()}
-
-connected
-write notify RECEIVED_BOOTSTRAP_CONNECTED
-
-
-accepted
-
-read zilla:begin.ext ${kafka:matchBeginEx()
                             .typeId(zilla:id("kafka"))
                             .merged()
                                 .capabilities("FETCH_ONLY")
