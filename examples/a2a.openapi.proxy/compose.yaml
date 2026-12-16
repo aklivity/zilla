@@ -44,8 +44,9 @@ services:
       test: ["CMD", "nc", "-z", "127.0.0.1", "4002"]
 
   # Serves the embeddings a2a-openapi matches a message to a skill with. Downloads
-  # sentence-transformers/all-MiniLM-L6-v2 the first time it starts, cached in the
-  # tei-cache volume. The cpu-1.9 image is x86_64 only; set TEI_VERSION=cpu-arm64-1.9
+  # sentence-transformers/all-MiniLM-L6-v2 the first time it starts, cached in
+  # ./.cache/tei (gitignored); CI restores it so the download does not depend on
+  # Hugging Face rate limits. The cpu-1.9 image is x86_64 only; set TEI_VERSION=cpu-arm64-1.9
   # on an arm64 host.
   tei:
     image: ghcr.io/huggingface/text-embeddings-inference:${TEI_VERSION:-cpu-1.9}
@@ -54,7 +55,7 @@ services:
     command:
       - --model-id=sentence-transformers/all-MiniLM-L6-v2
     volumes:
-      - tei-cache:/data
+      - ./.cache/tei:/data
     healthcheck:
       interval: 5s
       timeout: 3s
@@ -62,9 +63,6 @@ services:
       start_period: 180s
       start_interval: 500ms
       test: ["CMD", "curl", "-fsS", "http://127.0.0.1:80/health"]
-
-volumes:
-  tei-cache:
 
 networks:
   default:
