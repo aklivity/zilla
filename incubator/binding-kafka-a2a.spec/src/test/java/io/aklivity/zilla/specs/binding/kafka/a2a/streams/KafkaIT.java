@@ -47,6 +47,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.consumer.aborted/client",
+        "${kafka}/send.message.consumer.aborted/server"})
+    public void shouldSendMessageAfterConsumerAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.credentials/client",
         "${kafka}/send.message.credentials/server"})
     public void shouldSendMessageWithCredentials() throws Exception

@@ -77,6 +77,16 @@ public class KafkaA2aRemoteServerIT
     }
 
     @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.consumer.aborted/server",
+        "${app}/send.message/server"})
+    public void shouldSendMessageAfterConsumerAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("remote.server.authorization.yaml")
     @Specification({
         "${kafka}/send.message.credentials/server",
