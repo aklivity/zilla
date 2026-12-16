@@ -278,7 +278,7 @@ jobs:
 
       - name: Compute shared example image cache key
         id: key
-        run: echo "key=example-images-v2-${{ runner.os }}-${{ hashFiles('examples/**/compose.yaml') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=example-images-v3-${{ runner.os }}-${{ hashFiles('examples/**/compose.yaml') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore shared example image cache
         id: cache
@@ -287,7 +287,7 @@ jobs:
           path: ~/docker-images-cache
           key: ${{ steps.key.outputs.key }}
           restore-keys: |
-            example-images-v2-${{ runner.os }}-
+            example-images-v3-${{ runner.os }}-
 
       - name: Pull missing example images and refresh shared cache
         if: ${{ steps.cache.outputs.cache-hit != 'true' }}
@@ -296,15 +296,30 @@ jobs:
           examples/.github/example-images.sh examples/*/compose.yaml > ~/images.txt
           echo "Ensuring the following example images are present:"
           cut -d' ' -f1 ~/images.txt
+          # The cache is saved under an exact key only when this step succeeds, and a hit on
+          # that key skips this step altogether, so a cache missing an image would leave
+          # every later run pulling it live. Retry the pull and fail instead of saving a
+          # partial cache.
+          missing=0
           while read -r image tarball; do
             if [ ! -f ~/docker-images-cache/"$tarball" ]; then
-              docker pull "$image" && docker save -o ~/docker-images-cache/"$tarball" "$image" \
-                || echo "::warning::failed to cache $image"
+              pulled=0
+              for attempt in 1 2 3; do
+                if docker pull "$image"; then pulled=1; break; fi
+                sleep $((attempt * 10))
+              done
+              if [ "$pulled" = 1 ] && docker save -o ~/docker-images-cache/"$tarball" "$image"; then
+                :
+              else
+                echo "::error::failed to cache $image"
+                missing=1
+              fi
             fi
           done < ~/images.txt
           find ~/docker-images-cache -name '*.tar' | while read -r tarball; do
             grep -q " $(basename "$tarball")$" ~/images.txt || rm -f "$tarball"
           done
+          [ "$missing" = 0 ]
 
   testing:
     strategy:
