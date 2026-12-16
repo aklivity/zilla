@@ -51,7 +51,24 @@ public class HpackHeaderFieldFW extends Flyweight
 
     public boolean error()
     {
-        return type() == HeaderFieldType.LITERAL && literal().error();
+        boolean error = false;
+
+        switch (type())
+        {
+        case INDEXED :
+            error = indexedRO.error();
+            break;
+        case LITERAL :
+            error = literalRO.error();
+            break;
+        case UPDATE :
+            error = updateRO.error();
+            break;
+        default:
+            break;
+        }
+
+        return error;
     }
 
     public enum HeaderFieldType

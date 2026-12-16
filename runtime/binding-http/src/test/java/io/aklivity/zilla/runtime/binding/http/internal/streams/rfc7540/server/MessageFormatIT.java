@@ -223,4 +223,186 @@ public class MessageFormatIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.header.value.with.crlf/client" })
+    public void shouldRejectRequestHeaderValueWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.header.value.with.lf/client" })
+    public void shouldRejectRequestHeaderValueWithLf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.header.value.with.nul/client" })
+    public void shouldRejectRequestHeaderValueWithNul() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.header.value.with.leading.whitespace/client" })
+    public void shouldRejectRequestHeaderValueWithLeadingWhitespace() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.header.value.with.trailing.whitespace/client" })
+    public void shouldRejectRequestHeaderValueWithTrailingWhitespace() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.header.name.with.crlf/client" })
+    public void shouldRejectRequestHeaderNameWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.header.name.with.space/client" })
+    public void shouldRejectRequestHeaderNameWithSpace() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.method.with.crlf/client" })
+    public void shouldRejectRequestMethodWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.method.with.space/client" })
+    public void shouldRejectRequestMethodWithSpace() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.authority.with.crlf/client" })
+    public void shouldRejectRequestAuthorityWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.scheme.with.crlf/client" })
+    public void shouldRejectRequestSchemeWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.transfer.encoding/client" })
+    public void shouldRejectRequestTransferEncoding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.keep.alive/client" })
+    public void shouldRejectRequestKeepAlive() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.proxy.connection/client" })
+    public void shouldRejectRequestProxyConnection() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.upgrade/client" })
+    public void shouldRejectRequestUpgrade() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.trailer.value.with.crlf/client",
+        "${app}/reject.request.trailer.value.with.crlf/server" })
+    public void shouldRejectRequestTrailerValueWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.trailer.name.with.crlf/client",
+        "${app}/reject.request.trailer.name.with.crlf/server" })
+    public void shouldRejectRequestTrailerNameWithCrlf() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.hpack.index.overflow/client" })
+    public void shouldRejectRequestHpackIndexOverflow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.content.length.invalid/client" })
+    public void shouldRejectRequestContentLengthInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/reject.request.content.length.overflow/client" })
+    public void shouldRejectRequestContentLengthOverflow() throws Exception
+    {
+        k3po.finish();
+    }
 }

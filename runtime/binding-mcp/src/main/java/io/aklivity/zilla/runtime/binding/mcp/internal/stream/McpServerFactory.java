@@ -440,6 +440,14 @@ public final class McpServerFactory implements McpStreamFactory
 
             final long resolvedAuthorization = authResult.authorization();
 
+            if (session != null && session.identity != null &&
+                !session.identity.equals(binding.guard.identity(resolvedAuthorization)))
+            {
+                authResult.deauthorize().run();
+                newStream = new McpRejectHandler(sender, STATUS_404)::onNetBegin;
+                return newStream;
+            }
+
             switch (method)
             {
             case "POST":
@@ -3768,6 +3776,7 @@ public final class McpServerFactory implements McpStreamFactory
     private final class McpLifecycleStream
     {
         private final String sessionId;
+        private final String identity;
         private String unifiedId;
         private final Object2ObjectHashMap<String, McpRequestStream> requests;
         private final Object2ObjectHashMap<String, McpRequestStream> elicitRequests;
@@ -3802,6 +3811,7 @@ public final class McpServerFactory implements McpStreamFactory
         {
             this.server = server;
             this.sessionId = sessionId;
+            this.identity = server.binding.guard != null ? server.binding.guard.identity(server.authorization) : null;
             this.requests = new Object2ObjectHashMap<>();
             this.elicitRequests = new Object2ObjectHashMap<>();
             this.elicitations = new Object2ObjectHashMap<>();

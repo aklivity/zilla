@@ -39,7 +39,28 @@ public class HpackLiteralHeaderFieldFW extends Flyweight
 
     public boolean error()
     {
-        return literalType() == LiteralType.UNKNOWN || nameType() == NameType.NEW && nameRO.error() || valueRO.error();
+        return literalType() == LiteralType.UNKNOWN || nameIndexError() || nameType() == NameType.NEW && nameRO.error() ||
+                valueRO.error();
+    }
+
+    private boolean nameIndexError()
+    {
+        boolean error = false;
+
+        switch (literalType())
+        {
+        case INCREMENTAL_INDEXING:
+            error = integer6RO.error();
+            break;
+        case WITHOUT_INDEXING:
+        case NEVER_INDEXED:
+            error = integer4RO.error();
+            break;
+        default:
+            break;
+        }
+
+        return error;
     }
 
     public enum LiteralType

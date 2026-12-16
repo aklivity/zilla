@@ -111,6 +111,51 @@ public final class HttpFunctions
     }
 
     @Function
+    public static String unescape(
+        String value)
+    {
+        final StringBuilder unescaped = new StringBuilder(value.length());
+
+        for (int index = 0; index < value.length(); index++)
+        {
+            final char ch = value.charAt(index);
+            if (ch != '\\')
+            {
+                unescaped.append(ch);
+            }
+            else if (++index == value.length())
+            {
+                throw new IllegalArgumentException("trailing backslash: " + value);
+            }
+            else
+            {
+                switch (value.charAt(index))
+                {
+                case 'r':
+                    unescaped.append('\r');
+                    break;
+                case 'n':
+                    unescaped.append('\n');
+                    break;
+                case 't':
+                    unescaped.append('\t');
+                    break;
+                case '0':
+                    unescaped.append('\0');
+                    break;
+                case '\\':
+                    unescaped.append('\\');
+                    break;
+                default:
+                    throw new IllegalArgumentException("unknown escape \\" + value.charAt(index) + ": " + value);
+                }
+            }
+        }
+
+        return unescaped.toString();
+    }
+
+    @Function
     public static String randomInvalidVersion()
     {
         Random random = ThreadLocalRandom.current();

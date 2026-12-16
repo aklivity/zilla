@@ -6,8 +6,9 @@ We release patches for security vulnerabilities for supported versions.
 
 | Version | Supported          |
 | ------- | ------------------ |
-| 0.9.x   | :white_check_mark: |
-| < 0.9   | :x:                |
+| 2.x     | :white_check_mark: |
+| 1.x     | :white_check_mark: |
+| < 1.x   | :x:                |
 
 ## Reporting a Vulnerability
 

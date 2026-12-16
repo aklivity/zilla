@@ -151,6 +151,18 @@ public class CacheProduceIT
     @Test
     @Configuration("cache.yaml")
     @Specification({
+        "${app}/message.value.repeated.after.reset/client",
+        "${app}/message.value.after.partition.not.leader/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    @Configure(name = KAFKA_CACHE_SERVER_RECONNECT_DELAY_NAME, value = "1")
+    public void shouldProduceMessageValueAfterPartitionNotLeader() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
         "${app}/message.value.repeated/client",
         "${app}/partition.not.leader.reconnect.in.flight.acknowledged/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")

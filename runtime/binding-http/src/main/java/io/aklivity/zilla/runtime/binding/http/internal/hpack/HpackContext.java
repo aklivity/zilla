@@ -105,6 +105,7 @@ public class HpackContext
     public static final DirectBufferEx TRAILERS = new UnsafeBufferEx("trailers".getBytes(UTF_8));
     public static final DirectBufferEx KEEP_ALIVE = new UnsafeBufferEx("keep-alive".getBytes(UTF_8));
     public static final DirectBufferEx PROXY_CONNECTION = new UnsafeBufferEx("proxy-connection".getBytes(UTF_8));
+    public static final DirectBufferEx TRANSFER_ENCODING = new UnsafeBufferEx("transfer-encoding".getBytes(UTF_8));
     public static final DirectBufferEx UPGRADE = new UnsafeBufferEx("upgrade".getBytes(UTF_8));
     public static final DirectBufferEx DEFAULT_ACCESS_CONTROL_ALLOW_ORIGIN = new UnsafeBufferEx("*".getBytes(UTF_8));
 
@@ -265,7 +266,7 @@ public class HpackContext
     //         false otherwise
     public boolean valid(int index)
     {
-        return index != 0 && index < STATIC_TABLE.length + table.size();
+        return index > 0 && index < STATIC_TABLE.length + table.size();
     }
 
     String name(int index)

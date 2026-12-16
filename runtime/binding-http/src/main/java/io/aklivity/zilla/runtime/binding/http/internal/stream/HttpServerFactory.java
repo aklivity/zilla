@@ -21,6 +21,7 @@ import static io.aklivity.zilla.runtime.binding.http.internal.hpack.HpackContext
 import static io.aklivity.zilla.runtime.binding.http.internal.hpack.HpackContext.PROXY_CONNECTION;
 import static io.aklivity.zilla.runtime.binding.http.internal.hpack.HpackContext.TE;
 import static io.aklivity.zilla.runtime.binding.http.internal.hpack.HpackContext.TRAILERS;
+import static io.aklivity.zilla.runtime.binding.http.internal.hpack.HpackContext.TRANSFER_ENCODING;
 import static io.aklivity.zilla.runtime.binding.http.internal.hpack.HpackContext.UPGRADE;
 import static io.aklivity.zilla.runtime.binding.http.internal.hpack.HpackHeaderFieldFW.HeaderFieldType.UNKNOWN;
 import static io.aklivity.zilla.runtime.binding.http.internal.hpack.HpackLiteralHeaderFieldFW.LiteralType.INCREMENTAL_INDEXING;
@@ -41,7 +42,6 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.NONE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.fin;
 import static java.lang.Character.toLowerCase;
 import static java.lang.Character.toUpperCase;
-import static java.lang.Integer.parseInt;
 import static java.nio.charset.StandardCharsets.US_ASCII;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.Arrays.asList;
@@ -68,6 +68,7 @@ import java.util.function.Function;
 import java.util.function.LongFunction;
 import java.util.function.LongSupplier;
 import java.util.function.LongUnaryOperator;
+import java.util.function.Predicate;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -474,6 +475,7 @@ public final class HttpServerFactory implements HttpStreamFactory
     private final Array32FW<HttpHeaderFW> headers204;
     private final Array32FW<HttpHeaderFW> headers400;
     private final Array32FW<HttpHeaderFW> headers502;
+    private final Predicate<HttpHeaderFW> invalidResponseField = this::isResponseFieldInvalid;
     private final Array32FW<HttpHeaderFW> headers401;
     private final Array32FW<HttpHeaderFW> headers403;
     private final Array32FW<HttpHeaderFW> headers404;
@@ -529,6 +531,7 @@ public final class HttpServerFactory implements HttpStreamFactory
     private final HttpServerDecoder decodeChunkBody = this::decodeChunkBody;
     private final HttpServerDecoder decodeChunkEnd = this::decodeChunkEnd;
     private final HttpServerDecoder decodeContent = this::decodeContent;
+    private final HttpServerDecoder decodeEmptyContent = this::decodeEmptyContent;
     private final HttpServerDecoder decodeTrailers = this::decodeTrailers;
     private final HttpServerDecoder decodeEmptyLines = this::decodeEmptyLines;
     private final HttpServerDecoder decodeUpgraded = this::decodeUpgraded;
@@ -1680,14 +1683,26 @@ public final class HttpServerFactory implements HttpStreamFactory
                 }
                 else
                 {
-                    final int contentLength = parseInt(value);
+                    final int contentLength = (int) HttpUtil.parseLength(value, Integer.MAX_VALUE);
                     if (contentLength > 0)
                     {
                         server.contentLength = contentLength;
                         server.decodableContentLength = contentLength;
                         server.decoder = decodeContent;
                     }
-                    httpBeginEx.headersItem(h -> h.name(HEADER_CONTENT_LENGTH).value(value));
+                    else if (contentLength == 0)
+                    {
+                        server.decoder = decodeEmptyContent;
+                    }
+                    else
+                    {
+                        error = ERROR_400_BAD_REQUEST;
+                    }
+
+                    if (error == null)
+                    {
+                        httpBeginEx.headersItem(h -> h.name(HEADER_CONTENT_LENGTH).value(value));
+                    }
                 }
                 break;
 
@@ -1727,7 +1742,7 @@ public final class HttpServerFactory implements HttpStreamFactory
                 {
                     server.upgradeProtocol = value;
                 }
-                else if (server.decoder != decodeHeadersOnly)
+                else if (server.decoder != decodeHeadersOnly && server.decoder != decodeEmptyContent)
                 {
                     error = ERROR_400_BAD_REQUEST;
                 }
@@ -1774,6 +1789,19 @@ public final class HttpServerFactory implements HttpStreamFactory
         server.onDecodeHeadersOnly(traceId, authorization, EMPTY_OCTETS);
         server.decoder = decodeEmptyLines;
         return offset;
+    }
+
+    private int decodeEmptyContent(
+        HttpServer server,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        return decodeHeadersOnly(server, traceId, authorization, budgetId, reserved, buffer, offset, limit);
     }
 
     private int decodeChunkHeader(
@@ -2032,7 +2060,7 @@ public final class HttpServerFactory implements HttpStreamFactory
         return server.upgrade &&
             server.upgradeProtocol != null &&
             decodeUpgradeSettings(server.upgradeSettings) != null &&
-            (server.decoder == decodeHeadersOnly || server.decoder == decodeContent);
+            (server.decoder == decodeHeadersOnly || server.decoder == decodeEmptyContent || server.decoder == decodeContent);
     }
 
     private boolean isUpgradeSettingsValid(
@@ -3013,7 +3041,7 @@ public final class HttpServerFactory implements HttpStreamFactory
 
             final HttpHeaderFW contentLength = headers.matchFirst(h -> HEADER_CONTENT_LENGTH.equals(h.name()));
             exchange.responseRemaining = contentLength != null
-                    ? parseInt(contentLength.value().asString())
+                    ? (int) HttpUtil.parseLength(contentLength.value().value(), Integer.MAX_VALUE)
                     : Integer.MAX_VALUE - encodeMax; // avoids responseRemaining overflow
 
             final HttpHeaderFW server = headers.matchFirst(h -> HEADER_SERVER.equals(h.name()));
@@ -3390,7 +3418,11 @@ public final class HttpServerFactory implements HttpStreamFactory
         {
             assert exchange == this.exchange;
 
-            if (exchange.responseChunked)
+            if (exchange.responseChunked && trailers.matchFirst(invalidResponseField) != null)
+            {
+                doNetworkAbort(traceId, authorization);
+            }
+            else if (exchange.responseChunked)
             {
                 DirectBufferEx buffer = ZERO_CHUNK;
                 int offset = 0;
@@ -3897,14 +3929,14 @@ public final class HttpServerFactory implements HttpStreamFactory
                 final HttpBeginExFW responseEx =
                     response != null ? transformResponseBeginEx(traceId, routedId, sessionId, response, beginEx) : beginEx;
 
-                if (response != null && responseEx == null)
+                final Array32FW<HttpHeaderFW> responseHeaders = responseEx != null ? responseEx.headers() : DEFAULT_HEADERS;
+
+                if (response != null && responseEx == null || !isResponseValid(responseHeaders))
                 {
                     onDecodeBodyInvalid(traceId, sessionId, ERROR_502_BAD_GATEWAY);
                 }
                 else
                 {
-                    final Array32FW<HttpHeaderFW> responseHeaders = responseEx != null ? responseEx.headers() : DEFAULT_HEADERS;
-
                     eventFraming = canFrame(requestCaps) && isEventStream(responseHeaders);
                     eventSpace = eventFraming && isEventStreamSpace(responseHeaders);
 
@@ -6114,14 +6146,14 @@ public final class HttpServerFactory implements HttpStreamFactory
 
             if (headersDecoder.error())
             {
-                if (headersDecoder.streamError != null)
-                {
-                    doEncodeRstStream(traceId, streamId, headersDecoder.streamError);
-                }
-                else if (headersDecoder.connectionError != null)
+                if (headersDecoder.connectionError != null)
                 {
                     onDecodeError(traceId, authorization, headersDecoder.connectionError);
                     decoder = decodeHttp2IgnoreAll;
+                }
+                else
+                {
+                    doEncodeRstStream(traceId, streamId, headersDecoder.streamError);
                 }
             }
             else if (headersDecoder.httpError())
@@ -6391,15 +6423,15 @@ public final class HttpServerFactory implements HttpStreamFactory
 
                 if (headersDecoder.error())
                 {
-                    if (headersDecoder.streamError != null)
-                    {
-                        doEncodeRstStream(traceId, streamId, headersDecoder.streamError);
-                        exchange.cleanup(traceId);
-                    }
-                    else if (headersDecoder.connectionError != null)
+                    if (headersDecoder.connectionError != null)
                     {
                         onDecodeError(traceId, authorization, headersDecoder.connectionError);
                         decoder = decodeHttp2IgnoreAll;
+                    }
+                    else
+                    {
+                        doEncodeRstStream(traceId, streamId, headersDecoder.streamError);
+                        exchange.cleanup(traceId);
                     }
                 }
                 else
@@ -7403,8 +7435,9 @@ public final class HttpServerFactory implements HttpStreamFactory
                 final HttpRequestType.Response response = beginEx != null ? binding.resolveResponse(requestType, beginEx) : null;
                 final HttpBeginExFW responseEx =
                     response != null ? transformResponseBeginEx(traceId, routedId, authorization, response, beginEx) : beginEx;
+                final Array32FW<HttpHeaderFW> responseHeaders = responseEx != null ? responseEx.headers() : headers200;
 
-                if (response != null && responseEx == null)
+                if (response != null && responseEx == null || !isResponseValid(responseHeaders))
                 {
                     doRequestAbortIfNecessary(traceId);
                     doResponseReset(traceId);
@@ -7412,7 +7445,6 @@ public final class HttpServerFactory implements HttpStreamFactory
                 }
                 else
                 {
-                    final Array32FW<HttpHeaderFW> responseHeaders = responseEx != null ? responseEx.headers() : headers200;
 
                     eventFraming = canFrame(requestCaps) && isEventStream(responseHeaders);
                     eventSpace = eventFraming && isEventStreamSpace(responseHeaders);
@@ -7423,7 +7455,9 @@ public final class HttpServerFactory implements HttpStreamFactory
                     final HttpHeaderFW contentLengthHeader = headers.matchFirst(header ->
                             header.name().equals(HEADER_CONTENT_LENGTH));
                     responseContentLength =
-                        contentLengthHeader != null ? parseInt(contentLengthHeader.value().asString()) : -1;
+                        contentLengthHeader != null
+                            ? (int) HttpUtil.parseLength(contentLengthHeader.value().value(), Integer.MAX_VALUE)
+                            : -1;
                     eventModel = response != null ? HttpModel.decoder(response.content, modelBuffer) : HttpModel.NONE;
 
                     doEncodeHeaders(traceId, authorization, streamId, policy, origin, headers, responseContentLength == 0);
@@ -7837,15 +7871,22 @@ public final class HttpServerFactory implements HttpStreamFactory
             BiConsumer<DirectBufferEx, DirectBufferEx> nameValue =
                     ((BiConsumer<DirectBufferEx, DirectBufferEx>) this::collectHeaders)
                             .andThen(this::validatePseudoHeaders)
-                            .andThen(this::uppercaseHeaders)
+                            .andThen(this::validateFieldName)
+                            .andThen(this::validateFieldValue)
                             .andThen(this::connectionHeaders)
                             .andThen(this::contentLengthHeader)
                             .andThen(this::teHeader);
 
+            BiConsumer<DirectBufferEx, DirectBufferEx> trailerNameValue =
+                    ((BiConsumer<DirectBufferEx, DirectBufferEx>) this::validateTrailerFieldName)
+                            .andThen(this::validateFieldName)
+                            .andThen(this::validateFieldValue)
+                            .andThen(this::connectionHeaders);
+
             Consumer<HpackHeaderFieldFW> consumer = this::validateHeaderFieldType;
             consumer = consumer.andThen(this::dynamicTableSizeUpdate);
             this.decodeHeader = consumer.andThen(h -> decodeHeaderField(h, nameValue));
-            this.decodeTrailer = h -> decodeHeaderField(h, this::validateTrailerFieldName);
+            this.decodeTrailer = h -> decodeHeaderField(h, trailerNameValue);
         }
 
         void decodeHeaders(
@@ -7909,7 +7950,7 @@ public final class HttpServerFactory implements HttpStreamFactory
         private void validateHeaderFieldType(
             HpackHeaderFieldFW hf)
         {
-            if (!error() && hf.type() == UNKNOWN)
+            if (connectionError == null && (hf.type() == UNKNOWN || hf.error()))
             {
                 connectionError = Http2ErrorCode.COMPRESSION_ERROR;
             }
@@ -7918,7 +7959,7 @@ public final class HttpServerFactory implements HttpStreamFactory
         private void dynamicTableSizeUpdate(
             HpackHeaderFieldFW hf)
         {
-            if (!error())
+            if (connectionError == null)
             {
                 switch (hf.type())
                 {
@@ -7966,9 +8007,17 @@ public final class HttpServerFactory implements HttpStreamFactory
                     switch (index)
                     {
                     case 1:             // :authority
+                        if (!HttpUtil.isTargetValid(value))
+                        {
+                            streamError = Http2ErrorCode.PROTOCOL_ERROR;
+                        }
                         break;
                     case 2:             // :method
                         method++;
+                        if (!HttpUtil.isTokenValid(value))
+                        {
+                            streamError = Http2ErrorCode.PROTOCOL_ERROR;
+                        }
                         break;
                     case 4:             // :path
                         if (value.capacity() > 0)       // :path MUST not be empty
@@ -7982,6 +8031,10 @@ public final class HttpServerFactory implements HttpStreamFactory
                         break;
                     case 6:             // :scheme
                         scheme++;
+                        if (!HttpUtil.isSchemeValid(value))
+                        {
+                            streamError = Http2ErrorCode.PROTOCOL_ERROR;
+                        }
                         break;
                     default:
                         streamError = Http2ErrorCode.PROTOCOL_ERROR;
@@ -8014,7 +8067,12 @@ public final class HttpServerFactory implements HttpStreamFactory
             DirectBufferEx name,
             DirectBufferEx value)
         {
-            if (!error() && name.equals(HpackContext.CONNECTION))
+            if (!error() &&
+                (name.equals(CONNECTION) ||
+                 name.equals(KEEP_ALIVE) ||
+                 name.equals(PROXY_CONNECTION) ||
+                 name.equals(TRANSFER_ENCODING) ||
+                 name.equals(UPGRADE)))
             {
                 streamError = Http2ErrorCode.PROTOCOL_ERROR;
             }
@@ -8026,8 +8084,15 @@ public final class HttpServerFactory implements HttpStreamFactory
         {
             if (!error() && name.equals(context.nameBuffer(28)))
             {
-                String contentLength = value.getStringWithoutLengthUtf8(0, value.capacity());
-                this.contentLength = Long.parseLong(contentLength);
+                final long length = HttpUtil.parseLength(value, Integer.MAX_VALUE);
+                if (length != -1L)
+                {
+                    this.contentLength = length;
+                }
+                else
+                {
+                    streamError = Http2ErrorCode.PROTOCOL_ERROR;
+                }
             }
         }
 
@@ -8042,19 +8107,23 @@ public final class HttpServerFactory implements HttpStreamFactory
             }
         }
 
-        private void uppercaseHeaders(
+        private void validateFieldName(
             DirectBufferEx name,
             DirectBufferEx value)
         {
-            if (!error())
+            if (!error() && !HttpUtil.isFieldNameValid(name))
             {
-                for (int i = 0; i < name.capacity(); i++)
-                {
-                    if (name.getByte(i) >= 'A' && name.getByte(i) <= 'Z')
-                    {
-                        streamError = Http2ErrorCode.PROTOCOL_ERROR;
-                    }
-                }
+                streamError = Http2ErrorCode.PROTOCOL_ERROR;
+            }
+        }
+
+        private void validateFieldValue(
+            DirectBufferEx name,
+            DirectBufferEx value)
+        {
+            if (!error() && !HttpUtil.isFieldValueValid(value))
+            {
+                streamError = Http2ErrorCode.PROTOCOL_ERROR;
             }
         }
 
@@ -8075,7 +8144,7 @@ public final class HttpServerFactory implements HttpStreamFactory
             HpackHeaderFieldFW hf,
             BiConsumer<DirectBufferEx, DirectBufferEx> nameValue)
         {
-            if (!error())
+            if (connectionError == null)
             {
                 decodeHF(hf, nameValue);
             }
@@ -8457,6 +8526,24 @@ public final class HttpServerFactory implements HttpStreamFactory
         }
 
         return builder.build();
+    }
+
+    private boolean isResponseValid(
+        Array32FW<HttpHeaderFW> headers)
+    {
+        final HttpHeaderFW status = headers.matchFirst(h -> HEADER_STATUS.equals(h.name()));
+        return (status == null || HttpUtil.isStatusValid(status.value().value())) &&
+            headers.matchFirst(invalidResponseField) == null;
+    }
+
+    private boolean isResponseFieldInvalid(
+        HttpHeaderFW header)
+    {
+        final DirectBufferEx name = header.name().value();
+        final boolean pseudo = name.capacity() > 0 && name.getByte(0) == COLON_BYTE;
+
+        return !pseudo && !(HttpUtil.isTokenValid(name) && HttpUtil.isLineSafe(header.value().value())) ||
+            HEADER_CONTENT_LENGTH.equals(header.name()) && HttpUtil.parseLength(header.value().value(), Integer.MAX_VALUE) == -1L;
     }
 
     private static Array32FW<HttpHeaderFW> initHeadersEmpty(

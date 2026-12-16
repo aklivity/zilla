@@ -70,6 +70,52 @@
                                 },
                                 "additionalProperties": false
                             },
+                            "subjects":
+                            {
+                                "type": "array",
+                                "minItems": 1,
+                                "items":
+                                {
+                                    "type": "object",
+                                    "properties":
+                                    {
+                                        "identity":
+                                        {
+                                            "type": "string"
+                                        },
+                                        "credentials":
+                                        {
+                                            "type": "string"
+                                        },
+                                        "roles":
+                                        {
+                                            "type": "array",
+                                            "items":
+                                            {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "attributes":
+                                        {
+                                            "type": "object",
+                                            "patternProperties":
+                                            {
+                                                "^[a-zA-Z]+[a-zA-Z0-9._-]*$":
+                                                {
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "required":
+                                    [
+                                        "identity",
+                                        "credentials"
+                                    ],
+                                    "additionalProperties": false
+                                }
+                            },
                             "preauthorize":
                             {
                                 "type": "string"
@@ -103,6 +149,23 @@
                                     }
                                 },
                                 "additionalProperties": false
+                            }
+                        },
+                        "if":
+                        {
+                            "required": [ "subjects" ]
+                        },
+                        "then":
+                        {
+                            "not":
+                            {
+                                "anyOf":
+                                [
+                                    { "required": [ "identity" ] },
+                                    { "required": [ "credentials" ] },
+                                    { "required": [ "roles" ] },
+                                    { "required": [ "attributes" ] }
+                                ]
                             }
                         },
                         "additionalProperties": false

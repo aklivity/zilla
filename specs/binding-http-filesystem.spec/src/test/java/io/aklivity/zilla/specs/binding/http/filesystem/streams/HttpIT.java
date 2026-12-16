@@ -252,4 +252,13 @@ public class HttpIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${http}/client.read.file.prefer.wait.overflow/client",
+        "${http}/client.read.file.prefer.wait.overflow/server"})
+    public void shouldReceiveClientReadFileWithPreferWaitOverflow() throws Exception
+    {
+        k3po.finish();
+    }
 }

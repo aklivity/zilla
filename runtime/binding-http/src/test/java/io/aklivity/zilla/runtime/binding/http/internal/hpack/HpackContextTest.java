@@ -16,6 +16,8 @@
 package io.aklivity.zilla.runtime.binding.http.internal.hpack;
 
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 
 import org.junit.Test;
 
@@ -169,4 +171,18 @@ public class HpackContextTest
 
     }
 
+    @Test
+    public void validateIndex()
+    {
+        HpackContext context = new HpackContext(4096, false);
+        context.add("name1", "value1");
+
+        assertFalse(context.valid(Integer.MIN_VALUE));
+        assertFalse(context.valid(-1));
+        assertFalse(context.valid(0));
+        assertTrue(context.valid(1));
+        assertTrue(context.valid(62));
+        assertFalse(context.valid(63));
+        assertFalse(context.valid(Integer.MAX_VALUE));
+    }
 }

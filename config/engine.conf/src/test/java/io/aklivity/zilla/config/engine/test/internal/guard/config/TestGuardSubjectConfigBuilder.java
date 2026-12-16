@@ -1,0 +1,103 @@
+/*
+ * Copyright 2021-2026 Aklivity Inc
+ *
+ * Licensed under the Aklivity Community License (the "License"); you may not use
+ * this file except in compliance with the License.  You may obtain a copy of the
+ * License at
+ *
+ *   https://www.aklivity.io/aklivity-community-license/
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations under the License.
+ */
+package io.aklivity.zilla.config.engine.test.internal.guard.config;
+
+import java.util.HashMap;
+import java.util.LinkedList;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+
+import io.aklivity.zilla.config.engine.ConfigBuilder;
+
+public final class TestGuardSubjectConfigBuilder<T> extends ConfigBuilder<T, TestGuardSubjectConfigBuilder<T>>
+{
+    private final Function<TestGuardSubjectConfig, T> mapper;
+
+    private String identity;
+    private String credentials;
+    private List<String> roles;
+    private Map<String, String> attributes;
+
+    TestGuardSubjectConfigBuilder(
+        Function<TestGuardSubjectConfig, T> mapper)
+    {
+        this.mapper = mapper;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    protected Class<TestGuardSubjectConfigBuilder<T>> thisType()
+    {
+        return (Class<TestGuardSubjectConfigBuilder<T>>) getClass();
+    }
+
+    public TestGuardSubjectConfigBuilder<T> identity(
+        String identity)
+    {
+        this.identity = identity;
+        return this;
+    }
+
+    public TestGuardSubjectConfigBuilder<T> credentials(
+        String credentials)
+    {
+        this.credentials = credentials;
+        return this;
+    }
+
+    public TestGuardSubjectConfigBuilder<T> role(
+        String role)
+    {
+        if (roles == null)
+        {
+            roles = new LinkedList<>();
+        }
+        roles.add(role);
+        return this;
+    }
+
+    public TestGuardSubjectConfigBuilder<T> roles(
+        List<String> roles)
+    {
+        this.roles = roles;
+        return this;
+    }
+
+    public TestGuardSubjectConfigBuilder<T> attribute(
+        String key,
+        String value)
+    {
+        if (attributes == null)
+        {
+            attributes = new HashMap<>();
+        }
+        attributes.put(key, value);
+        return this;
+    }
+
+    public TestGuardSubjectConfigBuilder<T> attributes(
+        Map<String, String> attributes)
+    {
+        this.attributes = attributes;
+        return this;
+    }
+
+    @Override
+    public T build()
+    {
+        return mapper.apply(new TestGuardSubjectConfig(identity, credentials, roles, attributes));
+    }
+}
