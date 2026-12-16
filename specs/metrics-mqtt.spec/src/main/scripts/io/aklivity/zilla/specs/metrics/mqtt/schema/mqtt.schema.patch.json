@@ -78,5 +78,10 @@
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
     "value": "mqtt.cache.edge.oldest.age"
+  },
+  {
+    "op": "add",
+    "path": "/$defs/telemetry/metrics/items/enum/-",
+    "value": "mqtt.cache.upstream.pending"
   }
 ]

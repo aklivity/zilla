@@ -56,7 +56,8 @@ public class MqttMetricGroupTest
             "mqtt.cache.backlog.used.bytes",
             "mqtt.cache.backlog.oldest.age",
             "mqtt.cache.edge.used.bytes",
-            "mqtt.cache.edge.oldest.age"
+            "mqtt.cache.edge.oldest.age",
+            "mqtt.cache.upstream.pending"
         ));
     }
 
@@ -402,6 +403,35 @@ public class MqttMetricGroupTest
         MetricContext context = metric.supply(null);
 
         assertThat(context, instanceOf(MqttCacheEdgeOldestAgeMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheUpstreamPending()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.upstream.pending");
+
+        assertThat(metric, instanceOf(MqttCacheUpstreamPendingMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.upstream.pending"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.GAUGE));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+        assertThat(metric.description(), equalTo("MQTT publishes the cache holds while its upstream session is not open"));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheUpstreamPendingContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.upstream.pending");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCacheUpstreamPendingMetricContext.class));
         assertThat(context.group(), equalTo("mqtt"));
         assertThat(context.kind(), equalTo(Metric.Kind.GAUGE));
         assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));

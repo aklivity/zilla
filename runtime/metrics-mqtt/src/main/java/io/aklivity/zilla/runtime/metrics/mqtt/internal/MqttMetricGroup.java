@@ -43,7 +43,8 @@ public class MqttMetricGroup implements MetricGroup
         Map.entry(MqttCacheBacklogUsedBytesMetric.NAME, (Supplier<Metric>) MqttCacheBacklogUsedBytesMetric::new),
         Map.entry(MqttCacheBacklogOldestAgeMetric.NAME, (Supplier<Metric>) MqttCacheBacklogOldestAgeMetric::new),
         Map.entry(MqttCacheEdgeUsedBytesMetric.NAME, (Supplier<Metric>) MqttCacheEdgeUsedBytesMetric::new),
-        Map.entry(MqttCacheEdgeOldestAgeMetric.NAME, (Supplier<Metric>) MqttCacheEdgeOldestAgeMetric::new)
+        Map.entry(MqttCacheEdgeOldestAgeMetric.NAME, (Supplier<Metric>) MqttCacheEdgeOldestAgeMetric::new),
+        Map.entry(MqttCacheUpstreamPendingMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamPendingMetric::new)
     );
 
     public MqttMetricGroup(
