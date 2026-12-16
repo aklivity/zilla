@@ -35,6 +35,7 @@ public class MqttMetricGroup implements MetricGroup
         Map.entry(MqttCachePeerPublishLostMetric.NAME, (Supplier<Metric>) MqttCachePeerPublishLostMetric::new),
         Map.entry(MqttCachePublishForwardedMetric.NAME, (Supplier<Metric>) MqttCachePublishForwardedMetric::new),
         Map.entry(MqttCachePublishLocalMetric.NAME, (Supplier<Metric>) MqttCachePublishLocalMetric::new),
+        Map.entry(MqttCachePublishRejectedMetric.NAME, (Supplier<Metric>) MqttCachePublishRejectedMetric::new),
         Map.entry(MqttCachePeerPublishStreamsMetric.NAME, (Supplier<Metric>) MqttCachePeerPublishStreamsMetric::new),
         Map.entry(MqttCacheUpstreamPublishStreamsMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamPublishStreamsMetric::new),
         Map.entry(MqttCacheUpstreamInFlightMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamInFlightMetric::new),
