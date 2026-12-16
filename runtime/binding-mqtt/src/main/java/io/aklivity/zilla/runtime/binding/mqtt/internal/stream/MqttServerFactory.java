@@ -200,6 +200,7 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.types.codec.MqttUnsubscri
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.codec.MqttUserPropertyFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.codec.MqttWillV4FW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.codec.MqttWillV5FW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.event.MqttClientCloseCause;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.BeginFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.DataFW;
@@ -3212,7 +3213,9 @@ public final class MqttServerFactory implements MqttStreamFactory
 
             if (decodeSeq > decodeAck + decodeMax)
             {
-                doNetworkReset(supplyTraceId.getAsLong(), authorization);
+                final long overrunTraceId = supplyTraceId.getAsLong();
+                onClientClosed(overrunTraceId, MqttClientCloseCause.WINDOW_OVERRUN, 0);
+                doNetworkReset(overrunTraceId, authorization);
             }
             else
             {
@@ -3282,6 +3285,8 @@ public final class MqttServerFactory implements MqttStreamFactory
         {
             final long traceId = abort.traceId();
             final long authorization = abort.authorization();
+
+            onClientClosed(traceId, MqttClientCloseCause.NETWORK_ABORT, 0);
 
             if (!willPayloadPending())
             {
@@ -3359,6 +3364,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             final long traceId = reset.traceId();
             final long authorization = reset.authorization();
 
+            onClientClosed(traceId, MqttClientCloseCause.NETWORK_RESET, 0);
             cleanupNetwork(traceId, authorization);
         }
 
@@ -3470,6 +3476,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             final long now = clock.millis();
             if (now >= connectTimeoutAt)
             {
+                onClientClosed(traceId, MqttClientCloseCause.CONNECT_TIMEOUT, 0);
                 cleanupStreamsUsingAbort(traceId);
                 doNetworkEnd(traceId, authorization);
                 decoder = decodeIgnoreAll;
@@ -6409,6 +6416,23 @@ public final class MqttServerFactory implements MqttStreamFactory
             int reasonCode,
             int version)
         {
+            final MqttClientCloseCause cause =
+                reasonCode == KEEP_ALIVE_TIMEOUT ? MqttClientCloseCause.KEEP_ALIVE_TIMEOUT :
+                reasonCode == SESSION_TAKEN_OVER ? MqttClientCloseCause.SESSION_TAKEN_OVER :
+                MqttClientCloseCause.DECODE_ERROR;
+
+            onDecodeError(traceId, authorization, reasonCode, version, cause);
+        }
+
+        private void onDecodeError(
+            long traceId,
+            long authorization,
+            int reasonCode,
+            int version,
+            MqttClientCloseCause cause)
+        {
+            onClientClosed(traceId, cause, reasonCode);
+
             if (!willPayloadPending())
             {
                 switch (reasonCode)
@@ -6557,6 +6581,14 @@ public final class MqttServerFactory implements MqttStreamFactory
             }
 
             deauthorizeGuardSession();
+        }
+
+        private void onClientClosed(
+            long traceId,
+            MqttClientCloseCause cause,
+            int reasonCode)
+        {
+            events.onClientClosed(traceId, routedId, clientId, cause, reasonCode & 0xff);
         }
 
         private void doNetworkAbort(
@@ -7456,6 +7488,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                 if (encodeSlot == NO_SLOT)
                 {
+                    onClientClosed(traceId, MqttClientCloseCause.POOL_REFUSED, 0);
                     cleanupNetwork(traceId, authorization);
                 }
                 else
@@ -7520,6 +7553,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                 if (decodeSlot == NO_SLOT)
                 {
+                    onClientClosed(traceId, MqttClientCloseCause.POOL_REFUSED, 0);
                     cleanupNetwork(traceId, authorization);
                 }
                 else
@@ -8252,6 +8286,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                 if (replySeq > replyAck + replyMax)
                 {
+                    onClientClosed(traceId, MqttClientCloseCause.WINDOW_OVERRUN, 0);
                     doSessionReset(traceId);
                     doNetworkAbort(traceId, authorization);
                 }
@@ -8605,6 +8640,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                 if (beforeBegin)
                 {
+                    onClientClosed(traceId, MqttClientCloseCause.APPLICATION_ABORT, 0);
                     cleanupNetwork(traceId, authorization);
                 }
 
@@ -9033,6 +9069,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                 if (replySeq > replyAck + replyMax)
                 {
+                    onClientClosed(traceId, MqttClientCloseCause.WINDOW_OVERRUN, 0);
                     doPublishReset(traceId);
                     doNetworkAbort(traceId, authorization);
                 }
@@ -9255,7 +9292,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                 }
                 else
                 {
-                    onDecodeError(traceId, authorization, reasonCode);
+                    onDecodeError(traceId, authorization, reasonCode, version, MqttClientCloseCause.PUBLISH_RESET);
                     decoder = decodeIgnoreAll;
 
                     decodeNetwork(traceId);
@@ -9998,6 +10035,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                 if (replySeq > replyAck + replyMax)
                 {
+                    onClientClosed(traceId, MqttClientCloseCause.WINDOW_OVERRUN, 0);
                     doSubscribeReset(traceId);
                     doNetworkAbort(traceId, authorization);
                 }
@@ -10314,6 +10352,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                 if (heldSlot == NO_SLOT)
                 {
+                    onClientClosed(data.traceId(), MqttClientCloseCause.POOL_REFUSED, 0);
                     doSubscribeReset(data.traceId());
                     doNetworkAbort(data.traceId(), data.authorization());
                 }
@@ -10522,6 +10561,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                 }
                 else if (truncating)
                 {
+                    onClientClosed(end.traceId(), MqttClientCloseCause.APPLICATION_ABORT, 0);
                     cleanupNetwork(end.traceId(), end.authorization());
                 }
 
@@ -10554,6 +10594,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                     if (truncating)
                     {
+                        onClientClosed(traceId, MqttClientCloseCause.APPLICATION_ABORT, 0);
                         cleanupNetwork(traceId, authorization);
                     }
 
