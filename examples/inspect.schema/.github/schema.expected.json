@@ -602,6 +602,7 @@
                         "mqtt.cache.peer.publish.lost",
                         "mqtt.cache.publish.forwarded",
                         "mqtt.cache.publish.local",
+                        "mqtt.cache.publish.rejected",
                         "mqtt.cache.peer.publish.streams",
                         "mqtt.cache.upstream.publish.streams",
                         "mqtt.cache.upstream.in.flight",

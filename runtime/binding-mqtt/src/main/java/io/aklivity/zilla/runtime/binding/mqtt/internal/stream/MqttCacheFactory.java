@@ -107,7 +107,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int FLAG_INIT = 0x02;
     private static final int WILL_FLAG = 0b0000_0100;
     private static final int NO_PACKET_ID = 0;
-    private static final int PEER_FRAME_EXTENSION_ALLOWANCE = 256;
+    private static final int HELD_FRAME_EXTENSION_ALLOWANCE = 256;
     private static final int WILL_SIGNAL_ID = 1;
     private static final String DROPPED_AT_MOST_ONCE_METRIC = "mqtt.cache.dropped.at.most.once";
     private static final String REJECTED_OVERSIZE_METRIC = "mqtt.cache.rejected.oversize";
@@ -117,6 +117,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String PEER_PUBLISH_LOST_METRIC = "mqtt.cache.peer.publish.lost";
     private static final String PUBLISH_FORWARDED_METRIC = "mqtt.cache.publish.forwarded";
     private static final String PUBLISH_LOCAL_METRIC = "mqtt.cache.publish.local";
+    private static final String PUBLISH_REJECTED_METRIC = "mqtt.cache.publish.rejected";
     private static final String PEER_PUBLISH_STREAMS_METRIC = "mqtt.cache.peer.publish.streams";
     private static final String UPSTREAM_PUBLISH_STREAMS_METRIC = "mqtt.cache.upstream.publish.streams";
     private static final String UPSTREAM_IN_FLIGHT_METRIC = "mqtt.cache.upstream.in.flight";
@@ -399,6 +400,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final LongConsumer peerPublishLostMetric;
         private final LongConsumer publishForwardedMetric;
         private final LongConsumer publishLocalMetric;
+        private final LongConsumer publishRejectedMetric;
         private final LongConsumer peerPublishStreamsMetric;
         private final LongConsumer upstreamPublishStreamsMetric;
         private final LongConsumer upstreamInFlightMetric;
@@ -427,6 +429,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.peerPublishLostMetric = metricWriter(Metric.Kind.COUNTER, PEER_PUBLISH_LOST_METRIC, binding);
             this.publishForwardedMetric = metricWriter(Metric.Kind.COUNTER, PUBLISH_FORWARDED_METRIC, binding);
             this.publishLocalMetric = metricWriter(Metric.Kind.COUNTER, PUBLISH_LOCAL_METRIC, binding);
+            this.publishRejectedMetric = metricWriter(Metric.Kind.COUNTER, PUBLISH_REJECTED_METRIC, binding);
             this.peerPublishStreamsMetric = metricWriter(Metric.Kind.GAUGE, PEER_PUBLISH_STREAMS_METRIC, binding);
             this.upstreamPublishStreamsMetric = metricWriter(Metric.Kind.GAUGE, UPSTREAM_PUBLISH_STREAMS_METRIC, binding);
             this.upstreamInFlightMetric = metricWriter(Metric.Kind.GAUGE, UPSTREAM_IN_FLIGHT_METRIC, binding);
@@ -753,16 +756,21 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }).enqueue(message, acknowledged);
         }
 
-        private int peerFramePadding()
+        private int heldFramePadding()
         {
-            return HeldFrames.HEADER_LENGTH + PEER_FRAME_EXTENSION_ALLOWANCE;
+            return HeldFrames.HEADER_LENGTH + HELD_FRAME_EXTENSION_ALLOWANCE;
+        }
+
+        private int publishWindow()
+        {
+            return Math.max(2 * heldFramePadding(), bufferPool.slotCapacity());
         }
 
         private int peerWindow()
         {
             final int peers = Math.max(1, context.resolveAffinityIds(AffinityScope.DEFAULT).length - 1);
 
-            return Math.max(2 * peerFramePadding(), Math.min(backlog.capacity() / peers, bufferPool.slotCapacity()));
+            return Math.max(2 * heldFramePadding(), Math.min(backlog.capacity() / peers, bufferPool.slotCapacity()));
         }
 
         private void register(
@@ -1845,12 +1853,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final long traceId = begin.traceId();
 
-            if (peer)
-            {
-                initialPadding = cache.peerFramePadding();
-            }
+            initialPadding = cache.heldFramePadding();
 
-            acceptBegin(begin, traceId, peer ? cache.peerWindow() : INITIAL_MAX);
+            acceptBegin(begin, traceId, peer ? cache.peerWindow() : cache.publishWindow());
             doReplyBegin(traceId, emptyRO);
         }
 
@@ -2003,6 +2008,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                             }
                             else
                             {
+                                cache.publishRejectedMetric.accept(1L);
                                 doInitialReset(traceId, reasonCode);
                             }
                         };
@@ -3271,6 +3277,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
             else
             {
+                cache.publishRejectedMetric.accept(1L);
                 outbound.reject(reasonCode);
             }
         }
