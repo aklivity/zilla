@@ -1569,7 +1569,12 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             state = StreamState.openInitial(state);
             doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                traceId, authorization, 0L, 0);
+                traceId, authorization, 0L, appPadding());
+        }
+
+        int appPadding()
+        {
+            return 0;
         }
 
         void flushAppWindow(
@@ -1694,6 +1699,18 @@ public final class A2aClientFactory implements A2aStreamFactory
             super(sender, originId, routedId, initialId, resolvedId, binding);
             this.kind = kind;
             this.operation = operationOf(kind);
+        }
+
+        @Override
+        int appPadding()
+        {
+            final String method = operation.method();
+            final String legacyMethod = operation.legacyMethod();
+
+            return operation.content()
+                ? A2aRequestEncoder.framingLength(
+                    legacyMethod != null && legacyMethod.length() > method.length() ? legacyMethod : method)
+                : 0;
         }
 
         @Override
