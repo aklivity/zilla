@@ -123,6 +123,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String UPSTREAM_PUBLISH_ACK_LATENCY_METRIC = "mqtt.cache.upstream.publish.ack.latency";
     private static final String BACKLOG_USED_BYTES_METRIC = "mqtt.cache.backlog.used.bytes";
     private static final String BACKLOG_OLDEST_AGE_METRIC = "mqtt.cache.backlog.oldest.age";
+    private static final String EDGE_USED_BYTES_METRIC = "mqtt.cache.edge.used.bytes";
+    private static final String EDGE_OLDEST_AGE_METRIC = "mqtt.cache.edge.oldest.age";
     private static final int RESUME_SIGNAL_ID = 2;
     private static final int PUBLISH_IDLE_SIGNAL_ID = 3;
     private static final int BACKLOG_SAMPLE_SIGNAL_ID = 4;
@@ -181,6 +183,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final long upstreamPublishIdleMillis;
     private final int upstreamRetryMaximum;
     private final int cacheBacklogCapacity;
+    private final int cacheEdgeCapacity;
     private final Signaler signaler;
     private final BufferPool bufferPool;
 
@@ -205,6 +208,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         this.upstreamPublishIdleMillis = config.cacheUpstreamPublishIdle().toMillis();
         this.upstreamRetryMaximum = config.cacheUpstreamRetryMaximum();
         this.cacheBacklogCapacity = config.cacheBacklogCapacity();
+        this.cacheEdgeCapacity = config.cacheEdgeCapacity();
         this.signaler = context.signaler();
         this.bufferPool = context.bufferPool();
     }
@@ -234,13 +238,27 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private MqttCacheBacklog newBacklog(
         long bindingId)
     {
+        return newBacklog(bindingId, "backlog", cacheBacklogCapacity);
+    }
+
+    private MqttCacheBacklog newEdge(
+        long bindingId)
+    {
+        return newBacklog(bindingId, "edge", cacheEdgeCapacity);
+    }
+
+    private MqttCacheBacklog newBacklog(
+        long bindingId,
+        String kind,
+        int capacity)
+    {
         MqttCacheBacklog backlog = null;
 
         try
         {
             final Path directory = Files.createDirectories(cacheDirectory);
-            backlog = new MqttCacheBacklog(directory.resolve(String.format("%016x-%d.backlog", bindingId, context.index())),
-                cacheBacklogCapacity);
+            backlog = new MqttCacheBacklog(directory.resolve(String.format("%016x-%d.%s", bindingId, context.index(), kind)),
+                capacity);
         }
         catch (IOException ex)
         {
@@ -356,6 +374,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final String upstreamClientId = cacheClientId != null ? cacheClientId : "zilla:" + UUID.randomUUID();
         private final MqttCacheRing ring;
         private final MqttCacheBacklog backlog;
+        private final MqttCacheBacklog edge;
         private final MqttRetainedStore retainedStore;
         private final Map<String, Long> pendingWills = new HashMap<>();
         private final Map<String, Integer> sessionExpiries = new HashMap<>();
@@ -385,7 +404,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final LongConsumer upstreamPublishAckLatencyMetric;
         private final LongConsumer backlogUsedBytesMetric;
         private final LongConsumer backlogOldestAgeMetric;
+        private final LongConsumer edgeUsedBytesMetric;
+        private final LongConsumer edgeOldestAgeMetric;
         private long backlogUsedBytesSampled;
+        private long edgeUsedBytesSampled;
+        private long edgeOldestAgeSampled;
         private long backlogOldestAgeSampled;
         private long backlogSampleId = Signaler.NO_CANCEL_ID;
 
@@ -409,9 +432,13 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 binding);
             this.backlogUsedBytesMetric = metricWriter(Metric.Kind.GAUGE, BACKLOG_USED_BYTES_METRIC, binding);
             this.backlogOldestAgeMetric = metricWriter(Metric.Kind.GAUGE, BACKLOG_OLDEST_AGE_METRIC, binding);
+            this.edgeUsedBytesMetric = metricWriter(Metric.Kind.GAUGE, EDGE_USED_BYTES_METRIC, binding);
+            this.edgeOldestAgeMetric = metricWriter(Metric.Kind.GAUGE, EDGE_OLDEST_AGE_METRIC, binding);
             this.ring = newRing(id);
             this.backlog = newBacklog(id);
             this.backlog.onReleased(this::scheduleResume);
+            this.edge = newEdge(id);
+            this.edge.onReleased(this::scheduleResume);
             context.addAffinityListener(affinityListener);
             scheduleBacklogSample();
         }
@@ -422,9 +449,16 @@ public final class MqttCacheFactory implements MqttStreamFactory
         }
 
         private MqttCacheRegion region(
-            int qos)
+            int qos,
+            boolean forwarded)
         {
-            return qos == MqttQoS.AT_MOST_ONCE.value() ? ring : backlog;
+            return forwarded ? edge : qos == MqttQoS.AT_MOST_ONCE.value() ? ring : backlog;
+        }
+
+        private boolean forwards(
+            String topic)
+        {
+            return context.resolveAffinityId(topic.hashCode()) != context.affinity();
         }
 
         private void scheduleBacklogSample()
@@ -446,6 +480,14 @@ public final class MqttCacheFactory implements MqttStreamFactory
             backlogOldestAgeMetric.accept(oldestAge - backlogOldestAgeSampled);
             backlogUsedBytesSampled = usedBytes;
             backlogOldestAgeSampled = oldestAge;
+
+            final long edgeUsedBytes = edge.usedBytes();
+            final long edgeOldestAge = edge.oldestAgeNanos();
+
+            edgeUsedBytesMetric.accept(edgeUsedBytes - edgeUsedBytesSampled);
+            edgeOldestAgeMetric.accept(edgeOldestAge - edgeOldestAgeSampled);
+            edgeUsedBytesSampled = edgeUsedBytes;
+            edgeOldestAgeSampled = edgeOldestAge;
         }
 
         private void block(
@@ -911,6 +953,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             upstreamRetries.clear();
             ring.close();
             backlog.close();
+            edge.close();
         }
 
         private void routeGroup(
@@ -1893,7 +1936,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     extensionOffset + extensionLength);
                 final int deferred = dataEx != null ? dataEx.publish().deferred() : 0;
                 final int total = dataEx != null ? dataEx.sizeof() + payloadLength + deferred : 0;
-                final MqttCacheRegion region = dataEx != null ? cache.region(dataEx.publish().qos()) : null;
+                final MqttCacheRegion region = dataEx != null
+                    ? cache.region(dataEx.publish().qos(), !peer && cache.forwards(topic)) : null;
                 final boolean fits = dataEx != null && total <= region.capacity() / 2;
                 final long sequence = fits ? region.tryReserve(total) : -1L;
 
@@ -3402,7 +3446,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                         .build();
 
                     final int total = publishEx.sizeof() + payloadLength + deferred;
-                    final MqttCacheRegion region = cache.region(subscribe.qos());
+                    final MqttCacheRegion region = cache.region(subscribe.qos(), false);
                     final boolean fits = total <= region.capacity() / 2;
                     final long sequence = fits ? region.tryReserve(total) : -1L;
 
