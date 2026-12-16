@@ -15,12 +15,14 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.internal;
 
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.types.event.MqttEventType.CLIENT_CLOSED;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.types.event.MqttEventType.CLIENT_CONNECTED;
 
 import java.nio.ByteBuffer;
 import java.time.Clock;
 
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.event.EventFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.event.MqttClientCloseCause;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.event.MqttEventExFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.AtomicBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
@@ -38,6 +40,7 @@ public class MqttEventContext
     private final MqttEventExFW.Builder mqttEventExRW = new MqttEventExFW.Builder();
     private final int mqttTypeId;
     private final int clientConnectedEventId;
+    private final int clientClosedEventId;
     private final MessageConsumer eventWriter;
     private final Clock clock;
 
@@ -46,6 +49,7 @@ public class MqttEventContext
     {
         this.mqttTypeId = context.supplyTypeId(MqttBinding.NAME);
         this.clientConnectedEventId = context.supplyEventId("binding.mqtt.client.connected");
+        this.clientClosedEventId = context.supplyEventId("binding.mqtt.client.closed");
         this.eventWriter = context.supplyEventWriter();
         this.clock = context.clock();
     }
@@ -69,6 +73,33 @@ public class MqttEventContext
         EventFW event = eventRW
             .wrap(eventBuffer, 0, eventBuffer.capacity())
             .id(clientConnectedEventId)
+            .timestamp(clock.millis())
+            .traceId(traceId)
+            .namespacedId(bindingId)
+            .extension(extension.buffer(), extension.offset(), extension.limit())
+            .build();
+        eventWriter.accept(mqttTypeId, event.buffer(), event.offset(), event.limit());
+    }
+
+    public void onClientClosed(
+        long traceId,
+        long bindingId,
+        String clientId,
+        MqttClientCloseCause cause,
+        int reasonCode)
+    {
+        MqttEventExFW extension = mqttEventExRW
+            .wrap(extensionBuffer, 0, extensionBuffer.capacity())
+            .clientClosed(e -> e
+                .typeId(CLIENT_CLOSED.value())
+                .clientId(clientId)
+                .cause(c -> c.set(cause))
+                .reasonCode(reasonCode)
+            )
+            .build();
+        EventFW event = eventRW
+            .wrap(eventBuffer, 0, eventBuffer.capacity())
+            .id(clientClosedEventId)
             .timestamp(clock.millis())
             .traceId(traceId)
             .namespacedId(bindingId)

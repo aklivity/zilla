@@ -429,7 +429,22 @@ scope mqtt
     {
         enum MqttEventType (uint8)
         {
-            CLIENT_CONNECTED (1)
+            CLIENT_CONNECTED (1),
+            CLIENT_CLOSED (2)
+        }
+
+        enum MqttClientCloseCause (uint8)
+        {
+            KEEP_ALIVE_TIMEOUT (1),
+            CONNECT_TIMEOUT (2),
+            DECODE_ERROR (3),
+            SESSION_TAKEN_OVER (4),
+            PUBLISH_RESET (5),
+            WINDOW_OVERRUN (6),
+            POOL_REFUSED (7),
+            NETWORK_ABORT (8),
+            NETWORK_RESET (9),
+            APPLICATION_ABORT (10)
         }
 
         struct MqttClientConnectedEx extends core::stream::Extension
@@ -438,9 +453,17 @@ scope mqtt
             string8 clientId;
         }
 
+        struct MqttClientClosedEx extends core::stream::Extension
+        {
+            string8 clientId;
+            MqttClientCloseCause cause;
+            uint8 reasonCode;
+        }
+
         union MqttEventEx switch (MqttEventType)
         {
             case CLIENT_CONNECTED: MqttClientConnectedEx clientConnected;
+            case CLIENT_CLOSED: MqttClientClosedEx clientClosed;
         }
     }
 }
