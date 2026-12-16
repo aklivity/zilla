@@ -318,7 +318,6 @@ public final class AsyncapiClientGenerator extends AsyncapiCompositeGenerator
                             .kind(KindConfig.CACHE_SERVER)
                             .inject(this::injectMetrics)
                             .options(KafkaOptionsConfig::builder)
-                                .inject(this::injectKafkaBootstrapOptions)
                                 .inject(this::injectKafkaTopicOptions)
                                 .build()
                             .exit("kafka_client0")
@@ -397,20 +396,6 @@ public final class AsyncapiClientGenerator extends AsyncapiCompositeGenerator
                 }
 
                 return topic;
-            }
-
-            private <C> KafkaOptionsConfigBuilder<C> injectKafkaBootstrapOptions(
-                KafkaOptionsConfigBuilder<C> options)
-            {
-                Stream.of(schema)
-                    .map(s -> s.asyncapi)
-                    .flatMap(v -> v.channels.values().stream())
-                    .filter(c -> !PARAMETERIZED_TOPIC_PATTERN.matcher(c.address).find())
-                    .map(c -> c.address)
-                    .distinct()
-                    .forEach(options::bootstrap);
-
-                return options;
             }
 
             private <C> KafkaOptionsConfigBuilder<C> injectKafkaServerOptions(

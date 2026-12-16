@@ -39,8 +39,6 @@ public class MqttKafkaConfiguration extends Configuration
     public static final PropertyDef<StringSupplier> INSTANCE_ID;
     public static final BooleanPropertyDef WILL_AVAILABLE;
     public static final IntPropertyDef WILL_STREAM_RECONNECT_DELAY;
-    public static final BooleanPropertyDef BOOTSTRAP_AVAILABLE;
-    public static final IntPropertyDef BOOTSTRAP_STREAM_RECONNECT_DELAY;
     public static final IntPropertyDef PUBLISH_QOS_MAX;
     public static final BooleanPropertyDef SHARED_SUBSCRIPTION_AVAILABLE;
     public static final PropertyDef<String> KAFKA_GROUP_ID_PREFIX;
@@ -60,8 +58,6 @@ public class MqttKafkaConfiguration extends Configuration
             MqttKafkaConfiguration::decodeStringSupplier, MqttKafkaConfiguration::defaultInstanceId);
         WILL_AVAILABLE = config.property("will.available", true);
         WILL_STREAM_RECONNECT_DELAY = config.property("will.stream.reconnect", 2);
-        BOOTSTRAP_AVAILABLE = config.property("bootstrap.available", true);
-        BOOTSTRAP_STREAM_RECONNECT_DELAY = config.property("bootstrap.stream.reconnect", 2);
         PUBLISH_QOS_MAX = config.property("publish.qos.max", 2);
         SHARED_SUBSCRIPTION_AVAILABLE = config.property("shared.subscription.available", true);
         KAFKA_GROUP_ID_PREFIX = config.property("group.id.prefix.format", "zilla:%s-%s");
@@ -111,16 +107,6 @@ public class MqttKafkaConfiguration extends Configuration
     public int willStreamReconnectDelay()
     {
         return WILL_STREAM_RECONNECT_DELAY.getAsInt(this);
-    }
-
-    public boolean bootstrapAvailable()
-    {
-        return BOOTSTRAP_AVAILABLE.get(this);
-    }
-
-    public int bootstrapStreamReconnectDelay()
-    {
-        return BOOTSTRAP_STREAM_RECONNECT_DELAY.getAsInt(this);
     }
 
     public boolean sharedSubscriptionAvailable()
