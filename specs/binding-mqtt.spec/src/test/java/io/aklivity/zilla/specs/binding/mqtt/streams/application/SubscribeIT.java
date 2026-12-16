@@ -1706,4 +1706,22 @@ public class SubscribeIT
         k3po.notifyBarrier("MESSAGE_ALLOWED");
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.topic.filter.single.exact.session.window.after.connack/client",
+        "${app}/subscribe.topic.filter.single.exact.session.window.after.connack/server"})
+    public void shouldSubscribeSingleExactWithSessionWindowAfterConnack() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.topic.filter.single.exact.session.window.after.connack.v4/client",
+        "${app}/subscribe.topic.filter.single.exact.session.window.after.connack.v4/server"})
+    public void shouldSubscribeSingleExactV4WithSessionWindowAfterConnack() throws Exception
+    {
+        k3po.finish();
+    }
 }

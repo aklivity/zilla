@@ -521,6 +521,16 @@ public class ConnectionIT
     @Test
     @Configuration("server.yaml")
     @Specification({
+        "${net}/connect.subscribe.batched.session.window.after.connack/client",
+        "${app}/subscribe.topic.filter.single.exact.session.window.after.connack/server"})
+    public void shouldConnectAndSubscribeBatchedWithSessionWindowAfterConnack() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
         "${net}/disconnect.invalid.session.expiry/client",
         "${app}/session.connect/server"})
     public void shouldRejectInvalidSessionExpiryOnDisconnect() throws Exception
