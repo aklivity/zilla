@@ -25,6 +25,7 @@ telemetry:
         - mqtt.cache.peer.publish.lost
         - mqtt.cache.publish.forwarded
         - mqtt.cache.publish.local
+        - mqtt.cache.publish.rejected
         - mqtt.cache.peer.publish.streams
         - mqtt.cache.upstream.publish.streams
         - mqtt.cache.upstream.in.flight
@@ -68,6 +69,10 @@ telemetry:
                       kind: counter
                       value: 0
                     - name: mqtt.cache.publish.local
+                      binding: app0
+                      kind: counter
+                      value: 0
+                    - name: mqtt.cache.publish.rejected
                       binding: app0
                       kind: counter
                       value: 0

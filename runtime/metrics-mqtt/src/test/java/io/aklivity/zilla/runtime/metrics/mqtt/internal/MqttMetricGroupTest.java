@@ -49,6 +49,7 @@ public class MqttMetricGroupTest
             "mqtt.cache.peer.publish.lost",
             "mqtt.cache.publish.forwarded",
             "mqtt.cache.publish.local",
+            "mqtt.cache.publish.rejected",
             "mqtt.cache.peer.publish.streams",
             "mqtt.cache.upstream.publish.streams",
             "mqtt.cache.upstream.in.flight",
@@ -171,6 +172,35 @@ public class MqttMetricGroupTest
         MetricContext context = metric.supply(null);
 
         assertThat(context, instanceOf(MqttCachePublishLocalMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePublishRejected()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.publish.rejected");
+
+        assertThat(metric, instanceOf(MqttCachePublishRejectedMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.publish.rejected"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+        assertThat(metric.description(), equalTo("MQTT publishes the cache rejected by resetting the publisher"));
+    }
+
+    @Test
+    public void shouldResolveMqttCachePublishRejectedContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.publish.rejected");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCachePublishRejectedMetricContext.class));
         assertThat(context.group(), equalTo("mqtt"));
         assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));

@@ -38,6 +38,7 @@ import io.aklivity.zilla.runtime.engine.test.internal.router.TestRouter;
 public class MqttCacheIT
 {
     private static final String ENGINE_BUFFER_SLOT_CAPACITY_NAME = "zilla.engine.buffer.slot.capacity";
+    private static final String ENGINE_BUFFER_POOL_CAPACITY_NAME = "zilla.engine.buffer.pool.capacity";
     private static final String CACHE_UPSTREAM_RETRY_DELAY_NAME = "zilla.binding.mqtt.cache.upstream.retry.delay";
     private static final String CACHE_UPSTREAM_PUBLISH_IDLE_NAME = "zilla.binding.mqtt.cache.upstream.publish.idle";
     private static final String CACHE_UPSTREAM_RETRY_MAXIMUM_NAME = "zilla.binding.mqtt.cache.upstream.retry.maximum";
@@ -750,6 +751,32 @@ public class MqttCacheIT
         "${downstream}/publish.peer.topics.held.drain.in.order/client",
         "${upstream}/publish.qos1.held.drain.in.order/server"})
     public void shouldPublishPeerTopicsHeldDrainInOrder() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "8192")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "4096")
+    @Configure(name = ENGINE_BUFFER_POOL_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${downstream}/publish.qos1.held.within.one.slot/client",
+        "${upstream}/publish.qos1.held.within.one.slot/server"})
+    public void shouldPublishQos1HeldWithinOneSlotAsync() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.sync.yaml")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "8192")
+    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "4096")
+    @Configure(name = ENGINE_BUFFER_POOL_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${downstream}/publish.qos1.held.within.one.slot/client",
+        "${upstream}/publish.qos1.held.within.one.slot/server"})
+    public void shouldPublishQos1HeldWithinOneSlotSync() throws Exception
     {
         k3po.finish();
     }

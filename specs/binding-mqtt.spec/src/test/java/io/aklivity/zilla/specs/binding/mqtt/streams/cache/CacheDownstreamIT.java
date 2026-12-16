@@ -351,4 +351,13 @@ public class CacheDownstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.qos1.held.within.one.slot/client",
+        "${downstream}/publish.qos1.held.within.one.slot/server"})
+    public void shouldPublishQos1HeldWithinOneSlot() throws Exception
+    {
+        k3po.finish();
+    }
 }
