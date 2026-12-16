@@ -68,14 +68,6 @@ public class MqttKafkaRouteConfig
         return authorized.test(authorization, identity());
     }
 
-    public boolean matchesClient(
-        String client)
-    {
-        return !when.isEmpty() && when.stream()
-            .filter(m -> m.kind == MqttKafkaConditionKind.SUBSCRIBE)
-            .allMatch(m -> m.matches(client));
-    }
-
     public boolean matches(
         CharSequence topic,
         MqttKafkaConditionKind kind)
