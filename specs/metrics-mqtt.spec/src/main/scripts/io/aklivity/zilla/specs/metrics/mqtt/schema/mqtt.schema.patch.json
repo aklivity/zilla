@@ -42,6 +42,11 @@
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
+    "value": "mqtt.cache.publish.rejected"
+  },
+  {
+    "op": "add",
+    "path": "/$defs/telemetry/metrics/items/enum/-",
     "value": "mqtt.cache.peer.publish.streams"
   },
   {
