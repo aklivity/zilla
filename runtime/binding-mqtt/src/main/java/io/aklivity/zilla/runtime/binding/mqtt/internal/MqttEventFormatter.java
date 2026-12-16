@@ -17,6 +17,7 @@ package io.aklivity.zilla.runtime.binding.mqtt.internal;
 
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.StringFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.event.EventFW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.event.MqttClientClosedExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.event.MqttClientConnectedExFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.event.MqttEventExFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
@@ -50,6 +51,16 @@ public final class MqttEventFormatter implements EventFormatterSpi
             result = String.format("Session authorization (%s) was successful for client id (%s).",
                     identity(ex.identity()),
                     asString(ex.clientId())
+            );
+            break;
+        }
+        case CLIENT_CLOSED:
+        {
+            MqttClientClosedExFW ex = extension.clientClosed();
+            result = String.format("Client id (%s) was closed by cause (%s) with reason code (%d).",
+                    asString(ex.clientId()),
+                    ex.cause().get(),
+                    ex.reasonCode()
             );
             break;
         }
