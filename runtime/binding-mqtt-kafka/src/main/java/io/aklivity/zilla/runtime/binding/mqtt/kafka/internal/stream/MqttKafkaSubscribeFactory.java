@@ -23,11 +23,9 @@ import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSu
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSubscribeFlags.RETAIN_AS_PUBLISHED;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types.MqttSubscribeFlags.SEND_RETAINED;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
-import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
 import static java.nio.charset.StandardCharsets.UTF_8;
-import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.time.Clock;
 import java.util.ArrayDeque;
@@ -143,7 +141,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
     private static final int SEND_RETAIN_FLAG = 1 << SEND_RETAINED.ordinal();
     private static final int RETAIN_FLAG = 1 << RETAIN.ordinal();
     private static final int RETAIN_AS_PUBLISHED_FLAG = 1 << RETAIN_AS_PUBLISHED.ordinal();
-    private static final int SIGNAL_CONNECT_BOOTSTRAP_STREAM = 1;
     private static final OctetsFW EMPTY_OCTETS = new OctetsFW().wrap(new UnsafeBufferEx(new byte[0]), 0, 0);
     private static final String16FW EMPTY_STRING = new String16FW("");
     private static final int OFFSET_METADATA_VERSION = 2;
@@ -268,15 +265,12 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
     private final int kafkaTypeId;
     private final LongFunction<MqttKafkaBindingConfig> supplyBinding;
     private final MqttKafkaHeaderHelper helper;
-    private final int reconnectDelay;
     private static final long NO_RESUME_OFFSET = -3L;
     private static final int OUTBOUND_HEADROOM = 256;
     private static final int SESSION_STATE_STORED_MASK = 1 << MqttServerCapabilities.SESSION_STATE_STORED.value();
 
-    private final boolean bootstrapAvailable;
     private final boolean sessionStateStoreConfigured;
     private final Predicate<String> sessionStateStoredClient;
-    private final List<KafkaMessagesBootstrap> bootstrapStreams;
     private final Int2ObjectHashMap<String16FW> qosNames;
     //TODO: rename
     private final Map<String, ClientHighWaterMarks> highWaterMarksByClient;
@@ -293,7 +287,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
     private final KafkaRecoveryDecoder decodeRecoveryDeliver = this::decodeRecoveryDeliver;
     private final KafkaRecoveryDecoder decodeRecoveryIgnore = this::decodeRecoveryIgnore;
 
-    private int reconnectAttempt;
     private String groupIdPrefix;
 
     public MqttKafkaSubscribeFactory(
@@ -320,11 +313,8 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
         this.supplyTraceId = context::supplyTraceId;
         this.supplyBinding = supplyBinding;
         this.helper = new MqttKafkaHeaderHelper();
-        this.bootstrapAvailable = config.bootstrapAvailable();
         this.sessionStateStoreConfigured = config.sessionStateStoreEnabled();
         this.sessionStateStoredClient = sessionStateStoredClient;
-        this.reconnectDelay = config.bootstrapStreamReconnectDelay();
-        this.bootstrapStreams = new ArrayList<>();
         this.qosNames = new Int2ObjectHashMap<>();
         this.highWaterMarksByClient = new HashMap<>();
         this.groupIdPrefixFormat = config.groupIdPrefixFormat();
@@ -392,33 +382,11 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
     public void onAttached(
         long bindingId)
     {
-        if (bootstrapAvailable)
-        {
-            MqttKafkaBindingConfig binding = supplyBinding.apply(bindingId);
-            List<MqttKafkaRouteConfig> bootstrap = binding.bootstrapRoutes();
-            bootstrap.forEach(r ->
-            {
-                final KafkaMessagesBootstrap stream = new KafkaMessagesBootstrap(binding.id, r);
-                bootstrapStreams.add(stream);
-                stream.doKafkaBeginAt(clock.millis());
-            });
-        }
         this.qosNames.put(0, new String16FW("0"));
         this.qosNames.put(1, new String16FW("1"));
         this.qosNames.put(2, new String16FW("2"));
         this.groupIdPrefix =
             String.format(groupIdPrefixFormat, supplyNamespace.apply(bindingId), supplyLocalName.apply(bindingId));
-    }
-
-    @Override
-    public void onDetached(
-        long bindingId)
-    {
-        for (KafkaMessagesBootstrap stream : bootstrapStreams)
-        {
-            stream.doKafkaEnd(supplyTraceId.get(), 0);
-        }
-        bootstrapStreams.clear();
     }
 
     @Override
@@ -1391,249 +1359,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
         private int replyWindow()
         {
             return replyMax - replyPendingAck();
-        }
-    }
-
-    private final class KafkaMessagesBootstrap
-    {
-        private final String16FW topic;
-        private MessageConsumer kafka;
-        private final long originId;
-        private final long routedId;
-        private final long initialId;
-        private final long replyId;
-
-        private int state;
-
-        private long initialSeq;
-        private long initialAck;
-        private int initialMax;
-
-        private long replySeq;
-        private long replyAck;
-        private int replyMax;
-        private int replyPad;
-        private long reconnectAt;
-
-        private KafkaMessagesBootstrap(
-            long originId,
-            MqttKafkaRouteConfig route)
-        {
-            this.originId = originId;
-            this.routedId = route.id;
-            this.topic = route.with.resolveMessages();
-            this.initialId = supplyInitialId.applyAsLong(routedId);
-            this.replyId = supplyReplyId.applyAsLong(initialId);
-        }
-
-        private void onKafkaMessage(
-            int msgTypeId,
-            DirectBufferEx buffer,
-            int index,
-            int length)
-        {
-            switch (msgTypeId)
-            {
-            case BeginFW.TYPE_ID:
-                final BeginFW begin = beginRO.wrap(buffer, index, index + length);
-                onKafkaBegin(begin);
-                break;
-            case EndFW.TYPE_ID:
-                final EndFW end = endRO.wrap(buffer, index, index + length);
-                onKafkaEnd(end);
-                break;
-            case AbortFW.TYPE_ID:
-                final AbortFW abort = abortRO.wrap(buffer, index, index + length);
-                onKafkaAbort(abort);
-                break;
-            case ResetFW.TYPE_ID:
-                final ResetFW reset = resetRO.wrap(buffer, index, index + length);
-                onKafkaReset(reset);
-                break;
-            }
-        }
-
-        private void onKafkaBegin(
-            BeginFW begin)
-        {
-            final long sequence = begin.sequence();
-            final long acknowledge = begin.acknowledge();
-            final int maximum = begin.maximum();
-            final long traceId = begin.traceId();
-            final long authorization = begin.authorization();
-
-            assert acknowledge <= sequence;
-            assert sequence >= replySeq;
-            assert acknowledge >= replyAck;
-
-            replySeq = sequence;
-            replyAck = acknowledge;
-            replyMax = maximum;
-            state = StreamState.openingReply(state);
-
-            assert replyAck <= replySeq;
-
-            doKafkaWindow(traceId, authorization, 0, 0, 0);
-        }
-
-        private void onKafkaEnd(
-            EndFW end)
-        {
-            final long sequence = end.sequence();
-            final long acknowledge = end.acknowledge();
-            final long traceId = end.traceId();
-            final long authorization = end.authorization();
-
-            assert acknowledge <= sequence;
-            assert sequence >= replySeq;
-
-            replySeq = sequence;
-            state = StreamState.closeReply(state);
-
-            assert replyAck <= replySeq;
-
-            doKafkaEnd(traceId, authorization);
-
-            if (reconnectDelay != 0)
-            {
-                if (reconnectAt != NO_CANCEL_ID)
-                {
-                    signaler.cancel(reconnectAt);
-                }
-
-                reconnectAt = signaler.signalAt(
-                    clock.millis() + SECONDS.toMillis(reconnectDelay),
-                    SIGNAL_CONNECT_BOOTSTRAP_STREAM,
-                    this::onSignalConnectBootstrapStream);
-            }
-        }
-
-        private void onKafkaAbort(
-            AbortFW abort)
-        {
-            final long sequence = abort.sequence();
-            final long acknowledge = abort.acknowledge();
-            final long traceId = abort.traceId();
-            final long authorization = abort.authorization();
-
-            assert acknowledge <= sequence;
-            assert sequence >= replySeq;
-
-            replySeq = sequence;
-            state = StreamState.closeReply(state);
-
-            assert replyAck <= replySeq;
-
-            doKafkaAbort(traceId, authorization);
-
-            if (reconnectDelay != 0)
-            {
-                if (reconnectAt != NO_CANCEL_ID)
-                {
-                    signaler.cancel(reconnectAt);
-                }
-
-                reconnectAt = signaler.signalAt(
-                    clock.millis() + SECONDS.toMillis(reconnectDelay),
-                    SIGNAL_CONNECT_BOOTSTRAP_STREAM,
-                    this::onSignalConnectBootstrapStream);
-            }
-        }
-
-        private void onKafkaReset(
-            ResetFW reset)
-        {
-            final long sequence = reset.sequence();
-            final long acknowledge = reset.acknowledge();
-
-            assert acknowledge <= sequence;
-
-            if (reconnectDelay != 0)
-            {
-                if (reconnectAt != NO_CANCEL_ID)
-                {
-                    signaler.cancel(reconnectAt);
-                }
-
-                reconnectAt = signaler.signalAt(
-                    clock.millis() + Math.min(50 << reconnectAttempt++, SECONDS.toMillis(reconnectDelay)),
-                    SIGNAL_CONNECT_BOOTSTRAP_STREAM,
-                    this::onSignalConnectBootstrapStream);
-            }
-        }
-
-        private void doKafkaBeginAt(
-            long timeMillis)
-        {
-            this.reconnectAt = signaler.signalAt(
-                timeMillis,
-                SIGNAL_CONNECT_BOOTSTRAP_STREAM,
-                this::onSignalConnectBootstrapStream);
-        }
-
-        private void doKafkaBegin(
-            long traceId,
-            long authorization,
-            long affinity)
-        {
-            reconnectAttempt = 0;
-            state = StreamState.openingInitial(state);
-
-            kafka = newKafkaBootstrapStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck,
-                state,
-                initialMax, traceId, authorization, affinity, topic);
-        }
-
-        private void doKafkaEnd(
-            long traceId,
-            long authorization)
-        {
-            if (!StreamState.initialClosed(state))
-            {
-                state = StreamState.closeInitial(state);
-
-                doEnd(kafka, originId, routedId, initialId, 0, 0, state, 0, traceId, authorization);
-
-                signaler.cancel(reconnectAt);
-                reconnectAt = NO_CANCEL_ID;
-            }
-        }
-
-        private void doKafkaAbort(
-            long traceId,
-            long authorization)
-        {
-            if (!StreamState.initialClosed(state))
-            {
-                state = StreamState.closeInitial(state);
-
-                doAbort(kafka, originId, routedId, initialId, 0, 0,
-                    StreamState.closeInitial(StreamState.abortingInitial(state)), 0, traceId, authorization);
-            }
-        }
-
-        private void doKafkaWindow(
-            long traceId,
-            long authorization,
-            long budgetId,
-            int padding,
-            int capabilities)
-        {
-            replyMax = 8192;
-
-            state = StreamState.openReply(state);
-
-            doWindow(kafka, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
-                traceId, authorization, budgetId, padding, 0, capabilities);
-        }
-
-        private void onSignalConnectBootstrapStream(
-            int signalId)
-        {
-            assert signalId == SIGNAL_CONNECT_BOOTSTRAP_STREAM;
-
-            this.reconnectAt = NO_CANCEL_ID;
-            doKafkaBegin(supplyTraceId.get(), 0, 0);
         }
     }
 
@@ -5256,49 +4981,6 @@ public class MqttKafkaSubscribeFactory implements MqttKafkaStreamFactory
                         .partitionOffset(packet.partitionOffset)
                         .stableOffset(KafkaOffsetType.HISTORICAL.value())
                         .latestOffset(KafkaOffsetType.HISTORICAL.value())))
-                .build();
-
-        final BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
-            .originId(originId)
-            .routedId(routedId)
-            .streamId(streamId)
-            .sequence(sequence)
-            .acknowledge(acknowledge)
-            .state(state)
-            .maximum(maximum)
-            .traceId(traceId)
-            .authorization(authorization)
-            .affinity(affinity)
-            .extension(kafkaBeginEx.buffer(), kafkaBeginEx.offset(), kafkaBeginEx.sizeof())
-            .build();
-
-        MessageConsumer receiver =
-            streamFactory.newStream(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof(), sender);
-
-        receiver.accept(begin.typeId(), begin.buffer(), begin.offset(), begin.sizeof());
-
-        return receiver;
-    }
-
-    private MessageConsumer newKafkaBootstrapStream(
-        MessageConsumer sender,
-        long originId,
-        long routedId,
-        long streamId,
-        long sequence,
-        long acknowledge,
-        int state,
-        int maximum,
-        long traceId,
-        long authorization,
-        long affinity,
-        String16FW topic)
-    {
-        final KafkaBeginExFW kafkaBeginEx =
-            kafkaBeginExRW.wrap(writeBuffer, BeginFW.FIELD_OFFSET_EXTENSION, writeBuffer.capacity())
-                .typeId(kafkaTypeId)
-                .bootstrap(b -> b
-                    .topic(topic))
                 .build();
 
         final BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
