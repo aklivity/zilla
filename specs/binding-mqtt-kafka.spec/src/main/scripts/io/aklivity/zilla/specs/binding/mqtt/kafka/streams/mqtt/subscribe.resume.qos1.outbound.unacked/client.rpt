@@ -27,9 +27,11 @@ write zilla:begin.ext ${mqtt:beginEx()
                              .build()}
 
 connected
+write notify FIRST_CONNECTED
 
 
-connect "zilla://streams/mqtt0"
+connect await FIRST_CONNECTED
+        "zilla://streams/mqtt0"
          option zilla:window 8192
          option zilla:transmission "duplex"
 
