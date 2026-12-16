@@ -114,6 +114,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core llm</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.metrics.llm.internal.types</packageName>
         </configuration>
         <executions>

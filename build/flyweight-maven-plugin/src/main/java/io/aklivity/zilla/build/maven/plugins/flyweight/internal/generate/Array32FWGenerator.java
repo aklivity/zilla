@@ -18,10 +18,13 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromBuffer;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.lengthAt;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.UNSAFE_BUFFER_EX_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
@@ -33,6 +36,7 @@ import java.util.function.Predicate;
 
 import com.squareup.javapoet.AnnotationSpec;
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
@@ -41,29 +45,41 @@ import com.squareup.javapoet.TypeSpec;
 import com.squareup.javapoet.TypeVariableName;
 import com.squareup.javapoet.WildcardTypeName;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
 {
     private final TypeSpec.Builder classBuilder;
     private final TypeVariableName typeVarV;
     private final BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public Array32FWGenerator(
         ClassName flyweightType,
-        ParameterizedTypeName arrayType)
+        ParameterizedTypeName arrayType,
+        Accessor accessor)
     {
         super(flyweightType.peerClass("Array32FW"), TypeVariableName.get("V", flyweightType));
+        this.accessor = accessor;
         this.typeVarV = (TypeVariableName) thisName.typeArguments.get(0);
         this.classBuilder = classBuilder(thisRawName)
             .superclass(arrayType)
             .addModifiers(PUBLIC, FINAL)
             .addTypeVariable(typeVarV);
 
-        this.builderClassBuilder = new BuilderClassBuilder(flyweightType, arrayType, thisName);
+        this.builderClassBuilder = new BuilderClassBuilder(flyweightType, arrayType, thisName, accessor);
     }
 
     @Override
     public TypeSpec generate()
     {
+        if (accessor == Accessor.SEGMENT)
+        {
+            classBuilder
+                .addField(lengthLayout("LENGTH_BIG_ENDIAN", "BIG_ENDIAN"))
+                .addField(lengthLayout("LENGTH_LITTLE_ENDIAN", "LITTLE_ENDIAN"));
+        }
+
         return classBuilder
             .addField(lengthSizeConstant())
             .addField(fieldCountSizeConstant())
@@ -95,6 +111,15 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
             .build();
     }
 
+
+    private FieldSpec lengthLayout(
+        String name,
+        String order)
+    {
+        return FieldSpec.builder(ClassName.get("java.lang.foreign", "ValueLayout", "OfInt"), name, PRIVATE, STATIC, FINAL)
+            .initializer("$T.JAVA_INT_UNALIGNED.withOrder($T.$L)", VALUE_LAYOUT_TYPE, ByteOrder.class, order)
+            .build();
+    }
 
     private FieldSpec lengthSizeConstant()
     {
@@ -190,7 +215,7 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(int.class)
-            .addStatement("return buffer().getInt(offset() + LENGTH_OFFSET, byteOrder)")
+            .addCode(lengthBody())
             .build();
     }
 
@@ -210,7 +235,7 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(int.class)
-            .addStatement("return buffer().getInt(offset() + FIELD_COUNT_OFFSET, byteOrder)")
+            .addCode(fieldCountBody())
             .build();
     }
 
@@ -235,7 +260,7 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
             .addParameter(consumerType, "consumer")
             .returns(void.class)
             .addStatement("int offset = offset() + FIELDS_OFFSET")
-            .beginControlFlow("for (int i = 0; i < fieldCount(); i++)")
+            .addCode(loopHead())
             .addStatement("itemRO.wrap(buffer(), offset, limit(), this)")
             .addStatement("consumer.accept(itemRO)")
             .addStatement("offset = itemRO.limit()")
@@ -254,7 +279,7 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
             .addParameter(predicateType, "predicate")
             .returns(boolean.class)
             .addStatement("int offset = offset() + FIELDS_OFFSET")
-            .beginControlFlow("for (int i = 0; i < fieldCount(); i++)")
+            .addCode(loopHead())
             .addStatement("itemRO.wrap(buffer(), offset, maxLimit(), this)")
             .beginControlFlow("if (predicate.test(itemRO))")
             .addStatement("return true")
@@ -276,7 +301,7 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
             .addParameter(predicateType, "predicate")
             .returns(typeVarV)
             .addStatement("int offset = offset() + FIELDS_OFFSET")
-            .beginControlFlow("for (int i = 0; i < fieldCount(); i++)")
+            .addCode(loopHead())
             .addStatement("itemRO.wrap(buffer(), offset, maxLimit(), this)")
             .beginControlFlow("if (predicate.test(itemRO))")
             .addStatement("return itemRO")
@@ -303,7 +328,7 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(DIRECT_BUFFER_TYPE)
-            .addStatement("return itemsRO")
+            .addCode(itemsBody())
             .build();
     }
 
@@ -317,13 +342,7 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
             .addParameter(int.class, "maxLimit")
             .returns(thisName)
             .addStatement("super.wrap(buffer, offset, maxLimit)")
-            .addStatement("final int itemsSize = limit() - fieldsOffset()")
-            .beginControlFlow("if (itemsSize == 0)")
-            .addStatement("itemsRO.wrap(EMPTY_BUFFER, 0, 0)")
-            .endControlFlow()
-            .beginControlFlow("else")
-            .addStatement("itemsRO.wrap(buffer, offset + FIELDS_OFFSET, itemsSize)")
-            .endControlFlow()
+            .addCode(wrapItems())
             .addStatement("checkLimit(limit(), maxLimit)")
             .addStatement("return this")
             .build();
@@ -344,13 +363,7 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
             .beginControlFlow("if (super.tryWrap(buffer, offset, maxLimit) == null)")
             .addStatement("return null")
             .endControlFlow()
-            .addStatement("final int itemsSize = limit() - fieldsOffset()")
-            .beginControlFlow("if (itemsSize == 0)")
-            .addStatement("itemsRO.wrap(EMPTY_BUFFER, 0, 0)")
-            .endControlFlow()
-            .beginControlFlow("else")
-            .addStatement("itemsRO.wrap(buffer, offset + FIELDS_OFFSET, itemsSize)")
-            .endControlFlow()
+            .addCode(wrapItems())
             .beginControlFlow("if (limit() > maxLimit)")
             .addStatement("return null")
             .endControlFlow()
@@ -389,6 +402,75 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
             .build();
     }
 
+    private CodeBlock lengthBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("return segment().get(byteOrder == $T.BIG_ENDIAN ? LENGTH_BIG_ENDIAN : LENGTH_LITTLE_ENDIAN, " +
+                "base() + offset() + LENGTH_OFFSET)", ByteOrder.class)
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return buffer().getInt(offset() + LENGTH_OFFSET, byteOrder)")
+                .build();
+    }
+
+    private CodeBlock fieldCountBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("return segment().get(byteOrder == $T.BIG_ENDIAN ? LENGTH_BIG_ENDIAN : LENGTH_LITTLE_ENDIAN, " +
+                "base() + offset() + FIELD_COUNT_OFFSET)", ByteOrder.class)
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return buffer().getInt(offset() + FIELD_COUNT_OFFSET, byteOrder)")
+                .build();
+    }
+
+    private CodeBlock loopHead()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("final int fieldCount = fieldCount()")
+                .beginControlFlow("for (int i = 0; i < fieldCount; i++)")
+                .build()
+            : CodeBlock.builder()
+                .beginControlFlow("for (int i = 0; i < fieldCount(); i++)")
+                .build();
+    }
+
+    private CodeBlock wrapItems()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("")
+            : CodeBlock.builder()
+                .addStatement("final int itemsSize = limit() - fieldsOffset()")
+                .beginControlFlow("if (itemsSize == 0)")
+                .addStatement("itemsRO.wrap(EMPTY_BUFFER, 0, 0)")
+                .endControlFlow()
+                .beginControlFlow("else")
+                .addStatement("itemsRO.wrap(buffer, offset + FIELDS_OFFSET, itemsSize)")
+                .endControlFlow()
+                .build();
+    }
+
+    private CodeBlock itemsBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("final int itemsSize = limit() - fieldsOffset()")
+                .beginControlFlow("if (itemsSize == 0)")
+                .addStatement("itemsRO.wrap(EMPTY_BUFFER, 0, 0)")
+                .endControlFlow()
+                .beginControlFlow("else")
+                .addStatement("itemsRO.wrap(buffer(), fieldsOffset(), itemsSize)")
+                .endControlFlow()
+                .addStatement("return itemsRO")
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return itemsRO")
+                .build();
+    }
+
     private static final class BuilderClassBuilder
     {
         private final TypeSpec.Builder classBuilder;
@@ -396,12 +478,15 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
         private final TypeVariableName typeVarV;
         private final TypeName array32Type;
         private final TypeName array32BuilderType;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName flyweight,
             ParameterizedTypeName arrayType,
-            ParameterizedTypeName array32Type)
+            ParameterizedTypeName array32Type,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             ClassName array8BuilderRawType = array32Type.rawType.nestedClass("Builder");
             ClassName flyweightBuilderRawType = flyweight.nestedClass("Builder");
             ClassName arrayBuilderRawType = arrayType.rawType.nestedClass("Builder");
@@ -533,18 +618,34 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
                 .addParameter(int.class, "length")
                 .addParameter(int.class, "fieldCount")
                 .addParameter(int.class, "maxLength")
-                .addStatement("buffer().putBytes(offset() + FIELDS_OFFSET, buffer, srcOffset, length)")
-                .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
-                .addStatement("checkLimit(newLimit, maxLimit())")
+                .addCode(itemsCopy())
                 .addStatement("limit(newLimit)")
                 .addStatement("this.fieldCount = fieldCount")
                 .addStatement("this.maxLength = maxLength")
-                .addStatement("buffer().putInt(offset() + LENGTH_OFFSET, length, byteOrder)")
-                .addStatement("buffer().putInt(offset() + FIELD_COUNT_OFFSET, fieldCount + FIELD_COUNT_SIZE, byteOrder)")
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + LENGTH_OFFSET", "length"))
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + FIELD_COUNT_OFFSET",
+                    "fieldCount + FIELD_COUNT_SIZE"))
                 .addStatement("return this")
                 .build();
         }
 
+
+        private CodeBlock itemsCopy()
+        {
+            final CodeBlock copy = copyFromBuffer(accessor, "offset() + FIELDS_OFFSET", "buffer", "srcOffset", "length");
+
+            return accessor == Accessor.SEGMENT
+                ? CodeBlock.builder()
+                    .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
+                    .addStatement("checkLimit(newLimit, maxLimit())")
+                    .addStatement("$L", copy)
+                    .build()
+                : CodeBlock.builder()
+                    .addStatement("$L", copy)
+                    .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
+                    .addStatement("checkLimit(newLimit, maxLimit())")
+                    .build();
+        }
 
         private MethodSpec wrapMethod()
         {
@@ -573,8 +674,8 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
                 .addModifiers(PUBLIC)
                 .returns(array32Type)
                 .addStatement("int length = limit() - offset() - FIELD_COUNT_OFFSET")
-                .addStatement("buffer().putInt(offset() + LENGTH_OFFSET, length, byteOrder)")
-                .addStatement("buffer().putInt(offset() + FIELD_COUNT_OFFSET, fieldCount, byteOrder)")
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + LENGTH_OFFSET", "length"))
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + FIELD_COUNT_OFFSET", "fieldCount"))
                 .addStatement("final ArrayFW<V> array = super.build()")
                 .addStatement("final int maxLimit = maxLimit()")
                 .beginControlFlow("if (itemRW.rebuilds())")
@@ -591,7 +692,7 @@ public final class Array32FWGenerator extends ParameterizedTypeSpecGenerator
                 .endControlFlow()
                 .endControlFlow()
                 .addStatement("length = limit() - offset() - FIELD_COUNT_OFFSET")
-                .addStatement("buffer().putInt(offset() + LENGTH_OFFSET, length, byteOrder)")
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + LENGTH_OFFSET", "length"))
                 .addStatement("final Array32FW<V> array32 = super.build()")
                 .addStatement("array32.maxLength(maxLength)")
                 .addStatement("return array32")

@@ -119,6 +119,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core filesystem</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.filesystem.internal.types</packageName>
         </configuration>
         <executions>

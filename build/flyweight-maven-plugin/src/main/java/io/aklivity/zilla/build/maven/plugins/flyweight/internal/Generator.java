@@ -28,6 +28,7 @@ import java.nio.file.Path;
 import java.util.Collection;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.function.Consumer;
 
 import com.squareup.javapoet.ClassName;
@@ -74,6 +75,7 @@ public class Generator
     private File inputDirectory = new File("src/test/resources/test-project");
     private File outputDirectory = new File("target/generated-test-sources/test-aklivity");
     private String packageName = Generator.class.getPackage().getName() + ".test.types";
+    private Accessor accessor = Accessor.BUFFER;
 
     private Parser parser = new Parser();
 
@@ -94,6 +96,11 @@ public class Generator
                     final String packageName = args[i + 1];
                     i++;
                     generator.packageName = packageName;
+                    break;
+                case "-a":
+                    final String accessor = args[i + 1];
+                    i++;
+                    generator.accessor = Accessor.valueOf(accessor.toUpperCase(Locale.ROOT));
                     break;
                 case "-v":
                     verbose = true;
@@ -130,7 +137,7 @@ public class Generator
         for (AstSpecificationNode specification : specifications)
         {
             String scopeName = specification.scope().name();
-            ScopeVisitor visitor = new ScopeVisitor(scopeName, packageName, resolver, targetScopes);
+            ScopeVisitor visitor = new ScopeVisitor(scopeName, packageName, resolver, targetScopes, accessor);
             typeSpecs.addAll(specification.accept(visitor));
         }
 
@@ -143,33 +150,33 @@ public class Generator
                 TypeVariableName.get("K", flyweightType), TypeVariableName.get("V", flyweightType));
         ClassName boundedOctetsType = resolver.resolveClass(AstType.BOUNDED_OCTETS);
 
-        typeSpecs.add(new FlyweightGenerator(flyweightType, arrayType));
-        typeSpecs.add(new OctetsFlyweightGenerator(flyweightType));
+        typeSpecs.add(new FlyweightGenerator(flyweightType, arrayType, accessor));
+        typeSpecs.add(new OctetsFlyweightGenerator(flyweightType, accessor));
         typeSpecs.add(new StringFlyweightGenerator(flyweightType));
-        typeSpecs.add(new String8FlyweightGenerator(stringType));
-        typeSpecs.add(new String16FlyweightGenerator(stringType));
-        typeSpecs.add(new String32FlyweightGenerator(stringType));
-        typeSpecs.add(new VarStringFlyweightGenerator(stringType));
+        typeSpecs.add(new String8FlyweightGenerator(stringType, accessor));
+        typeSpecs.add(new String16FlyweightGenerator(stringType, accessor));
+        typeSpecs.add(new String32FlyweightGenerator(stringType, accessor));
+        typeSpecs.add(new VarStringFlyweightGenerator(stringType, accessor));
         typeSpecs.add(new ArrayFWGenerator(flyweightType));
-        typeSpecs.add(new Array8FWGenerator(flyweightType, arrayType));
-        typeSpecs.add(new Array16FWGenerator(flyweightType, arrayType));
-        typeSpecs.add(new Array32FWGenerator(flyweightType, arrayType));
-        typeSpecs.add(new Varint32FlyweightGenerator(flyweightType));
-        typeSpecs.add(new Varint64FlyweightGenerator(flyweightType));
-        typeSpecs.add(new Varuint32FlyweightGenerator(flyweightType));
-        typeSpecs.add(new Varuint32nFlyweightGenerator(flyweightType));
+        typeSpecs.add(new Array8FWGenerator(flyweightType, arrayType, accessor));
+        typeSpecs.add(new Array16FWGenerator(flyweightType, arrayType, accessor));
+        typeSpecs.add(new Array32FWGenerator(flyweightType, arrayType, accessor));
+        typeSpecs.add(new Varint32FlyweightGenerator(flyweightType, accessor));
+        typeSpecs.add(new Varint64FlyweightGenerator(flyweightType, accessor));
+        typeSpecs.add(new Varuint32FlyweightGenerator(flyweightType, accessor));
+        typeSpecs.add(new Varuint32nFlyweightGenerator(flyweightType, accessor));
         typeSpecs.add(new ListFWGenerator(flyweightType));
-        typeSpecs.add(new List32FWGenerator(flyweightType, listType));
-        typeSpecs.add(new List8FWGenerator(flyweightType, listType));
+        typeSpecs.add(new List32FWGenerator(flyweightType, listType, accessor));
+        typeSpecs.add(new List8FWGenerator(flyweightType, listType, accessor));
         typeSpecs.add(new List0FWGenerator(flyweightType, listType));
         typeSpecs.add(new MapFWGenerator(flyweightType, mapType));
-        typeSpecs.add(new Map8FWGenerator(flyweightType, mapType));
-        typeSpecs.add(new Map16FWGenerator(flyweightType, mapType));
-        typeSpecs.add(new Map32FWGenerator(flyweightType, mapType));
+        typeSpecs.add(new Map8FWGenerator(flyweightType, mapType, accessor));
+        typeSpecs.add(new Map16FWGenerator(flyweightType, mapType, accessor));
+        typeSpecs.add(new Map32FWGenerator(flyweightType, mapType, accessor));
         typeSpecs.add(new BoundedOctetsFlyweightGenerator(flyweightType));
-        typeSpecs.add(new BoundedOctets8FlyweightGenerator(flyweightType, boundedOctetsType));
-        typeSpecs.add(new BoundedOctets16FlyweightGenerator(flyweightType, boundedOctetsType));
-        typeSpecs.add(new BoundedOctets32FlyweightGenerator(flyweightType, boundedOctetsType));
+        typeSpecs.add(new BoundedOctets8FlyweightGenerator(flyweightType, boundedOctetsType, accessor));
+        typeSpecs.add(new BoundedOctets16FlyweightGenerator(flyweightType, boundedOctetsType, accessor));
+        typeSpecs.add(new BoundedOctets32FlyweightGenerator(flyweightType, boundedOctetsType, accessor));
 
         System.out.println("Generating to " + outputDirectory);
 
@@ -221,6 +228,12 @@ public class Generator
         String scopeNames)
     {
         this.scopeNames = scopeNames;
+    }
+
+    void setAccessor(
+        Accessor accessor)
+    {
+        this.accessor = accessor;
     }
 
     void setPackageName(

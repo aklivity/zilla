@@ -24,6 +24,7 @@ import java.util.List;
 import com.squareup.javapoet.ClassName;
 import com.squareup.javapoet.TypeName;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstEnumNode;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstListNode;
@@ -54,13 +55,16 @@ public final class ScopeVisitor extends AstNode.Visitor<Collection<TypeSpecGener
     private final TypeResolver resolver;
     private final List<String> targetScopes;
     private final Collection<TypeSpecGenerator<?>> defaultResult;
+    private final Accessor accessor;
 
     public ScopeVisitor(
         String scopeName,
         String packageName,
         TypeResolver resolver,
-        List<String> targetScopes)
+        List<String> targetScopes,
+        Accessor accessor)
     {
+        this.accessor = requireNonNull(accessor);
         this.scopeName = requireNonNull(scopeName);
         this.packageName = requireNonNull(packageName);
         this.resolver = requireNonNull(resolver);
@@ -87,7 +91,7 @@ public final class ScopeVisitor extends AstNode.Visitor<Collection<TypeSpecGener
         String nestedName = scopeNode.name();
         String subscopeName = String.format("%s::%s", scopeName, nestedName);
         String subpackageName = String.format("%s.%s", packageName, nestedName);
-        return new ScopeVisitor(subscopeName, subpackageName, resolver, targetScopes).visitScope(scopeNode);
+        return new ScopeVisitor(subscopeName, subpackageName, resolver, targetScopes, accessor).visitScope(scopeNode);
     }
 
     @Override
@@ -103,7 +107,7 @@ public final class ScopeVisitor extends AstNode.Visitor<Collection<TypeSpecGener
         AstType structType = AstType.dynamicType(String.format("%s::%s", scopeName, baseName));
         ClassName structName = resolver.resolveClass(structType);
         StructFlyweightGenerator generator = new StructFlyweightGenerator(structName, resolver.flyweightName(), baseName,
-            resolver);
+            resolver, accessor);
         generator.typeId(findTypeId(structNode));
 
         return new StructVisitor(generator, resolver).visitStruct(structNode);
@@ -183,7 +187,7 @@ public final class ScopeVisitor extends AstNode.Visitor<Collection<TypeSpecGener
         TypeName kindTypeName = unionNode.kindType().equals(AstType.UINT8) ? resolver.resolveType(AstType.UINT8) :
             resolver.resolveClass(unionNode.kindType());
         UnionFlyweightGenerator generator = new UnionFlyweightGenerator(unionName, resolver.flyweightName(), baseName,
-            unionSuperType, kindTypeName, resolver);
+            unionSuperType, kindTypeName, resolver, accessor);
 
         return new UnionVisitor(generator, resolver).visitUnion(unionNode);
     }
@@ -214,7 +218,7 @@ public final class ScopeVisitor extends AstNode.Visitor<Collection<TypeSpecGener
 
         EnumTypeGenerator typeGenerator = new EnumTypeGenerator(enumTypeName, enumClassValueTypeName, unsignedValueTypeName);
         EnumFlyweightGenerator flyweightGenerator = new EnumFlyweightGenerator(enumFlyweightName, resolver.flyweightName(),
-            enumTypeName, valueTypeName, enumClassValueTypeName, unsignedValueTypeName);
+            enumTypeName, valueTypeName, enumClassValueTypeName, unsignedValueTypeName, accessor);
 
         return new EnumVisitor(typeGenerator, flyweightGenerator).visitEnum(enumNode);
     }
@@ -240,7 +244,7 @@ public final class ScopeVisitor extends AstNode.Visitor<Collection<TypeSpecGener
         TypeName unsignedOfTypeName = resolver.resolveUnsignedType(variantNode.of());
         AstByteOrder byteOrder = variantNode.byteOrder();
         VariantFlyweightGenerator generator = new VariantFlyweightGenerator(variantName, flyweightName, baseName,
-            kindTypeName, ofType, ofTypeName, unsignedOfTypeName, resolver, byteOrder);
+            kindTypeName, ofType, ofTypeName, unsignedOfTypeName, resolver, byteOrder, accessor);
         return new VariantVisitor(generator, resolver).visitVariant(variantNode);
     }
 
@@ -262,7 +266,7 @@ public final class ScopeVisitor extends AstNode.Visitor<Collection<TypeSpecGener
         Byte missingFieldByte = listNode.missingFieldByte();
         AstByteOrder byteOrder = listNode.byteOrder();
         ListFlyweightGenerator generator = new ListFlyweightGenerator(listName, resolver.resolveClass(AstType.LIST), baseName,
-            templateType, lengthTypeName, fieldCountTypeName, missingFieldByte, resolver, byteOrder);
+            templateType, lengthTypeName, fieldCountTypeName, missingFieldByte, resolver, byteOrder, accessor);
         return new ListVisitor(generator, resolver).visitList(listNode);
     }
 

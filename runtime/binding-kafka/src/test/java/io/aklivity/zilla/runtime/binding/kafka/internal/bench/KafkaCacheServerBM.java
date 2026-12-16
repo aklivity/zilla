@@ -41,6 +41,7 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.internal.types.stream.AbortFW;
+import io.aklivity.zilla.runtime.engine.internal.types.stream.DataFW;
 import io.aklivity.zilla.runtime.engine.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.engine.test.EngineBench;
 import io.aklivity.zilla.runtime.engine.test.EngineBench.Client;
@@ -60,8 +61,10 @@ import io.aklivity.zilla.specs.binding.kafka.internal.KafkaFunctions;
  * <p>
  * Set {@code -Dzilla.bench.directory} to run several benchmark JVMs side by side, one engine worker each.
  * <p>
+ * {@code consume} reads the records back through the {@code cache_client} binding: see {@link Consuming}.
+ * <p>
  * The stub stands in for the client binding and the broker, so the cost of encoding the Kafka protocol is not in the
- * figure; this benchmark isolates the cache server.
+ * figure; this benchmark isolates the cache server and cache client.
  */
 @State(Scope.Benchmark)
 @BenchmarkMode(Mode.Throughput)
@@ -85,8 +88,64 @@ public class KafkaCacheServerBM
         fixture.run(RECORDS);
     }
 
+    @Benchmark
+    @OperationsPerInvocation(RECORDS)
+    public void consume(
+        Consuming fixture)
+    {
+        fixture.run(RECORDS);
+    }
+
+    /**
+     * Operation {@code produce}: see the class description. No consumer fetch stream reads the cache back unless
+     * {@code members} is set, and then they only drain it.
+     */
     @State(Scope.Benchmark)
-    public static class Producing
+    public static class Producing extends Caching
+    {
+        @Param({"0"})
+        public int members;
+
+        @Override
+        int members()
+        {
+            return members;
+        }
+
+        @Override
+        String consumerBinding()
+        {
+            return "cache0";
+        }
+    }
+
+    /**
+     * Operation {@code consume}: one record read back from the cache by consumer fetch streams. Every partition has
+     * {@code members} fetch streams on the {@code cache_client} binding, opened at offset zero before the first record;
+     * records are produced as in {@code produce}, and an operation is one record, complete when it has been populated
+     * into the cache and every member's fetch stream has received it, so {@code members} deliveries make one
+     * operation. The members are paced by the flow control credit the harness grants as it consumes.
+     */
+    @State(Scope.Benchmark)
+    public static class Consuming extends Caching
+    {
+        @Param({"1", "4"})
+        public int members;
+
+        @Override
+        int members()
+        {
+            return members;
+        }
+
+        @Override
+        String consumerBinding()
+        {
+            return "app0";
+        }
+    }
+
+    public abstract static class Caching
     {
         @Param({"1", "4", "16"})
         public int partitions;
@@ -100,15 +159,20 @@ public class KafkaCacheServerBM
         @Param({"256"})
         public int outstanding;
 
-        @Param({"0"})
-        public int members;
-
         private EngineBench bench;
         private KafkaCacheExitStub stub;
         private Producer[] producers;
         private UnsafeBufferEx payload;
         private UnsafeBufferEx dataEx;
+        private final DataFW dataRO = new DataFW();
+
         private long issued;
+        private long consumed;
+        private long consumedBytes;
+
+        abstract int members();
+
+        abstract String consumerBinding();
 
         @Setup(Level.Trial)
         public void init() throws Exception
@@ -152,7 +216,7 @@ public class KafkaCacheServerBM
                 producers[partitionId] = producer;
             }
 
-            final long cacheId = bench.bindingId("cache0");
+            final long cacheId = bench.bindingId(consumerBinding());
             for (int partitionId = 0; partitionId < partitions; partitionId++)
             {
                 final UnsafeBufferEx fetchEx = new UnsafeBufferEx(KafkaFunctions.beginEx()
@@ -163,9 +227,9 @@ public class KafkaCacheServerBM
                         .build()
                     .build());
 
-                for (int member = 0; member < members; member++)
+                for (int member = 0; member < members(); member++)
                 {
-                    final Client fetcher = bench.newClient(cacheId, new Producer());
+                    final Client fetcher = bench.newClient(cacheId, new Consumer());
                     fetcher.begin(fetchEx, 0, fetchEx.capacity());
                     fetcher.replyWindow(DEFAULT_WINDOW);
                 }
@@ -182,13 +246,28 @@ public class KafkaCacheServerBM
             bench.close();
         }
 
+        KafkaCacheExitStub stub()
+        {
+            return stub;
+        }
+
+        long consumed()
+        {
+            return consumed;
+        }
+
+        long consumedBytes()
+        {
+            return consumedBytes;
+        }
+
         void run(
             int records)
         {
             final long deadline = System.nanoTime() + SECONDS.toNanos(60L);
             final long target = issued + records;
 
-            while (stub.acknowledged() < target || stub.populated() < target)
+            while (stub.acknowledged() < target || stub.populated() < target || consumed < target * members())
             {
                 while (issued < target && issued - stub.acknowledged() < outstanding)
                 {
@@ -210,11 +289,35 @@ public class KafkaCacheServerBM
                     if (System.nanoTime() > deadline)
                     {
                         throw new IllegalStateException(String.format(
-                            "timed out, issued %d acknowledged %d populated %d of %d", issued, stub.acknowledged(),
-                            stub.populated(), target));
+                            "timed out, issued %d acknowledged %d populated %d consumed %d of %d", issued,
+                            stub.acknowledged(), stub.populated(), consumed, target));
                     }
 
                     Thread.onSpinWait();
+                }
+            }
+        }
+
+        private final class Consumer implements MessageConsumer
+        {
+            @Override
+            public void accept(
+                int msgTypeId,
+                DirectBufferEx buffer,
+                int index,
+                int length)
+            {
+                switch (msgTypeId)
+                {
+                case DataFW.TYPE_ID:
+                    consumed++;
+                    consumedBytes += dataRO.wrap(buffer, index, index + length).payload().sizeof();
+                    break;
+                case ResetFW.TYPE_ID:
+                case AbortFW.TYPE_ID:
+                    throw new IllegalStateException("consumer stream closed");
+                default:
+                    break;
                 }
             }
         }

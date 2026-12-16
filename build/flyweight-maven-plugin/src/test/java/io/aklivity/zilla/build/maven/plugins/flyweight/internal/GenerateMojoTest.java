@@ -15,7 +15,14 @@
  */
 package io.aklivity.zilla.build.maven.plugins.flyweight.internal;
 
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
+
+import java.nio.file.Files;
+import java.nio.file.Path;
+
 import org.antlr.v4.runtime.misc.ParseCancellationException;
+import org.codehaus.plexus.component.configurator.ComponentConfigurationException;
 import org.junit.Ignore;
 import org.junit.Rule;
 import org.junit.Test;
@@ -38,6 +45,41 @@ public class GenerateMojoTest
         throws Exception
     {
         generator.scopeNames("test")
+            .generate();
+    }
+
+    @Test
+    public void shouldGenerateTestIdlWithSegmentAccessor()
+        throws Exception
+    {
+        generator.scopeNames("test")
+            .accessor("SEGMENT")
+            .generate();
+    }
+
+    @Test
+    public void shouldGenerateTemplateListFieldsViewReadsWithSegmentAccessor()
+        throws Exception
+    {
+        final Path output = Path.of("target/generated-test-sources/test-segment-template-list");
+        generator.scopeNames("test")
+            .outputDirectory(output.toString())
+            .accessor("SEGMENT")
+            .generate();
+
+        final String source = Files.readString(output.resolve(
+            "io/aklivity/zilla/build/maven/plugins/flyweight/internal/test/types/inner/ListFromVariantOfListFW.java"));
+
+        assertTrue(source.contains("fieldsBuffer.segment().get("));
+        assertFalse(source.contains("fieldsBuffer.getByte("));
+    }
+
+    @Test(expected = ComponentConfigurationException.class)
+    public void shouldNotGenerateUnknownAccessor()
+        throws Exception
+    {
+        generator.scopeNames("test")
+            .accessor("UNKNOWN")
             .generate();
     }
 

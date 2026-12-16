@@ -101,7 +101,7 @@ public class ExpandableDirectByteBufferEx extends ExpandableDirectByteBuffer imp
         int dstIndex,
         int length)
     {
-        MemorySegment.copy(segment(), JAVA_BYTE, wrapAdjustment() + index,
+        MemorySegment.copy(segment(), JAVA_BYTE, wrapAdjustmentEx() + index,
             dstSegment, JAVA_BYTE, dstIndex, length);
     }
 
@@ -123,7 +123,7 @@ public class ExpandableDirectByteBufferEx extends ExpandableDirectByteBuffer imp
         int length)
     {
         MemorySegment.copy(srcSegment, JAVA_BYTE, srcIndex,
-            segment(), JAVA_BYTE, wrapAdjustment() + index, length);
+            segment(), JAVA_BYTE, wrapAdjustmentEx() + index, length);
     }
 
     @Override

@@ -18,10 +18,13 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromBuffer;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.lengthAt;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.UNSAFE_BUFFER_EX_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
@@ -33,6 +36,7 @@ import java.util.function.Consumer;
 
 import com.squareup.javapoet.AnnotationSpec;
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
@@ -40,19 +44,24 @@ import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 import com.squareup.javapoet.TypeVariableName;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
 {
     private final TypeSpec.Builder classBuilder;
     private final TypeVariableName typeVarK;
     private final TypeVariableName typeVarV;
     private final Map32FWGenerator.BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public Map32FWGenerator(
         ClassName flyweightType,
-        ParameterizedTypeName mapType)
+        ParameterizedTypeName mapType,
+        Accessor accessor)
     {
         super(ParameterizedTypeName.get(flyweightType.peerClass("Map32FW"),
                 TypeVariableName.get("K", flyweightType), TypeVariableName.get("V", flyweightType)));
+        this.accessor = accessor;
         this.typeVarK = (TypeVariableName) thisName.typeArguments.get(0);
         this.typeVarV = (TypeVariableName) thisName.typeArguments.get(1);
         this.classBuilder = classBuilder(thisRawName)
@@ -61,12 +70,19 @@ public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
             .addTypeVariable(typeVarK)
             .addTypeVariable(typeVarV);
 
-        this.builderClassBuilder = new Map32FWGenerator.BuilderClassBuilder(thisName, mapType, flyweightType);
+        this.builderClassBuilder = new Map32FWGenerator.BuilderClassBuilder(thisName, mapType, flyweightType, accessor);
     }
 
     @Override
     public TypeSpec generate()
     {
+        if (accessor == Accessor.SEGMENT)
+        {
+            classBuilder
+                .addField(lengthLayout("LENGTH_BIG_ENDIAN", "BIG_ENDIAN"))
+                .addField(lengthLayout("LENGTH_LITTLE_ENDIAN", "LITTLE_ENDIAN"));
+        }
+
         return classBuilder
             .addField(lengthSizeConstant())
             .addField(fieldCountSizeConstant())
@@ -88,6 +104,15 @@ public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
             .addMethod(limitMethod())
             .addMethod(toStringMethod())
             .addType(builderClassBuilder.build())
+            .build();
+    }
+
+    private FieldSpec lengthLayout(
+        String name,
+        String order)
+    {
+        return FieldSpec.builder(ClassName.get("java.lang.foreign", "ValueLayout", "OfInt"), name, PRIVATE, STATIC, FINAL)
+            .initializer("$T.JAVA_INT_UNALIGNED.withOrder($T.$L)", VALUE_LAYOUT_TYPE, ByteOrder.class, order)
             .build();
     }
 
@@ -182,7 +207,7 @@ public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(int.class)
-            .addStatement("return buffer().getInt(offset() + LENGTH_OFFSET, byteOrder)")
+            .addCode(lengthBody())
             .build();
     }
 
@@ -192,7 +217,7 @@ public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(int.class)
-            .addStatement("return buffer().getInt(offset() + FIELD_COUNT_OFFSET, byteOrder)")
+            .addCode(fieldCountBody())
             .build();
     }
 
@@ -202,7 +227,7 @@ public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
             .addAnnotation(Override.class)
             .addModifiers(PUBLIC)
             .returns(DIRECT_BUFFER_TYPE)
-            .addStatement("return entriesRO")
+            .addCode(entriesBody())
             .build();
     }
 
@@ -252,8 +277,7 @@ public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
             .endControlFlow()
             .addStatement("entryOffset = value.limit()")
             .endControlFlow()
-            .addStatement("final int itemsSize = length() - FIELD_COUNT_SIZE")
-            .addStatement("entriesRO.wrap(buffer, offset + FIELDS_OFFSET, itemsSize)")
+            .addCode(wrapEntries())
             .beginControlFlow("if (limit() > maxLimit)")
             .addStatement("return null")
             .endControlFlow()
@@ -279,8 +303,7 @@ public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
             .addStatement("V value = (V) valueRO.wrap(buffer, key.limit(), maxLimit)")
             .addStatement("entryOffset = value.limit()")
             .endControlFlow()
-            .addStatement("final int itemsSize = length() - FIELD_COUNT_SIZE")
-            .addStatement("entriesRO.wrap(buffer, offset + FIELDS_OFFSET, itemsSize)")
+            .addCode(wrapEntries())
             .addStatement("checkLimit(limit(), maxLimit)")
             .addStatement("return this")
             .build();
@@ -306,6 +329,53 @@ public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
             .build();
     }
 
+    private CodeBlock lengthBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("return segment().get(byteOrder == $T.BIG_ENDIAN ? LENGTH_BIG_ENDIAN : LENGTH_LITTLE_ENDIAN, " +
+                "base() + offset() + LENGTH_OFFSET)", ByteOrder.class)
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return buffer().getInt(offset() + LENGTH_OFFSET, byteOrder)")
+                .build();
+    }
+
+    private CodeBlock fieldCountBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("return segment().get(byteOrder == $T.BIG_ENDIAN ? LENGTH_BIG_ENDIAN : LENGTH_LITTLE_ENDIAN, " +
+                "base() + offset() + FIELD_COUNT_OFFSET)", ByteOrder.class)
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return buffer().getInt(offset() + FIELD_COUNT_OFFSET, byteOrder)")
+                .build();
+    }
+
+    private CodeBlock wrapEntries()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("")
+            : CodeBlock.builder()
+                .addStatement("final int itemsSize = length() - FIELD_COUNT_SIZE")
+                .addStatement("entriesRO.wrap(buffer, offset + FIELDS_OFFSET, itemsSize)")
+                .build();
+    }
+
+    private CodeBlock entriesBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("final int itemsSize = length() - FIELD_COUNT_SIZE")
+                .addStatement("entriesRO.wrap(buffer(), offset() + FIELDS_OFFSET, itemsSize)")
+                .addStatement("return entriesRO")
+                .build()
+            : CodeBlock.builder()
+                .addStatement("return entriesRO")
+                .build();
+    }
+
     private static final class BuilderClassBuilder
     {
         private final ParameterizedTypeName map32Type;
@@ -315,12 +385,15 @@ public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
         private final TypeVariableName typeVarVB;
         private final TypeVariableName typeVarV;
         private final TypeName parameterizedBuilderType;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ParameterizedTypeName map32Type,
             ParameterizedTypeName mapType,
-            ClassName flyweightType)
+            ClassName flyweightType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             ClassName map32BuilderType = map32Type.rawType.nestedClass("Builder");
             ClassName mapBuilderType = mapType.rawType.nestedClass("Builder");
             ClassName flyweightBuilderType = flyweightType.nestedClass("Builder");
@@ -462,13 +535,28 @@ public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
                 .addParameter(int.class, "srcOffset")
                 .addParameter(int.class, "length")
                 .addParameter(int.class, "fieldCount")
-                .addStatement("buffer().putBytes(offset() + FIELDS_OFFSET, buffer, srcOffset, length)")
-                .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
-                .addStatement("checkLimit(newLimit, maxLimit())")
+                .addCode(entriesCopy())
                 .addStatement("limit(newLimit)")
                 .addStatement("this.fieldCount = fieldCount")
                 .addStatement("return this")
                 .build();
+        }
+
+        private CodeBlock entriesCopy()
+        {
+            final CodeBlock copy = copyFromBuffer(accessor, "offset() + FIELDS_OFFSET", "buffer", "srcOffset", "length");
+
+            return accessor == Accessor.SEGMENT
+                ? CodeBlock.builder()
+                    .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
+                    .addStatement("checkLimit(newLimit, maxLimit())")
+                    .addStatement("$L", copy)
+                    .build()
+                : CodeBlock.builder()
+                    .addStatement("$L", copy)
+                    .addStatement("int newLimit = offset() + FIELDS_OFFSET + length")
+                    .addStatement("checkLimit(newLimit, maxLimit())")
+                    .build();
         }
 
         private MethodSpec buildMethod()
@@ -478,8 +566,8 @@ public final class Map32FWGenerator extends ParameterizedTypeSpecGenerator
                 .addModifiers(PUBLIC)
                 .returns(map32Type)
                 .addStatement("int length = limit() - offset() - FIELD_COUNT_OFFSET")
-                .addStatement("buffer().putInt(offset() + LENGTH_OFFSET, length, byteOrder)")
-                .addStatement("buffer().putInt(offset() + FIELD_COUNT_OFFSET, fieldCount, byteOrder)")
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + LENGTH_OFFSET", "length"))
+                .addStatement("$L", lengthAt(accessor, "putInt", "offset() + FIELD_COUNT_OFFSET", "fieldCount"))
                 .addStatement("return super.build()")
                 .build();
         }

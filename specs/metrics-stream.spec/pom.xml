@@ -83,6 +83,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.metrics.stream.internal.types</packageName>
         </configuration>
         <executions>

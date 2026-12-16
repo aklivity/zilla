@@ -81,6 +81,8 @@ final class KafkaCacheExitStub implements BindingHandler
     private final List<FetchStream> heldFetches = new ArrayList<>();
     private boolean fetchReplyHeld;
     private int fetchBegins;
+    private final int produceBeginPartitionOffset;
+    private final int fetchBeginPartitionOffset;
     private final int fetchPartitionOffset;
     private final int ackPartitionOffset;
 
@@ -160,6 +162,10 @@ final class KafkaCacheExitStub implements BindingHandler
                 .build()
             .build());
 
+        this.produceBeginPartitionOffset = new KafkaBeginExFW().wrap(produceBeginEx, 0, produceBeginEx.capacity())
+            .produce().partition().offset();
+        this.fetchBeginPartitionOffset = new KafkaBeginExFW().wrap(fetchBeginEx, 0, fetchBeginEx.capacity())
+            .fetch().partition().offset();
         this.fetchPartitionOffset = new KafkaDataExFW().wrap(fetchDataEx, 0, fetchDataEx.capacity())
             .fetch().partition().offset();
         this.ackPartitionOffset = new KafkaFlushExFW().wrap(produceAckEx, 0, produceAckEx.capacity())
@@ -487,6 +493,7 @@ final class KafkaCacheExitStub implements BindingHandler
         void onBegin()
         {
             doInitialWindow();
+            produceBeginEx.putInt(produceBeginPartitionOffset, partitionId);
             doReplyBegin(produceBeginEx);
         }
 
@@ -559,6 +566,7 @@ final class KafkaCacheExitStub implements BindingHandler
 
         private void doReplyFetchBegin()
         {
+            fetchBeginEx.putInt(fetchBeginPartitionOffset, partitionId);
             doReplyBegin(fetchBeginEx);
         }
 
