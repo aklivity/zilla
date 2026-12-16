@@ -1,0 +1,183 @@
+name: ${NAMESPACE:-zilla-a2a-kafka-proxy}
+services:
+  # Edge: authenticates callers and writes each A2A request to Kafka with the caller's credentials
+  zilla:
+    image: ghcr.io/aklivity/zilla:${ZILLA_VERSION:-latest}
+    restart: unless-stopped
+    hostname: zilla.examples.dev
+    ports:
+      - 7119:7119
+    # start_interval lets `up --wait` return as soon as /var/run/zilla/ready exists
+    # instead of waiting a full `interval` for the first probe
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 15s
+      start_interval: 250ms
+      test: ["CMD", "sh", "-c", "test -f /var/run/zilla/ready"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVER: kafka.examples.dev:29092
+      ZILLA_INCUBATOR_ENABLED: "true"
+    volumes:
+      - ./etc/gateway:/etc/zilla
+    command: start -v -e
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+
+  # Agent side: reads the requests from Kafka, validates the credentials they carry and calls the agent
+  zilla-agent:
+    image: ghcr.io/aklivity/zilla:${ZILLA_VERSION:-latest}
+    restart: unless-stopped
+    hostname: zilla-agent.examples.dev
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 15s
+      start_interval: 250ms
+      test: ["CMD", "sh", "-c", "test -f /var/run/zilla/ready"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVER: kafka.examples.dev:29092
+      ZILLA_INCUBATOR_ENABLED: "true"
+    volumes:
+      - ./etc/agent:/etc/zilla
+    command: start -v -e
+    depends_on:
+      kafka:
+        condition: service_healthy
+      kafka-init:
+        condition: service_completed_successfully
+      weather-agent:
+        condition: service_healthy
+
+  kafka:
+    image: apache/kafka:4.1.1
+    restart: unless-stopped
+    hostname: kafka.examples.dev
+    ports:
+      - 9092:9092
+    healthcheck:
+      test: /opt/kafka/bin/kafka-cluster.sh cluster-id --bootstrap-server kafka.examples.dev:29092 || exit 1
+      interval: 1s
+      timeout: 60s
+      retries: 60
+    environment:
+      KAFKA_NODE_ID: "1"
+      KAFKA_BROKER_ID: "1"
+      KAFKA_GROUP_INITIAL_REBALANCE_DELAY_MS: "0"
+      KAFKA_PROCESS_ROLES: "broker,controller"
+      KAFKA_CONTROLLER_QUORUM_VOTERS: "1@127.0.0.1:9093"
+      KAFKA_CONTROLLER_LISTENER_NAMES: "CONTROLLER"
+      KAFKA_LISTENERS: "CLIENT://0.0.0.0:9092,INTERNAL://0.0.0.0:29092,CONTROLLER://0.0.0.0:9093"
+      KAFKA_ADVERTISED_LISTENERS: "CLIENT://localhost:9092,INTERNAL://kafka.examples.dev:29092"
+      KAFKA_INTER_BROKER_LISTENER_NAME: "INTERNAL"
+      KAFKA_LISTENER_SECURITY_PROTOCOL_MAP: "CLIENT:PLAINTEXT,INTERNAL:PLAINTEXT,CONTROLLER:PLAINTEXT"
+      KAFKA_LOG_DIRS: "/tmp/logs"
+      KAFKA_AUTO_CREATE_TOPICS_ENABLE: "true"
+      KAFKA_OFFSETS_TOPIC_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_REPLICATION_FACTOR: 1
+      KAFKA_TRANSACTION_STATE_LOG_MIN_ISR: 1
+
+  kafka-init:
+    image: apache/kafka:4.1.1
+    user: root
+    depends_on:
+      kafka:
+        condition: service_healthy
+        restart: true
+    deploy:
+      restart_policy:
+        condition: none
+        max_attempts: 0
+    entrypoint: ["/bin/sh", "-c"]
+    environment:
+      KAFKA_BOOTSTRAP_SERVER: kafka.examples.dev:29092
+    command:
+      - |
+        echo "Creating kafka topic";
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server $${KAFKA_BOOTSTRAP_SERVER} --create --if-not-exists --topic a2a-requests
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server $${KAFKA_BOOTSTRAP_SERVER} --create --if-not-exists --topic a2a-replies
+        echo "Successfully created the following topics:";
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server $${KAFKA_BOOTSTRAP_SERVER} --list --exclude-internal;
+
+  weather-agent:
+    image: node:20-alpine
+    hostname: weather-agent
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      PORT: "8080"
+    volumes:
+      - ./weather-agent:/app:ro
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+      start_interval: 250ms
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8080"]
+
+  # Run on demand, e.g. `docker compose run --rm client mint "agents:weather"`
+  client:
+    image: node:20-alpine
+    deploy:
+      replicas: 0
+    working_dir: /app
+    environment:
+      A2A_URL: "http://zilla:7119/a2a"
+    volumes:
+      - ./clients:/app
+      - ./private.pem:/private.pem:ro
+    entrypoint: ["sh", "/app/run.sh"]
+
+  # One-off verification containers, run by .github/test.sh. The profile keeps them out of a plain
+  # `docker compose up`.
+  verify:
+    image: node:20-alpine
+    profiles: ["test"]
+    working_dir: /work
+    depends_on:
+      zilla:
+        condition: service_healthy
+      zilla-agent:
+        condition: service_healthy
+    volumes:
+      - ./etc/test:/test:ro
+      - ../.github/test-lib.sh:/test-lib.sh:ro
+      - ./clients:/work/clients
+      - ./private.pem:/private.pem:ro
+    environment:
+      FAIL_FAST: "${FAIL_FAST:-1}"
+    entrypoint: ["/bin/sh", "-c"]
+    command:
+      - |
+        set -e
+        apk add --no-cache curl > /dev/null
+        npm install --prefix /work/clients --no-audit --no-fund --silent
+        exec sh /test/verify.sh
+
+  verify-kafka:
+    image: apache/kafka:4.1.1
+    profiles: ["test"]
+    user: root
+    depends_on:
+      zilla:
+        condition: service_healthy
+      zilla-agent:
+        condition: service_healthy
+    volumes:
+      - ./etc/test:/test:ro
+      - ../.github/test-lib.sh:/test-lib.sh:ro
+    environment:
+      FAIL_FAST: "${FAIL_FAST:-1}"
+      KAFKA_BOOTSTRAP_SERVER: kafka.examples.dev:29092
+    entrypoint: ["/bin/sh", "/test/verify-kafka.sh"]
+
+networks:
+  default:
+    driver: bridge
