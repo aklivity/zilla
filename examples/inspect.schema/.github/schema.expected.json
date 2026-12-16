@@ -580,6 +580,7 @@
                         "mqtt.cache.backlog.oldest.age",
                         "mqtt.cache.edge.used.bytes",
                         "mqtt.cache.edge.oldest.age",
+                        "mqtt.cache.upstream.pending",
                         "stream.active.received",
                         "stream.active.sent",
                         "stream.opens.received",

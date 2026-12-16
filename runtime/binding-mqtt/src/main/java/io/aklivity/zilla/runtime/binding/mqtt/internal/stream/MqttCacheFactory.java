@@ -125,6 +125,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final String BACKLOG_OLDEST_AGE_METRIC = "mqtt.cache.backlog.oldest.age";
     private static final String EDGE_USED_BYTES_METRIC = "mqtt.cache.edge.used.bytes";
     private static final String EDGE_OLDEST_AGE_METRIC = "mqtt.cache.edge.oldest.age";
+    private static final String UPSTREAM_PENDING_METRIC = "mqtt.cache.upstream.pending";
     private static final int RESUME_SIGNAL_ID = 2;
     private static final int PUBLISH_IDLE_SIGNAL_ID = 3;
     private static final int BACKLOG_SAMPLE_SIGNAL_ID = 4;
@@ -405,6 +406,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final LongConsumer backlogUsedBytesMetric;
         private final LongConsumer backlogOldestAgeMetric;
         private final LongConsumer edgeUsedBytesMetric;
+        private final LongConsumer upstreamPendingMetric;
         private final LongConsumer edgeOldestAgeMetric;
         private long backlogUsedBytesSampled;
         private long edgeUsedBytesSampled;
@@ -433,6 +435,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.backlogUsedBytesMetric = metricWriter(Metric.Kind.GAUGE, BACKLOG_USED_BYTES_METRIC, binding);
             this.backlogOldestAgeMetric = metricWriter(Metric.Kind.GAUGE, BACKLOG_OLDEST_AGE_METRIC, binding);
             this.edgeUsedBytesMetric = metricWriter(Metric.Kind.GAUGE, EDGE_USED_BYTES_METRIC, binding);
+            this.upstreamPendingMetric = metricWriter(Metric.Kind.GAUGE, UPSTREAM_PENDING_METRIC, binding);
             this.edgeOldestAgeMetric = metricWriter(Metric.Kind.GAUGE, EDGE_OLDEST_AGE_METRIC, binding);
             this.ring = newRing(id);
             this.backlog = newBacklog(id);
@@ -2524,6 +2527,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 }
                 message.retain();
                 pending.add(message);
+                cache.upstreamPendingMetric.accept(1L);
             }
         }
 
@@ -2655,6 +2659,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     dispatch(message, pendingAcks.remove(message));
                     message.release();
                 });
+                cache.upstreamPendingMetric.accept(-pending.size());
                 pending.clear();
             }
 
@@ -2728,6 +2733,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 failOrRetry(outbound, MqttReasonCodes.IMPLEMENTATION_SPECIFIC_ERROR & 0xff, retrying);
                 message.release();
             });
+            cache.upstreamPendingMetric.accept(-pending.size());
             pending.clear();
             pendingAcks.clear();
             if (!retrying.isEmpty())
