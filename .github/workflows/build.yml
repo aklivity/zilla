@@ -216,20 +216,28 @@ jobs:
 
       - name: Get examples dirs
         id: all-files
-        uses: Drafteame/list-folders-action@main
-        with:
-          paths: |
-            examples
-          omit: |
-            ^\.github$
-            ^\.assets$
-            ^\.git$
-            ^\.vscode$
-            ^tcp.reflect$
-            ^ws.proxy$
-            ^ws.reflect$
-            ^http.echo$
-            ^grpc.kafka.proxy$
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          import os
+          import re
+
+          omit = [
+              r'^\.github$',
+              r'^\.assets$',
+              r'^\.git$',
+              r'^\.vscode$',
+              r'^tcp.reflect$',
+              r'^ws.proxy$',
+              r'^ws.reflect$',
+              r'^http.echo$',
+              r'^grpc.kafka.proxy$',
+          ]
+          folders = sorted(
+              name for name in os.listdir('examples')
+              if os.path.isdir(os.path.join('examples', name)) and not any(re.search(pattern, name) for pattern in omit))
+          print('folders_no_base_path=%s' % json.dumps(folders))
+          EOF
 
       # Pull requests run the examples that changed or configure a module the build
       # rebuilt; set the repository variable EXAMPLES_SELECTION to "all" to run every example.
