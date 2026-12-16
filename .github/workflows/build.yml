@@ -380,6 +380,19 @@ jobs:
           path: examples/${{ matrix.dir }}/.cache/npm-everything
           key: npm-everything-2026.7.4-${{ runner.os }}
 
+      # The llm.proxy and a2a.openapi.proxy `tei` services download sentence-transformers/all-MiniLM-L6-v2 from
+      # Hugging Face on first start, which fails the whole example when Hugging Face
+      # rate limits the runner (429). Restoring the model directory (bind-mounted into
+      # the container -- see each compose.yaml's `tei` service) makes the cold download a
+      # no-op. Bump the key's version suffix if the model id in those compose.yaml
+      # files ever changes.
+      - name: Restore Hugging Face model cache for the shared embeddings server
+        if: ${{ contains(fromJson('["llm.proxy","a2a.openapi.proxy"]'), matrix.dir) }}
+        uses: actions/cache@v6
+        with:
+          path: examples/${{ matrix.dir }}/.cache/tei
+          key: tei-all-MiniLM-L6-v2-${{ runner.os }}
+
       - name: Start Zilla and wait for it to be healthy
         working-directory: examples/${{ matrix.dir }}
         timeout-minutes: 20
