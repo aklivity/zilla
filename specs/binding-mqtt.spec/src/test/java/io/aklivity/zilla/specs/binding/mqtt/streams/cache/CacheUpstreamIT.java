@@ -198,4 +198,13 @@ public class CacheUpstreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${upstream}/publish.qos1.pipelined.owner.admission/client",
+        "${upstream}/publish.qos1.pipelined.owner.admission/server"})
+    public void shouldPublishQos1PipelinedOwnerAdmission() throws Exception
+    {
+        k3po.finish();
+    }
 }
