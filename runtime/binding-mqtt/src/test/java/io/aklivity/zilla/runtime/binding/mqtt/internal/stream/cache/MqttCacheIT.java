@@ -449,6 +449,17 @@ public class MqttCacheIT
     }
 
     @Test
+    @Configuration("cache.publish.async.expired.fragmented.yaml")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${downstream}/publish.qos0.overwritten.while.fragmented/client",
+        "${upstream}/publish.qos0.skip.overwritten.while.fragmented/server"})
+    public void shouldPublishQos0SkipOverwrittenWhileFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("cache.publish.sync.yaml")
     @Specification({
         "${downstream}/publish.qos1.deliver.two.messages.in.order/client",

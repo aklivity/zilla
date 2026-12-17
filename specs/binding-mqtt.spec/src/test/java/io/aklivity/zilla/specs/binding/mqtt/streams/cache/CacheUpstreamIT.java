@@ -102,6 +102,15 @@ public class CacheUpstreamIT
 
     @Test
     @Specification({
+        "${upstream}/publish.qos0.skip.overwritten.while.fragmented/client",
+        "${upstream}/publish.qos0.skip.overwritten.while.fragmented/server"})
+    public void shouldPublishQos0SkipOverwrittenWhileFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${upstream}/publish.qos1.many.messages/client",
         "${upstream}/publish.qos1.many.messages/server"})
     public void shouldPublishQos1ManyMessages() throws Exception
