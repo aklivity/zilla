@@ -166,6 +166,17 @@ public class JwtGuardIT
     }
 
     @Test
+    @Configuration("authorize.key.algorithm.omitted.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeKeyAlgorithmOmitted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("authorize.key.base64.yaml")
     @Specification({
         "${net}/handshake.authorized/client",

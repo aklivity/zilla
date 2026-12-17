@@ -27,7 +27,6 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Optional;
 import java.util.function.Consumer;
 import java.util.function.LongFunction;
@@ -158,9 +157,7 @@ public class JwtGuardHandler implements GuardHandler
             String alg = jws.algorithm();
             Jwk key = keys.get(kid);
 
-            if (alg == null ||
-                key == null ||
-                !Objects.equals(alg, key.algorithm()))
+            if (alg == null || key == null)
             {
                 reason = "Invalid alg or key.";
                 break authorize;
