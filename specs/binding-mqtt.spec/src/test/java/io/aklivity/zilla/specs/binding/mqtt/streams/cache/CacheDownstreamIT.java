@@ -300,6 +300,15 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
+        "${downstream}/subscribe.qos0.overwritten.while.fragmented/client",
+        "${downstream}/subscribe.qos0.overwritten.while.fragmented/server"})
+    public void shouldSubscribeQos0OverwrittenWhileFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${downstream}/publish.qos2.acknowledged/client",
         "${downstream}/publish.qos2.acknowledged/server"})
     public void shouldPublishQos2Acknowledged() throws Exception
