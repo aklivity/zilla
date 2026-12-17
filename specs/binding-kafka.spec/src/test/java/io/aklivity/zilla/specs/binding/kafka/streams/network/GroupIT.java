@@ -84,6 +84,15 @@ public class GroupIT
 
     @Test
     @Specification({
+        "${net}/coordinator.load.in.progress/client",
+        "${net}/coordinator.load.in.progress/server"})
+    public void shouldHandleCoordinatorLoadInProgressError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/coordinator.reject.invalid.consumer/client",
         "${net}/coordinator.reject.invalid.consumer/server"})
     public void shouldHRejectInvalidConsumer() throws Exception
