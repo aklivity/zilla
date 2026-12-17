@@ -360,6 +360,15 @@ public class PublishIT
 
     @Test
     @Specification({
+        "${net}/publish.abort.mid.payload.close.connection/client",
+        "${net}/publish.abort.mid.payload.close.connection/server"})
+    public void shouldPublishAbortMidPayloadCloseConnection() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/publish.reject.topic.name.wildcard/client",
         "${net}/publish.reject.topic.name.wildcard/server"})
     public void shouldRejectPublishTopicNameWithWildcard() throws Exception
