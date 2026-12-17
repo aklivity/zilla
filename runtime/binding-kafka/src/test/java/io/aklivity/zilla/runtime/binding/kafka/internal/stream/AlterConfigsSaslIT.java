@@ -36,7 +36,7 @@ public class AlterConfigsSaslIT
 {
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("app", "io/aklivity/zilla/specs/binding/kafka/streams/application/alter.configs")
-        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/alter.configs.v1.sasl.handshake.v1");
+        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/alter.configs.v2.sasl.handshake.v1");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(5, SECONDS));
 

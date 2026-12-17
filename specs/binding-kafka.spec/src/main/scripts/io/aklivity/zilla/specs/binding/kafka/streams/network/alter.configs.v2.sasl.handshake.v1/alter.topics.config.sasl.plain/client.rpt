@@ -59,35 +59,45 @@ read 20                                 # size
      -1s                                # authentication bytes
      0L                                 # session lifetime
 
-write 98                               # size
+write 89                                # size
       33s                               # alter configs
-      1s                                # v1
+      2s                                # v2
       ${newRequestId}
       5s "zilla"                        # client id
-      2                                 # resource count
+      [0x00]                            # tagged fields
+      [0x03]                            # resources
         [0x02]                          # resource type
-        6s "events"                     # name
-        1                               # configs
-            14s "cleanup.policy"        # name
-            6s "delete"                 # value
+        [0x07] "events"                 # name
+        [0x02]                          # configs
+          [0x0f] "cleanup.policy"       # name
+          [0x07] "delete"               # value
+          [0x00]                        # tagged fields
+        [0x00]                          # tagged fields
         [0x02]                          # resource type
-        9s "snapshots"                  # name
-        1                               # configs
-            14s "cleanup.policy"        # name
-            7s "compact"                # value
+        [0x0a] "snapshots"              # name
+        [0x02]                          # configs
+          [0x0f] "cleanup.policy"       # name
+          [0x08] "compact"              # value
+          [0x00]                        # tagged fields
+        [0x00]                          # tagged fields
       [0x00]                            # validate only
+      [0x00]                            # tagged fields
 
-read  41                                 # size
+read 38                                 # size
       (int:newRequestId)
-      0                                  # throttle time ms
-      2                                  # topics
-        0s                               # error code
-        -1s                              # error message
-        [0x02]                           # resource type
-        6s "events"                      # name
-        0s                               # error code
-        -1s                              # error message
-        [0x02]                           # resource type
-        9s "snapshots"                   # name
+      [0x00]                            # tagged fields
+      0                                 # throttle time ms
+      [0x03]                            # resources
+        0s                              # no error
+        [0x00]                          # error message
+        [0x02]                          # resource type
+        [0x07] "events"                 # name
+        [0x00]                          # tagged fields
+        0s                              # no error
+        [0x00]                          # error message
+        [0x02]                          # resource type
+        [0x0a] "snapshots"              # name
+        [0x00]                          # tagged fields
+      [0x00]                            # tagged fields
 
 
