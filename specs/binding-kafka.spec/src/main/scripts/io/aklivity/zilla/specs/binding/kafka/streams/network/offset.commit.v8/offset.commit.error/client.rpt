@@ -17,9 +17,6 @@
 property networkConnectWindow 8192
 
 property newRequestId ${kafka:newRequestId()}
-property fetchWaitMax 500
-property fetchBytesMax 65535
-property partitionBytesMax 8192
 
 connect "zilla://streams/net0"
   option zilla:window ${networkConnectWindow}
@@ -41,28 +38,36 @@ write zilla:begin.ext ${proxy:beginEx()
                                .build()}
 connected
 
-write 89                                # size
+write 82                                # size
       8s                                # offset commit
-      7s                                # 7
+      8s                                # v8
       ${newRequestId}
       5s "zilla"                        # client id
-      8s "client-1"                     # group id
-      0
-      10s "memberId-1"                  # consumer member group id
-      5s "zilla"                        # group instance id
-      1                                 # topics
-        4s "test"                       # "test" topic
-        1                               # partitions
-          0                             # partition 0
+      [0x00]                            # tagged fields
+      [0x09] "client-1"                 # group id
+      0                                 # generation id
+      [0x0b] "memberId-1"               # member id
+      [0x06] "zilla"                    # group instance id
+      [0x02]                            # topics
+        [0x05] "test"                   # "test" topic
+        [0x02]                          # partitions
+          0                             # partition
           2L                            # committed offset
           0                             # committed leader epoch
-          9s "test-meta"                # no metadata
+          [0x0a] "test-meta"            # metadata
+          [0x00]                        # tagged fields
+        [0x00]                          # tagged fields
+      [0x00]                            # tagged fields
 
-read 28                                 # size
+read 25                                 # size
      (int:newRequestId)
+     [0x00]                             # tagged fields
      0                                  # throttle time ms
-     1                                  # topics
-       4s "test"                          # "test" topic
-       1                                  # partitions
-         0                                   # partition index
-         0s                                  # unknown topic partition
+     [0x02]                             # topics
+       [0x05] "test"                    # "test" topic
+       [0x02]                           # partitions
+         0                              # partition index
+         12s                            # offset metadata too large
+         [0x00]                         # tagged fields
+       [0x00]                           # tagged fields
+     [0x00]                             # tagged fields

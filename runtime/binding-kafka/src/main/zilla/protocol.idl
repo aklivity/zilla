@@ -576,19 +576,20 @@ scope protocol
                 int16 errorCode;
             }
 
-            struct OffsetCommitRequest
+            struct OffsetCommitRequest // v8
             {
-                string16 groupId;
+                varuint32 taggedFields;
+                varstring groupId;
                 int32 generationId;
-                string16 memberId;
-                string16 groupInstanceId = null;
-                int32 topicCount;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varuint32n topicCount;
             }
 
             struct OffsetCommitTopicRequest
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct OffsetCommitTopicPartitionRequest
@@ -596,26 +597,49 @@ scope protocol
                 int32 partitionIndex;
                 int64 partitionOffset;
                 int32 leaderEpoch;
-                string16 metadata = null;
+                varstring metadata = null;
+                varuint32 taggedFields;
+            }
+
+            struct OffsetCommitTopicRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct OffsetCommitRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct OffsetCommitResponse
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMs;
-                int32 topicCount;
+                varuint32n topicCount;
             }
 
             struct OffsetCommitTopicResponse
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct OffsetCommitTopicPartitionResponse
             {
                 int32 partitionIndex;
                 int16 errorCode;
+                varuint32 taggedFields;
+            }
+
+            struct OffsetCommitTopicResponsePart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct OffsetCommitResponsePart2
+            {
+                varuint32 taggedFields;
             }
 
             struct OffsetFetchRequest // v6

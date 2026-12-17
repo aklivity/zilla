@@ -38,28 +38,36 @@ read zilla:begin.ext ${proxy:matchBeginEx()
                               .build()}
 connected
 
-read 75                                # size
+read 68                                 # size
       8s                                # offset commit
-      7s                                # 7
+      8s                                # v8
       (int:newRequestId)
       5s "zilla"                        # client id
-      16s "orders-analytics"            # group id
-      -1                                # generation id (bare admin commit)
-      0s                                # member id (empty)
-      0s                                # group instance id (empty)
-      1                                 # topics
-        6s "orders"                     # "orders" topic
-        1                               # partitions
-          0                             # partition 0
+      [0x00]                            # tagged fields
+      [0x11] "orders-analytics"         # group id
+      -1                                # generation id
+      [0x01]                            # member id
+      [0x01]                            # group instance id
+      [0x02]                            # topics
+        [0x07] "orders"                 # "orders" topic
+        [0x02]                          # partitions
+          0                             # partition
           100L                          # committed offset
           -1                            # committed leader epoch
-          0s                            # metadata (empty)
+          [0x01]                        # metadata
+          [0x00]                        # tagged fields
+        [0x00]                          # tagged fields
+      [0x00]                            # tagged fields
 
-write 30                                 # size
+write 27                                # size
       ${newRequestId}
-      0                                  # throttle time ms
-      1                                  # topics
-        6s "orders"                        # "orders" topic
-        1                                  # partitions
-          0                                   # partition index
-          0s                                  # no error
+      [0x00]                            # tagged fields
+      0                                 # throttle time ms
+      [0x02]                            # topics
+        [0x07] "orders"                 # "orders" topic
+        [0x02]                          # partitions
+          0                             # partition index
+          0s                            # no error
+          [0x00]                        # tagged fields
+        [0x00]                          # tagged fields
+      [0x00]                            # tagged fields

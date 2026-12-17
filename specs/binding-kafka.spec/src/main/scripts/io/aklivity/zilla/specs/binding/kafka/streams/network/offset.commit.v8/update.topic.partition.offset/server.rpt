@@ -38,28 +38,36 @@ read zilla:begin.ext ${proxy:matchBeginEx()
                               .build()}
 connected
 
-read 89                                # size
+read 82                                 # size
       8s                                # offset commit
-      7s                                # 7
+      8s                                # v8
       (int:newRequestId)
       5s "zilla"                        # client id
-      8s "client-1"                     # group id
-      0
-      10s "memberId-1"                  # consumer member group id
-      5s "zilla"                        # group instance id
-      1                                 # topics
-        4s "test"                       # "test" topic
-        1                               # partitions
-          0                             # partition 0
+      [0x00]                            # tagged fields
+      [0x09] "client-1"                 # group id
+      0                                 # generation id
+      [0x0b] "memberId-1"               # member id
+      [0x06] "zilla"                    # group instance id
+      [0x02]                            # topics
+        [0x05] "test"                   # "test" topic
+        [0x02]                          # partitions
+          0                             # partition
           2L                            # committed offset
           0                             # committed leader epoch
-          9s "test-meta"                # no metadata
+          [0x0a] "test-meta"            # metadata
+          [0x00]                        # tagged fields
+        [0x00]                          # tagged fields
+      [0x00]                            # tagged fields
 
-write 28                                 # size
+write 25                                # size
       ${newRequestId}
-      0                                  # throttle time ms
-      1                                  # topics
-        4s "test"                          # "test" topic
-        1                                  # partitions
-          0                                   # partition index
-          0s                                  # no error
+      [0x00]                            # tagged fields
+      0                                 # throttle time ms
+      [0x02]                            # topics
+        [0x05] "test"                   # "test" topic
+        [0x02]                          # partitions
+          0                             # partition index
+          0s                            # no error
+          [0x00]                        # tagged fields
+        [0x00]                          # tagged fields
+      [0x00]                            # tagged fields
