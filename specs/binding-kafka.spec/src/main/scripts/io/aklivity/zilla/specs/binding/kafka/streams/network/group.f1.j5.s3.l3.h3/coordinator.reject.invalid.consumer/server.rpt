@@ -61,47 +61,63 @@ accepted
 
 connected
 
-read 122                                                 # size
+read 116                                                 # size
      32s                                                # describe configs
-     1s                                                 # v1
+     4s                                                 # v4
      (int:requestId)
      5s "zilla"                                         # client id
-     1                                                  # resources
+     [0x00]                             # tagged fields
+     [0x02]                                             # resources
        [0x04]                                           # broker resource
-       1s "0"                                           # "node" topic
-       3                                                # configs
-         28s "group.min.session.timeout.ms"             # name
-         28s "group.max.session.timeout.ms"             # name
-         32s "group.initial.rebalance.delay.ms"         # name
+       [0x02] "0"                                       # "node" topic
+       [0x04]                                           # configs
+         [0x1d] "group.min.session.timeout.ms"          # name
+         [0x1d] "group.max.session.timeout.ms"          # name
+         [0x21] "group.initial.rebalance.delay.ms"      # name
+         [0x00]                         # tagged fields
      [0x00]                                             # include synonyms
+     [0x00]                             # include documentation
+     [0x00]                             # tagged fields
 
-write 155                                                # size
+write 144                                                # size
       ${requestId}
+      [0x00]                            # tagged fields
       0
-      1                                                  # resources
+      [0x02]                                             # resources
         0s                                               # no error
-        -1s                                              # error message
+        [0x00]                                           # error message
         [0x04]                                           # broker resource
-        1s "0"                                           # "0" nodeId
-        3                                                # configs
-          28s "group.min.session.timeout.ms"             # name
-          4s "6000"                                      # value
+        [0x02] "0"                                       # "0" nodeId
+        [0x04]                                           # configs
+          [0x1d] "group.min.session.timeout.ms"          # name
+          [0x05] "6000"                                  # value
           [0x00]                                          # not read only
           [0x00]                                          # config source
           [0x00]                                          # not sensitive
-          0                                               # synonyms
-          28s "group.max.session.timeout.ms"              # name
-          5s "30000"                                      # value
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x1d] "group.max.session.timeout.ms"           # name
+          [0x06] "30000"                                  # value
           [0x00]                                          # not read only
           [0x00]                                          # config source
           [0x00]                                          # not sensitive
-          0                                               # synonyms
-          32s "group.initial.rebalance.delay.ms"          # name
-          1s "0"                                          # value
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x21] "group.initial.rebalance.delay.ms"       # name
+          [0x02] "0"                                      # value
           [0x00]                                          # not read only
           [0x00]                                          # config source
           [0x00]                                          # not sensitive
-          0                                               # synonyms
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x00]                        # tagged fields
+          [0x00]                        # tagged fields
 
 read  82                               # size
       11s                               # join group
@@ -129,47 +145,63 @@ write 24                                                # size
       0s                                                # not a coordinator for a consumer
       0                                                 # members
 
-read 122                                                 # size
+read 116                                                 # size
      32s                                                # describe configs
-     1s                                                 # v1
+     4s                                                 # v4
      (int:requestId)
      5s "zilla"                                         # client id
-     1                                                  # resources
+     [0x00]                             # tagged fields
+     [0x02]                                             # resources
        [0x04]                                           # broker resource
-       1s "0"                                           # "node" topic
-       3                                                # configs
-         28s "group.min.session.timeout.ms"             # name
-         28s "group.max.session.timeout.ms"             # name
-         32s "group.initial.rebalance.delay.ms"         # name
+       [0x02] "0"                                       # "node" topic
+       [0x04]                                           # configs
+         [0x1d] "group.min.session.timeout.ms"          # name
+         [0x1d] "group.max.session.timeout.ms"          # name
+         [0x21] "group.initial.rebalance.delay.ms"      # name
+         [0x00]                         # tagged fields
      [0x00]                                             # include synonyms
+     [0x00]                             # include documentation
+     [0x00]                             # tagged fields
 
-write 155                                                # size
+write 144                                                # size
       ${requestId}
+      [0x00]                            # tagged fields
       0
-      1                                                  # resources
+      [0x02]                                             # resources
         0s                                               # no error
-        -1s                                              # error message
+        [0x00]                                           # error message
         [0x04]                                           # broker resource
-        1s "0"                                           # "0" nodeId
-        3                                                # configs
-          28s "group.min.session.timeout.ms"             # name
-          4s "6000"                                      # value
+        [0x02] "0"                                       # "0" nodeId
+        [0x04]                                           # configs
+          [0x1d] "group.min.session.timeout.ms"          # name
+          [0x05] "6000"                                  # value
           [0x00]                                          # not read only
           [0x00]                                          # config source
           [0x00]                                          # not sensitive
-          0                                               # synonyms
-          28s "group.max.session.timeout.ms"              # name
-          5s "30000"                                      # value
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x1d] "group.max.session.timeout.ms"           # name
+          [0x06] "30000"                                  # value
           [0x00]                                          # not read only
           [0x00]                                          # config source
           [0x00]                                          # not sensitive
-          0                                               # synonyms
-          32s "group.initial.rebalance.delay.ms"          # name
-          1s "0"                                          # value
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x21] "group.initial.rebalance.delay.ms"       # name
+          [0x02] "0"                                      # value
           [0x00]                                          # not read only
           [0x00]                                          # config source
           [0x00]                                          # not sensitive
-          0                                               # synonyms
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x00]                        # tagged fields
+          [0x00]                        # tagged fields
 
 read  82                               # size
       11s                               # join group

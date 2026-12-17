@@ -23,7 +23,6 @@ import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-import java.nio.ByteOrder;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -52,14 +51,19 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.Array32FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.String16FW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.VarStringFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.RequestHeaderFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.ResponseHeaderFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ConfigResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ConfigResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.DescribeConfigsRequestCompletedFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.DescribeConfigsRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.DescribeConfigsResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.DescribeConfigsResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ResourceRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ResourceRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ResourceResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ResourceResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.SynonymResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.consumer.ConsumerAssignmentMetadataFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.consumer.ConsumerAssignmentTopicUserdataFW;
@@ -136,7 +140,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
     private static final short SIGNAL_SYNC_GROUP_REQUEST = 2;
     private static final short SIGNAL_HEARTBEAT_REQUEST = 3;
     private static final short DESCRIBE_CONFIGS_API_KEY = 32;
-    private static final short DESCRIBE_CONFIGS_API_VERSION = 1;
+    private static final short DESCRIBE_CONFIGS_API_VERSION = 4;
     private static final byte RESOURCE_TYPE_BROKER = 4;
     private static final short FIND_COORDINATOR_API_KEY = 10;
     private static final short FIND_COORDINATOR_API_VERSION = 1;
@@ -188,7 +192,8 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
     private final RequestHeaderFW.Builder requestHeaderRW = new RequestHeaderFW.Builder();
     private final DescribeConfigsRequestFW.Builder describeConfigsRequestRW = new DescribeConfigsRequestFW.Builder();
     private final ResourceRequestFW.Builder resourceRequestRW = new ResourceRequestFW.Builder();
-    private final String16FW.Builder configNameRW = new String16FW.Builder(ByteOrder.BIG_ENDIAN);
+    private final VarStringFW.Builder configNameRW = new VarStringFW.Builder();
+    private final ResourceRequestPart2FW.Builder resourceRequestPart2RW = new ResourceRequestPart2FW.Builder();
     private final DescribeConfigsRequestCompletedFW.Builder describeConfigsRequestCompletedRW =
         new DescribeConfigsRequestCompletedFW.Builder();
     private final FindCoordinatorRequestFW.Builder findCoordinatorRequestRW = new FindCoordinatorRequestFW.Builder();
@@ -218,6 +223,9 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
     private final ResourceResponseFW resourceResponseRO = new ResourceResponseFW();
     private final ConfigResponseFW configResponseRO = new ConfigResponseFW();
     private final SynonymResponseFW synonymResponseRO = new SynonymResponseFW();
+    private final ConfigResponsePart2FW configResponsePart2RO = new ConfigResponsePart2FW();
+    private final ResourceResponsePart2FW resourceResponsePart2RO = new ResourceResponsePart2FW();
+    private final DescribeConfigsResponsePart2FW describeConfigsResponsePart2RO = new DescribeConfigsResponsePart2FW();
     private final ResponseHeaderFW responseHeaderRO = new ResponseHeaderFW();
     private final DescribeConfigsResponseFW describeConfigsResponseRO = new DescribeConfigsResponseFW();
     private final FindCoordinatorResponseFW findCoordinatorResponseRO = new FindCoordinatorResponseFW();
@@ -818,6 +826,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             if (length >= responseHeader.sizeof() + responseSize)
             {
+                final int responseLimit = responseHeader.limit() + responseSize;
                 progress = responseHeader.limit();
 
                 final DescribeConfigsResponseFW describeConfigsResponse =
@@ -847,10 +856,12 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
                     if (errorCode != ERROR_NONE || !client.delegate.nodeId.equals(resourceName))
                     {
                         client.onDecodeResource(traceId, client.authorization, errorCode, resourceName);
+                        progress = responseLimit;
+                        break decode;
                     }
                     else
                     {
-                        final int configCount = resource.configCount();
+                        final int configCount = Math.max(resource.configCount(), 0);
                         configs.clear();
                         for (int configIndex = 0; configIndex < configCount; configIndex++)
                         {
@@ -864,7 +875,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
                             final String name = config.name().asString();
                             final String value = config.value().asString();
-                            final int synonymsCount = config.synonyms();
+                            final int synonymsCount = Math.max(config.synonyms(), 0);
 
                             configs.put(name, value);
 
@@ -884,11 +895,36 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
                                 configs.put(synonymName, synonymValue);
                             }
+
+                            final ConfigResponsePart2FW configPart2 = configResponsePart2RO.tryWrap(buffer, progress, limit);
+                            if (configPart2 == null)
+                            {
+                                break decode;
+                            }
+
+                            progress = configPart2.limit();
                         }
+
+                        final ResourceResponsePart2FW resourcePart2 = resourceResponsePart2RO.tryWrap(buffer, progress, limit);
+                        if (resourcePart2 == null)
+                        {
+                            break decode;
+                        }
+
+                        progress = resourcePart2.limit();
 
                         client.onDecodeDescribeResponse(traceId, configs);
                     }
                 }
+
+                final DescribeConfigsResponsePart2FW responsePart2 =
+                    describeConfigsResponsePart2RO.tryWrap(buffer, progress, limit);
+                if (responsePart2 == null)
+                {
+                    break decode;
+                }
+
+                progress = responsePart2.limit();
             }
         }
 
@@ -3064,6 +3100,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             final DescribeConfigsRequestFW describeConfigsRequest =
                 describeConfigsRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                    .taggedFields(0)
                     .resourceCount(1)
                     .build();
 
@@ -3079,16 +3116,25 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             for (String config : configs.keySet())
             {
-                final String16FW configName = configNameRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                final VarStringFW configName = configNameRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
                     .set(config, UTF_8)
                     .build();
 
                 encodeProgress = configName.limit();
             }
 
+            final ResourceRequestPart2FW resourceRequestPart2 =
+                resourceRequestPart2RW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                    .taggedFields(0)
+                    .build();
+
+            encodeProgress = resourceRequestPart2.limit();
+
             final DescribeConfigsRequestCompletedFW requestCompleted =
                 describeConfigsRequestCompletedRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
                     .includeSynonyms(includeSynonyms)
+                    .includeDocumentation(0)
+                    .taggedFields(0)
                     .build();
 
             encodeProgress = requestCompleted.limit();

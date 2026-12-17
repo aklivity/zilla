@@ -39,35 +39,43 @@ write 23                                # size
       1                                 # mechanisms
         11s "SCRAM-SHA-1"               # SCRAM
 
-read 55                                 # size
+read 54                                 # size
      36s                                # sasl.authenticate
-     1s                                 # v1
+     2s                                 # v2
      (int:requestId)
      5s "zilla"                         # client id
-     36                                 # authentication bytes
+     [0x00]                             # tagged fields
+     [0x25]                             # authentication bytes
      "n,,n=user,r=fyko+d2lbbFgONRv9qkxdawL"
+     [0x00]                             # tagged fields
 
-write 90                                # size
+write 88                                # size
       ${requestId}
+      [0x00]                            # tagged fields
       0s                                # no error
-      -1s
-      70 "r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,s=QSXCR+Q6sek8bf92,i=4096"  # authentication bytes
+      [0x00]
+      [0x47] "r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,s=QSXCR+Q6sek8bf92,i=4096" # authentication bytes
       0L                                # session lifetime
+      [0x00]                            # tagged fields
 
-read 101                                # size
+read 100                                # size
      36s                                # sasl.authenticate
-     1s                                 # v1
+     2s                                 # v2
      (int:requestId)
      5s "zilla"                         # client id
-     82                                 # authentication bytes
+     [0x00]                             # tagged fields
+     [0x53]                             # authentication bytes
      "c=biws,r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,p=v0X8v3Bz2T0CJGbJQyF0X+HI4Ts="
+     [0x00]                             # tagged fields
 
-write 50                                   # size
+write 48                                   # size
       ${requestId}
+      [0x00]                            # tagged fields
       0s                                   # no error
-      -1s
-      30 "v=rmF9pqV8S7suAoZWja4dJRkFsKQ="  # authentication bytes
+      [0x00]
+      [0x1f] "v=rmF9pqV8S7suAoZWja4dJRkFsKQ=" # authentication bytes
       0L                                   # session lifetime
+      [0x00]                            # tagged fields
 
 read  22                                # size
       10s                               # find coordinator
@@ -103,77 +111,101 @@ write 23                                # size
       1                                 # mechanisms
         11s "SCRAM-SHA-1"               # SCRAM
 
-read 55                                 # size
+read 54                                 # size
      36s                                # sasl.authenticate
-     1s                                 # v1
+     2s                                 # v2
      (int:requestId)
      5s "zilla"                         # client id
-     36                                 # authentication bytes
+     [0x00]                             # tagged fields
+     [0x25]                             # authentication bytes
      "n,,n=user,r=fyko+d2lbbFgONRv9qkxdawL"
+     [0x00]                             # tagged fields
 
-write 90                                # size
+write 88                                # size
       ${requestId}
+      [0x00]                            # tagged fields
       0s                                # no error
-      -1s
-      70 "r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,s=QSXCR+Q6sek8bf92,i=4096"  # authentication bytes
+      [0x00]
+      [0x47] "r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,s=QSXCR+Q6sek8bf92,i=4096" # authentication bytes
       0L                                # session lifetime
+      [0x00]                            # tagged fields
 
-read 101                                # size
+read 100                                # size
      36s                                # sasl.authenticate
-     1s                                 # v1
+     2s                                 # v2
      (int:requestId)
      5s "zilla"                         # client id
-     82                                 # authentication bytes
+     [0x00]                             # tagged fields
+     [0x53]                             # authentication bytes
      "c=biws,r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,p=v0X8v3Bz2T0CJGbJQyF0X+HI4Ts="
+     [0x00]                             # tagged fields
 
-write 50                                   # size
+write 48                                   # size
       ${requestId}
+      [0x00]                            # tagged fields
       0s                                   # no error
-      -1s
-      30 "v=rmF9pqV8S7suAoZWja4dJRkFsKQ="  # authentication bytes
+      [0x00]
+      [0x1f] "v=rmF9pqV8S7suAoZWja4dJRkFsKQ=" # authentication bytes
       0L                                   # session lifetime
+      [0x00]                            # tagged fields
 
-read 122                                                # size
+read 116                                                # size
      32s                                                # describe configs
-     1s                                                 # v1
+     4s                                                 # v4
      (int:requestId)
      5s "zilla"                                         # client id
-     1                                                  # resources
+     [0x00]                             # tagged fields
+     [0x02]                                             # resources
        [0x04]                                           # broker resource
-       1s "0"                                           # "node" topic
-       3                                                # configs
-         28s "group.min.session.timeout.ms"             # name
-         28s "group.max.session.timeout.ms"             # name
-         32s "group.initial.rebalance.delay.ms"         # name
+       [0x02] "0"                                       # "node" topic
+       [0x04]                                           # configs
+         [0x1d] "group.min.session.timeout.ms"          # name
+         [0x1d] "group.max.session.timeout.ms"          # name
+         [0x21] "group.initial.rebalance.delay.ms"      # name
+         [0x00]                         # tagged fields
      [0x00]                                             # include synonyms
+     [0x00]                             # include documentation
+     [0x00]                             # tagged fields
 
-write 156                                                # size
+write 145                                                # size
       ${requestId}
+      [0x00]                            # tagged fields
       0
-      1                                                  # resources
+      [0x02]                                             # resources
         0s                                               # no error
-        -1s                                              # error message
+        [0x00]                                           # error message
         [0x04]                                           # broker resource
-        1s "0"                                           # "0" nodeId
-        3                                                # configs
-          28s "group.min.session.timeout.ms"             # name
-          4s "6000"                                      # value
+        [0x02] "0"                                       # "0" nodeId
+        [0x04]                                           # configs
+          [0x1d] "group.min.session.timeout.ms"          # name
+          [0x05] "6000"                                  # value
           [0x00]                                          # not read only
           [0x00]                                          # config source
           [0x00]                                          # not sensitive
-          0                                               # synonyms
-          28s "group.max.session.timeout.ms"              # name
-          5s "30000"                                      # value
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x1d] "group.max.session.timeout.ms"           # name
+          [0x06] "30000"                                  # value
           [0x00]                                          # not read only
           [0x00]                                          # config source
           [0x00]                                          # not sensitive
-          0                                               # synonyms
-          32s "group.initial.rebalance.delay.ms"          # name
-          2s "23"                                         # value
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x21] "group.initial.rebalance.delay.ms"       # name
+          [0x03] "23"                                     # value
           [0x00]                                          # not read only
           [0x00]                                          # config source
           [0x00]                                          # not sensitive
-          0                                               # synonyms
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x00]                        # tagged fields
+          [0x00]                        # tagged fields
 
 read 64                                            # size
      14s                                           # sync group
@@ -211,35 +243,43 @@ write 23                                # size
       1                                 # mechanisms
         11s "SCRAM-SHA-1"               # SCRAM
 
-read 55                                 # size
+read 54                                 # size
      36s                                # sasl.authenticate
-     1s                                 # v1
+     2s                                 # v2
      (int:requestId)
      5s "zilla"                         # client id
-     36                                 # authentication bytes
+     [0x00]                             # tagged fields
+     [0x25]                             # authentication bytes
      "n,,n=user,r=fyko+d2lbbFgONRv9qkxdawL"
+     [0x00]                             # tagged fields
 
-write 90                                # size
+write 88                                # size
       ${requestId}
+      [0x00]                            # tagged fields
       0s                                # no error
-      -1s
-      70 "r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,s=QSXCR+Q6sek8bf92,i=4096"  # authentication bytes
+      [0x00]
+      [0x47] "r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,s=QSXCR+Q6sek8bf92,i=4096" # authentication bytes
       0L                                # session lifetime
+      [0x00]                            # tagged fields
 
-read 101                                # size
+read 100                                # size
      36s                                # sasl.authenticate
-     1s                                 # v1
+     2s                                 # v2
      (int:requestId)
      5s "zilla"                         # client id
-     82                                 # authentication bytes
+     [0x00]                             # tagged fields
+     [0x53]                             # authentication bytes
      "c=biws,r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,p=v0X8v3Bz2T0CJGbJQyF0X+HI4Ts="
+     [0x00]                             # tagged fields
 
-write 50                                   # size
+write 48                                   # size
       ${requestId}
+      [0x00]                            # tagged fields
       0s                                   # no error
-      -1s
-      30 "v=rmF9pqV8S7suAoZWja4dJRkFsKQ="  # authentication bytes
+      [0x00]
+      [0x1f] "v=rmF9pqV8S7suAoZWja4dJRkFsKQ=" # authentication bytes
       0L                                   # session lifetime
+      [0x00]                            # tagged fields
 
 read  82                                # size
       11s                               # join group

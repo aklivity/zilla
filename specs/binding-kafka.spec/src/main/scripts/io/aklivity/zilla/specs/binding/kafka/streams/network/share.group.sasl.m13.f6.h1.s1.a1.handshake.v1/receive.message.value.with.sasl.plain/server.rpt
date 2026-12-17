@@ -68,21 +68,25 @@ write 17                                             # size
       1                                              # mechanisms
       5s "PLAIN"                                     # PLAIN
 
-read  37                                             # size
+read  36                                             # size
       36s                                            # sasl.authenticate
-      1s                                             # v1
+      2s                                             # v2
       (int:requestId)                                # correlation id
       5s "zilla"                                     # client id
-      18                                             # authentication bytes
+      [0x00]                            # tagged fields
+      [0x13]                                         # authentication bytes
       [0x00] "username"
       [0x00] "password"
+      [0x00]                            # tagged fields
 
-write 20                                             # size
+write 18                                             # size
       ${requestId}                                   # correlation id
+      [0x00]                            # tagged fields
       0s                                             # no error
-      -1                                             # authentication bytes
-      -1s                                            # error message
+      [0x00]                                         # authentication bytes
+      [0x01]                                         # error message
       0L                                             # session lifetime
+      [0x00]                            # tagged fields
 
 read  42                                             # size
       3s                                             # metadata
@@ -218,21 +222,25 @@ write 17                                             # size
       1                                              # mechanisms
       5s "PLAIN"                                     # PLAIN
 
-read  37                                             # size
+read  36                                             # size
       36s                                            # sasl.authenticate
-      1s                                             # v1
+      2s                                             # v2
       (int:requestId)                                # correlation id
       5s "zilla"                                     # client id
-      18                                             # authentication bytes
+      [0x00]                            # tagged fields
+      [0x13]                                         # authentication bytes
       [0x00] "username"
       [0x00] "password"
+      [0x00]                            # tagged fields
 
-write 20                                             # size
+write 18                                             # size
       ${requestId}                                   # correlation id
+      [0x00]                            # tagged fields
       0s                                             # no error
-      -1                                             # authentication bytes
-      -1s                                            # error message
+      [0x00]                                         # authentication bytes
+      [0x01]                                         # error message
       0L                                             # session lifetime
+      [0x00]                            # tagged fields
 
 read  56                                             # size
       76s                                            # share group heartbeat
@@ -323,21 +331,25 @@ write 17                                             # size
       1                                              # mechanisms
       5s "PLAIN"                                     # PLAIN
 
-read  37                                             # size
+read  36                                             # size
       36s                                            # sasl.authenticate
-      1s                                             # v1
+      2s                                             # v2
       (int:requestId)                                # correlation id
       5s "zilla"                                     # client id
-      18                                             # authentication bytes
+      [0x00]                            # tagged fields
+      [0x13]                                         # authentication bytes
       [0x00] "username"
       [0x00] "password"
+      [0x00]                            # tagged fields
 
-write 20                                             # size
+write 18                                             # size
       ${requestId}                                   # correlation id
+      [0x00]                            # tagged fields
       0s                                             # no error
-      -1                                             # authentication bytes
-      -1s                                            # error message
+      [0x00]                                         # authentication bytes
+      [0x01]                                         # error message
       0L                                             # session lifetime
+      [0x00]                            # tagged fields
 
 read  95                                             # size
       78s                                            # share fetch

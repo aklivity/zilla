@@ -73,26 +73,33 @@ connect await ROUTED_DESCRIBE_SERVER
 
 connected
 
-write 122                                                 # size
+write 116                                                 # size
       32s                                                # describe configs
-      1s                                                 # v1
+      4s                                                 # v4
       ${newRequestId}
       5s "zilla"                                         # client id
-      1                                                  # resources
+      [0x00]                            # tagged fields
+      [0x02]                                             # resources
         [0x04]                                           # broker resource
-        1s "0"                                           # "node" topic
-        3                                                # configs
-          28s "group.min.session.timeout.ms"             # name
-          28s "group.max.session.timeout.ms"             # name
-          32s "group.initial.rebalance.delay.ms"         # name
+        [0x02] "0"                                       # "node" topic
+        [0x04]                                           # configs
+          [0x1d] "group.min.session.timeout.ms"          # name
+          [0x1d] "group.max.session.timeout.ms"          # name
+          [0x21] "group.initial.rebalance.delay.ms"      # name
+          [0x00]                        # tagged fields
      [0x00]                                             # include synonyms
+     [0x00]                             # include documentation
+     [0x00]                             # tagged fields
 
-read  24                                                # size
+read  19                                                # size
       (int:newRequestId)
+      [0x00]                            # tagged fields
       0
-      1                                                  # resources
+      [0x02]                                             # resources
         35s                                              # no error
-        -1s                                              # error message
+        [0x00]                                           # error message
         [0x04]                                           # broker resource
-        1s "0"                                           # "0" nodeId
-        0                                                # configs
+        [0x02] "0"                                       # "0" nodeId
+        [0x01]                                           # configs
+        [0x00]                          # tagged fields
+        [0x00]                          # tagged fields

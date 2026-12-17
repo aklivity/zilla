@@ -64,37 +64,45 @@ read  23                                 # size
       1                                  # mechanisms
         11s "SCRAM-SHA-1"                # SCRAM-SHA-1
 
-write 55                                # size
+write 54                                # size
       36s                               # sasl.authenticate
-      1s                                # v1
+      2s                                # v2
       ${saslAuthenticateRequestId}
       5s "zilla"                        # client id
-      36                                # authentication bytes
+      [0x00]                            # tagged fields
+      [0x25]                            # authentication bytes
       "n,,n=user,r=fyko+d2lbbFgONRv9qkxdawL"
+      [0x00]                            # tagged fields
 
-read  90                                 # size
+read  88                                 # size
       (int:saslAuthenticateRequestId)
+      [0x00]                            # tagged fields
       0s                                 # error code
-      -1s                                # error message
-      70                                 # authentication bytes
+      [0x00]                             # error message
+      [0x47]                             # authentication bytes
       "r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,s=QSXCR+Q6sek8bf92,i=4096"
       0L                                 # session lifetime
+      [0x00]                            # tagged fields
 
-write 101                               # size
+write 100                               # size
       36s                               # sasl.authenticate
-      1s                                # v1
+      2s                                # v2
       ${saslAuthenticateFinalRequestId}
       5s "zilla"                        # client id
-      82                                # authentication bytes
+      [0x00]                            # tagged fields
+      [0x53]                            # authentication bytes
       "c=biws,r=fyko+d2lbbFgONRv9qkxdawL3rfcNHYJY1ZVvWVs7j,p=v0X8v3Bz2T0CJGbJQyF0X+HI4Ts="
+      [0x00]                            # tagged fields
 
-read  50                                 # size
+read  48                                 # size
       (int:saslAuthenticateFinalRequestId)
+      [0x00]                            # tagged fields
       0s                                 # error code
-      -1s                                # error message
-      30                                 # authentication bytes
+      [0x00]                             # error message
+      [0x1f]                             # authentication bytes
       "v=rmF9pqV8S7suAoZWja4dJRkFsKQ="
       0L                                 # session lifetime
+      [0x00]                            # tagged fields
 
 write 125                               # size
       19s                               # create topics

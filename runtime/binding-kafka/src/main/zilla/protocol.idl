@@ -89,54 +89,81 @@ scope protocol
 
         scope config
         {
-            struct DescribeConfigsRequest
+            struct DescribeConfigsRequest // v4
             {
-              int32 resourceCount;
+                varuint32 taggedFields;
+                varuint32n resourceCount;
             }
 
             struct ResourceRequest
             {
                 int8 type;
-                string16 name;
-                int32 configNamesCount;
+                varstring name;
+                varuint32n configNamesCount;
+            }
+
+            struct ResourceRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct DescribeConfigsRequestCompleted
             {
                 uint8 includeSynonyms;
+                uint8 includeDocumentation;
+                varuint32 taggedFields;
             }
 
-            struct DescribeConfigsResponse
+            struct DescribeConfigsResponse // v4
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
-                int32 resourceCount;
+                varuint32n resourceCount;
             }
 
             struct ResourceResponse
             {
                 int16 errorCode;
-                string16 errorMessage;
+                varstring errorMessage = null;
                 int8 type;
-                string16 name;
-                int32 configCount;
+                varstring name;
+                varuint32n configCount;
             }
 
             struct ConfigResponse
             {
-                string16 name;
-                string16 value;
+                varstring name;
+                varstring value = null;
                 int8 isReadOnly;
                 int8 configSource;
                 int8 isSensitive;
-                int32 synonyms;
+                varuint32n synonyms;
             }
 
             struct SynonymResponse
             {
-                string16 name;
-                string16 value;
+                varstring name;
+                varstring value = null;
                 int8 source;
+                varuint32 taggedFields;
+            }
+
+            struct ConfigResponsePart2
+            {
+                int8 configType;
+                varstring documentation = null;
+                varuint32 taggedFields;
+            }
+
+            struct ResourceResponsePart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct DescribeConfigsResponsePart2
+            {
+                varuint32 taggedFields;
             }
         }
 
@@ -2027,20 +2054,30 @@ scope protocol
                 string16 mechanism;
             }
 
-            struct SaslAuthenticateRequest // v1
+            struct SaslAuthenticateRequest // v2
             {
-                int32 authBytesLen;
-                octets[authBytesLen] authBytes = null;
+                varuint32 taggedFields;
+                varuint32n authBytesLen;
             }
 
-            struct SaslAuthenticateResponse // v1
+            struct SaslAuthenticateRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct SaslAuthenticateResponse // v2
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int16 errorCode;
-                string16 errorMessage;
-                int32 authBytesLen;
-                octets[authBytesLen] authBytes = null;
+                varstring errorMessage = null;
+                varuint32n authBytesLen;
+            }
+
+            struct SaslAuthenticateResponsePart2
+            {
                 int64 sessionLifetimeMs;
+                varuint32 taggedFields;
             }
         }
 

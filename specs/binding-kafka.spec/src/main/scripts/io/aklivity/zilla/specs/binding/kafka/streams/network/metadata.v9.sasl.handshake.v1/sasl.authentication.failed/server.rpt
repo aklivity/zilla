@@ -40,18 +40,22 @@ write 17                                # size
       1                                 # mechanisms
         5s "PLAIN"                        # PLAIN
 
-read 37                                 # size
+read 36                                 # size
      36s                                # sasl.authenticate
-     1s                                 # v1
+     2s                                 # v2
      (int:requestId)
      5s "zilla"                         # client id
-     18
+     [0x00]                             # tagged fields
+     [0x13]
      [0x00] "username"                  # authentication bytes
      [0x00] "password"
+     [0x00]                             # tagged fields
 
-write 42                                # size
+write 40                                # size
       ${requestId}
+      [0x00]                            # tagged fields
       58s                               # sasl authentication failed
-      22s "Authentication failed."      # error message
-      -1                                # null auth bytes
+      [0x17] "Authentication failed."   # error message
+      [0x01]                            # empty auth bytes
       0L                                # session lifetime
+      [0x00]                            # tagged fields
