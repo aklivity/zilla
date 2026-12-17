@@ -42,6 +42,7 @@ public class MqttMetricGroupTest
 
         assertThat(metricNames, containsInAnyOrder(
             "mqtt.cache.dropped.at.most.once",
+            "mqtt.cache.expired.at.most.once",
             "mqtt.cache.blocked.publishes",
             "mqtt.cache.rejected.oversize",
             "mqtt.cache.upstream.failed",
@@ -172,6 +173,36 @@ public class MqttMetricGroupTest
         MetricContext context = metric.supply(null);
 
         assertThat(context, instanceOf(MqttCachePublishLocalMetricContext.class));
+        assertThat(context.group(), equalTo("mqtt"));
+        assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
+        assertThat(context.supply(new AtomicLong()::addAndGet), equalTo(MessageConsumer.NOOP));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheExpiredAtMostOnce()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+
+        Metric metric = metricGroup.supply("mqtt.cache.expired.at.most.once");
+
+        assertThat(metric, instanceOf(MqttCacheExpiredAtMostOnceMetric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.expired.at.most.once"));
+        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
+        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
+        assertThat(metric.description(), equalTo(
+            "At-most-once messages the MQTT cache discarded because the cache ring overwrote them before they were forwarded"));
+    }
+
+    @Test
+    public void shouldResolveMqttCacheExpiredAtMostOnceContext()
+    {
+        MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
+        Metric metric = metricGroup.supply("mqtt.cache.expired.at.most.once");
+
+        MetricContext context = metric.supply(null);
+
+        assertThat(context, instanceOf(MqttCacheExpiredAtMostOnceMetricContext.class));
         assertThat(context.group(), equalTo("mqtt"));
         assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
