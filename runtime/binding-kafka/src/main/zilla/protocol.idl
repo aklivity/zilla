@@ -285,36 +285,50 @@ scope protocol
 
         scope produce
         {
-            struct ProduceRequest // v3
+            struct ProduceRequest // v9
             {
-                string16 transactionalId;
+                varuint32 taggedFields;
+                varstring transactionalId = null;
                 int16 acks;
                 int32 timeout;
-                int32 topicCount;
+                varuint32n topicCount;
             }
 
             struct ProduceTopicRequest
             {
-                string16 topic;
-                int32 partitionCount;
+                varstring topic;
+                varuint32n partitionCount;
             }
 
             struct ProducePartitionRequest
             {
                 int32 partitionId;
-                int32 recordSetLength;
+                varuint32n recordSetLength;
             }
 
-            struct ProduceResponse // v3
+            struct ProduceRequestTrailer
+            {
+                varuint32 partitionTaggedFields;
+                varuint32 topicTaggedFields;
+                varuint32 requestTaggedFields;
+            }
+
+            struct ProduceResponse // v9
             {
                 int32 correlationId;
-                int32 topicCount;
+                varuint32 taggedFields;
+                varuint32n topicCount;
             }
 
             struct ProduceTopicResponse
             {
-                string16 topic;
-                int32 partitionCount;
+                varstring topic;
+                varuint32n partitionCount;
+            }
+
+            struct ProduceTopicResponsePart2
+            {
+                varuint32 taggedFields;
             }
 
             struct ProducePartitionResponse
@@ -323,11 +337,27 @@ scope protocol
                 int16 errorCode;
                 int64 baseOffset;
                 int64 logAppendTime;
+                int64 logStartOffset;
+                varuint32n recordErrorCount;
+            }
+
+            struct ProduceRecordErrorResponse
+            {
+                int32 batchIndex;
+                varstring batchIndexErrorMessage = null;
+                varuint32 taggedFields;
+            }
+
+            struct ProducePartitionResponsePart2
+            {
+                varstring errorMessage = null;
+                varuint32 taggedFields;
             }
 
             struct ProduceResponseTrailer
             {
                 int32 throttleTimeMillis;
+                varuint32 taggedFields;
             }
         }
 

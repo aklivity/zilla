@@ -29,7 +29,7 @@ telemetry:
           - qname: test:app0
             id: binding.kafka.transactional.id.authorization.failed
             name: BINDING_KAFKA_TRANSACTIONAL_ID_AUTHORIZATION_FAILED
-            message: "Produce (Version: 3) Transactional id authorization failed."
+            message: "Produce (Version: 9) Transactional id authorization failed."
           - qname: engine:events
             id: engine.stopped
             name: ENGINE_STOPPED

@@ -29,7 +29,7 @@ telemetry:
           - qname: test:app0
             id: binding.kafka.produce.error
             name: BINDING_KAFKA_PRODUCE_ERROR
-            message: "Produce (Version: 3) Produce error (10) for topic (test)."
+            message: "Produce (Version: 9) Produce error (10) for topic (test)."
           - qname: engine:events
             id: engine.stopped
             name: ENGINE_STOPPED
