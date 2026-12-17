@@ -468,21 +468,25 @@ scope protocol
 
         scope group
         {
-            struct FindCoordinatorRequest
+            struct FindCoordinatorRequest // v3
             {
-                string16 key;
+                varuint32 taggedFields;
+                varstring key;
                 int8 keyType;
+                varuint32 trailingTaggedFields;
             }
 
-            struct FindCoordinatorResponse
+            struct FindCoordinatorResponse // v3
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
-                string16 errorMessage = null;
+                varstring errorMessage = null;
                 int32 nodeId;
-                string16 host;
+                varstring host;
                 int32 port;
+                varuint32 trailingTaggedFields;
             }
 
             struct JoinGroupRequest

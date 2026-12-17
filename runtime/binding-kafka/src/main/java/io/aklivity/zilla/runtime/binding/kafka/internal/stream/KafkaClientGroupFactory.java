@@ -143,7 +143,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
     private static final short DESCRIBE_CONFIGS_API_VERSION = 4;
     private static final byte RESOURCE_TYPE_BROKER = 4;
     private static final short FIND_COORDINATOR_API_KEY = 10;
-    private static final short FIND_COORDINATOR_API_VERSION = 1;
+    private static final short FIND_COORDINATOR_API_VERSION = 3;
     private static final short JOIN_GROUP_API_KEY = 11;
     private static final short JOIN_GROUP_VERSION = 5;
     private static final short SYNC_GROUP_API_KEY = 14;
@@ -2330,8 +2330,10 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             final FindCoordinatorRequestFW findCoordinatorRequest =
                 findCoordinatorRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                    .taggedFields(0)
                     .key(delegate.groupId)
                     .keyType(GROUP_KEY_TYPE)
+                    .trailingTaggedFields(0)
                     .build();
 
             encodeProgress = findCoordinatorRequest.limit();
@@ -2568,7 +2570,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
             long traceId,
             long authorization,
             int nodeId,
-            String16FW host,
+            VarStringFW host,
             int port)
         {
             nextResponseId++;
