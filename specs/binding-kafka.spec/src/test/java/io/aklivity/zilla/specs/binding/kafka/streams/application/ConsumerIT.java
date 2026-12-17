@@ -48,6 +48,33 @@ public class ConsumerIT
 
     @Test
     @Specification({
+        "${app}/acknowledge.message.offset.after.split/client",
+        "${app}/acknowledge.message.offset.after.split/server"})
+    public void shouldAcknowledgeMessageOffsetAfterSplit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/commit.acknowledge.message.offset.after.split/client",
+        "${app}/commit.acknowledge.message.offset.after.split/server"})
+    public void shouldCommitAcknowledgeMessageOffsetAfterSplit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/partition.assignment.split/client",
+        "${app}/partition.assignment.split/server"})
+    public void shouldPartitionAssignmentSplit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/partition.assignment.window.before.begin/client",
         "${app}/partition.assignment.window.before.begin/server"})
     public void shouldPartitionAssignmentWindowBeforeBegin() throws Exception

@@ -62,6 +62,17 @@ public class CacheConsumerIT
     @Test
     @Configuration("cache.when.topic.yaml")
     @Specification({
+        "${app}/partition.assignment.split/client",
+        "${net}/partition.assignment.split/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldPartitionAssignmentSplit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.when.topic.yaml")
+    @Specification({
         "${app}/partition.assignment.window.before.begin/client",
         "${net}/partition.assignment/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
@@ -87,6 +98,16 @@ public class CacheConsumerIT
         "${app}/acknowledge.message.offset/client",
         "${app}/commit.acknowledge.message.offset/server"})
     public void shouldCommitAcknowledgeMessageOffset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.when.topic.yaml")
+    @Specification({
+        "${app}/acknowledge.message.offset.after.split/client",
+        "${app}/commit.acknowledge.message.offset.after.split/server"})
+    public void shouldCommitAcknowledgeMessageOffsetAfterSplit() throws Exception
     {
         k3po.finish();
     }
