@@ -113,7 +113,7 @@ public class GroupIT
     @Specification({
         "${app}/partition.assignment.split/client",
         "${app}/partition.assignment.split/server"})
-    public void shouldAssignGroupPartitionsToSingleMember() throws Exception
+    public void shouldPartitionAssignmentSplit() throws Exception
     {
         k3po.finish();
     }

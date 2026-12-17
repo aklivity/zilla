@@ -86,6 +86,8 @@ read zilla:begin.ext ${kafka:beginEx()
 
 connected
 
+write await SPLIT_ACKNOWLEDGED
+
 write zilla:data.ext ${kafka:dataEx()
                              .typeId(zilla:id("kafka"))
                              .consumer()

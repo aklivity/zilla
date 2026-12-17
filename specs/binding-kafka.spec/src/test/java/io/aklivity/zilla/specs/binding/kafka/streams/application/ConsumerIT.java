@@ -68,7 +68,7 @@ public class ConsumerIT
     @Specification({
         "${app}/partition.assignment.split/client",
         "${app}/partition.assignment.split/server"})
-    public void shouldSplitPartitionAssignmentAcrossConsumers() throws Exception
+    public void shouldPartitionAssignmentSplit() throws Exception
     {
         k3po.finish();
     }

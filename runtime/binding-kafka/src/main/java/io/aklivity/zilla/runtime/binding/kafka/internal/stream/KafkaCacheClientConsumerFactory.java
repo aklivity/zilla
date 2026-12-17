@@ -63,6 +63,7 @@ import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 public final class KafkaCacheClientConsumerFactory implements BindingHandler
 {
     private static final Consumer<OctetsFW.Builder> EMPTY_EXTENSION = ex -> {};
+    private static final int REPLY_PADDING = 1;
     private static final DirectBufferEx EMPTY_BUFFER = new UnsafeBufferEx();
     private static final OctetsFW EMPTY_OCTETS = new OctetsFW().wrap(EMPTY_BUFFER, 0, 0);
 
@@ -552,6 +553,10 @@ public final class KafkaCacheClientConsumerFactory implements BindingHandler
             {
                 cleanup(traceId);
             }
+            else
+            {
+                doConsumerFanReplyAcknowledge(traceId);
+            }
         }
 
         private void cleanup(long traceId)
@@ -797,7 +802,15 @@ public final class KafkaCacheClientConsumerFactory implements BindingHandler
                 members.forEach(s -> s.doConsumerReplyDataIfNecessary(traceId, kafkaDataEx));
             }
 
-            doConsumerFanReplyWindow(traceId, 0, replyMax);
+            doConsumerFanReplyAcknowledge(traceId);
+        }
+
+        private void doConsumerFanReplyAcknowledge(
+            long traceId)
+        {
+            final boolean pending = members.stream().anyMatch(m -> m.replyAck < m.replySeq);
+
+            doConsumerFanReplyWindow(traceId, pending ? (int) (replySeq - replyAck) : 0, replyMax);
         }
 
         private void onConsumerFanReplyFlush(
@@ -882,7 +895,7 @@ public final class KafkaCacheClientConsumerFactory implements BindingHandler
                 state = StreamState.openReply(state);
 
                 doWindow(receiver, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
-                        traceId, authorization, 0L, 0);
+                        traceId, authorization, 0L, REPLY_PADDING);
             }
         }
     }
@@ -1095,10 +1108,8 @@ public final class KafkaCacheClientConsumerFactory implements BindingHandler
             long traceId,
             Flyweight extension)
         {
-            final int reserved = replyPad;
-
             doFlush(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
-                traceId, authorization, replyBudgetId, reserved, extension);
+                traceId, authorization, replyBudgetId, 0, extension);
         }
 
         private void doConsumerReplyEndIfNecessary(
@@ -1165,6 +1176,8 @@ public final class KafkaCacheClientConsumerFactory implements BindingHandler
             assert acknowledge >= replyAck;
             assert maximum >= replyMax;
 
+            final boolean acknowledged = acknowledge > replyAck;
+
             this.replyAck = acknowledge;
             this.replyMax = maximum;
             this.replyPad = padding;
@@ -1172,12 +1185,17 @@ public final class KafkaCacheClientConsumerFactory implements BindingHandler
 
             assert replyAck <= replySeq;
 
+            final long traceId = window.traceId();
+
             if (!StreamState.replyOpened(state))
             {
                 state = StreamState.openReply(state);
 
-                final long traceId = window.traceId();
                 fan.onConsumerFanMemberOpened(traceId, this);
+            }
+            else if (acknowledged)
+            {
+                fan.doConsumerFanReplyAcknowledge(traceId);
             }
         }
     }

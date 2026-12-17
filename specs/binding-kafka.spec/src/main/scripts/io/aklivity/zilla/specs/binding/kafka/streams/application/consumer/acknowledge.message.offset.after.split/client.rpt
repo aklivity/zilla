@@ -16,6 +16,7 @@
 
 connect "zilla://streams/app0"
     option zilla:window 8192
+    option zilla:padding 1
     option zilla:transmission "half-duplex"
 
 write zilla:begin.ext ${kafka:beginEx()
@@ -54,7 +55,7 @@ write advise zilla:flush ${kafka:flushEx()
                                  .build()
                              .build()}
 
-read advised zilla:flush ${kafka:matchFlushEx()
+read advised zilla:flush ${kafka:flushEx()
                              .typeId(zilla:id("kafka"))
                              .consumer()
                                  .progress(1, 7, "meta-1")
@@ -62,6 +63,24 @@ read advised zilla:flush ${kafka:matchFlushEx()
                              .build()}
 
 write notify COMMITTED_BEFORE_SPLIT
+
+write advise zilla:flush ${kafka:flushEx()
+                             .typeId(zilla:id("kafka"))
+                             .consumer()
+                                 .progress(1, 8, "meta-2")
+                                 .leaderEpoch(0)
+                                 .build()
+                             .build()}
+
+
+read advised zilla:flush ${kafka:flushEx()
+                             .typeId(zilla:id("kafka"))
+                             .consumer()
+                                 .progress(1, 8, "meta-2")
+                                 .build()
+                             .build()}
+
+write notify COMMIT_REQUESTED
 
 read zilla:data.ext ${kafka:dataEx()
                              .typeId(zilla:id("kafka"))
@@ -79,26 +98,12 @@ read zilla:data.ext ${kafka:dataEx()
                              .build()}
 read zilla:data.empty
 
-write advise zilla:flush ${kafka:flushEx()
-                             .typeId(zilla:id("kafka"))
-                             .consumer()
-                                 .progress(1, 8, "meta-2")
-                                 .leaderEpoch(0)
-                                 .build()
-                             .build()}
+read notify RELEASED
 
-read advised zilla:flush ${kafka:matchFlushEx()
-                             .typeId(zilla:id("kafka"))
-                             .consumer()
-                                 .progress(1, 8, "meta-2")
-                                 .build()
-                             .build()}
-
-write notify COMMITTED_LATE
-
-connect await COMMITTED_BEFORE_SPLIT
+connect await COMMIT_REQUESTED
         "zilla://streams/app0"
     option zilla:window 8192
+    option zilla:padding 1
     option zilla:transmission "half-duplex"
 
 write zilla:begin.ext ${kafka:beginEx()
@@ -133,8 +138,6 @@ read zilla:data.ext ${kafka:dataEx()
                              .build()}
 read zilla:data.empty
 
-write await COMMITTED_LATE
-
 write advise zilla:flush ${kafka:flushEx()
                              .typeId(zilla:id("kafka"))
                              .consumer()
@@ -143,7 +146,7 @@ write advise zilla:flush ${kafka:flushEx()
                                  .build()
                              .build()}
 
-read advised zilla:flush ${kafka:matchFlushEx()
+read advised zilla:flush ${kafka:flushEx()
                              .typeId(zilla:id("kafka"))
                              .consumer()
                                  .progress(1, 9, "meta-3")

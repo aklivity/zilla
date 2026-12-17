@@ -131,6 +131,7 @@ public final class KafkaMergedFactory implements BindingHandler
     private static final int DYNAMIC_PARTITION = -1;
 
     private static final DirectBufferEx EMPTY_BUFFER = new UnsafeBufferEx();
+    private static final int CONSUMER_REPLY_PADDING = 1;
     private static final OctetsFW EMPTY_OCTETS = new OctetsFW().wrap(EMPTY_BUFFER, 0, 0);
     private static final KafkaKeyFW EMPTY_KEY = new KafkaKeyFW();
     private static final Consumer<OctetsFW.Builder> EMPTY_EXTENSION = ex -> {};
@@ -2105,6 +2106,8 @@ public final class KafkaMergedFactory implements BindingHandler
                 }
                 return missing;
             });
+
+            consumerStream.doConsumerReplyWindow(traceId, 0, consumerStream.replyMax);
         }
 
         private void doFetchPartitionOffsets(
@@ -3134,9 +3137,10 @@ public final class KafkaMergedFactory implements BindingHandler
                 final KafkaConsumerDataExFW kafkaConsumerDataEx = kafkaDataEx.consumer();
                 final Array32FW<KafkaTopicPartitionFW> partitions = kafkaConsumerDataEx.partitions();
                 final Array32FW<KafkaConsumerAssignmentFW> assignments = kafkaConsumerDataEx.assignments();
-                merged.onTopicConsumerDataChanged(traceId, partitions, assignments);
 
-                doConsumerReplyWindow(traceId, 0, replyMax);
+                doConsumerReplyWindow(traceId, hasFetchCapability(merged.capabilities) ? reserved : 0, replyMax);
+
+                merged.onTopicConsumerDataChanged(traceId, partitions, assignments);
             }
         }
 
@@ -3226,7 +3230,7 @@ public final class KafkaMergedFactory implements BindingHandler
                 state = StreamState.openReply(state);
 
                 doWindow(receiver, merged.routedId, merged.resolvedId, replyId, replySeq, replyAck, state, replyMax,
-                    traceId, merged.authorization, 0L, merged.replyPad, DEFAULT_MINIMUM);
+                    traceId, merged.authorization, 0L, Math.max(merged.replyPad, CONSUMER_REPLY_PADDING), DEFAULT_MINIMUM);
             }
         }
 

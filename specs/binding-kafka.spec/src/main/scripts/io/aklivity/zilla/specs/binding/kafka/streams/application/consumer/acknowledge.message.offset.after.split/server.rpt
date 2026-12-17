@@ -51,10 +51,11 @@ write zilla:data.ext ${kafka:dataEx()
 write zilla:data.empty
 write flush
 
-read advised zilla:flush ${kafka:matchFlushEx()
+read advised zilla:flush ${kafka:flushEx()
                              .typeId(zilla:id("kafka"))
                              .consumer()
                                  .progress(1, 7, "meta-1")
+                                 .leaderEpoch(0)
                                  .build()
                              .build()}
 
@@ -62,6 +63,21 @@ write advise zilla:flush ${kafka:flushEx()
                              .typeId(zilla:id("kafka"))
                              .consumer()
                                  .progress(1, 7, "meta-1")
+                                 .build()
+                             .build()}
+
+read advised zilla:flush ${kafka:flushEx()
+                             .typeId(zilla:id("kafka"))
+                             .consumer()
+                                 .progress(1, 8, "meta-2")
+                                 .leaderEpoch(0)
+                                 .build()
+                             .build()}
+
+write advise zilla:flush ${kafka:flushEx()
+                             .typeId(zilla:id("kafka"))
+                             .consumer()
+                                 .progress(1, 8, "meta-2")
                                  .build()
                              .build()}
 
@@ -84,20 +100,6 @@ write zilla:data.ext ${kafka:dataEx()
 write zilla:data.empty
 write flush
 
-read advised zilla:flush ${kafka:matchFlushEx()
-                             .typeId(zilla:id("kafka"))
-                             .consumer()
-                                 .progress(1, 8, "meta-2")
-                                 .build()
-                             .build()}
-
-write advise zilla:flush ${kafka:flushEx()
-                             .typeId(zilla:id("kafka"))
-                             .consumer()
-                                 .progress(1, 8, "meta-2")
-                                 .build()
-                             .build()}
-
 accepted
 
 read zilla:begin.ext ${kafka:beginEx()
@@ -113,6 +115,8 @@ read zilla:begin.ext ${kafka:beginEx()
                                .build()}
 
 connected
+
+write await RELEASED
 
 write zilla:data.ext ${kafka:dataEx()
                              .typeId(zilla:id("kafka"))
@@ -131,10 +135,11 @@ write zilla:data.ext ${kafka:dataEx()
 write zilla:data.empty
 write flush
 
-read advised zilla:flush ${kafka:matchFlushEx()
+read advised zilla:flush ${kafka:flushEx()
                              .typeId(zilla:id("kafka"))
                              .consumer()
                                  .progress(1, 9, "meta-3")
+                                 .leaderEpoch(0)
                                  .build()
                              .build()}
 

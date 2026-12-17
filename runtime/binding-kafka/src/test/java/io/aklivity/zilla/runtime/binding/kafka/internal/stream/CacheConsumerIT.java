@@ -65,7 +65,7 @@ public class CacheConsumerIT
         "${app}/partition.assignment.split/client",
         "${net}/partition.assignment.split/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldSplitPartitionAssignmentAcrossConsumers() throws Exception
+    public void shouldPartitionAssignmentSplit() throws Exception
     {
         k3po.finish();
     }
