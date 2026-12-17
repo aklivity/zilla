@@ -131,6 +131,16 @@ public class ClientGroupIT
     @Configuration("client.yaml")
     @Specification({
         "${app}/leader.assignment/client",
+        "${net}/coordinator.load.in.progress/server"})
+    public void shouldHandleCoordinatorLoadInProgressError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/leader.assignment/client",
         "${net}/coordinator.reject.invalid.consumer/server"})
     public void shouldRejectInvalidConsumer() throws Exception
     {
