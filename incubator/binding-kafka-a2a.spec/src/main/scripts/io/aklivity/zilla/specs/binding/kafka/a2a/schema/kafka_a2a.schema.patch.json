@@ -62,6 +62,35 @@
                                 "minProperties": 1,
                                 "maxProperties": 1
                             },
+                            "fetch": {
+                                "title": "Fetch",
+                                "type": "object",
+                                "properties": {
+                                    "authorization": {
+                                        "title": "Authorization",
+                                        "type": "object",
+                                        "patternProperties": {
+                                            "^[A-Za-z0-9_-]+$": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "credentials": {
+                                                        "title": "Credentials",
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "credentials"
+                                                ],
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "minProperties": 1,
+                                        "maxProperties": 1
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
                             "correlation": {
                                 "title": "Correlation",
                                 "type": "object",
