@@ -216,36 +216,50 @@ scope protocol
                 READ_COMMITTED
             }
 
-            struct OffsetsRequest // version 2
+            struct OffsetsRequest // v6
             {
+                varuint32 taggedFields;
                 int32 replicaId = -1;
                 IsolationLevel isolationLevel;
-                int32 topicCount;
+                varuint32n topicCount;
             }
 
             struct OffsetsTopicRequest
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct OffsetsPartitionRequest
             {
                 int32 partitionId;
+                int32 currentLeaderEpoch = -1;
                 int64 timestamp = -2;
+                varuint32 taggedFields;
+            }
+
+            struct OffsetsTopicRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct OffsetsRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct OffsetsResponse
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
-                int32 topicCount;
+                varuint32n topicCount;
             }
 
             struct OffsetsTopicResponse
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct OffsetsPartitionResponse
@@ -254,6 +268,18 @@ scope protocol
                 int16 errorCode;
                 int64 timestamp;
                 int64 offset;
+                int32 leaderEpoch;
+                varuint32 taggedFields;
+            }
+
+            struct OffsetsTopicResponsePart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct OffsetsResponsePart2
+            {
+                varuint32 taggedFields;
             }
         }
 
@@ -303,22 +329,35 @@ scope protocol
             {
                 int32 throttleTimeMillis;
             }
+        }
 
-            struct InitProducerIdRequest
+        scope init_producer_id
+        {
+            struct InitProducerIdRequest // v2
             {
-                string16 transaction = null;
+                varuint32 taggedFields;
+                varstring transaction = null;
                 int32 transactionTimeoutMs = 60000;
-                int64 producerId;
-                int16 producerEpoch;
+            }
+
+            struct InitProducerIdRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct InitProducerIdResponse
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
                 int64 producerId;
                 int16 producerEpoch;
+            }
+
+            struct InitProducerIdResponsePart2
+            {
+                varuint32 taggedFields;
             }
         }
 

@@ -30,7 +30,7 @@ import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 public class InitProducerIdIT
 {
     private final K3poRule k3po = new K3poRule()
-        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/init.producer.id.v4");
+        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/init.producer.id.v2");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(5, SECONDS));
 

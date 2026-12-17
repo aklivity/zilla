@@ -28,20 +28,21 @@ connect "zilla://streams/net0"
 
 connected
 
-write 31                                # size
+write 22                                # size
       22s                               # init producer id
-      1s                                # v1
+      2s                                # v2
       ${newRequestId}
       5s "zilla"                        # client id
-      -1s                               # transaction
+      [0x00]                            # tagged fields
+      [0x00]                            # no transactional id
       60000                             # transaction timeout ms
+      [0x00]                            # tagged fields
+
+read 22                                 # size
+      (int:newRequestId)
+      [0x00]                            # tagged fields
+      0                                 # throttle time ms
+      31s                               # error code
       -1L                               # producer id
       -1s                               # producer epoch
-
-
-read 20                                 # size
-      (int:newRequestId)
-      0                                  # throttle time ms
-      0s                                 # no error
-      1L                                 # producer id
-      2s                                 # producer epoch
+      [0x00]                            # tagged fields

@@ -70,19 +70,21 @@ write 52                                # size
       30 "v=rmF9pqV8S7suAoZWja4dJRkFsKQ="  # authentication bytes
       0L                                # session lifetime
 
-read  31                                # size
+read 22                                 # size
       22s                               # init producer id
-      1s                                # v1
+      2s                                # v2
       (int:newRequestId)
       5s "zilla"                        # client id
-      -1s                               # transaction
+      [0x00]                            # tagged fields
+      [0x00]                            # no transactional id
       60000                             # transaction timeout ms
-      -1L                               # producer id
-      -1s                               # producer epoch
+      [0x00]                            # tagged fields
 
-write 20                                 # size
+write 22                                # size
       ${newRequestId}
-      0                                  # throttle time ms
-      0s                                 # no error
-      1L                                 # producer id
-      2s                                 # producer epoch
+      [0x00]                            # tagged fields
+      0                                 # throttle time ms
+      0s                                # no error
+      1L                                # producer id
+      2s                                # producer epoch
+      [0x00]                            # tagged fields
