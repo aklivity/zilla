@@ -184,7 +184,8 @@ public class StringModelContextTest
             }
 
             @Override
-            public int decodePadding()
+            public int decodePadding(
+                int length)
             {
                 return padding;
             }

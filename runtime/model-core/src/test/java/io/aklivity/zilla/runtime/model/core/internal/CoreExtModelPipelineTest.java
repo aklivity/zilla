@@ -149,7 +149,7 @@ public class CoreExtModelPipelineTest
         Validations validations = new Validations();
         StringExtModelPipeline pipeline = new StringExtModelPipeline(
             new CoreModelHandler(mock(EngineContext.class), StringModel.NAME, () -> validations, false, false),
-            validations, false, List.of(new Substitute("0123456789")), ModelEnvelope.NONE, 10);
+            validations, false, List.of(new Substitute("0123456789")), ModelEnvelope.NONE, length -> 10);
 
         byte[] value = "abc".getBytes();
         UnsafeBufferEx src = new UnsafeBufferEx(value);
@@ -214,7 +214,7 @@ public class CoreExtModelPipelineTest
         Malformed validator = new Malformed();
         StringExtModelPipeline pipeline = new StringExtModelPipeline(
             new CoreModelHandler(engine(new ArrayList<>()), StringModel.NAME, () -> validator, false, false),
-            validator, false, List.of(), ModelEnvelope.NONE, 0);
+            validator, false, List.of(), ModelEnvelope.NONE, length -> 0);
         UnsafeBufferEx dst = new UnsafeBufferEx(new byte[16]);
 
         ModelPipelineResult result = pipeline.transform(0L, 0L, 0L, COMPLETE,
@@ -328,11 +328,11 @@ public class CoreExtModelPipelineTest
             new CoreModelHandler(mock(EngineContext.class), StringModel.NAME, () -> validations, false, false);
 
         StringExtModelPipeline substituted = new StringExtModelPipeline(
-            plain, validations, false, List.of(new Substitute("x")), ModelEnvelope.NONE, 1);
+            plain, validations, false, List.of(new Substitute("x")), ModelEnvelope.NONE, length -> 1);
         StringExtModelPipeline mixed = new StringExtModelPipeline(
-            plain, validations, false, List.of(new Substitute("x"), observingString()), ModelEnvelope.NONE, 1);
+            plain, validations, false, List.of(new Substitute("x"), observingString()), ModelEnvelope.NONE, length -> 1);
         StringExtModelPipeline watched = new StringExtModelPipeline(
-            plain, validations, false, List.of(observingString()), ModelEnvelope.NONE, 1);
+            plain, validations, false, List.of(observingString()), ModelEnvelope.NONE, length -> 1);
 
         assertTrue(substituted.deterministic());
         assertFalse(substituted.identity());
@@ -350,6 +350,18 @@ public class CoreExtModelPipelineTest
 
         assertEquals(10, handler.supplyDecoder(ModelEnvelope.NONE, ModelTransform.NONE, ModelCache.NONE).padding(empty, 0, 0));
         assertEquals(3, handler.supplyEncoder(ModelEnvelope.NONE, ModelTransform.NONE).padding(empty, 0, 0));
+    }
+
+    @Test
+    public void shouldReportExtensionPaddingProportionalToValueLength()
+    {
+        ModelHandler handler = handler(mock(EngineContext.class), proportional(), padded(4, 1));
+        DirectBufferEx value = new UnsafeBufferEx(new byte[300]);
+
+        assertEquals(4 + 4 * 300 / 3, handler.supplyDecoder(ModelEnvelope.NONE, ModelTransform.NONE, ModelCache.NONE)
+            .padding(value, 0, 300));
+        assertEquals(1 + 4 * 300 / 3, handler.supplyEncoder(ModelEnvelope.NONE, ModelTransform.NONE).padding(value, 0, 300));
+        assertEquals(1, handler.supplyEncoder(ModelEnvelope.NONE, ModelTransform.NONE).padding(value, 0, 0));
     }
 
     @Test
@@ -477,6 +489,41 @@ public class CoreExtModelPipelineTest
         };
     }
 
+    private static BytesModelExtHandler proportional()
+    {
+        return new BytesModelExtHandler()
+        {
+            @Override
+            public <T extends BytesTransformable<T>> T decode(
+                T stream,
+                CoreCache cache)
+            {
+                return stream.transform(new Appender('.'));
+            }
+
+            @Override
+            public <T extends BytesTransformable<T>> T encode(
+                T stream)
+            {
+                return stream.transform(new Appender('.'));
+            }
+
+            @Override
+            public int decodePadding(
+                int length)
+            {
+                return 4 * length / 3;
+            }
+
+            @Override
+            public int encodePadding(
+                int length)
+            {
+                return 4 * length / 3;
+            }
+        };
+    }
+
     private static BytesModelExtHandler padded(
         int decodePadding,
         int encodePadding)
@@ -499,13 +546,15 @@ public class CoreExtModelPipelineTest
             }
 
             @Override
-            public int decodePadding()
+            public int decodePadding(
+                int length)
             {
                 return decodePadding;
             }
 
             @Override
-            public int encodePadding()
+            public int encodePadding(
+                int length)
             {
                 return encodePadding;
             }

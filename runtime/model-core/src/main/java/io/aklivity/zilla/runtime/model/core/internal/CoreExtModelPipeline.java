@@ -20,6 +20,8 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.NONE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
 
+import java.util.function.IntUnaryOperator;
+
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
@@ -59,7 +61,7 @@ abstract class CoreExtModelPipeline implements ModelPipeline
     // streamed through unchanged rather than rejected; a parse failure (MALFORMED) always rejects
     private final boolean lenient;
     private final ModelEnvelope envelope;
-    private final int padding;
+    private final IntUnaryOperator padding;
     private final ModelPipelineResult result;
     private final UnsafeBufferEx segment;
 
@@ -81,7 +83,7 @@ abstract class CoreExtModelPipeline implements ModelPipeline
         CoreModelValidator validator,
         boolean lenient,
         ModelEnvelope envelope,
-        int padding)
+        IntUnaryOperator padding)
     {
         this.handler = handler;
         this.validator = validator;
@@ -181,7 +183,7 @@ abstract class CoreExtModelPipeline implements ModelPipeline
         int index,
         int length)
     {
-        return padding;
+        return padding.applyAsInt(length);
     }
 
     @Override
