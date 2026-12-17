@@ -13,16 +13,14 @@
 # specific language governing permissions and limitations under the License.
 #
 
-property fetchAuthorization 1L
+property entryAuthorization 1L
 
-accept "zilla://streams/kafka0"
-    option zilla:authorization ${fetchAuthorization}
+connect "zilla://streams/kafka0"
+    option zilla:authorization ${entryAuthorization}
     option zilla:window 8192
     option zilla:transmission "duplex"
 
-accepted
-
-read zilla:begin.ext ${kafka:beginEx()
+write zilla:begin.ext ${kafka:beginEx()
                               .typeId(zilla:id("kafka"))
                               .merged()
                                   .capabilities("FETCH_ONLY")
@@ -37,24 +35,21 @@ read zilla:begin.ext ${kafka:beginEx()
 
 connected
 
-write zilla:data.ext ${kafka:dataEx()
-                            .typeId(zilla:id("kafka"))
-                            .merged()
-                              .fetch()
-                                .timestamp(kafka:timestamp())
-                                .partition(0, 1, 2)
-                                .progress(0, 2)
-                                .key("corr-1")
-                                .header("zilla:operation","messageSend")
-                                .header("zilla:agent","weather")
-                                .header("zilla:reply-to","a2a-replies")
-                                .header("zilla:correlation-id","corr-1")
-                                .build()
-                            .build()}
-write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
-write flush
+read zilla:data.ext ${kafka:matchDataEx()
+                           .typeId(zilla:id("kafka"))
+                           .merged()
+                             .fetch()
+                               .partition(0, 1, 2)
+                               .key("corr-1")
+                               .header("zilla:operation","messageSend")
+                               .header("zilla:agent","weather")
+                               .header("zilla:reply-to","a2a-replies")
+                               .header("zilla:correlation-id","corr-1")
+                               .build()
+                           .build()}
+read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
-read advised zilla:flush ${kafka:flushEx()
+write advise zilla:flush ${kafka:flushEx()
                               .typeId(zilla:id("kafka"))
                               .merged()
                                 .consumer()
@@ -62,13 +57,14 @@ read advised zilla:flush ${kafka:flushEx()
                                   .build()
                               .build()}
 
-accept "zilla://streams/kafka0"
+write notify RECORD_CONSUMED
+
+connect await RECORD_CONSUMED
+        "zilla://streams/kafka0"
     option zilla:window 8192
     option zilla:transmission "duplex"
 
-accepted
-
-read zilla:begin.ext ${kafka:beginEx()
+write zilla:begin.ext ${kafka:beginEx()
                               .typeId(zilla:id("kafka"))
                               .merged()
                                   .capabilities("PRODUCE_ONLY")
@@ -80,17 +76,18 @@ read zilla:begin.ext ${kafka:beginEx()
 
 connected
 
-read zilla:data.ext ${kafka:matchDataEx()
-                           .typeId(zilla:id("kafka"))
-                           .merged()
-                             .produce()
-                               .deferred(0)
-                               .partition(-1, -1)
-                               .key("corr-1")
-                               .header("zilla:correlation-id", "corr-1")
-                               .build()
-                           .build()}
-read '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
+write zilla:data.ext ${kafka:dataEx()
+                            .typeId(zilla:id("kafka"))
+                            .merged()
+                              .produce()
+                                .deferred(0)
+                                .partition(-1, -1)
+                                .key("corr-1")
+                                .header("zilla:correlation-id", "corr-1")
+                                .build()
+                            .build()}
+write '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
+write flush
 
-read closed
 write close
+read closed

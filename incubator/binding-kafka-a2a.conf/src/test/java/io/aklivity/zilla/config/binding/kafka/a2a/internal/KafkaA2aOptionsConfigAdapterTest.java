@@ -112,11 +112,11 @@ public class KafkaA2aOptionsConfigAdapterTest
     }
 
     @Test
-    public void shouldReadOptionsWithFetchAuthorization()
+    public void shouldReadOptionsWithEntryAuthorization()
     {
         String yaml =
             """
-            fetch:
+            entry:
               authorization:
                 test0:
                   credentials: token-1
@@ -124,26 +124,26 @@ public class KafkaA2aOptionsConfigAdapterTest
 
         KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
 
-        assertThat(options.fetch, not(nullValue()));
-        assertThat(options.fetch.authorization.name, equalTo("test0"));
-        assertThat(options.fetch.authorization.credentials, equalTo("token-1"));
+        assertThat(options.entry, not(nullValue()));
+        assertThat(options.entry.authorization.name, equalTo("test0"));
+        assertThat(options.entry.authorization.credentials, equalTo("token-1"));
         assertThat(options.authorization, nullValue());
     }
 
     @Test
-    public void shouldReadOptionsWithoutFetch()
+    public void shouldReadOptionsWithoutEntry()
     {
         KafkaA2aOptionsConfig options = jsonb.fromJson("{}", KafkaA2aOptionsConfig.class);
 
-        assertThat(options.fetch, nullValue());
+        assertThat(options.entry, nullValue());
     }
 
     @Test
-    public void shouldReadOptionsWithFetchWithoutAuthorization()
+    public void shouldReadOptionsWithEntryWithoutAuthorization()
     {
-        KafkaA2aOptionsConfig options = jsonb.fromJson("fetch: {}", KafkaA2aOptionsConfig.class);
+        KafkaA2aOptionsConfig options = jsonb.fromJson("entry: {}", KafkaA2aOptionsConfig.class);
 
-        assertThat(options.fetch.authorization, nullValue());
+        assertThat(options.entry.authorization, nullValue());
     }
 
     @Test
@@ -228,10 +228,10 @@ public class KafkaA2aOptionsConfigAdapterTest
     }
 
     @Test
-    public void shouldWriteOptionsWithFetchAuthorization()
+    public void shouldWriteOptionsWithEntryAuthorization()
     {
         KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
-            .fetch()
+            .entry()
                 .authorization()
                     .name("test0")
                     .credentials("token-1")
@@ -243,7 +243,7 @@ public class KafkaA2aOptionsConfigAdapterTest
 
         assertThat(yaml, equalTo(
             """
-            fetch:
+            entry:
               authorization:
                 test0:
                   credentials: token-1
@@ -251,16 +251,16 @@ public class KafkaA2aOptionsConfigAdapterTest
     }
 
     @Test
-    public void shouldWriteOptionsWithFetchWithoutAuthorization()
+    public void shouldWriteOptionsWithEntryWithoutAuthorization()
     {
         KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
-            .fetch()
+            .entry()
                 .build()
             .build();
 
         String yaml = jsonb.toJson(options);
 
-        assertThat(yaml, equalTo("fetch: {}\n"));
+        assertThat(yaml, equalTo("entry: {}\n"));
     }
 
     @Test

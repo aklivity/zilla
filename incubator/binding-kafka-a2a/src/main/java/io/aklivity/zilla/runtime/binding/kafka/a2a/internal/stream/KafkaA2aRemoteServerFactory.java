@@ -315,7 +315,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private void initiate(
             long traceId)
         {
-            authorization = binding.authorizeFetch(traceId);
+            authorization = binding.authorizeEntry(traceId);
             doKafkaBegin(traceId, authorization, 0L);
         }
 

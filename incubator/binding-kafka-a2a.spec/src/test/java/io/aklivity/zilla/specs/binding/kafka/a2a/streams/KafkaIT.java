@@ -65,9 +65,9 @@ public class KafkaIT
 
     @Test
     @Specification({
-        "${kafka}/send.message.fetch.authorization/client",
-        "${kafka}/send.message.fetch.authorization/server"})
-    public void shouldSendMessageWithFetchAuthorization() throws Exception
+        "${kafka}/send.message.entry.authorization/client",
+        "${kafka}/send.message.entry.authorization/server"})
+    public void shouldSendMessageWithEntryAuthorization() throws Exception
     {
         k3po.finish();
     }

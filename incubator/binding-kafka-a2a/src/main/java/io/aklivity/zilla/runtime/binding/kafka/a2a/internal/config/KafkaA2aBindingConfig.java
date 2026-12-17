@@ -38,11 +38,11 @@ public final class KafkaA2aBindingConfig
     public final long entryId;
     public final KafkaA2aOptionsConfig options;
     public final GuardHandler guard;
-    public final GuardHandler fetchGuard;
+    public final GuardHandler entryGuard;
     public final List<KafkaA2aRouteConfig> routes;
 
     private final Pattern credentialsPattern;
-    private final String fetchCredentials;
+    private final String entryCredentials;
 
     public KafkaA2aBindingConfig(
         BindingConfig binding,
@@ -60,14 +60,14 @@ public final class KafkaA2aBindingConfig
             .map(binding.resolveId::applyAsLong)
             .map(context::supplyGuard)
             .orElse(null);
-        this.fetchGuard = Optional.ofNullable(options.fetch)
-            .map(f -> f.authorization)
+        this.entryGuard = Optional.ofNullable(options.entry)
+            .map(e -> e.authorization)
             .map(a -> a.name)
             .map(binding.resolveId::applyAsLong)
             .map(context::supplyGuard)
             .orElse(null);
-        this.fetchCredentials = Optional.ofNullable(options.fetch)
-            .map(f -> f.authorization)
+        this.entryCredentials = Optional.ofNullable(options.entry)
+            .map(e -> e.authorization)
             .map(a -> a.credentials)
             .orElse(null);
         this.credentialsPattern = Optional.ofNullable(options.authorization)
@@ -92,11 +92,11 @@ public final class KafkaA2aBindingConfig
             : GuardHandler.NOT_AUTHORIZED;
     }
 
-    public long authorizeFetch(
+    public long authorizeEntry(
         long traceId)
     {
-        return fetchGuard != null
-            ? fetchGuard.reauthorize(traceId, id, 0L, fetchCredentials)
+        return entryGuard != null
+            ? entryGuard.reauthorize(traceId, id, 0L, entryCredentials)
             : GuardHandler.NOT_AUTHORIZED;
     }
 

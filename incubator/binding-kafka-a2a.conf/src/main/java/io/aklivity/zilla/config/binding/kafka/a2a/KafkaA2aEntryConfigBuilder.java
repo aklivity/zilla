@@ -18,33 +18,33 @@ import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.ConfigBuilder;
 
-public final class KafkaA2aFetchConfigBuilder<T> extends ConfigBuilder<T, KafkaA2aFetchConfigBuilder<T>>
+public final class KafkaA2aEntryConfigBuilder<T> extends ConfigBuilder<T, KafkaA2aEntryConfigBuilder<T>>
 {
-    private final Function<KafkaA2aFetchConfig, T> mapper;
+    private final Function<KafkaA2aEntryConfig, T> mapper;
 
     private KafkaA2aAuthorizationConfig authorization;
 
-    KafkaA2aFetchConfigBuilder(
-        Function<KafkaA2aFetchConfig, T> mapper)
+    KafkaA2aEntryConfigBuilder(
+        Function<KafkaA2aEntryConfig, T> mapper)
     {
         this.mapper = mapper;
     }
 
     @Override
     @SuppressWarnings("unchecked")
-    protected Class<KafkaA2aFetchConfigBuilder<T>> thisType()
+    protected Class<KafkaA2aEntryConfigBuilder<T>> thisType()
     {
-        return (Class<KafkaA2aFetchConfigBuilder<T>>) getClass();
+        return (Class<KafkaA2aEntryConfigBuilder<T>>) getClass();
     }
 
-    public KafkaA2aFetchConfigBuilder<T> authorization(
+    public KafkaA2aEntryConfigBuilder<T> authorization(
         KafkaA2aAuthorizationConfig authorization)
     {
         this.authorization = authorization;
         return this;
     }
 
-    public KafkaA2aAuthorizationConfigBuilder<KafkaA2aFetchConfigBuilder<T>> authorization()
+    public KafkaA2aAuthorizationConfigBuilder<KafkaA2aEntryConfigBuilder<T>> authorization()
     {
         return KafkaA2aAuthorizationConfig.builder(this::authorization);
     }
@@ -52,6 +52,6 @@ public final class KafkaA2aFetchConfigBuilder<T> extends ConfigBuilder<T, KafkaA
     @Override
     public T build()
     {
-        return mapper.apply(new KafkaA2aFetchConfig(authorization));
+        return mapper.apply(new KafkaA2aEntryConfig(authorization));
     }
 }

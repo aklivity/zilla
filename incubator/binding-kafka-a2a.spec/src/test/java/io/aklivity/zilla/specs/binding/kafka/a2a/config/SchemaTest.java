@@ -51,9 +51,9 @@ public class SchemaTest
     }
 
     @Test
-    public void shouldValidateRemoteServerFetchAuthorization()
+    public void shouldValidateRemoteServerEntryAuthorization()
     {
-        JsonObject config = schema.validate("remote.server.fetch.authorization.yaml");
+        JsonObject config = schema.validate("remote.server.entry.authorization.yaml");
 
         assertThat(config, not(nullValue()));
     }
@@ -81,9 +81,9 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectRemoteServerFetchAuthorizationCredentialsMissing()
+    public void shouldRejectRemoteServerEntryAuthorizationCredentialsMissing()
     {
-        schema.validate("remote.server.fetch.authorization.credentials.missing.invalid.yaml");
+        schema.validate("remote.server.entry.authorization.credentials.missing.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
