@@ -18,22 +18,22 @@ import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.Config;
 
-public final class KafkaA2aFetchConfig extends Config
+public final class KafkaA2aEntryConfig extends Config
 {
     public final KafkaA2aAuthorizationConfig authorization;
 
-    public static KafkaA2aFetchConfigBuilder<KafkaA2aFetchConfig> builder()
+    public static KafkaA2aEntryConfigBuilder<KafkaA2aEntryConfig> builder()
     {
-        return new KafkaA2aFetchConfigBuilder<>(KafkaA2aFetchConfig.class::cast);
+        return new KafkaA2aEntryConfigBuilder<>(KafkaA2aEntryConfig.class::cast);
     }
 
-    public static <T> KafkaA2aFetchConfigBuilder<T> builder(
-        Function<KafkaA2aFetchConfig, T> mapper)
+    public static <T> KafkaA2aEntryConfigBuilder<T> builder(
+        Function<KafkaA2aEntryConfig, T> mapper)
     {
-        return new KafkaA2aFetchConfigBuilder<>(mapper);
+        return new KafkaA2aEntryConfigBuilder<>(mapper);
     }
 
-    KafkaA2aFetchConfig(
+    KafkaA2aEntryConfig(
         KafkaA2aAuthorizationConfig authorization)
     {
         this.authorization = authorization;

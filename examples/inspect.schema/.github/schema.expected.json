@@ -5633,8 +5633,8 @@
                                         "minProperties": 1,
                                         "maxProperties": 1
                                     },
-                                    "fetch": {
-                                        "title": "Fetch",
+                                    "entry": {
+                                        "title": "Entry",
                                         "type": "object",
                                         "properties": {
                                             "authorization": {

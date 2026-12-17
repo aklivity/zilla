@@ -38,7 +38,7 @@ public final class KafkaA2aOptionsConfig extends OptionsConfig
     public final String acks;
     public final KafkaA2aCorrelationConfig correlation;
     public final KafkaA2aAuthorizationConfig authorization;
-    public final KafkaA2aFetchConfig fetch;
+    public final KafkaA2aEntryConfig entry;
 
     public static KafkaA2aOptionsConfigBuilder<KafkaA2aOptionsConfig> builder()
     {
@@ -55,12 +55,12 @@ public final class KafkaA2aOptionsConfig extends OptionsConfig
         String acks,
         KafkaA2aCorrelationConfig correlation,
         KafkaA2aAuthorizationConfig authorization,
-        KafkaA2aFetchConfig fetch)
+        KafkaA2aEntryConfig entry)
     {
         super(null, null);
         this.acks = acks;
         this.correlation = correlation;
         this.authorization = authorization;
-        this.fetch = fetch;
+        this.entry = entry;
     }
 }

@@ -27,9 +27,10 @@ bindings:
     entry: kafka0
     options:
       acks: leader_only
-      fetch:
+      entry:
         authorization:
-          test0: {}
+          test0:
+            credentials: token-1
     routes:
       - exit: a2a0
         when:

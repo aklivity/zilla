@@ -20,7 +20,7 @@ import jakarta.json.JsonObjectBuilder;
 
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aAuthorizationConfig;
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aCorrelationConfig;
-import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aFetchConfig;
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aEntryConfig;
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig;
 import io.aklivity.zilla.config.engine.ConfigAdapter;
 import io.aklivity.zilla.config.engine.OptionsConfig;
@@ -30,7 +30,7 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     private static final String ACKS_NAME = "acks";
     private static final String AUTHORIZATION_NAME = "authorization";
     private static final String AUTHORIZATION_CREDENTIALS_NAME = "credentials";
-    private static final String FETCH_NAME = "fetch";
+    private static final String ENTRY_NAME = "entry";
     private static final String CORRELATION_NAME = "correlation";
     private static final String CORRELATION_HEADERS_NAME = "headers";
     private static final String CORRELATION_HEADERS_OPERATION_NAME = "operation";
@@ -106,19 +106,19 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
                     .add(AUTHORIZATION_CREDENTIALS_NAME, authorization.credentials)));
         }
 
-        KafkaA2aFetchConfig fetch = kafkaA2aOptions.fetch;
-        if (fetch != null)
+        KafkaA2aEntryConfig entry = kafkaA2aOptions.entry;
+        if (entry != null)
         {
-            JsonObjectBuilder newFetch = Json.createObjectBuilder();
+            JsonObjectBuilder newEntry = Json.createObjectBuilder();
 
-            if (fetch.authorization != null)
+            if (entry.authorization != null)
             {
-                newFetch.add(AUTHORIZATION_NAME, Json.createObjectBuilder()
-                    .add(fetch.authorization.name, Json.createObjectBuilder()
-                        .add(AUTHORIZATION_CREDENTIALS_NAME, fetch.authorization.credentials)));
+                newEntry.add(AUTHORIZATION_NAME, Json.createObjectBuilder()
+                    .add(entry.authorization.name, Json.createObjectBuilder()
+                        .add(AUTHORIZATION_CREDENTIALS_NAME, entry.authorization.credentials)));
             }
 
-            object.add(FETCH_NAME, newFetch);
+            object.add(ENTRY_NAME, newEntry);
         }
 
         return object.build();
@@ -164,33 +164,33 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
                 .build();
         }
 
-        KafkaA2aFetchConfig newFetch = null;
+        KafkaA2aEntryConfig newEntry = null;
 
-        if (object.containsKey(FETCH_NAME))
+        if (object.containsKey(ENTRY_NAME))
         {
-            final JsonObject fetch = object.getJsonObject(FETCH_NAME);
+            final JsonObject entry = object.getJsonObject(ENTRY_NAME);
 
-            KafkaA2aAuthorizationConfig fetchAuthorization = null;
+            KafkaA2aAuthorizationConfig entryAuthorization = null;
 
-            if (fetch.containsKey(AUTHORIZATION_NAME))
+            if (entry.containsKey(AUTHORIZATION_NAME))
             {
-                final JsonObject fetchGuards = fetch.getJsonObject(AUTHORIZATION_NAME);
-                final String fetchGuard = fetchGuards.keySet().iterator().next();
+                final JsonObject entryGuards = entry.getJsonObject(AUTHORIZATION_NAME);
+                final String entryGuard = entryGuards.keySet().iterator().next();
 
-                fetchAuthorization = KafkaA2aAuthorizationConfig.builder()
-                    .name(fetchGuard)
-                    .credentials(fetchGuards.getJsonObject(fetchGuard).getString(AUTHORIZATION_CREDENTIALS_NAME))
+                entryAuthorization = KafkaA2aAuthorizationConfig.builder()
+                    .name(entryGuard)
+                    .credentials(entryGuards.getJsonObject(entryGuard).getString(AUTHORIZATION_CREDENTIALS_NAME))
                     .build();
             }
 
-            newFetch = KafkaA2aFetchConfig.builder()
-                .authorization(fetchAuthorization)
+            newEntry = KafkaA2aEntryConfig.builder()
+                .authorization(entryAuthorization)
                 .build();
         }
 
         return KafkaA2aOptionsConfig.builder()
             .authorization(newAuthorization)
-            .fetch(newFetch)
+            .entry(newEntry)
             .acks(newAcks)
             .correlation(newCorrelation)
             .build();
