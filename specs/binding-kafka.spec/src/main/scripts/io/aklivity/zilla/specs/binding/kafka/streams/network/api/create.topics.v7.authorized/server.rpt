@@ -45,7 +45,7 @@ write 28                                 # size
         1s                               # max version
         36s                              # sasl authenticate
         0s                               # min version
-        1s                               # max version
+        2s                               # max version
 
 read  22                                # size
       17s                               # sasl.handshake

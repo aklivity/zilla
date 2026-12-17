@@ -14,45 +14,44 @@
 # under the License.
 #
 
-property serverAddress "zilla://streams/app0"
-
-accept ${serverAddress}
+connect "zilla://streams/app0"
     option zilla:window 8192
     option zilla:transmission "half-duplex"
     option zilla:byteorder "network"
+    option zilla:affinity 0
 
-accepted
-
-read zilla:begin.ext ${kafka:matchBeginEx()
+write zilla:begin.ext ${kafka:beginEx()
                                .typeId(zilla:id("kafka"))
                                .apiRequest()
-                                 .length(22)
+                                 .length(21)
                                  .api(36)
-                                 .version(1)
+                                 .version(2)
                                  .clientId("zilla")
                                  .build()
                                 .build()}
 
 connected
 
-read  18
-      [0x00] "username"                 # authentication bytes
+write [0x00]                            # tagged fields
+      [0x13]                            # authentication bytes
+      [0x00] "username"
       [0x00] "password"
+      [0x00]                            # tagged fields
 
-write zilla:begin.ext ${kafka:beginEx()
+read zilla:begin.ext ${kafka:matchBeginEx()
                                .typeId(zilla:id("kafka"))
                                .apiResponse()
-                                 .length(16)
-                                 .version(1)
+                                 .length(14)
+                                 .version(2)
                                  .build()
                                 .build()}
 
-write 0s                                 # error code
-      -1s                                # error message
-      -1                                 # authentication bytes
-      0L                                 # session lifetime
+read [0x00]                            # tagged fields
+      0s                                # error code
+      [0x00]                            # error message
+      [0x01]                            # authentication bytes
+      0L                                # session lifetime
+      [0x00]                            # tagged fields
 
-write flush
-
-read closed
 write close
+read closed
