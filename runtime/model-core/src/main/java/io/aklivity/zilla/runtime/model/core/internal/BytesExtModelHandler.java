@@ -39,8 +39,6 @@ final class BytesExtModelHandler implements ModelHandler
     private final boolean decodeLenient;
     private final boolean encodeLenient;
     private final List<BytesModelExtHandler> handlers;
-    private final int decodePadding;
-    private final int encodePadding;
 
     BytesExtModelHandler(
         EngineContext context,
@@ -54,8 +52,6 @@ final class BytesExtModelHandler implements ModelHandler
         this.decodeLenient = decodeLenient;
         this.encodeLenient = encodeLenient;
         this.handlers = handlers;
-        this.decodePadding = handlers.stream().mapToInt(BytesModelExtHandler::decodePadding).sum();
-        this.encodePadding = handlers.stream().mapToInt(BytesModelExtHandler::encodePadding).sum();
     }
 
     @Override
@@ -77,7 +73,7 @@ final class BytesExtModelHandler implements ModelHandler
 
         return transforms.isEmpty()
             ? plain.supplyDecoder(envelope, transform, cache)
-            : new BytesExtModelPipeline(plain, supplier.get(), decodeLenient, transforms, envelope, decodePadding);
+            : new BytesExtModelPipeline(plain, supplier.get(), decodeLenient, transforms, envelope, this::decodePadding);
     }
 
     private static CoreCache extCache(
@@ -108,6 +104,28 @@ final class BytesExtModelHandler implements ModelHandler
 
         return transforms.isEmpty()
             ? plain.supplyEncoder(envelope, transform)
-            : new BytesExtModelPipeline(plain, supplier.get(), encodeLenient, transforms, envelope, encodePadding);
+            : new BytesExtModelPipeline(plain, supplier.get(), encodeLenient, transforms, envelope, this::encodePadding);
+    }
+
+    private int decodePadding(
+        int length)
+    {
+        int padding = 0;
+        for (int i = 0; i < handlers.size(); i++)
+        {
+            padding += handlers.get(i).decodePadding(length);
+        }
+        return padding;
+    }
+
+    private int encodePadding(
+        int length)
+    {
+        int padding = 0;
+        for (int i = 0; i < handlers.size(); i++)
+        {
+            padding += handlers.get(i).encodePadding(length);
+        }
+        return padding;
     }
 }

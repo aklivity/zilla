@@ -38,6 +38,28 @@ public class StringModelExtHandlerTest
     }
 
     @Test
+    public void shouldDefaultValueLengthPaddingToValueLengthIndependentPadding()
+    {
+        StringModelExtHandler handler = new StringModelExtHandler()
+        {
+            @Override
+            public int decodePadding()
+            {
+                return 7;
+            }
+
+            @Override
+            public int encodePadding()
+            {
+                return 9;
+            }
+        };
+
+        assertEquals(7, handler.decodePadding(1000));
+        assertEquals(9, handler.encodePadding(1000));
+    }
+
+    @Test
     public void shouldForwardBothDirectionsUnchangedByDefault()
     {
         StringModelExtHandler handler = new StringModelExtHandler()

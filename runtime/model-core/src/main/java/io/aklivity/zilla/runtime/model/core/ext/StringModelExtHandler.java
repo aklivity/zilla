@@ -73,6 +73,22 @@ public interface StringModelExtHandler
     }
 
     /**
+     * Returns the maximum number of additional bytes this extension's decode stages may add to a value of the
+     * given length, beyond what the untransformed value would occupy. An extension whose decode stages expand a
+     * value in proportion to its length overrides this to account for that expansion; by default the
+     * value-length-independent {@link #decodePadding()} applies.
+     *
+     * @param length  the length of the untransformed value
+     *
+     * @return the additional byte count (0 if this extension's decode stages never expand a value)
+     */
+    default int decodePadding(
+        int length)
+    {
+        return decodePadding();
+    }
+
+    /**
      * Returns the maximum number of additional bytes this extension's encode stages may add to a value,
      * beyond what the untransformed value would occupy. A caller sizing a buffer to hold the encoded
      * output adds this to its own estimate.
@@ -82,5 +98,21 @@ public interface StringModelExtHandler
     default int encodePadding()
     {
         return 0;
+    }
+
+    /**
+     * Returns the maximum number of additional bytes this extension's encode stages may add to a value of the
+     * given length, beyond what the untransformed value would occupy. An extension whose encode stages expand a
+     * value in proportion to its length overrides this to account for that expansion; by default the
+     * value-length-independent {@link #encodePadding()} applies.
+     *
+     * @param length  the length of the untransformed value
+     *
+     * @return the additional byte count (0 if this extension's encode stages never expand a value)
+     */
+    default int encodePadding(
+        int length)
+    {
+        return encodePadding();
     }
 }

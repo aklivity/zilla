@@ -15,6 +15,7 @@
 package io.aklivity.zilla.runtime.model.core.internal;
 
 import java.util.List;
+import java.util.function.IntUnaryOperator;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.engine.model.ModelEnvelope;
@@ -43,7 +44,7 @@ final class StringExtModelPipeline extends CoreExtModelPipeline
         boolean lenient,
         List<StringTransform> transforms,
         ModelEnvelope envelope,
-        int padding)
+        IntUnaryOperator padding)
     {
         super(handler, validator, lenient, envelope, padding);
         this.control = new Control();
