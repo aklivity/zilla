@@ -111,6 +111,15 @@ public class GroupIT
 
     @Test
     @Specification({
+        "${app}/partition.assignment.split/client",
+        "${app}/partition.assignment.split/server"})
+    public void shouldAssignGroupPartitionsToSingleMember() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/partition.assignment/client",
         "${app}/partition.assignment/server"})
     public void shouldAssignGroupPartition() throws Exception

@@ -19,12 +19,15 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
 
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.LongFunction;
 import java.util.function.LongUnaryOperator;
+import java.util.stream.Collectors;
+import java.util.stream.IntStream;
 
 import org.agrona.collections.IntHashSet;
 import org.agrona.collections.Object2ObjectHashMap;
@@ -188,6 +191,7 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
                 initialId,
                 affinity,
                 authorization,
+                consumerId,
                 topic,
                 partitions)::onConsumerMessage;
         }
@@ -636,20 +640,85 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
             long traceId,
             KafkaCacheServerConsumerStream stream)
         {
-            final TopicConsumer topicConsumer = assignments.get(stream.topic);
-            if (topicConsumer != null)
+            doConsumerAssignment(traceId, stream.topic);
+        }
+
+        private void onConsumerFanoutStreamClosed(
+            long traceId,
+            KafkaCacheServerConsumerStream stream)
+        {
+            if (streams.remove(stream))
             {
-                stream.doConsumerReplyData(traceId, COMPLETE, replyPad, EMPTY_OCTETS,
-                    ex -> ex.set((b, o, l) -> kafkaDataExRW.wrap(b, o, l)
-                        .typeId(kafkaTypeId)
-                        .consumer(c -> c.partitions(p -> topicConsumer
-                            .partitions.forEach(np -> p.item(tp -> tp.partitionId(np))))
-                            .assignments(a -> topicConsumer.consumers.forEach(u ->
-                                a.item(ua -> ua.consumerId(u.consumerId).partitions(p -> u.partitions
-                                    .forEach(np ->
-                                        p.item(tp -> tp.partitionId(np))))))))
-                        .build()
-                        .sizeof()));
+                doConsumerAssignment(traceId, stream.topic);
+            }
+        }
+
+        private int[] sorted(
+            IntHashSet partitions)
+        {
+            return partitions.stream().mapToInt(Integer::intValue).sorted().toArray();
+        }
+
+        private void doConsumerAssignment(
+            long traceId,
+            String topic)
+        {
+            final TopicConsumer topicConsumer = assignments.get(topic);
+
+            final List<KafkaCacheServerConsumerStream> local = streams.stream()
+                .filter(s -> s.topic.equals(topic) && StreamState.replyOpened(s.state) && !StreamState.replyClosed(s.state))
+                .sorted(Comparator.comparing(s -> s.consumerId))
+                .collect(Collectors.toList());
+
+            if (topicConsumer != null && !local.isEmpty())
+            {
+                final int[] partitionIds = sorted(topicConsumer.partitions);
+                final int streamCount = local.size();
+                final int partitionsPerStream = partitionIds.length / streamCount;
+                final int extraPartitions = partitionIds.length % streamCount;
+
+                final List<TopicPartition> splits = new ArrayList<>();
+                int partitionIndex = 0;
+                for (int streamIndex = 0; streamIndex < streamCount; streamIndex++)
+                {
+                    final int count = partitionsPerStream + (streamIndex < extraPartitions ? 1 : 0);
+                    final IntHashSet split = new IntHashSet();
+                    for (int i = 0; i < count; i++)
+                    {
+                        split.add(partitionIds[partitionIndex++]);
+                    }
+                    splits.add(new TopicPartition(local.get(streamIndex).consumerId, topic, split));
+                }
+
+                final List<TopicPartition> consumersByTopic = new ArrayList<>();
+                topicConsumer.consumers.forEach(c ->
+                {
+                    if (c.consumerId.equals(consumerId))
+                    {
+                        consumersByTopic.addAll(splits);
+                    }
+                    else
+                    {
+                        consumersByTopic.add(c);
+                    }
+                });
+
+                for (int streamIndex = 0; streamIndex < streamCount; streamIndex++)
+                {
+                    final TopicPartition split = splits.get(streamIndex);
+
+                    local.get(streamIndex).doConsumerReplyData(traceId, COMPLETE, replyPad, EMPTY_OCTETS,
+                        ex -> ex.set((b, o, l) -> kafkaDataExRW.wrap(b, o, l)
+                            .typeId(kafkaTypeId)
+                            .consumer(c -> c
+                                .partitions(p -> IntStream.of(sorted(split.partitions))
+                                    .forEach(np -> p.item(tp -> tp.partitionId(np))))
+                                .assignments(a -> consumersByTopic.forEach(u ->
+                                    a.item(ua -> ua.consumerId(u.consumerId).partitions(p -> IntStream.of(sorted(u.partitions))
+                                        .forEach(np -> p.item(tp -> tp.partitionId(np))))))))
+                            .build()
+                            .sizeof()));
+                }
             }
         }
 
@@ -965,10 +1034,9 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
 
             topicAssignments.forEach(ta ->
             {
-                KafkaCacheServerConsumerStream stream =
-                    streams.stream().filter(s -> s.topic.equals(ta.topic().asString())).findFirst().get();
-                IntHashSet partitions = new IntHashSet();
-                List<TopicPartition> topicConsumers = new ArrayList<>();
+                final String topic = ta.topic().asString();
+                final IntHashSet partitions = new IntHashSet();
+                final List<TopicPartition> topicConsumers = new ArrayList<>();
 
                 if (KafkaConfiguration.DEBUG_CONSUMER)
                 {
@@ -976,32 +1044,16 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
                     ta.partitions().forEach(np -> System.out.printf("%s\n", np));
                 }
 
-                stream.doConsumerReplyData(traceId, flags, replyPad, EMPTY_OCTETS,
-                    ex -> ex.set((b, o, l) -> kafkaDataExRW.wrap(b, o, l)
-                        .typeId(kafkaTypeId)
-                        .consumer(c -> c.partitions(p -> ta
-                            .partitions()
-                            .forEach(np ->
-                            {
-                                partitions.add(np.partitionId());
-                                p.item(tp -> tp.partitionId(np.partitionId()));
-                            }))
-                            .assignments(a -> ta.userdata().forEach(u ->
-                            {
-                                final IntHashSet consumerTopicPartitions = new IntHashSet();
-                                a.item(ua -> ua.consumerId(u.consumerId()).partitions(p -> u.partitions()
-                                    .forEach(np ->
-                                    {
-                                        consumerTopicPartitions.add(np.partitionId());
-                                        p.item(tp -> tp.partitionId(np.partitionId()));
-                                    })));
-                                topicConsumers.add(new TopicPartition(u.consumerId().asString(), ta.topic().asString(),
-                                    consumerTopicPartitions));
-                            })))
-                        .build()
-                        .sizeof()));
+                ta.partitions().forEach(np -> partitions.add(np.partitionId()));
+                ta.userdata().forEach(u ->
+                {
+                    final IntHashSet consumerTopicPartitions = new IntHashSet();
+                    u.partitions().forEach(np -> consumerTopicPartitions.add(np.partitionId()));
+                    topicConsumers.add(new TopicPartition(u.consumerId().asString(), topic, consumerTopicPartitions));
+                });
 
-                assignments.put(ta.topic().asString(), new TopicConsumer(partitions, topicConsumers));
+                assignments.put(topic, new TopicConsumer(partitions, topicConsumers));
+                doConsumerAssignment(traceId, topic);
             });
 
             streams.forEach(s -> s.offsetCommit.onOffsetCommitAssigned(traceId));
@@ -1172,6 +1224,7 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
         private final KafkaCacheServerConsumerFanout fanout;
         private final KafkaOffsetCommitStream offsetCommit;
         private final MessageConsumer sender;
+        private final String consumerId;
         private final String topic;
         private final List<Integer> partitions;
         private final long originId;
@@ -1203,11 +1256,13 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
             long initialId,
             long affinity,
             long authorization,
+            String consumerId,
             String topic,
             List<Integer> partitions)
         {
             this.fanout = fanout;
             this.sender = sender;
+            this.consumerId = consumerId;
             this.originId = originId;
             this.routedId = routedId;
             this.initialId = initialId;
@@ -1523,6 +1578,7 @@ public final class KafkaCacheServerConsumerFactory implements BindingHandler
             doConsumerReplyAbort(traceId);
 
             offsetCommit.cleanup(traceId);
+            fanout.onConsumerFanoutStreamClosed(traceId, this);
         }
     }
 

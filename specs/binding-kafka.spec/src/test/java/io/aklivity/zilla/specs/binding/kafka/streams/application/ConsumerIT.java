@@ -48,6 +48,15 @@ public class ConsumerIT
 
     @Test
     @Specification({
+        "${app}/partition.assignment.split/client",
+        "${app}/partition.assignment.split/server"})
+    public void shouldSplitPartitionAssignmentAcrossConsumers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/partition.assignment.window.before.begin/client",
         "${app}/partition.assignment.window.before.begin/server"})
     public void shouldPartitionAssignmentWindowBeforeBegin() throws Exception
