@@ -134,7 +134,7 @@ class Rfc7520VectorsTest
     }
 
     @Test
-    void shouldRejectHmacIntegrityProtection() throws Exception
+    void shouldRejectHmacTokenWithAsymmetricKey() throws Exception
     {
         Jws jws = Jws.parse(HMAC_TOKEN);
 

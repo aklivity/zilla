@@ -21,6 +21,8 @@ import java.io.ByteArrayInputStream;
 import java.security.PrivateKey;
 import java.util.Map;
 
+import javax.crypto.SecretKey;
+
 import jakarta.json.Json;
 import jakarta.json.JsonConfig;
 import jakarta.json.JsonException;
@@ -71,14 +73,18 @@ public final class Jws
         String keyId,
         String payload) throws JwtException
     {
-        JsonObjectBuilder header = Json.createObjectBuilder().add("alg", algorithm.joseName());
-        if (keyId != null)
-        {
-            header.add("kid", keyId);
-        }
+        String signingInput = signingInput(algorithm, keyId, payload);
 
-        String signingInput = Base64Url.encode(header.build().toString().getBytes(UTF_8)) +
-            "." + Base64Url.encode(payload.getBytes(UTF_8));
+        return signingInput + "." + Base64Url.encode(algorithm.sign(key, signingInput.getBytes(US_ASCII)));
+    }
+
+    public static String sign(
+        JwsAlgorithm algorithm,
+        SecretKey key,
+        String keyId,
+        String payload) throws JwtException
+    {
+        String signingInput = signingInput(algorithm, keyId, payload);
 
         return signingInput + "." + Base64Url.encode(algorithm.sign(key, signingInput.getBytes(US_ASCII)));
     }
@@ -125,7 +131,12 @@ public final class Jws
         byte[] input = signingInput.getBytes(US_ASCII);
         byte[] signature = decodeSignature();
 
-        return signature != null && algorithm.verify(key.publicKey(), input, signature) ? payload : null;
+        boolean verified = signature != null &&
+            (algorithm.symmetric()
+                ? algorithm.verify(key.secretKey(), input, signature)
+                : algorithm.verify(key.publicKey(), input, signature));
+
+        return verified ? payload : null;
     }
 
     private Jws(
@@ -142,6 +153,21 @@ public final class Jws
         this.algorithm = algorithm;
         this.keyId = keyId;
         this.payload = payload;
+    }
+
+    private static String signingInput(
+        JwsAlgorithm algorithm,
+        String keyId,
+        String payload)
+    {
+        JsonObjectBuilder header = Json.createObjectBuilder().add("alg", algorithm.joseName());
+        if (keyId != null)
+        {
+            header.add("kid", keyId);
+        }
+
+        return Base64Url.encode(header.build().toString().getBytes(UTF_8)) +
+            "." + Base64Url.encode(payload.getBytes(UTF_8));
     }
 
     private byte[] decodeSignature()
