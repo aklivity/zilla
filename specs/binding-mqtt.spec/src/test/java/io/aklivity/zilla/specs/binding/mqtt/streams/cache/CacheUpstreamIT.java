@@ -93,6 +93,15 @@ public class CacheUpstreamIT
 
     @Test
     @Specification({
+        "${upstream}/publish.qos0.skip.overwritten.messages.queued.on.stream/client",
+        "${upstream}/publish.qos0.skip.overwritten.messages.queued.on.stream/server"})
+    public void shouldPublishQos0SkipOverwrittenMessagesQueuedOnStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${upstream}/publish.qos1.many.messages/client",
         "${upstream}/publish.qos1.many.messages/server"})
     public void shouldPublishQos1ManyMessages() throws Exception

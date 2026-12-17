@@ -2271,9 +2271,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 subscribeQos = Math.max(subscribeQos, subscription.qos);
             }
 
-            final int publishQos = delivery.message.publish().qos();
-
-            return Math.min(publishQos, subscribeQos);
+            return Math.min(delivery.message.qos, subscribeQos);
         }
 
         private void unsubscribe()
@@ -2879,42 +2877,45 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final Message message = outbound.message;
                 final int remaining = message.payloadLength - outbound.offset;
                 final boolean init = outbound.offset == 0;
-                final int available = (int) (initialMax - (initialSeq - initialAck)) - initialPad;
-                final int permitted = Math.min(remaining, available);
-                final Flyweight initialExtension = init ? publishDataEx(outbound, remaining - permitted) : emptyRO;
-                final int length = Math.min(permitted, frameCapacity(initialExtension));
-
                 final boolean expired = init && !message.valid();
+
                 if (expired)
                 {
                     queue.poll();
                     outbound.complete();
                 }
-
-                progress = expired || available >= 0 && (length > 0 || remaining == 0 && init);
-
-                if (progress && !expired)
+                else
                 {
-                    final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
-                    final Flyweight extension = init ? publishDataEx(outbound, remaining - length) : emptyRO;
+                    final int available = (int) (initialMax - (initialSeq - initialAck)) - initialPad;
+                    final int permitted = Math.min(remaining, available);
+                    final Flyweight initialExtension = init ? publishDataEx(outbound, remaining - permitted) : emptyRO;
+                    final int length = Math.min(permitted, frameCapacity(initialExtension));
 
-                    doData(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L, 0L,
-                        flags, length + initialPad, message.buffer, message.payloadOffset() + outbound.offset, length,
-                        extension);
-                    initialSeq += length + initialPad;
-                    outbound.offset += length;
+                    progress = available >= 0 && (length > 0 || remaining == 0 && init);
 
-                    if (length == remaining)
+                    if (progress)
                     {
-                        queue.poll();
-                        outbound.endSeq = initialSeq;
-                        if (qos == 0)
+                        final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
+                        final Flyweight extension = init ? publishDataEx(outbound, remaining - length) : emptyRO;
+
+                        doData(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L,
+                            0L, flags, length + initialPad, message.buffer, message.payloadOffset() + outbound.offset, length,
+                            extension);
+                        initialSeq += length + initialPad;
+                        outbound.offset += length;
+
+                        if (length == remaining)
                         {
-                            outbound.complete();
-                        }
-                        else
-                        {
-                            unacknowledged.add(outbound);
+                            queue.poll();
+                            outbound.endSeq = initialSeq;
+                            if (qos == 0)
+                            {
+                                outbound.complete();
+                            }
+                            else
+                            {
+                                unacknowledged.add(outbound);
+                            }
                         }
                     }
                 }
@@ -3098,42 +3099,45 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 final Message message = outbound.message;
                 final int remaining = message.payloadLength - outbound.offset;
                 final boolean init = outbound.offset == 0;
-                final int available = (int) (initialMax - (initialSeq - initialAck)) - initialPad;
-                final int permitted = Math.min(remaining, available);
-                final Flyweight initialExtension = init ? peerDataEx(outbound, remaining - permitted) : emptyRO;
-                final int length = Math.min(permitted, frameCapacity(initialExtension));
-
                 final boolean expired = init && !message.valid();
+
                 if (expired)
                 {
                     queue.poll();
                     outbound.complete();
                 }
-
-                progress = expired || available >= 0 && (length > 0 || remaining == 0 && init);
-
-                if (progress && !expired)
+                else
                 {
-                    if (init && sync)
+                    final int available = (int) (initialMax - (initialSeq - initialAck)) - initialPad;
+                    final int permitted = Math.min(remaining, available);
+                    final Flyweight initialExtension = init ? peerDataEx(outbound, remaining - permitted) : emptyRO;
+                    final int length = Math.min(permitted, frameCapacity(initialExtension));
+
+                    progress = available >= 0 && (length > 0 || remaining == 0 && init);
+
+                    if (progress)
                     {
-                        outbound.packetId = allocatePacketId();
-                        inFlight.put(outbound.packetId, outbound);
-                    }
+                        if (init && sync)
+                        {
+                            outbound.packetId = allocatePacketId();
+                            inFlight.put(outbound.packetId, outbound);
+                        }
 
-                    final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
-                    final Flyweight extension = init ? peerDataEx(outbound, remaining - length) : emptyRO;
+                        final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
+                        final Flyweight extension = init ? peerDataEx(outbound, remaining - length) : emptyRO;
 
-                    doData(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L, 0L,
-                        flags, length + initialPad, message.buffer, message.payloadOffset() + outbound.offset, length,
-                        extension);
-                    initialSeq += length + initialPad;
-                    outbound.offset += length;
+                        doData(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L,
+                            0L, flags, length + initialPad, message.buffer, message.payloadOffset() + outbound.offset, length,
+                            extension);
+                        initialSeq += length + initialPad;
+                        outbound.offset += length;
 
-                    if (length == remaining)
-                    {
-                        queue.poll();
-                        outbound.endSeq = initialSeq;
-                        unacknowledged.add(outbound);
+                        if (length == remaining)
+                        {
+                            queue.poll();
+                            outbound.endSeq = initialSeq;
+                            unacknowledged.add(outbound);
+                        }
                     }
                 }
             }

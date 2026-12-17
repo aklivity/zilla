@@ -438,6 +438,17 @@ public class MqttCacheIT
     }
 
     @Test
+    @Configuration("cache.publish.async.yaml")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${downstream}/publish.qos0.many.messages.upstream.stream.pending/client",
+        "${upstream}/publish.qos0.skip.overwritten.messages.queued.on.stream/server"})
+    public void shouldPublishQos0SkipOverwrittenMessagesQueuedOnStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("cache.publish.sync.yaml")
     @Specification({
         "${downstream}/publish.qos1.deliver.two.messages.in.order/client",
