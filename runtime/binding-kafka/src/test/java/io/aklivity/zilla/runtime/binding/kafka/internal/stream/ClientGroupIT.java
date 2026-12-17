@@ -141,6 +141,16 @@ public class ClientGroupIT
     @Configuration("client.yaml")
     @Specification({
         "${app}/leader.assignment/client",
+        "${net}/coordinator.not.available.on.join.group/server"})
+    public void shouldHandleCoordinatorNotAvailableOnJoinGroupError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/leader.assignment/client",
         "${net}/coordinator.reject.invalid.consumer/server"})
     public void shouldRejectInvalidConsumer() throws Exception
     {
