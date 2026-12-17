@@ -11,6 +11,8 @@
 **Closed issues:**
 
 - common-jwt: JWK Set, oct keys and HMAC JWS algorithms [\#3820](https://github.com/aklivity/zilla/issues/3820) ([jfallows](https://github.com/jfallows))
+- Model core extension padding cannot depend on the value length [\#3852](https://github.com/aklivity/zilla/issues/3852) ([jfallows](https://github.com/jfallows))
+- kafka-a2a remote\_server fetches the request topic with authorization 0 [\#3853](https://github.com/aklivity/zilla/issues/3853) ([jfallows](https://github.com/jfallows))
 
 **Merged pull requests:**
 
@@ -32,6 +34,8 @@
 - fix\(guard-jwt\): accept a key that does not declare an algorithm [\#3843](https://github.com/aklivity/zilla/pull/3843) ([jfallows](https://github.com/jfallows))
 - fix\(guard-jwt\): skip the audience check when no audience is configured [\#3846](https://github.com/aklivity/zilla/pull/3846) ([ankitk-me](https://github.com/ankitk-me))
 - build: retry server errors from remote repositories in maven.config [\#3847](https://github.com/aklivity/zilla/pull/3847) ([jfallows](https://github.com/jfallows))
+- fix\(model-core\): size extension padding by value length [\#3854](https://github.com/aklivity/zilla/pull/3854) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka-a2a\): authorize the request topic fetch through the entry [\#3855](https://github.com/aklivity/zilla/pull/3855) ([jfallows](https://github.com/jfallows))
 
 ## [2.8.5](https://github.com/aklivity/zilla/tree/2.8.5) (2026-12-16)
 
