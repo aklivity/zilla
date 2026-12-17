@@ -1,0 +1,213 @@
+#
+# Copyright 2021-2026 Aklivity Inc.
+#
+# Aklivity licenses this file to you under the Apache License,
+# version 2.0 (the "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at:
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+
+property networkConnectWindow 8192
+
+
+property newRequestId ${kafka:newRequestId()}
+property fetchWaitMax 500
+property fetchBytesMax 65535
+property partitionBytesMax 8192
+
+connect "zilla://streams/net0"
+  option zilla:window ${networkConnectWindow}
+  option zilla:transmission "duplex"
+  option zilla:byteorder "network"
+
+connected
+
+write  23                                # size
+       10s                               # find coordinator
+       3s                                # v3
+       ${newRequestId}
+       5s "zilla"                        # client id
+       [0x00]                           # tagged fields
+       [0x05] "test"                     # "session" coordinator key
+       [0x00]                            # coordinator group type
+       [0x00]                           # tagged fields
+
+read  45                                 # size
+      (int:newRequestId)
+      [0x00]                            # tagged fields
+      0                                  # throttle time
+      0s                                 # no error
+      [0x05] "none"                      # error message none
+      0                                  # coordinator node
+      [0x14] "broker1.example.com"       # host
+      9092                               # port
+      [0x00]                            # tagged fields
+
+read notify ROUTED_CLUSTER_SERVER
+
+connect await ROUTED_CLUSTER_SERVER
+        "zilla://streams/net0"
+  option zilla:window ${networkConnectWindow}
+  option zilla:transmission "duplex"
+  option zilla:byteorder "network"
+
+connected
+
+write 116                                                # size
+      32s                                                # describe configs
+      4s                                                 # v4
+      ${newRequestId}
+      5s "zilla"                                         # client id
+      [0x00]                            # tagged fields
+      [0x02]                                             # resources
+        [0x04]                                           # broker resource
+        [0x02] "0"                                       # "node" topic
+        [0x04]                                           # configs
+          [0x1d] "group.min.session.timeout.ms"          # name
+          [0x1d] "group.max.session.timeout.ms"          # name
+          [0x21] "group.initial.rebalance.delay.ms"      # name
+          [0x00]                        # tagged fields
+     [0x00]                                             # include synonyms
+     [0x00]                             # include documentation
+     [0x00]                             # tagged fields
+
+read 144                                                 # size
+      (int:newRequestId)
+      [0x00]                            # tagged fields
+      0
+      [0x02]                                             # resources
+        0s                                               # no error
+        [0x00]                                           # error message
+        [0x04]                                           # broker resource
+        [0x02] "0"                                       # "0" nodeId
+        [0x04]                                           # configs
+          [0x1d] "group.min.session.timeout.ms"          # name
+          [0x05] "6000"                                  # value
+          [0x00]                                          # not read only
+          [0x00]                                          # config source
+          [0x00]                                          # not sensitive
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x1d] "group.max.session.timeout.ms"           # name
+          [0x06] "30000"                                  # value
+          [0x00]                                          # not read only
+          [0x00]                                          # config source
+          [0x00]                                          # not sensitive
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x21] "group.initial.rebalance.delay.ms"       # name
+          [0x02] "0"                                      # value
+          [0x00]                                          # not read only
+          [0x00]                                          # config source
+          [0x00]                                          # not sensitive
+          [0x01]                                          # synonyms
+          [0x00]                        # config type
+          [0x00]                        # documentation
+          [0x00]                        # tagged fields
+          [0x00]                        # tagged fields
+          [0x00]                        # tagged fields
+
+write 74                               # size
+      11s                               # join group
+      6s                                # v6
+      ${newRequestId}
+      5s "zilla"                        # client id
+      [0x00]                            # tagged fields
+      [0x05] "test"                     # consumer group
+      30000                             # session timeout
+      4000                              # rebalance timeout
+      [0x01]                            # consumer group member
+      [0x06] "zilla"                            # group instance id
+      [0x09] "consumer"                 # protocol type
+      [0x02]                            # group protocol
+        [0x0b] "highlander"                  # protocol name
+        [0x0f]                               # metadata size
+        ${kafka:randomBytes(14)}             # metadata
+        [0x00]                          # tagged fields
+        [0x00]                          # tagged fields
+
+read  30                                                # size
+      (int:newRequestId)
+      [0x00]                            # tagged fields
+      0                                                 # throttle time
+      79s                                               # member id required
+      -1                                                # generated id
+      [0x01]                                            # protocol name
+      [0x01]                                            # leader id
+      [0x0b] "memberId-1"                               # consumer member group id
+      [0x01]                                            # members
+      [0x00]                            # tagged fields
+
+write 84                               # size
+      11s                               # join group
+      6s                                # v6
+      ${newRequestId}
+      5s "zilla"                        # client id
+      [0x00]                            # tagged fields
+      [0x05] "test"                     # consumer group
+      30000                             # session timeout
+      4000                              # rebalance timeout
+      [0x0b] "memberId-1"               # consumer group member
+      [0x06] "zilla"                            # group instance id
+      [0x09] "consumer"                 # protocol type
+      [0x02]                            # group protocol
+        [0x0b] "highlander"                  # protocol name
+        [0x0f]                               # metadata size
+        ${kafka:randomBytes(14)}             # metadata
+        [0x00]                          # tagged fields
+        [0x00]                          # tagged fields
+
+read  83                                               # size
+      (int:newRequestId)
+      [0x00]                            # tagged fields
+      0                                                 # throttle time
+      0s                                                # no error
+      0                                                 # generated id
+      [0x0b] "highlander"                               # protocol name
+      [0x0b] "memberId-1"                               # leader id
+      [0x0b] "memberId-1"                               # consumer member group id
+      [0x02]                                            # members
+         [0x0b] "memberId-1"                               # consumer member group id
+         [0x06] "zilla"                                   # group instance id
+         [0x0f]                                            # metadata size
+         2s                                                # version
+         0                                                 # topics
+         0                                                 # userdata
+         0                                                 # partitions
+         [0x00]                         # tagged fields
+         [0x00]                         # tagged fields
+
+write 57                                            # size
+      14s                                           # sync group
+      4s                                            # v4
+      ${newRequestId}
+      5s "zilla"                                    # client id
+      [0x00]                            # tagged fields
+      [0x05] "test"                                 # consumer group
+      0                                             # generation id
+      [0x0b] "memberId-1"                           # consumer member group id
+      [0x06] "zilla"                         # group instance id
+      [0x02]                                        # assignments
+        [0x0b] "memberId-1"                          # consumer member group id
+        [0x01]                                       # metadata
+        [0x00]                          # tagged fields
+        [0x00]                          # tagged fields
+
+read  13                                                # size
+      (int:newRequestId)
+      [0x00]                            # tagged fields
+      0                                                 # throttle time
+      0s                                                # no error
+      [0x01]                                            # assignment
+      [0x00]                            # tagged fields
