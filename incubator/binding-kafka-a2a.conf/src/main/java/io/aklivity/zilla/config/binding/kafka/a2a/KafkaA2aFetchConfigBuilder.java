@@ -1,0 +1,57 @@
+/*
+ * Copyright 2021-2026 Aklivity Inc
+ *
+ * Licensed under the Aklivity Community License (the "License"); you may not use
+ * this file except in compliance with the License.  You may obtain a copy of the
+ * License at
+ *
+ *   https://www.aklivity.io/aklivity-community-license/
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+ * specific language governing permissions and limitations under the License.
+ */
+package io.aklivity.zilla.config.binding.kafka.a2a;
+
+import java.util.function.Function;
+
+import io.aklivity.zilla.config.engine.ConfigBuilder;
+
+public final class KafkaA2aFetchConfigBuilder<T> extends ConfigBuilder<T, KafkaA2aFetchConfigBuilder<T>>
+{
+    private final Function<KafkaA2aFetchConfig, T> mapper;
+
+    private KafkaA2aAuthorizationConfig authorization;
+
+    KafkaA2aFetchConfigBuilder(
+        Function<KafkaA2aFetchConfig, T> mapper)
+    {
+        this.mapper = mapper;
+    }
+
+    @Override
+    @SuppressWarnings("unchecked")
+    protected Class<KafkaA2aFetchConfigBuilder<T>> thisType()
+    {
+        return (Class<KafkaA2aFetchConfigBuilder<T>>) getClass();
+    }
+
+    public KafkaA2aFetchConfigBuilder<T> authorization(
+        KafkaA2aAuthorizationConfig authorization)
+    {
+        this.authorization = authorization;
+        return this;
+    }
+
+    public KafkaA2aAuthorizationConfigBuilder<KafkaA2aFetchConfigBuilder<T>> authorization()
+    {
+        return KafkaA2aAuthorizationConfig.builder(this::authorization);
+    }
+
+    @Override
+    public T build()
+    {
+        return mapper.apply(new KafkaA2aFetchConfig(authorization));
+    }
+}

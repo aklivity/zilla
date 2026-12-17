@@ -101,6 +101,16 @@ public class KafkaA2aRemoteServerIT
     }
 
     @Test
+    @Configuration("remote.server.fetch.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.fetch.authorization/server",
+        "${app}/send.message/server"})
+    public void shouldFetchRequestsWithAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("remote.server.authorization.yaml")
     @Specification({
         "${kafka}/send.message.credentials/server",

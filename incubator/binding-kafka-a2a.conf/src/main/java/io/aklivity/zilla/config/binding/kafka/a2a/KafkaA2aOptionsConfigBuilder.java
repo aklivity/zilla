@@ -26,6 +26,7 @@ public final class KafkaA2aOptionsConfigBuilder<T> extends ConfigBuilder<T, Kafk
     private String acks = KafkaA2aOptionsConfig.ACKS_DEFAULT;
     private KafkaA2aCorrelationConfig correlation = KafkaA2aOptionsConfig.DEFAULT.correlation;
     private KafkaA2aAuthorizationConfig authorization;
+    private KafkaA2aFetchConfig fetch;
 
     KafkaA2aOptionsConfigBuilder(
         Function<OptionsConfig, T> mapper)
@@ -71,9 +72,21 @@ public final class KafkaA2aOptionsConfigBuilder<T> extends ConfigBuilder<T, Kafk
         return KafkaA2aAuthorizationConfig.builder(this::authorization);
     }
 
+    public KafkaA2aOptionsConfigBuilder<T> fetch(
+        KafkaA2aFetchConfig fetch)
+    {
+        this.fetch = fetch;
+        return this;
+    }
+
+    public KafkaA2aFetchConfigBuilder<KafkaA2aOptionsConfigBuilder<T>> fetch()
+    {
+        return KafkaA2aFetchConfig.builder(this::fetch);
+    }
+
     @Override
     public T build()
     {
-        return mapper.apply(new KafkaA2aOptionsConfig(acks, correlation, authorization));
+        return mapper.apply(new KafkaA2aOptionsConfig(acks, correlation, authorization, fetch));
     }
 }

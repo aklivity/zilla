@@ -266,6 +266,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final long exitId;
         private long initialId;
         private long replyId;
+        private long authorization;
 
         private MessageConsumer kafka;
         private KafkaRequestDecoder decoder;
@@ -314,7 +315,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private void initiate(
             long traceId)
         {
-            doKafkaBegin(traceId, 0L, 0L);
+            authorization = binding.authorizeFetch(traceId);
+            doKafkaBegin(traceId, authorization, 0L);
         }
 
         private void doKafkaBegin(
@@ -417,7 +419,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             long traceId)
         {
             cancelReconnect();
-            cleanup(traceId, 0L);
+            cleanup(traceId, authorization);
         }
 
         private void reconnect(
