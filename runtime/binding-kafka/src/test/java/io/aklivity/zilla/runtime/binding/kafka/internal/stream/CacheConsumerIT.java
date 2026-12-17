@@ -105,6 +105,16 @@ public class CacheConsumerIT
     @Test
     @Configuration("cache.when.topic.yaml")
     @Specification({
+        "${app}/acknowledge.message.offset.after.split/client",
+        "${app}/commit.acknowledge.message.offset.after.split/server"})
+    public void shouldCommitAcknowledgeMessageOffsetAfterSplit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.when.topic.yaml")
+    @Specification({
         "${app}/acknowledge.message.offset.before.join/client",
         "${app}/commit.acknowledge.message.offset.before.join/server"})
     public void shouldCommitAcknowledgeMessageOffsetBeforeJoin() throws Exception
