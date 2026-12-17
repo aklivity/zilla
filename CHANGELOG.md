@@ -1,5 +1,38 @@
 # Changelog
 
+## [Unreleased](https://github.com/aklivity/zilla/tree/HEAD)
+
+[Full Changelog](https://github.com/aklivity/zilla/compare/2.8.5...HEAD)
+
+**Fixed bugs:**
+
+- guard-jwt: engine worker crashes when audience is not configured [\#3844](https://github.com/aklivity/zilla/issues/3844) ([ankitk-me](https://github.com/ankitk-me))
+
+**Closed issues:**
+
+- common-jwt: JWK Set, oct keys and HMAC JWS algorithms [\#3820](https://github.com/aklivity/zilla/issues/3820) ([jfallows](https://github.com/jfallows))
+
+**Merged pull requests:**
+
+- fix\(binding-mqtt\): process a SUBSCRIBE received before the session stream has window [\#3818](https://github.com/aklivity/zilla/pull/3818) ([jfallows](https://github.com/jfallows))
+- feat\(common-jwt\): oct keys, HMAC JWS algorithms and JWK Sets [\#3821](https://github.com/aklivity/zilla/pull/3821) ([jfallows](https://github.com/jfallows))
+- build: restore the a2a and agui modules in the docker image [\#3823](https://github.com/aklivity/zilla/pull/3823) ([jfallows](https://github.com/jfallows))
+- fix\(binding-a2a-kafka\): acquire guard credentials before correlating [\#3824](https://github.com/aklivity/zilla/pull/3824) ([jfallows](https://github.com/jfallows))
+- feat\(examples\): add a2a.kafka.proxy [\#3826](https://github.com/aklivity/zilla/pull/3826) ([jfallows](https://github.com/jfallows))
+- fix\(binding-a2a\): budget the a2a server and client framing in the app window padding [\#3827](https://github.com/aklivity/zilla/pull/3827) ([jfallows](https://github.com/jfallows))
+- test\(binding-mqtt-kafka\): order the two subscribe streams of the resume scenarios [\#3830](https://github.com/aklivity/zilla/pull/3830) ([jfallows](https://github.com/jfallows))
+- ci: list the example directories without a third-party container action [\#3831](https://github.com/aklivity/zilla/pull/3831) ([jfallows](https://github.com/jfallows))
+- ci\(examples\): cache the Hugging Face model for the tei embeddings examples [\#3832](https://github.com/aklivity/zilla/pull/3832) ([jfallows](https://github.com/jfallows))
+- ci\(examples\): fail the image cache job instead of saving a partial cache [\#3833](https://github.com/aklivity/zilla/pull/3833) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka-a2a\): reconnect the consumer stream after it is lost [\#3834](https://github.com/aklivity/zilla/pull/3834) ([jfallows](https://github.com/jfallows))
+- fix\(binding-kafka\): retry JoinGroup on COORDINATOR\_LOAD\_IN\_PROGRESS [\#3835](https://github.com/aklivity/zilla/pull/3835) ([jfallows](https://github.com/jfallows))
+- feat\(binding-kafka-a2a\): consume on every worker [\#3836](https://github.com/aklivity/zilla/pull/3836) ([jfallows](https://github.com/jfallows))
+- fix\(examples\): stop publishing nginx port 443 in http.proxy [\#3838](https://github.com/aklivity/zilla/pull/3838) ([jfallows](https://github.com/jfallows))
+- feat\(binding-kafka\): split a node's consumer assignment across its local consumers [\#3839](https://github.com/aklivity/zilla/pull/3839) ([jfallows](https://github.com/jfallows))
+- fix\(guard-jwt\): accept a key that does not declare an algorithm [\#3843](https://github.com/aklivity/zilla/pull/3843) ([jfallows](https://github.com/jfallows))
+- fix\(guard-jwt\): skip the audience check when no audience is configured [\#3846](https://github.com/aklivity/zilla/pull/3846) ([ankitk-me](https://github.com/ankitk-me))
+- build: retry server errors from remote repositories in maven.config [\#3847](https://github.com/aklivity/zilla/pull/3847) ([jfallows](https://github.com/jfallows))
+
 ## [2.8.5](https://github.com/aklivity/zilla/tree/2.8.5) (2026-12-16)
 
 [Full Changelog](https://github.com/aklivity/zilla/compare/2.8.4...2.8.5)
