@@ -257,59 +257,6 @@ scope protocol
             }
         }
 
-        scope metadata
-        {
-            struct MetadataRequest
-            {
-                int32 topicCount = 1;
-                string16 topicName;   // TODO: string array
-                int8 allow_auto_topic_creation = 0;
-            }
-
-            struct MetadataResponse
-            {
-                int32 correlationId;
-                int32 throttleTimeMillis;
-                int32 brokerCount;
-            }
-
-            struct BrokerMetadata
-            {
-                int32 nodeId;
-                string16 host;
-                int32 port;
-                string16 rack; // = null
-            }
-
-            struct MetadataResponsePart2
-            {
-                string16 clusterId;
-                int32 controllerId;
-                int32 topicCount;
-            }
-
-            struct TopicMetadata
-            {
-                int16 errorCode;
-                string16 topic;
-                int8 isInternal;
-                int32 partitionCount;
-            }
-
-            struct PartitionMetadata
-            {
-                int16 errorCode;
-                int32 partitionId;
-                int32 leader;
-                int32 replicaCount;
-                int32[replicaCount] replicas = null;
-                int32 inSyncReplicasCount;
-                int32[inSyncReplicasCount] inSyncReplicas = null;
-                int32 offlineReplicasCount;
-                int32[offlineReplicasCount] offlineReplicas = null;
-            }
-        }
-
         scope produce
         {
             struct ProduceRequest // v3
