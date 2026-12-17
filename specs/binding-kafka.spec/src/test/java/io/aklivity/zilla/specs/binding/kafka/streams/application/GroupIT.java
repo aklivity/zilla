@@ -192,6 +192,15 @@ public class GroupIT
 
     @Test
     @Specification({
+        "${app}/rebalance.protocol.highlander.padding/client",
+        "${app}/rebalance.protocol.highlander.padding/server"})
+    public void shouldRebalanceProtocolHighlanderWithPadding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/rebalance.protocol.highlander.heartbeat.unknown.member/client",
         "${app}/rebalance.protocol.highlander.heartbeat.unknown.member/server"})
     public void shouldRebalanceProtocolHighlanderOnHeartbeatUnknownMember() throws Exception
