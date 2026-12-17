@@ -56,6 +56,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.workers/client",
+        "${kafka}/send.message.workers/server"})
+    public void shouldSendMessageWithConsumerPerWorker() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.credentials/client",
         "${kafka}/send.message.credentials/server"})
     public void shouldSendMessageWithCredentials() throws Exception

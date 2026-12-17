@@ -32,10 +32,13 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 import io.aklivity.zilla.runtime.engine.test.internal.guard.TestGuardHandler;
 
 public class KafkaA2aRemoteServerIT
 {
+    private static final String ENGINE_WORKERS_NAME = "zilla.engine.workers";
+
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("app", "io/aklivity/zilla/specs/binding/kafka/a2a/streams/a2a")
         .addScriptRoot("kafka", "io/aklivity/zilla/specs/binding/kafka/a2a/streams/kafka");
@@ -82,6 +85,17 @@ public class KafkaA2aRemoteServerIT
         "${kafka}/send.message.consumer.aborted/server",
         "${app}/send.message/server"})
     public void shouldSendMessageAfterConsumerAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    @Specification({
+        "${kafka}/send.message.workers/server",
+        "${app}/send.message/server"})
+    public void shouldSendMessageWithConsumerPerWorker() throws Exception
     {
         k3po.finish();
     }
