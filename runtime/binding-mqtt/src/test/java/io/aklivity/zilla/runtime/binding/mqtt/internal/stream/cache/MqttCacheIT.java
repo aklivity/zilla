@@ -29,6 +29,7 @@ import org.junit.rules.Timeout;
 
 import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
+import io.aklivity.zilla.runtime.engine.namespace.NamespacedId;
 import io.aklivity.zilla.runtime.engine.router.RouteableContext;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
@@ -51,7 +52,8 @@ public class MqttCacheIT
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("network", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/network")
         .addScriptRoot("downstream", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/downstream")
-        .addScriptRoot("upstream", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/upstream");
+        .addScriptRoot("upstream", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/upstream")
+        .addScriptRoot("peer", "io/aklivity/zilla/specs/binding/mqtt/streams/cache/peer");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(10, SECONDS));
 
@@ -72,6 +74,7 @@ public class MqttCacheIT
     {
         TestRouter.affinityResolver = null;
         TestRouter.affinityIdsResolver = null;
+        TestRouter.routedResolver = null;
         TestRouter.ROUTEABLES.clear();
     }
 
@@ -456,6 +459,22 @@ public class MqttCacheIT
         "${upstream}/publish.qos0.skip.overwritten.while.fragmented/server"})
     public void shouldPublishQos0SkipOverwrittenWhileFragmented() throws Exception
     {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.expired.fragmented.yaml")
+    @Configure(name = ENGINE_ROUTER_NAME, value = "test")
+    @Configure(name = CACHE_RING_CAPACITY_NAME, value = "4096")
+    @Specification({
+        "${downstream}/subscribe.qos0.overwritten.while.fragmented/client",
+        "${peer}/subscribe.qos0.overwritten.while.fragmented/server"})
+    public void shouldSubscribeQos0SkipOverwrittenWhileFragmentedFromPeerOwner() throws Exception
+    {
+        TestRouter.affinityResolver = (keyHash, affinity) -> keyHash == "sensor/one".hashCode() ? PEER_AFFINITY : affinity;
+        TestRouter.routedResolver = (routedId, affinity) -> affinity == PEER_AFFINITY
+            ? NamespacedId.id(NamespacedId.namespaceId(routedId), engine.supplyLabelId("app1"))
+            : routedId;
         k3po.finish();
     }
 

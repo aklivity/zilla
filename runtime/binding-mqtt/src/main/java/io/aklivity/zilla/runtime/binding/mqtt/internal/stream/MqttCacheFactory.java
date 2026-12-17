@@ -3514,6 +3514,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
             if (consumed)
             {
+                if (assembling && !assemblyRegion.valid(assemblySequence))
+                {
+                    abandonAssembly();
+                    cache.expiredMetric.accept(1L);
+                }
+
                 if (assembling && payloadLength > 0)
                 {
                     assemblyRegion.buffer().putBytes(assemblyOffset, payloadBuffer, payloadOffset, payloadLength);
