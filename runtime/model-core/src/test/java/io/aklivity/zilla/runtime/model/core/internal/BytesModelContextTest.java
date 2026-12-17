@@ -184,7 +184,8 @@ public class BytesModelContextTest
             }
 
             @Override
-            public int decodePadding()
+            public int decodePadding(
+                int length)
             {
                 return padding;
             }

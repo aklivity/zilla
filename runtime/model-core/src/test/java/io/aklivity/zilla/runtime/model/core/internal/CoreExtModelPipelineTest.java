@@ -546,13 +546,15 @@ public class CoreExtModelPipelineTest
             }
 
             @Override
-            public int decodePadding()
+            public int decodePadding(
+                int length)
             {
                 return decodePadding;
             }
 
             @Override
-            public int encodePadding()
+            public int encodePadding(
+                int length)
             {
                 return encodePadding;
             }
