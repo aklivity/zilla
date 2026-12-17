@@ -635,6 +635,18 @@ public class CacheFetchIT
     @Test
     @Configuration("cache.yaml")
     @Specification({
+        "${app}/fetch.empty.partition/client",
+        "${app}/fetch.empty.partition/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldFetchEmptyPartition() throws Exception
+    {
+        partition.append(0L);
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
         "${app}/filter.key.sync/client",
         "${app}/filter.sync/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")

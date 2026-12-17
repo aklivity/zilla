@@ -830,4 +830,13 @@ public class FetchIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/fetch.empty.partition/client",
+        "${app}/fetch.empty.partition/server"})
+    public void shouldFetchEmptyPartition() throws Exception
+    {
+        k3po.finish();
+    }
 }

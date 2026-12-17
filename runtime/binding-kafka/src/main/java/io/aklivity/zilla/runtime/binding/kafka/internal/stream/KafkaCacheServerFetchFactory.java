@@ -882,7 +882,8 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
             final Array32FW<KafkaTransactionFW> transactions = kafkaFetchFlushEx.transactions();
 
             assert partitionId == partition.id();
-            assert partitionOffset >= 0L && partitionOffset >= this.partitionOffset;
+            // FLUSH carries the last offset covered, which is -1 for an empty partition
+            assert partitionOffset >= partition.nextOffset(defaultOffset) - 1L;
             assert stableOffset <= latestOffset;
 
             if (!transactions.isEmpty())

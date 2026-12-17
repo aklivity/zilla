@@ -680,4 +680,14 @@ public class ClientFetchIT
         k3po.finish();
     }
 
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/fetch.empty.partition/client",
+        "${net}/fetch.empty.partition/server"})
+    public void shouldFetchEmptyPartition() throws Exception
+    {
+        k3po.finish();
+    }
+
 }
