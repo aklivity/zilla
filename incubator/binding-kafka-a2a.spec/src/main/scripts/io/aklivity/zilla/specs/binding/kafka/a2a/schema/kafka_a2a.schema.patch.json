@@ -64,6 +64,7 @@
                             },
                             "entry": {
                                 "title": "Entry",
+                                "x-incubating": true,
                                 "type": "object",
                                 "properties": {
                                     "authorization": {
