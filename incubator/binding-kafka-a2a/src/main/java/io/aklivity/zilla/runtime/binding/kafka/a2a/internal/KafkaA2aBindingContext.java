@@ -18,8 +18,6 @@ import static io.aklivity.zilla.config.engine.KindConfig.REMOTE_SERVER;
 import static java.util.Collections.singletonMap;
 
 import java.util.Map;
-import java.util.function.LongConsumer;
-import java.util.function.LongPredicate;
 
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
@@ -34,11 +32,9 @@ final class KafkaA2aBindingContext implements BindingContext
 
     KafkaA2aBindingContext(
         KafkaA2aConfiguration config,
-        EngineContext context,
-        LongPredicate activate,
-        LongConsumer deactivate)
+        EngineContext context)
     {
-        this.factories = singletonMap(REMOTE_SERVER, new KafkaA2aRemoteServerFactory(config, context, activate, deactivate));
+        this.factories = singletonMap(REMOTE_SERVER, new KafkaA2aRemoteServerFactory(config, context));
     }
 
     @Override
