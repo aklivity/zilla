@@ -184,7 +184,8 @@ public class JwtGuardHandler implements GuardHandler
                 reason = "Token is expired.";
                 break authorize;
             }
-            if (issuer == null || !issuer.equals(this.issuer) || !audience.contains(this.audience))
+            if (issuer == null || !issuer.equals(this.issuer) ||
+                this.audience != null && !audience.contains(this.audience))
             {
                 reason = "Invalid issuer or audience.";
                 break authorize;
