@@ -86,26 +86,33 @@ read 52                                 # size
      30 "v=rmF9pqV8S7suAoZWja4dJRkFsKQ="
      0L                                 # session lifetime
 
-write 43                                # size
+write 38                                # size
       9s                                # offset fetch
-      5s                                # v0
+      6s                                # v6
       ${newRequestId}
       5s "zilla"                        # client id
-      8s "client-1"                     # group id
-      1                                 # topics
-        4s "test"                       # "test" topic
-        1                               # partitions
-            0                             # partition
+      [0x00]                            # tagged fields
+      [0x09] "client-1"                 # group id
+      [0x02]                            # topics
+        [0x05] "test"                   # "test" topic
+        [0x02]                          # partitions
+          0                             # partition
+        [0x00]                          # tagged fields
+      [0x00]                            # tagged fields
 
-read 57                                 # size
+read 49                                 # size
      (int:newRequestId)
+     [0x00]                             # tagged fields
      0                                  # throttle time ms
-     1                                  # topics
-       4s "test"                          # "test" topic
-       1                                  # partitions
+     [0x02]                             # topics
+       [0x05] "test"                      # "test" topic
+       [0x02]                             # partitions
          0                                   # partition index
          2L                                  # committed offset
          0                                   # committed leader epoch
-         9s "test-meta"                      # metadata
+         [0x0a] "test-meta"                  # metadata
          0s                                  # no error
-     0                                  # error code
+         [0x00]                         # tagged fields
+     [0x00]                             # tagged fields
+     0s                                 # error code
+     [0x00]                             # tagged fields

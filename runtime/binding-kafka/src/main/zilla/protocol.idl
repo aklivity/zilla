@@ -618,16 +618,17 @@ scope protocol
                 int16 errorCode;
             }
 
-            struct OffsetFetchRequest
+            struct OffsetFetchRequest // v6
             {
-                string16 groupId;
-                int32 topicCount;
+                varuint32 taggedFields;
+                varstring groupId;
+                varuint32n topicCount;
             }
 
             struct OffsetFetchTopicRequest
             {
-                string16 name;
-                int32 partitionsCount;
+                varstring name;
+                varuint32n partitionsCount;
             }
 
             struct OffsetFetchTopicPartitionRequest
@@ -635,17 +636,28 @@ scope protocol
                 int32 partitionIndex;
             }
 
+            struct OffsetFetchTopicRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct OffsetFetchRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
             struct OffsetFetchResponse
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
-                int32 topicCount;
+                varuint32n topicCount;
             }
 
             struct OffsetFetchTopicResponse
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct OffsetFetchPartitionResponse
@@ -653,13 +665,20 @@ scope protocol
                 int32 partitionIndex;
                 int64 committedOffset;
                 int32 committedLeaderEpoch;
-                string16 metadata = null;
+                varstring metadata = null;
                 int16 errorCode;
+                varuint32 taggedFields;
+            }
+
+            struct OffsetFetchTopicResponsePart2
+            {
+                varuint32 taggedFields;
             }
 
             struct OffsetFetchErrorResponse
             {
                 int16 code;
+                varuint32 taggedFields;
             }
         }
 

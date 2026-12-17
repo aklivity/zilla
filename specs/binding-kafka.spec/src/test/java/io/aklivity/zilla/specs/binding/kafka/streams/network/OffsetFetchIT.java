@@ -30,7 +30,7 @@ import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 public class OffsetFetchIT
 {
     private final K3poRule k3po = new K3poRule()
-        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/offset.fetch.v5");
+        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/offset.fetch.v6");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(5, SECONDS));
 

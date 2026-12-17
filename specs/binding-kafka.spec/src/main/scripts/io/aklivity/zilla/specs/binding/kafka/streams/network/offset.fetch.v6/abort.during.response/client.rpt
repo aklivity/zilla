@@ -39,23 +39,27 @@ write zilla:begin.ext ${proxy:beginEx()
                                .build()}
 connected
 
-write 43                                # size
+write 38                                # size
       9s                                # offset fetch
-      5s                                # v0
+      6s                                # v6
       ${firstRequestId}
       5s "zilla"                        # client id
-      8s "client-1"                       # group id
-      1                                 # topics
-        4s "test"                       # "test" topic
-        1                               # partitions
+      [0x00]                            # tagged fields
+      [0x09] "client-1"                 # group id
+      [0x02]                            # topics
+        [0x05] "test"                   # "test" topic
+        [0x02]                          # partitions
           0                             # partition
+        [0x00]                          # tagged fields
+      [0x00]                            # tagged fields
 
-read 952                                # size
+read 948                                # size
      (int:firstResponseId)
+     [0x00]                             # tagged fields
      0                                  # throttle time ms
-     1                                  # topics
-       4s "test"                          # "test" topic
-       32                                 # partitions
+     [0x02]                             # topics
+       [0x05] "test"                      # "test" topic
+       [0x21]                             # partitions
 
 read await RESPONSE_PARTIAL
 read notify APPLICATION_ABORTED
@@ -63,185 +67,226 @@ read notify APPLICATION_ABORTED
 read 0                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 1                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 2                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 3                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 4                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 5                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 6                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 7                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 8                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 9                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 10                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 11                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 12                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 13                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 14                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 15                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 16                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 17                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 18                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 19                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 20                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 21                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 22                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 23                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 24                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 25                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 26                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 27                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 28                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 29                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 30                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
 read 31                                  # partition index
      2L                                 # committed offset
      0                                  # committed leader epoch
-     9s "test-meta"                     # metadata
+     [0x0a] "test-meta"                 # metadata
      0s                                 # no error
+     [0x00]                             # tagged fields
+     [0x00]                             # tagged fields
 read 0s                                 # error code
+     [0x00]                             # tagged fields
 
-write 43                                # size
+write 38                                # size
       9s                                # offset fetch
-      5s                                # v0
+      6s                                # v6
       ${secondRequestId}
       5s "zilla"                        # client id
-      8s "client-2"                        # group id
-      1                                 # topics
-        4s "test"                       # "test" topic
-        1                               # partitions
+      [0x00]                            # tagged fields
+      [0x09] "client-2"                 # group id
+      [0x02]                            # topics
+        [0x05] "test"                   # "test" topic
+        [0x02]                          # partitions
           0                             # partition
+        [0x00]                          # tagged fields
+      [0x00]                            # tagged fields
 
-read 53                                 # size
+read 49                                 # size
      (int:secondResponseId)
+     [0x00]                             # tagged fields
      0                                  # throttle time ms
-     1                                  # topics
-       4s "test"                          # "test" topic
-       1                                  # partitions
+     [0x02]                             # topics
+       [0x05] "test"                      # "test" topic
+       [0x02]                             # partitions
          0                                   # partition index
          2L                                  # committed offset
          0                                   # committed leader epoch
-         9s "test-meta"                      # metadata
+         [0x0a] "test-meta"                  # metadata
          0s                                  # no error
+         [0x00]                         # tagged fields
+     [0x00]                             # tagged fields
      0s                                 # error code
+     [0x00]                             # tagged fields

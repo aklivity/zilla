@@ -38,22 +38,17 @@ read zilla:begin.ext ${proxy:matchBeginEx()
                               .build()}
 connected
 
-read  43                                # size
+read 38                                 # size
       9s                                # offset fetch
-      5s                                # v0
+      6s                                # v6
       (int:newRequestId)
       5s "zilla"                        # client id
-      8s "client-1"                     # group id
-      1                                 # topics
-        4s "test"                       # "test" topic
-        1                               # partitions
+      [0x00]                            # tagged fields
+      [0x09] "client-1"                 # group id
+      [0x02]                            # topics
+        [0x05] "test"                   # "test" topic
+        [0x02]                          # partitions
           0                             # partition
-
-write 26                                 # size
-      ${newRequestId}
-      0                                  # throttle time ms
-      1                                  # topics
-        4s "test"                          # "test" topic
-        0                                  # partitions
-      3s                                  # error code
+        [0x00]                          # tagged fields
+      [0x00]                            # tagged fields
 
