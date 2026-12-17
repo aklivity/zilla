@@ -7,6 +7,11 @@
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
+    "value": "mqtt.cache.expired.at.most.once"
+  },
+  {
+    "op": "add",
+    "path": "/$defs/telemetry/metrics/items/enum/-",
     "value": "mqtt.cache.blocked.publishes"
   },
   {

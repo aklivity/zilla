@@ -110,6 +110,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int HELD_FRAME_EXTENSION_ALLOWANCE = 256;
     private static final int WILL_SIGNAL_ID = 1;
     private static final String DROPPED_AT_MOST_ONCE_METRIC = "mqtt.cache.dropped.at.most.once";
+    private static final String EXPIRED_AT_MOST_ONCE_METRIC = "mqtt.cache.expired.at.most.once";
     private static final String REJECTED_OVERSIZE_METRIC = "mqtt.cache.rejected.oversize";
     private static final String BLOCKED_PUBLISHES_METRIC = "mqtt.cache.blocked.publishes";
     private static final String UPSTREAM_FAILED_METRIC = "mqtt.cache.upstream.failed";
@@ -393,6 +394,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private UpstreamSessionStream upstream;
         private long resumeId = Signaler.NO_CANCEL_ID;
         private final LongConsumer droppedMetric;
+        private final LongConsumer expiredMetric;
         private final LongConsumer rejectedMetric;
         private final LongConsumer blockedMetric;
         private final LongConsumer upstreamFailedMetric;
@@ -422,6 +424,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.id = binding.id;
             this.retainedStore = binding.store != null ? new MqttRetainedStore(binding.store) : null;
             this.droppedMetric = metricWriter(Metric.Kind.COUNTER, DROPPED_AT_MOST_ONCE_METRIC, binding);
+            this.expiredMetric = metricWriter(Metric.Kind.COUNTER, EXPIRED_AT_MOST_ONCE_METRIC, binding);
             this.rejectedMetric = metricWriter(Metric.Kind.COUNTER, REJECTED_OVERSIZE_METRIC, binding);
             this.blockedMetric = metricWriter(Metric.Kind.GAUGE, BLOCKED_PUBLISHES_METRIC, binding);
             this.upstreamFailedMetric = metricWriter(Metric.Kind.COUNTER, UPSTREAM_FAILED_METRIC, binding);
@@ -2563,9 +2566,14 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
                 stream.enqueue(message, qos == 0 ? NO_PACKET_ID : allocatePacketId(), acknowledged);
             }
-            else if (acknowledged != null)
+            else
             {
-                acknowledged.accept(REASON_SUCCESS);
+                cache.expiredMetric.accept(1L);
+
+                if (acknowledged != null)
+                {
+                    acknowledged.accept(REASON_SUCCESS);
+                }
             }
         }
 
@@ -2882,6 +2890,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 if (expired)
                 {
                     queue.poll();
+                    session.cache.expiredMetric.accept(1L);
                     outbound.complete();
                 }
                 else
@@ -3104,6 +3113,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 if (expired)
                 {
                     queue.poll();
+                    cache.expiredMetric.accept(1L);
                     outbound.complete();
                 }
                 else

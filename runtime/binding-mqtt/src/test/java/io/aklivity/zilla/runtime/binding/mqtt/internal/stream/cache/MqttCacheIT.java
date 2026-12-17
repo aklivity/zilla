@@ -427,7 +427,7 @@ public class MqttCacheIT
     }
 
     @Test
-    @Configuration("cache.publish.async.yaml")
+    @Configuration("cache.publish.async.expired.pending.on.session.yaml")
     @Configure(name = CACHE_RING_CAPACITY_NAME, value = "4096")
     @Specification({
         "${downstream}/publish.qos0.many.messages.upstream.pending/client",
@@ -438,7 +438,7 @@ public class MqttCacheIT
     }
 
     @Test
-    @Configuration("cache.publish.async.yaml")
+    @Configuration("cache.publish.async.expired.queued.on.stream.yaml")
     @Configure(name = CACHE_RING_CAPACITY_NAME, value = "4096")
     @Specification({
         "${downstream}/publish.qos0.many.messages.upstream.stream.pending/client",
