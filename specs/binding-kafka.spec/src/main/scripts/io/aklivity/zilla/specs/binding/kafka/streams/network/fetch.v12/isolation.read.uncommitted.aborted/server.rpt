@@ -1,0 +1,275 @@
+#
+# Copyright 2021-2026 Aklivity Inc.
+#
+# Aklivity licenses this file to you under the Apache License,
+# version 2.0 (the "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at:
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+
+property networkAcceptWindow 8192
+
+property deltaMillis 0L
+property newTimestamp ${kafka:timestamp() + deltaMillis}
+
+accept "zilla://streams/net0"
+  option zilla:window ${networkAcceptWindow}
+  option zilla:transmission "duplex"
+  option zilla:byteorder "network"
+
+accepted
+
+connected
+
+read 27                                 # size
+     3s                                 # metadata
+     9s                                 # v9
+     (int:requestId)
+     5s "zilla"                         # client id
+     [0x00]                             # tagged fields
+     [0x02]                             # topics
+       [0x05] "test"                    # "test" topic
+       [0x00]                           # tagged fields
+     [0x00]                             # allow_auto_topic_creation
+     [0x00]                             # include cluster authorized operations
+     [0x00]                             # include topic authorized operations
+     [0x00]                             # tagged fields
+
+write 92                                # size
+      ${requestId}
+      [0x00]                            # tagged fields
+      0                                 # throttle time ms
+      [0x02]                            # brokers
+        0xb1                            # broker id
+        [0x14] "broker1.example.com"    # host name
+        9092                            # port
+        [0x00]                          # no rack
+        [0x00]                          # tagged fields
+      [0x0a] "cluster 1"                # cluster id
+      1                                 # controller id
+      [0x02]                            # topics
+        0s                              # no error
+        [0x05] "test"                   # "test" topic
+        [0x00]                          # not internal
+        [0x02]                          # partitions
+          0s                            # no error
+          0                             # partition
+          0xb1                          # leader
+          0                             # leader epoch
+          [0x01]                        # no replicas
+          [0x01]                        # no in-sync replicas
+          [0x01]                        # no offline replicas
+          [0x00]                        # tagged fields
+        -2147483648                     # topic authorized operations
+        [0x00]                          # tagged fields
+      -2147483648                       # cluster authorized operations
+      [0x00]                            # tagged fields
+
+accepted
+
+read zilla:begin.ext ${proxy:matchBeginEx()
+                              .typeId(zilla:id("proxy"))
+                              .addressInet()
+                                .protocol("stream")
+                                .source("0.0.0.0")
+                                .destination("broker1.example.com")
+                                .sourcePort(0)
+                                .destinationPort(9092)
+                                .build()
+                              .info()
+                                .authority("broker1.example.com")
+                                .build()
+                              .build()}
+
+connected
+
+read 85
+     1s                                 # fetch
+     12s                                # v12
+     (int:requestId)
+     5s "zilla"                         # client id
+     [0x00]                             # tagged fields
+     -1                                 # replica id
+     [0..4]                             # max wait ms
+     1                                  # min bytes
+     [0..4]                             # max bytes
+     [0x00]                             # isolation level
+     0                                  # session id
+     -1                                 # session epoch
+     [0x02]                             # topics
+       [0x05] "test"                    # "test" topic
+       [0x02]                           # partitions
+         0                              # partition
+         -1                             # current leader epoch
+         1L                             # fetch offset
+         -1                             # last fetched epoch
+         -1L                            # log start offset
+         [0..4]                         # partition max bytes
+         [0x00]                         # tagged fields
+       [0x00]                           # tagged fields
+     [0x01]                             # no forgotten topics
+     [0x01]                             # rack id
+     [0x00]                             # tagged fields
+
+write 290
+      ${requestId}
+      [0x00]                            # tagged fields
+      0                                 # throttle time ms
+      0s                                # no error
+      0                                 # session id
+      [0x02]                            # topics
+        [0x05] "test"                   # "test" topic
+        [0x02]                          # partitions
+          0                             # partition
+          0s                            # no error
+          4L                            # high water mark
+          4L                            # last stable offset
+          -1L                           # log start offset
+          [0x02]                        # aborted transactions
+            1L                          # producer id
+            1L                          # first offset
+            [0x00]                      # tagged fields
+          -1                            # preferred read replica
+          [0xd4 0x01]                   # record set size
+      1L                                # first offset
+      121                               # length
+      0x00
+      [0x02]
+      0x4e8723aa
+      24s                               # attributes (log append time, transactional)
+      1                                 # last offset delta
+      ${newTimestamp}                   # first timestamp
+      ${newTimestamp}                   # last timestamp
+      1L                                # producer id
+      0s                                # producer epoch
+      0
+      2                                 # records
+      ${kafka:varint(37)}
+      [0x00]
+      ${kafka:varint(0)}                # timestamp delta
+      ${kafka:varint(0)}                # offset delta
+      ${kafka:varint(4)}                # key
+      "key1"
+      ${kafka:varint(12)}               # value
+      "Hello, world"
+      ${kafka:varint(1)}                # headers
+        ${kafka:varint(7)}                  # key
+        "header2"
+        ${kafka:varint(6)}                  # value
+        "value2"
+      ${kafka:varint(33)}
+      [0x00]
+      ${kafka:varint(0)}                # timestamp delta
+      ${kafka:varint(1)}                # offset delta
+      ${kafka:varint(-1)}               # key
+      ${kafka:varint(12)}               # value
+      "Hello, world"
+      ${kafka:varint(1)}                # headers
+        ${kafka:varint(7)}                  # key
+        "header1"
+        ${kafka:varint(6)}                  # value
+        "value1"
+      3L                                # first offset
+      66                                # length
+      0x00
+      [0x02]
+      0x4e8723aa
+      48s                               # attributes (control, transactional)
+      0                                 # last offset delta
+      ${newTimestamp}                   # first timestamp
+      ${newTimestamp}                   # last timestamp
+      1L                                # producer id
+      0s                                # producer epoch
+      -1                                # base sequence
+      1                                 # records
+      ${kafka:varint(16)}
+      [0x00]
+      ${kafka:varint(0)}                # timestamp delta
+      ${kafka:varint(0)}                # offset delta
+      ${kafka:varint(4)}                # key
+      0s                                    # version 0
+      0s                                    # abort marker
+      ${kafka:varint(6)}                # value
+      [0x00 0x00 0x00 0x00 0x00 0x00]
+      ${kafka:varint(0)}                # headers
+      [0x00]                            # tagged fields (partition)
+      [0x00]                            # tagged fields (topic)
+      [0x00]                            # tagged fields
+
+read 85
+     1s                                 # fetch
+     12s                                # v12
+     (int:requestId)
+     5s "zilla"                         # client id
+     [0x00]                             # tagged fields
+     -1                                 # replica id
+     [0..4]                             # max wait ms
+     1                                  # min bytes
+     [0..4]                             # max bytes
+     [0x00]                             # isolation level
+     0                                  # session id
+     -1                                 # session epoch
+     [0x02]                             # topics
+       [0x05] "test"                    # "test" topic
+       [0x02]                           # partitions
+         0                              # partition
+         -1                             # current leader epoch
+         4L                             # fetch offset
+         -1                             # last fetched epoch
+         -1L                            # log start offset
+         [0..4]                         # partition max bytes
+         [0x00]                         # tagged fields
+       [0x00]                           # tagged fields
+     [0x01]                             # no forgotten topics
+     [0x01]                             # rack id
+     [0x00]                             # tagged fields
+
+write 145
+      ${requestId}
+      [0x00]                            # tagged fields
+      0                                 # throttle time ms
+      0s                                # no error
+      0                                 # session id
+      [0x02]                            # topics
+        [0x05] "test"                   # "test" topic
+        [0x02]                          # partitions
+          0                             # partition
+          0s                            # no error
+          5L                            # high water mark
+          5L                            # last stable offset
+          -1L                           # log start offset
+          [0x00]                        # no aborted transactions
+          -1                            # preferred read replica
+          [0x55]                        # record set size
+      4L                                # first offset
+      72                                # length
+      0x00
+      [0x02]
+      0x4e8723aa
+      8s                                # attributes (log append time)
+      0                                 # last offset delta
+      ${newTimestamp}                   # first timestamp
+      ${newTimestamp}                   # last timestamp
+      -1L                               # producer id
+      0s                                # producer epoch
+      0
+      1                                 # records
+      ${kafka:varint(22)}
+      [0x00]
+      ${kafka:varint(0)}
+      ${kafka:varint(0)}
+      ${kafka:varint(4)}                # key
+      "key1"
+      ${kafka:varint(12)}               # value
+      "Hello, world"
+      ${kafka:varint(0)}                # headers
+      [0x00]                            # tagged fields (partition)
+      [0x00]                            # tagged fields (topic)
+      [0x00]                            # tagged fields

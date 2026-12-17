@@ -43,7 +43,7 @@ public class ClientFetchIT
     }
 
     private final K3poRule k3po = new K3poRule()
-        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/fetch.v5")
+        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/fetch.v12")
         .addScriptRoot("app", "io/aklivity/zilla/specs/binding/kafka/streams/application/fetch");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(10, SECONDS));
