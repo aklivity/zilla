@@ -21,6 +21,12 @@ public final class A2aRequestEncoder
     static final String ENVELOPE = "{\"jsonrpc\":\"2.0\",\"id\":1,\"method\":\"";
     static final String PARAMS = ",\"params\":";
 
+    public static int framingLength(
+        String method)
+    {
+        return ENVELOPE.length() + method.length() + "\"".length() + PARAMS.length() + "}".length();
+    }
+
     private MutableDirectBufferEx output;
     private int limit;
 

@@ -166,6 +166,17 @@ public class JwtGuardIT
     }
 
     @Test
+    @Configuration("authorize.key.algorithm.omitted.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeKeyAlgorithmOmitted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("authorize.key.base64.yaml")
     @Specification({
         "${net}/handshake.authorized/client",
@@ -183,6 +194,39 @@ public class JwtGuardIT
         "${app}/handshake.authorized/server"
     })
     public void shouldAuthorizeAudienceArray() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("authorize.audience.omitted.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeAudienceOmitted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("authorize.audience.omitted.claim.array.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeAudienceOmittedClaimArray() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("authorize.audience.omitted.claim.missing.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeAudienceOmittedClaimMissing() throws Exception
     {
         k3po.finish();
     }

@@ -494,6 +494,41 @@
                 "type": "array",
                 "items": {
                     "enum": [
+                        "a2a.agent.card",
+                        "a2a.agent.card.duration",
+                        "a2a.message.send",
+                        "a2a.message.send.duration",
+                        "a2a.message.stream",
+                        "a2a.message.stream.duration",
+                        "a2a.tasks.get",
+                        "a2a.tasks.get.duration",
+                        "a2a.tasks.list",
+                        "a2a.tasks.list.duration",
+                        "a2a.tasks.cancel",
+                        "a2a.tasks.cancel.duration",
+                        "a2a.tasks.subscribe",
+                        "a2a.tasks.subscribe.duration",
+                        "a2a.push.config.create",
+                        "a2a.push.config.create.duration",
+                        "a2a.push.config.get",
+                        "a2a.push.config.get.duration",
+                        "a2a.push.config.list",
+                        "a2a.push.config.list.duration",
+                        "a2a.push.config.delete",
+                        "a2a.push.config.delete.duration",
+                        "a2a.extended.agent.card",
+                        "a2a.extended.agent.card.duration",
+                        "a2a.task.submitted",
+                        "a2a.task.working",
+                        "a2a.task.completed",
+                        "a2a.task.failed",
+                        "a2a.task.canceled",
+                        "a2a.task.input.required",
+                        "a2a.task.rejected",
+                        "a2a.task.auth.required",
+                        "a2a.reset.bearer",
+                        "a2a.reset.error",
+                        "a2a.active.requests",
                         "grpc.request.size",
                         "grpc.response.size",
                         "grpc.active.requests",
@@ -2082,6 +2117,12 @@
                     "title": "Type",
                     "type": "string",
                     "enum": [
+                        "a2a",
+                        "a2a-http",
+                        "a2a-kafka",
+                        "a2a-openapi",
+                        "agui",
+                        "agui-a2a",
                         "amqp",
                         "asyncapi",
                         "echo",
@@ -2093,6 +2134,7 @@
                         "http-filesystem",
                         "http-kafka",
                         "kafka",
+                        "kafka-a2a",
                         "kafka-grpc",
                         "llm",
                         "mcp",
@@ -2243,6 +2285,1596 @@
                 }
             ],
             "allOf": [
+                {
+                    "if": {
+                        "properties": {
+                            "type": {
+                                "const": "a2a"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "type": {
+                                "const": "a2a"
+                            },
+                            "kind": {
+                                "enum": [
+                                    "server",
+                                    "client",
+                                    "proxy"
+                                ]
+                            },
+                            "catalog": false,
+                            "vault": false,
+                            "entry": false
+                        },
+                        "allOf": [
+                            {
+                                "if": {
+                                    "properties": {
+                                        "kind": {
+                                            "const": "server"
+                                        }
+                                    }
+                                },
+                                "then": {
+                                    "properties": {
+                                        "options": {
+                                            "properties": {
+                                                "versions": {
+                                                    "title": "Versions",
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "1.0",
+                                                            "0.3"
+                                                        ]
+                                                    },
+                                                    "minItems": 1,
+                                                    "uniqueItems": true,
+                                                    "default": [
+                                                        "1.0",
+                                                        "0.3"
+                                                    ]
+                                                },
+                                                "push": {
+                                                    "title": "Push",
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "exit": {
+                                                            "title": "Exit",
+                                                            "type": "string"
+                                                        },
+                                                        "allow": {
+                                                            "title": "Allow",
+                                                            "type": "array",
+                                                            "items": {
+                                                                "type": "string"
+                                                            },
+                                                            "minItems": 1
+                                                        },
+                                                        "store": {
+                                                            "title": "Store",
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "exit",
+                                                        "store"
+                                                    ],
+                                                    "additionalProperties": false
+                                                },
+                                                "authorization": {
+                                                    "title": "Authorization",
+                                                    "type": "object",
+                                                    "patternProperties": {
+                                                        "^[A-Za-z0-9_-]+$": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "credentials": {
+                                                                    "title": "Credentials",
+                                                                    "type": "string",
+                                                                    "pattern": ".*\\{credentials\\}.*",
+                                                                    "default": "Bearer {credentials}"
+                                                                },
+                                                                "callback": {
+                                                                    "title": "Callback Path",
+                                                                    "type": "string",
+                                                                    "default": "auth/callback"
+                                                                },
+                                                                "timeout": {
+                                                                    "title": "Authorization Timeout",
+                                                                    "type": "string",
+                                                                    "format": "duration"
+                                                                },
+                                                                "store": {
+                                                                    "title": "Store",
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "if": {
+                                                                "anyOf": [
+                                                                    {
+                                                                        "required": [
+                                                                            "callback"
+                                                                        ]
+                                                                    },
+                                                                    {
+                                                                        "required": [
+                                                                            "timeout"
+                                                                        ]
+                                                                    }
+                                                                ]
+                                                            },
+                                                            "then": {
+                                                                "required": [
+                                                                    "store"
+                                                                ]
+                                                            },
+                                                            "additionalProperties": false
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "maxProperties": 1
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        },
+                                        "routes": false
+                                    },
+                                    "required": [
+                                        "exit"
+                                    ]
+                                }
+                            },
+                            {
+                                "if": {
+                                    "properties": {
+                                        "kind": {
+                                            "const": "client"
+                                        }
+                                    }
+                                },
+                                "then": {
+                                    "properties": {
+                                        "options": {
+                                            "properties": {
+                                                "server": {
+                                                    "title": "Server",
+                                                    "type": "string",
+                                                    "format": "uri",
+                                                    "pattern": "^https?://"
+                                                },
+                                                "push": {
+                                                    "title": "Push",
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "url": {
+                                                            "title": "URL",
+                                                            "type": "string",
+                                                            "format": "uri",
+                                                            "pattern": "^https?://"
+                                                        },
+                                                        "path": {
+                                                            "title": "Path",
+                                                            "type": "string",
+                                                            "pattern": "^/"
+                                                        },
+                                                        "store": {
+                                                            "title": "Store",
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "url",
+                                                        "path",
+                                                        "store"
+                                                    ],
+                                                    "additionalProperties": false
+                                                },
+                                                "versions": {
+                                                    "title": "Versions",
+                                                    "type": "array",
+                                                    "items": {
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "1.0",
+                                                            "0.3"
+                                                        ]
+                                                    },
+                                                    "minItems": 1,
+                                                    "uniqueItems": true,
+                                                    "default": [
+                                                        "1.0",
+                                                        "0.3"
+                                                    ]
+                                                },
+                                                "authorization": {
+                                                    "title": "Authorization",
+                                                    "type": "object",
+                                                    "patternProperties": {
+                                                        "^[A-Za-z0-9_-]+$": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "credentials": {
+                                                                    "title": "Credentials",
+                                                                    "type": "string",
+                                                                    "default": "Bearer {credentials}"
+                                                                }
+                                                            },
+                                                            "additionalProperties": false
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "maxProperties": 1
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        },
+                                        "routes": {
+                                            "title": "Routes",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "when": {
+                                                        "title": "When",
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "skill": {
+                                                                    "title": "Skill",
+                                                                    "oneOf": [
+                                                                        {
+                                                                            "type": "string"
+                                                                        },
+                                                                        {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "skill"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "anyOf": [
+                                        {
+                                            "required": [
+                                                "exit"
+                                            ]
+                                        },
+                                        {
+                                            "required": [
+                                                "routes"
+                                            ],
+                                            "properties": {
+                                                "routes": {
+                                                    "contains": {
+                                                        "required": [
+                                                            "exit"
+                                                        ]
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    ]
+                                }
+                            },
+                            {
+                                "if": {
+                                    "properties": {
+                                        "kind": {
+                                            "const": "proxy"
+                                        }
+                                    }
+                                },
+                                "then": {
+                                    "properties": {
+                                        "options": {
+                                            "properties": {
+                                                "cache": {
+                                                    "title": "Cache",
+                                                    "type": "object",
+                                                    "properties": {
+                                                        "store": {
+                                                            "title": "Store",
+                                                            "type": "string"
+                                                        },
+                                                        "ttl": {
+                                                            "title": "Refresh TTL",
+                                                            "type": "string",
+                                                            "format": "duration",
+                                                            "default": "PT5M"
+                                                        },
+                                                        "authorization": {
+                                                            "title": "Authorization",
+                                                            "type": "object",
+                                                            "patternProperties": {
+                                                                "^[A-Za-z0-9_-]+$": {
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "credentials": {
+                                                                            "title": "Credentials",
+                                                                            "type": "string"
+                                                                        }
+                                                                    },
+                                                                    "additionalProperties": false
+                                                                }
+                                                            },
+                                                            "additionalProperties": false,
+                                                            "maxProperties": 1
+                                                        },
+                                                        "discovery": {
+                                                            "title": "Discovery",
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "agent": {
+                                                                    "title": "Agent",
+                                                                    "type": "string",
+                                                                    "default": "discovery"
+                                                                },
+                                                                "search": {
+                                                                    "title": "Search",
+                                                                    "type": "object",
+                                                                    "properties": {
+                                                                        "limit": {
+                                                                            "title": "Limit",
+                                                                            "type": "integer",
+                                                                            "minimum": 1,
+                                                                            "default": 5
+                                                                        },
+                                                                        "fields": {
+                                                                            "title": "Fields",
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "enum": [
+                                                                                    "name",
+                                                                                    "description",
+                                                                                    "skills"
+                                                                                ]
+                                                                            },
+                                                                            "default": [
+                                                                                "name",
+                                                                                "description",
+                                                                                "skills"
+                                                                            ]
+                                                                        },
+                                                                        "weights": {
+                                                                            "title": "Weights",
+                                                                            "type": "object",
+                                                                            "patternProperties": {
+                                                                                "^[a-zA-Z0-9_-]+$": {
+                                                                                    "type": "number"
+                                                                                }
+                                                                            },
+                                                                            "additionalProperties": false
+                                                                        },
+                                                                        "type": {
+                                                                            "title": "Type",
+                                                                            "$ref": "#/$defs/binding-ext/a2a/indexes/flat"
+                                                                        },
+                                                                        "index": {
+                                                                            "title": "Index",
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "$ref": "#/$defs/binding-ext/a2a/indexes"
+                                                                            }
+                                                                        }
+                                                                    },
+                                                                    "not": {
+                                                                        "required": [
+                                                                            "type",
+                                                                            "index"
+                                                                        ]
+                                                                    },
+                                                                    "additionalProperties": false
+                                                                }
+                                                            },
+                                                            "additionalProperties": false
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        "store"
+                                                    ],
+                                                    "additionalProperties": false
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        },
+                                        "routes": {
+                                            "title": "Routes",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "when": {
+                                                        "title": "When",
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "agent": {
+                                                                    "title": "Agent",
+                                                                    "oneOf": [
+                                                                        {
+                                                                            "type": "string"
+                                                                        },
+                                                                        {
+                                                                            "type": "array",
+                                                                            "items": {
+                                                                                "type": "string"
+                                                                            }
+                                                                        }
+                                                                    ]
+                                                                }
+                                                            },
+                                                            "required": [
+                                                                "agent"
+                                                            ],
+                                                            "additionalProperties": false
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "type": {
+                                "const": "a2a-http"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "type": {
+                                "const": "a2a-http"
+                            },
+                            "kind": {
+                                "enum": [
+                                    "proxy"
+                                ]
+                            },
+                            "vault": false,
+                            "entry": false,
+                            "options": {
+                                "properties": {
+                                    "embedding": {
+                                        "title": "Embedding",
+                                        "type": "string"
+                                    },
+                                    "store": {
+                                        "title": "Store",
+                                        "type": "string"
+                                    },
+                                    "threshold": {
+                                        "title": "Threshold",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1,
+                                        "default": 0.8
+                                    },
+                                    "card": {
+                                        "title": "Agent Card",
+                                        "type": "object",
+                                        "properties": {
+                                            "name": {
+                                                "title": "Name",
+                                                "type": "string"
+                                            },
+                                            "description": {
+                                                "title": "Description",
+                                                "type": "string"
+                                            },
+                                            "version": {
+                                                "title": "Version",
+                                                "type": "string",
+                                                "default": "1.0.0"
+                                            },
+                                            "streaming": {
+                                                "title": "Streaming",
+                                                "type": "boolean",
+                                                "default": true
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    },
+                                    "authorization": {
+                                        "title": "Authorization",
+                                        "type": "object",
+                                        "patternProperties": {
+                                            "^[A-Za-z0-9_-]+$": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "credentials": {
+                                                        "title": "Credentials",
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "headers": {
+                                                                "title": "Headers",
+                                                                "type": "object",
+                                                                "patternProperties": {
+                                                                    "^[A-Za-z0-9:-]+$": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "additionalProperties": false
+                                                            }
+                                                        },
+                                                        "additionalProperties": false
+                                                    }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "maxProperties": 1
+                                    },
+                                    "skills": {
+                                        "title": "Skills",
+                                        "type": "object",
+                                        "patternProperties": {
+                                            "^[A-Za-z0-9_-]+$": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "name": {
+                                                        "title": "Skill Name",
+                                                        "type": "string"
+                                                    },
+                                                    "description": {
+                                                        "title": "Skill Description",
+                                                        "type": "string"
+                                                    },
+                                                    "examples": {
+                                                        "title": "Skill Examples",
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "tags": {
+                                                        "title": "Skill Tags",
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "schemas": {
+                                                        "title": "Schemas",
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "input": {
+                                                                "title": "Input Schema",
+                                                                "$ref": "#/$defs/models"
+                                                            },
+                                                            "output": {
+                                                                "title": "Output Schema",
+                                                                "$ref": "#/$defs/models"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "input"
+                                                        ],
+                                                        "additionalProperties": false
+                                                    }
+                                                },
+                                                "required": [
+                                                    "description",
+                                                    "schemas"
+                                                ],
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "required": [
+                                    "embedding",
+                                    "store",
+                                    "skills"
+                                ],
+                                "additionalProperties": false
+                            },
+                            "routes": {
+                                "title": "Routes",
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "when": {
+                                            "title": "When",
+                                            "type": "array",
+                                            "maxItems": 1,
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "skill": {
+                                                        "title": "Skill",
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "skill"
+                                                ]
+                                            }
+                                        },
+                                        "with": {
+                                            "title": "With",
+                                            "type": "object",
+                                            "properties": {
+                                                "headers": {
+                                                    "title": "Headers",
+                                                    "type": "object",
+                                                    "properties": {
+                                                        ":scheme": {
+                                                            "title": "Scheme",
+                                                            "type": "string",
+                                                            "enum": [
+                                                                "http",
+                                                                "https"
+                                                            ]
+                                                        },
+                                                        ":authority": {
+                                                            "title": "Authority",
+                                                            "type": "string",
+                                                            "pattern": "^[^:/]+:[0-9]+$"
+                                                        },
+                                                        ":path": {
+                                                            "title": "Path",
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "patternProperties": {
+                                                        "^[A-Za-z0-9:-]+$": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "required": [
+                                                        ":scheme",
+                                                        ":authority",
+                                                        ":path"
+                                                    ],
+                                                    "additionalProperties": false
+                                                },
+                                                "body": {
+                                                    "title": "Body",
+                                                    "$ref": "#/$defs/models"
+                                                }
+                                            },
+                                            "required": [
+                                                "headers"
+                                            ],
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "if": {
+                                        "required": [
+                                            "with"
+                                        ]
+                                    },
+                                    "then": {
+                                        "required": [
+                                            "when"
+                                        ],
+                                        "properties": {
+                                            "when": {
+                                                "minItems": 1
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "required": [
+                            "options"
+                        ],
+                        "oneOf": [
+                            {
+                                "properties": {
+                                    "kind": {
+                                        "const": "proxy"
+                                    },
+                                    "routes": {
+                                        "items": {
+                                            "if": {
+                                                "required": [
+                                                    "with"
+                                                ]
+                                            },
+                                            "then": {
+                                                "required": [
+                                                    "exit"
+                                                ]
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "type": {
+                                "const": "a2a-kafka"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "type": {
+                                "const": "a2a-kafka"
+                            },
+                            "kind": {
+                                "enum": [
+                                    "proxy"
+                                ]
+                            },
+                            "catalog": false,
+                            "vault": false,
+                            "options": {
+                                "properties": {
+                                    "authorization": {
+                                        "title": "Authorization",
+                                        "type": "object",
+                                        "patternProperties": {
+                                            "^[A-Za-z0-9_-]+$": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "credentials": {
+                                                        "title": "Credentials",
+                                                        "type": "string",
+                                                        "pattern": ".*\\{credentials\\}.*"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "credentials"
+                                                ],
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "minProperties": 1,
+                                        "maxProperties": 1
+                                    },
+                                    "correlation": {
+                                        "title": "Correlation",
+                                        "type": "object",
+                                        "properties": {
+                                            "headers": {
+                                                "title": "Correlation Kafka Headers",
+                                                "type": "object",
+                                                "properties": {
+                                                    "operation": {
+                                                        "title": "A2A Operation Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:operation"
+                                                    },
+                                                    "agent": {
+                                                        "title": "A2A Agent Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:agent"
+                                                    },
+                                                    "correlation-id": {
+                                                        "title": "Correlation-Id Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:correlation-id"
+                                                    },
+                                                    "reply-to": {
+                                                        "title": "Reply to Topic",
+                                                        "type": "string",
+                                                        "default": "zilla:reply-to"
+                                                    },
+                                                    "extensions": {
+                                                        "title": "A2A Extensions Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:extensions"
+                                                    },
+                                                    "credentials": {
+                                                        "title": "Credentials Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:credentials"
+                                                    }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "required": [
+                                            "headers"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            "entry": false,
+                            "routes": {
+                                "title": "Routes",
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "when": {
+                                            "title": "When",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "agent": {
+                                                        "title": "Agent",
+                                                        "oneOf": [
+                                                            {
+                                                                "type": "string"
+                                                            },
+                                                            {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        ]
+                                                    },
+                                                    "operation": {
+                                                        "title": "Operation",
+                                                        "oneOf": [
+                                                            {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "messageSend",
+                                                                    "messageStream",
+                                                                    "tasksGet",
+                                                                    "tasksList",
+                                                                    "tasksCancel",
+                                                                    "tasksSubscribe",
+                                                                    "pushConfigCreate",
+                                                                    "pushConfigGet",
+                                                                    "pushConfigList",
+                                                                    "pushConfigDelete"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "messageSend",
+                                                                        "messageStream",
+                                                                        "tasksGet",
+                                                                        "tasksList",
+                                                                        "tasksCancel",
+                                                                        "tasksSubscribe",
+                                                                        "pushConfigCreate",
+                                                                        "pushConfigGet",
+                                                                        "pushConfigList",
+                                                                        "pushConfigDelete"
+                                                                    ]
+                                                                }
+                                                            }
+                                                        ]
+                                                    }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "with": {
+                                            "properties": {
+                                                "topic": {
+                                                    "title": "Topic",
+                                                    "type": "string"
+                                                },
+                                                "acks": {
+                                                    "title": "Acks",
+                                                    "type": "string",
+                                                    "enum": [
+                                                        "none",
+                                                        "leader_only",
+                                                        "in_sync_replicas"
+                                                    ],
+                                                    "default": "in_sync_replicas"
+                                                },
+                                                "reply-to": {
+                                                    "title": "Reply-To topic",
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "topic",
+                                                "reply-to"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "with"
+                                    ]
+                                }
+                            },
+                            "exit": false
+                        },
+                        "required": [
+                            "routes"
+                        ]
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "type": {
+                                "const": "a2a-openapi"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "type": {
+                                "const": "a2a-openapi"
+                            },
+                            "kind": {
+                                "enum": [
+                                    "proxy"
+                                ]
+                            },
+                            "vault": false,
+                            "entry": false,
+                            "options": {
+                                "properties": {
+                                    "agent": {
+                                        "title": "Agent",
+                                        "type": "object",
+                                        "properties": {
+                                            "name": {
+                                                "title": "Name",
+                                                "type": "string"
+                                            },
+                                            "description": {
+                                                "title": "Description",
+                                                "type": "string"
+                                            },
+                                            "version": {
+                                                "title": "Version",
+                                                "type": "string"
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    },
+                                    "authorization": {
+                                        "title": "Authorization",
+                                        "type": "object",
+                                        "patternProperties": {
+                                            "^[A-Za-z0-9_-]+$": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "credentials": {
+                                                        "title": "Credentials",
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "headers": {
+                                                                "title": "Headers",
+                                                                "type": "object",
+                                                                "patternProperties": {
+                                                                    "^[A-Za-z0-9:-]+$": {
+                                                                        "type": "string"
+                                                                    }
+                                                                },
+                                                                "additionalProperties": false
+                                                            }
+                                                        },
+                                                        "additionalProperties": false
+                                                    }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "maxProperties": 1
+                                    },
+                                    "specs": {
+                                        "title": "Specs",
+                                        "type": "object",
+                                        "patternProperties": {
+                                            "^[a-zA-Z]+[a-zA-Z0-9\\._\\-]*$": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "server": {
+                                                        "title": "Server",
+                                                        "type": "string"
+                                                    },
+                                                    "catalog": {
+                                                        "title": "Catalog",
+                                                        "type": "object",
+                                                        "patternProperties": {
+                                                            "^[a-zA-Z]+[a-zA-Z0-9\\._\\-]*$": {
+                                                                "type": "object",
+                                                                "properties": {
+                                                                    "subject": {
+                                                                        "type": "string"
+                                                                    },
+                                                                    "version": {
+                                                                        "type": "string",
+                                                                        "default": "latest"
+                                                                    },
+                                                                    "overlay": {
+                                                                        "title": "Overlay",
+                                                                        "type": "object",
+                                                                        "patternProperties": {
+                                                                            "^[a-zA-Z]+[a-zA-Z0-9\\._\\-]*$": {
+                                                                                "type": "object",
+                                                                                "properties": {
+                                                                                    "subject": {
+                                                                                        "type": "string"
+                                                                                    },
+                                                                                    "version": {
+                                                                                        "type": "string",
+                                                                                        "default": "latest"
+                                                                                    }
+                                                                                },
+                                                                                "required": [
+                                                                                    "subject"
+                                                                                ],
+                                                                                "additionalProperties": false
+                                                                            }
+                                                                        },
+                                                                        "additionalProperties": false,
+                                                                        "maxProperties": 1
+                                                                    }
+                                                                },
+                                                                "required": [
+                                                                    "subject"
+                                                                ],
+                                                                "additionalProperties": false
+                                                            }
+                                                        },
+                                                        "additionalProperties": false,
+                                                        "minProperties": 1
+                                                    },
+                                                    "security": {
+                                                        "title": "Security",
+                                                        "type": "object",
+                                                        "patternProperties": {
+                                                            "^[a-zA-Z0-9_\\-]+$": {
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "additionalProperties": false
+                                                    }
+                                                },
+                                                "required": [
+                                                    "catalog"
+                                                ],
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "minProperties": 1
+                                    },
+                                    "skills": {
+                                        "title": "Skills",
+                                        "type": "object",
+                                        "patternProperties": {
+                                            "^[A-Za-z0-9_-]+$": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "name": {
+                                                        "title": "Skill Name",
+                                                        "type": "string"
+                                                    },
+                                                    "description": {
+                                                        "title": "Skill Description",
+                                                        "type": "string"
+                                                    },
+                                                    "examples": {
+                                                        "title": "Skill Examples",
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "tags": {
+                                                        "title": "Skill Tags",
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "string"
+                                                        }
+                                                    },
+                                                    "input": {
+                                                        "title": "Input Schema",
+                                                        "$ref": "#/$defs/models"
+                                                    },
+                                                    "output": {
+                                                        "title": "Output Schema",
+                                                        "$ref": "#/$defs/models"
+                                                    }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    },
+                                    "embedding": {
+                                        "title": "Embedding",
+                                        "type": "string"
+                                    },
+                                    "store": {
+                                        "title": "Store",
+                                        "type": "string"
+                                    },
+                                    "threshold": {
+                                        "title": "Threshold",
+                                        "type": "number",
+                                        "minimum": 0,
+                                        "maximum": 1,
+                                        "default": 0.8
+                                    }
+                                },
+                                "required": [
+                                    "specs",
+                                    "embedding",
+                                    "store"
+                                ],
+                                "additionalProperties": false
+                            },
+                            "routes": {
+                                "title": "Routes",
+                                "type": "array",
+                                "minItems": 1,
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "when": {
+                                            "title": "When",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "skill": {
+                                                        "title": "Skill",
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "with": {
+                                            "title": "With",
+                                            "type": "object",
+                                            "properties": {
+                                                "spec": {
+                                                    "title": "Spec",
+                                                    "type": "string"
+                                                },
+                                                "operation": {
+                                                    "title": "Operation Id or glob pattern",
+                                                    "type": "string"
+                                                },
+                                                "tag": {
+                                                    "title": "Tag",
+                                                    "type": "string"
+                                                },
+                                                "params": {
+                                                    "title": "Parameter Bindings",
+                                                    "type": "object",
+                                                    "additionalProperties": {
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            },
+                                            "required": [
+                                                "spec"
+                                            ],
+                                            "additionalProperties": false,
+                                            "not": {
+                                                "required": [
+                                                    "tag",
+                                                    "operation"
+                                                ]
+                                            }
+                                        },
+                                        "guarded": {
+                                            "title": "Guarded",
+                                            "type": "object",
+                                            "patternProperties": {
+                                                "^[a-zA-Z]+[a-zA-Z0-9\\._\\-]*$": {
+                                                    "title": "Roles",
+                                                    "type": "array",
+                                                    "items": {
+                                                        "title": "Role",
+                                                        "type": "string"
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "exit": {
+                                            "title": "Exit",
+                                            "type": "string"
+                                        }
+                                    },
+                                    "required": [
+                                        "with"
+                                    ],
+                                    "additionalProperties": false,
+                                    "if": {
+                                        "properties": {
+                                            "with": {
+                                                "required": [
+                                                    "operation"
+                                                ],
+                                                "properties": {
+                                                    "operation": {
+                                                        "pattern": "^[^*]*$"
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    },
+                                    "else": {
+                                        "properties": {
+                                            "when": {
+                                                "items": {
+                                                    "not": {
+                                                        "required": [
+                                                            "skill"
+                                                        ]
+                                                    }
+                                                }
+                                            }
+                                        }
+                                    }
+                                }
+                            }
+                        },
+                        "required": [
+                            "options",
+                            "routes"
+                        ],
+                        "oneOf": [
+                            {
+                                "properties": {
+                                    "kind": {
+                                        "const": "proxy"
+                                    }
+                                },
+                                "anyOf": [
+                                    {
+                                        "required": [
+                                            "exit"
+                                        ]
+                                    },
+                                    {
+                                        "properties": {
+                                            "routes": {
+                                                "items": {
+                                                    "required": [
+                                                        "exit"
+                                                    ]
+                                                }
+                                            }
+                                        },
+                                        "required": [
+                                            "routes"
+                                        ]
+                                    }
+                                ]
+                            }
+                        ]
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "type": {
+                                "const": "agui"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "type": {
+                                "const": "agui"
+                            },
+                            "kind": {
+                                "enum": [
+                                    "server",
+                                    "client"
+                                ]
+                            },
+                            "catalog": false,
+                            "vault": false,
+                            "entry": false
+                        },
+                        "allOf": [
+                            {
+                                "if": {
+                                    "properties": {
+                                        "kind": {
+                                            "const": "server"
+                                        }
+                                    }
+                                },
+                                "then": {
+                                    "properties": {
+                                        "options": {
+                                            "properties": {
+                                                "authorization": {
+                                                    "title": "Authorization",
+                                                    "type": "object",
+                                                    "patternProperties": {
+                                                        "^[A-Za-z0-9_-]+$": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "credentials": {
+                                                                    "title": "Credentials",
+                                                                    "type": "string",
+                                                                    "pattern": ".*\\{credentials\\}.*",
+                                                                    "default": "Bearer {credentials}"
+                                                                }
+                                                            },
+                                                            "additionalProperties": false
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "maxProperties": 1
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        },
+                                        "routes": {
+                                            "title": "Routes",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "when": {
+                                                        "title": "When",
+                                                        "type": "array",
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "path": {
+                                                                    "title": "Path",
+                                                                    "type": "string",
+                                                                    "pattern": "^/"
+                                                                }
+                                                            },
+                                                            "additionalProperties": false
+                                                        }
+                                                    },
+                                                    "with": {
+                                                        "title": "With",
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "agent": {
+                                                                "title": "Agent",
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "required": [
+                                                            "agent"
+                                                        ],
+                                                        "additionalProperties": false
+                                                    }
+                                                },
+                                                "required": [
+                                                    "with"
+                                                ]
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            {
+                                "if": {
+                                    "properties": {
+                                        "kind": {
+                                            "const": "client"
+                                        }
+                                    }
+                                },
+                                "then": {
+                                    "properties": {
+                                        "routes": {
+                                            "title": "Routes",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "when": {
+                                                        "title": "When",
+                                                        "type": "array",
+                                                        "maxItems": 1,
+                                                        "items": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "agent": {
+                                                                    "title": "Agent",
+                                                                    "type": "string"
+                                                                }
+                                                            },
+                                                            "additionalProperties": false,
+                                                            "required": [
+                                                                "agent"
+                                                            ]
+                                                        }
+                                                    },
+                                                    "with": {
+                                                        "title": "With",
+                                                        "type": "object",
+                                                        "properties": {
+                                                            "path": {
+                                                                "title": "Path",
+                                                                "type": "string"
+                                                            }
+                                                        },
+                                                        "additionalProperties": false,
+                                                        "required": [
+                                                            "path"
+                                                        ]
+                                                    }
+                                                },
+                                                "if": {
+                                                    "required": [
+                                                        "with"
+                                                    ]
+                                                },
+                                                "then": {
+                                                    "required": [
+                                                        "exit",
+                                                        "when"
+                                                    ],
+                                                    "properties": {
+                                                        "when": {
+                                                            "minItems": 1
+                                                        }
+                                                    }
+                                                }
+                                            }
+                                        },
+                                        "options": {
+                                            "properties": {
+                                                "server": {
+                                                    "title": "Server",
+                                                    "type": "string",
+                                                    "format": "uri",
+                                                    "pattern": "^https?://"
+                                                },
+                                                "authorization": {
+                                                    "title": "Authorization",
+                                                    "type": "object",
+                                                    "patternProperties": {
+                                                        "^[A-Za-z0-9_-]+$": {
+                                                            "type": "object",
+                                                            "properties": {
+                                                                "credentials": {
+                                                                    "title": "Credentials",
+                                                                    "type": "string",
+                                                                    "pattern": ".*\\{credentials\\}.*",
+                                                                    "default": "Bearer {credentials}"
+                                                                }
+                                                            },
+                                                            "additionalProperties": false
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "maxProperties": 1
+                                                }
+                                            },
+                                            "additionalProperties": false,
+                                            "required": [
+                                                "server"
+                                            ]
+                                        }
+                                    },
+                                    "required": [
+                                        "exit",
+                                        "options"
+                                    ]
+                                }
+                            }
+                        ]
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "type": {
+                                "const": "agui-a2a"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "type": {
+                                "const": "agui-a2a"
+                            },
+                            "kind": {
+                                "enum": [
+                                    "proxy"
+                                ]
+                            },
+                            "catalog": false,
+                            "vault": false,
+                            "entry": false,
+                            "options": {
+                                "title": "Options",
+                                "type": "object",
+                                "properties": {
+                                    "store": {
+                                        "title": "Store",
+                                        "type": "string"
+                                    }
+                                },
+                                "required": [
+                                    "store"
+                                ],
+                                "additionalProperties": false
+                            },
+                            "routes": {
+                                "title": "Routes",
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "when": {
+                                            "title": "When",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "agent": {
+                                                        "title": "Agent",
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "agent"
+                                                ],
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "with": {
+                                            "title": "With",
+                                            "type": "object",
+                                            "properties": {
+                                                "agent": {
+                                                    "title": "Agent",
+                                                    "type": "string"
+                                                },
+                                                "identity": {
+                                                    "title": "Identity",
+                                                    "type": "string"
+                                                }
+                                            },
+                                            "additionalProperties": false
+                                        }
+                                    },
+                                    "required": [
+                                        "exit"
+                                    ]
+                                }
+                            }
+                        }
+                    }
+                },
                 {
                     "if": {
                         "properties": {
@@ -3943,6 +5575,169 @@
                                     }
                                 }
                             }
+                        ]
+                    }
+                },
+                {
+                    "if": {
+                        "properties": {
+                            "type": {
+                                "const": "kafka-a2a"
+                            }
+                        }
+                    },
+                    "then": {
+                        "properties": {
+                            "type": {
+                                "const": "kafka-a2a"
+                            },
+                            "kind": {
+                                "enum": [
+                                    "remote_server"
+                                ]
+                            },
+                            "catalog": false,
+                            "vault": false,
+                            "options": {
+                                "properties": {
+                                    "acks": {
+                                        "title": "Acks",
+                                        "type": "string",
+                                        "enum": [
+                                            "none",
+                                            "leader_only",
+                                            "in_sync_replicas"
+                                        ],
+                                        "default": "in_sync_replicas"
+                                    },
+                                    "authorization": {
+                                        "title": "Authorization",
+                                        "type": "object",
+                                        "patternProperties": {
+                                            "^[A-Za-z0-9_-]+$": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "credentials": {
+                                                        "title": "Credentials",
+                                                        "type": "string",
+                                                        "pattern": ".*\\{credentials\\}.*"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "credentials"
+                                                ],
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "additionalProperties": false,
+                                        "minProperties": 1,
+                                        "maxProperties": 1
+                                    },
+                                    "correlation": {
+                                        "title": "Correlation",
+                                        "type": "object",
+                                        "properties": {
+                                            "headers": {
+                                                "title": "Correlation Kafka Headers",
+                                                "type": "object",
+                                                "properties": {
+                                                    "operation": {
+                                                        "title": "A2A Operation Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:operation"
+                                                    },
+                                                    "agent": {
+                                                        "title": "A2A Agent Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:agent"
+                                                    },
+                                                    "correlation-id": {
+                                                        "title": "Correlation-Id Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:correlation-id"
+                                                    },
+                                                    "reply-to": {
+                                                        "title": "Reply to Topic",
+                                                        "type": "string",
+                                                        "default": "zilla:reply-to"
+                                                    },
+                                                    "extensions": {
+                                                        "title": "A2A Extensions Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:extensions"
+                                                    },
+                                                    "credentials": {
+                                                        "title": "Credentials Kafka Header",
+                                                        "type": "string",
+                                                        "default": "zilla:credentials"
+                                                    }
+                                                },
+                                                "additionalProperties": false
+                                            }
+                                        },
+                                        "required": [
+                                            "headers"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "additionalProperties": false
+                            },
+                            "routes": {
+                                "title": "Routes",
+                                "type": "array",
+                                "items": {
+                                    "type": "object",
+                                    "properties": {
+                                        "when": {
+                                            "title": "When",
+                                            "type": "array",
+                                            "items": {
+                                                "type": "object",
+                                                "properties": {
+                                                    "topic": {
+                                                        "title": "Topic",
+                                                        "type": "string"
+                                                    },
+                                                    "reply-to": {
+                                                        "title": "ReplyTo",
+                                                        "type": "string"
+                                                    },
+                                                    "agent": {
+                                                        "title": "Agent",
+                                                        "type": "string"
+                                                    },
+                                                    "operation": {
+                                                        "title": "Operation",
+                                                        "type": "string",
+                                                        "enum": [
+                                                            "messageSend",
+                                                            "messageStream",
+                                                            "tasksGet",
+                                                            "tasksList",
+                                                            "tasksCancel",
+                                                            "tasksSubscribe",
+                                                            "pushConfigCreate",
+                                                            "pushConfigGet",
+                                                            "pushConfigList",
+                                                            "pushConfigDelete"
+                                                        ]
+                                                    }
+                                                },
+                                                "additionalProperties": false,
+                                                "required": [
+                                                    "topic",
+                                                    "reply-to"
+                                                ]
+                                            }
+                                        }
+                                    }
+                                }
+                            },
+                            "exit": false
+                        },
+                        "required": [
+                            "routes"
                         ]
                     }
                 },
@@ -8152,6 +9947,49 @@
             ]
         },
         "binding-ext": {
+            "a2a": {
+                "indexes": {
+                    "type": "object",
+                    "properties": {
+                        "type": {
+                            "title": "Type",
+                            "type": "string",
+                            "enum": [
+                                "keyword"
+                            ]
+                        }
+                    },
+                    "required": [
+                        "type"
+                    ],
+                    "allOf": [
+                        {
+                            "if": {
+                                "properties": {
+                                    "type": {
+                                        "const": "keyword"
+                                    }
+                                }
+                            },
+                            "then": {
+                                "properties": {
+                                    "type": {
+                                        "const": "keyword"
+                                    }
+                                },
+                                "additionalProperties": false
+                            }
+                        }
+                    ],
+                    "flat": {
+                        "title": "Type",
+                        "type": "string",
+                        "enum": [
+                            "keyword"
+                        ]
+                    }
+                }
+            },
             "llm": {
                 "dialect": {
                     "title": "Dialect",

@@ -36,6 +36,7 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
 
 import java.time.Clock;
 import java.util.Locale;
+import java.util.function.LongConsumer;
 import java.util.function.LongUnaryOperator;
 import java.util.function.Supplier;
 
@@ -70,6 +71,8 @@ import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
 
 public final class A2aKafkaProxyFactory implements BindingHandler
 {
@@ -269,13 +272,12 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 .header(correlation.agent, agent)
                 .header(correlation.extensions, extensions != null && !extensions.isEmpty() ? extensions : null)
                 .header(correlation.replyTo, route.with.replyTo)
-                .header(correlation.correlationId, correlationId)
-                .header(correlation.credentials, binding.credentials(authorization));
+                .header(correlation.correlationId, correlationId);
             final A2aKafkaRecord reply = new A2aKafkaRecord(correlationId)
                 .header(correlation.correlationId, correlationId);
 
-            newStream = new A2aProduceReplyProxy(sender, originId, routedId, initialId, route.id, authorization, affinity,
-                taskId, operation, contentLength, route.with, request, reply)::onA2aMessage;
+            newStream = new A2aProduceReplyProxy(binding, sender, originId, routedId, initialId, route.id, authorization,
+                affinity, taskId, operation, contentLength, route.with, request, reply)::onA2aMessage;
         }
 
         return newStream;
@@ -293,6 +295,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
     private abstract class A2aProxy
     {
+        protected final A2aKafkaBindingConfig binding;
+        protected final A2aKafkaRecord request;
         protected final MessageConsumer sender;
         protected final long originId;
         protected final long routedId;
@@ -319,7 +323,32 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected int decodeSlot = NO_SLOT;
         protected int decodeSlotOffset;
 
+        private long guardSessionId = GuardHandler.NOT_AUTHORIZED;
+        private Runnable acquired;
+        private LongConsumer decision;
+
+        private final LongCompletionCallback decisionCompletion = new LongCompletionCallback()
+        {
+            @Override
+            public void completed(
+                long contextId,
+                long sessionId)
+            {
+                onDecided(sessionId);
+            }
+
+            @Override
+            public void failed(
+                long contextId,
+                Throwable ex)
+            {
+                onDecided(GuardHandler.NOT_AUTHORIZED);
+            }
+        };
+
         private A2aProxy(
+            A2aKafkaBindingConfig binding,
+            A2aKafkaRecord request,
             MessageConsumer sender,
             long originId,
             long routedId,
@@ -330,6 +359,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             String taskId,
             A2aKafkaOperation operation)
         {
+            this.binding = binding;
+            this.request = request;
             this.sender = sender;
             this.originId = originId;
             this.routedId = routedId;
@@ -353,6 +384,69 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
         protected abstract void cleanupKafka(
             long traceId);
+
+        protected final void acquire(
+            long traceId,
+            Runnable proceed)
+        {
+            final String credentials = binding.credentials(authorization);
+
+            if (binding.guard == null || credentials != null)
+            {
+                request.header(binding.options.correlation.credentials, credentials);
+                proceed.run();
+            }
+            else
+            {
+                this.acquired = proceed;
+                this.decision = this::onAcquired;
+                binding.guard.reauthorize(traceId, binding.id, authorization, null, decisionCompletion);
+            }
+        }
+
+        private void onDecided(
+            long sessionId)
+        {
+            final LongConsumer next = decision;
+            decision = null;
+
+            if (next != null)
+            {
+                next.accept(sessionId);
+            }
+            else if ((sessionId & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                binding.guard.deauthorize(sessionId);
+            }
+        }
+
+        private void onAcquired(
+            long sessionId)
+        {
+            final Runnable proceed = acquired;
+            acquired = null;
+
+            if ((sessionId & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                guardSessionId = sessionId;
+                request.header(binding.options.correlation.credentials, binding.credentials(sessionId));
+            }
+
+            proceed.run();
+        }
+
+        protected final void releaseGuardSession()
+        {
+            acquired = null;
+            decision = null;
+
+            if ((guardSessionId & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                final long sessionId = guardSessionId;
+                guardSessionId = GuardHandler.NOT_AUTHORIZED;
+                binding.guard.deauthorize(sessionId);
+            }
+        }
 
         protected void onA2aMessage(
             int msgTypeId,
@@ -464,6 +558,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             assert initialAck <= initialSeq;
 
             abortKafka(traceId);
+            releaseGuardSession();
             cleanupSlots();
         }
 
@@ -544,6 +639,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             doA2aReset(traceId, code, message);
             doA2aAbort(traceId);
             cleanupKafka(traceId);
+            releaseGuardSession();
             cleanupSlots();
         }
 
@@ -602,6 +698,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     traceId, authorization);
             }
 
+            releaseGuardSession();
             cleanupSlots();
         }
 
@@ -660,6 +757,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected int bodyOffset;
 
         private A2aProduceProxy(
+            A2aKafkaBindingConfig binding,
             MessageConsumer sender,
             long originId,
             long routedId,
@@ -673,7 +771,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             A2aKafkaWithConfig with,
             A2aKafkaRecord request)
         {
-            super(sender, originId, routedId, initialId, resolvedId, authorization, affinity, taskId, operation);
+            super(binding, request, sender, originId, routedId, initialId, resolvedId, authorization, affinity,
+                taskId, operation);
             this.contentLength = contentLength;
             this.producer = new KafkaProduceProxy(routedId, resolvedId, this, with, request);
         }
@@ -711,8 +810,11 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             }
             else
             {
-                producer.doKafkaBegin(traceId, affinity);
-                onProduceOpened(traceId);
+                acquire(traceId, () ->
+                {
+                    producer.doKafkaBegin(traceId, affinity);
+                    onProduceOpened(traceId);
+                });
             }
         }
 
@@ -770,6 +872,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         private final KafkaCorrelateProxy correlater;
 
         private A2aProduceReplyProxy(
+            A2aKafkaBindingConfig binding,
             MessageConsumer sender,
             long originId,
             long routedId,
@@ -784,7 +887,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             A2aKafkaRecord request,
             A2aKafkaRecord reply)
         {
-            super(sender, originId, routedId, initialId, resolvedId, authorization, affinity,
+            super(binding, sender, originId, routedId, initialId, resolvedId, authorization, affinity,
                 taskId, operation, contentLength, with, request);
             this.correlater = new KafkaCorrelateProxy(routedId, resolvedId, this, with.replyTo, reply);
         }

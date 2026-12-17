@@ -14,11 +14,6 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.a2a.internal;
 
-import java.util.concurrent.ConcurrentHashMap;
-import java.util.concurrent.ConcurrentMap;
-import java.util.concurrent.atomic.AtomicInteger;
-
-import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.Binding;
 
@@ -26,16 +21,12 @@ public final class KafkaA2aBinding implements Binding
 {
     public static final String TYPE = "kafka-a2a";
 
-    private static final AtomicInteger WORKER_COUNT_ZERO = new AtomicInteger();
-
-    private final ConcurrentMap<Long, AtomicInteger> workers;
     private final KafkaA2aConfiguration config;
 
     KafkaA2aBinding(
         KafkaA2aConfiguration config)
     {
         this.config = config;
-        this.workers = new ConcurrentHashMap<>();
     }
 
     @Override
@@ -45,34 +36,9 @@ public final class KafkaA2aBinding implements Binding
     }
 
     @Override
-    public int workers(
-        KindConfig kind)
-    {
-        return 1;
-    }
-
-    @Override
     public KafkaA2aBindingContext supply(
         EngineContext context)
     {
-        return new KafkaA2aBindingContext(config, context, this::activate, this::deactivate);
-    }
-
-    private boolean activate(
-        long bindingId)
-    {
-        final AtomicInteger worker = workers.computeIfAbsent(bindingId, id -> new AtomicInteger());
-        final int workerCount = worker.incrementAndGet();
-
-        return workerCount <= 1;
-    }
-
-    private void deactivate(
-        long bindingId)
-    {
-        AtomicInteger worker = workers.get(bindingId);
-        assert worker != null;
-        worker.decrementAndGet();
-        workers.remove(bindingId, WORKER_COUNT_ZERO);
+        return new KafkaA2aBindingContext(config, context);
     }
 }

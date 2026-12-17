@@ -1207,7 +1207,7 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             if (stream != null)
             {
-                stream.flushAppWindow(traceId, authorization, 0L, 0, encodeSlotOffset, encodeMax);
+                stream.flushAppWindow(traceId, authorization, 0L, replyPadding(), encodeSlotOffset, encodeMax);
             }
         }
 
@@ -1977,6 +1977,13 @@ public final class A2aServerFactory implements A2aStreamFactory
             doNetEvent(traceId, authorization, INIT | FIN, new UnsafeBufferEx(bytes), 0, bytes.length, true, true);
         }
 
+        private int replyPadding()
+        {
+            final int recordHeader = operation != null && operation.streaming() ? EVENT_RECORD_HEADER : 0;
+
+            return recordHeader + resultPreamble().length + 1;
+        }
+
         private byte[] resultPreamble()
         {
             return (JSON_RPC_RESULT_PREFIX + idOrNull() + JSON_RPC_RESULT_MIDDLE).getBytes(UTF_8);
@@ -2305,7 +2312,7 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             if (stream != null)
             {
-                stream.flushAppWindow(traceId, authorization, 0L, 0, encodeSlotOffset, encodeMax);
+                stream.flushAppWindow(traceId, authorization, 0L, replyPadding(), encodeSlotOffset, encodeMax);
             }
         }
 
@@ -2801,7 +2808,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 server.activatedExtensions = extensionsOf(beginEx);
             }
 
-            flushAppWindow(traceId, authorization, 0L, 0, 0, encodeMax);
+            flushAppWindow(traceId, authorization, 0L, server.replyPadding(), 0, encodeMax);
         }
 
         private void onAppData(
@@ -2830,13 +2837,13 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 decodeReply(traceId, authorization, payload.buffer(), payload.offset(), payload.limit());
 
-                if (server.taskAlias != null && decodeSlot != NO_SLOT && decodeSlotOffset >= encodeMax)
+                if (server.taskAlias != null && decodeSlot != NO_SLOT && decodeSlotOffset + server.replyPadding() >= encodeMax)
                 {
                     cleanupApp(traceId, authorization);
                 }
                 else
                 {
-                    flushAppWindow(traceId, authorization, 0L, 0, server.encodeSlotOffset, encodeMax);
+                    flushAppWindow(traceId, authorization, 0L, server.replyPadding(), server.encodeSlotOffset, encodeMax);
                 }
             }
         }

@@ -57,7 +57,7 @@ The embeddings come from a local
 docker compose up -d --wait
 ```
 
-The first start downloads the `sentence-transformers/all-MiniLM-L6-v2` model into the `tei-cache` volume, which can take
+The first start downloads the `sentence-transformers/all-MiniLM-L6-v2` model into `./.cache/tei`, which can take
 a few minutes. The `cpu-1.9` embedding image is x86_64 only; on an arm64 host set `TEI_VERSION=cpu-arm64-1.9`.
 
 Set `ZILLA_VERSION` to use a specific Zilla image, for example `ZILLA_VERSION=develop-SNAPSHOT`.

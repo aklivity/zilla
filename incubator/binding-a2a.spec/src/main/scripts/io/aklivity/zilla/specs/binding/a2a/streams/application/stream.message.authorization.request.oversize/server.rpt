@@ -79,11 +79,11 @@ write zilla:data.ext ${a2a:dataEx()
                               .artifactId("a-1")
                               .build()
                           .build()}
-write '{"artifactUpdate":{"taskId":"t-1","contextId":"c-1","artifact":{"artifactId":"a-1","parts":[{"text":"xxx'
+write '{"artifactUpdate":{"taskId":"t-1","contextId":"c-1","artifact":{"artifactId":"a-1","parts":[{"text":"xxxxx'
 write flush
 write ${core:randomBase64(12000)}
 write flush
-write ${core:randomBase64(12498)}
+write ${core:randomBase64(12462)}
 write flush
 
 write aborted

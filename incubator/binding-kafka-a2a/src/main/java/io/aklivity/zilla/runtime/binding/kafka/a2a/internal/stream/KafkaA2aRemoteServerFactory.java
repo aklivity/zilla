@@ -23,6 +23,7 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.NONE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
+import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.time.Clock;
 import java.util.ArrayDeque;
@@ -30,8 +31,6 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.LongConsumer;
-import java.util.function.LongPredicate;
 import java.util.function.LongSupplier;
 import java.util.function.LongUnaryOperator;
 
@@ -85,6 +84,9 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private static final String OPERATION_PUSH_CONFIG_GET = "pushConfigGet";
 
     private static final int SIGNAL_INITIATE_KAFKA_STREAM = 1;
+    private static final int SIGNAL_RECONNECT_KAFKA_STREAM = 2;
+    private static final int RECONNECT_BACKOFF_MILLIS = 50;
+    private static final int RECONNECT_ATTEMPT_MAX = 16;
 
     private final OctetsFW emptyRO = new OctetsFW().wrap(new UnsafeBufferEx(0L, 0), 0, 0);
 
@@ -134,19 +136,16 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final LongUnaryOperator supplyReplyId;
     private final LongSupplier supplyTraceId;
     private final EngineContext context;
-    private final LongPredicate activate;
-    private final LongConsumer deactivate;
     private final Signaler signaler;
     private final Clock clock;
     private final String groupIdFormat;
+    private final int reconnectDelay;
     private final int a2aTypeId;
     private final int kafkaTypeId;
 
     public KafkaA2aRemoteServerFactory(
         KafkaA2aConfiguration config,
-        EngineContext context,
-        LongPredicate activate,
-        LongConsumer deactivate)
+        EngineContext context)
     {
         this.decodePool = context.bufferPool();
         this.encodePool = context.bufferPool().duplicate();
@@ -159,14 +158,13 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         this.signaler = context.signaler();
         this.clock = context.clock();
         this.context = context;
-        this.activate = activate;
-        this.deactivate = deactivate;
         this.bindings = new Long2ObjectHashMap<>();
         this.reconnects = new Long2LongHashMap(NO_CANCEL_ID);
         this.servers = new ArrayList<>();
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.kafkaTypeId = context.supplyTypeId(KAFKA_TYPE_NAME);
         this.groupIdFormat = config.groupIdFormat();
+        this.reconnectDelay = config.streamReconnectDelay();
     }
 
     public void attach(
@@ -175,26 +173,22 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         final KafkaA2aBindingConfig newBinding = new KafkaA2aBindingConfig(binding, context);
         bindings.put(binding.id, newBinding);
 
-        if (activate.test(binding.id))
-        {
-            final String groupId = String.format(groupIdFormat, context.supplyNamespace(binding.id), binding.name);
+        final String groupId = String.format(groupIdFormat, context.supplyNamespace(binding.id), binding.name);
 
-            newBinding.routes.forEach(r ->
-                r.when.forEach(c ->
-                    servers.add(new KafkaRemoteServer(newBinding, r, c, groupId))));
+        newBinding.routes.forEach(r ->
+            r.when.forEach(c ->
+                servers.add(new KafkaRemoteServer(newBinding, r, c, groupId))));
 
-            reconnects.put(binding.id, signaler.signalAt(
-                clock.millis(),
-                SIGNAL_INITIATE_KAFKA_STREAM,
-                signalId -> onKafkaStreamInitializationSignal(binding.id, signalId)));
-        }
+        reconnects.put(binding.id, signaler.signalAt(
+            clock.millis(),
+            SIGNAL_INITIATE_KAFKA_STREAM,
+            signalId -> onKafkaStreamInitializationSignal(binding.id, signalId)));
     }
 
     public void detach(
         long bindingId)
     {
         bindings.remove(bindingId);
-        deactivate.accept(bindingId);
 
         final long reconnectAt = reconnects.remove(bindingId);
         if (reconnectAt != NO_CANCEL_ID)
@@ -205,7 +199,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         final long traceId = supplyTraceId.getAsLong();
         servers.stream()
             .filter(s -> s.originId == bindingId)
-            .forEach(s -> s.cleanup(traceId, 0L));
+            .forEach(s -> s.close(traceId));
         servers.removeIf(s -> s.originId == bindingId);
     }
 
@@ -270,8 +264,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final long originId;
         private final long routedId;
         private final long exitId;
-        private final long initialId;
-        private final long replyId;
+        private long initialId;
+        private long replyId;
 
         private MessageConsumer kafka;
         private KafkaRequestDecoder decoder;
@@ -287,6 +281,9 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         private int decodeSlot = NO_SLOT;
         private int decodeSlotOffset;
+
+        private long reconnectAt = NO_CANCEL_ID;
+        private int reconnectAttempt;
 
         private KafkaRemoteServer(
             KafkaA2aBindingConfig binding,
@@ -416,6 +413,62 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 traceId, authorization, 0L, 0, commitEx);
         }
 
+        private void close(
+            long traceId)
+        {
+            cancelReconnect();
+            cleanup(traceId, 0L);
+        }
+
+        private void reconnect(
+            long traceId,
+            long authorization)
+        {
+            cleanup(traceId, authorization);
+
+            if (reconnectDelay != 0)
+            {
+                cancelReconnect();
+
+                final long backoff = (long) RECONNECT_BACKOFF_MILLIS << Math.min(reconnectAttempt++, RECONNECT_ATTEMPT_MAX);
+
+                reconnectAt = signaler.signalAt(
+                    clock.millis() + Math.min(backoff, SECONDS.toMillis(reconnectDelay)),
+                    SIGNAL_RECONNECT_KAFKA_STREAM,
+                    this::onKafkaStreamReconnectSignal);
+            }
+        }
+
+        private void cancelReconnect()
+        {
+            if (reconnectAt != NO_CANCEL_ID)
+            {
+                signaler.cancel(reconnectAt);
+                reconnectAt = NO_CANCEL_ID;
+            }
+        }
+
+        private void onKafkaStreamReconnectSignal(
+            int signalId)
+        {
+            assert signalId == SIGNAL_RECONNECT_KAFKA_STREAM;
+
+            reconnectAt = NO_CANCEL_ID;
+
+            state = 0;
+            initialSeq = 0;
+            initialAck = 0;
+            initialMax = 0;
+            replySeq = 0;
+            replyAck = 0;
+            replyMax = 0;
+            decoder = decodeRecord;
+            initialId = supplyInitialId.applyAsLong(routedId);
+            replyId = supplyReplyId.applyAsLong(initialId);
+
+            initiate(supplyTraceId.getAsLong());
+        }
+
         private void cleanup(
             long traceId,
             long authorization)
@@ -496,6 +549,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             assert replyAck <= replySeq;
 
+            reconnectAttempt = 0;
+
             doKafkaWindow(traceId, authorization);
         }
 
@@ -537,13 +592,13 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     }
                     else
                     {
-                        cleanup(traceId, authorization);
+                        reconnect(traceId, authorization);
                     }
                 }
 
                 if (requests.isEmpty())
                 {
-                    cleanup(traceId, authorization);
+                    reconnect(traceId, authorization);
                 }
                 else if (decodeSlot != NO_SLOT)
                 {
@@ -606,7 +661,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
                 if (decodeSlot == NO_SLOT)
                 {
-                    cleanup(traceId, authorization);
+                    reconnect(traceId, authorization);
                 }
                 else
                 {
@@ -653,6 +708,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         {
             final long sequence = end.sequence();
             final long acknowledge = end.acknowledge();
+            final long traceId = end.traceId();
+            final long authorization = end.authorization();
 
             assert acknowledge <= sequence;
             assert sequence >= replySeq;
@@ -661,6 +718,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             state = StreamState.closeReply(state);
 
             assert replyAck <= replySeq;
+
+            reconnect(traceId, authorization);
         }
 
         private void onKafkaAbort(
@@ -679,7 +738,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             assert replyAck <= replySeq;
 
-            cleanup(traceId, authorization);
+            reconnect(traceId, authorization);
         }
 
         private void onKafkaWindow(
@@ -716,7 +775,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             assert initialAck <= initialSeq;
 
-            cleanup(traceId, authorization);
+            reconnect(traceId, authorization);
         }
     }
 

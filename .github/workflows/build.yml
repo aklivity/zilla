@@ -216,25 +216,28 @@ jobs:
 
       - name: Get examples dirs
         id: all-files
-        uses: Drafteame/list-folders-action@main
-        with:
-          paths: |
-            examples
-          omit: |
-            ^\.github$
-            ^\.assets$
-            ^\.git$
-            ^\.vscode$
-            ^tcp.reflect$
-            ^ws.proxy$
-            ^ws.reflect$
-            ^http.echo$
-            ^grpc.kafka.proxy$
-            ^a2a.openapi.proxy$
-            ^a2a.proxy$
-            ^a2a.proxy.discover$
-            ^a2a.proxy.jwt$
-            ^agui.a2a.proxy$
+        run: |
+          python3 - <<'EOF' >> "$GITHUB_OUTPUT"
+          import json
+          import os
+          import re
+
+          omit = [
+              r'^\.github$',
+              r'^\.assets$',
+              r'^\.git$',
+              r'^\.vscode$',
+              r'^tcp.reflect$',
+              r'^ws.proxy$',
+              r'^ws.reflect$',
+              r'^http.echo$',
+              r'^grpc.kafka.proxy$',
+          ]
+          folders = sorted(
+              name for name in os.listdir('examples')
+              if os.path.isdir(os.path.join('examples', name)) and not any(re.search(pattern, name) for pattern in omit))
+          print('folders_no_base_path=%s' % json.dumps(folders))
+          EOF
 
       # Pull requests run the examples that changed or configure a module the build
       # rebuilt; set the repository variable EXAMPLES_SELECTION to "all" to run every example.
@@ -275,7 +278,7 @@ jobs:
 
       - name: Compute shared example image cache key
         id: key
-        run: echo "key=example-images-v2-${{ runner.os }}-${{ hashFiles('examples/**/compose.yaml') }}" >> "$GITHUB_OUTPUT"
+        run: echo "key=example-images-v3-${{ runner.os }}-${{ hashFiles('examples/**/compose.yaml') }}" >> "$GITHUB_OUTPUT"
 
       - name: Restore shared example image cache
         id: cache
@@ -284,7 +287,7 @@ jobs:
           path: ~/docker-images-cache
           key: ${{ steps.key.outputs.key }}
           restore-keys: |
-            example-images-v2-${{ runner.os }}-
+            example-images-v3-${{ runner.os }}-
 
       - name: Pull missing example images and refresh shared cache
         if: ${{ steps.cache.outputs.cache-hit != 'true' }}
@@ -293,15 +296,30 @@ jobs:
           examples/.github/example-images.sh examples/*/compose.yaml > ~/images.txt
           echo "Ensuring the following example images are present:"
           cut -d' ' -f1 ~/images.txt
+          # The cache is saved under an exact key only when this step succeeds, and a hit on
+          # that key skips this step altogether, so a cache missing an image would leave
+          # every later run pulling it live. Retry the pull and fail instead of saving a
+          # partial cache.
+          missing=0
           while read -r image tarball; do
             if [ ! -f ~/docker-images-cache/"$tarball" ]; then
-              docker pull "$image" && docker save -o ~/docker-images-cache/"$tarball" "$image" \
-                || echo "::warning::failed to cache $image"
+              pulled=0
+              for attempt in 1 2 3; do
+                if docker pull "$image"; then pulled=1; break; fi
+                sleep $((attempt * 10))
+              done
+              if [ "$pulled" = 1 ] && docker save -o ~/docker-images-cache/"$tarball" "$image"; then
+                :
+              else
+                echo "::error::failed to cache $image"
+                missing=1
+              fi
             fi
           done < ~/images.txt
           find ~/docker-images-cache -name '*.tar' | while read -r tarball; do
             grep -q " $(basename "$tarball")$" ~/images.txt || rm -f "$tarball"
           done
+          [ "$missing" = 0 ]
 
   testing:
     strategy:
@@ -376,6 +394,19 @@ jobs:
         with:
           path: examples/${{ matrix.dir }}/.cache/npm-everything
           key: npm-everything-2026.7.4-${{ runner.os }}
+
+      # The llm.proxy and a2a.openapi.proxy `tei` services download sentence-transformers/all-MiniLM-L6-v2 from
+      # Hugging Face on first start, which fails the whole example when Hugging Face
+      # rate limits the runner (429). Restoring the model directory (bind-mounted into
+      # the container -- see each compose.yaml's `tei` service) makes the cold download a
+      # no-op. Bump the key's version suffix if the model id in those compose.yaml
+      # files ever changes.
+      - name: Restore Hugging Face model cache for the shared embeddings server
+        if: ${{ contains(fromJson('["llm.proxy","a2a.openapi.proxy"]'), matrix.dir) }}
+        uses: actions/cache@v6
+        with:
+          path: examples/${{ matrix.dir }}/.cache/tei
+          key: tei-all-MiniLM-L6-v2-${{ runner.os }}
 
       - name: Start Zilla and wait for it to be healthy
         working-directory: examples/${{ matrix.dir }}
