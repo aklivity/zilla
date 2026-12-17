@@ -101,6 +101,16 @@ public class KafkaA2aRemoteServerIT
     }
 
     @Test
+    @Configuration("remote.server.entry.authorization.yaml")
+    @Specification({
+        "${kafka}/send.message.entry.authorization/server",
+        "${app}/send.message/server"})
+    public void shouldConsumeRequestsWithEntryAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("remote.server.authorization.yaml")
     @Specification({
         "${kafka}/send.message.credentials/server",

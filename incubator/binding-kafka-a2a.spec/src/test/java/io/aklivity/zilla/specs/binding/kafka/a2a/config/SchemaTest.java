@@ -51,6 +51,14 @@ public class SchemaTest
     }
 
     @Test
+    public void shouldValidateRemoteServerEntryAuthorization()
+    {
+        JsonObject config = schema.validate("remote.server.entry.authorization.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
     public void shouldValidateRemoteServerGuarded()
     {
         JsonObject config = schema.validate("remote.server.guarded.yaml");
@@ -70,6 +78,12 @@ public class SchemaTest
     public void shouldRejectRemoteServerKind()
     {
         schema.validate("remote.server.kind.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectRemoteServerEntryAuthorizationCredentialsMissing()
+    {
+        schema.validate("remote.server.entry.authorization.credentials.missing.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
