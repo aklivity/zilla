@@ -114,6 +114,16 @@
       <artifactId>lang</artifactId>
       <scope>test</scope>
     </dependency>
+    <dependency>
+      <groupId>org.openjdk.jmh</groupId>
+      <artifactId>jmh-core</artifactId>
+      <scope>test</scope>
+    </dependency>
+    <dependency>
+      <groupId>org.openjdk.jmh</groupId>
+      <artifactId>jmh-generator-annprocess</artifactId>
+      <scope>test</scope>
+    </dependency>
   </dependencies>
 
   <build>
@@ -128,6 +138,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core internal http mcp mcp_http</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.mcp.http.internal.types</packageName>
         </configuration>
         <executions>

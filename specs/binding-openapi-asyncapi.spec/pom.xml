@@ -97,6 +97,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core http openapi openapi_asyncapi</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.openapi.asyncapi.internal.types</packageName>
         </configuration>
         <executions>

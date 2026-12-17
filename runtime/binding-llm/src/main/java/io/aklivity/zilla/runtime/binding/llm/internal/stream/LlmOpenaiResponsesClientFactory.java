@@ -2126,7 +2126,7 @@ public final class LlmOpenaiResponsesClientFactory implements LlmDialectHandler
         {
             reservePiece(body.length(chars, from, to));
 
-            return body.transfer(chars, from, to, pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustment()));
+            return body.transfer(chars, from, to, pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustmentEx()));
         }
 
         private int encodeRaw(
@@ -5906,7 +5906,7 @@ public final class LlmOpenaiResponsesClientFactory implements LlmDialectHandler
             final int prefix = generator.length();
 
             return prefix + body.transfer(chars, from, to,
-                pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustment() + prefix));
+                pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustmentEx() + prefix));
         }
 
         private int encodePieceEnd()

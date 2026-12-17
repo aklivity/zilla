@@ -39,6 +39,9 @@ public final class GenerateMojo extends AbstractMojo
     @Parameter(defaultValue = "${project.build.directory}/generated-sources/zilla")
     protected File outputDirectory;
 
+    @Parameter(defaultValue = "BUFFER")
+    protected Accessor accessor;
+
     @Override
     public void execute() throws MojoExecutionException, MojoFailureException
     {
@@ -63,6 +66,7 @@ public final class GenerateMojo extends AbstractMojo
         generator.setInputDirectory(inputDirectory);
         generator.setOutputDirectory(outputDirectory);
         generator.setScopeNames(scopeNames);
+        generator.setAccessor(accessor);
         generator.generate(createLoader());
         project.addCompileSourceRoot(outputDirectory.getPath());
     }

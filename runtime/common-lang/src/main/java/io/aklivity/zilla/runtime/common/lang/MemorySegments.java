@@ -16,15 +16,150 @@ package io.aklivity.zilla.runtime.common.lang;
 
 import java.lang.foreign.MemorySegment;
 import java.lang.foreign.ValueLayout;
+import java.nio.ByteOrder;
 
 /**
  * Allocation-free inspection of {@link MemorySegment} contents, for callers that need to examine
- * encoded text in place rather than copying it out to a {@code String} or byte array.
+ * encoded text in place rather than copying it out to a {@code String} or byte array, and typed reads
+ * of unsigned and variable-length values that the segment accessors do not provide directly.
  */
 public final class MemorySegments
 {
+    private static final ValueLayout.OfShort SHORT_BIG_ENDIAN =
+        ValueLayout.JAVA_SHORT_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN);
+    private static final ValueLayout.OfShort SHORT_LITTLE_ENDIAN =
+        ValueLayout.JAVA_SHORT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
+    private static final ValueLayout.OfInt INT_BIG_ENDIAN =
+        ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.BIG_ENDIAN);
+    private static final ValueLayout.OfInt INT_LITTLE_ENDIAN =
+        ValueLayout.JAVA_INT_UNALIGNED.withOrder(ByteOrder.LITTLE_ENDIAN);
+
     private MemorySegments()
     {
+    }
+
+    /**
+     * The unsigned value of the byte at {@code offset}.
+     */
+    public static int getUnsignedByte(
+        MemorySegment segment,
+        long offset)
+    {
+        return segment.get(ValueLayout.JAVA_BYTE, offset) & 0xff;
+    }
+
+    /**
+     * The unsigned value of the 16-bit integer at {@code offset} in native byte order, without
+     * requiring alignment.
+     */
+    public static int getUnsignedShort(
+        MemorySegment segment,
+        long offset)
+    {
+        return segment.get(ValueLayout.JAVA_SHORT_UNALIGNED, offset) & 0xffff;
+    }
+
+    /**
+     * The unsigned value of the 16-bit integer at {@code offset} in the given byte order, without
+     * requiring alignment.
+     */
+    public static int getUnsignedShort(
+        MemorySegment segment,
+        long offset,
+        ByteOrder byteOrder)
+    {
+        return segment.get(byteOrder == ByteOrder.BIG_ENDIAN ? SHORT_BIG_ENDIAN : SHORT_LITTLE_ENDIAN, offset) & 0xffff;
+    }
+
+    /**
+     * The unsigned value of the 32-bit integer at {@code offset} in native byte order, without
+     * requiring alignment.
+     */
+    public static long getUnsignedInt(
+        MemorySegment segment,
+        long offset)
+    {
+        return segment.get(ValueLayout.JAVA_INT_UNALIGNED, offset) & 0xffffffffL;
+    }
+
+    /**
+     * The unsigned value of the 32-bit integer at {@code offset} in the given byte order, without
+     * requiring alignment.
+     */
+    public static long getUnsignedInt(
+        MemorySegment segment,
+        long offset,
+        ByteOrder byteOrder)
+    {
+        return segment.get(byteOrder == ByteOrder.BIG_ENDIAN ? INT_BIG_ENDIAN : INT_LITTLE_ENDIAN, offset) & 0xffffffffL;
+    }
+
+    /**
+     * The zigzag-encoded variable-length 32-bit integer starting at {@code offset}, decoded the same way as the
+     * {@code varint32} type of the generated flyweights.
+     *
+     * @throws IllegalArgumentException if more than five bytes carry a continuation bit
+     */
+    public static int getVarint32(
+        MemorySegment segment,
+        long offset)
+    {
+        int value = 0;
+        int shift = 0;
+        long position = offset;
+        int last = segment.get(ValueLayout.JAVA_BYTE, position++);
+
+        while ((last & 0x80) != 0)
+        {
+            value |= (last & 0x7f) << shift;
+            shift += 7;
+
+            if (shift > 35)
+            {
+                throw new IllegalArgumentException("varint32 value too long");
+            }
+
+            last = segment.get(ValueLayout.JAVA_BYTE, position++);
+        }
+
+        final int unsigned = value | (last << shift);
+        final int zigzagged = (((unsigned << 31) >> 31) ^ unsigned) >> 1;
+
+        return zigzagged ^ (unsigned & (1 << 31));
+    }
+
+    /**
+     * The number of bytes of the variable-length 32-bit integer starting at {@code offset}, looking at no more
+     * than five bytes and none at or beyond {@code limit}. A result that runs to {@code limit} without a
+     * terminating byte is the length of the bytes seen, so a caller must still check it against its own limit.
+     *
+     * @throws IllegalArgumentException if the value does not fit in 32 bits
+     */
+    public static int sizeofVarint32(
+        MemorySegment segment,
+        long offset,
+        long limit)
+    {
+        final long maxPosition = Math.min(offset + 5, limit);
+        long position = offset;
+        byte last = 0;
+        boolean continued = true;
+
+        while (continued && position < maxPosition)
+        {
+            last = segment.get(ValueLayout.JAVA_BYTE, position);
+            continued = (last & 0x80) != 0;
+            position += continued ? 1 : 0;
+        }
+
+        final int size = (int) (1 + position - offset);
+
+        if (size >= 5 && (last & 0xf0) != 0)
+        {
+            throw new IllegalArgumentException(String.format("varint32 value at offset %d exceeds 32 bits", offset));
+        }
+
+        return size;
     }
 
     /**

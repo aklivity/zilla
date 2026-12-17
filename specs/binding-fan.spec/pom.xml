@@ -83,6 +83,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>fan</scopeNames>
+          <accessor>SEGMENT</accessor>
         </configuration>
         <executions>
           <execution>

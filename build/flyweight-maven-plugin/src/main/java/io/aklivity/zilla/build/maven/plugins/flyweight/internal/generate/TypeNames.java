@@ -45,6 +45,7 @@ public final class TypeNames
         ClassName.get(ZILLA_COMMON_AGRONA_BUFFER_PACKAGE, "UnsafeBufferEx");
 
     public static final ClassName MEMORY_SEGMENT_TYPE = ClassName.get("java.lang.foreign", "MemorySegment");
+    public static final ClassName VALUE_LAYOUT_TYPE = ClassName.get("java.lang.foreign", "ValueLayout");
     public static final ClassName LONG_2_OBJECT_HASH_MAP_TYPE =
         ClassName.get(AGRONA_COLLECTIONS_PACKAGE, "Long2ObjectHashMap");
 

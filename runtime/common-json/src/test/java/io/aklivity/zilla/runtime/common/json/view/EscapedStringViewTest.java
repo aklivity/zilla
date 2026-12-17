@@ -15,13 +15,16 @@
 package io.aklivity.zilla.runtime.common.json.view;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 
+import java.nio.ByteBuffer;
 import java.util.Random;
 
 import org.junit.jupiter.api.Test;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
+import io.aklivity.zilla.runtime.common.lang.SegmentTransferTarget;
 
 class EscapedStringViewTest
 {
@@ -45,7 +48,7 @@ class EscapedStringViewTest
             final byte[] raw = escape(escape(value)).getBytes(UTF_8);
             final byte[] padded = new byte[PADDING + raw.length + PADDING];
             System.arraycopy(raw, 0, padded, PADDING, raw.length);
-            view.wrap(new UnsafeBufferEx(padded), PADDING, raw.length, value.length());
+            view.wrap(direct(padded), PADDING, raw.length, value.length());
 
             for (int from = 0; from <= view.length(); from++)
             {
@@ -107,6 +110,23 @@ class EscapedStringViewTest
         }
     }
 
+    @Test
+    void shouldTransferEscapedBytesVerbatim()
+    {
+        final String value = "a\"b\\c\nd \u00e9 tail";
+        final byte[] raw = escape(escape(value)).getBytes(UTF_8);
+        final JsonStringView.Escaped escaped = wrap(value);
+        final UnsafeBufferEx dst = new UnsafeBufferEx(ByteBuffer.allocateDirect(raw.length + 8));
+        final SegmentTransferTarget target = new SegmentTransferTarget().wrap(dst.segment(), dst.wrapAdjustmentEx() + 2);
+
+        final int length = escaped.transferTo(0, escaped.length(), target);
+
+        final byte[] actual = new byte[length];
+        dst.getBytes(2, actual);
+        assertEquals(raw.length, length);
+        assertArrayEquals(raw, actual);
+    }
+
     private static JsonStringView.Escaped wrap(
         String value)
     {
@@ -114,7 +134,7 @@ class EscapedStringViewTest
         final byte[] padded = new byte[PADDING + raw.length + PADDING];
         System.arraycopy(raw, 0, padded, PADDING, raw.length);
 
-        return new JsonStringView.Escaped().wrap(new UnsafeBufferEx(padded), PADDING, raw.length, value.length());
+        return new JsonStringView.Escaped().wrap(direct(padded), PADDING, raw.length, value.length());
     }
 
     private static boolean plain(
@@ -150,5 +170,13 @@ class EscapedStringViewTest
         }
 
         return escaped.toString();
+    }
+
+    private static UnsafeBufferEx direct(
+        byte[] bytes)
+    {
+        final UnsafeBufferEx buffer = new UnsafeBufferEx(ByteBuffer.allocateDirect(bytes.length));
+        buffer.putBytes(0, bytes);
+        return buffer;
     }
 }

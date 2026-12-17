@@ -99,6 +99,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core amqp::stream mqtt::stream kafka::stream http::stream grpc::stream sse::stream proxy::stream</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.command.log.internal.types</packageName>
         </configuration>
         <executions>
