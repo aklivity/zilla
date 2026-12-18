@@ -32,6 +32,7 @@ import static javax.lang.model.element.Modifier.STATIC;
 import java.util.function.Consumer;
 
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
@@ -39,18 +40,23 @@ import com.squareup.javapoet.TypeSpec;
 import com.squareup.javapoet.TypeVariableName;
 import com.squareup.javapoet.WildcardTypeName;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class FlyweightGenerator extends ClassSpecGenerator
 {
+    private final Accessor accessor;
     private final TypeSpec.Builder classBuilder;
     private final ParameterizedTypeName arrayAnyType;
     private final BuilderClassBuilder builderClassBuilder;
 
     public FlyweightGenerator(
         ClassName flyweightType,
-        ParameterizedTypeName arrayType)
+        ParameterizedTypeName arrayType,
+        Accessor accessor)
     {
         super(flyweightType);
 
+        this.accessor = accessor;
         this.classBuilder = classBuilder(thisName).addModifiers(PUBLIC, ABSTRACT);
         this.arrayAnyType = ParameterizedTypeName.get(arrayType.rawType, WildcardTypeName.subtypeOf(Object.class));
         this.builderClassBuilder = new BuilderClassBuilder(thisName, arrayAnyType);
@@ -59,7 +65,7 @@ public final class FlyweightGenerator extends ClassSpecGenerator
     @Override
     public TypeSpec generate()
     {
-        return classBuilder
+        classBuilder
             .addField(bufferField())
             .addField(segmentField())
             .addField(offsetField())
@@ -79,8 +85,95 @@ public final class FlyweightGenerator extends ClassSpecGenerator
             .addMethod(equalsMethod())
             .addMethod(hashCodeMethod())
             .addType(visitorInterface())
-            .addType(builderClassBuilder.build())
-            .build();
+            .addType(builderClassBuilder.build());
+
+        if (accessor == Accessor.SEGMENT)
+        {
+            classBuilder
+                .addField(baseField())
+                .addField(segmentBufferField())
+                .addMethod(baseMethod())
+                .addMethod(segmentBufferMethod())
+                .addMethod(tryWrapSegmentMethod())
+                .addMethod(wrapSegmentMethod())
+                .addType(visitorSegmentInterface());
+        }
+
+        return classBuilder.build();
+    }
+
+    private TypeSpec visitorSegmentInterface()
+    {
+        TypeVariableName typeVarT = TypeVariableName.get("T");
+        return TypeSpec.interfaceBuilder(thisName.nestedClass("VisitorEx"))
+                .addModifiers(PUBLIC)
+                .addTypeVariable(typeVarT)
+                .addAnnotation(FunctionalInterface.class)
+                .addMethod(MethodSpec.methodBuilder("visit")
+                        .addModifiers(PUBLIC, ABSTRACT)
+                        .returns(typeVarT)
+                        .addParameter(MEMORY_SEGMENT_TYPE, "segment")
+                        .addParameter(int.class, "offset")
+                        .addParameter(int.class, "maxLimit")
+                        .build())
+                .build();
+    }
+
+    private FieldSpec baseField()
+    {
+        return FieldSpec.builder(long.class, "base", PRIVATE).build();
+    }
+
+    private FieldSpec segmentBufferField()
+    {
+        return FieldSpec.builder(UNSAFE_BUFFER_EX_TYPE, "segmentBuffer", PRIVATE).build();
+    }
+
+    private MethodSpec baseMethod()
+    {
+        return methodBuilder("base")
+                  .addModifiers(PROTECTED, FINAL)
+                  .returns(long.class)
+                  .addStatement("return base")
+                  .build();
+    }
+
+    private MethodSpec segmentBufferMethod()
+    {
+        return methodBuilder("segmentBuffer")
+                  .addModifiers(PRIVATE)
+                  .addParameter(MEMORY_SEGMENT_TYPE, "segment")
+                  .returns(UNSAFE_BUFFER_EX_TYPE)
+                  .beginControlFlow("if (segmentBuffer == null)")
+                  .addStatement("segmentBuffer = new $T()", UNSAFE_BUFFER_EX_TYPE)
+                  .endControlFlow()
+                  .addStatement("segmentBuffer.wrap(segment)")
+                  .addStatement("return segmentBuffer")
+                  .build();
+    }
+
+    private MethodSpec tryWrapSegmentMethod()
+    {
+        return methodBuilder("tryWrapEx")
+                  .addModifiers(PUBLIC)
+                  .addParameter(MEMORY_SEGMENT_TYPE, "segment")
+                  .addParameter(int.class, "offset")
+                  .addParameter(int.class, "maxLimit")
+                  .returns(thisName)
+                  .addStatement("return tryWrap(segmentBuffer(segment), offset, maxLimit)")
+                  .build();
+    }
+
+    private MethodSpec wrapSegmentMethod()
+    {
+        return methodBuilder("wrapEx")
+                  .addModifiers(PUBLIC)
+                  .addParameter(MEMORY_SEGMENT_TYPE, "segment")
+                  .addParameter(int.class, "offset")
+                  .addParameter(int.class, "maxLimit")
+                  .returns(thisName)
+                  .addStatement("return wrap(segmentBuffer(segment), offset, maxLimit)")
+                  .build();
     }
 
     private TypeSpec visitorInterface()
@@ -203,10 +296,18 @@ public final class FlyweightGenerator extends ClassSpecGenerator
                   .endControlFlow()
                   .addStatement("this.buffer = buffer")
                   .addStatement("this.segment = buffer.segment()")
+                  .addCode(resolveBase())
                   .addStatement("this.offset = offset")
                   .addStatement("this.maxLimit = maxLimit")
                   .addStatement("return this")
                   .build();
+    }
+
+    private CodeBlock resolveBase()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder().addStatement("this.base = buffer.wrapAdjustmentEx()").build()
+            : CodeBlock.of("");
     }
 
     private MethodSpec wrapMethod()
@@ -224,6 +325,7 @@ public final class FlyweightGenerator extends ClassSpecGenerator
                   .endControlFlow()
                   .addStatement("this.buffer = buffer")
                   .addStatement("this.segment = buffer.segment()")
+                  .addCode(resolveBase())
                   .addStatement("this.offset = offset")
                   .addStatement("this.maxLimit = maxLimit")
                   .addStatement("return this")
