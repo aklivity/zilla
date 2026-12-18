@@ -64,7 +64,7 @@ public class KafkaA2aRemoteServerIT
     @Specification({
         "${kafka}/send.message/server",
         "${app}/send.message/server"})
-    public void shouldRecordMessageSendMetric() throws Exception
+    public void shouldRecordSendMessageMetric() throws Exception
     {
         k3po.finish();
     }
@@ -254,9 +254,9 @@ public class KafkaA2aRemoteServerIT
     @Test
     @Configuration("remote.server.yaml")
     @Specification({
-        "${kafka}/push.config.get/server",
-        "${app}/push.config.get/server"})
-    public void shouldGetPushConfig() throws Exception
+        "${kafka}/get.task.push.notification.config/server",
+        "${app}/get.task.push.notification.config/server"})
+    public void shouldGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }

@@ -28,7 +28,7 @@ import io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW;
 public class A2aOperationTest
 {
     @Test
-    public void shouldResolveMessageSendFields()
+    public void shouldResolveSendMessageFields()
     {
         A2aBeginExFW beginEx = beginEx(b -> b.sendMessage(m -> m.agent("forecast")));
 
@@ -96,7 +96,7 @@ public class A2aOperationTest
     {
         assertThat(A2aOperation.SEND_STREAMING_MESSAGE.kind(), equalTo(A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE));
         assertThat(A2aOperation.SEND_STREAMING_MESSAGE.operation(), equalTo("SendStreamingMessage"));
-        assertThat(A2aOperation.SEND_STREAMING_MESSAGE.summary(), equalTo("message streams"));
+        assertThat(A2aOperation.SEND_STREAMING_MESSAGE.summary(), equalTo("SendStreamingMessage requests"));
     }
 
     @Test

@@ -106,7 +106,7 @@ declarations and has no way to call them, which is permitted.
 
 ## 5. Negotiation
 
-The proxy already reads the agent card before it opens the message stream (`capabilities.streaming`, input modes). The same
+The proxy already reads the agent card before it sends `SendStreamingMessage` (`capabilities.streaming`, input modes). The same
 read drives the negotiation, once per run.
 
 | Step | Behavior |

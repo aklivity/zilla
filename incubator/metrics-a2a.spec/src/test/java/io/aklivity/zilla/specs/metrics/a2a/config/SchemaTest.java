@@ -35,33 +35,33 @@ public class SchemaTest
         .configurationRoot("io/aklivity/zilla/specs/metrics/a2a/config");
 
     @Test
-    public void shouldValidateMessageSend()
+    public void shouldValidateSendMessage()
     {
-        JsonObject config = schema.validate("message.send.yaml");
+        JsonObject config = schema.validate("send.message.yaml");
 
         assertThat(config, not(nullValue()));
     }
 
     @Test
-    public void shouldValidateMessageSendAttributes()
+    public void shouldValidateSendMessageAttributes()
     {
-        JsonObject config = schema.validate("message.send.attributes.yaml");
+        JsonObject config = schema.validate("send.message.attributes.yaml");
 
         assertThat(config, not(nullValue()));
     }
 
     @Test
-    public void shouldValidateMessageStreamFailed()
+    public void shouldValidateSendStreamingMessageFailed()
     {
-        JsonObject config = schema.validate("message.stream.failed.yaml");
+        JsonObject config = schema.validate("send.streaming.message.failed.yaml");
 
         assertThat(config, not(nullValue()));
     }
 
     @Test
-    public void shouldValidateMessageStreamAborted()
+    public void shouldValidateSendStreamingMessageAborted()
     {
-        JsonObject config = schema.validate("message.stream.aborted.yaml");
+        JsonObject config = schema.validate("send.streaming.message.aborted.yaml");
 
         assertThat(config, not(nullValue()));
     }
@@ -83,65 +83,65 @@ public class SchemaTest
     }
 
     @Test
-    public void shouldValidateMessageSendInputRequired()
+    public void shouldValidateSendMessageInputRequired()
     {
-        JsonObject config = schema.validate("message.send.input.required.yaml");
+        JsonObject config = schema.validate("send.message.input.required.yaml");
 
         assertThat(config, not(nullValue()));
     }
 
     @Test
-    public void shouldValidateMessageStreamCompleted()
+    public void shouldValidateSendStreamingMessageCompleted()
     {
-        JsonObject config = schema.validate("message.stream.completed.yaml");
+        JsonObject config = schema.validate("send.streaming.message.completed.yaml");
 
         assertThat(config, not(nullValue()));
     }
 
     @Test
-    public void shouldValidateMessageStreamCanceled()
+    public void shouldValidateSendStreamingMessageCanceled()
     {
-        JsonObject config = schema.validate("message.stream.canceled.yaml");
+        JsonObject config = schema.validate("send.streaming.message.canceled.yaml");
 
         assertThat(config, not(nullValue()));
     }
 
     @Test
-    public void shouldValidateMessageStreamRejected()
+    public void shouldValidateSendStreamingMessageRejected()
     {
-        JsonObject config = schema.validate("message.stream.rejected.yaml");
+        JsonObject config = schema.validate("send.streaming.message.rejected.yaml");
 
         assertThat(config, not(nullValue()));
     }
 
     @Test
-    public void shouldValidateMessageStreamInputRequired()
+    public void shouldValidateSendStreamingMessageInputRequired()
     {
-        JsonObject config = schema.validate("message.stream.input.required.yaml");
+        JsonObject config = schema.validate("send.streaming.message.input.required.yaml");
 
         assertThat(config, not(nullValue()));
     }
 
     @Test
-    public void shouldValidateTaskCancel()
+    public void shouldValidateCancelTask()
     {
-        JsonObject config = schema.validate("task.cancel.yaml");
+        JsonObject config = schema.validate("cancel.task.yaml");
 
         assertThat(config, not(nullValue()));
     }
 
     @Test
-    public void shouldValidateTaskGet()
+    public void shouldValidateGetTask()
     {
-        JsonObject config = schema.validate("task.get.yaml");
+        JsonObject config = schema.validate("get.task.yaml");
 
         assertThat(config, not(nullValue()));
     }
 
     @Test
-    public void shouldValidateTaskSubscribe()
+    public void shouldValidateSubscribeToTask()
     {
-        JsonObject config = schema.validate("task.subscribe.yaml");
+        JsonObject config = schema.validate("subscribe.to.task.yaml");
 
         assertThat(config, not(nullValue()));
     }

@@ -32,38 +32,42 @@ import io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW;
 
 enum A2aOperation
 {
-    GET_AGENT_CARD(KIND_GET_AGENT_CARD, "GetAgentCard", "agent.cards.get", "agent card requests"),
-    SEND_MESSAGE(KIND_SEND_MESSAGE, "SendMessage", "messages.send", "message sends"),
-    SEND_STREAMING_MESSAGE(KIND_SEND_STREAMING_MESSAGE, "SendStreamingMessage", "messages.stream", "message streams"),
-    GET_TASK(KIND_GET_TASK, "GetTask", "tasks.get", "task retrievals"),
-    LIST_TASKS(KIND_LIST_TASKS, "ListTasks", "tasks.list", "task listings"),
-    CANCEL_TASK(KIND_CANCEL_TASK, "CancelTask", "tasks.cancel", "task cancellations"),
-    SUBSCRIBE_TO_TASK(KIND_SUBSCRIBE_TO_TASK, "SubscribeToTask", "tasks.subscribe", "task subscriptions"),
+    GET_AGENT_CARD(KIND_GET_AGENT_CARD, "GetAgentCard", "agent.cards.get", "GetAgentCard requests"),
+    SEND_MESSAGE(KIND_SEND_MESSAGE, "SendMessage", "messages.send", "SendMessage requests"),
+    SEND_STREAMING_MESSAGE(
+        KIND_SEND_STREAMING_MESSAGE,
+        "SendStreamingMessage",
+        "messages.stream",
+        "SendStreamingMessage requests"),
+    GET_TASK(KIND_GET_TASK, "GetTask", "tasks.get", "GetTask requests"),
+    LIST_TASKS(KIND_LIST_TASKS, "ListTasks", "tasks.list", "ListTasks requests"),
+    CANCEL_TASK(KIND_CANCEL_TASK, "CancelTask", "tasks.cancel", "CancelTask requests"),
+    SUBSCRIBE_TO_TASK(KIND_SUBSCRIBE_TO_TASK, "SubscribeToTask", "tasks.subscribe", "SubscribeToTask requests"),
     CREATE_TASK_PUSH_NOTIFICATION_CONFIG(
         KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG,
         "CreateTaskPushNotificationConfig",
         "tasks.push.configs.create",
-        "push config creations"),
+        "CreateTaskPushNotificationConfig requests"),
     GET_TASK_PUSH_NOTIFICATION_CONFIG(
         KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG,
         "GetTaskPushNotificationConfig",
         "tasks.push.configs.get",
-        "push config retrievals"),
+        "GetTaskPushNotificationConfig requests"),
     LIST_TASK_PUSH_NOTIFICATION_CONFIGS(
         KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS,
         "ListTaskPushNotificationConfigs",
         "tasks.push.configs.list",
-        "push config listings"),
+        "ListTaskPushNotificationConfigs requests"),
     DELETE_TASK_PUSH_NOTIFICATION_CONFIG(
         KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG,
         "DeleteTaskPushNotificationConfig",
         "tasks.push.configs.delete",
-        "push config deletions"),
+        "DeleteTaskPushNotificationConfig requests"),
     GET_EXTENDED_AGENT_CARD(
         KIND_GET_EXTENDED_AGENT_CARD,
         "GetExtendedAgentCard",
         "agent.cards.extended.get",
-        "extended agent card requests");
+        "GetExtendedAgentCard requests");
 
     private final int kind;
     private final String operation;

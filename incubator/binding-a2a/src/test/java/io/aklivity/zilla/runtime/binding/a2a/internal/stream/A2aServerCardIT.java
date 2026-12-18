@@ -49,8 +49,8 @@ public class A2aServerCardIT
     @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
-        "${net}/agent.card/client",
-        "${app}/agent.card/server"})
+        "${net}/get.agent.card/client",
+        "${app}/get.agent.card/server"})
     public void shouldGetAgentCard() throws Exception
     {
         k3po.finish();
@@ -59,8 +59,8 @@ public class A2aServerCardIT
     @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
-        "${net}/agent.card.slug/client",
-        "${app}/agent.card.slug/server"})
+        "${net}/get.agent.card.slug/client",
+        "${app}/get.agent.card.slug/server"})
     public void shouldGetAgentCardForAgent() throws Exception
     {
         k3po.finish();
@@ -69,8 +69,8 @@ public class A2aServerCardIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/agent.card.push.unsupported/client",
-        "${app}/agent.card/server"})
+        "${net}/get.agent.card.push.unsupported/client",
+        "${app}/get.agent.card/server"})
     public void shouldGetAgentCardPushUnsupported() throws Exception
     {
         k3po.finish();

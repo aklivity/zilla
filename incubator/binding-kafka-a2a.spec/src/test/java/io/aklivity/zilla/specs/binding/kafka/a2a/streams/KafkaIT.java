@@ -173,9 +173,9 @@ public class KafkaIT
 
     @Test
     @Specification({
-        "${kafka}/push.config.get/client",
-        "${kafka}/push.config.get/server"})
-    public void shouldGetPushConfig() throws Exception
+        "${kafka}/get.task.push.notification.config/client",
+        "${kafka}/get.task.push.notification.config/server"})
+    public void shouldGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }

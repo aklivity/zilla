@@ -90,7 +90,7 @@ public class A2aClientIT
     @Specification({
         "${app}/send.message/client",
         "${net}/discover.send.message/server"})
-    public void shouldRecordMessageSendMetric() throws Exception
+    public void shouldRecordSendMessageMetric() throws Exception
     {
         k3po.finish();
     }
@@ -168,9 +168,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/stream.message/client",
-        "${net}/discover.stream.message/server"})
-    public void shouldStreamMessage() throws Exception
+        "${app}/send.streaming.message/client",
+        "${net}/discover.send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
     {
         k3po.finish();
     }
@@ -178,9 +178,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/stream.message.aborted/client",
-        "${net}/discover.stream.message.aborted/server"})
-    public void shouldStreamMessageAborted() throws Exception
+        "${app}/send.streaming.message.aborted/client",
+        "${net}/discover.send.streaming.message.aborted/server"})
+    public void shouldSendStreamingMessageAborted() throws Exception
     {
         k3po.finish();
     }
@@ -188,9 +188,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/stream.message.parse.error/client",
-        "${net}/discover.stream.message.parse.error/server"})
-    public void shouldStreamMessageParseError() throws Exception
+        "${app}/send.streaming.message.parse.error/client",
+        "${net}/discover.send.streaming.message.parse.error/server"})
+    public void shouldSendStreamingMessageParseError() throws Exception
     {
         k3po.finish();
     }
@@ -198,9 +198,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/stream.message.client.aborted/client",
-        "${net}/discover.stream.message.client.aborted/server"})
-    public void shouldStreamMessageClientAborted() throws Exception
+        "${app}/send.streaming.message.client.aborted/client",
+        "${net}/discover.send.streaming.message.client.aborted/server"})
+    public void shouldSendStreamingMessageClientAborted() throws Exception
     {
         k3po.finish();
     }
@@ -208,9 +208,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/stream.message.auth.required/client",
-        "${net}/discover.stream.message.auth.required/server"})
-    public void shouldStreamMessageAuthRequired() throws Exception
+        "${app}/send.streaming.message.auth.required/client",
+        "${net}/discover.send.streaming.message.auth.required/server"})
+    public void shouldSendStreamingMessageAuthRequired() throws Exception
     {
         k3po.finish();
     }
@@ -218,9 +218,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/stream.message.canceled/client",
-        "${net}/discover.stream.message.canceled/server"})
-    public void shouldStreamMessageCanceled() throws Exception
+        "${app}/send.streaming.message.canceled/client",
+        "${net}/discover.send.streaming.message.canceled/server"})
+    public void shouldSendStreamingMessageCanceled() throws Exception
     {
         k3po.finish();
     }
@@ -228,9 +228,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/stream.message.failed/client",
-        "${net}/discover.stream.message.failed/server"})
-    public void shouldStreamMessageFailed() throws Exception
+        "${app}/send.streaming.message.failed/client",
+        "${net}/discover.send.streaming.message.failed/server"})
+    public void shouldSendStreamingMessageFailed() throws Exception
     {
         k3po.finish();
     }
@@ -238,9 +238,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/stream.message.input.required/client",
-        "${net}/discover.stream.message.input.required/server"})
-    public void shouldStreamMessageInputRequired() throws Exception
+        "${app}/send.streaming.message.input.required/client",
+        "${net}/discover.send.streaming.message.input.required/server"})
+    public void shouldSendStreamingMessageInputRequired() throws Exception
     {
         k3po.finish();
     }
@@ -248,9 +248,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/stream.message.rejected/client",
-        "${net}/discover.stream.message.rejected/server"})
-    public void shouldStreamMessageRejected() throws Exception
+        "${app}/send.streaming.message.rejected/client",
+        "${net}/discover.send.streaming.message.rejected/server"})
+    public void shouldSendStreamingMessageRejected() throws Exception
     {
         k3po.finish();
     }
@@ -258,9 +258,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/stream.message.status.message/client",
-        "${net}/discover.stream.message.status.message/server"})
-    public void shouldStreamMessageStatusMessage() throws Exception
+        "${app}/send.streaming.message.status.message/client",
+        "${net}/discover.send.streaming.message.status.message/server"})
+    public void shouldSendStreamingMessageStatusMessage() throws Exception
     {
         k3po.finish();
     }
@@ -308,9 +308,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/subscribe.task/client",
-        "${net}/discover.subscribe.task/server"})
-    public void shouldSubscribeTask() throws Exception
+        "${app}/subscribe.to.task/client",
+        "${net}/discover.subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
     {
         k3po.finish();
     }
@@ -318,9 +318,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/subscribe.task.terminal.unsupported/client",
-        "${net}/discover.subscribe.task.terminal.unsupported/server"})
-    public void shouldSubscribeTaskTerminalUnsupported() throws Exception
+        "${app}/subscribe.to.task.terminal.unsupported/client",
+        "${net}/discover.subscribe.to.task.terminal.unsupported/server"})
+    public void shouldSubscribeToTaskTerminalUnsupported() throws Exception
     {
         k3po.finish();
     }
@@ -338,8 +338,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/push.config.create.not.supported/client"})
-    public void shouldRejectPushConfigCreateNotSupported() throws Exception
+        "${app}/create.task.push.notification.config.not.supported/client"})
+    public void shouldRejectCreateTaskPushNotificationConfigNotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -347,8 +347,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/push.config.get.not.supported/client"})
-    public void shouldRejectPushConfigGetNotSupported() throws Exception
+        "${app}/get.task.push.notification.config.not.supported/client"})
+    public void shouldRejectGetTaskPushNotificationConfigNotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -356,8 +356,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/push.config.list.not.supported/client"})
-    public void shouldRejectPushConfigListNotSupported() throws Exception
+        "${app}/list.task.push.notification.configs.not.supported/client"})
+    public void shouldRejectListTaskPushNotificationConfigsNotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -365,8 +365,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/push.config.delete.not.supported/client"})
-    public void shouldRejectPushConfigDeleteNotSupported() throws Exception
+        "${app}/delete.task.push.notification.config.not.supported/client"})
+    public void shouldRejectDeleteTaskPushNotificationConfigNotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -415,9 +415,9 @@ public class A2aClientIT
     @Configuration("client.credentials.yaml")
     @ScriptProperty("authorization 1L")
     @Specification({
-        "${app}/agent.card/client",
-        "${net}/discover.agent.card.credentials/server"})
-    public void shouldAgentCardWithCredentials() throws Exception
+        "${app}/get.agent.card/client",
+        "${net}/discover.get.agent.card.credentials/server"})
+    public void shouldGetAgentCardWithCredentials() throws Exception
     {
         k3po.finish();
     }
@@ -468,8 +468,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.authorization.consent.yaml")
     @Specification({
-        "${app}/subscribe.task.authorization.unavailable/client"})
-    public void shouldRejectSubscribeTaskAuthorizationUnavailable() throws Exception
+        "${app}/subscribe.to.task.authorization.unavailable/client"})
+    public void shouldRejectSubscribeToTaskAuthorizationUnavailable() throws Exception
     {
         k3po.finish();
         awaitDeauthorized(0);
@@ -508,9 +508,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/agent.card/client",
-        "${net}/discover.agent.card/server"})
-    public void shouldAgentCard() throws Exception
+        "${app}/get.agent.card/client",
+        "${net}/discover.get.agent.card/server"})
+    public void shouldGetAgentCard() throws Exception
     {
         k3po.finish();
     }
@@ -518,9 +518,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/agent.card.slug/client",
-        "${net}/discover.agent.card.slug/server"})
-    public void shouldAgentCardSlug() throws Exception
+        "${app}/get.agent.card.slug/client",
+        "${net}/discover.get.agent.card.slug/server"})
+    public void shouldGetAgentCardSlug() throws Exception
     {
         k3po.finish();
     }
@@ -569,9 +569,9 @@ public class A2aClientIT
     @Configuration("client.credentials.yaml")
     @ScriptProperty("authorization 1L")
     @Specification({
-        "${app}/extended.agent.card/client",
-        "${net}/discover.extended.agent.card/server"})
-    public void shouldExtendedAgentCard() throws Exception
+        "${app}/get.extended.agent.card/client",
+        "${net}/discover.get.extended.agent.card/server"})
+    public void shouldGetExtendedAgentCard() throws Exception
     {
         k3po.finish();
     }
@@ -580,9 +580,9 @@ public class A2aClientIT
     @Configuration("client.credentials.yaml")
     @ScriptProperty("authorization 1L")
     @Specification({
-        "${app}/extended.agent.card.not.configured/client",
-        "${net}/discover.extended.agent.card.not.configured/server"})
-    public void shouldExtendedAgentCardNotConfigured() throws Exception
+        "${app}/get.extended.agent.card.not.configured/client",
+        "${net}/discover.get.extended.agent.card.not.configured/server"})
+    public void shouldGetExtendedAgentCardNotConfigured() throws Exception
     {
         k3po.finish();
     }
@@ -600,9 +600,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.routes.guarded.yaml")
     @Specification({
-        "${app}/agent.card.guarded/client",
-        "${net}/discover.agent.card.guarded/server"})
-    public void shouldAgentCardGuarded() throws Exception
+        "${app}/get.agent.card.guarded/client",
+        "${net}/discover.get.agent.card.guarded/server"})
+    public void shouldGetAgentCardGuarded() throws Exception
     {
         k3po.finish();
     }
@@ -610,9 +610,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/push.config.create.slug/client",
-        "${net}/discover.push.config.create.streaming/server"})
-    public void shouldCreatePushConfigStreaming() throws Exception
+        "${app}/create.task.push.notification.config.slug/client",
+        "${net}/discover.create.task.push.notification.config.streaming/server"})
+    public void shouldCreateTaskPushNotificationConfigStreaming() throws Exception
     {
         k3po.finish();
     }
@@ -620,9 +620,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.mint.yaml")
     @Specification({
-        "${app}/push.config.create.forwarded/client",
-        "${net}/discover.push.config.create.forwarded/server"})
-    public void shouldCreatePushConfigForwarded() throws Exception
+        "${app}/create.task.push.notification.config.forwarded/client",
+        "${net}/discover.create.task.push.notification.config.forwarded/server"})
+    public void shouldCreateTaskPushNotificationConfigForwarded() throws Exception
     {
         k3po.finish();
     }
@@ -630,9 +630,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.contended.yaml")
     @Specification({
-        "${app}/push.config.create.slug/client",
-        "${net}/discover.push.config.create.contended/server"})
-    public void shouldCreatePushConfigContended() throws Exception
+        "${app}/create.task.push.notification.config.slug/client",
+        "${net}/discover.create.task.push.notification.config.contended/server"})
+    public void shouldCreateTaskPushNotificationConfigContended() throws Exception
     {
         k3po.finish();
     }
@@ -641,7 +641,7 @@ public class A2aClientIT
     @Configuration("client.push.yaml")
     @Specification({
         "${app}/push.callback/client",
-        "${net}/discover.subscribe.task.carrier/server"})
+        "${net}/discover.subscribe.to.task.carrier/server"})
     public void shouldCallbackPush() throws Exception
     {
         k3po.finish();
@@ -678,9 +678,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.again.yaml")
     @Specification({
-        "${app}/push.config.create.again/client",
-        "${net}/discover.push.config.create.again/server"})
-    public void shouldCreatePushConfigAgain() throws Exception
+        "${app}/create.task.push.notification.config.again/client",
+        "${net}/discover.create.task.push.notification.config.again/server"})
+    public void shouldCreateTaskPushNotificationConfigAgain() throws Exception
     {
         k3po.finish();
     }
@@ -688,8 +688,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.failed.yaml")
     @Specification({
-        "${app}/push.config.create.failed/client",
-        "${net}/discover.push.config.create.failed/server"})
+        "${app}/create.task.push.notification.config.failed/client",
+        "${net}/discover.create.task.push.notification.config.failed/server"})
     public void shouldReleasePushTaskWhenCreateFails() throws Exception
     {
         k3po.finish();
@@ -698,9 +698,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/push.config.delete.forwarded/client",
-        "${net}/discover.push.config.delete.forwarded/server"})
-    public void shouldDeletePushConfigForwarded() throws Exception
+        "${app}/delete.task.push.notification.config.forwarded/client",
+        "${net}/discover.delete.task.push.notification.config.forwarded/server"})
+    public void shouldDeleteTaskPushNotificationConfigForwarded() throws Exception
     {
         k3po.finish();
     }
@@ -708,9 +708,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/push.config.get/client",
-        "${net}/discover.push.config.get/server"})
-    public void shouldForwardPushConfigGet() throws Exception
+        "${app}/get.task.push.notification.config/client",
+        "${net}/discover.get.task.push.notification.config/server"})
+    public void shouldForwardGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -718,9 +718,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/push.config.list/client",
-        "${net}/discover.push.config.list/server"})
-    public void shouldForwardPushConfigList() throws Exception
+        "${app}/list.task.push.notification.configs/client",
+        "${net}/discover.list.task.push.notification.configs/server"})
+    public void shouldForwardListTaskPushNotificationConfigs() throws Exception
     {
         k3po.finish();
     }
@@ -728,9 +728,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/push.config.delete/client",
-        "${net}/discover.push.config.delete/server"})
-    public void shouldForwardPushConfigDelete() throws Exception
+        "${app}/delete.task.push.notification.config/client",
+        "${net}/discover.delete.task.push.notification.config/server"})
+    public void shouldForwardDeleteTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -797,9 +797,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/stream.message/client",
-        "${net}/discover.stream.message/server"})
-    public void shouldStreamMessageWithPush() throws Exception
+        "${app}/send.streaming.message/client",
+        "${net}/discover.send.streaming.message/server"})
+    public void shouldSendStreamingMessageWithPush() throws Exception
     {
         k3po.finish();
     }

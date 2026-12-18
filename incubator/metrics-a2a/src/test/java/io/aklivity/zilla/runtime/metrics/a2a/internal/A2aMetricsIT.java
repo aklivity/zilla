@@ -47,133 +47,133 @@ public class A2aMetricsIT
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
 
     @Test
-    @Configuration("message.send.yaml")
+    @Configuration("send.message.yaml")
     @Specification({
         "${app}/send.message.task/client",
         "${app}/send.message.task/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordMessageSend() throws Exception
+    public void shouldRecordSendMessage() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("message.send.attributes.yaml")
+    @Configuration("send.message.attributes.yaml")
     @Specification({
         "${app}/send.message.task/client",
         "${app}/send.message.task/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordMessageSendAttributes() throws Exception
+    public void shouldRecordSendMessageAttributes() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("message.stream.failed.yaml")
+    @Configuration("send.streaming.message.failed.yaml")
     @Specification({
-        "${app}/stream.message.failed/client",
-        "${app}/stream.message.failed/server" })
+        "${app}/send.streaming.message.failed/client",
+        "${app}/send.streaming.message.failed/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordMessageStreamFailed() throws Exception
+    public void shouldRecordSendStreamingMessageFailed() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("message.stream.aborted.yaml")
+    @Configuration("send.streaming.message.aborted.yaml")
     @Specification({
-        "${app}/stream.message.aborted/client",
-        "${app}/stream.message.aborted/server" })
+        "${app}/send.streaming.message.aborted/client",
+        "${app}/send.streaming.message.aborted/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordMessageStreamAborted() throws Exception
+    public void shouldRecordSendStreamingMessageAborted() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("message.send.input.required.yaml")
+    @Configuration("send.message.input.required.yaml")
     @Specification({
         "${app}/send.message.task.input.required/client",
         "${app}/send.message.task.input.required/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordMessageSendInputRequired() throws Exception
+    public void shouldRecordSendMessageInputRequired() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("message.stream.completed.yaml")
+    @Configuration("send.streaming.message.completed.yaml")
     @Specification({
-        "${app}/stream.message/client",
-        "${app}/stream.message/server" })
+        "${app}/send.streaming.message/client",
+        "${app}/send.streaming.message/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordMessageStreamCompleted() throws Exception
+    public void shouldRecordSendStreamingMessageCompleted() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("message.stream.canceled.yaml")
+    @Configuration("send.streaming.message.canceled.yaml")
     @Specification({
-        "${app}/stream.message.canceled/client",
-        "${app}/stream.message.canceled/server" })
+        "${app}/send.streaming.message.canceled/client",
+        "${app}/send.streaming.message.canceled/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordMessageStreamCanceled() throws Exception
+    public void shouldRecordSendStreamingMessageCanceled() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("message.stream.rejected.yaml")
+    @Configuration("send.streaming.message.rejected.yaml")
     @Specification({
-        "${app}/stream.message.rejected/client",
-        "${app}/stream.message.rejected/server" })
+        "${app}/send.streaming.message.rejected/client",
+        "${app}/send.streaming.message.rejected/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordMessageStreamRejected() throws Exception
+    public void shouldRecordSendStreamingMessageRejected() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("message.stream.input.required.yaml")
+    @Configuration("send.streaming.message.input.required.yaml")
     @Specification({
-        "${app}/stream.message.input.required/client",
-        "${app}/stream.message.input.required/server" })
+        "${app}/send.streaming.message.input.required/client",
+        "${app}/send.streaming.message.input.required/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordMessageStreamInputRequired() throws Exception
+    public void shouldRecordSendStreamingMessageInputRequired() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("task.cancel.yaml")
+    @Configuration("cancel.task.yaml")
     @Specification({
         "${app}/cancel.task/client",
         "${app}/cancel.task/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordTaskCancel() throws Exception
+    public void shouldRecordCancelTask() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("task.get.yaml")
+    @Configuration("get.task.yaml")
     @Specification({
         "${app}/get.task/client",
         "${app}/get.task/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordTaskGet() throws Exception
+    public void shouldRecordGetTask() throws Exception
     {
         k3po.finish();
     }
 
     @Test
-    @Configuration("task.subscribe.yaml")
+    @Configuration("subscribe.to.task.yaml")
     @Specification({
-        "${app}/subscribe.task/client",
-        "${app}/subscribe.task/server" })
+        "${app}/subscribe.to.task/client",
+        "${app}/subscribe.to.task/server" })
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordTaskSubscribe() throws Exception
+    public void shouldRecordSubscribeToTask() throws Exception
     {
         k3po.finish();
     }

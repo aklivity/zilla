@@ -79,7 +79,7 @@ public class A2aMetricGroupTest
         assertThat(metric.name(), equalTo("a2a.messages.send"));
         assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
-        assertThat(metric.description(), equalTo("A2A message sends"));
+        assertThat(metric.description(), equalTo("A2A SendMessage requests"));
     }
 
     @Test
@@ -92,7 +92,7 @@ public class A2aMetricGroupTest
         assertThat(metric.name(), equalTo("a2a.messages.send.duration"));
         assertThat(metric.kind(), equalTo(Metric.Kind.HISTOGRAM));
         assertThat(metric.unit(), equalTo(Metric.Unit.NANOSECONDS));
-        assertThat(metric.description(), equalTo("Duration of A2A message sends"));
+        assertThat(metric.description(), equalTo("Duration of A2A SendMessage requests"));
     }
 
     @Test

@@ -38,7 +38,7 @@ public class AguiA2aAgentCardDecoderTest
     private final UnsafeBufferEx input = new UnsafeBufferEx(new byte[8192]);
 
     @Test
-    public void shouldSelectMessageStreamWhenStreaming()
+    public void shouldSelectSendStreamingMessageWhenStreaming()
     {
         final AguiA2aAgentCard card = parse(card("{\"streaming\":true}", "[\"text/plain\",\"image/png\"]"));
 
@@ -46,7 +46,7 @@ public class AguiA2aAgentCardDecoderTest
     }
 
     @Test
-    public void shouldSelectMessageSendWhenStreamingDisabled()
+    public void shouldSelectSendMessageWhenStreamingDisabled()
     {
         final AguiA2aAgentCard card = parse(card("{\"streaming\":false}", "[\"text/plain\"]"));
 
@@ -54,7 +54,7 @@ public class AguiA2aAgentCardDecoderTest
     }
 
     @Test
-    public void shouldSelectMessageSendWhenStreamingAbsent()
+    public void shouldSelectSendMessageWhenStreamingAbsent()
     {
         final AguiA2aAgentCard card = parse(card("{}", "[\"text/plain\"]"));
 
@@ -62,7 +62,7 @@ public class AguiA2aAgentCardDecoderTest
     }
 
     @Test
-    public void shouldSelectMessageSendWhenCapabilitiesAbsent()
+    public void shouldSelectSendMessageWhenCapabilitiesAbsent()
     {
         final AguiA2aAgentCard card = parse(CARD_PREFIX.substring(0, CARD_PREFIX.length() - 1) +
             ",\"defaultInputModes\":[\"text/plain\"]" + CARD_SUFFIX);
