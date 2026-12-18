@@ -57,36 +57,49 @@ read 20                                 # size
      -1s                                # authentication bytes
      0L                                 # session lifetime
 
-write 26                                # size
+write 27                                # size
       3s                                # metadata
-      5s                                # v5
+      9s                                # v9
       ${newRequestId}
       5s "zilla"                        # client id
-      1                                 # topics
-        4s "test"                       #   "test" topic
+      [0x00]                            # tagged fields
+      [0x02]                            # topics
+        [0x05] "test"                   # "test" topic
+        [0x00]                          # tagged fields
       [0x00]                            # allow_auto_topic_creation
+      [0x00]                            # include cluster authorized operations
+      [0x00]                            # include topic authorized operations
+      [0x00]                            # tagged fields
 
-read 97                                 # size
+read 92                                 # size
      ${newRequestId}
-     [0..4]
-     1                                  # brokers
-       0xb1                                 # broker id
-       19s "broker1.example.com"            # host name
-       9092                                 # port
-       -1s                                  # no rack
-     9s "cluster 1"                     # cluster id
+     [0x00]                             # tagged fields
+     [0..4]                             # throttle time ms
+     [0x02]                             # brokers
+       0xb1                             # broker id
+       [0x14] "broker1.example.com"     # host name
+       9092                             # port
+       [0x00]                           # no rack
+       [0x00]                           # tagged fields
+     [0x0a] "cluster 1"                 # cluster id
      1                                  # controller id
-     1                                  # topics
-       0s                                 # no error
-       4s "test"                          #   "test" topic
-       [0x00]                             # not internal
-       1                                  # partitions
-         0s                                 # no error
-         0                                  # partition
-         0xb1                               # leader
-         0                                  # no replicas
-         -1                                 # no in-sync replicas
-         0                                  # offline replicas
+     [0x02]                             # topics
+       0s                               # no error
+       [0x05] "test"                    # "test" topic
+       [0x00]                           # not internal
+       [0x02]                           # partitions
+         0s                             # no error
+         0                              # partition
+         0xb1                           # leader
+         0                              # leader epoch
+         [0x01]                         # no replicas
+         [0x01]                         # no in-sync replicas
+         [0x01]                         # no offline replicas
+         [0x00]                         # tagged fields
+       -2147483648                      # topic authorized operations
+       [0x00]                           # tagged fields
+     -2147483648                        # cluster authorized operations
+     [0x00]                             # tagged fields
 
 read notify ROUTED_BROKER_SERVER
 

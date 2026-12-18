@@ -69,9 +69,13 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.message.Reco
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offsets.OffsetsPartitionRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offsets.OffsetsPartitionResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offsets.OffsetsRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offsets.OffsetsRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offsets.OffsetsResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offsets.OffsetsResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offsets.OffsetsTopicRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offsets.OffsetsTopicRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offsets.OffsetsTopicResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.offsets.OffsetsTopicResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.BeginFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.DataFW;
@@ -117,7 +121,7 @@ public final class KafkaClientFetchFactory extends KafkaClientSaslHandshaker imp
     private static final Consumer<OctetsFW.Builder> EMPTY_EXTENSION = ex -> {};
 
     private static final short OFFSETS_API_KEY = 2;
-    private static final short OFFSETS_API_VERSION = 2;
+    private static final short OFFSETS_API_VERSION = 6;
 
     private static final short FETCH_API_KEY = 1;
     private static final short FETCH_API_VERSION = 5;
@@ -149,6 +153,8 @@ public final class KafkaClientFetchFactory extends KafkaClientSaslHandshaker imp
     private final OffsetsRequestFW.Builder offsetsRequestRW = new OffsetsRequestFW.Builder();
     private final OffsetsTopicRequestFW.Builder offsetsTopicRequestRW = new OffsetsTopicRequestFW.Builder();
     private final OffsetsPartitionRequestFW.Builder offsetsPartitionRequestRW = new OffsetsPartitionRequestFW.Builder();
+    private final OffsetsTopicRequestPart2FW.Builder offsetsTopicRequestPart2RW = new OffsetsTopicRequestPart2FW.Builder();
+    private final OffsetsRequestPart2FW.Builder offsetsRequestPart2RW = new OffsetsRequestPart2FW.Builder();
     private final FetchRequestFW.Builder fetchRequestRW = new FetchRequestFW.Builder();
     private final TopicRequestFW.Builder fetchTopicRequestRW = new TopicRequestFW.Builder();
     private final PartitionRequestFW.Builder fetchPartitionRequestRW = new PartitionRequestFW.Builder();
@@ -157,6 +163,8 @@ public final class KafkaClientFetchFactory extends KafkaClientSaslHandshaker imp
     private final OffsetsResponseFW offsetsResponseRO = new OffsetsResponseFW();
     private final OffsetsTopicResponseFW offsetsTopicResponseRO = new OffsetsTopicResponseFW();
     private final OffsetsPartitionResponseFW offsetsPartitionResponseRO = new OffsetsPartitionResponseFW();
+    private final OffsetsTopicResponsePart2FW offsetsTopicResponsePart2RO = new OffsetsTopicResponsePart2FW();
+    private final OffsetsResponsePart2FW offsetsResponsePart2RO = new OffsetsResponsePart2FW();
     private final FetchResponseFW fetchResponseRO = new FetchResponseFW();
     private final TopicResponseFW topicResponseRO = new TopicResponseFW();
     private final PartitionResponseFW partitionResponseRO = new PartitionResponseFW();
@@ -183,6 +191,8 @@ public final class KafkaClientFetchFactory extends KafkaClientSaslHandshaker imp
     private final KafkaFetchClientDecoder decodeOffsetsTopic = this::decodeOffsetsTopic;
     private final KafkaFetchClientDecoder decodeOffsetsPartitions = this::decodeOffsetsPartitions;
     private final KafkaFetchClientDecoder decodeOffsetsPartition = this::decodeOffsetsPartition;
+    private final KafkaFetchClientDecoder decodeOffsetsTopicTail = this::decodeOffsetsTopicTail;
+    private final KafkaFetchClientDecoder decodeOffsetsTail = this::decodeOffsetsTail;
     private final KafkaFetchClientDecoder decodeFetchResponse = this::decodeFetchResponse;
     private final KafkaFetchClientDecoder decodeFetch = this::decodeFetch;
     private final KafkaFetchClientDecoder decodeFetchTopic = this::decodeFetchTopic;
@@ -683,9 +693,7 @@ public final class KafkaClientFetchFactory extends KafkaClientSaslHandshaker imp
     {
         if (client.decodableTopics == 0)
         {
-            client.onDecodeFetchResponse(traceId);
-            client.encoder = client.encodeFetchRequest;
-            client.decoder = decodeFetchResponse;
+            client.decoder = decodeOffsetsTail;
         }
         else
         {
@@ -745,10 +753,7 @@ public final class KafkaClientFetchFactory extends KafkaClientSaslHandshaker imp
     {
         if (client.decodablePartitions == 0)
         {
-            client.decodableTopics--;
-            assert client.decodableTopics >= 0;
-
-            client.decoder = decodeOffsetsTopics;
+            client.decoder = decodeOffsetsTopicTail;
         }
         else
         {
@@ -795,6 +800,77 @@ public final class KafkaClientFetchFactory extends KafkaClientSaslHandshaker imp
             client.onDecodeOffsetsPartition(traceId, authorization, errorCode, partitionId, partitionOffset);
 
             client.decoder = decodeOffsetsPartitions;
+        }
+
+        return progress;
+    }
+
+    private int decodeOffsetsTopicTail(
+        KafkaFetchStream.KafkaFetchClient client,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final int length = limit - progress;
+
+        decode:
+        if (length != 0)
+        {
+            final OffsetsTopicResponsePart2FW topicTail = offsetsTopicResponsePart2RO.tryWrap(buffer, progress, limit);
+            if (topicTail == null)
+            {
+                break decode;
+            }
+
+            progress = topicTail.limit();
+
+            client.decodableResponseBytes -= topicTail.sizeof();
+            assert client.decodableResponseBytes >= 0;
+
+            client.decodableTopics--;
+            assert client.decodableTopics >= 0;
+
+            client.decoder = decodeOffsetsTopics;
+        }
+
+        return progress;
+    }
+
+    private int decodeOffsetsTail(
+        KafkaFetchStream.KafkaFetchClient client,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final int length = limit - progress;
+
+        decode:
+        if (length != 0)
+        {
+            final OffsetsResponsePart2FW tail = offsetsResponsePart2RO.tryWrap(buffer, progress, limit);
+            if (tail == null)
+            {
+                break decode;
+            }
+
+            progress = tail.limit();
+
+            client.decodableResponseBytes -= tail.sizeof();
+            assert client.decodableResponseBytes == 0;
+
+            client.onDecodeFetchResponse(traceId);
+            client.encoder = client.encodeFetchRequest;
+            client.decoder = decodeFetchResponse;
         }
 
         return progress;
@@ -2696,6 +2772,7 @@ public final class KafkaClientFetchFactory extends KafkaClientSaslHandshaker imp
                 encodeProgress = requestHeader.limit();
 
                 final OffsetsRequestFW offsetsRequest = offsetsRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                        .taggedFields(0)
                         .isolationLevel(i -> i.set(READ_UNCOMMITTED))
                         .topicCount(1)
                         .build();
@@ -2717,9 +2794,24 @@ public final class KafkaClientFetchFactory extends KafkaClientSaslHandshaker imp
                         .wrap(encodeBuffer, encodeProgress, encodeLimit)
                         .partitionId(partitionId)
                         .timestamp(timestamp)
+                        .taggedFields(0)
                         .build();
 
                 encodeProgress = partitionRequest.limit();
+
+                final OffsetsTopicRequestPart2FW topicRequestPart2 = offsetsTopicRequestPart2RW
+                        .wrap(encodeBuffer, encodeProgress, encodeLimit)
+                        .taggedFields(0)
+                        .build();
+
+                encodeProgress = topicRequestPart2.limit();
+
+                final OffsetsRequestPart2FW offsetsRequestPart2 = offsetsRequestPart2RW
+                        .wrap(encodeBuffer, encodeProgress, encodeLimit)
+                        .taggedFields(0)
+                        .build();
+
+                encodeProgress = offsetsRequestPart2.limit();
 
                 final int requestId = nextRequestId++;
                 final int requestSize = encodeProgress - encodeOffset - RequestHeaderFW.FIELD_OFFSET_API_KEY;

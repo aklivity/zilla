@@ -40,15 +40,16 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.RequestHeaderFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.ResponseHeaderFW;
-import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.InitProducerIdRequestFW;
-import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.InitProducerIdResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.init_producer_id.InitProducerIdRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.init_producer_id.InitProducerIdRequestPart2FW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.init_producer_id.InitProducerIdResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.init_producer_id.InitProducerIdResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.BeginFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.DataFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.EndFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.ExtensionFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaBeginExFW;
-import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaInitProducerIdBeginExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaResetExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.ProxyBeginExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.ResetFW;
@@ -77,7 +78,7 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
     private static final Consumer<OctetsFW.Builder> EMPTY_EXTENSION = ex -> {};
 
     private static final short INIT_PRODUCE_ID_API_KEY = 22;
-    private static final short INIT_PRODUCE_ID_API_VERSION = 1;
+    private static final short INIT_PRODUCE_ID_API_VERSION = 2;
 
     private final BeginFW beginRO = new BeginFW();
     private final DataFW dataRO = new DataFW();
@@ -101,9 +102,12 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
 
     private final RequestHeaderFW.Builder requestHeaderRW = new RequestHeaderFW.Builder();
     private final InitProducerIdRequestFW.Builder initProducerIdRequestRW = new InitProducerIdRequestFW.Builder();
+    private final InitProducerIdRequestPart2FW.Builder initProducerIdRequestPart2RW =
+        new InitProducerIdRequestPart2FW.Builder();
 
     private final ResponseHeaderFW responseHeaderRO = new ResponseHeaderFW();
     private final InitProducerIdResponseFW initProducerrIdResponseRO = new InitProducerIdResponseFW();
+    private final InitProducerIdResponsePart2FW initProducerIdResponsePart2RO = new InitProducerIdResponsePart2FW();
 
     private final KafkaInitProducerIdClientDecoder decodeSaslHandshakeResponse = this::decodeSaslHandshakeResponse;
     private final KafkaInitProducerIdClientDecoder decodeSaslHandshake = this::decodeSaslHandshake;
@@ -175,9 +179,6 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
             kafkaBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit()) : null;
 
         assert kafkaBeginEx.kind() == KafkaBeginExFW.KIND_INIT_PRODUCER_ID;
-        final KafkaInitProducerIdBeginExFW initProducerIdBeginEx = kafkaBeginEx.initProducerId();
-        final long producerId = initProducerIdBeginEx.producerId();
-        final short producerEpoch = initProducerIdBeginEx.producerEpoch();
 
         MessageConsumer newStream = null;
 
@@ -198,8 +199,6 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
                     initialId,
                     affinity,
                     resolvedId,
-                    producerId,
-                    producerEpoch,
                     servers,
                     sasl,
                     binding.guard)::onApplication;
@@ -511,7 +510,14 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
                 break decode;
             }
 
-            progress = initProducerIdResponse.limit();
+            final InitProducerIdResponsePart2FW initProducerIdResponsePart2 =
+                initProducerIdResponsePart2RO.tryWrap(buffer, initProducerIdResponse.limit(), limit);
+            if (initProducerIdResponsePart2 == null)
+            {
+                break decode;
+            }
+
+            progress = initProducerIdResponsePart2.limit();
 
             short errorCode = initProducerIdResponse.errorCode();
             if (errorCode == ERROR_NONE)
@@ -593,8 +599,6 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
             long initialId,
             long affinity,
             long resolvedId,
-            long producerId,
-            short producerEpoch,
             List<KafkaServerConfig> servers,
             KafkaSaslConfig sasl,
             GuardHandler guard)
@@ -605,8 +609,7 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
             this.initialId = initialId;
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.affinity = affinity;
-            this.client = new KafkaInitProducerIdClient(this, routedId, resolvedId, producerId, producerEpoch, servers, sasl,
-                guard);
+            this.client = new KafkaInitProducerIdClient(this, routedId, resolvedId, servers, sasl, guard);
         }
 
         private void onApplication(
@@ -832,8 +835,6 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
         private final LongLongConsumer encodeInitProducerIdRequest = this::doEncodeInitProducerIdRequest;
 
         private final KafkaInitProducerIdStream delegate;
-        private final long producerId;
-        private final short producerEpoch;
 
         private short errorCode;
 
@@ -874,16 +875,12 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
             KafkaInitProducerIdStream delegate,
             long originId,
             long routedId,
-            long producerId,
-            short producerEpoch,
             List<KafkaServerConfig> servers,
             KafkaSaslConfig sasl,
             GuardHandler guard)
         {
             super(servers, sasl, guard, originId, routedId);
             this.delegate = delegate;
-            this.producerId = producerId;
-            this.producerEpoch = producerEpoch;
             this.encoder = sasl != null ? encodeSaslHandshakeRequest : encodeInitProducerIdRequest;
 
             this.decoder = decodeReject;
@@ -1250,11 +1247,17 @@ public final class KafkaClientInitProducerIdFactory extends KafkaClientSaslHands
 
             final InitProducerIdRequestFW initProducerIdRequest =
                 initProducerIdRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
-                    .producerId(producerId)
-                    .producerEpoch(producerEpoch)
+                    .taggedFields(0)
                     .build();
 
             encodeProgress = initProducerIdRequest.limit();
+
+            final InitProducerIdRequestPart2FW initProducerIdRequestPart2 =
+                initProducerIdRequestPart2RW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                    .taggedFields(0)
+                    .build();
+
+            encodeProgress = initProducerIdRequestPart2.limit();
 
             final int requestId = nextRequestId++;
             final int requestSize = encodeProgress - encodeOffset - RequestHeaderFW.FIELD_OFFSET_API_KEY;

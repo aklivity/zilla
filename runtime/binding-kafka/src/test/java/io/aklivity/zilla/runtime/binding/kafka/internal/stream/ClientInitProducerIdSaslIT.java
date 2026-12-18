@@ -35,7 +35,7 @@ import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 public class ClientInitProducerIdSaslIT
 {
     private final K3poRule k3po = new K3poRule()
-        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/init.producer.id.v4.sasl.handshake.v1")
+        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/init.producer.id.v2.sasl.handshake.v1")
         .addScriptRoot("app", "io/aklivity/zilla/specs/binding/kafka/streams/application/init.producer.id");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(15, SECONDS));

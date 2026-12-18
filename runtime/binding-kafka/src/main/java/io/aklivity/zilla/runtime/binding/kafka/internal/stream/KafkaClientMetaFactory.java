@@ -50,12 +50,16 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.String16FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.RequestHeaderFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.ResponseHeaderFW;
-import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.metadata.BrokerMetadataFW;
-import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.metadata.MetadataRequestFW;
-import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.metadata.MetadataResponseFW;
-import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.metadata.MetadataResponsePart2FW;
-import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.metadata.PartitionMetadataFW;
-import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.metadata.TopicMetadataFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.BrokerMetadataFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.MetadataRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.MetadataRequestPart2FW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.MetadataResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.MetadataResponsePart2FW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.MetadataResponsePart3FW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.PartitionMetadataFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.TopicMetadataFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.TopicMetadataPart2FW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.topic_metadata.TopicNameRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.BeginFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.DataFW;
@@ -95,7 +99,7 @@ public final class KafkaClientMetaFactory extends KafkaClientSaslHandshaker impl
     private static final Consumer<OctetsFW.Builder> EMPTY_EXTENSION = ex -> {};
 
     private static final short METADATA_API_KEY = 3;
-    private static final short METADATA_API_VERSION = 5;
+    private static final short METADATA_API_VERSION = 9;
 
     private final BeginFW beginRO = new BeginFW();
     private final DataFW dataRO = new DataFW();
@@ -121,12 +125,16 @@ public final class KafkaClientMetaFactory extends KafkaClientSaslHandshaker impl
 
     private final RequestHeaderFW.Builder requestHeaderRW = new RequestHeaderFW.Builder();
     private final MetadataRequestFW.Builder metadataRequestRW = new MetadataRequestFW.Builder();
+    private final TopicNameRequestFW.Builder topicNameRequestRW = new TopicNameRequestFW.Builder();
+    private final MetadataRequestPart2FW.Builder metadataRequestPart2RW = new MetadataRequestPart2FW.Builder();
 
     private final ResponseHeaderFW responseHeaderRO = new ResponseHeaderFW();
     private final MetadataResponseFW metadataResponseRO = new MetadataResponseFW();
     private final BrokerMetadataFW brokerMetadataRO = new BrokerMetadataFW();
     private final MetadataResponsePart2FW metadataResponsePart2RO = new MetadataResponsePart2FW();
     private final TopicMetadataFW topicMetadataRO = new TopicMetadataFW();
+    private final TopicMetadataPart2FW topicMetadataPart2RO = new TopicMetadataPart2FW();
+    private final MetadataResponsePart3FW metadataResponsePart3RO = new MetadataResponsePart3FW();
     private final PartitionMetadataFW partitionMetadataRO = new PartitionMetadataFW();
 
     private final KafkaMetaClientDecoder decodeSaslHandshakeResponse = this::decodeSaslHandshakeResponse;
@@ -144,6 +152,8 @@ public final class KafkaClientMetaFactory extends KafkaClientSaslHandshaker impl
     private final KafkaMetaClientDecoder decodeMetaTopic = this::decodeMetaTopic;
     private final KafkaMetaClientDecoder decodeMetaPartitions = this::decodeMetaPartitions;
     private final KafkaMetaClientDecoder decodeMetaPartition = this::decodeMetaPartition;
+    private final KafkaMetaClientDecoder decodeMetaTopicTail = this::decodeMetaTopicTail;
+    private final KafkaMetaClientDecoder decodeMetaTail = this::decodeMetaTail;
     private final KafkaMetaClientDecoder decodeIgnoreAll = this::decodeIgnoreAll;
     private final KafkaMetaClientDecoder decodeReject = this::decodeReject;
 
@@ -705,10 +715,7 @@ public final class KafkaClientMetaFactory extends KafkaClientSaslHandshaker impl
     {
         if (client.decodeableTopics == 0)
         {
-            assert client.decodeableResponseBytes == 0;
-            client.onDecodeMetaResponse(traceId);
-
-            client.decoder = decodeMetaResponse;
+            client.decoder = decodeMetaTail;
         }
         else
         {
@@ -770,10 +777,7 @@ public final class KafkaClientMetaFactory extends KafkaClientSaslHandshaker impl
     {
         if (client.decodeablePartitions == 0)
         {
-            client.decodeableTopics--;
-            assert client.decodeableTopics >= 0;
-
-            client.decoder = decodeMetaTopics;
+            client.decoder = decodeMetaTopicTail;
         }
         else
         {
@@ -820,6 +824,77 @@ public final class KafkaClientMetaFactory extends KafkaClientSaslHandshaker impl
             assert client.decodeablePartitions >= 0;
 
             client.decoder = decodeMetaPartitions;
+        }
+
+        return progress;
+    }
+
+    private int decodeMetaTopicTail(
+        KafkaMetaStream.KafkaMetaClient client,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final int length = limit - progress;
+
+        decode:
+        if (length != 0)
+        {
+            final TopicMetadataPart2FW topicTail = topicMetadataPart2RO.tryWrap(buffer, progress, limit);
+            if (topicTail == null)
+            {
+                break decode;
+            }
+
+            progress = topicTail.limit();
+
+            client.decodeableResponseBytes -= topicTail.sizeof();
+            assert client.decodeableResponseBytes >= 0;
+
+            client.decodeableTopics--;
+            assert client.decodeableTopics >= 0;
+
+            client.decoder = decodeMetaTopics;
+        }
+
+        return progress;
+    }
+
+    private int decodeMetaTail(
+        KafkaMetaStream.KafkaMetaClient client,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final int length = limit - progress;
+
+        decode:
+        if (length != 0)
+        {
+            final MetadataResponsePart3FW tail = metadataResponsePart3RO.tryWrap(buffer, progress, limit);
+            if (tail == null)
+            {
+                break decode;
+            }
+
+            progress = tail.limit();
+
+            client.decodeableResponseBytes -= tail.sizeof();
+            assert client.decodeableResponseBytes == 0;
+
+            client.onDecodeMetaResponse(traceId);
+
+            client.decoder = decodeMetaResponse;
         }
 
         return progress;
@@ -1661,11 +1736,28 @@ public final class KafkaClientMetaFactory extends KafkaClientSaslHandshaker impl
                 encodeProgress = requestHeader.limit();
 
                 final MetadataRequestFW metadataRequest = metadataRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                        .taggedFields(0)
                         .topicCount(1)
-                        .topicName(topic)
                         .build();
 
                 encodeProgress = metadataRequest.limit();
+
+                final TopicNameRequestFW topicNameRequest = topicNameRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                        .name(topic)
+                        .taggedFields(0)
+                        .build();
+
+                encodeProgress = topicNameRequest.limit();
+
+                final MetadataRequestPart2FW metadataRequestPart2 =
+                    metadataRequestPart2RW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                        .allowAutoTopicCreation(0)
+                        .includeClusterAuthorizedOperations(0)
+                        .includeTopicAuthorizedOperations(0)
+                        .taggedFields(0)
+                        .build();
+
+                encodeProgress = metadataRequestPart2.limit();
 
                 final int requestId = nextRequestId++;
                 final int requestSize = encodeProgress - encodeOffset - RequestHeaderFW.FIELD_OFFSET_API_KEY;
