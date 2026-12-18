@@ -178,7 +178,6 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
     private final MutableDirectBufferEx dataExtBuffer;
-    private final UnsafeBufferEx topicRO = new UnsafeBufferEx(new byte[0]);
     private final UnsafeBufferEx liveRetainedRO = new UnsafeBufferEx(LIVE_RETAINED);
     private final BindingHandler streamFactory;
     private final EngineContext context;
@@ -1219,7 +1218,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final class Message
     {
         private final String topic;
-        private final byte[] topicBytes;
+        private final String16FW topicFW;
         private final int flags;
         private final DirectBufferEx buffer;
         private final int offset;
@@ -1233,7 +1232,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private Message(
             String topic,
-            byte[] topicBytes,
+            String16FW topicFW,
             int flags,
             DirectBufferEx buffer,
             int offset,
@@ -1244,7 +1243,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             long retainedAt)
         {
             this.topic = topic;
-            this.topicBytes = topicBytes;
+            this.topicFW = topicFW;
             this.flags = flags;
             this.buffer = buffer;
             this.offset = offset;
@@ -1291,7 +1290,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final byte[] bytes = new byte[extensionLength + payloadLength];
             buffer.getBytes(offset, bytes, 0, bytes.length);
-            return new Message(topic, topicBytes, flags, new UnsafeBufferEx(bytes), 0, extensionLength, payloadLength, null, 0L,
+            return new Message(topic, topicFW, flags, new UnsafeBufferEx(bytes), 0, extensionLength, payloadLength, null, 0L,
                 System.currentTimeMillis());
         }
 
@@ -1310,11 +1309,12 @@ public final class MqttCacheFactory implements MqttStreamFactory
         }
     }
 
-    private UnsafeBufferEx wrapTopic(
-        Message message)
+    private static String16FW encodeTopic(
+        String topic)
     {
-        topicRO.wrap(message.topicBytes);
-        return topicRO;
+        final byte[] bytes = topic.getBytes(StandardCharsets.UTF_8);
+        final MutableDirectBufferEx buffer = new UnsafeBufferEx(new byte[Short.BYTES + bytes.length]);
+        return new String16FW.Builder().wrap(buffer, 0, buffer.capacity()).set(topic, StandardCharsets.UTF_8).build();
     }
 
     private Message heapMessage(
@@ -1326,7 +1326,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         final byte[] bytes = new byte[extension.length + payload.length];
         System.arraycopy(extension, 0, bytes, 0, extension.length);
         System.arraycopy(payload, 0, bytes, extension.length, payload.length);
-        return new Message(topic, topic.getBytes(StandardCharsets.UTF_8), flags, new UnsafeBufferEx(bytes), 0,
+        return new Message(topic, encodeTopic(topic), flags, new UnsafeBufferEx(bytes), 0,
             extension.length, payload.length, null, 0L, 0L);
     }
 
@@ -1909,13 +1909,13 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final CacheBinding cache;
         private final String clientId;
         private final String topic;
-        private final byte[] topicBytes;
+        private final String16FW topicFW;
 
         private final boolean peer;
         private int assemblyUnreleasedPacketId;
         private int assemblyPacketId;
         private String assemblyTopic;
-        private byte[] assemblyTopicBytes;
+        private String16FW assemblyTopicFW;
         private boolean assembling;
         private MqttCacheRegion assemblyRegion;
         private long assemblySequence;
@@ -1941,7 +1941,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.peer = peer;
             this.clientId = publish.clientId().asString();
             this.topic = publish.topic().asString();
-            this.topicBytes = topic.getBytes(StandardCharsets.UTF_8);
+            this.topicFW = encodeTopic(topic);
         }
 
         @Override
@@ -2069,7 +2069,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                         assemblyFlags = dataEx.publish().flags();
                         assemblyPacketId = dataEx.publish().packetId();
                         assemblyTopic = peer ? dataEx.publish().topic().asString() : topic;
-                        assemblyTopicBytes = peer ? assemblyTopic.getBytes(StandardCharsets.UTF_8) : topicBytes;
+                        assemblyTopicFW = peer ? encodeTopic(assemblyTopic) : topicFW;
                         assemblyUnreleasedPacketId = dataEx.publish().qos() == MqttQoS.EXACTLY_ONCE.value()
                             ? dataEx.publish().packetId() : 0;
                         region.buffer().putBytes(assemblyOffset, dataEx.buffer(), dataEx.offset(), dataEx.sizeof());
@@ -2094,7 +2094,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
                 if ((flags & FLAG_FIN) != 0 && assembling && assemblyRegion.valid(assemblySequence))
                 {
-                    final Message message = new Message(assemblyTopic, assemblyTopicBytes, assemblyFlags, assemblyRegion.buffer(),
+                    final Message message = new Message(assemblyTopic, assemblyTopicFW, assemblyFlags, assemblyRegion.buffer(),
                         assemblyRegion.offsetOf(assemblySequence), assemblyExtensionLength, assemblyPayloadLength,
                         assemblyRegion, assemblySequence, 0L);
                     assembling = false;
@@ -2568,7 +2568,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             final Message message = delivery.message;
             final MqttPublishDataExFW publish = message.publish();
 
-            builder.deferred(extensionDeferred).topic(wrapTopic(message), 0, message.topicBytes.length);
+            builder.deferred(extensionDeferred).topic(message.topicFW);
             if (extensionPacketId != NO_PACKET_ID)
             {
                 builder.packetId(extensionPacketId).qos(extensionQos);
@@ -3306,7 +3306,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                 .typeId(mqttTypeId)
                 .publish(b ->
                 {
-                    b.deferred(deferred).topic(wrapTopic(message), 0, message.topicBytes.length)
+                    b.deferred(deferred).topic(message.topicFW)
                         .qos(publish.qos()).flags(message.flags & RETAIN_FLAG);
                     if (outbound.packetId != NO_PACKET_ID)
                     {
@@ -3451,7 +3451,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private int assemblyExtensionLength;
         private int assemblyPayloadLength;
         private String assemblyTopic;
-        private byte[] assemblyTopicBytes;
+        private String16FW assemblyTopicFW;
         private boolean assemblyReplay;
         private int assemblyFlags;
         private final HeldFrames held = new HeldFrames();
@@ -3623,7 +3623,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                             assemblyExtensionLength = publishEx.sizeof();
                             assemblyPayloadLength = payloadLength + deferred;
                             assemblyTopic = subscribe.topic().asString();
-                            assemblyTopicBytes = assemblyTopic.getBytes(StandardCharsets.UTF_8);
+                            assemblyTopicFW = encodeTopic(assemblyTopic);
                             final boolean liveRetained = subscribe.metadata().length() > 0;
                             assemblyReplay = (subscribe.flags() & RETAIN_FLAG) != 0 && !liveRetained;
                             assemblyFlags = liveRetained ? RETAIN_FLAG : 0;
@@ -3655,7 +3655,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
                 if ((flags & FLAG_FIN) != 0 && assembling && assemblyRegion.valid(assemblySequence))
                 {
-                    final Message message = new Message(assemblyTopic, assemblyTopicBytes, assemblyFlags, assemblyRegion.buffer(),
+                    final Message message = new Message(assemblyTopic, assemblyTopicFW, assemblyFlags, assemblyRegion.buffer(),
                         assemblyRegion.offsetOf(assemblySequence), assemblyExtensionLength, assemblyPayloadLength,
                         assemblyRegion, assemblySequence, 0L);
                     assembling = false;
