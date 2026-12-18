@@ -28,7 +28,6 @@ import static io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaValueM
 import java.nio.ByteBuffer;
 import java.util.ArrayList;
 import java.util.List;
-import java.util.zip.CRC32C;
 
 import org.agrona.collections.LongHashSet;
 import org.agrona.collections.MutableInteger;
@@ -62,7 +61,7 @@ public final class KafkaCacheCursorFactory
     private final KafkaHeaderFW headerRO = new KafkaHeaderFW();
 
     private final MutableDirectBufferEx writeBuffer;
-    private final CRC32C checksum;
+    private final KafkaCacheChecksum checksum;
 
     public static final int POSITION_UNSET = -1;
     public static final int INDEX_UNSET = -1;
@@ -71,7 +70,7 @@ public final class KafkaCacheCursorFactory
         int writeCapacity)
     {
         this.writeBuffer = new UnsafeBufferEx(ByteBuffer.allocate(writeCapacity));
-        this.checksum = new CRC32C();
+        this.checksum = new KafkaCacheChecksum();
     }
 
     public KafkaCacheCursor newCursor(
@@ -525,7 +524,7 @@ public final class KafkaCacheCursorFactory
 
             protected Equals(
                 long mask,
-                CRC32C checksum,
+                KafkaCacheChecksum checksum,
                 DirectBufferEx shared)
             {
                 this.mask = mask;
@@ -536,7 +535,7 @@ public final class KafkaCacheCursorFactory
 
             protected Equals(
                 long mask,
-                CRC32C checksum,
+                KafkaCacheChecksum checksum,
                 DirectBufferEx buffer,
                 int index,
                 int length)
@@ -633,7 +632,7 @@ public final class KafkaCacheCursorFactory
 
             private HeaderSequence(
                 long mask,
-                CRC32C checksum,
+                KafkaCacheChecksum checksum,
                 KafkaValueMatchFW valueMatch,
                 KafkaHeaderFW headersItem,
                 KafkaHeadersFW headers)
@@ -762,14 +761,14 @@ public final class KafkaCacheCursorFactory
 
             private Key(
                 long mask,
-                CRC32C checksum)
+                KafkaCacheChecksum checksum)
             {
                 super(mask, checksum, NULL_KEY_RO.buffer());
             }
 
             private Key(
                 long mask,
-                CRC32C checksum,
+                KafkaCacheChecksum checksum,
                 KafkaKeyFW key)
             {
                 super(mask, checksum, key.buffer(), key.offset(), key.sizeof());
@@ -789,7 +788,7 @@ public final class KafkaCacheCursorFactory
 
             private Header(
                 long mask,
-                CRC32C checksum,
+                KafkaCacheChecksum checksum,
                 KafkaHeaderFW header)
             {
                 super(mask, checksum, header.buffer(), header.offset(), header.sizeof());
@@ -1089,9 +1088,9 @@ public final class KafkaCacheCursorFactory
             DirectBufferEx buffer,
             int index,
             int length,
-            CRC32C checksum)
+            KafkaCacheChecksum checksum)
         {
-            return (int) KafkaCacheChecksum.compute(checksum, buffer, index, length);
+            return (int) checksum.compute(buffer, index, length);
         }
     }
 
