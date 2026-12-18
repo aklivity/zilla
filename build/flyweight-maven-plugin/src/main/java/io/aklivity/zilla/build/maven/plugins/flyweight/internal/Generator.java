@@ -137,7 +137,7 @@ public class Generator
         for (AstSpecificationNode specification : specifications)
         {
             String scopeName = specification.scope().name();
-            ScopeVisitor visitor = new ScopeVisitor(scopeName, packageName, resolver, targetScopes);
+            ScopeVisitor visitor = new ScopeVisitor(scopeName, packageName, resolver, targetScopes, accessor);
             typeSpecs.addAll(specification.accept(visitor));
         }
 

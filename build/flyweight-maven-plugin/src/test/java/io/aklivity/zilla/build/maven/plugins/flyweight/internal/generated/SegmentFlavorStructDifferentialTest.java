@@ -1,0 +1,156 @@
+/*
+ * Copyright 2021-2026 Aklivity Inc.
+ *
+ * Aklivity licenses this file to you under the Apache License,
+ * version 2.0 (the "License"); you may not use this file except in compliance
+ * with the License. You may obtain a copy of the License at:
+ *
+ *   http://www.apache.org/licenses/LICENSE-2.0
+ *
+ * Unless required by applicable law or agreed to in writing, software
+ * distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+ * WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+ * License for the specific language governing permissions and limitations
+ * under the License.
+ */
+package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generated;
+
+import static java.nio.ByteBuffer.allocateDirect;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertTrue;
+
+import java.lang.reflect.InvocationTargetException;
+import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Random;
+import java.util.Set;
+import java.util.function.Supplier;
+
+import org.junit.Test;
+
+import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
+import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
+
+/**
+ * Reads the same random bytes with both generated flavors of each struct and requires every public member to
+ * answer the same value, or fail the same way. Each struct joins this list as the segment flavor learns to read it.
+ */
+public class SegmentFlavorStructDifferentialTest
+{
+    private static final String BUFFER_PACKAGE = "io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types";
+    private static final String SEGMENT_PACKAGE = BUFFER_PACKAGE + ".segment";
+
+    private static final List<String> STRUCTS = List.of(
+        "fixed.FixedNativeFW",
+        "fixed.FixedAfterVariableFW",
+        "fixedNetwork.FixedNetworkFW",
+        "fixedNetwork.FixedNetworkAfterVariableFW",
+        "inner.IntegersFW",
+        "inner.FlatFW");
+
+    private static final Set<String> EXCLUDED =
+        Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");
+
+    private static final int CAPACITY = 2048;
+    private static final int ROUNDS = 200;
+
+    @Test
+    public void shouldReadRandomBytesTheSameWithBothFlavors() throws Exception
+    {
+        int compared = 0;
+
+        for (String struct : STRUCTS)
+        {
+            for (Supplier<DirectBufferEx> backing : List.<Supplier<DirectBufferEx>>of(
+                () -> new UnsafeBufferEx(new byte[CAPACITY]),
+                () -> new UnsafeBufferEx(allocateDirect(CAPACITY + 64), 16, CAPACITY)))
+            {
+                compared += compare(struct, backing);
+            }
+        }
+
+        assertTrue("compared " + compared, compared > 0);
+    }
+
+    private static int compare(
+        String struct,
+        Supplier<DirectBufferEx> backing) throws Exception
+    {
+        final Class<?> bufferFlavor = Class.forName(BUFFER_PACKAGE + "." + struct);
+        final Class<?> segmentFlavor = Class.forName(SEGMENT_PACKAGE + "." + struct);
+        final Method bufferWrap = bufferFlavor.getMethod("wrap", DirectBufferEx.class, int.class, int.class);
+        final Method segmentWrap = segmentFlavor.getMethod("wrap", DirectBufferEx.class, int.class, int.class);
+
+        final List<Method> members = new ArrayList<>();
+        for (Method method : bufferFlavor.getMethods())
+        {
+            if (method.getParameterCount() == 0 &&
+                !Modifier.isStatic(method.getModifiers()) &&
+                !EXCLUDED.contains(method.getName()))
+            {
+                members.add(method);
+            }
+        }
+
+        final Random random = new Random(struct.hashCode());
+        int compared = 0;
+
+        for (int round = 0; round < ROUNDS; round++)
+        {
+            final DirectBufferEx buffer = backing.get();
+            final byte[] bytes = new byte[CAPACITY];
+            random.nextBytes(bytes);
+            ((UnsafeBufferEx) buffer).putBytes(0, bytes);
+
+            final Object expected = bufferFlavor.getConstructor().newInstance();
+            final Object actual = segmentFlavor.getConstructor().newInstance();
+
+            final String expectedWrap = outcome(() -> bufferWrap.invoke(expected, buffer, 0, CAPACITY));
+            final String actualWrap = outcome(() -> segmentWrap.invoke(actual, buffer, 0, CAPACITY));
+            assertEquals(struct + " wrap, round " + round, expectedWrap, actualWrap);
+
+            if (!expectedWrap.startsWith("threw"))
+            {
+                for (Method member : members)
+                {
+                    final Method other = segmentFlavor.getMethod(member.getName());
+
+                    assertEquals(struct + "." + member.getName() + ", round " + round,
+                        outcome(() -> member.invoke(expected)),
+                        outcome(() -> other.invoke(actual)));
+                    compared++;
+                }
+            }
+        }
+
+        return compared;
+    }
+
+    private interface Call
+    {
+        Object call() throws Exception;
+    }
+
+    private static String outcome(
+        Call call)
+    {
+        String result;
+
+        try
+        {
+            result = "returned " + call.call();
+        }
+        catch (InvocationTargetException ex)
+        {
+            result = "threw " + ex.getCause().getClass().getName();
+        }
+        catch (Exception ex)
+        {
+            result = "failed " + ex;
+        }
+
+        return result;
+    }
+}
