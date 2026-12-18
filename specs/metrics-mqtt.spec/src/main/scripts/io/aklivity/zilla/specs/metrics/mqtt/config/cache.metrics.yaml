@@ -17,8 +17,8 @@
 name: test
 telemetry:
     metrics:
-        - mqtt.cache.dropped.at.most.once
-        - mqtt.cache.expired.at.most.once
+        - mqtt.cache.dropped.qos0
+        - mqtt.cache.expired.qos0
         - mqtt.cache.blocked.publishes
         - mqtt.cache.rejected.oversize
         - mqtt.cache.upstream.failed
@@ -41,11 +41,11 @@ telemetry:
             type: test
             options:
                 metrics:
-                    - name: mqtt.cache.dropped.at.most.once
+                    - name: mqtt.cache.dropped.qos0
                       binding: app0
                       kind: counter
                       value: 0
-                    - name: mqtt.cache.expired.at.most.once
+                    - name: mqtt.cache.expired.qos0
                       binding: app0
                       kind: counter
                       value: 0

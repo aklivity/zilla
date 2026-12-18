@@ -41,8 +41,8 @@ public class MqttMetricGroupTest
         Collection<String> metricNames = metricGroup.metricNames();
 
         assertThat(metricNames, containsInAnyOrder(
-            "mqtt.cache.dropped.at.most.once",
-            "mqtt.cache.expired.at.most.once",
+            "mqtt.cache.dropped.qos0",
+            "mqtt.cache.expired.qos0",
             "mqtt.cache.blocked.publishes",
             "mqtt.cache.rejected.oversize",
             "mqtt.cache.upstream.failed",
@@ -180,29 +180,29 @@ public class MqttMetricGroupTest
     }
 
     @Test
-    public void shouldResolveMqttCacheExpiredAtMostOnce()
+    public void shouldResolveMqttCacheExpiredQos0()
     {
         MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
 
-        Metric metric = metricGroup.supply("mqtt.cache.expired.at.most.once");
+        Metric metric = metricGroup.supply("mqtt.cache.expired.qos0");
 
-        assertThat(metric, instanceOf(MqttCacheExpiredAtMostOnceMetric.class));
-        assertThat(metric.name(), equalTo("mqtt.cache.expired.at.most.once"));
+        assertThat(metric, instanceOf(MqttCacheExpiredQos0Metric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.expired.qos0"));
         assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
         assertThat(metric.description(), equalTo(
-            "At-most-once messages the MQTT cache discarded because the cache ring overwrote them before they were forwarded"));
+            "QoS 0 messages the MQTT cache discarded because the cache ring overwrote them before they were forwarded"));
     }
 
     @Test
-    public void shouldResolveMqttCacheExpiredAtMostOnceContext()
+    public void shouldResolveMqttCacheExpiredQos0Context()
     {
         MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
-        Metric metric = metricGroup.supply("mqtt.cache.expired.at.most.once");
+        Metric metric = metricGroup.supply("mqtt.cache.expired.qos0");
 
         MetricContext context = metric.supply(null);
 
-        assertThat(context, instanceOf(MqttCacheExpiredAtMostOnceMetricContext.class));
+        assertThat(context, instanceOf(MqttCacheExpiredQos0MetricContext.class));
         assertThat(context.group(), equalTo("mqtt"));
         assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));
@@ -508,28 +508,28 @@ public class MqttMetricGroupTest
     }
 
     @Test
-    public void shouldResolveMqttCacheDroppedAtMostOnce()
+    public void shouldResolveMqttCacheDroppedQos0()
     {
         MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
 
-        Metric metric = metricGroup.supply("mqtt.cache.dropped.at.most.once");
+        Metric metric = metricGroup.supply("mqtt.cache.dropped.qos0");
 
-        assertThat(metric, instanceOf(MqttCacheDroppedAtMostOnceMetric.class));
-        assertThat(metric.name(), equalTo("mqtt.cache.dropped.at.most.once"));
+        assertThat(metric, instanceOf(MqttCacheDroppedQos0Metric.class));
+        assertThat(metric.name(), equalTo("mqtt.cache.dropped.qos0"));
         assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
-        assertThat(metric.description(), equalTo("At-most-once messages dropped by the MQTT cache when a bounded queue is full"));
+        assertThat(metric.description(), equalTo("QoS 0 messages dropped by the MQTT cache when a bounded queue is full"));
     }
 
     @Test
-    public void shouldResolveMqttCacheDroppedAtMostOnceContext()
+    public void shouldResolveMqttCacheDroppedQos0Context()
     {
         MetricGroup metricGroup = new MqttMetricGroup(new Configuration());
-        Metric metric = metricGroup.supply("mqtt.cache.dropped.at.most.once");
+        Metric metric = metricGroup.supply("mqtt.cache.dropped.qos0");
 
         MetricContext context = metric.supply(null);
 
-        assertThat(context, instanceOf(MqttCacheDroppedAtMostOnceMetricContext.class));
+        assertThat(context, instanceOf(MqttCacheDroppedQos0MetricContext.class));
         assertThat(context.group(), equalTo("mqtt"));
         assertThat(context.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(context.direction(), equalTo(MetricContext.Direction.BOTH));

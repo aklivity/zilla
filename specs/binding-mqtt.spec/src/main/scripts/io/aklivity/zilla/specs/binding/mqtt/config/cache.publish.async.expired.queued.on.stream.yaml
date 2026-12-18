@@ -25,7 +25,7 @@ telemetry:
             type: test
             options:
                 metrics:
-                    - name: mqtt.cache.expired.at.most.once
+                    - name: mqtt.cache.expired.qos0
                       binding: app0
                       kind: counter
                       value: 2

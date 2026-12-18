@@ -27,8 +27,8 @@ public class MqttMetricGroup implements MetricGroup
     public static final String NAME = "mqtt";
 
     private final Map<String, Supplier<Metric>> mqttMetrics = Map.ofEntries(
-        Map.entry(MqttCacheDroppedAtMostOnceMetric.NAME, (Supplier<Metric>) MqttCacheDroppedAtMostOnceMetric::new),
-        Map.entry(MqttCacheExpiredAtMostOnceMetric.NAME, (Supplier<Metric>) MqttCacheExpiredAtMostOnceMetric::new),
+        Map.entry(MqttCacheDroppedQos0Metric.NAME, (Supplier<Metric>) MqttCacheDroppedQos0Metric::new),
+        Map.entry(MqttCacheExpiredQos0Metric.NAME, (Supplier<Metric>) MqttCacheExpiredQos0Metric::new),
         Map.entry(MqttCacheBlockedPublishesMetric.NAME, (Supplier<Metric>) MqttCacheBlockedPublishesMetric::new),
         Map.entry(MqttCacheRejectedOversizeMetric.NAME, (Supplier<Metric>) MqttCacheRejectedOversizeMetric::new),
         Map.entry(MqttCacheUpstreamFailedMetric.NAME, (Supplier<Metric>) MqttCacheUpstreamFailedMetric::new),
