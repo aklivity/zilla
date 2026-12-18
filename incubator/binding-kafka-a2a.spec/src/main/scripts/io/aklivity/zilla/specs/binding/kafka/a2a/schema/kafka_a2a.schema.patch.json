@@ -170,16 +170,16 @@
                                                 "title": "Operation",
                                                 "type": "string",
                                                 "enum": [
-                                                    "messageSend",
-                                                    "messageStream",
-                                                    "tasksGet",
-                                                    "tasksList",
-                                                    "tasksCancel",
-                                                    "tasksSubscribe",
-                                                    "pushConfigCreate",
-                                                    "pushConfigGet",
-                                                    "pushConfigList",
-                                                    "pushConfigDelete"
+                                                    "SendMessage",
+                                                    "SendStreamingMessage",
+                                                    "GetTask",
+                                                    "ListTasks",
+                                                    "CancelTask",
+                                                    "SubscribeToTask",
+                                                    "CreateTaskPushNotificationConfig",
+                                                    "GetTaskPushNotificationConfig",
+                                                    "ListTaskPushNotificationConfigs",
+                                                    "DeleteTaskPushNotificationConfig"
                                                 ]
                                             }
                                         },

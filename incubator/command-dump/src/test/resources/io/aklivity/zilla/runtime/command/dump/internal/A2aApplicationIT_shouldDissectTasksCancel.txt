@@ -36,7 +36,7 @@ Zilla Frame
     Extension: a2a
         Stream Type ID: 0xc578a217
         Stream Type: a2a
-        Kind: TASKS_CANCEL (5)
+        Kind: CANCEL_TASK (5)
         Agent: forecast
             Length: 8
             Agent: forecast

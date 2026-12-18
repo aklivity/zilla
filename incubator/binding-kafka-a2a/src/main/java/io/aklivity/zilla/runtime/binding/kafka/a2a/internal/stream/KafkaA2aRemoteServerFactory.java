@@ -77,11 +77,11 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 {
     private static final String A2A_TYPE_NAME = "a2a";
     private static final String KAFKA_TYPE_NAME = "kafka";
-    private static final String OPERATION_MESSAGE_SEND = "messageSend";
-    private static final String OPERATION_TASKS_GET = "tasksGet";
-    private static final String OPERATION_TASKS_CANCEL = "tasksCancel";
-    private static final String OPERATION_TASKS_LIST = "tasksList";
-    private static final String OPERATION_PUSH_CONFIG_GET = "pushConfigGet";
+    private static final String OPERATION_SEND_MESSAGE = "SendMessage";
+    private static final String OPERATION_GET_TASK = "GetTask";
+    private static final String OPERATION_CANCEL_TASK = "CancelTask";
+    private static final String OPERATION_LIST_TASKS = "ListTasks";
+    private static final String OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG = "GetTaskPushNotificationConfig";
 
     private static final int SIGNAL_INITIATE_KAFKA_STREAM = 1;
     private static final int SIGNAL_RECONNECT_KAFKA_STREAM = 2;
@@ -899,13 +899,13 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         private boolean requiresTaskId()
         {
-            return OPERATION_TASKS_GET.equals(operation) || OPERATION_TASKS_CANCEL.equals(operation) ||
-                OPERATION_PUSH_CONFIG_GET.equals(operation);
+            return OPERATION_GET_TASK.equals(operation) || OPERATION_CANCEL_TASK.equals(operation) ||
+                OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation);
         }
 
         private boolean requestable()
         {
-            return OPERATION_MESSAGE_SEND.equals(operation) || OPERATION_TASKS_LIST.equals(operation) ||
+            return OPERATION_SEND_MESSAGE.equals(operation) || OPERATION_LIST_TASKS.equals(operation) ||
                 requiresTaskId() && taskId != null;
         }
 
@@ -928,32 +928,32 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             final A2aBeginExFW.Builder beginExRW = a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(a2aTypeId);
 
-            if (OPERATION_TASKS_GET.equals(operation))
+            if (OPERATION_GET_TASK.equals(operation))
             {
-                beginExRW.tasksGet(t -> t
+                beginExRW.getTask(t -> t
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)
                     .contentLength(contentLength));
             }
-            else if (OPERATION_TASKS_CANCEL.equals(operation))
+            else if (OPERATION_CANCEL_TASK.equals(operation))
             {
-                beginExRW.tasksCancel(t -> t
+                beginExRW.cancelTask(t -> t
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)
                     .contentLength(contentLength));
             }
-            else if (OPERATION_TASKS_LIST.equals(operation))
+            else if (OPERATION_LIST_TASKS.equals(operation))
             {
-                beginExRW.tasksList(t -> t
+                beginExRW.listTasks(t -> t
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength));
             }
-            else if (OPERATION_PUSH_CONFIG_GET.equals(operation))
+            else if (OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation))
             {
-                beginExRW.pushConfigGet(t -> t
+                beginExRW.getTaskPushNotificationConfig(t -> t
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)
@@ -961,7 +961,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             }
             else
             {
-                beginExRW.messageSend(m -> m
+                beginExRW.sendMessage(m -> m
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength));

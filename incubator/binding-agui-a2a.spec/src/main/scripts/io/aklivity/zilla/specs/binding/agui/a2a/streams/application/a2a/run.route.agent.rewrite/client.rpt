@@ -20,7 +20,7 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .agentCard()
+                           .getAgentCard()
                                .agent("billing")
                                .build()
                            .build()}
@@ -42,7 +42,7 @@ connect await CARD
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .messageStream()
+                           .sendStreamingMessage()
                                .agent("billing")
                                .contentLength(152)
                                .build()

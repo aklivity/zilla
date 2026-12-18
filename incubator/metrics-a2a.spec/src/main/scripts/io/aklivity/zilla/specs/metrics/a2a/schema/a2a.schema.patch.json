@@ -72,52 +72,52 @@
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.configs.create"
+    "value": "a2a.tasks.push.configs.create"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.configs.create.duration"
+    "value": "a2a.tasks.push.configs.create.duration"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.configs.get"
+    "value": "a2a.tasks.push.configs.get"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.configs.get.duration"
+    "value": "a2a.tasks.push.configs.get.duration"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.configs.list"
+    "value": "a2a.tasks.push.configs.list"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.configs.list.duration"
+    "value": "a2a.tasks.push.configs.list.duration"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.configs.delete"
+    "value": "a2a.tasks.push.configs.delete"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.configs.delete.duration"
+    "value": "a2a.tasks.push.configs.delete.duration"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.extended.agent.cards.get"
+    "value": "a2a.agent.cards.extended.get"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.extended.agent.cards.get.duration"
+    "value": "a2a.agent.cards.extended.get.duration"
   },
   {
     "op": "add",

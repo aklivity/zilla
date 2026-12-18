@@ -24,7 +24,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .pushConfigCreate()
+                          .createTaskPushNotificationConfig()
                               .taskId("t-1")
                               .contentLength(163)
                               .build()
@@ -52,7 +52,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .tasksSubscribe()
+                          .subscribeToTask()
                               .taskId("t-1")
                               .contentLength(12)
                               .build()

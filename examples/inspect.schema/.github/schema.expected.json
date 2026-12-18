@@ -508,16 +508,16 @@
                         "a2a.tasks.cancel.duration",
                         "a2a.tasks.subscribe",
                         "a2a.tasks.subscribe.duration",
-                        "a2a.push.configs.create",
-                        "a2a.push.configs.create.duration",
-                        "a2a.push.configs.get",
-                        "a2a.push.configs.get.duration",
-                        "a2a.push.configs.list",
-                        "a2a.push.configs.list.duration",
-                        "a2a.push.configs.delete",
-                        "a2a.push.configs.delete.duration",
-                        "a2a.extended.agent.cards.get",
-                        "a2a.extended.agent.cards.get.duration",
+                        "a2a.tasks.push.configs.create",
+                        "a2a.tasks.push.configs.create.duration",
+                        "a2a.tasks.push.configs.get",
+                        "a2a.tasks.push.configs.get.duration",
+                        "a2a.tasks.push.configs.list",
+                        "a2a.tasks.push.configs.list.duration",
+                        "a2a.tasks.push.configs.delete",
+                        "a2a.tasks.push.configs.delete.duration",
+                        "a2a.agent.cards.extended.get",
+                        "a2a.agent.cards.extended.get.duration",
                         "a2a.tasks.submitted",
                         "a2a.tasks.working",
                         "a2a.tasks.completed",
@@ -2322,23 +2322,6 @@
                                     "properties": {
                                         "options": {
                                             "properties": {
-                                                "versions": {
-                                                    "title": "Versions",
-                                                    "type": "array",
-                                                    "items": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                            "1.0",
-                                                            "0.3"
-                                                        ]
-                                                    },
-                                                    "minItems": 1,
-                                                    "uniqueItems": true,
-                                                    "default": [
-                                                        "1.0",
-                                                        "0.3"
-                                                    ]
-                                                },
                                                 "push": {
                                                     "title": "Push",
                                                     "type": "object",
@@ -2473,23 +2456,6 @@
                                                         "store"
                                                     ],
                                                     "additionalProperties": false
-                                                },
-                                                "versions": {
-                                                    "title": "Versions",
-                                                    "type": "array",
-                                                    "items": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                            "1.0",
-                                                            "0.3"
-                                                        ]
-                                                    },
-                                                    "minItems": 1,
-                                                    "uniqueItems": true,
-                                                    "default": [
-                                                        "1.0",
-                                                        "0.3"
-                                                    ]
                                                 },
                                                 "authorization": {
                                                     "title": "Authorization",
@@ -3141,16 +3107,16 @@
                                                             {
                                                                 "type": "string",
                                                                 "enum": [
-                                                                    "messageSend",
-                                                                    "messageStream",
-                                                                    "tasksGet",
-                                                                    "tasksList",
-                                                                    "tasksCancel",
-                                                                    "tasksSubscribe",
-                                                                    "pushConfigCreate",
-                                                                    "pushConfigGet",
-                                                                    "pushConfigList",
-                                                                    "pushConfigDelete"
+                                                                    "SendMessage",
+                                                                    "SendStreamingMessage",
+                                                                    "GetTask",
+                                                                    "ListTasks",
+                                                                    "CancelTask",
+                                                                    "SubscribeToTask",
+                                                                    "CreateTaskPushNotificationConfig",
+                                                                    "GetTaskPushNotificationConfig",
+                                                                    "ListTaskPushNotificationConfigs",
+                                                                    "DeleteTaskPushNotificationConfig"
                                                                 ]
                                                             },
                                                             {
@@ -3158,16 +3124,16 @@
                                                                 "items": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "messageSend",
-                                                                        "messageStream",
-                                                                        "tasksGet",
-                                                                        "tasksList",
-                                                                        "tasksCancel",
-                                                                        "tasksSubscribe",
-                                                                        "pushConfigCreate",
-                                                                        "pushConfigGet",
-                                                                        "pushConfigList",
-                                                                        "pushConfigDelete"
+                                                                        "SendMessage",
+                                                                        "SendStreamingMessage",
+                                                                        "GetTask",
+                                                                        "ListTasks",
+                                                                        "CancelTask",
+                                                                        "SubscribeToTask",
+                                                                        "CreateTaskPushNotificationConfig",
+                                                                        "GetTaskPushNotificationConfig",
+                                                                        "ListTaskPushNotificationConfigs",
+                                                                        "DeleteTaskPushNotificationConfig"
                                                                     ]
                                                                 }
                                                             }
@@ -5741,16 +5707,16 @@
                                                         "title": "Operation",
                                                         "type": "string",
                                                         "enum": [
-                                                            "messageSend",
-                                                            "messageStream",
-                                                            "tasksGet",
-                                                            "tasksList",
-                                                            "tasksCancel",
-                                                            "tasksSubscribe",
-                                                            "pushConfigCreate",
-                                                            "pushConfigGet",
-                                                            "pushConfigList",
-                                                            "pushConfigDelete"
+                                                            "SendMessage",
+                                                            "SendStreamingMessage",
+                                                            "GetTask",
+                                                            "ListTasks",
+                                                            "CancelTask",
+                                                            "SubscribeToTask",
+                                                            "CreateTaskPushNotificationConfig",
+                                                            "GetTaskPushNotificationConfig",
+                                                            "ListTaskPushNotificationConfigs",
+                                                            "DeleteTaskPushNotificationConfig"
                                                         ]
                                                     }
                                                 },

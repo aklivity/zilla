@@ -52,7 +52,7 @@ public class KafkaA2aConditionConfigAdapterTest
             topic: a2a-requests
             reply-to: a2a-replies
             agent: weather
-            operation: messageSend
+            operation: SendMessage
             """;
 
         KafkaA2aConditionConfig condition = jsonb.fromJson(yaml, KafkaA2aConditionConfig.class);
@@ -61,7 +61,7 @@ public class KafkaA2aConditionConfigAdapterTest
         assertThat(condition.topic, equalTo("a2a-requests"));
         assertThat(condition.replyTo, equalTo("a2a-replies"));
         assertThat(condition.agent, equalTo("weather"));
-        assertThat(condition.operation, equalTo("messageSend"));
+        assertThat(condition.operation, equalTo("SendMessage"));
     }
 
     @Test
@@ -99,7 +99,7 @@ public class KafkaA2aConditionConfigAdapterTest
             .topic("a2a-requests")
             .replyTo("a2a-replies")
             .agent("weather")
-            .operation("messageSend")
+            .operation("SendMessage")
             .build();
 
         assertThat(jsonb.toJson(condition), equalTo(
@@ -107,7 +107,7 @@ public class KafkaA2aConditionConfigAdapterTest
             topic: a2a-requests
             reply-to: a2a-replies
             agent: weather
-            operation: messageSend
+            operation: SendMessage
             """));
     }
 

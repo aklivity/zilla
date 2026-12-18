@@ -16,6 +16,6 @@ package io.aklivity.zilla.runtime.binding.agui.a2a.internal.card;
 
 public enum AguiA2aOperation
 {
-    MESSAGE_STREAM,
-    MESSAGE_SEND
+    SEND_STREAMING_MESSAGE,
+    SEND_MESSAGE
 }

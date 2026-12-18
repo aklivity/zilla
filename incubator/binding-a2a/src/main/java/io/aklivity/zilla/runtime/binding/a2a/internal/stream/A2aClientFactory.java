@@ -14,18 +14,18 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_AGENT_CARD;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_EXTENDED_AGENT_CARD;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_STREAM;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_CREATE;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_DELETE;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_SUBSCRIBE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_EXTENDED_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
@@ -902,7 +902,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 final int kind = beginEx.kind();
                 final A2aStream stream = switch (kind)
                 {
-                case KIND_AGENT_CARD -> new A2aCardStream(sender, originId, routedId, initialId, route.id, binding);
+                case KIND_GET_AGENT_CARD -> new A2aCardStream(sender, originId, routedId, initialId, route.id, binding);
                 default -> new A2aCallStream(sender, originId, routedId, initialId, route.id, binding, kind);
                 };
                 newStream = stream::onAppMessage;
@@ -1777,38 +1777,38 @@ public final class A2aClientFactory implements A2aStreamFactory
 
             switch (kind)
             {
-            case KIND_MESSAGE_SEND:
-                builder.messageSend(b -> b.extensions(extensions));
+            case KIND_SEND_MESSAGE:
+                builder.sendMessage(b -> b.extensions(extensions));
                 break;
-            case KIND_MESSAGE_STREAM:
-                builder.messageStream(b -> b.extensions(extensions));
+            case KIND_SEND_STREAMING_MESSAGE:
+                builder.sendStreamingMessage(b -> b.extensions(extensions));
                 break;
-            case KIND_TASKS_GET:
-                builder.tasksGet(b -> b.extensions(extensions).taskId(params.taskId()));
+            case KIND_GET_TASK:
+                builder.getTask(b -> b.extensions(extensions).taskId(params.taskId()));
                 break;
-            case KIND_TASKS_LIST:
-                builder.tasksList(b -> b.extensions(extensions));
+            case KIND_LIST_TASKS:
+                builder.listTasks(b -> b.extensions(extensions));
                 break;
-            case KIND_TASKS_CANCEL:
-                builder.tasksCancel(b -> b.extensions(extensions).taskId(params.taskId()));
+            case KIND_CANCEL_TASK:
+                builder.cancelTask(b -> b.extensions(extensions).taskId(params.taskId()));
                 break;
-            case KIND_TASKS_SUBSCRIBE:
-                builder.tasksSubscribe(b -> b.extensions(extensions).taskId(params.taskId()));
+            case KIND_SUBSCRIBE_TO_TASK:
+                builder.subscribeToTask(b -> b.extensions(extensions).taskId(params.taskId()));
                 break;
-            case KIND_PUSH_CONFIG_CREATE:
-                builder.pushConfigCreate(b -> b.extensions(extensions).taskId(params.taskId()));
+            case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
+                builder.createTaskPushNotificationConfig(b -> b.extensions(extensions).taskId(params.taskId()));
                 break;
-            case KIND_PUSH_CONFIG_GET:
-                builder.pushConfigGet(b -> b.extensions(extensions).taskId(params.taskId()));
+            case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG:
+                builder.getTaskPushNotificationConfig(b -> b.extensions(extensions).taskId(params.taskId()));
                 break;
-            case KIND_PUSH_CONFIG_LIST:
-                builder.pushConfigList(b -> b.extensions(extensions).taskId(params.taskId()));
+            case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS:
+                builder.listTaskPushNotificationConfigs(b -> b.extensions(extensions).taskId(params.taskId()));
                 break;
-            case KIND_PUSH_CONFIG_DELETE:
-                builder.pushConfigDelete(b -> b.extensions(extensions).taskId(params.taskId()));
+            case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG:
+                builder.deleteTaskPushNotificationConfig(b -> b.extensions(extensions).taskId(params.taskId()));
                 break;
             default:
-                builder.extendedAgentCard(b -> b.extensions(extensions));
+                builder.getExtendedAgentCard(b -> b.extensions(extensions));
                 break;
             }
 
@@ -1881,12 +1881,12 @@ public final class A2aClientFactory implements A2aStreamFactory
             long authorization,
             A2aAgentCard card)
         {
-            if (binding.pushStore != null && kind == KIND_PUSH_CONFIG_CREATE && card.streaming)
+            if (binding.pushStore != null && kind == KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG && card.streaming)
             {
                 requestSink = this::answerPushConfig;
                 onRequestBuffered(traceId, authorization);
             }
-            else if (binding.pushStore != null && kind == KIND_PUSH_CONFIG_CREATE)
+            else if (binding.pushStore != null && kind == KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG)
             {
                 final String minted = supplyPushId.get();
                 final String key = pushTaskKey();
@@ -1899,7 +1899,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 requestSink = (sinkTraceId, sinkAuthorization) -> onPushMessage(sinkTraceId, sinkAuthorization, streaming);
                 onRequestBuffered(traceId, authorization);
             }
-            else if (binding.pushStore != null && kind == KIND_TASKS_SUBSCRIBE && !card.streaming)
+            else if (binding.pushStore != null && kind == KIND_SUBSCRIBE_TO_TASK && !card.streaming)
             {
                 final String minted = supplyPushId.get();
                 binding.pushStore.putIfAbsent(pushTaskKey(), minted, pushLeaseTtl,
@@ -1924,8 +1924,8 @@ public final class A2aClientFactory implements A2aStreamFactory
         private String pushTaskKey()
         {
             final A2aBeginExFW beginEx = a2aBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity());
-            final String taskId = kind == KIND_PUSH_CONFIG_CREATE
-                ? beginEx.pushConfigCreate().taskId().asString()
+            final String taskId = kind == KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG
+                ? beginEx.createTaskPushNotificationConfig().taskId().asString()
                 : paramsOf(beginEx).taskId();
 
             return String.format(PUSH_TASK_KEY_FORMAT, agent != null ? agent : "", taskId);
@@ -2195,7 +2195,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             final boolean init = pushDelivered == 0;
             final int flags = (init ? INIT : 0) | (slice == available ? FIN : 0);
 
-            final A2aDataExFW dataEx = init && kind == KIND_TASKS_SUBSCRIBE &&
+            final A2aDataExFW dataEx = init && kind == KIND_SUBSCRIBE_TO_TASK &&
                 resultInspector.inspect(kind, slotBuffer, 0, pushSlotLimit)
                 ? dataExOf(resultInspector, available - slice)
                 : null;
@@ -2204,7 +2204,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
             if (pushDelivered == pushSlotLimit)
             {
-                final boolean terminal = kind == KIND_TASKS_SUBSCRIBE && terminalOf(resultInspector.state);
+                final boolean terminal = kind == KIND_SUBSCRIBE_TO_TASK && terminalOf(resultInspector.state);
 
                 encodePool.release(pushSlot);
                 pushSlot = NO_SLOT;
@@ -2217,7 +2217,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                     pushCallback = null;
                 }
 
-                if (kind == KIND_PUSH_CONFIG_CREATE || terminal)
+                if (kind == KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG || terminal)
                 {
                     closeCarrier(traceId, authorization);
                     doAppEnd(traceId, authorization);
@@ -2289,7 +2289,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         private boolean translatesRequest()
         {
             return selected.tenant != null || pushBody != null ||
-                pushId != null && kind == KIND_PUSH_CONFIG_CREATE;
+                pushId != null && kind == KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
         }
 
         private void onRequestAccepted(
@@ -2448,7 +2448,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                     new A2aRequestParams(null, pushBody != null && canonical instanceof JsonObject message
                         ? pushBody.apply(message)
                         : canonical), selected.tenant);
-                final JsonObject params = pushId != null && kind == KIND_PUSH_CONFIG_CREATE
+                final JsonObject params = pushId != null && kind == KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG
                     ? pushParams(requested, binding.pushUrl + "/" + pushId)
                     : requested;
                 final int translated = prefix + translateBuffer.putStringWithoutLengthUtf8(prefix, params.toString());
@@ -2847,7 +2847,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             long authorization,
             A2aBeginExFW beginEx)
         {
-            final String agent = beginEx.agentCard().agent().asString();
+            final String agent = beginEx.getAgentCard().agent().asString();
 
             if (binding.serverScheme == null)
             {
@@ -2982,8 +2982,8 @@ public final class A2aClientFactory implements A2aStreamFactory
     {
         return switch (beginEx.kind())
         {
-        case KIND_MESSAGE_SEND -> beginEx.messageSend().authorizationCallback().asString();
-        case KIND_MESSAGE_STREAM -> beginEx.messageStream().authorizationCallback().asString();
+        case KIND_SEND_MESSAGE -> beginEx.sendMessage().authorizationCallback().asString();
+        case KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().authorizationCallback().asString();
         default -> null;
         };
     }
@@ -2993,17 +2993,17 @@ public final class A2aClientFactory implements A2aStreamFactory
     {
         return switch (beginEx.kind())
         {
-        case KIND_MESSAGE_SEND -> beginEx.messageSend().agent().asString();
-        case KIND_MESSAGE_STREAM -> beginEx.messageStream().agent().asString();
-        case KIND_TASKS_GET -> beginEx.tasksGet().agent().asString();
-        case KIND_TASKS_LIST -> beginEx.tasksList().agent().asString();
-        case KIND_TASKS_CANCEL -> beginEx.tasksCancel().agent().asString();
-        case KIND_TASKS_SUBSCRIBE -> beginEx.tasksSubscribe().agent().asString();
-        case KIND_PUSH_CONFIG_CREATE -> beginEx.pushConfigCreate().agent().asString();
-        case KIND_PUSH_CONFIG_GET -> beginEx.pushConfigGet().agent().asString();
-        case KIND_PUSH_CONFIG_LIST -> beginEx.pushConfigList().agent().asString();
-        case KIND_PUSH_CONFIG_DELETE -> beginEx.pushConfigDelete().agent().asString();
-        case KIND_EXTENDED_AGENT_CARD -> beginEx.extendedAgentCard().agent().asString();
+        case KIND_SEND_MESSAGE -> beginEx.sendMessage().agent().asString();
+        case KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().agent().asString();
+        case KIND_GET_TASK -> beginEx.getTask().agent().asString();
+        case KIND_LIST_TASKS -> beginEx.listTasks().agent().asString();
+        case KIND_CANCEL_TASK -> beginEx.cancelTask().agent().asString();
+        case KIND_SUBSCRIBE_TO_TASK -> beginEx.subscribeToTask().agent().asString();
+        case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.createTaskPushNotificationConfig().agent().asString();
+        case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.getTaskPushNotificationConfig().agent().asString();
+        case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> beginEx.listTaskPushNotificationConfigs().agent().asString();
+        case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.deleteTaskPushNotificationConfig().agent().asString();
+        case KIND_GET_EXTENDED_AGENT_CARD -> beginEx.getExtendedAgentCard().agent().asString();
         default -> null;
         };
     }
@@ -3013,17 +3013,17 @@ public final class A2aClientFactory implements A2aStreamFactory
     {
         return switch (beginEx.kind())
         {
-        case KIND_MESSAGE_SEND -> beginEx.messageSend().extensions().asString();
-        case KIND_MESSAGE_STREAM -> beginEx.messageStream().extensions().asString();
-        case KIND_TASKS_GET -> beginEx.tasksGet().extensions().asString();
-        case KIND_TASKS_LIST -> beginEx.tasksList().extensions().asString();
-        case KIND_TASKS_CANCEL -> beginEx.tasksCancel().extensions().asString();
-        case KIND_TASKS_SUBSCRIBE -> beginEx.tasksSubscribe().extensions().asString();
-        case KIND_PUSH_CONFIG_CREATE -> beginEx.pushConfigCreate().extensions().asString();
-        case KIND_PUSH_CONFIG_GET -> beginEx.pushConfigGet().extensions().asString();
-        case KIND_PUSH_CONFIG_LIST -> beginEx.pushConfigList().extensions().asString();
-        case KIND_PUSH_CONFIG_DELETE -> beginEx.pushConfigDelete().extensions().asString();
-        case KIND_EXTENDED_AGENT_CARD -> beginEx.extendedAgentCard().extensions().asString();
+        case KIND_SEND_MESSAGE -> beginEx.sendMessage().extensions().asString();
+        case KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().extensions().asString();
+        case KIND_GET_TASK -> beginEx.getTask().extensions().asString();
+        case KIND_LIST_TASKS -> beginEx.listTasks().extensions().asString();
+        case KIND_CANCEL_TASK -> beginEx.cancelTask().extensions().asString();
+        case KIND_SUBSCRIBE_TO_TASK -> beginEx.subscribeToTask().extensions().asString();
+        case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.createTaskPushNotificationConfig().extensions().asString();
+        case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.getTaskPushNotificationConfig().extensions().asString();
+        case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> beginEx.listTaskPushNotificationConfigs().extensions().asString();
+        case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.deleteTaskPushNotificationConfig().extensions().asString();
+        case KIND_GET_EXTENDED_AGENT_CARD -> beginEx.getExtendedAgentCard().extensions().asString();
         default -> null;
         };
     }
@@ -3033,16 +3033,16 @@ public final class A2aClientFactory implements A2aStreamFactory
     {
         return switch (beginEx.kind())
         {
-        case KIND_MESSAGE_SEND -> beginEx.messageSend().contentLength();
-        case KIND_MESSAGE_STREAM -> beginEx.messageStream().contentLength();
-        case KIND_TASKS_GET -> beginEx.tasksGet().contentLength();
-        case KIND_TASKS_LIST -> beginEx.tasksList().contentLength();
-        case KIND_TASKS_CANCEL -> beginEx.tasksCancel().contentLength();
-        case KIND_TASKS_SUBSCRIBE -> beginEx.tasksSubscribe().contentLength();
-        case KIND_PUSH_CONFIG_CREATE -> beginEx.pushConfigCreate().contentLength();
-        case KIND_PUSH_CONFIG_GET -> beginEx.pushConfigGet().contentLength();
-        case KIND_PUSH_CONFIG_LIST -> beginEx.pushConfigList().contentLength();
-        case KIND_PUSH_CONFIG_DELETE -> beginEx.pushConfigDelete().contentLength();
+        case KIND_SEND_MESSAGE -> beginEx.sendMessage().contentLength();
+        case KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().contentLength();
+        case KIND_GET_TASK -> beginEx.getTask().contentLength();
+        case KIND_LIST_TASKS -> beginEx.listTasks().contentLength();
+        case KIND_CANCEL_TASK -> beginEx.cancelTask().contentLength();
+        case KIND_SUBSCRIBE_TO_TASK -> beginEx.subscribeToTask().contentLength();
+        case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.createTaskPushNotificationConfig().contentLength();
+        case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.getTaskPushNotificationConfig().contentLength();
+        case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> beginEx.listTaskPushNotificationConfigs().contentLength();
+        case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.deleteTaskPushNotificationConfig().contentLength();
         default -> -1;
         };
     }
@@ -3052,17 +3052,17 @@ public final class A2aClientFactory implements A2aStreamFactory
     {
         return switch (kind)
         {
-        case KIND_MESSAGE_SEND -> A2aOperation.MESSAGE_SEND;
-        case KIND_MESSAGE_STREAM -> A2aOperation.MESSAGE_STREAM;
-        case KIND_TASKS_GET -> A2aOperation.TASKS_GET;
-        case KIND_TASKS_LIST -> A2aOperation.TASKS_LIST;
-        case KIND_TASKS_CANCEL -> A2aOperation.TASKS_CANCEL;
-        case KIND_TASKS_SUBSCRIBE -> A2aOperation.TASKS_SUBSCRIBE;
-        case KIND_PUSH_CONFIG_CREATE -> A2aOperation.PUSH_CONFIG_CREATE;
-        case KIND_PUSH_CONFIG_GET -> A2aOperation.PUSH_CONFIG_GET;
-        case KIND_PUSH_CONFIG_LIST -> A2aOperation.PUSH_CONFIG_LIST;
-        case KIND_PUSH_CONFIG_DELETE -> A2aOperation.PUSH_CONFIG_DELETE;
-        default -> A2aOperation.EXTENDED_AGENT_CARD;
+        case KIND_SEND_MESSAGE -> A2aOperation.SEND_MESSAGE;
+        case KIND_SEND_STREAMING_MESSAGE -> A2aOperation.SEND_STREAMING_MESSAGE;
+        case KIND_GET_TASK -> A2aOperation.GET_TASK;
+        case KIND_LIST_TASKS -> A2aOperation.LIST_TASKS;
+        case KIND_CANCEL_TASK -> A2aOperation.CANCEL_TASK;
+        case KIND_SUBSCRIBE_TO_TASK -> A2aOperation.SUBSCRIBE_TO_TASK;
+        case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG -> A2aOperation.CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
+        case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG -> A2aOperation.GET_TASK_PUSH_NOTIFICATION_CONFIG;
+        case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> A2aOperation.LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+        case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> A2aOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
+        default -> A2aOperation.GET_EXTENDED_AGENT_CARD;
         };
     }
 
@@ -3071,12 +3071,15 @@ public final class A2aClientFactory implements A2aStreamFactory
     {
         return switch (beginEx.kind())
         {
-        case KIND_TASKS_GET -> new A2aRequestParams(beginEx.tasksGet().taskId().asString(), null);
-        case KIND_TASKS_CANCEL -> new A2aRequestParams(beginEx.tasksCancel().taskId().asString(), null);
-        case KIND_TASKS_SUBSCRIBE -> new A2aRequestParams(beginEx.tasksSubscribe().taskId().asString(), null);
-        case KIND_PUSH_CONFIG_GET -> new A2aRequestParams(beginEx.pushConfigGet().taskId().asString(), null);
-        case KIND_PUSH_CONFIG_LIST -> new A2aRequestParams(beginEx.pushConfigList().taskId().asString(), null);
-        case KIND_PUSH_CONFIG_DELETE -> new A2aRequestParams(beginEx.pushConfigDelete().taskId().asString(), null);
+        case KIND_GET_TASK -> new A2aRequestParams(beginEx.getTask().taskId().asString(), null);
+        case KIND_CANCEL_TASK -> new A2aRequestParams(beginEx.cancelTask().taskId().asString(), null);
+        case KIND_SUBSCRIBE_TO_TASK -> new A2aRequestParams(beginEx.subscribeToTask().taskId().asString(), null);
+        case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG ->
+            new A2aRequestParams(beginEx.getTaskPushNotificationConfig().taskId().asString(), null);
+        case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS ->
+            new A2aRequestParams(beginEx.listTaskPushNotificationConfigs().taskId().asString(), null);
+        case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG ->
+            new A2aRequestParams(beginEx.deleteTaskPushNotificationConfig().taskId().asString(), null);
         default -> new A2aRequestParams(null, null);
         };
     }
@@ -3084,7 +3087,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static boolean messageOf(
         int kind)
     {
-        return kind == KIND_MESSAGE_SEND || kind == KIND_MESSAGE_STREAM;
+        return kind == KIND_SEND_MESSAGE || kind == KIND_SEND_STREAMING_MESSAGE;
     }
 
     private static JsonObject inlinePushOf(
@@ -3128,19 +3131,19 @@ public final class A2aClientFactory implements A2aStreamFactory
             builder.add("tenant", tenant);
         }
 
-        if (operation != A2aOperation.EXTENDED_AGENT_CARD && request.body() instanceof JsonObject body)
+        if (operation != A2aOperation.GET_EXTENDED_AGENT_CARD && request.body() instanceof JsonObject body)
         {
             body.forEach(builder::add);
         }
 
-        return operation == A2aOperation.EXTENDED_AGENT_CARD && tenant == null ? null : builder.build();
+        return operation == A2aOperation.GET_EXTENDED_AGENT_CARD && tenant == null ? null : builder.build();
     }
 
     private static boolean pushConfigOf(
         int kind)
     {
-        return kind == KIND_PUSH_CONFIG_CREATE || kind == KIND_PUSH_CONFIG_GET ||
-            kind == KIND_PUSH_CONFIG_LIST || kind == KIND_PUSH_CONFIG_DELETE;
+        return kind == KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG || kind == KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG ||
+            kind == KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS || kind == KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
     }
 
     private static String pushIdKey(
@@ -3994,7 +3997,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             final int kind = call.kind;
 
-            return kind == KIND_MESSAGE_SEND || kind == KIND_MESSAGE_STREAM || kind == KIND_TASKS_SUBSCRIBE;
+            return kind == KIND_SEND_MESSAGE || kind == KIND_SEND_STREAMING_MESSAGE || kind == KIND_SUBSCRIBE_TO_TASK;
         }
 
         @Override

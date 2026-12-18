@@ -23,7 +23,7 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .agentCard()
+                           .getAgentCard()
                                .agent("weather")
                                .build()
                            .build()}
@@ -45,7 +45,7 @@ connect await CARD_SERVED
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .extendedAgentCard()
+                           .getExtendedAgentCard()
                                .agent("weather")
                                .build()
                            .build()}
@@ -67,7 +67,7 @@ connect await EXTENDED_FIRST
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .extendedAgentCard()
+                           .getExtendedAgentCard()
                                .agent("weather")
                                .build()
                            .build()}

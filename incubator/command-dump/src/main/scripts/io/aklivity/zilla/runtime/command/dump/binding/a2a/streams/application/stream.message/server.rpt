@@ -21,7 +21,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
         .typeId(zilla:id("a2a"))
-        .messageStream()
+        .sendStreamingMessage()
             .contentLength(15)
             .timeout(5000)
             .build()

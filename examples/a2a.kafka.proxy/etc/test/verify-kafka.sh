@@ -30,7 +30,7 @@ consume() {
 
 forge() {
   # forge <correlation-id> <extra-header,>... -- writes a request to Kafka directly, bypassing the edge
-  printf 'zilla:operation=messageSend,zilla:agent=weather,zilla:reply-to=a2a-replies,zilla:correlation-id=%s%s\t%s|%s\n' \
+  printf 'zilla:operation=sendMessage,zilla:agent=weather,zilla:reply-to=a2a-replies,zilla:correlation-id=%s%s\t%s|%s\n' \
     "$1" "$2" "$1" "$BODY" |
   "$KAFKA_BIN/kafka-console-producer.sh" --bootstrap-server "$KAFKA_BOOTSTRAP_SERVER" --topic a2a-requests \
     --property parse.headers=true --property headers.key.separator='=' \

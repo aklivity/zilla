@@ -46,8 +46,8 @@ public class A2aKafkaBindingConfigBuilderTest
                 .exit("kafka0")
                 .when()
                     .agent("weather")
-                    .operation("messageSend")
-                    .operation("tasksGet")
+                    .operation("SendMessage")
+                    .operation("GetTask")
                     .build()
                 .with()
                     .topic("a2a-requests")
@@ -71,7 +71,7 @@ public class A2aKafkaBindingConfigBuilderTest
 
         A2aKafkaConditionConfig condition = (A2aKafkaConditionConfig) binding.routes.get(0).when.get(0);
         assertThat(condition.agent, contains("weather"));
-        assertThat(condition.operation, contains("messageSend", "tasksGet"));
+        assertThat(condition.operation, contains("SendMessage", "GetTask"));
 
         assertThat(binding.routes.get(0).with, instanceOf(A2aKafkaWithConfig.class));
         A2aKafkaWithConfig with = (A2aKafkaWithConfig) binding.routes.get(0).with;

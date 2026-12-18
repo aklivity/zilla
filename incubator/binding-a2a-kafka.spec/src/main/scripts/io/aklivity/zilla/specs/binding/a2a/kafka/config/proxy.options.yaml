@@ -39,8 +39,8 @@ bindings:
         when:
           - agent: weather
             operation:
-              - messageSend
-              - tasksGet
+              - SendMessage
+              - GetTask
         with:
           topic: a2a-requests
           reply-to: a2a-replies

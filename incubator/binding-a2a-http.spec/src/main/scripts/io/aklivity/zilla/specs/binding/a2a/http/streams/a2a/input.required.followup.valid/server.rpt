@@ -24,7 +24,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .messageSend()
+                          .sendMessage()
                               .contentLength(83)
                               .build()
                           .build()}
@@ -54,7 +54,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .messageSend()
+                          .sendMessage()
                               .contentLength(190)
                               .build()
                           .build()}

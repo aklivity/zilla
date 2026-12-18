@@ -50,7 +50,7 @@ public class KafkaA2aBindingConfigBuilderTest
                     .topic("a2a-requests")
                     .replyTo("a2a-replies")
                     .agent("weather")
-                    .operation("messageSend")
+                    .operation("SendMessage")
                     .build()
                 .build()
             .build();
@@ -75,7 +75,7 @@ public class KafkaA2aBindingConfigBuilderTest
         assertThat(condition.topic, equalTo("a2a-requests"));
         assertThat(condition.replyTo, equalTo("a2a-replies"));
         assertThat(condition.agent, equalTo("weather"));
-        assertThat(condition.operation, equalTo("messageSend"));
+        assertThat(condition.operation, equalTo("SendMessage"));
     }
 
     @Test

@@ -14,11 +14,11 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal;
 
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_STREAM;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_SUBSCRIBE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
 
 import java.util.Map;
 
@@ -62,10 +62,10 @@ public final class A2aResultInspector
         append = A2aFlag.UNSPECIFIED;
         lastChunk = A2aFlag.UNSPECIFIED;
 
-        final boolean wrapped = operation == KIND_MESSAGE_SEND ||
-            operation == KIND_MESSAGE_STREAM ||
-            operation == KIND_TASKS_SUBSCRIBE;
-        final boolean direct = operation == KIND_TASKS_GET || operation == KIND_TASKS_CANCEL;
+        final boolean wrapped = operation == KIND_SEND_MESSAGE ||
+            operation == KIND_SEND_STREAMING_MESSAGE ||
+            operation == KIND_SUBSCRIBE_TO_TASK;
+        final boolean direct = operation == KIND_GET_TASK || operation == KIND_CANCEL_TASK;
 
         if (wrapped || direct)
         {

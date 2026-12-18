@@ -28,21 +28,21 @@ telemetry:
                       binding: app0
                       kind: counter
                       attributes:
-                          operation: "message.send"
+                          operation: "SendMessage"
                           outcome: "ok"
                       value: 1
                     - name: a2a.messages.send.duration
                       binding: app0
                       kind: histogram
                       attributes:
-                          operation: "message.send"
+                          operation: "SendMessage"
                           outcome: "ok"
                       count: 1
                     - name: a2a.messages.send
                       binding: app0
                       kind: counter
                       attributes:
-                          operation: "message.send"
+                          operation: "SendMessage"
                           outcome: "error"
                       value: 0
 bindings:

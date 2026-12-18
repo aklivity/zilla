@@ -16,17 +16,17 @@ package io.aklivity.zilla.runtime.binding.a2a.internal;
 
 public enum A2aOperation
 {
-    MESSAGE_SEND("SendMessage", false, true),
-    MESSAGE_STREAM("SendStreamingMessage", true, true),
-    TASKS_GET("GetTask", false, true),
-    TASKS_LIST("ListTasks", false, true),
-    TASKS_CANCEL("CancelTask", false, true),
-    TASKS_SUBSCRIBE("SubscribeToTask", true, true),
-    PUSH_CONFIG_CREATE("CreateTaskPushNotificationConfig", false, true),
-    PUSH_CONFIG_GET("GetTaskPushNotificationConfig", false, true),
-    PUSH_CONFIG_LIST("ListTaskPushNotificationConfigs", false, true),
-    PUSH_CONFIG_DELETE("DeleteTaskPushNotificationConfig", false, true),
-    EXTENDED_AGENT_CARD("GetExtendedAgentCard", false, false);
+    SEND_MESSAGE("SendMessage", false, true),
+    SEND_STREAMING_MESSAGE("SendStreamingMessage", true, true),
+    GET_TASK("GetTask", false, true),
+    LIST_TASKS("ListTasks", false, true),
+    CANCEL_TASK("CancelTask", false, true),
+    SUBSCRIBE_TO_TASK("SubscribeToTask", true, true),
+    CREATE_TASK_PUSH_NOTIFICATION_CONFIG("CreateTaskPushNotificationConfig", false, true),
+    GET_TASK_PUSH_NOTIFICATION_CONFIG("GetTaskPushNotificationConfig", false, true),
+    LIST_TASK_PUSH_NOTIFICATION_CONFIGS("ListTaskPushNotificationConfigs", false, true),
+    DELETE_TASK_PUSH_NOTIFICATION_CONFIG("DeleteTaskPushNotificationConfig", false, true),
+    GET_EXTENDED_AGENT_CARD("GetExtendedAgentCard", false, false);
 
     private final String method;
     private final boolean streaming;
@@ -59,22 +59,22 @@ public enum A2aOperation
 
     public boolean message()
     {
-        return this == MESSAGE_SEND || this == MESSAGE_STREAM;
+        return this == SEND_MESSAGE || this == SEND_STREAMING_MESSAGE;
     }
 
     public boolean pushConfig()
     {
-        return this == PUSH_CONFIG_CREATE || this == PUSH_CONFIG_GET ||
-            this == PUSH_CONFIG_LIST || this == PUSH_CONFIG_DELETE;
+        return this == CREATE_TASK_PUSH_NOTIFICATION_CONFIG || this == GET_TASK_PUSH_NOTIFICATION_CONFIG ||
+            this == LIST_TASK_PUSH_NOTIFICATION_CONFIGS || this == DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
     }
 
     public boolean pushConfigRead()
     {
-        return this == PUSH_CONFIG_GET || this == PUSH_CONFIG_LIST;
+        return this == GET_TASK_PUSH_NOTIFICATION_CONFIG || this == LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
     }
 
     public boolean wrapped()
     {
-        return this == MESSAGE_SEND || this == MESSAGE_STREAM || this == TASKS_SUBSCRIBE;
+        return this == SEND_MESSAGE || this == SEND_STREAMING_MESSAGE || this == SUBSCRIBE_TO_TASK;
     }
 }

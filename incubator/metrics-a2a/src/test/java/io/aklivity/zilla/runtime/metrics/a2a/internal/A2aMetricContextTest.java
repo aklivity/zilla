@@ -65,7 +65,7 @@ public class A2aMetricContextTest
     {
         handler = handler("a2a.messages.send");
 
-        begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
         end(INITIAL_ID, 2_000L, null);
         end(REPLY_ID, 3_000L, null);
 
@@ -77,7 +77,7 @@ public class A2aMetricContextTest
     {
         handler = handler("a2a.messages.send.duration");
 
-        begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
         end(INITIAL_ID, 2_000L, null);
         end(REPLY_ID, 3_500L, null);
 
@@ -89,7 +89,7 @@ public class A2aMetricContextTest
     {
         handler = handler("a2a.messages.send");
 
-        begin(INITIAL_ID, 1_000L, b -> b.messageStream(m -> m.agent("forecast")));
+        begin(INITIAL_ID, 1_000L, b -> b.sendStreamingMessage(m -> m.agent("forecast")));
         end(INITIAL_ID, 2_000L, null);
         end(REPLY_ID, 3_000L, null);
 
@@ -101,11 +101,11 @@ public class A2aMetricContextTest
     {
         handler = attributedHandler("a2a.messages.send");
 
-        begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
         end(INITIAL_ID, 2_000L, null);
         end(REPLY_ID, 3_000L, e -> e.outcome(o -> o.set(A2aOutcome.ERROR)));
 
-        assertThat(recordedLabels, equalTo(List.of("agent=forecast,operation=message.send,outcome=error")));
+        assertThat(recordedLabels, equalTo(List.of("agent=forecast,operation=SendMessage,outcome=error")));
     }
 
     @Test
@@ -113,10 +113,10 @@ public class A2aMetricContextTest
     {
         handler = attributedHandler("a2a.messages.send");
 
-        begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
         abort(INITIAL_ID, 2_000L);
 
-        assertThat(recordedLabels, equalTo(List.of("agent=forecast,operation=message.send,outcome=error")));
+        assertThat(recordedLabels, equalTo(List.of("agent=forecast,operation=SendMessage,outcome=error")));
     }
 
     @Test
@@ -124,10 +124,10 @@ public class A2aMetricContextTest
     {
         handler = attributedHandler("a2a.messages.send");
 
-        begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
         reset(INITIAL_ID, 2_000L, null);
 
-        assertThat(recordedLabels, equalTo(List.of("agent=forecast,operation=message.send,outcome=error")));
+        assertThat(recordedLabels, equalTo(List.of("agent=forecast,operation=SendMessage,outcome=error")));
     }
 
     @Test
@@ -135,11 +135,11 @@ public class A2aMetricContextTest
     {
         handler = attributedHandler("a2a.tasks.get");
 
-        begin(INITIAL_ID, 1_000L, b -> b.tasksGet(t -> t.agent("forecast").taskId("t-1")));
+        begin(INITIAL_ID, 1_000L, b -> b.getTask(t -> t.agent("forecast").taskId("t-1")));
         end(INITIAL_ID, 2_000L, null);
         end(REPLY_ID, 3_000L, null);
 
-        assertThat(recordedLabels, equalTo(List.of("agent=forecast,operation=tasks.get,outcome=ok,task=t-1")));
+        assertThat(recordedLabels, equalTo(List.of("agent=forecast,operation=GetTask,outcome=ok,task=t-1")));
     }
 
     @Test
@@ -187,10 +187,10 @@ public class A2aMetricContextTest
     {
         handler = handler("a2a.active.requests");
 
-        begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
         end(INITIAL_ID, 2_000L, null);
         end(REPLY_ID, 3_000L, null);
-        begin(INITIAL_ID + 4, 4_000L, b -> b.messageSend(m -> m.agent("forecast")));
+        begin(INITIAL_ID + 4, 4_000L, b -> b.sendMessage(m -> m.agent("forecast")));
         abort(INITIAL_ID + 4, 5_000L);
         reset(REPLY_ID + 4, 5_000L, null);
 
@@ -202,7 +202,7 @@ public class A2aMetricContextTest
     {
         handler = handler("a2a.active.requests");
 
-        begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
         reset(INITIAL_ID, 2_000L, r -> r.error(e -> e.code(-32008).message("denied")));
         abort(INITIAL_ID, 3_000L);
 
@@ -214,8 +214,8 @@ public class A2aMetricContextTest
     {
         handler = handler("a2a.active.requests");
 
-        begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
-        begin(REPLY_ID, 2_000L, b -> b.messageSend(m -> m.agent("forecast")));
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
+        begin(REPLY_ID, 2_000L, b -> b.sendMessage(m -> m.agent("forecast")));
         reset(INITIAL_ID, 2_500L, null);
         end(REPLY_ID, 3_000L, null);
 
@@ -229,7 +229,7 @@ public class A2aMetricContextTest
 
         end(INITIAL_ID, 1_000L, null);
         end(REPLY_ID, 2_000L, null);
-        begin(REPLY_ID + 4, 3_000L, b -> b.messageSend(m -> m.agent("forecast")));
+        begin(REPLY_ID + 4, 3_000L, b -> b.sendMessage(m -> m.agent("forecast")));
 
         assertThat(recorded, equalTo(List.of()));
     }

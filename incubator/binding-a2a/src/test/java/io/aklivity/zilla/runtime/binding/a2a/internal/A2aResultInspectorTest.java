@@ -14,11 +14,11 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal;
 
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_STREAM;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
@@ -38,7 +38,7 @@ public class A2aResultInspectorTest
     @Test
     public void shouldInspectMessage()
     {
-        assertThat(inspect(KIND_MESSAGE_SEND,
+        assertThat(inspect(KIND_SEND_MESSAGE,
             "{\"message\":{\"messageId\":\"m-2\",\"taskId\":\"t-1\",\"contextId\":\"c-1\"}}"), is(true));
         assertThat(inspector.kind, equalTo(A2aDataExFW.KIND_MESSAGE));
         assertThat(inspector.messageId, equalTo("m-2"));
@@ -49,7 +49,7 @@ public class A2aResultInspectorTest
     @Test
     public void shouldInspectTaskStatusMessage()
     {
-        assertThat(inspect(KIND_MESSAGE_SEND,
+        assertThat(inspect(KIND_SEND_MESSAGE,
             "{\"task\":{\"id\":\"t-1\",\"status\":{\"state\":\"TASK_STATE_COMPLETED\"," +
             "\"message\":{\"messageId\":\"m-3\",\"parts\":[{\"messageId\":\"deep\"}]}}}}"), is(true));
         assertThat(inspector.kind, equalTo(A2aDataExFW.KIND_TASK));
@@ -59,7 +59,7 @@ public class A2aResultInspectorTest
     @Test
     public void shouldInspectStatusUpdateMessage()
     {
-        assertThat(inspect(KIND_MESSAGE_STREAM,
+        assertThat(inspect(KIND_SEND_STREAMING_MESSAGE,
             "{\"statusUpdate\":{\"taskId\":\"t-1\",\"status\":{\"state\":\"TASK_STATE_WORKING\"," +
             "\"message\":{\"messageId\":\"m-4\"}}}}"), is(true));
         assertThat(inspector.kind, equalTo(A2aDataExFW.KIND_STATUS_UPDATE));
@@ -69,7 +69,7 @@ public class A2aResultInspectorTest
     @Test
     public void shouldInspectArtifactUpdateFlags()
     {
-        assertThat(inspect(KIND_MESSAGE_STREAM,
+        assertThat(inspect(KIND_SEND_STREAMING_MESSAGE,
             "{\"artifactUpdate\":{\"taskId\":\"t-1\",\"artifact\":{\"artifactId\":\"a-1\"}," +
             "\"append\":true,\"lastChunk\":false}}"), is(true));
         assertThat(inspector.append, equalTo(A2aFlag.TRUE));
@@ -79,7 +79,7 @@ public class A2aResultInspectorTest
     @Test
     public void shouldInspectTaskResult()
     {
-        assertThat(inspect(KIND_MESSAGE_SEND,
+        assertThat(inspect(KIND_SEND_MESSAGE,
             "{\"task\":{\"id\":\"t-1\",\"contextId\":\"c-1\",\"status\":{\"state\":\"TASK_STATE_COMPLETED\"}}}"), is(true));
         assertThat(inspector.kind, equalTo(A2aDataExFW.KIND_TASK));
         assertThat(inspector.taskId, equalTo("t-1"));
@@ -90,7 +90,7 @@ public class A2aResultInspectorTest
     @Test
     public void shouldInspectStatusUpdate()
     {
-        assertThat(inspect(KIND_MESSAGE_STREAM,
+        assertThat(inspect(KIND_SEND_STREAMING_MESSAGE,
             "{\"statusUpdate\":{\"taskId\":\"t-1\",\"contextId\":\"c-1\",\"status\":{\"state\":\"TASK_STATE_WORKING\"}}}"),
             is(true));
         assertThat(inspector.kind, equalTo(A2aDataExFW.KIND_STATUS_UPDATE));
@@ -101,7 +101,7 @@ public class A2aResultInspectorTest
     @Test
     public void shouldInspectArtifactUpdate()
     {
-        assertThat(inspect(KIND_MESSAGE_STREAM,
+        assertThat(inspect(KIND_SEND_STREAMING_MESSAGE,
             "{\"artifactUpdate\":{\"taskId\":\"t-1\",\"contextId\":\"c-1\",\"artifact\":{\"artifactId\":\"a-1\"," +
             "\"parts\":[{\"text\":\"x\"}]}}}"), is(true));
         assertThat(inspector.kind, equalTo(A2aDataExFW.KIND_ARTIFACT_UPDATE));
@@ -111,18 +111,18 @@ public class A2aResultInspectorTest
     @Test
     public void shouldInspectDirectTask()
     {
-        assertThat(inspect(KIND_TASKS_GET, "{\"id\":\"t-1\",\"status\":{\"state\":\"TASK_STATE_WORKING\"}}"), is(true));
+        assertThat(inspect(KIND_GET_TASK, "{\"id\":\"t-1\",\"status\":{\"state\":\"TASK_STATE_WORKING\"}}"), is(true));
         assertThat(inspector.taskId, equalTo("t-1"));
         assertThat(inspector.state, equalTo("WORKING"));
-        assertThat(inspect(KIND_TASKS_CANCEL, "{\"id\":\"t-2\",\"status\":{\"state\":\"CANCELED\"}}"), is(true));
+        assertThat(inspect(KIND_CANCEL_TASK, "{\"id\":\"t-2\",\"status\":{\"state\":\"CANCELED\"}}"), is(true));
         assertThat(inspector.state, equalTo("CANCELED"));
     }
 
     @Test
     public void shouldNotInspectUndescribedResults()
     {
-        assertThat(inspect(KIND_PUSH_CONFIG_GET, "{\"id\":\"c-1\"}"), is(false));
-        assertThat(inspect(KIND_MESSAGE_SEND, "{\"unknown\":{}}"), is(false));
+        assertThat(inspect(KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG, "{\"id\":\"c-1\"}"), is(false));
+        assertThat(inspect(KIND_SEND_MESSAGE, "{\"unknown\":{}}"), is(false));
         assertThat(inspector.kind, equalTo(A2aResultInspector.NO_KIND));
     }
 

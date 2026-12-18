@@ -36,4 +36,4 @@ bindings:
           - topic: a2a-requests
             reply-to: a2a-replies
             agent: weather
-            operation: messageSend
+            operation: SendMessage

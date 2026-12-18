@@ -36,7 +36,7 @@ Zilla Frame
     Extension: a2a
         Stream Type ID: 0xc578a217
         Stream Type: a2a
-        Kind: MESSAGE_STREAM (2)
+        Kind: SEND_STREAMING_MESSAGE (2)
         Agent: 
             Length: -1
             Agent: 

@@ -21,7 +21,7 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
         .typeId(zilla:id("a2a"))
-        .pushConfigDelete()
+        .deleteTaskPushNotificationConfig()
             .agent("forecast")
             .extensions("urn:example:ext")
             .taskId("t-1")

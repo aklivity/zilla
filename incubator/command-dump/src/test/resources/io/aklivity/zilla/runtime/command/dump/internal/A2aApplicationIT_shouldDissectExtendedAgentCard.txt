@@ -36,7 +36,7 @@ Zilla Frame
     Extension: a2a
         Stream Type ID: 0xc578a217
         Stream Type: a2a
-        Kind: EXTENDED_AGENT_CARD (11)
+        Kind: GET_EXTENDED_AGENT_CARD (11)
         Agent: forecast
             Length: 8
             Agent: forecast

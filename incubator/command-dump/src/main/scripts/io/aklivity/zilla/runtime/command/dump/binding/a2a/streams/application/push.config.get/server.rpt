@@ -21,7 +21,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
         .typeId(zilla:id("a2a"))
-        .pushConfigGet()
+        .getTaskPushNotificationConfig()
             .agent("forecast")
             .extensions("urn:example:ext")
             .taskId("t-1")

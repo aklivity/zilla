@@ -72,8 +72,8 @@ final class ScenarioScripts
     private void a2a(
         String script)
     {
-        int start = script.indexOf(".messageStream()");
-        start = start != -1 ? start : script.indexOf(".messageSend()");
+        int start = script.indexOf(".sendStreamingMessage()");
+        start = start != -1 ? start : script.indexOf(".sendMessage()");
 
         final String stream = script.substring(start);
 

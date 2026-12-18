@@ -42,7 +42,7 @@ public class AguiA2aAgentCardDecoderTest
     {
         final AguiA2aAgentCard card = parse(card("{\"streaming\":true}", "[\"text/plain\",\"image/png\"]"));
 
-        assertThat(card.operation(), is(AguiA2aOperation.MESSAGE_STREAM));
+        assertThat(card.operation(), is(AguiA2aOperation.SEND_STREAMING_MESSAGE));
     }
 
     @Test
@@ -50,7 +50,7 @@ public class AguiA2aAgentCardDecoderTest
     {
         final AguiA2aAgentCard card = parse(card("{\"streaming\":false}", "[\"text/plain\"]"));
 
-        assertThat(card.operation(), is(AguiA2aOperation.MESSAGE_SEND));
+        assertThat(card.operation(), is(AguiA2aOperation.SEND_MESSAGE));
     }
 
     @Test
@@ -58,7 +58,7 @@ public class AguiA2aAgentCardDecoderTest
     {
         final AguiA2aAgentCard card = parse(card("{}", "[\"text/plain\"]"));
 
-        assertThat(card.operation(), is(AguiA2aOperation.MESSAGE_SEND));
+        assertThat(card.operation(), is(AguiA2aOperation.SEND_MESSAGE));
     }
 
     @Test
@@ -67,7 +67,7 @@ public class AguiA2aAgentCardDecoderTest
         final AguiA2aAgentCard card = parse(CARD_PREFIX.substring(0, CARD_PREFIX.length() - 1) +
             ",\"defaultInputModes\":[\"text/plain\"]" + CARD_SUFFIX);
 
-        assertThat(card.operation(), is(AguiA2aOperation.MESSAGE_SEND));
+        assertThat(card.operation(), is(AguiA2aOperation.SEND_MESSAGE));
     }
 
     @Test
@@ -77,7 +77,7 @@ public class AguiA2aAgentCardDecoderTest
             "{\"extensions\":[{\"uri\":\"x\",\"params\":{\"streaming\":true}}]},\"defaultInputModes\":[\"text/plain\"]" +
             CARD_SUFFIX);
 
-        assertThat(card.operation(), is(AguiA2aOperation.MESSAGE_SEND));
+        assertThat(card.operation(), is(AguiA2aOperation.SEND_MESSAGE));
     }
 
     @Test
@@ -194,7 +194,7 @@ public class AguiA2aAgentCardDecoderTest
             assertThat("split " + split, decoder.complete(), is(true));
             assertThat("split " + split, decoder.failed(), is(false));
             final AguiA2aAgentCard card = decoder.card();
-            assertThat("split " + split, card.operation(), is(AguiA2aOperation.MESSAGE_STREAM));
+            assertThat("split " + split, card.operation(), is(AguiA2aOperation.SEND_STREAMING_MESSAGE));
             assertThat("split " + split, card.acceptsInput("image/png"), is(true));
             assertThat("split " + split, card.acceptsInput("audio/wav"), is(false));
         }
@@ -206,7 +206,7 @@ public class AguiA2aAgentCardDecoderTest
         parse(card("{\"streaming\":true}", "[\"image/*\"]"));
         final AguiA2aAgentCard card = parse(card("{}", "[\"text/plain\"]"));
 
-        assertThat(card.operation(), is(AguiA2aOperation.MESSAGE_SEND));
+        assertThat(card.operation(), is(AguiA2aOperation.SEND_MESSAGE));
         assertThat(card.acceptsInput("image/png"), is(false));
     }
 
@@ -217,7 +217,7 @@ public class AguiA2aAgentCardDecoderTest
             "\"skills\":[1,{\"inputModes\":\"x\",\"id\":\"s\"}],\"name\":[{\"streaming\":true}]}");
 
         assertThat(decoder.failed(), is(false));
-        assertThat(card.operation(), is(AguiA2aOperation.MESSAGE_SEND));
+        assertThat(card.operation(), is(AguiA2aOperation.SEND_MESSAGE));
         assertThat(card.acceptsAdvisory(), is(false));
     }
 

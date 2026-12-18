@@ -503,18 +503,18 @@ end
 A2A_ID = 0x17a278c5
 
 local a2a_ext_begin_kinds = {
-    [0] = "AGENT_CARD",
-    [1] = "MESSAGE_SEND",
-    [2] = "MESSAGE_STREAM",
-    [3] = "TASKS_GET",
-    [4] = "TASKS_LIST",
-    [5] = "TASKS_CANCEL",
-    [6] = "TASKS_SUBSCRIBE",
-    [7] = "PUSH_CONFIG_CREATE",
-    [8] = "PUSH_CONFIG_GET",
-    [9] = "PUSH_CONFIG_LIST",
-    [10] = "PUSH_CONFIG_DELETE",
-    [11] = "EXTENDED_AGENT_CARD",
+    [0] = "GET_AGENT_CARD",
+    [1] = "SEND_MESSAGE",
+    [2] = "SEND_STREAMING_MESSAGE",
+    [3] = "GET_TASK",
+    [4] = "LIST_TASKS",
+    [5] = "CANCEL_TASK",
+    [6] = "SUBSCRIBE_TO_TASK",
+    [7] = "CREATE_TASK_PUSH_NOTIFICATION_CONFIG",
+    [8] = "GET_TASK_PUSH_NOTIFICATION_CONFIG",
+    [9] = "LIST_TASK_PUSH_NOTIFICATION_CONFIGS",
+    [10] = "DELETE_TASK_PUSH_NOTIFICATION_CONFIG",
+    [11] = "GET_EXTENDED_AGENT_CARD",
 }
 
 local a2a_ext_data_kinds = {

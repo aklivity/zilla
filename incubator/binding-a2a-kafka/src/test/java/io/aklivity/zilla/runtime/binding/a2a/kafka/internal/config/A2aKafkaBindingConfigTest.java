@@ -38,7 +38,7 @@ public class A2aKafkaBindingConfigTest
     {
         final A2aKafkaBindingConfig binding = guarded();
 
-        final A2aKafkaRouteConfig route = binding.resolve(AUTHORIZED, "finance", A2aKafkaOperation.MESSAGE_SEND);
+        final A2aKafkaRouteConfig route = binding.resolve(AUTHORIZED, "finance", A2aKafkaOperation.SEND_MESSAGE);
 
         assertThat(route.id, equalTo(12L));
     }
@@ -48,7 +48,7 @@ public class A2aKafkaBindingConfigTest
     {
         final A2aKafkaBindingConfig binding = guarded();
 
-        final A2aKafkaRouteConfig route = binding.resolve(UNAUTHORIZED, "finance", A2aKafkaOperation.MESSAGE_SEND);
+        final A2aKafkaRouteConfig route = binding.resolve(UNAUTHORIZED, "finance", A2aKafkaOperation.SEND_MESSAGE);
 
         assertThat(route, nullValue());
     }
@@ -58,7 +58,7 @@ public class A2aKafkaBindingConfigTest
     {
         final A2aKafkaBindingConfig binding = guarded();
 
-        final A2aKafkaRouteConfig route = binding.resolve(UNAUTHORIZED, "weather", A2aKafkaOperation.MESSAGE_SEND);
+        final A2aKafkaRouteConfig route = binding.resolve(UNAUTHORIZED, "weather", A2aKafkaOperation.SEND_MESSAGE);
 
         assertThat(route.id, equalTo(11L));
     }

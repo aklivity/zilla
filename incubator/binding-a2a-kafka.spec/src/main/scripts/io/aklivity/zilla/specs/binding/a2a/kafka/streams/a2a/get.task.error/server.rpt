@@ -27,7 +27,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .tasksGet()
+                          .getTask()
                               .agent("weather")
                               .taskId("t-1")
                               .contentLength(30)

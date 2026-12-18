@@ -36,7 +36,7 @@ Zilla Frame
     Extension: a2a
         Stream Type ID: 0xc578a217
         Stream Type: a2a
-        Kind: PUSH_CONFIG_CREATE (7)
+        Kind: CREATE_TASK_PUSH_NOTIFICATION_CONFIG (7)
         Agent: forecast
             Length: 8
             Agent: forecast

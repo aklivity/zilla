@@ -27,7 +27,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .agentCard()
+                          .getAgentCard()
                               .agent("weather")
                               .build()
                           .build()}
@@ -47,7 +47,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .messageStream()
+                          .sendStreamingMessage()
                               .agent("weather")
                               .extensions("https://a2a.aklivity.io/ext/agui/v1")
                               .contentLength(302)
@@ -60,7 +60,7 @@ read '{"message":{"messageId":"msg-1","role":"ROLE_USER","parts":[{"text":"Where
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .messageStream()
+                           .sendStreamingMessage()
                                .extensions("https://a2a.aklivity.io/ext/agui/v1")
                                .build()
                            .build()}
@@ -97,7 +97,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .agentCard()
+                          .getAgentCard()
                               .agent("weather")
                               .build()
                           .build()}
@@ -117,7 +117,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .messageStream()
+                          .sendStreamingMessage()
                               .agent("weather")
                               .extensions("https://a2a.aklivity.io/ext/agui/v1")
                               .contentLength(444)
@@ -130,7 +130,7 @@ read '{"message":{"messageId":"run-2","role":"ROLE_USER","taskId":"t-1","parts":
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .messageStream()
+                           .sendStreamingMessage()
                                .extensions("https://a2a.aklivity.io/ext/agui/v1")
                                .build()
                            .build()}

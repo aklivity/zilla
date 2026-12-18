@@ -14,9 +14,9 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_AGENT_CARD;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_STREAM;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
@@ -130,8 +130,8 @@ public final class A2aDiscoveryFactory
 
         final int contentLength = switch (beginEx.kind())
         {
-        case KIND_MESSAGE_SEND -> beginEx.messageSend().contentLength();
-        case KIND_MESSAGE_STREAM -> beginEx.messageStream().contentLength();
+        case KIND_SEND_MESSAGE -> beginEx.sendMessage().contentLength();
+        case KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().contentLength();
         default -> 0;
         };
 
@@ -244,14 +244,14 @@ public final class A2aDiscoveryFactory
 
             switch (kind)
             {
-            case KIND_AGENT_CARD:
+            case KIND_GET_AGENT_CARD:
                 initialMax = decodeMax;
                 doAppBegin(traceId, authorization);
                 doAppWindow(traceId, authorization);
                 doReply(traceId, authorization, A2aDiscoveryCard.BYTES, null);
                 break;
-            case KIND_MESSAGE_SEND:
-            case KIND_MESSAGE_STREAM:
+            case KIND_SEND_MESSAGE:
+            case KIND_SEND_STREAMING_MESSAGE:
                 decodeSlot = decodePool.acquire(initialId);
 
                 if (decodeSlot == NO_SLOT)
@@ -448,7 +448,7 @@ public final class A2aDiscoveryFactory
             {
                 final int reserved = length + replyPad;
                 final int flags = (replyDelivered == 0 ? INIT : 0) | (replyDelivered + length == replyLimit ? FIN : 0);
-                final Flyweight extension = replyDelivered == 0 && kind != KIND_AGENT_CARD
+                final Flyweight extension = replyDelivered == 0 && kind != KIND_GET_AGENT_CARD
                     ? a2aDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
                         .typeId(a2aTypeId)
                         .message(m -> m.contextId((String) null).messageId(replyMessageId))
