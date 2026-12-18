@@ -18,6 +18,8 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generated;
 import static java.nio.ByteBuffer.allocateDirect;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertThrows;
+import static org.junit.Assert.assertTrue;
 
 import java.lang.reflect.InvocationTargetException;
 import java.lang.reflect.Proxy;
@@ -31,6 +33,8 @@ import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.fixed
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.fixed.FixedWithOctetsFW;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.fixedNetwork.FixedNetworkAfterVariableFW;
 import io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.fixedNetwork.FixedNetworkFW;
+import io.aklivity.zilla.runtime.common.agrona.buffer.ExpandableArrayBufferEx;
+import io.aklivity.zilla.runtime.common.agrona.buffer.ExpandableDirectByteBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 
@@ -46,6 +50,56 @@ public class SegmentFlavorBuilderTest
     private static final Set<String> BULK_PUTTERS = Set.of("putBytes");
 
     private static final int ROUNDS = 200;
+
+    @Test
+    public void shouldNotWrapExpandableArrayBuffer()
+    {
+        final IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () ->
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.fixed.FixedNativeFW.Builder()
+                .wrap(new ExpandableArrayBufferEx(16), 0, 1024));
+
+        assertTrue(exception.getMessage().contains(ExpandableArrayBufferEx.class.getName()));
+    }
+
+    @Test
+    public void shouldNotWrapExpandableDirectByteBuffer()
+    {
+        final IllegalArgumentException exception = assertThrows(IllegalArgumentException.class, () ->
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.String8FW.Builder()
+                .wrap(new ExpandableDirectByteBufferEx(16), 0, 1024));
+
+        assertTrue(exception.getMessage().contains(ExpandableDirectByteBufferEx.class.getName()));
+    }
+
+    @Test
+    public void shouldNotWrapExpandableBufferWithListBuilder()
+    {
+        assertThrows(IllegalArgumentException.class, () ->
+            new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.List32FW.Builder()
+                .wrap(new ExpandableArrayBufferEx(16), 0, 1024));
+    }
+
+    @Test
+    public void shouldWrapExpandableBufferWithBufferFlavor()
+    {
+        final ExpandableArrayBufferEx expandable = new ExpandableArrayBufferEx(8);
+
+        new FixedNativeFW.Builder()
+            .wrap(expandable, 0, 1024)
+            .signed8((byte) -8)
+            .unsigned8(200)
+            .signed16((short) -16)
+            .unsigned16(60000)
+            .signed24(-24)
+            .unsigned24(0x123456)
+            .signed32(-32)
+            .unsigned32(0xfedcba98L)
+            .signed64(-64L)
+            .unsigned64(0x0102030405060708L)
+            .build();
+
+        assertEquals(-64L, new FixedNativeFW().wrap(expandable, 0, expandable.capacity()).signed64());
+    }
 
     @Test
     public void shouldWriteFixedNativeFieldsThroughSegment()
