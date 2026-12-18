@@ -102,7 +102,7 @@ public class KafkaCreateTopicsIT
     @Configure(name = KAFKA_CLIENT_API_VERSIONS_NAME, value = "true")
     @Specification({
         "${app}/sasl.handshake.v1/client",
-        "${app}/sasl.authenticate.v1/client",
+        "${app}/sasl.authenticate.v2/client",
         "${app}/create.topics.v7/client",
         "${net}/create.topics.v7.authorized/server"})
     public void shouldCreateTopicsV3ExplicitSasl() throws Exception

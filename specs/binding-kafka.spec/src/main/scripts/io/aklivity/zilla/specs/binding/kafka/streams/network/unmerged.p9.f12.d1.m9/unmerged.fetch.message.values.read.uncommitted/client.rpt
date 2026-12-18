@@ -27,103 +27,143 @@ connect "zilla://streams/net0"
 
 connected
 
-write 239                               # size
+write 225                               # size
       32s                               # describe configs
-      1s                                # v1
+      4s                                # v4
       ${newRequestId}
       5s "zilla"                        # client id
-      1                                 # resources
+      [0x00]                            # tagged fields
+      [0x02]                            # resources
         [0x02]                          # topic resource
-        4s "test"                       # "test" topic
-        11                              # configs
-          14s "cleanup.policy"            # name
-          17s "max.message.bytes"
-          13s "segment.bytes"
-          19s "segment.index.bytes"
-          10s "segment.ms"
-          15s "retention.bytes"
-          12s "retention.ms"
-          19s "delete.retention.ms"
-          21s "min.compaction.lag.ms"
-          21s "max.compaction.lag.ms"
-          25s "min.cleanable.dirty.ratio"
+        [0x05] "test"                   # "test" topic
+        [0x0c]                          # configs
+          [0x0f] "cleanup.policy"         # name
+          [0x12] "max.message.bytes"
+          [0x0e] "segment.bytes"
+          [0x14] "segment.index.bytes"
+          [0x0b] "segment.ms"
+          [0x10] "retention.bytes"
+          [0x0d] "retention.ms"
+          [0x14] "delete.retention.ms"
+          [0x16] "min.compaction.lag.ms"
+          [0x16] "max.compaction.lag.ms"
+          [0x1a] "min.cleanable.dirty.ratio"
+          [0x00]                        # tagged fields
       [0x00]                           # include synonyms
+      [0x00]                            # include documentation
+      [0x00]                            # tagged fields
 
-read 416                                # size
+read 389                                # size
      ${requestId}
+     [0x00]                             # tagged fields
      0
-     1                                  # resources
+     [0x02]                             # resources
        0s                                 # no error
-       -1s                                # error message
+       [0x00]                             # error message
        [0x02]                             # topic resource
-       4s "test"                          # "test" topic
-       11                                 # configs
-         14s "cleanup.policy"               # name
-         6s "delete"                        # value
+       [0x05] "test"                      # "test" topic
+       [0x0c]                             # configs
+         [0x0f] "cleanup.policy"            # name
+         [0x07] "delete"                    # value
          [0x00]                             # not read only
          [0x00]                             # config source
          [0x00]                             # not sensitive
-         0                                  # synonyms
-         17s "max.message.bytes"
-         7s "1000012"
+         [0x01]                             # synonyms
+         [0x00]                         # config type
+         [0x00]                         # documentation
+         [0x00]                         # tagged fields
+         [0x12] "max.message.bytes"
+         [0x08] "1000012"
          [0x00]
          [0x00]
          [0x00]
-         0
-         13s "segment.bytes"
-         10s "1073741824"
+         [0x01]
+         [0x00]                         # config type
+         [0x00]                         # documentation
+         [0x00]                         # tagged fields
+         [0x0e] "segment.bytes"
+         [0x0b] "1073741824"
          [0x00]
          [0x00]
          [0x00]
-         0
-         19s "segment.index.bytes"
-         8s "10485760"
+         [0x01]
+         [0x00]                         # config type
+         [0x00]                         # documentation
+         [0x00]                         # tagged fields
+         [0x14] "segment.index.bytes"
+         [0x09] "10485760"
          [0x00]
          [0x00]
          [0x00]
-         0
-         10s "segment.ms"
-         9s "604800000"
+         [0x01]
+         [0x00]                         # config type
+         [0x00]                         # documentation
+         [0x00]                         # tagged fields
+         [0x0b] "segment.ms"
+         [0x0a] "604800000"
          [0x00]
          [0x00]
          [0x00]
-         0
-         15s "retention.bytes"
-         2s "-1"
+         [0x01]
+         [0x00]                         # config type
+         [0x00]                         # documentation
+         [0x00]                         # tagged fields
+         [0x10] "retention.bytes"
+         [0x03] "-1"
          [0x00]
          [0x00]
          [0x00]
-         0
-         12s "retention.ms"
-         9s "604800000"
+         [0x01]
+         [0x00]                         # config type
+         [0x00]                         # documentation
+         [0x00]                         # tagged fields
+         [0x0d] "retention.ms"
+         [0x0a] "604800000"
          [0x00]
          [0x00]
          [0x00]
-         0
-         19s "delete.retention.ms"
-         8s "86400000"
+         [0x01]
+         [0x00]                         # config type
+         [0x00]                         # documentation
+         [0x00]                         # tagged fields
+         [0x14] "delete.retention.ms"
+         [0x09] "86400000"
          [0x00]
          [0x00]
          [0x00]
-         0
-         21s "min.compaction.lag.ms"
-         1s "0"
+         [0x01]
+         [0x00]                         # config type
+         [0x00]                         # documentation
+         [0x00]                         # tagged fields
+         [0x16] "min.compaction.lag.ms"
+         [0x02] "0"
          [0x00]
          [0x00]
          [0x00]
-         0
-         21s "max.compaction.lag.ms"
-         19s "9223372036854775807"
+         [0x01]
+         [0x00]                         # config type
+         [0x00]                         # documentation
+         [0x00]                         # tagged fields
+         [0x16] "max.compaction.lag.ms"
+         [0x14] "9223372036854775807"
          [0x00]
          [0x00]
          [0x00]
-         0
-         25s "min.cleanable.dirty.ratio"
-         3s "0.5"
+         [0x01]
+         [0x00]                         # config type
+         [0x00]                         # documentation
+         [0x00]                         # tagged fields
+         [0x1a] "min.cleanable.dirty.ratio"
+         [0x04] "0.5"
          [0x00]
          [0x00]
          [0x00]
-         0
+         [0x01]
+         [0x00]                         # config type
+         [0x00]                         # documentation
+         [0x00]                         # tagged fields
+         [0x00]                         # tagged fields
+         [0x00]                         # tagged fields
 
 write 27                                # size
       3s                                # metadata

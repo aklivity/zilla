@@ -22,6 +22,7 @@ import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.guard.GuardHandler.MASK_AUTHORIZED;
 import static io.aklivity.zilla.runtime.engine.guard.GuardHandler.NOT_AUTHORIZED;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.time.Clock;
@@ -56,7 +57,9 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.ResponseHead
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.api_versions.ApiVersionsResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.api_versions.ApiVersionsResponseKeyFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslAuthenticateRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslAuthenticateRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslAuthenticateResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslAuthenticateResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslHandshakeMechanismResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslHandshakeRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslHandshakeResponseFW;
@@ -103,7 +106,7 @@ public final class KafkaClientApiFactory implements BindingHandler
     private static final short SASL_HANDSHAKE_API_KEY = 17;
     private static final short SASL_HANDSHAKE_API_VERSION = 1;
     private static final short SASL_AUTHENTICATE_API_KEY = 36;
-    private static final short SASL_AUTHENTICATE_API_VERSION = 1;
+    private static final short SASL_AUTHENTICATE_API_VERSION = 2;
     private static final int SIGNAL_RECONNECT = 1;
 
     private static final DirectBufferEx EMPTY_BUFFER = new UnsafeBufferEx();
@@ -145,9 +148,12 @@ public final class KafkaClientApiFactory implements BindingHandler
 
     private final SaslHandshakeRequestFW.Builder saslHandshakeRequestRW = new SaslHandshakeRequestFW.Builder();
     private final SaslAuthenticateRequestFW.Builder saslAuthenticateRequestRW = new SaslAuthenticateRequestFW.Builder();
+    private final SaslAuthenticateRequestPart2FW.Builder saslAuthenticateRequestPart2RW =
+        new SaslAuthenticateRequestPart2FW.Builder();
     private final SaslHandshakeResponseFW saslHandshakeResponseRO = new SaslHandshakeResponseFW();
     private final SaslHandshakeMechanismResponseFW saslHandshakeMechanismResponseRO = new SaslHandshakeMechanismResponseFW();
     private final SaslAuthenticateResponseFW saslAuthenticateResponseRO = new SaslAuthenticateResponseFW();
+    private final SaslAuthenticateResponsePart2FW saslAuthenticateResponsePart2RO = new SaslAuthenticateResponsePart2FW();
 
     private final KafkaApiClientDecoder decodeResponseHeader = this::decodeResponseHeader;
     private final KafkaApiClientDecoder decodeResponseBody = this::decodeResponseBody;
@@ -535,11 +541,24 @@ public final class KafkaClientApiFactory implements BindingHandler
                 break decode;
             }
 
-            progress = saslAuthenticateResponse.limit();
+            final int authBytesLen = saslAuthenticateResponse.authBytesLen();
+            final int authBytesLimit = saslAuthenticateResponse.limit() + Math.max(authBytesLen, 0);
+            if (authBytesLimit > limit)
+            {
+                break decode;
+            }
 
-            final OctetsFW authBytes = saslAuthenticateResponse.authBytes();
-            final String challenge = authBytes != null
-                ? authBytes.buffer().getStringWithoutLengthUtf8(authBytes.offset(), authBytes.sizeof())
+            final SaslAuthenticateResponsePart2FW saslAuthenticateResponsePart2 =
+                saslAuthenticateResponsePart2RO.tryWrap(buffer, authBytesLimit, limit);
+            if (saslAuthenticateResponsePart2 == null)
+            {
+                break decode;
+            }
+
+            progress = saslAuthenticateResponsePart2.limit();
+
+            final String challenge = authBytesLen >= 0
+                ? buffer.getStringWithoutLengthUtf8(saslAuthenticateResponse.limit(), authBytesLen)
                 : null;
 
             client.onDecodeSaslAuthenticateResponse(traceId, saslAuthenticateResponse.errorCode(), challenge);
@@ -1605,12 +1624,21 @@ public final class KafkaClientApiFactory implements BindingHandler
 
             encodeProgress = requestHeader.limit();
 
+            final byte[] authBytesValue = authBytes.getBytes(UTF_8);
+
             final SaslAuthenticateRequestFW saslAuthenticateRequest =
                 saslAuthenticateRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
-                    .authBytes(a -> a.put((b, o, l) -> b.putStringWithoutLengthUtf8(o, authBytes)))
+                    .taggedFields(0)
+                    .authBytesLen(authBytesValue.length)
                     .build();
 
-            encodeProgress = saslAuthenticateRequest.limit();
+            encodeBuffer.putBytes(saslAuthenticateRequest.limit(), authBytesValue);
+
+            encodeProgress = saslAuthenticateRequestPart2RW
+                .wrap(encodeBuffer, saslAuthenticateRequest.limit() + authBytesValue.length, encodeLimit)
+                .taggedFields(0)
+                .build()
+                .limit();
 
             final int correlationId = nextCorrelationId++;
             final int requestSize = encodeProgress - encodeOffset - RequestHeaderFW.FIELD_OFFSET_API_KEY;

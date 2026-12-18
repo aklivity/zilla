@@ -29,7 +29,7 @@ telemetry:
           - qname: test:app0
             id: binding.kafka.offset.commit.failed
             name: BINDING_KAFKA_OFFSET_COMMIT_FAILED
-            message: "OffsetCommit (Version: 7) Offset commit failed with error (12)."
+            message: "OffsetCommit (Version: 8) Offset commit failed with error (12)."
           - qname: engine:events
             id: engine.stopped
             name: ENGINE_STOPPED
