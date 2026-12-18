@@ -16,6 +16,7 @@
 package io.aklivity.zilla.runtime.binding.mqtt.internal.cache;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.containsInAnyOrder;
 import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.is;
@@ -92,6 +93,144 @@ public class MqttTopicFilterTrieTest
 
         assertThat(trie.remove("sensor/one", "b"), is(true));
         assertThat(match("sensor/one"), empty());
+    }
+
+    @Test
+    public void shouldMatchEmptyLevels()
+    {
+        trie.add("a//b", "exact");
+        trie.add("a/+/b", "single");
+        trie.add("a/b", "short");
+
+        assertThat(match("a//b"), containsInAnyOrder("exact", "single"));
+        assertThat(match("a/b"), containsInAnyOrder("short"));
+        assertThat(match("a/x/b"), containsInAnyOrder("single"));
+    }
+
+    @Test
+    public void shouldMatchLeadingAndTrailingSeparators()
+    {
+        trie.add("/a", "leading");
+        trie.add("+/a", "leadingSingle");
+        trie.add("a/", "trailing");
+        trie.add("a/+", "trailingSingle");
+        trie.add("a/#", "trailingMulti");
+        trie.add("a", "plain");
+
+        assertThat(match("/a"), containsInAnyOrder("leading", "leadingSingle"));
+        assertThat(match("a/"), containsInAnyOrder("trailing", "trailingSingle", "trailingMulti"));
+        assertThat(match("a"), containsInAnyOrder("plain", "trailingMulti"));
+    }
+
+    @Test
+    public void shouldMatchEmptyTopic()
+    {
+        trie.add("", "empty");
+        trie.add("+", "single");
+        trie.add("#", "multi");
+        trie.add("a", "other");
+
+        assertThat(match(""), containsInAnyOrder("empty", "single", "multi"));
+    }
+
+    @Test
+    public void shouldMatchMultiLevelWildcardAlone()
+    {
+        trie.add("#", "a");
+
+        assertThat(match("one"), containsInAnyOrder("a"));
+        assertThat(match("one/two/three"), containsInAnyOrder("a"));
+        assertThat(match("$SYS/one"), empty());
+    }
+
+    @Test
+    public void shouldNotMatchLongerOrShorterFilter()
+    {
+        trie.add("a/b/c", "long");
+        trie.add("a/b", "short");
+        trie.add("a/+/c", "single");
+
+        assertThat(match("a/b"), containsInAnyOrder("short"));
+        assertThat(match("a/b/c/d"), empty());
+        assertThat(match("a"), empty());
+    }
+
+    @Test
+    public void shouldNotMatchLevelPrefix()
+    {
+        trie.add("a/b", "short");
+        trie.add("a/bc", "long");
+
+        assertThat(match("a/b"), containsInAnyOrder("short"));
+        assertThat(match("a/bc"), containsInAnyOrder("long"));
+        assertThat(match("a/bcd"), empty());
+        assertThat(match("a/"), empty());
+    }
+
+    @Test
+    public void shouldMatchLevelsWithSameHashCode()
+    {
+        trie.add("Aa/x", "first");
+        trie.add("BB/x", "second");
+        trie.add("+/y", "single");
+
+        assertThat(match("Aa/x"), containsInAnyOrder("first"));
+        assertThat(match("BB/x"), containsInAnyOrder("second"));
+        assertThat(match("Aa/y"), containsInAnyOrder("single"));
+        assertThat(match("C#/x"), empty());
+
+        assertThat(trie.remove("Aa/x", "first"), is(true));
+        assertThat(match("Aa/x"), empty());
+        assertThat(match("BB/x"), containsInAnyOrder("second"));
+    }
+
+    @Test
+    public void shouldMatchNonAsciiLevels()
+    {
+        trie.add("sensör/温度", "exact");
+        trie.add("sensör/+", "single");
+
+        assertThat(match("sensör/温度"), containsInAnyOrder("exact", "single"));
+        assertThat(match("sensor/温度"), empty());
+    }
+
+    @Test
+    public void shouldMatchSystemTopicsOnlyByExplicitFirstLevel()
+    {
+        trie.add("$SYS/#", "multi");
+        trie.add("$SYS/+", "single");
+        trie.add("+/a", "wildcard");
+        trie.add("a/+", "inner");
+
+        assertThat(match("$SYS/a"), containsInAnyOrder("multi", "single"));
+        assertThat(match("$SYS"), containsInAnyOrder("multi"));
+        assertThat(match("a/$b"), containsInAnyOrder("inner"));
+    }
+
+    @Test
+    public void shouldKeepValuesInRegistrationOrder()
+    {
+        trie.add("a/b", "first");
+        trie.add("a/b", "second");
+        trie.add("a/+", "third");
+
+        assertThat(match("a/b"), contains("first", "second", "third"));
+    }
+
+    @Test
+    public void shouldRemoveOnlyTheFilterRequested()
+    {
+        trie.add("a/b", "x");
+        trie.add("a/b/c", "y");
+
+        assertThat(trie.remove("a/b/c", "y"), is(true));
+        assertThat(match("a/b"), containsInAnyOrder("x"));
+        assertThat(match("a/b/c"), empty());
+
+        assertThat(trie.remove("a/b", "z"), is(false));
+        assertThat(trie.remove("q", "x"), is(false));
+        assertThat(trie.remove("a/b", "x"), is(true));
+        assertThat(match("a/b"), empty());
     }
 
     private List<String> match(
