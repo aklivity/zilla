@@ -156,6 +156,27 @@ public class SafeBufferTest
     }
 
     @Test
+    public void shouldAddressSegmentThroughWrapAdjustmentExWhenWrappingAnotherBuffer()
+    {
+        final UnsafeBufferEx inner = new UnsafeBufferEx(ByteBuffer.allocateDirect(64));
+        inner.putByte(20, (byte) 0x33);
+
+        final SafeBuffer buffer = new SafeBuffer(inner, 16, 32);
+
+        assertEquals((byte) 0x33, buffer.getByte(4));
+        assertEquals((byte) 0x33, buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx() + 4));
+    }
+
+    @Test
+    public void shouldAddressSegmentThroughWrapAdjustmentExForArrayBacking()
+    {
+        final SafeBuffer buffer = new SafeBuffer(new byte[64], 8, 32);
+        buffer.putByte(5, (byte) 0x44);
+
+        assertEquals((byte) 0x44, buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx() + 5));
+    }
+
+    @Test
     public void shouldExposeSegment()
     {
         final SafeBuffer buffer = new SafeBuffer(new byte[16]);
