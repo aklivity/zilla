@@ -102,6 +102,24 @@ public class CacheDownstreamIT
 
     @Test
     @Specification({
+        "${downstream}/publish.qos0.deliver.overlapping.filters/client",
+        "${downstream}/publish.qos0.deliver.overlapping.filters/server"})
+    public void shouldPublishQos0DeliverOverlappingFilters() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${downstream}/publish.qos1.deliver.mixed.qos.subscribers/client",
+        "${downstream}/publish.qos1.deliver.mixed.qos.subscribers/server"})
+    public void shouldPublishQos1DeliverMixedQosSubscribers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${downstream}/publish.qos0.deliver.many.subscribers/client",
         "${downstream}/publish.qos0.deliver.many.subscribers/server"})
     public void shouldPublishQos0DeliverManySubscribers() throws Exception

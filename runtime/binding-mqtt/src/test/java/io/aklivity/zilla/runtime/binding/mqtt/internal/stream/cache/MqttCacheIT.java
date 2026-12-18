@@ -108,6 +108,24 @@ public class MqttCacheIT
     @Test
     @Configuration("cache.publish.async.yaml")
     @Specification({
+        "${downstream}/publish.qos0.deliver.overlapping.filters/client"})
+    public void shouldPublishQos0DeliverOverlappingFilters() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
+        "${downstream}/publish.qos1.deliver.mixed.qos.subscribers/client"})
+    public void shouldPublishQos1DeliverMixedQosSubscribers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.publish.async.yaml")
+    @Specification({
         "${downstream}/publish.qos0.deliver.many.subscribers/client"})
     public void shouldPublishQos0DeliverManySubscribers() throws Exception
     {
