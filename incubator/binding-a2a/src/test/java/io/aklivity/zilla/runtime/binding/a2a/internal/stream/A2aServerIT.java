@@ -186,6 +186,15 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
+        "${net}/version.missing/client"})
+    public void shouldRejectMissingVersion() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
         "${net}/version.unsupported/client"})
     public void shouldRejectUnsupportedVersion() throws Exception
     {

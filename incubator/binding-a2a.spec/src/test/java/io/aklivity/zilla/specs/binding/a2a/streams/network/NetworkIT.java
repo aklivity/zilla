@@ -1352,6 +1352,15 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/version.missing/client",
+        "${net}/version.missing/server"})
+    public void shouldVersionMissing() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/version.unsupported/client",
         "${net}/version.unsupported/server"})
     public void shouldVersionUnsupported() throws Exception
