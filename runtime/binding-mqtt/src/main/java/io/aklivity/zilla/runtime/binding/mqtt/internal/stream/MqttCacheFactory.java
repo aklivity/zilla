@@ -57,10 +57,12 @@ import io.aklivity.zilla.runtime.binding.mqtt.internal.cache.MqttTopicFilterTrie
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttBindingConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.config.MqttRouteConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Flyweight;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttBinaryFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttQoS;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.MqttWillMessageFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.String16FW;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.types.Varint32FW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.BeginFW;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.stream.DataFW;
@@ -177,6 +179,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private final MutableDirectBufferEx extBuffer;
     private final MutableDirectBufferEx dataExtBuffer;
     private final UnsafeBufferEx topicRO = new UnsafeBufferEx(new byte[0]);
+    private final UnsafeBufferEx liveRetainedRO = new UnsafeBufferEx(LIVE_RETAINED);
     private final BindingHandler streamFactory;
     private final EngineContext context;
     private final int mqttTypeId;
@@ -2229,6 +2232,16 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final int qos;
         private final boolean peer;
         private Delivery routing;
+        private Delivery extensionDelivery;
+        private int extensionDeferred;
+        private int extensionFlags;
+        private int extensionQos;
+        private int extensionPacketId;
+        private int extensionSubscriptionId;
+        private final Consumer<MqttSubscribeDataExFW.Builder> subscribeExtension = this::buildSubscribeExtension;
+        private final Consumer<MqttBinaryFW.Builder> liveRetainedMetadata =
+            metadata -> metadata.bytes(liveRetainedRO, 0, LIVE_RETAINED.length);
+        private final Consumer<Varint32FW.Builder> subscriptionIdItem = item -> item.set(extensionSubscriptionId);
         private int queuedBytes;
         private int nextPacketId = 1;
 
@@ -2482,7 +2495,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     if (progress)
                     {
                         final int flags = (init ? FLAG_INIT : 0) | (length == remaining ? FLAG_FIN : 0);
-                        final Flyweight extension = init ? subscribeDataEx(delivery, remaining - length) : emptyRO;
+                        final Flyweight extension = init && length != permitted
+                            ? subscribeDataEx(delivery, remaining - length) : initialExtension;
 
                         doReplyData(traceId, flags, length + replyPad, message.buffer,
                             message.payloadOffset() + delivery.offset, length, extension);
@@ -2535,29 +2549,46 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
             final int packetId = delivery.packetId;
 
+            extensionDelivery = delivery;
+            extensionDeferred = deferred;
+            extensionFlags = flags;
+            extensionQos = deliveryQos;
+            extensionPacketId = packetId;
+
             return mqttDataExRW.wrap(dataExtBuffer, 0, dataExtBuffer.capacity())
                 .typeId(mqttTypeId)
-                .subscribe(b ->
-                {
-                    b.deferred(deferred).topic(wrapTopic(message), 0, message.topicBytes.length);
-                    if (packetId != NO_PACKET_ID)
-                    {
-                        b.packetId(packetId).qos(deliveryQos);
-                    }
-                    b.flags(flags);
-                    b.subscriptionIds(ids -> delivery.matched.forEach(s -> ids.item(i -> i.set(s.subscriptionId))));
-                    b.expiryInterval(delivery.replay ? message.remainingExpiry() : publish.expiryInterval());
-                    b.contentType(publish.contentType());
-                    b.format(f -> f.set(publish.format().get()));
-                    b.responseTopic(publish.responseTopic());
-                    b.correlation(c -> c.bytes(publish.correlation().bytes()));
-                    b.properties(ps -> publish.properties().forEach(p -> ps.item(i -> i.key(p.key()).value(p.value()))));
-                    if (peer && !delivery.replay && (message.flags & RETAIN_FLAG) != 0)
-                    {
-                        b.metadata(m -> m.bytes(bytes -> bytes.set(LIVE_RETAINED)));
-                    }
-                })
+                .subscribe(subscribeExtension)
                 .build();
+        }
+
+        private void buildSubscribeExtension(
+            MqttSubscribeDataExFW.Builder builder)
+        {
+            final Delivery delivery = extensionDelivery;
+            final Message message = delivery.message;
+            final MqttPublishDataExFW publish = message.publish();
+
+            builder.deferred(extensionDeferred).topic(wrapTopic(message), 0, message.topicBytes.length);
+            if (extensionPacketId != NO_PACKET_ID)
+            {
+                builder.packetId(extensionPacketId).qos(extensionQos);
+            }
+            builder.flags(extensionFlags);
+            for (int index = 0; index < delivery.matched.size(); index++)
+            {
+                extensionSubscriptionId = delivery.matched.get(index).subscriptionId;
+                builder.subscriptionIdsItem(subscriptionIdItem);
+            }
+            builder.expiryInterval(delivery.replay ? message.remainingExpiry() : publish.expiryInterval());
+            builder.contentType(publish.contentType());
+            builder.format(publish.format());
+            builder.responseTopic(publish.responseTopic());
+            builder.correlation(publish.correlation());
+            builder.properties(publish.properties());
+            if (peer && !delivery.replay && (message.flags & RETAIN_FLAG) != 0)
+            {
+                builder.metadata(liveRetainedMetadata);
+            }
         }
     }
 
