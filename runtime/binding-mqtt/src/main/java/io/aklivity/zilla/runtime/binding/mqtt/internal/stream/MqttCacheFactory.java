@@ -1215,7 +1215,15 @@ public final class MqttCacheFactory implements MqttStreamFactory
         }
     }
 
-    private final class Message
+    @FunctionalInterface
+    private interface Acknowledger
+    {
+        void acknowledge(
+            Message message,
+            int reasonCode);
+    }
+
+    private final class Message implements IntConsumer
     {
         private final String topic;
         private final String16FW topicFW;
@@ -1229,6 +1237,10 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final long retainedAt;
         private final int qos;
         private int upstreamAttempts;
+        private Acknowledger acknowledger;
+        private long acknowledgeTraceId;
+        private int acknowledgePacketId;
+        private long acknowledgeEndSeq;
 
         private Message(
             String topic,
@@ -1279,6 +1291,25 @@ public final class MqttCacheFactory implements MqttStreamFactory
             {
                 region.release(sequence);
             }
+        }
+
+        private void acknowledgeWith(
+            Acknowledger acknowledger,
+            long traceId,
+            int packetId,
+            long endSeq)
+        {
+            this.acknowledger = acknowledger;
+            this.acknowledgeTraceId = traceId;
+            this.acknowledgePacketId = packetId;
+            this.acknowledgeEndSeq = endSeq;
+        }
+
+        @Override
+        public void accept(
+            int reasonCode)
+        {
+            acknowledger.acknowledge(this, reasonCode);
         }
 
         private MqttPublishDataExFW publish()
@@ -1910,6 +1941,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final String clientId;
         private final String topic;
         private final String16FW topicFW;
+        private final Acknowledger flushAcknowledger = this::acknowledgeByFlush;
+        private final Acknowledger windowAcknowledger = this::acknowledgeByWindow;
 
         private final boolean peer;
         private int assemblyUnreleasedPacketId;
@@ -2099,23 +2132,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
                         assemblyRegion, assemblySequence, 0L);
                     assembling = false;
 
-                    final int packetId = assemblyPacketId;
                     final boolean acknowledgeByFlush = peer && cache.sync();
-                    final IntConsumer acknowledged = acknowledgeByFlush
-                        ? reasonCode -> doReplyPublishFlush(traceId, packetId, reasonCode)
-                        : reasonCode ->
-                        {
-                            if (reasonCode == REASON_SUCCESS)
-                            {
-                                initialAck = Math.max(initialAck, endSeq);
-                                doInitialWindow(traceId);
-                            }
-                            else
-                            {
-                                cache.publishRejectedMetric.accept(1L);
-                                doInitialReset(traceId, reasonCode);
-                            }
-                        };
+                    message.acknowledgeWith(acknowledgeByFlush ? flushAcknowledger : windowAcknowledger,
+                        traceId, assemblyPacketId, endSeq);
 
                     if (acknowledgeByFlush)
                     {
@@ -2132,11 +2151,11 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
                     if (peer)
                     {
-                        cache.publishAtOwner(message, acknowledged);
+                        cache.publishAtOwner(message, message);
                     }
                     else
                     {
-                        cache.publish(message, acknowledged);
+                        cache.publish(message, message);
                     }
 
                     message.release();
@@ -2154,6 +2173,29 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
 
             return consumed;
+        }
+
+        private void acknowledgeByFlush(
+            Message message,
+            int reasonCode)
+        {
+            doReplyPublishFlush(message.acknowledgeTraceId, message.acknowledgePacketId, reasonCode);
+        }
+
+        private void acknowledgeByWindow(
+            Message message,
+            int reasonCode)
+        {
+            if (reasonCode == REASON_SUCCESS)
+            {
+                initialAck = Math.max(initialAck, message.acknowledgeEndSeq);
+                doInitialWindow(message.acknowledgeTraceId);
+            }
+            else
+            {
+                cache.publishRejectedMetric.accept(1L);
+                doInitialReset(message.acknowledgeTraceId, reasonCode);
+            }
         }
 
         private void doReplyPublishFlush(
