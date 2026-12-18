@@ -27,6 +27,7 @@ write zilla:begin.ext ${mqtt:beginEx()
 
 connected
 
+write option zilla:deferred 2048
 write option zilla:flags "init"
 write zilla:data.ext ${mqtt:dataEx()
                             .typeId(zilla:id("mqtt"))
