@@ -26,9 +26,9 @@ jobs:
         uses: actions/cache@v6
         with:
           path: .gitflow-changelog-cache.json
-          key: gitflow-changelog-v3-${{ github.repository }}-${{ github.run_id }}
+          key: gitflow-changelog-v4-${{ github.repository }}-${{ github.run_id }}
           restore-keys: |
-            gitflow-changelog-v3-${{ github.repository }}-
+            gitflow-changelog-v4-${{ github.repository }}-
 
       - name: Merge report
         uses: aklivity/gitflow-changelog/merge-report@v0
