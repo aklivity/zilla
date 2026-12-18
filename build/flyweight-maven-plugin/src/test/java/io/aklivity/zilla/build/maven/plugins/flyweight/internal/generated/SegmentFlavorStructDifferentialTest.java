@@ -88,7 +88,17 @@ public class SegmentFlavorStructDifferentialTest
         "listFixed.ListOfPrimitivesFW",
         "listFixedNetwork.ListOfPrimitivesNetworkFW",
         "inner.IntegerFixedArraysFW",
-        "inner.IntegerVariableArraysFW");
+        "inner.IntegerVariableArraysFW",
+        "inner.RollFW",
+        "inner.EnumWithInt8FW",
+        "inner.EnumWithInt16FW",
+        "inner.EnumWithInt32FW",
+        "inner.EnumWithInt64FW",
+        "inner.EnumWithUint8FW",
+        "inner.EnumWithUint16FW",
+        "inner.EnumWithUint32FW",
+        "inner.EnumWithUint64FW",
+        "inner.EnumWithStringFW");
 
     private static final Set<String> EXCLUDED =
         Set.of("buffer", "segment", "getClass", "hashCode", "notify", "notifyAll", "wait");

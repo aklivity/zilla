@@ -218,7 +218,7 @@ public final class ScopeVisitor extends AstNode.Visitor<Collection<TypeSpecGener
 
         EnumTypeGenerator typeGenerator = new EnumTypeGenerator(enumTypeName, enumClassValueTypeName, unsignedValueTypeName);
         EnumFlyweightGenerator flyweightGenerator = new EnumFlyweightGenerator(enumFlyweightName, resolver.flyweightName(),
-            enumTypeName, valueTypeName, enumClassValueTypeName, unsignedValueTypeName);
+            enumTypeName, valueTypeName, enumClassValueTypeName, unsignedValueTypeName, accessor);
 
         return new EnumVisitor(typeGenerator, flyweightGenerator).visitEnum(enumNode);
     }
