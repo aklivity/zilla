@@ -44,9 +44,10 @@ import io.aklivity.zilla.runtime.engine.internal.types.stream.WindowFW;
  * are only produced by {@link #drain()}, which the benchmark thread calls, so the delay is observable
  * and a request is never answered from inside the frame that carried it.
  * <p>
- * The requests answered are {@code InitProducerId v4}, {@code Metadata v5} (one broker, topic {@code test}, one
- * partition led by broker {@code 0xb1}), {@code Produce v3} (one topic, one partition, one record batch, acknowledged
- * at the offset following the previous batch) and, when the stub is built with a fetch batch, {@code Fetch v5}
+ * The requests answered, in the flexible versions the client binding sends, are {@code InitProducerId v2},
+ * {@code Metadata v9} (one broker, topic {@code test}, one partition led by broker {@code 0xb1}), {@code Produce v9}
+ * (one topic, one partition, one record batch, acknowledged at the offset following the previous batch) and, when the
+ * stub is built with a fetch batch, {@code Fetch v12}
  * (always answered at once with a batch of the configured records, based at the offset the request asks for). Requests
  * may be pipelined and may arrive fragmented: every request found is queued once complete, and {@link #maxPipelined()}
  * reports the deepest queue seen on any connection.
@@ -62,15 +63,15 @@ final class KafkaBrokerStub implements BindingHandler
     private static final int API_KEY_METADATA = 3;
     private static final int API_KEY_INIT_PRODUCER_ID = 22;
 
-    private static final int INIT_PRODUCER_ID_RESPONSE_LENGTH = 24;
-    private static final int METADATA_RESPONSE_LENGTH = 101;
-    private static final int PRODUCE_RESPONSE_LENGTH = 48;
-    private static final int PRODUCE_RESPONSE_BASE_OFFSET = 28;
+    private static final int INIT_PRODUCER_ID_RESPONSE_LENGTH = 26;
+    private static final int METADATA_RESPONSE_LENGTH = 96;
+    private static final int PRODUCE_RESPONSE_LENGTH = 55;
+    private static final int PRODUCE_RESPONSE_BASE_OFFSET = 22;
 
     private static final int FETCH_RESPONSE_HIGH_WATERMARK = 32;
     private static final int FETCH_RESPONSE_STABLE_OFFSET = 40;
-    private static final int FETCH_RESPONSE_RECORD_SET_LENGTH = 60;
-    private static final int FETCH_RESPONSE_BATCH = 64;
+    private static final int FETCH_RESPONSE_RECORD_SET_LENGTH = 61;
+    private static final int FETCH_RESPONSE_TAIL_LENGTH = 3;
 
     private static final int BATCH_HEADER_LENGTH = 61;
     private static final int BATCH_LENGTH_OFFSET = 8;
@@ -109,6 +110,7 @@ final class KafkaBrokerStub implements BindingHandler
     private long fetchOffsetMismatches;
     private long nextFetchOffset;
     private int varintLimit;
+    private int fetchResponseBatch;
 
     KafkaBrokerStub(
         long delayNanos)
@@ -125,10 +127,12 @@ final class KafkaBrokerStub implements BindingHandler
         this.fetchRecords = fetchRecords;
 
         initProducerIdResponse.putInt(0, INIT_PRODUCER_ID_RESPONSE_LENGTH - 4, BIG_ENDIAN);
-        initProducerIdResponse.putInt(8, 0, BIG_ENDIAN);
-        initProducerIdResponse.putShort(12, (short) 0, BIG_ENDIAN);
-        initProducerIdResponse.putLong(14, 1L, BIG_ENDIAN);
-        initProducerIdResponse.putShort(22, (short) 2, BIG_ENDIAN);
+        initProducerIdResponse.putByte(8, (byte) 0);
+        initProducerIdResponse.putInt(9, 0, BIG_ENDIAN);
+        initProducerIdResponse.putShort(13, (short) 0, BIG_ENDIAN);
+        initProducerIdResponse.putLong(15, 1L, BIG_ENDIAN);
+        initProducerIdResponse.putShort(23, (short) 2, BIG_ENDIAN);
+        initProducerIdResponse.putByte(25, (byte) 0);
 
         encodeMetadataResponse();
         encodeProduceResponse();
@@ -204,40 +208,56 @@ final class KafkaBrokerStub implements BindingHandler
     private void encodeMetadataResponse()
     {
         metadataResponse.putInt(0, METADATA_RESPONSE_LENGTH - 4, BIG_ENDIAN);
-        metadataResponse.putInt(8, 0, BIG_ENDIAN);
-        metadataResponse.putInt(12, 1, BIG_ENDIAN);
-        metadataResponse.putInt(16, 0xb1, BIG_ENDIAN);
-        int offset = putString(metadataResponse, 20, "broker1.example.com");
+        metadataResponse.putByte(8, (byte) 0);
+        metadataResponse.putInt(9, 0, BIG_ENDIAN);
+        int offset = putVarUInt(metadataResponse, 13, 1 + 1);
+        metadataResponse.putInt(offset, 0xb1, BIG_ENDIAN);
+        offset = putCompactString(metadataResponse, offset + 4, "broker1.example.com");
         metadataResponse.putInt(offset, 9092, BIG_ENDIAN);
-        metadataResponse.putShort(offset + 4, (short) -1, BIG_ENDIAN);
-        offset = putString(metadataResponse, offset + 6, "cluster 1");
+        offset = putVarUInt(metadataResponse, offset + 4, 0);
+        offset = putVarUInt(metadataResponse, offset, 0);
+        offset = putCompactString(metadataResponse, offset, "cluster 1");
         metadataResponse.putInt(offset, 1, BIG_ENDIAN);
-        metadataResponse.putInt(offset + 4, 1, BIG_ENDIAN);
-        metadataResponse.putShort(offset + 8, (short) 0, BIG_ENDIAN);
-        offset = putString(metadataResponse, offset + 10, "test");
+        offset = putVarUInt(metadataResponse, offset + 4, 1 + 1);
+        metadataResponse.putShort(offset, (short) 0, BIG_ENDIAN);
+        offset = putCompactString(metadataResponse, offset + 2, "test");
         metadataResponse.putByte(offset, (byte) 0);
-        metadataResponse.putInt(offset + 1, 1, BIG_ENDIAN);
-        metadataResponse.putShort(offset + 5, (short) 0, BIG_ENDIAN);
-        metadataResponse.putInt(offset + 7, 0, BIG_ENDIAN);
-        metadataResponse.putInt(offset + 11, 0xb1, BIG_ENDIAN);
-        metadataResponse.putInt(offset + 15, 0, BIG_ENDIAN);
-        metadataResponse.putInt(offset + 19, -1, BIG_ENDIAN);
-        metadataResponse.putInt(offset + 23, 0, BIG_ENDIAN);
-        assert offset + 27 == METADATA_RESPONSE_LENGTH;
+        offset = putVarUInt(metadataResponse, offset + 1, 1 + 1);
+        metadataResponse.putShort(offset, (short) 0, BIG_ENDIAN);
+        metadataResponse.putInt(offset + 2, 0, BIG_ENDIAN);
+        metadataResponse.putInt(offset + 6, 0xb1, BIG_ENDIAN);
+        metadataResponse.putInt(offset + 10, 0, BIG_ENDIAN);
+        offset = putVarUInt(metadataResponse, offset + 14, 0 + 1);
+        offset = putVarUInt(metadataResponse, offset, 0 + 1);
+        offset = putVarUInt(metadataResponse, offset, 0 + 1);
+        offset = putVarUInt(metadataResponse, offset, 0);
+        metadataResponse.putInt(offset, 0, BIG_ENDIAN);
+        offset = putVarUInt(metadataResponse, offset + 4, 0);
+        metadataResponse.putInt(offset, 0, BIG_ENDIAN);
+        offset = putVarUInt(metadataResponse, offset + 4, 0);
+        assert offset == METADATA_RESPONSE_LENGTH;
     }
 
     private void encodeProduceResponse()
     {
         produceResponse.putInt(0, PRODUCE_RESPONSE_LENGTH - 4, BIG_ENDIAN);
-        produceResponse.putInt(8, 1, BIG_ENDIAN);
-        final int offset = putString(produceResponse, 12, "test");
-        produceResponse.putInt(offset, 1, BIG_ENDIAN);
-        produceResponse.putInt(offset + 4, 0, BIG_ENDIAN);
-        produceResponse.putShort(offset + 8, (short) 0, BIG_ENDIAN);
-        assert offset + 10 == PRODUCE_RESPONSE_BASE_OFFSET;
+        produceResponse.putByte(8, (byte) 0);
+        int offset = putVarUInt(produceResponse, 9, 1 + 1);
+        offset = putCompactString(produceResponse, offset, "test");
+        offset = putVarUInt(produceResponse, offset, 1 + 1);
+        produceResponse.putInt(offset, 0, BIG_ENDIAN);
+        produceResponse.putShort(offset + 4, (short) 0, BIG_ENDIAN);
+        assert offset + 6 == PRODUCE_RESPONSE_BASE_OFFSET;
         produceResponse.putLong(PRODUCE_RESPONSE_BASE_OFFSET, 0L, BIG_ENDIAN);
         produceResponse.putLong(PRODUCE_RESPONSE_BASE_OFFSET + 8, 0L, BIG_ENDIAN);
-        produceResponse.putInt(PRODUCE_RESPONSE_BASE_OFFSET + 16, 0, BIG_ENDIAN);
+        produceResponse.putLong(PRODUCE_RESPONSE_BASE_OFFSET + 16, 0L, BIG_ENDIAN);
+        offset = putVarUInt(produceResponse, PRODUCE_RESPONSE_BASE_OFFSET + 24, 0 + 1);
+        offset = putVarUInt(produceResponse, offset, 0);
+        offset = putVarUInt(produceResponse, offset, 0);
+        offset = putVarUInt(produceResponse, offset, 0);
+        produceResponse.putInt(offset, 0, BIG_ENDIAN);
+        offset = putVarUInt(produceResponse, offset + 4, 0);
+        assert offset == PRODUCE_RESPONSE_LENGTH;
     }
 
     private MutableDirectBufferEx encodeFetchResponse(
@@ -252,23 +272,29 @@ final class KafkaBrokerStub implements BindingHandler
         }
 
         final int recordSetLength = BATCH_HEADER_LENGTH + recordsLength;
-        final int responseLength = FETCH_RESPONSE_BATCH + recordSetLength;
+        fetchResponseBatch = FETCH_RESPONSE_RECORD_SET_LENGTH + sizeofVarUInt(recordSetLength + 1);
+        final int responseLength = fetchResponseBatch + recordSetLength + FETCH_RESPONSE_TAIL_LENGTH;
         final byte[] bytes = new byte[responseLength];
         final MutableDirectBufferEx response = new UnsafeBufferEx(bytes);
 
         response.putInt(0, responseLength - 4, BIG_ENDIAN);
-        response.putInt(8, 0, BIG_ENDIAN);
-        response.putInt(12, 1, BIG_ENDIAN);
-        final int offset = putString(response, 16, "test");
-        response.putInt(offset, 1, BIG_ENDIAN);
-        response.putInt(offset + 4, 0, BIG_ENDIAN);
-        response.putShort(offset + 8, (short) 0, BIG_ENDIAN);
-        assert offset + 10 == FETCH_RESPONSE_HIGH_WATERMARK;
+        response.putByte(8, (byte) 0);
+        response.putInt(9, 0, BIG_ENDIAN);
+        response.putShort(13, (short) 0, BIG_ENDIAN);
+        response.putInt(15, 0, BIG_ENDIAN);
+        int offset = putVarUInt(response, 19, 1 + 1);
+        offset = putCompactString(response, offset, "test");
+        offset = putVarUInt(response, offset, 1 + 1);
+        response.putInt(offset, 0, BIG_ENDIAN);
+        response.putShort(offset + 4, (short) 0, BIG_ENDIAN);
+        assert offset + 6 == FETCH_RESPONSE_HIGH_WATERMARK;
         response.putLong(FETCH_RESPONSE_STABLE_OFFSET + 8, -1L, BIG_ENDIAN);
-        response.putInt(FETCH_RESPONSE_STABLE_OFFSET + 16, -1, BIG_ENDIAN);
-        response.putInt(FETCH_RESPONSE_RECORD_SET_LENGTH, recordSetLength, BIG_ENDIAN);
+        offset = putVarUInt(response, FETCH_RESPONSE_STABLE_OFFSET + 16, 0);
+        response.putInt(offset, -1, BIG_ENDIAN);
+        offset = putVarUInt(response, offset + 4, recordSetLength + 1);
+        assert offset == fetchResponseBatch;
 
-        final int batch = FETCH_RESPONSE_BATCH;
+        final int batch = fetchResponseBatch;
         response.putLong(batch, 0L, BIG_ENDIAN);
         response.putInt(batch + BATCH_LENGTH_OFFSET, recordSetLength - 12, BIG_ENDIAN);
         response.putInt(batch + 12, 0, BIG_ENDIAN);
@@ -288,10 +314,13 @@ final class KafkaBrokerStub implements BindingHandler
             progress = putVarint(response, progress, sizeofRecordBody(record, payloadBytes));
             progress = putRecordBody(response, progress, record, payloadBytes);
         }
+        progress = putVarUInt(response, progress, 0);
+        progress = putVarUInt(response, progress, 0);
+        progress = putVarUInt(response, progress, 0);
         assert progress == responseLength;
 
         final CRC32C crc32c = new CRC32C();
-        crc32c.update(bytes, batch + BATCH_CRC_DATA_OFFSET, responseLength - batch - BATCH_CRC_DATA_OFFSET);
+        crc32c.update(bytes, batch + BATCH_CRC_DATA_OFFSET, recordSetLength - BATCH_CRC_DATA_OFFSET);
         response.putInt(batch + BATCH_CRC_OFFSET, (int) crc32c.getValue(), BIG_ENDIAN);
 
         return response;
@@ -325,14 +354,76 @@ final class KafkaBrokerStub implements BindingHandler
         return putVarint(buffer, progress, 0);
     }
 
-    private static int putString(
+    private static int putCompactString(
         MutableDirectBufferEx buffer,
         int offset,
         String value)
     {
-        buffer.putShort(offset, (short) value.length(), BIG_ENDIAN);
-        buffer.putStringWithoutLengthAscii(offset + 2, value);
-        return offset + 2 + value.length();
+        final int progress = putVarUInt(buffer, offset, value.length() + 1);
+        buffer.putStringWithoutLengthAscii(progress, value);
+        return progress + value.length();
+    }
+
+    private static int sizeofVarUInt(
+        int value)
+    {
+        int remaining = value;
+
+        int size = 1;
+        while ((remaining & ~0x7f) != 0)
+        {
+            remaining >>>= 7;
+            size++;
+        }
+
+        return size;
+    }
+
+    private static int putVarUInt(
+        MutableDirectBufferEx buffer,
+        int offset,
+        int value)
+    {
+        int remaining = value;
+
+        int progress = offset;
+        while ((remaining & ~0x7f) != 0)
+        {
+            buffer.putByte(progress++, (byte) ((remaining & 0x7f) | 0x80));
+            remaining >>>= 7;
+        }
+        buffer.putByte(progress++, (byte) remaining);
+
+        return progress;
+    }
+
+    private int getVarUInt(
+        DirectBufferEx buffer,
+        int offset)
+    {
+        int value = 0;
+        int shift = 0;
+        int progress = offset;
+        int octet;
+        do
+        {
+            octet = buffer.getByte(progress++);
+            value |= (octet & 0x7f) << shift;
+            shift += 7;
+        }
+        while ((octet & 0x80) != 0);
+
+        varintLimit = progress;
+
+        return value;
+    }
+
+    private int skipCompactString(
+        DirectBufferEx buffer,
+        int offset)
+    {
+        final int length = getVarUInt(buffer, offset);
+        return varintLimit + Math.max(length - 1, 0);
     }
 
     private static int sizeofVarint(
@@ -556,13 +647,15 @@ final class KafkaBrokerStub implements BindingHandler
         {
             int progress = offset + 8;
             progress += 2 + Math.max(buffer.getShort(progress, BIG_ENDIAN), 0);
-            progress += 2 + Math.max(buffer.getShort(progress, BIG_ENDIAN), 0);
+            progress += 1;
+            progress = skipCompactString(buffer, progress);
             progress += 6;
-            assert buffer.getInt(progress, BIG_ENDIAN) == 1 : "single topic produce";
-            progress += 4;
-            progress += 2 + buffer.getShort(progress, BIG_ENDIAN);
-            assert buffer.getInt(progress, BIG_ENDIAN) == 1 : "single partition produce";
-            progress += 12;
+            assert getVarUInt(buffer, progress) == 1 + 1 : "single topic produce";
+            progress = skipCompactString(buffer, varintLimit);
+            assert getVarUInt(buffer, progress) == 1 + 1 : "single partition produce";
+            progress = varintLimit + 4;
+            getVarUInt(buffer, progress);
+            progress = varintLimit;
 
             final int records = buffer.getInt(progress + BATCH_RECORD_COUNT_OFFSET, BIG_ENDIAN);
             progress += BATCH_HEADER_LENGTH;
@@ -589,13 +682,13 @@ final class KafkaBrokerStub implements BindingHandler
             int offset)
         {
             int progress = offset + 8;
-            progress += 2 + buffer.getShort(progress, BIG_ENDIAN);
-            progress += 17;
-            assert buffer.getInt(progress, BIG_ENDIAN) == 1 : "single topic fetch";
-            progress += 4;
-            progress += 2 + buffer.getShort(progress, BIG_ENDIAN);
-            assert buffer.getInt(progress, BIG_ENDIAN) == 1 : "single partition fetch";
-            progress += 8;
+            progress += 2 + Math.max(buffer.getShort(progress, BIG_ENDIAN), 0);
+            progress += 1;
+            progress += 25;
+            assert getVarUInt(buffer, progress) == 1 + 1 : "single topic fetch";
+            progress = skipCompactString(buffer, varintLimit);
+            assert getVarUInt(buffer, progress) == 1 + 1 : "single partition fetch";
+            progress = varintLimit + 8;
 
             final long fetchOffset = buffer.getLong(progress, BIG_ENDIAN);
             if (fetchOffset != nextFetchOffset)
@@ -661,7 +754,7 @@ final class KafkaBrokerStub implements BindingHandler
                 response = fetchResponse;
                 response.putLong(FETCH_RESPONSE_HIGH_WATERMARK, argument + fetchRecords, BIG_ENDIAN);
                 response.putLong(FETCH_RESPONSE_STABLE_OFFSET, argument + fetchRecords, BIG_ENDIAN);
-                response.putLong(FETCH_RESPONSE_BATCH, argument, BIG_ENDIAN);
+                response.putLong(fetchResponseBatch, argument, BIG_ENDIAN);
                 fetchedRecords += fetchRecords;
                 break;
             }
