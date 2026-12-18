@@ -81,6 +81,8 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
 
     private static final int ERROR_NONE = 0;
     private static final int ERROR_EXIST = -1;
+    private static final int ERROR_COORDINATOR_LOAD_IN_PROGRESS = 14;
+    private static final int ERROR_COORDINATOR_NOT_AVAILABLE = 15;
 
     private static final int SIGNAL_NEXT_REQUEST = 1;
 
@@ -139,6 +141,8 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
     private final KafkaOffsetCommitClientDecoder decodeOffsetCommitPartition = this::decodeOffsetCommitPartition;
     private final KafkaOffsetCommitClientDecoder decodeOffsetCommitTopicTail = this::decodeOffsetCommitTopicTail;
     private final KafkaOffsetCommitClientDecoder decodeOffsetCommitTail = this::decodeOffsetCommitTail;
+    private final KafkaOffsetCommitClientDecoder decodeOffsetCommitRetryTopicTail = this::decodeOffsetCommitRetryTopicTail;
+    private final KafkaOffsetCommitClientDecoder decodeOffsetCommitRetryTail = this::decodeOffsetCommitRetryTail;
 
     private final KafkaOffsetCommitClientDecoder decodeIgnoreAll = this::decodeIgnoreAll;
     private final KafkaOffsetCommitClientDecoder decodeReject = this::decodeReject;
@@ -612,16 +616,21 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
             progress = partition.limit();
 
             final short errorCode = partition.errorCode();
-            if (errorCode == ERROR_NONE)
+            switch (errorCode)
             {
+            case ERROR_NONE:
                 client.decoder = decodeOffsetCommitTopicTail;
-            }
-            else
-            {
+                break;
+            case ERROR_COORDINATOR_LOAD_IN_PROGRESS:
+            case ERROR_COORDINATOR_NOT_AVAILABLE:
+                client.decoder = decodeOffsetCommitRetryTopicTail;
+                break;
+            default:
                 client.onDecodeResponseErrorCode(traceId, client.originId, OFFSET_COMMIT_API_KEY, OFFSET_COMMIT_API_VERSION,
                     errorCode);
                 client.errorCode = errorCode;
                 client.decoder = decodeReject;
+                break;
             }
         }
 
@@ -683,6 +692,68 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
             progress = tail.limit();
 
             client.onDecodePartition(traceId);
+
+            client.decoder = decodeOffsetCommitResponse;
+        }
+
+        return progress;
+    }
+
+    private int decodeOffsetCommitRetryTopicTail(
+        KafkaOffsetCommitClient client,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final int length = limit - progress;
+
+        decode:
+        if (length != 0)
+        {
+            final OffsetCommitTopicResponsePart2FW topicTail = offsetCommitTopicResponsePart2RO.tryWrap(buffer, progress, limit);
+            if (topicTail == null)
+            {
+                break decode;
+            }
+
+            progress = topicTail.limit();
+
+            client.decoder = decodeOffsetCommitRetryTail;
+        }
+
+        return progress;
+    }
+
+    private int decodeOffsetCommitRetryTail(
+        KafkaOffsetCommitClient client,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final int length = limit - progress;
+
+        decode:
+        if (length != 0)
+        {
+            final OffsetCommitResponsePart2FW tail = offsetCommitResponsePart2RO.tryWrap(buffer, progress, limit);
+            if (tail == null)
+            {
+                break decode;
+            }
+
+            progress = tail.limit();
+
+            client.onDecodeCoordinatorNotReady(traceId);
 
             client.decoder = decodeOffsetCommitResponse;
         }
@@ -1484,7 +1555,7 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
 
             assert !commits.isEmpty();
 
-            KafkaPartitionOffset commit = commits.remove();
+            final KafkaPartitionOffset commit = commits.element();
 
             final OffsetCommitRequestFW offsetCommitRequest =
                 offsetCommitRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
@@ -1752,12 +1823,22 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
         private void onDecodePartition(
             long traceId)
         {
+            commits.remove();
+
             delegate.doApplicationBeginIfNecessary(traceId, authorization);
             delegate.doApplicationWindow(traceId);
 
             nextResponseId++;
 
             doEncodeRequestIfNecessary(traceId, initialBudgetId);
+        }
+
+        private void onDecodeCoordinatorNotReady(
+            long traceId)
+        {
+            nextResponseId++;
+
+            signaler.signalNow(originId, routedId, initialId, traceId, SIGNAL_NEXT_REQUEST, 0);
         }
 
         private void cleanupNetwork(
