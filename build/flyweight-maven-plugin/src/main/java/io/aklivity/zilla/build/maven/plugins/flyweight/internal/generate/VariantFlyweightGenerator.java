@@ -20,6 +20,8 @@ import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NATIVE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.ast.AstByteOrder.NETWORK;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentReads.byteAt;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.StructFlyweightGenerator.layout;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BUFFER_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
@@ -157,7 +159,8 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
         TypeName ofTypeName,
         TypeName unsignedOfTypeName,
         TypeResolver resolver,
-        AstByteOrder byteOrder)
+        AstByteOrder byteOrder,
+        Accessor accessor)
     {
         super(variantName);
         this.typeVarO = TypeVariableName.get("O", flyweightName);
@@ -182,8 +185,9 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
         this.listOfTypeMethods = new ListOfTypeMethodsGenerator(variantName, builder, kindTypeName, ofType);
         this.arrayOfTypeMethods = new ArrayOfTypeMethodsGenerator(variantName, builder, kindTypeName, typeVarV, ofType);
         this.octetsOfTypeMethods = new OctetsOfTypeMethodsGenerator(variantName, flyweightName, builder, kindTypeName, ofType);
-        this.kindAccessor = new KindAccessorGenerator(variantName, kindTypeName, ofType, builder);
-        this.memberAccessor = new MemberAccessorGenerator(variantName, kindTypeName, ofType, builder, resolver, byteOrder);
+        this.kindAccessor = new KindAccessorGenerator(variantName, kindTypeName, ofType, builder, accessor);
+        this.memberAccessor = new MemberAccessorGenerator(variantName, kindTypeName, ofType, builder, resolver, byteOrder,
+            accessor);
         this.limitMethod = new LimitMethodGenerator(kindTypeName, ofType, resolver);
         this.mapOfTypeMethods = new MapOfTypeMethodsGenerator(variantName, ofType, builder);
         this.getMethod = new GetMethodGenerator(kindTypeName, ofType, ofTypeName, unsignedOfTypeName, resolver);
@@ -1217,16 +1221,19 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
     {
         private final TypeName kindTypeName;
         private final AstType ofType;
+        private final Accessor accessor;
 
         private KindAccessorGenerator(
             ClassName thisType,
             TypeName kindTypeName,
             AstType ofType,
-            TypeSpec.Builder builder)
+            TypeSpec.Builder builder,
+            Accessor accessor)
         {
             super(thisType, builder);
             this.kindTypeName = kindTypeName;
             this.ofType = ofType;
+            this.accessor = accessor;
         }
 
         @Override
@@ -1238,7 +1245,7 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
                     methodBuilder("kind")
                        .addModifiers(PUBLIC)
                        .returns(int.class)
-                       .addStatement("return buffer().getByte(offset() + $L) & 0xFF", offset("kind"))
+                       .addStatement("return $L & 0xFF", byteAt(accessor, "buffer()", "offset() + " + offset("kind")))
                        .build());
             }
             else
@@ -1270,6 +1277,7 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
         private final AstType ofType;
         private final TypeResolver resolver;
         private final AstByteOrder byteOrder;
+        private final Accessor accessor;
 
         private MemberAccessorGenerator(
             ClassName thisType,
@@ -1277,13 +1285,15 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
             AstType ofType,
             TypeSpec.Builder builder,
             TypeResolver resolver,
-            AstByteOrder byteOrder)
+            AstByteOrder byteOrder,
+            Accessor accessor)
         {
             super(thisType, builder);
             this.kindTypeName = kindTypeName;
             this.ofType = ofType;
             this.resolver = resolver;
             this.byteOrder = byteOrder;
+            this.accessor = accessor;
         }
 
         public MemberAccessorGenerator addMember(
@@ -1337,7 +1347,16 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
                 }
                 String getStatement = String.format(kindTypeName.isPrimitive() ? "return buffer().$L(offset() + $L%s)$L" :
                             "return buffer().$L($L.limit()%s)$L", byteOrderStatement);
-                if (kindTypeName.isPrimitive())
+                if (accessor == Accessor.SEGMENT)
+                {
+                    final String position = kindTypeName.isPrimitive()
+                        ? String.format("offset() + %s", offset(name))
+                        : String.format("%s.limit()", enumRO(kindTypeName));
+
+                    codeBlock.addStatement("return segment().get($L, base() + $L)$L",
+                        layout(memberTypeName, byteOrder), position, unsignedHex);
+                }
+                else if (kindTypeName.isPrimitive())
                 {
                     if ("".equals(byteOrderStatement))
                     {
@@ -1431,7 +1450,7 @@ public final class VariantFlyweightGenerator extends ClassSpecGenerator
             CodeBlock.Builder codeBlock = CodeBlock.builder()
                 .addStatement(offsetStatement)
                 .add("$[").add("return ");
-            StructFlyweightGenerator.addMediumGet(codeBlock, Accessor.BUFFER, memberType, byteOrder, "offset");
+            StructFlyweightGenerator.addMediumGet(codeBlock, accessor, memberType, byteOrder, "offset");
             codeBlock.add(";\n$]");
             builder.addMethod(methodBuilder(getAs(name))
                 .addModifiers(PUBLIC)
