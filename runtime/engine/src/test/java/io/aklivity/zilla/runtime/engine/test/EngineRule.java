@@ -19,6 +19,7 @@ import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_CONFIG
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_COUNTERS_BUFFER_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DIRECTORY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_MAXIMUM_MESSAGES_PER_READ;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_ROUTED_DELAY_MILLIS;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_SYNTHETIC_ABORT;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_VERBOSE_EXCEPTIONS;
@@ -118,6 +119,7 @@ public final class EngineRule implements TestRule
         this.interruptible = true;
 
         configure(ENGINE_DRAIN_ON_CLOSE, true);
+        configure(ENGINE_MAXIMUM_MESSAGES_PER_READ, Integer.MAX_VALUE);
         configure(ENGINE_SYNTHETIC_ABORT, true);
         configure(ENGINE_ROUTED_DELAY_MILLIS, 500L);
         configure(ENGINE_WORKERS, 1);

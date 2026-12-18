@@ -171,7 +171,7 @@ public class EngineConfiguration extends Configuration
                 EngineConfiguration::defaultBudgetsBufferCapacity);
         ENGINE_COUNTERS_BUFFER_CAPACITY = config.property("counters.buffer.capacity", 1024 * 1024);
         ENGINE_TIMESTAMPS = config.property("timestamps", true);
-        ENGINE_MAXIMUM_MESSAGES_PER_READ = config.property("maximum.messages.per.read", Integer.MAX_VALUE);
+        ENGINE_MAXIMUM_MESSAGES_PER_READ = config.property("maximum.messages.per.read", 256);
         ENGINE_MAXIMUM_EXPIRATIONS_PER_POLL = config.property("maximum.expirations.per.poll", Integer.MAX_VALUE);
         ENGINE_TASK_PARALLELISM = config.property("task.parallelism", EngineConfiguration::defaultTaskParallelism);
         ENGINE_BACKOFF_MAX_SPINS = config.property("backoff.idle.strategy.max.spins", 64);

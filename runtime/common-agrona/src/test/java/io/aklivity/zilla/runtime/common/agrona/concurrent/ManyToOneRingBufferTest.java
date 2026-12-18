@@ -52,6 +52,9 @@ import static org.mockito.Mockito.times;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import org.agrona.concurrent.MessageHandler;
 import org.agrona.concurrent.ringbuffer.RingBufferDescriptor;
 import org.junit.Before;
@@ -289,6 +292,33 @@ public class ManyToOneRingBufferTest
 
         final InOrder inOrder = inOrder(buffer);
         inOrder.verify(buffer, times(1)).putLongOrdered(HEAD_COUNTER_INDEX, head + alignedRecordLength);
+    }
+
+    @Test
+    public void shouldLimitReadExOfMessagesLeavingRemainderForNextRead()
+    {
+        final int msgLength = 16;
+        final int recordLength = HEADER_LENGTH + msgLength;
+        final int alignedRecordLength = align(recordLength, ALIGNMENT);
+        final int secondRecordIndex = alignedRecordLength;
+
+        when(buffer.getLong(HEAD_COUNTER_INDEX)).thenReturn(0L, (long) alignedRecordLength);
+        when(buffer.getInt(typeOffset(0))).thenReturn(MSG_TYPE_ID);
+        when(buffer.getIntVolatile(lengthOffset(0))).thenReturn(recordLength);
+        when(buffer.getInt(typeOffset(secondRecordIndex))).thenReturn(MSG_TYPE_ID);
+        when(buffer.getIntVolatile(lengthOffset(secondRecordIndex))).thenReturn(recordLength);
+
+        final List<Integer> indexes = new ArrayList<>();
+        final MessageHandlerEx handler = (msgTypeId, source, index, length) -> indexes.add(index);
+        final int limit = 1;
+
+        assertThat(ringBuffer.readEx(handler, limit), equalTo(1));
+        assertThat(indexes, equalTo(List.of(HEADER_LENGTH)));
+        verify(buffer).putLongOrdered(HEAD_COUNTER_INDEX, alignedRecordLength);
+
+        assertThat(ringBuffer.readEx(handler, limit), equalTo(1));
+        assertThat(indexes, equalTo(List.of(HEADER_LENGTH, secondRecordIndex + HEADER_LENGTH)));
+        verify(buffer).putLongOrdered(HEAD_COUNTER_INDEX, 2L * alignedRecordLength);
     }
 
     @Test
