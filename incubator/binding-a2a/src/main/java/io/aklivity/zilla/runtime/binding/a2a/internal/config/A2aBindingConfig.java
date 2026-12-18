@@ -23,7 +23,6 @@ import java.util.regex.Pattern;
 import io.aklivity.zilla.config.binding.a2a.A2aAuthorizationConfig;
 import io.aklivity.zilla.config.binding.a2a.A2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
-import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aDialects;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushPolicy;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpBeginExFW;
@@ -48,7 +47,6 @@ public final class A2aBindingConfig
     public final long id;
     public final A2aOptionsConfig options;
     public final GuardHandler guard;
-    public final A2aDialects dialects;
     public final A2aPushPolicy pushPolicy;
     public final StoreHandler pushStore;
     public final long pushExitId;
@@ -88,7 +86,6 @@ public final class A2aBindingConfig
             ? context.supplyStore(binding.resolveId.applyAsLong(options.push.store))
             : null;
         this.pushExitId = options != null && options.push != null ? binding.resolveId.applyAsLong(options.push.exit) : 0L;
-        this.dialects = new A2aDialects(List.of("1.0"));
 
         final A2aAuthorizationConfig authorization = options != null ? options.authorization : null;
         final String callback = authorization != null && authorization.callback != null

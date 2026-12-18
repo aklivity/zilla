@@ -61,6 +61,10 @@ import org.agrona.collections.Long2ObjectHashMap;
 
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration;
+import io.aklivity.zilla.runtime.binding.a2a.internal.A2aOperation;
+import io.aklivity.zilla.runtime.binding.a2a.internal.A2aRequestEncoder;
+import io.aklivity.zilla.runtime.binding.a2a.internal.A2aRequestParams;
+import io.aklivity.zilla.runtime.binding.a2a.internal.A2aResultInspector;
 import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aAgentCard;
 import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aAgentCardParser;
 import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aAgentInterface;
@@ -68,12 +72,6 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aCardConsumer;
 import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aCardRoles;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aClientBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aClientRouteConfig;
-import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aDialect;
-import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aDialects;
-import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aOperation;
-import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aRequestEncoder;
-import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aRequestParams;
-import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aResultInspector;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.A2aTaskState;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.HttpHeaderFW;
@@ -141,7 +139,6 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final String PUSH_TASK_KEY_FORMAT = "a2a/push/task/%s/%s";
     private static final String PUSH_ID_KEY_PREFIX = "a2a/push/id/";
     private static final String INLINE_PUSH_CONFIG_NAME = "taskPushNotificationConfig";
-    private static final String INLINE_PUSH_CONFIG_LEGACY_NAME = "pushNotificationConfig";
     private static final String PUSH_GONE_KEY_PREFIX = "a2a/push/gone/";
     private static final String STATUS_FORBIDDEN = "403";
     private static final String STATUS_SUCCESSFUL_PREFIX = "2";
@@ -150,7 +147,6 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final String JSON_RPC_VERSION = "2.0";
     private static final String JSON_RPC_END = "}";
     private static final String VERSION_CANONICAL = "1.0";
-    private static final String VERSION_LEGACY = "0.3";
     private static final String JSON_NULL = "null";
     private static final String MEMBER_MESSAGE = "message";
     private static final String MEMBER_MESSAGE_ID = "messageId";
@@ -236,7 +232,6 @@ public final class A2aClientFactory implements A2aStreamFactory
     private final Long2ObjectHashMap<A2aClientBindingConfig> bindings = new Long2ObjectHashMap<>();
     private final Map<String, A2aCallStream> carriers = new HashMap<>();
     private final Long2ObjectHashMap<Closeable> pushExpirers = new Long2ObjectHashMap<>();
-    private final A2aDialects dialects = new A2aDialects(null);
     private final A2aRequestEncoder requestEncoder = new A2aRequestEncoder();
     private final A2aAgentCardParser cardParser = new A2aAgentCardParser();
     private final A2aResultInspector resultInspector = new A2aResultInspector();
@@ -1671,7 +1666,6 @@ public final class A2aClientFactory implements A2aStreamFactory
         private String extensions;
         private int contentLength = -1;
         private UnsafeBufferEx beginExBuffer;
-        private A2aDialect dialect;
         private A2aAgentInterface selected;
         private int requestReceived;
         private int requestForwarded;
@@ -1703,12 +1697,8 @@ public final class A2aClientFactory implements A2aStreamFactory
         @Override
         int appPadding()
         {
-            final String method = operation.method();
-            final String legacyMethod = operation.legacyMethod();
-
             return operation.content()
-                ? A2aRequestEncoder.framingLength(
-                    legacyMethod != null && legacyMethod.length() > method.length() ? legacyMethod : method)
+                ? A2aRequestEncoder.framingLength(operation.method())
                 : 0;
         }
 
@@ -1882,7 +1872,6 @@ public final class A2aClientFactory implements A2aStreamFactory
             }
             else
             {
-                this.dialect = dialects.resolveCard(A2aAgentCard.versionOf(selected.version));
                 onCardAccepted(traceId, authorization, card);
             }
         }
@@ -1918,7 +1907,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             }
             else
             {
-                onDialect(traceId, authorization);
+                onRequestAccepted(traceId, authorization);
             }
         }
 
@@ -1955,7 +1944,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 {
                     this.pushId = minted;
                     this.pushMintedKey = key;
-                    onDialect(traceId, authorization);
+                    onRequestAccepted(traceId, authorization);
                 }
                 else
                 {
@@ -1976,12 +1965,12 @@ public final class A2aClientFactory implements A2aStreamFactory
 
                 if (inlinePushOf(body) == null)
                 {
-                    onDialect(traceId, authorization);
+                    onRequestAccepted(traceId, authorization);
                 }
                 else if (streaming)
                 {
                     this.pushBody = A2aClientFactory::withoutInlinePush;
-                    onDialect(traceId, authorization);
+                    onRequestAccepted(traceId, authorization);
                 }
                 else
                 {
@@ -2006,7 +1995,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 this.pushIndexId = minted;
                 this.pushBody = message -> withInlinePushUrl(message, binding.pushUrl + "/" + minted);
-                onDialect(traceId, authorization);
+                onRequestAccepted(traceId, authorization);
             }
             else
             {
@@ -2025,7 +2014,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                             this.pushBody = A2aClientFactory::withoutInlinePush;
                         }
 
-                        onDialect(traceId, authorization);
+                        onRequestAccepted(traceId, authorization);
                     }
                 });
             }
@@ -2278,7 +2267,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             final A2aBeginExFW beginEx = a2aBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity());
 
-            requestEncoder.wrap(output, 0).method(dialect.verbatim() ? operation.method() : operation.legacyMethod());
+            requestEncoder.wrap(output, 0).method(operation.method());
 
             if (operation.content())
             {
@@ -2286,7 +2275,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             }
             else
             {
-                final JsonObject params = dialect.requestParams(operation, paramsOf(beginEx), selected.tenant);
+                final JsonObject params = requestParamsOf(operation, paramsOf(beginEx), selected.tenant);
                 if (params != null)
                 {
                     requestEncoder.params().raw(params.toString());
@@ -2299,21 +2288,17 @@ public final class A2aClientFactory implements A2aStreamFactory
 
         private boolean translatesRequest()
         {
-            return !dialect.verbatim() || selected.tenant != null || pushBody != null ||
+            return selected.tenant != null || pushBody != null ||
                 pushId != null && kind == KIND_PUSH_CONFIG_CREATE;
         }
 
-        private void onDialect(
+        private void onRequestAccepted(
             long traceId,
             long authorization)
         {
             final boolean body = operation.content();
 
-            if (!dialect.verbatim() && operation.legacyMethod() == null)
-            {
-                doAppResetError(traceId, authorization, ERROR_CODE_UNSUPPORTED_OPERATION, ERROR_MESSAGE_UNSUPPORTED_OPERATION);
-            }
-            else if (body && contentLength < 0)
+            if (body && contentLength < 0)
             {
                 doAppResetError(traceId, authorization, ERROR_CODE_INVALID_PARAMS, ERROR_MESSAGE_INVALID_PARAMS);
             }
@@ -2344,7 +2329,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
-            final HttpCallStream call = new HttpCallStream(this, selected, dialect);
+            final HttpCallStream call = new HttpCallStream(this, selected);
             this.http = call;
 
             if (!operation.content())
@@ -2459,7 +2444,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 final int prefix = encodeRequest(translateBuffer);
                 final JsonValue canonical = readValue(body, 0, decodeSlotOffset);
-                final JsonObject requested = dialect.requestParams(operation,
+                final JsonObject requested = requestParamsOf(operation,
                     new A2aRequestParams(null, pushBody != null && canonical instanceof JsonObject message
                         ? pushBody.apply(message)
                         : canonical), selected.tenant);
@@ -3102,51 +3087,53 @@ public final class A2aClientFactory implements A2aStreamFactory
         return kind == KIND_MESSAGE_SEND || kind == KIND_MESSAGE_STREAM;
     }
 
-    private static String inlinePushKeyOf(
-        JsonObject body)
-    {
-        final JsonValue configuration = body.get("configuration");
-        String key = null;
-
-        if (configuration instanceof JsonObject members)
-        {
-            key = members.get(INLINE_PUSH_CONFIG_NAME) instanceof JsonObject ? INLINE_PUSH_CONFIG_NAME
-                : members.get(INLINE_PUSH_CONFIG_LEGACY_NAME) instanceof JsonObject ? INLINE_PUSH_CONFIG_LEGACY_NAME
-                : null;
-        }
-
-        return key;
-    }
-
     private static JsonObject inlinePushOf(
         JsonObject body)
     {
-        final String key = inlinePushKeyOf(body);
-
-        return key != null ? body.getJsonObject("configuration").getJsonObject(key) : null;
+        return body.get("configuration") instanceof JsonObject configuration &&
+            configuration.get(INLINE_PUSH_CONFIG_NAME) instanceof JsonObject config ? config : null;
     }
 
     private static JsonObject withInlinePushUrl(
         JsonObject body,
         String url)
     {
-        final String key = inlinePushKeyOf(body);
-        final JsonObjectBuilder config = Json.createObjectBuilder(body.getJsonObject("configuration").getJsonObject(key))
+        final JsonObject configuration = body.getJsonObject("configuration");
+        final JsonObjectBuilder config = Json.createObjectBuilder(configuration.getJsonObject(INLINE_PUSH_CONFIG_NAME))
             .add("url", url);
-        final JsonObjectBuilder configuration = Json.createObjectBuilder(body.getJsonObject("configuration"))
-            .add(key, config);
 
-        return Json.createObjectBuilder(body).add("configuration", configuration).build();
+        return Json.createObjectBuilder(body)
+            .add("configuration", Json.createObjectBuilder(configuration).add(INLINE_PUSH_CONFIG_NAME, config))
+            .build();
     }
 
     private static JsonObject withoutInlinePush(
         JsonObject body)
     {
-        final String key = inlinePushKeyOf(body);
         final JsonObjectBuilder configuration = Json.createObjectBuilder(body.getJsonObject("configuration"));
-        configuration.remove(key);
+        configuration.remove(INLINE_PUSH_CONFIG_NAME);
 
         return Json.createObjectBuilder(body).add("configuration", configuration).build();
+    }
+
+    private static JsonObject requestParamsOf(
+        A2aOperation operation,
+        A2aRequestParams request,
+        String tenant)
+    {
+        final JsonObjectBuilder builder = Json.createObjectBuilder();
+
+        if (tenant != null && !(request.body() instanceof JsonObject body && body.containsKey("tenant")))
+        {
+            builder.add("tenant", tenant);
+        }
+
+        if (operation != A2aOperation.EXTENDED_AGENT_CARD && request.body() instanceof JsonObject body)
+        {
+            body.forEach(builder::add);
+        }
+
+        return operation == A2aOperation.EXTENDED_AGENT_CARD && tenant == null ? null : builder.build();
     }
 
     private static boolean pushConfigOf(
@@ -3879,19 +3866,16 @@ public final class A2aClientFactory implements A2aStreamFactory
     {
         private final A2aCallStream call;
         private final A2aAgentInterface selected;
-        private final A2aDialect dialect;
 
         private int resultDelivered;
 
         HttpCallStream(
             A2aCallStream call,
-            A2aAgentInterface selected,
-            A2aDialect dialect)
+            A2aAgentInterface selected)
         {
             super(call.binding.id, call.resolvedId);
             this.call = call;
             this.selected = selected;
-            this.dialect = dialect;
             this.decoder = decodeJsonRpc;
         }
 
@@ -3914,7 +3898,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 .headersItem(h -> h.name(HTTP_HEADER_PATH).value(selected.path()))
                 .headersItem(h -> h.name(HTTP_HEADER_CONTENT_TYPE).value(CONTENT_TYPE_JSON))
                 .headersItem(h -> h.name(HTTP_HEADER_ACCEPT).value(accept))
-                .headersItem(h -> h.name(HTTP_HEADER_A2A_VERSION).value(dialect.version()));
+                .headersItem(h -> h.name(HTTP_HEADER_A2A_VERSION).value(VERSION_CANONICAL));
 
             if (extensions != null)
             {
@@ -4010,8 +3994,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             final int kind = call.kind;
 
-            return (kind == KIND_MESSAGE_SEND || kind == KIND_MESSAGE_STREAM || kind == KIND_TASKS_SUBSCRIBE) &&
-                dialect.verbatim();
+            return kind == KIND_MESSAGE_SEND || kind == KIND_MESSAGE_STREAM || kind == KIND_TASKS_SUBSCRIBE;
         }
 
         @Override
@@ -4253,30 +4236,16 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             try
             {
-                DirectBufferEx result = buffer;
-                int resultOffset = offset;
-                int resultLimit = limit;
+                final boolean empty = limit - offset == JSON_NULL.length() &&
+                    JSON_NULL.equals(buffer.getStringWithoutLengthUtf8(offset, JSON_NULL.length()));
 
-                if (!http.dialect.verbatim())
-                {
-                    final byte[] translated = http.dialect.resultFromWire(http.call.operation, readValue(buffer, offset, limit))
-                        .toString().getBytes(StandardCharsets.UTF_8);
-                    translateBuffer.putBytes(0, translated);
-                    result = translateBuffer;
-                    resultOffset = 0;
-                    resultLimit = translated.length;
-                }
-
-                final boolean empty = resultLimit - resultOffset == JSON_NULL.length() &&
-                    JSON_NULL.equals(result.getStringWithoutLengthUtf8(resultOffset, JSON_NULL.length()));
-
-                final int available = resultLimit - resultOffset - http.resultDelivered;
+                final int available = limit - offset - http.resultDelivered;
                 final int slice = http.call.replySlice(available);
                 final boolean init = http.resultDelivered == 0;
                 final int flags = (init ? INIT : 0) | (slice == available ? FIN : 0);
 
                 final A2aDataExFW dataEx = !empty && init && resultInspector.inspect(http.call.kind,
-                    result, resultOffset, resultLimit)
+                    buffer, offset, limit)
                     ? dataExOf(resultInspector, available - slice)
                     : null;
 
@@ -4286,13 +4255,13 @@ public final class A2aClientFactory implements A2aStreamFactory
                 }
 
                 final int delivered = empty
-                    ? resultLimit
-                    : http.call.doAppData(traceId, authorization, flags, dataEx, result,
-                        resultOffset + http.resultDelivered, resultLimit);
+                    ? limit
+                    : http.call.doAppData(traceId, authorization, flags, dataEx, buffer,
+                        offset + http.resultDelivered, limit);
 
-                http.resultDelivered = delivered - resultOffset;
+                http.resultDelivered = delivered - offset;
 
-                if (delivered == resultLimit)
+                if (delivered == limit)
                 {
                     http.resultDelivered = 0;
                     progress = limit;

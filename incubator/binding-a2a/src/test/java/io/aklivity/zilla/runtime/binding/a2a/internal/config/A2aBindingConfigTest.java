@@ -16,7 +16,6 @@ package io.aklivity.zilla.runtime.binding.a2a.internal.config;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
@@ -127,15 +126,6 @@ public class A2aBindingConfigTest
         assertThat(binding.callbackUrl("https", "gateway.example.com", binding.target("/agents/weather")),
             equalTo("https://gateway.example.com/agents/oauth/done"));
         assertThat(binding.isCallbackPath("/agents/oauth/done"), equalTo(true));
-    }
-
-    @Test
-    public void shouldDefaultWithoutOptions()
-    {
-        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
-
-        assertThat(binding.dialects.resolve("1.0", "SendMessage"), notNullValue());
-        assertThat(binding.dialects.resolve("0.3", "message/send"), nullValue());
     }
 
     @Test
