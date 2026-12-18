@@ -53,10 +53,6 @@ public class A2aMetricGroup implements MetricGroup
         {
             metrics.put(A2aTaskStateMetric.name(state), () -> new A2aTaskStateMetric(state));
         }
-        for (A2aReset reset : A2aReset.values())
-        {
-            metrics.put(A2aResetMetric.name(reset), () -> new A2aResetMetric(reset));
-        }
         metrics.put("a2a.active.requests", A2aActiveRequestsMetric::new);
         this.a2aMetrics = metrics;
     }

@@ -56,7 +56,6 @@ public class A2aMetricGroupTest
             "a2a.agent.cards.extended.get", "a2a.agent.cards.extended.get.duration",
             "a2a.tasks.state.completed", "a2a.tasks.state.failed",
             "a2a.tasks.state.canceled", "a2a.tasks.state.rejected",
-            "a2a.reset.bearer", "a2a.reset.error",
             "a2a.active.requests"));
     }
 
@@ -65,6 +64,8 @@ public class A2aMetricGroupTest
     {
         MetricGroup metricGroup = new A2aMetricGroup(config);
 
+        assertThat(metricGroup.supply("a2a.reset.bearer"), nullValue());
+        assertThat(metricGroup.supply("a2a.reset.error"), nullValue());
         assertThat(metricGroup.supply("a2a.unknown"), nullValue());
         assertThat(metricGroup.name(), equalTo("a2a"));
     }
@@ -121,19 +122,6 @@ public class A2aMetricGroupTest
     }
 
     @Test
-    public void shouldResolveResetCounter()
-    {
-        MetricGroup metricGroup = new A2aMetricGroup(config);
-
-        Metric metric = metricGroup.supply("a2a.reset.bearer");
-
-        assertThat(metric.name(), equalTo("a2a.reset.bearer"));
-        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
-        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
-        assertThat(metric.description(), equalTo("A2A streams reset with bearer challenge"));
-    }
-
-    @Test
     public void shouldResolveActiveRequestsGauge()
     {
         MetricGroup metricGroup = new A2aMetricGroup(config);
@@ -167,8 +155,6 @@ public class A2aMetricGroupTest
 
         assertThat(metricGroup.supply("a2a.tasks.state.completed").supply(engine).direction(),
             equalTo(MetricContext.Direction.BOTH));
-        assertThat(metricGroup.supply("a2a.reset.error").supply(engine).direction(),
-            equalTo(MetricContext.Direction.RECEIVED));
         assertThat(metricGroup.supply("a2a.active.requests").supply(engine).direction(),
             equalTo(MetricContext.Direction.BOTH));
     }

@@ -522,8 +522,6 @@
                         "a2a.tasks.state.failed",
                         "a2a.tasks.state.canceled",
                         "a2a.tasks.state.rejected",
-                        "a2a.reset.bearer",
-                        "a2a.reset.error",
                         "a2a.active.requests",
                         "grpc.request.size",
                         "grpc.response.size",

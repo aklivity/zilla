@@ -18,8 +18,6 @@ name: test
 telemetry:
     metrics:
         - a2a.messages.send
-        - a2a.reset.bearer
-        - a2a.reset.error
         - a2a.active.requests
     exporters:
         exporter0:
@@ -30,14 +28,6 @@ telemetry:
                       binding: app0
                       kind: counter
                       value: 1
-                    - name: a2a.reset.bearer
-                      binding: app0
-                      kind: counter
-                      value: 1
-                    - name: a2a.reset.error
-                      binding: app0
-                      kind: counter
-                      value: 0
                     - name: a2a.active.requests
                       binding: app0
                       kind: gauge

@@ -142,16 +142,6 @@
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.reset.bearer"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.reset.error"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
     "value": "a2a.active.requests"
   }
 ]

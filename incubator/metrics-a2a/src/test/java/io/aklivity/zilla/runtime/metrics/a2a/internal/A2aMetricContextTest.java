@@ -34,7 +34,6 @@ import io.aklivity.zilla.runtime.engine.Configuration;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.metrics.a2a.internal.types.A2aTaskState;
-import io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBearerError;
 import io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW;
 import io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aDataExFW;
 import io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aEndExFW;
@@ -332,29 +331,6 @@ public class A2aMetricContextTest
         data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
 
         assertThat(recorded, equalTo(List.of()));
-    }
-
-    @Test
-    public void shouldCountResetByKind()
-    {
-        handler = handler("a2a.reset.bearer");
-        reset(INITIAL_ID, 1_000L, r -> r.bearer(b -> b.realm("a2a").error(e -> e.set(
-            A2aBearerError.INSUFFICIENT_SCOPE))));
-        reset(INITIAL_ID, 1_000L, r -> r.error(e -> e.code(-32008).message("denied")));
-        reset(INITIAL_ID, 1_000L, null);
-
-        assertThat(recorded, equalTo(List.of(1L)));
-    }
-
-    @Test
-    public void shouldCountErrorReset()
-    {
-        handler = handler("a2a.reset.error");
-        reset(INITIAL_ID, 1_000L, r -> r.bearer(b -> b.realm("a2a").error(e -> e.set(
-            A2aBearerError.INVALID_TOKEN))));
-        reset(INITIAL_ID, 1_000L, r -> r.error(e -> e.code(-32008).message("denied")));
-
-        assertThat(recorded, equalTo(List.of(1L)));
     }
 
     @Test

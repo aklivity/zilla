@@ -19,8 +19,6 @@ telemetry:
     metrics:
         - a2a.messages.send
         - a2a.messages.send.duration
-        - a2a.reset.bearer
-        - a2a.reset.error
     exporters:
         exporter0:
             type: test
@@ -32,14 +30,6 @@ telemetry:
                       attributes:
                           outcome: "error"
                       value: 1
-                    - name: a2a.reset.error
-                      binding: app0
-                      kind: counter
-                      value: 1
-                    - name: a2a.reset.bearer
-                      binding: app0
-                      kind: counter
-                      value: 0
 bindings:
     app0:
         type: test
