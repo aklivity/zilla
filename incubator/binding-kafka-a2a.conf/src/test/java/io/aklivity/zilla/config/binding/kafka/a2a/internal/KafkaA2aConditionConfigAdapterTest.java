@@ -65,7 +65,7 @@ public class KafkaA2aConditionConfigAdapterTest
     }
 
     @Test
-    public void shouldReadConditionWithRequiredOnly()
+    public void shouldReadConditionWithTopicAndReplyTo()
     {
         String yaml =
             """
@@ -79,6 +79,34 @@ public class KafkaA2aConditionConfigAdapterTest
         assertThat(condition.replyTo, equalTo("a2a-replies"));
         assertThat(condition.agent, nullValue());
         assertThat(condition.operation, nullValue());
+    }
+
+    @Test
+    public void shouldReadConditionWithReplyToOnly()
+    {
+        String yaml =
+            """
+            reply-to: a2a-replies
+            """;
+
+        KafkaA2aConditionConfig condition = jsonb.fromJson(yaml, KafkaA2aConditionConfig.class);
+
+        assertThat(condition.topic, nullValue());
+        assertThat(condition.replyTo, equalTo("a2a-replies"));
+    }
+
+    @Test
+    public void shouldReadConditionWithTopicOnly()
+    {
+        String yaml =
+            """
+            topic: a2a-requests
+            """;
+
+        KafkaA2aConditionConfig condition = jsonb.fromJson(yaml, KafkaA2aConditionConfig.class);
+
+        assertThat(condition.topic, equalTo("a2a-requests"));
+        assertThat(condition.replyTo, nullValue());
     }
 
     @Test
@@ -112,7 +140,7 @@ public class KafkaA2aConditionConfigAdapterTest
     }
 
     @Test
-    public void shouldWriteConditionWithRequiredOnly()
+    public void shouldWriteConditionWithTopicAndReplyTo()
     {
         KafkaA2aConditionConfig condition = KafkaA2aConditionConfig.builder()
             .topic("a2a-requests")
@@ -122,6 +150,19 @@ public class KafkaA2aConditionConfigAdapterTest
         assertThat(jsonb.toJson(condition), equalTo(
             """
             topic: a2a-requests
+            reply-to: a2a-replies
+            """));
+    }
+
+    @Test
+    public void shouldWriteConditionWithReplyToOnly()
+    {
+        KafkaA2aConditionConfig condition = KafkaA2aConditionConfig.builder()
+            .replyTo("a2a-replies")
+            .build();
+
+        assertThat(jsonb.toJson(condition), equalTo(
+            """
             reply-to: a2a-replies
             """));
     }

@@ -17,6 +17,7 @@ package io.aklivity.zilla.config.binding.a2a.kafka.internal;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
+import jakarta.json.JsonValue;
 
 import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaAuthorizationConfig;
 import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaCorrelationConfig;
@@ -36,6 +37,9 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     private static final String CORRELATION_HEADERS_REPLY_TO_NAME = "reply-to";
     private static final String CORRELATION_HEADERS_EXTENSIONS_NAME = "extensions";
     private static final String CORRELATION_HEADERS_CREDENTIALS_NAME = "credentials";
+    private static final String CORRELATION_TOPICS_NAME = "topics";
+    private static final String CORRELATION_TOPICS_REQUESTS_NAME = "requests";
+    private static final String CORRELATION_TOPICS_REPLIES_NAME = "replies";
 
     private static final A2aKafkaCorrelationConfig CORRELATION_DEFAULT = A2aKafkaOptionsConfig.DEFAULT.correlation;
 
@@ -83,8 +87,31 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
                 newHeaders.add(CORRELATION_HEADERS_CREDENTIALS_NAME, correlation.credentials);
             }
 
+            JsonObjectBuilder newTopics = Json.createObjectBuilder();
+
+            if (!CORRELATION_DEFAULT.requestsTopic.equals(correlation.requestsTopic))
+            {
+                newTopics.add(CORRELATION_TOPICS_REQUESTS_NAME, correlation.requestsTopic);
+            }
+
+            if (!CORRELATION_DEFAULT.repliesTopic.equals(correlation.repliesTopic))
+            {
+                newTopics.add(CORRELATION_TOPICS_REPLIES_NAME, correlation.repliesTopic);
+            }
+
             JsonObjectBuilder newCorrelation = Json.createObjectBuilder();
-            newCorrelation.add(CORRELATION_HEADERS_NAME, newHeaders);
+
+            final JsonObject headersObject = newHeaders.build();
+            if (!headersObject.isEmpty())
+            {
+                newCorrelation.add(CORRELATION_HEADERS_NAME, headersObject);
+            }
+
+            final JsonObject topicsObject = newTopics.build();
+            if (!topicsObject.isEmpty())
+            {
+                newCorrelation.add(CORRELATION_TOPICS_NAME, topicsObject);
+            }
 
             object.add(CORRELATION_NAME, newCorrelation);
         }
@@ -109,9 +136,15 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
         if (object.containsKey(CORRELATION_NAME))
         {
             JsonObject correlation = object.getJsonObject(CORRELATION_NAME);
-            if (correlation.containsKey(CORRELATION_HEADERS_NAME))
+            if (correlation.containsKey(CORRELATION_HEADERS_NAME) ||
+                correlation.containsKey(CORRELATION_TOPICS_NAME))
             {
-                JsonObject headers = correlation.getJsonObject(CORRELATION_HEADERS_NAME);
+                JsonObject headers = correlation.containsKey(CORRELATION_HEADERS_NAME)
+                    ? correlation.getJsonObject(CORRELATION_HEADERS_NAME)
+                    : JsonValue.EMPTY_JSON_OBJECT;
+                JsonObject topics = correlation.containsKey(CORRELATION_TOPICS_NAME)
+                    ? correlation.getJsonObject(CORRELATION_TOPICS_NAME)
+                    : JsonValue.EMPTY_JSON_OBJECT;
 
                 newCorrelation = A2aKafkaCorrelationConfig.builder()
                     .operation(headers.getString(CORRELATION_HEADERS_OPERATION_NAME, CORRELATION_DEFAULT.operation))
@@ -121,6 +154,8 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
                     .replyTo(headers.getString(CORRELATION_HEADERS_REPLY_TO_NAME, CORRELATION_DEFAULT.replyTo))
                     .extensions(headers.getString(CORRELATION_HEADERS_EXTENSIONS_NAME, CORRELATION_DEFAULT.extensions))
                     .credentials(headers.getString(CORRELATION_HEADERS_CREDENTIALS_NAME, CORRELATION_DEFAULT.credentials))
+                    .requestsTopic(topics.getString(CORRELATION_TOPICS_REQUESTS_NAME, CORRELATION_DEFAULT.requestsTopic))
+                    .repliesTopic(topics.getString(CORRELATION_TOPICS_REPLIES_NAME, CORRELATION_DEFAULT.repliesTopic))
                     .build();
             }
         }

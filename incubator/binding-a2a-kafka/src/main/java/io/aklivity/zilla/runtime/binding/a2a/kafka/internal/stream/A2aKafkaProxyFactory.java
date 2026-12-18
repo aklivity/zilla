@@ -262,7 +262,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
         MessageConsumer newStream = null;
 
-        if (route != null && route.with.replyTo != null)
+        if (route != null)
         {
             final A2aKafkaCorrelationConfig correlation = binding.options.correlation;
             final String correlationId = supplyCorrelationId.get();

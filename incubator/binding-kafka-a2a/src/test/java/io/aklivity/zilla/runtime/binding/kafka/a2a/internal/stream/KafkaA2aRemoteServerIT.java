@@ -80,6 +80,26 @@ public class KafkaA2aRemoteServerIT
     }
 
     @Test
+    @Configuration("remote.server.when.topic.optional.yaml")
+    @Specification({
+        "${kafka}/send.message/server",
+        "${app}/send.message/server"})
+    public void shouldSendMessageFromDefaultRequestsTopic() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.when.optional.yaml")
+    @Specification({
+        "${kafka}/send.message.unfiltered/server",
+        "${app}/send.message/server"})
+    public void shouldSendMessageUnfiltered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("remote.server.yaml")
     @Specification({
         "${kafka}/send.message.consumer.aborted/server",

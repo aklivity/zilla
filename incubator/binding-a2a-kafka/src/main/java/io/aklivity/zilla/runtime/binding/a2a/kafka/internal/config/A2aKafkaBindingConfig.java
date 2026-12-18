@@ -57,7 +57,9 @@ public final class A2aKafkaBindingConfig
         this.credentialsExpression = Optional.ofNullable(options.authorization)
             .map(a -> a.credentials)
             .orElse(null);
-        this.routes = binding.routes.stream().map(A2aKafkaRouteConfig::new).collect(toList());
+        this.routes = binding.routes.stream()
+            .map(r -> new A2aKafkaRouteConfig(r, options.correlation))
+            .collect(toList());
     }
 
     public A2aKafkaRouteConfig resolve(

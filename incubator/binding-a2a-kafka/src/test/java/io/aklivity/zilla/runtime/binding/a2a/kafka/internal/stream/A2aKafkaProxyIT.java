@@ -66,6 +66,16 @@ public class A2aKafkaProxyIT
     }
 
     @Test
+    @Configuration("proxy.route.with.defaults.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${kafka}/send.message/server"})
+    public void shouldSendMessageToDefaultTopics() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.metrics.yaml")
     @Specification({
         "${app}/send.message/client",

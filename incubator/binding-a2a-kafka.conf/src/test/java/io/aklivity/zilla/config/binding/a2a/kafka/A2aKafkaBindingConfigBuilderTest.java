@@ -19,6 +19,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
+import static org.hamcrest.Matchers.nullValue;
 
 import org.junit.Test;
 
@@ -40,6 +41,8 @@ public class A2aKafkaBindingConfigBuilderTest
                     .agent("x-agent")
                     .correlationId("x-correlation-id")
                     .replyTo("x-reply-to")
+                    .requestsTopic("x-requests")
+                    .repliesTopic("x-replies")
                     .build()
                 .build()
             .route()
@@ -65,6 +68,8 @@ public class A2aKafkaBindingConfigBuilderTest
         assertThat(options.correlation.agent, equalTo("x-agent"));
         assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
+        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
+        assertThat(options.correlation.repliesTopic, equalTo("x-replies"));
 
         assertThat(binding.routes, hasSize(1));
         assertThat(binding.routes.get(0).exit, equalTo("kafka0"));
@@ -103,8 +108,25 @@ public class A2aKafkaBindingConfigBuilderTest
         assertThat(options.correlation.agent, equalTo("zilla:agent"));
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
+        assertThat(options.correlation.requestsTopic, equalTo("a2a-requests"));
+        assertThat(options.correlation.repliesTopic, equalTo("a2a-replies"));
 
         A2aKafkaWithConfig with = (A2aKafkaWithConfig) binding.routes.get(0).with;
         assertThat(with.acks, equalTo("in_sync_replicas"));
+    }
+
+    @Test
+    public void shouldBuildProxyBindingWithoutWith()
+    {
+        A2aKafkaBindingConfig binding = A2aKafkaBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.PROXY)
+            .route()
+                .exit("kafka0")
+                .build()
+            .build();
+
+        assertThat(binding.routes.get(0).with, nullValue());
     }
 }

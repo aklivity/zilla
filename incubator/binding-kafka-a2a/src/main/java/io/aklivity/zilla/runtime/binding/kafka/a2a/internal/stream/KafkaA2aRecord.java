@@ -69,6 +69,11 @@ final class KafkaA2aRecord
         }
     }
 
+    boolean hasHeaders()
+    {
+        return !names.isEmpty();
+    }
+
     void filterHeaders(
         KafkaFilterFW.Builder builder)
     {

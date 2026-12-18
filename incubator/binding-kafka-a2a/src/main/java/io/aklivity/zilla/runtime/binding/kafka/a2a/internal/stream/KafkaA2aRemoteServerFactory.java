@@ -60,6 +60,7 @@ import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.FlushFW
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaBeginExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaFlushExFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaMergedBeginExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
@@ -330,16 +331,26 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
                 final KafkaBeginExFW beginEx = kafkaBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                     .typeId(kafkaTypeId)
-                    .merged(m -> m
-                        .capabilities(c -> c.set(FETCH_ONLY))
-                        .topic(topic)
-                        .groupId(groupId)
-                        .partitionsItem(p -> p.partitionId(-1).partitionOffset(-2L))
-                        .filtersItem(filter::filterHeaders))
+                    .merged(this::mergedBegin)
                     .build();
 
                 kafka = newStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck, state,
                     initialMax, traceId, authorization, affinity, beginEx);
+            }
+        }
+
+        private void mergedBegin(
+            KafkaMergedBeginExFW.Builder merged)
+        {
+            merged
+                .capabilities(c -> c.set(FETCH_ONLY))
+                .topic(topic)
+                .groupId(groupId)
+                .partitionsItem(p -> p.partitionId(-1).partitionOffset(-2L));
+
+            if (filter.hasHeaders())
+            {
+                merged.filtersItem(filter::filterHeaders);
             }
         }
 

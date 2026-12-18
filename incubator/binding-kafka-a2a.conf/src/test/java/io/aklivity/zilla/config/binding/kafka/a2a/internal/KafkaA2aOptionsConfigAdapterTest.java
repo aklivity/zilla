@@ -60,6 +60,8 @@ public class KafkaA2aOptionsConfigAdapterTest
                 reply-to: x-reply-to
                 extensions: x-extensions
                 credentials: x-credentials
+              topics:
+                requests: x-requests
             """;
 
         KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
@@ -72,6 +74,7 @@ public class KafkaA2aOptionsConfigAdapterTest
         assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
         assertThat(options.correlation.extensions, equalTo("x-extensions"));
         assertThat(options.correlation.credentials, equalTo("x-credentials"));
+        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
     }
 
     @Test
@@ -88,6 +91,28 @@ public class KafkaA2aOptionsConfigAdapterTest
 
         assertThat(options.correlation.operation, equalTo("zilla:operation"));
         assertThat(options.correlation.agent, equalTo("x-agent"));
+        assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
+        assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
+        assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
+        assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
+        assertThat(options.correlation.requestsTopic, equalTo("a2a-requests"));
+    }
+
+    @Test
+    public void shouldReadOptionsWithTopicsOnly()
+    {
+        String yaml =
+            """
+            correlation:
+              topics:
+                requests: x-requests
+            """;
+
+        KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
+
+        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
+        assertThat(options.correlation.operation, equalTo("zilla:operation"));
+        assertThat(options.correlation.agent, equalTo("zilla:agent"));
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
@@ -185,7 +210,7 @@ public class KafkaA2aOptionsConfigAdapterTest
     }
 
     @Test
-    public void shouldReadOptionsWithoutCorrelationHeaders()
+    public void shouldReadOptionsWithEmptyCorrelation()
     {
         String yaml =
             """
@@ -228,6 +253,47 @@ public class KafkaA2aOptionsConfigAdapterTest
                 credentials: x-credentials
             entry:
               acks: none
+            """));
+    }
+
+    @Test
+    public void shouldWriteOptionsWithTopics()
+    {
+        KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
+            .correlation()
+                .requestsTopic("x-requests")
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+            """
+            correlation:
+              topics:
+                requests: x-requests
+            """));
+    }
+
+    @Test
+    public void shouldWriteOptionsWithHeadersAndTopics()
+    {
+        KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
+            .correlation()
+                .agent("x-agent")
+                .requestsTopic("x-requests")
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+            """
+            correlation:
+              headers:
+                agent: x-agent
+              topics:
+                requests: x-requests
             """));
     }
 

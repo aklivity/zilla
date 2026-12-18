@@ -79,7 +79,9 @@ public final class KafkaA2aBindingConfig
             .map(a -> a.credentials)
             .map(c -> Pattern.compile(c.replace(CREDENTIALS_PLACEHOLDER, "(?<credentials>[^\\s]+)")))
             .orElse(null);
-        this.routes = binding.routes.stream().map(KafkaA2aRouteConfig::new).collect(toList());
+        this.routes = binding.routes.stream()
+            .map(r -> new KafkaA2aRouteConfig(r, options.correlation))
+            .collect(toList());
     }
 
     public long authorize(

@@ -82,6 +82,54 @@ public class SchemaTest
         assertThat(config, not(nullValue()));
     }
 
+    @Test
+    public void shouldValidateProxyCorrelationOptional()
+    {
+        JsonObject config = schema.validate("proxy.correlation.optional.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyCorrelationTopics()
+    {
+        JsonObject config = schema.validate("proxy.correlation.topics.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRouteWithOptional()
+    {
+        JsonObject config = schema.validate("proxy.route.with.optional.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRouteWithDefaults()
+    {
+        JsonObject config = schema.validate("proxy.route.with.defaults.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRouteTopicOptional()
+    {
+        JsonObject config = schema.validate("proxy.route.topic.optional.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRouteReplyToOptional()
+    {
+        JsonObject config = schema.validate("proxy.route.reply-to.optional.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
     @Test(expected = JsonException.class)
     public void shouldRejectProxyKind()
     {
@@ -107,15 +155,9 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectProxyRouteTopicMissing()
+    public void shouldRejectProxyCorrelationTopicsUnknown()
     {
-        schema.validate("proxy.route.topic.required.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
-    public void shouldRejectProxyRouteReplyToMissing()
-    {
-        schema.validate("proxy.route.reply-to.required.invalid.yaml");
+        schema.validate("proxy.correlation.topics.unknown.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

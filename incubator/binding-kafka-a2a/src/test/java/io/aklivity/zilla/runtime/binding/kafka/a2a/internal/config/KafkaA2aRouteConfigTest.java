@@ -16,11 +16,16 @@ package io.aklivity.zilla.runtime.binding.kafka.a2a.internal.config;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.hasSize;
+import static org.hamcrest.Matchers.nullValue;
 
 import java.util.function.UnaryOperator;
 
 import org.junit.Test;
 
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aConditionConfig;
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aCorrelationConfig;
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 
@@ -53,6 +58,67 @@ public class KafkaA2aRouteConfigTest
         assertThat(route.authorized(UNAUTHORIZED), equalTo(false));
     }
 
+    @Test
+    public void shouldConsumeDefaultRequestsTopicWhenWhenOmitted()
+    {
+        final RouteConfig config = RouteConfig.builder()
+            .exit("a2a0")
+            .build();
+
+        final KafkaA2aRouteConfig route = new KafkaA2aRouteConfig(config, KafkaA2aOptionsConfig.DEFAULT.correlation);
+
+        assertThat(route.when, hasSize(1));
+        assertThat(route.when.get(0).topic, equalTo("a2a-requests"));
+        assertThat(route.when.get(0).replyTo, nullValue());
+        assertThat(route.when.get(0).agent, nullValue());
+        assertThat(route.when.get(0).operation, nullValue());
+    }
+
+    @Test
+    public void shouldConsumeDefaultRequestsTopicWhenTopicOmitted()
+    {
+        final KafkaA2aRouteConfig route = route(KafkaA2aConditionConfig.builder()
+            .replyTo("a2a-replies")
+            .agent("weather")
+            .operation("SendMessage")
+            .build(), KafkaA2aOptionsConfig.DEFAULT.correlation);
+
+        assertThat(route.when, hasSize(1));
+        assertThat(route.when.get(0).topic, equalTo("a2a-requests"));
+        assertThat(route.when.get(0).replyTo, equalTo("a2a-replies"));
+        assertThat(route.when.get(0).agent, equalTo("weather"));
+        assertThat(route.when.get(0).operation, equalTo("SendMessage"));
+    }
+
+    @Test
+    public void shouldConsumeCorrelationRequestsTopicWhenTopicOmitted()
+    {
+        final KafkaA2aCorrelationConfig correlation = KafkaA2aCorrelationConfig.builder()
+            .requestsTopic("x-requests")
+            .build();
+
+        final KafkaA2aRouteConfig route = route(KafkaA2aConditionConfig.builder()
+            .replyTo("a2a-replies")
+            .build(), correlation);
+
+        assertThat(route.when.get(0).topic, equalTo("x-requests"));
+    }
+
+    @Test
+    public void shouldConsumeConditionTopicOverridingCorrelationRequestsTopic()
+    {
+        final KafkaA2aCorrelationConfig correlation = KafkaA2aCorrelationConfig.builder()
+            .requestsTopic("x-requests")
+            .build();
+
+        final KafkaA2aRouteConfig route = route(KafkaA2aConditionConfig.builder()
+            .topic("weather-requests")
+            .replyTo("a2a-replies")
+            .build(), correlation);
+
+        assertThat(route.when.get(0).topic, equalTo("weather-requests"));
+    }
+
     private static KafkaA2aRouteConfig route(
         LongObjectPredicate<UnaryOperator<String>> authorized)
     {
@@ -61,6 +127,18 @@ public class KafkaA2aRouteConfigTest
             .build();
         config.authorized = authorized;
 
-        return new KafkaA2aRouteConfig(config);
+        return new KafkaA2aRouteConfig(config, KafkaA2aOptionsConfig.DEFAULT.correlation);
+    }
+
+    private static KafkaA2aRouteConfig route(
+        KafkaA2aConditionConfig condition,
+        KafkaA2aCorrelationConfig correlation)
+    {
+        final RouteConfig config = RouteConfig.builder()
+            .exit("a2a0")
+            .when(condition)
+            .build();
+
+        return new KafkaA2aRouteConfig(config, correlation);
     }
 }

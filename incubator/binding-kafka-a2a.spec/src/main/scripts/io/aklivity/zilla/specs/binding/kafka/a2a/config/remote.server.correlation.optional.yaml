@@ -20,7 +20,7 @@ bindings:
     type: kafka-a2a
     kind: remote_server
     entry: kafka0
+    options:
+      correlation: {}
     routes:
       - exit: a2a0
-        when:
-          - reply-to: a2a-replies

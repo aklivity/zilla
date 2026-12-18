@@ -25,8 +25,7 @@ bindings:
           credentials: "Bearer {credentials}"
     routes:
       - when:
-          - topic: a2a-requests
-            reply-to: a2a-replies
+          - reply-to: a2a-replies
         exit: west_weather_client
   west_weather_client:
     type: a2a

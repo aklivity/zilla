@@ -44,6 +44,7 @@ public class KafkaA2aBindingConfigBuilderTest
                     .correlationId("x-correlation-id")
                     .replyTo("x-reply-to")
                     .extensions("x-extensions")
+                    .requestsTopic("x-requests")
                     .build()
                 .build()
             .route()
@@ -68,6 +69,7 @@ public class KafkaA2aBindingConfigBuilderTest
         assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
         assertThat(options.correlation.extensions, equalTo("x-extensions"));
+        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
 
         assertThat(binding.routes, hasSize(1));
         assertThat(binding.routes.get(0).exit, equalTo("a2a0"));
@@ -101,5 +103,6 @@ public class KafkaA2aBindingConfigBuilderTest
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
+        assertThat(options.correlation.requestsTopic, equalTo("a2a-requests"));
     }
 }

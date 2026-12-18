@@ -47,6 +47,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.unfiltered/client",
+        "${kafka}/send.message.unfiltered/server"})
+    public void shouldSendMessageUnfiltered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.consumer.aborted/client",
         "${kafka}/send.message.consumer.aborted/server"})
     public void shouldSendMessageAfterConsumerAborted() throws Exception

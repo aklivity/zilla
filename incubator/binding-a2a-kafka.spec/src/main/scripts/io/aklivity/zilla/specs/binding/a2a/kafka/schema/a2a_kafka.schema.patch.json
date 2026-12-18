@@ -92,11 +92,25 @@
                                             }
                                         },
                                         "additionalProperties": false
+                                    },
+                                    "topics": {
+                                        "title": "Correlation Kafka Topics",
+                                        "type": "object",
+                                        "properties": {
+                                            "requests": {
+                                                "title": "Requests Topic",
+                                                "type": "string",
+                                                "default": "a2a-requests"
+                                            },
+                                            "replies": {
+                                                "title": "Replies Topic",
+                                                "type": "string",
+                                                "default": "a2a-replies"
+                                            }
+                                        },
+                                        "additionalProperties": false
                                     }
                                 },
-                                "required": [
-                                    "headers"
-                                ],
                                 "additionalProperties": false
                             }
                         },
@@ -192,16 +206,9 @@
                                             "type": "string"
                                         }
                                     },
-                                    "additionalProperties": false,
-                                    "required": [
-                                        "topic",
-                                        "reply-to"
-                                    ]
+                                    "additionalProperties": false
                                 }
-                            },
-                            "required": [
-                                "with"
-                            ]
+                            }
                         }
                     },
                     "exit": false

@@ -28,7 +28,8 @@ public final class KafkaA2aOptionsConfig extends OptionsConfig
                 KafkaA2aCorrelationConfig.CORRELATION_ID_DEFAULT,
                 KafkaA2aCorrelationConfig.REPLY_TO_DEFAULT,
                 KafkaA2aCorrelationConfig.EXTENSIONS_DEFAULT,
-                KafkaA2aCorrelationConfig.CREDENTIALS_DEFAULT),
+                KafkaA2aCorrelationConfig.CREDENTIALS_DEFAULT,
+                KafkaA2aCorrelationConfig.REQUESTS_TOPIC_DEFAULT),
             null,
             null);
 

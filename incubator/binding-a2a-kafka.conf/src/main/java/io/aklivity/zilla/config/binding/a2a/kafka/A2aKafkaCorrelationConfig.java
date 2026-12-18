@@ -26,6 +26,8 @@ public final class A2aKafkaCorrelationConfig extends Config
     public static final String REPLY_TO_DEFAULT = "zilla:reply-to";
     public static final String EXTENSIONS_DEFAULT = "zilla:extensions";
     public static final String CREDENTIALS_DEFAULT = "zilla:credentials";
+    public static final String REQUESTS_TOPIC_DEFAULT = "a2a-requests";
+    public static final String REPLIES_TOPIC_DEFAULT = "a2a-replies";
 
     public final String operation;
     public final String agent;
@@ -33,6 +35,8 @@ public final class A2aKafkaCorrelationConfig extends Config
     public final String replyTo;
     public final String extensions;
     public final String credentials;
+    public final String requestsTopic;
+    public final String repliesTopic;
 
     public static A2aKafkaCorrelationConfigBuilder<A2aKafkaCorrelationConfig> builder()
     {
@@ -51,7 +55,9 @@ public final class A2aKafkaCorrelationConfig extends Config
         String correlationId,
         String replyTo,
         String extensions,
-        String credentials)
+        String credentials,
+        String requestsTopic,
+        String repliesTopic)
     {
         this.operation = operation;
         this.agent = agent;
@@ -59,5 +65,7 @@ public final class A2aKafkaCorrelationConfig extends Config
         this.replyTo = replyTo;
         this.extensions = extensions;
         this.credentials = credentials;
+        this.requestsTopic = requestsTopic;
+        this.repliesTopic = repliesTopic;
     }
 }

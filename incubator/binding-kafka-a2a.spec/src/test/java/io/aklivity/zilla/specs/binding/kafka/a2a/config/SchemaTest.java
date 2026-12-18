@@ -74,6 +74,46 @@ public class SchemaTest
         assertThat(config, not(nullValue()));
     }
 
+    @Test
+    public void shouldValidateRemoteServerCorrelationOptional()
+    {
+        JsonObject config = schema.validate("remote.server.correlation.optional.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateRemoteServerCorrelationTopics()
+    {
+        JsonObject config = schema.validate("remote.server.correlation.topics.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateRemoteServerWhenOptional()
+    {
+        JsonObject config = schema.validate("remote.server.when.optional.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateRemoteServerWhenTopicOptional()
+    {
+        JsonObject config = schema.validate("remote.server.when.topic.optional.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateRemoteServerWhenReplyToOptional()
+    {
+        JsonObject config = schema.validate("remote.server.when.reply-to.optional.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
     @Test(expected = JsonException.class)
     public void shouldRejectRemoteServerKind()
     {
@@ -99,15 +139,9 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectRemoteServerWhenTopicMissing()
+    public void shouldRejectRemoteServerCorrelationTopicsReplies()
     {
-        schema.validate("remote.server.when.topic.required.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
-    public void shouldRejectRemoteServerWhenReplyToMissing()
-    {
-        schema.validate("remote.server.when.reply-to.required.invalid.yaml");
+        schema.validate("remote.server.correlation.topics.replies.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
