@@ -2955,6 +2955,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final UnsafeBufferEx payloadBuffer = new UnsafeBufferEx(new byte[0]);
         private final Deque<Outbound> queue = new ArrayDeque<>();
         private final Deque<Outbound> unacknowledged = new ArrayDeque<>();
+        private Outbound extensionOutbound;
+        private int extensionDeferred;
+        private final Consumer<MqttPublishDataExFW.Builder> publishExtension = this::buildPublishExtension;
 
         private int initialPad;
         private long idleId = Signaler.NO_CANCEL_ID;
@@ -3114,25 +3117,32 @@ public final class MqttCacheFactory implements MqttStreamFactory
             Outbound outbound,
             int deferred)
         {
-            final MqttPublishDataExFW publish = outbound.message.publish();
+            extensionOutbound = outbound;
+            extensionDeferred = deferred;
 
             return mqttDataExRW.wrap(dataExtBuffer, 0, dataExtBuffer.capacity())
                 .typeId(mqttTypeId)
-                .publish(b ->
-                {
-                    b.deferred(deferred).qos(qos).flags(retain);
-                    if (outbound.packetId != NO_PACKET_ID)
-                    {
-                        b.packetId(outbound.packetId);
-                    }
-                    b.expiryInterval(publish.expiryInterval());
-                    b.contentType(publish.contentType());
-                    b.format(f -> f.set(publish.format().get()));
-                    b.responseTopic(publish.responseTopic());
-                    b.correlation(c -> c.bytes(publish.correlation().bytes()));
-                    b.properties(ps -> publish.properties().forEach(p -> ps.item(i -> i.key(p.key()).value(p.value()))));
-                })
+                .publish(publishExtension)
                 .build();
+        }
+
+        private void buildPublishExtension(
+            MqttPublishDataExFW.Builder builder)
+        {
+            final Outbound outbound = extensionOutbound;
+            final MqttPublishDataExFW publish = outbound.message.publish();
+
+            builder.deferred(extensionDeferred).qos(qos).flags(retain);
+            if (outbound.packetId != NO_PACKET_ID)
+            {
+                builder.packetId(outbound.packetId);
+            }
+            builder.expiryInterval(publish.expiryInterval());
+            builder.contentType(publish.contentType());
+            builder.format(publish.format());
+            builder.responseTopic(publish.responseTopic());
+            builder.correlation(publish.correlation());
+            builder.properties(publish.properties());
         }
 
         private void doInitialAbort(
@@ -3234,6 +3244,9 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final long owner;
         private final Deque<Outbound> queue = new ArrayDeque<>();
         private final Deque<Outbound> unacknowledged = new ArrayDeque<>();
+        private Outbound extensionOutbound;
+        private int extensionDeferred;
+        private final Consumer<MqttPublishDataExFW.Builder> publishExtension = this::buildPublishExtension;
         private final Int2ObjectHashMap<Outbound> inFlight = new Int2ObjectHashMap<>();
 
         private int initialPad;
@@ -3346,27 +3359,34 @@ public final class MqttCacheFactory implements MqttStreamFactory
             Outbound outbound,
             int deferred)
         {
-            final Message message = outbound.message;
-            final MqttPublishDataExFW publish = message.publish();
+            extensionOutbound = outbound;
+            extensionDeferred = deferred;
 
             return mqttDataExRW.wrap(dataExtBuffer, 0, dataExtBuffer.capacity())
                 .typeId(mqttTypeId)
-                .publish(b ->
-                {
-                    b.deferred(deferred).topic(message.topicFW)
-                        .qos(publish.qos()).flags(message.flags & RETAIN_FLAG);
-                    if (outbound.packetId != NO_PACKET_ID)
-                    {
-                        b.packetId(outbound.packetId);
-                    }
-                    b.expiryInterval(publish.expiryInterval());
-                    b.contentType(publish.contentType());
-                    b.format(f -> f.set(publish.format().get()));
-                    b.responseTopic(publish.responseTopic());
-                    b.correlation(c -> c.bytes(publish.correlation().bytes()));
-                    b.properties(ps -> publish.properties().forEach(p -> ps.item(i -> i.key(p.key()).value(p.value()))));
-                })
+                .publish(publishExtension)
                 .build();
+        }
+
+        private void buildPublishExtension(
+            MqttPublishDataExFW.Builder builder)
+        {
+            final Outbound outbound = extensionOutbound;
+            final Message message = outbound.message;
+            final MqttPublishDataExFW publish = message.publish();
+
+            builder.deferred(extensionDeferred).topic(message.topicFW)
+                .qos(publish.qos()).flags(message.flags & RETAIN_FLAG);
+            if (outbound.packetId != NO_PACKET_ID)
+            {
+                builder.packetId(outbound.packetId);
+            }
+            builder.expiryInterval(publish.expiryInterval());
+            builder.contentType(publish.contentType());
+            builder.format(publish.format());
+            builder.responseTopic(publish.responseTopic());
+            builder.correlation(publish.correlation());
+            builder.properties(publish.properties());
         }
 
         @Override
