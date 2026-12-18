@@ -13,8 +13,7 @@
 # specific language governing permissions and limitations under the License.
 #
 
-connect await RECEIVED_BOOTSTRAP_CONNECTED
-        "zilla://streams/mqtt0"
+connect "zilla://streams/mqtt0"
          option zilla:window 8192
          option zilla:transmission "duplex"      
 

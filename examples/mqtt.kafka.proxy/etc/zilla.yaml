@@ -50,11 +50,6 @@ bindings:
   south_kafka_cache_server:
     type: kafka
     kind: cache_server
-    options:
-      bootstrap:
-        - mqtt-messages
-        - mqtt-retained
-        - mqtt-devices
     exit: south_kafka_client
   south_kafka_client:
     type: kafka
