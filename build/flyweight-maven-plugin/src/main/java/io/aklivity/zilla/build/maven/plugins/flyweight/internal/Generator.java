@@ -170,9 +170,9 @@ public class Generator
         typeSpecs.add(new List8FWGenerator(flyweightType, listType));
         typeSpecs.add(new List0FWGenerator(flyweightType, listType));
         typeSpecs.add(new MapFWGenerator(flyweightType, mapType));
-        typeSpecs.add(new Map8FWGenerator(flyweightType, mapType));
-        typeSpecs.add(new Map16FWGenerator(flyweightType, mapType));
-        typeSpecs.add(new Map32FWGenerator(flyweightType, mapType));
+        typeSpecs.add(new Map8FWGenerator(flyweightType, mapType, accessor));
+        typeSpecs.add(new Map16FWGenerator(flyweightType, mapType, accessor));
+        typeSpecs.add(new Map32FWGenerator(flyweightType, mapType, accessor));
         typeSpecs.add(new BoundedOctetsFlyweightGenerator(flyweightType));
         typeSpecs.add(new BoundedOctets8FlyweightGenerator(flyweightType, boundedOctetsType, accessor));
         typeSpecs.add(new BoundedOctets16FlyweightGenerator(flyweightType, boundedOctetsType, accessor));
