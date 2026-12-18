@@ -46,7 +46,6 @@ import java.time.Clock;
 import java.util.function.Function;
 import java.util.function.IntFunction;
 import java.util.regex.Pattern;
-import java.util.zip.CRC32C;
 
 import jakarta.json.JsonArray;
 import jakarta.json.JsonPatch;
@@ -150,7 +149,7 @@ public final class KafkaCachePartition
     private final MutableDirectBufferEx appendBuf;
     private final IntFunction<long[]> sortSpaceRef;
     private final Node sentinel;
-    private final CRC32C checksum;
+    private final KafkaCacheChecksum checksum;
     private final boolean produceStaging;
 
     private long progress;
@@ -183,7 +182,7 @@ public final class KafkaCachePartition
         this.appendBuf = new UnsafeBufferEx(allocateDirect(appendCapacity));
         this.sortSpaceRef = sortSpaceRef;
         this.sentinel = new Node();
-        this.checksum = new CRC32C();
+        this.checksum = new KafkaCacheChecksum();
         this.produceStaging = false;
         this.progress = OFFSET_HISTORICAL;
     }
@@ -210,7 +209,7 @@ public final class KafkaCachePartition
         this.appendBuf = new UnsafeBufferEx(allocateDirect(appendCapacity));
         this.sortSpaceRef = sortSpaceRef;
         this.sentinel = new Node();
-        this.checksum = new CRC32C();
+        this.checksum = new KafkaCacheChecksum();
         this.produceStaging = false;
         this.progress = OFFSET_HISTORICAL;
     }
@@ -235,7 +234,7 @@ public final class KafkaCachePartition
         this.appendBuf = new UnsafeBufferEx(allocateDirect(appendCapacity));
         this.sortSpaceRef = sortSpaceRef;
         this.sentinel = new Node();
-        this.checksum = new CRC32C();
+        this.checksum = new KafkaCacheChecksum();
         this.produceStaging = true;
         this.progress = OFFSET_HISTORICAL;
         link(KafkaCacheSegment.fileless(clock, location, topic, id, KafkaOffsetType.LIVE.value()), 0);
@@ -1476,7 +1475,7 @@ public final class KafkaCachePartition
         Flyweight keyOrHeader)
     {
         // TODO: compute null key hash in advance
-        return KafkaCacheChecksum.compute(checksum, keyOrHeader.buffer(), keyOrHeader.offset(), keyOrHeader.sizeof());
+        return checksum.compute(keyOrHeader.buffer(), keyOrHeader.offset(), keyOrHeader.sizeof());
     }
 
     // Overrides the already-reserved padded-key region in place with envelope's extracted key, in place of

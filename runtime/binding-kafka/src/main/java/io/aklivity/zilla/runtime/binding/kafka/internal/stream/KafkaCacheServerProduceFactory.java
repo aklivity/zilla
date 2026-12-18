@@ -41,7 +41,6 @@ import java.util.function.LongFunction;
 import java.util.function.LongSupplier;
 import java.util.function.LongToIntFunction;
 import java.util.function.LongUnaryOperator;
-import java.util.zip.CRC32C;
 
 import org.agrona.collections.Int2IntHashMap;
 
@@ -160,7 +159,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
     private final LongFunction<KafkaCacheRoute> supplyCacheRoute;
     private final LongToIntFunction supplyRemoteIndex;
     private final KafkaCacheCursorFactory cursorFactory;
-    private final CRC32C crc32c;
+    private final KafkaCacheChecksum entryChecksum;
     private final int reconnectDelay;
     private final int placementGroups;
     private final int workers;
@@ -240,7 +239,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         this.supplyCacheRoute = supplyCacheRoute;
         this.cursorFactory = new KafkaCacheCursorFactory(writeBuffer.capacity());
         this.supplyRemoteIndex = context::supplyClientIndex;
-        this.crc32c = new CRC32C();
+        this.entryChecksum = new KafkaCacheChecksum();
         this.reconnectDelay = config.cacheServerReconnect();
         this.placementGroups = config.cacheProducePlacementGroups();
         this.workers = ENGINE_WORKERS.getAsInt(config);
@@ -1598,7 +1597,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                         long checksum = 0;
                         if (hasInit(flags) && value != null)
                         {
-                            checksum = KafkaCacheChecksum.compute(crc32c, value.buffer(), value.offset(), value.sizeof());
+                            checksum = entryChecksum.compute(value.buffer(), value.offset(), value.sizeof());
                         }
 
                         switch (flags)

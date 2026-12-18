@@ -26,7 +26,7 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 
 public class KafkaCacheChecksumTest
 {
-    private final CRC32C checksum = new CRC32C();
+    private final KafkaCacheChecksum checksum = new KafkaCacheChecksum();
 
     @Test
     public void shouldComputeChecksumOfRegion() throws Exception
@@ -35,7 +35,7 @@ public class KafkaCacheChecksumTest
         UnsafeBufferEx buffer = new UnsafeBufferEx(shared);
         buffer.putStringWithoutLengthAscii(10, "hello world");
 
-        long actual = KafkaCacheChecksum.compute(checksum, buffer, 16, 5);
+        long actual = checksum.compute(buffer, 16, 5);
 
         CRC32C expected = new CRC32C();
         expected.update("world".getBytes(), 0, 5);
@@ -50,7 +50,7 @@ public class KafkaCacheChecksumTest
         shared.limit(48);
         shared.position(3);
 
-        KafkaCacheChecksum.compute(checksum, buffer, 16, 5);
+        checksum.compute(buffer, 16, 5);
 
         assertEquals(3, shared.position());
         assertEquals(48, shared.limit());
@@ -65,10 +65,68 @@ public class KafkaCacheChecksumTest
         shared.limit(4);
         shared.position(2);
 
-        long actual = KafkaCacheChecksum.compute(checksum, buffer, 16, 5);
+        long actual = checksum.compute(buffer, 16, 5);
 
         CRC32C expected = new CRC32C();
         expected.update("world".getBytes(), 0, 5);
         assertEquals(expected.getValue(), actual);
+    }
+
+    @Test
+    public void shouldComputeChecksumOfEmptyRegion() throws Exception
+    {
+        UnsafeBufferEx buffer = new UnsafeBufferEx(ByteBuffer.allocateDirect(64));
+
+        long actual = checksum.compute(buffer, 16, 0);
+
+        assertEquals(new CRC32C().getValue(), actual);
+    }
+
+    @Test
+    public void shouldComputeChecksumOfRegionLargerThanOneChunk() throws Exception
+    {
+        byte[] bytes = new byte[5000];
+        for (int index = 0; index < bytes.length; index++)
+        {
+            bytes[index] = (byte) (index * 31);
+        }
+        ByteBuffer shared = ByteBuffer.allocateDirect(8192);
+        UnsafeBufferEx buffer = new UnsafeBufferEx(shared);
+        buffer.putBytes(100, bytes);
+
+        long actual = checksum.compute(buffer, 100, bytes.length);
+
+        CRC32C expected = new CRC32C();
+        expected.update(bytes, 0, bytes.length);
+        assertEquals(expected.getValue(), actual);
+    }
+
+    @Test
+    public void shouldComputeChecksumOfHeapBackedRegion() throws Exception
+    {
+        UnsafeBufferEx buffer = new UnsafeBufferEx(ByteBuffer.allocate(64));
+        buffer.putStringWithoutLengthAscii(10, "hello world");
+
+        long actual = checksum.compute(buffer, 16, 5);
+
+        CRC32C expected = new CRC32C();
+        expected.update("world".getBytes(), 0, 5);
+        assertEquals(expected.getValue(), actual);
+    }
+
+    @Test
+    public void shouldComputeIndependentChecksumsFromTheSameInstance() throws Exception
+    {
+        UnsafeBufferEx buffer = new UnsafeBufferEx(ByteBuffer.allocateDirect(64));
+        buffer.putStringWithoutLengthAscii(0, "helloworld");
+
+        long first = checksum.compute(buffer, 0, 5);
+        long second = checksum.compute(buffer, 5, 5);
+        long firstAgain = checksum.compute(buffer, 0, 5);
+
+        assertEquals(first, firstAgain);
+        CRC32C expected = new CRC32C();
+        expected.update("world".getBytes(), 0, 5);
+        assertEquals(expected.getValue(), second);
     }
 }
