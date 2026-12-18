@@ -27,7 +27,6 @@ public final class AguiClientBindingConfig
 {
     public static final String CREDENTIALS_PLACEHOLDER = "{credentials}";
 
-    private static final String DEFAULT_CREDENTIALS = "Bearer " + CREDENTIALS_PLACEHOLDER;
     private static final String DEFAULT_PATH = "/";
 
     public final long id;
@@ -51,9 +50,7 @@ public final class AguiClientBindingConfig
         this.guard = authorization != null
             ? context.supplyGuard(binding.resolveId.applyAsLong(authorization.name))
             : null;
-        this.credentials = authorization != null && authorization.credentials != null
-            ? authorization.credentials
-            : DEFAULT_CREDENTIALS;
+        this.credentials = authorization != null ? authorization.credentials : null;
         this.serverScheme = server.getScheme();
         this.serverAuthority = authorityOf(server);
         this.serverPath = pathOf(server);

@@ -31,8 +31,6 @@ public final class A2aClientBindingConfig
 {
     public static final String CREDENTIALS_PLACEHOLDER = "{credentials}";
 
-    private static final String DEFAULT_CREDENTIALS = "Bearer " + CREDENTIALS_PLACEHOLDER;
-
     public final long id;
     public final GuardHandler guard;
     public final String credentials;
@@ -58,10 +56,8 @@ public final class A2aClientBindingConfig
         this.guard = authorization != null
             ? context.supplyGuard(binding.resolveId.applyAsLong(authorization.name))
             : null;
-        this.credentials = authorization != null && authorization.credentials != null
-            ? authorization.credentials
-            : DEFAULT_CREDENTIALS;
-        this.needsCredentials = this.credentials.contains(CREDENTIALS_PLACEHOLDER);
+        this.credentials = authorization != null ? authorization.credentials : null;
+        this.needsCredentials = this.credentials != null && this.credentials.contains(CREDENTIALS_PLACEHOLDER);
 
         final URI server = options != null && options.server != null ? URI.create(options.server) : null;
         this.serverScheme = server != null ? server.getScheme() : null;

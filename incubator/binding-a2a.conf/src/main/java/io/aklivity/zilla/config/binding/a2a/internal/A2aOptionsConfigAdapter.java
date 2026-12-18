@@ -30,14 +30,12 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
 {
     private static final String SERVER_NAME = "server";
     private static final String AUTHORIZATION_NAME = "authorization";
-    private static final String AUTHORIZATION_CREDENTIALS_DEFAULT = "Bearer {credentials}";
     private static final String CACHE_NAME = "cache";
     private static final String PUSH_NAME = "push";
     private static final String URL_NAME = "url";
     private static final String PATH_NAME = "path";
 
-    private final A2aAuthorizationConfigAdapter authorization =
-        new A2aAuthorizationConfigAdapter(AUTHORIZATION_CREDENTIALS_DEFAULT);
+    private final A2aAuthorizationConfigAdapter authorization = new A2aAuthorizationConfigAdapter();
     private final A2aCacheConfigAdapter cache;
     private final A2aServerPushConfigAdapter push = new A2aServerPushConfigAdapter();
     private final A2aClientPushConfigAdapter clientPush = new A2aClientPushConfigAdapter();

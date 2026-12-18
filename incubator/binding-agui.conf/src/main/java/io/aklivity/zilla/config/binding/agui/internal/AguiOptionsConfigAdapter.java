@@ -29,7 +29,6 @@ public final class AguiOptionsConfigAdapter extends ConfigAdapter<OptionsConfig,
     private static final String SERVER_NAME = "server";
     private static final String AUTHORIZATION_NAME = "authorization";
     private static final String AUTHORIZATION_CREDENTIALS_NAME = "credentials";
-    private static final String AUTHORIZATION_CREDENTIALS_DEFAULT = "Bearer {credentials}";
 
     @Override
     public JsonObject adaptToJson(
@@ -76,7 +75,7 @@ public final class AguiOptionsConfigAdapter extends ConfigAdapter<OptionsConfig,
                 JsonObject guardObject = (JsonObject) value;
                 String credentials = guardObject.containsKey(AUTHORIZATION_CREDENTIALS_NAME)
                     ? ((JsonString) guardObject.get(AUTHORIZATION_CREDENTIALS_NAME)).getString()
-                    : AUTHORIZATION_CREDENTIALS_DEFAULT;
+                    : null;
                 builder.authorization()
                     .name(guard)
                     .credentials(credentials)

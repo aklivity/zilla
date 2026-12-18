@@ -101,8 +101,7 @@
                                                         {
                                                             "title": "Credentials",
                                                             "type": "string",
-                                                            "pattern": ".*\\{credentials\\}.*",
-                                                            "default": "Bearer {credentials}"
+                                                            "pattern": ".*\\{credentials\\}.*"
                                                         },
                                                         "callback":
                                                         {
@@ -122,6 +121,7 @@
                                                             "type": "string"
                                                         }
                                                     },
+                                                    "required": [ "credentials" ],
                                                     "if":
                                                     {
                                                         "anyOf":
@@ -138,6 +138,7 @@
                                                 }
                                             },
                                             "additionalProperties": false,
+                                            "minProperties": 1,
                                             "maxProperties": 1
                                         }
                                     },
@@ -221,14 +222,15 @@
                                                         "credentials":
                                                         {
                                                             "title": "Credentials",
-                                                            "type": "string",
-                                                            "default": "Bearer {credentials}"
+                                                            "type": "string"
                                                         }
                                                     },
+                                                    "required": [ "credentials" ],
                                                     "additionalProperties": false
                                                 }
                                             },
                                             "additionalProperties": false,
+                                            "minProperties": 1,
                                             "maxProperties": 1
                                         }
                                     },

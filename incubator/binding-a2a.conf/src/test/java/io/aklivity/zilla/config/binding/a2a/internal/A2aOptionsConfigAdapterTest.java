@@ -165,7 +165,7 @@ public class A2aOptionsConfigAdapterTest
     }
 
     @Test
-    public void shouldReadServerAuthorizationDefaultCredentials()
+    public void shouldReadServerAuthorizationWithoutCredentials()
     {
         String text =
             """
@@ -176,7 +176,7 @@ public class A2aOptionsConfigAdapterTest
         A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
 
         assertThat(options.authorization.name, equalTo("test0"));
-        assertThat(options.authorization.credentials, equalTo("Bearer {credentials}"));
+        assertThat(options.authorization.credentials, nullValue());
     }
 
     @Test
