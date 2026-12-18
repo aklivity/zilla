@@ -489,22 +489,32 @@ scope protocol
                 varuint32 trailingTaggedFields;
             }
 
-            struct JoinGroupRequest
+            struct JoinGroupRequest // v6
             {
-                string16 groupId;
+                varuint32 taggedFields;
+                varstring groupId;
                 int32 sessionTimeoutMillis;
                 int32 rebalanceTimeoutMillis;
-                string16 memberId;
-                string16 groupInstanceId = null;
-                string16 protocolType;
-                int32 protocolCount;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varstring protocolType;
+                varuint32n protocolCount;
             }
 
             struct ProtocolMetadata
             {
-                string16 name;
-                uint32 metadataLength;
-                octets[metadataLength] metadata;
+                varstring name;
+                varuint32n metadataLength;
+            }
+
+            struct ProtocolMetadataPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct JoinGroupRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct RangeProtocol
@@ -514,40 +524,60 @@ scope protocol
                 int32 partitionCount;
             }
 
-            struct JoinGroupResponse
+            struct JoinGroupResponse // v6
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
                 int32 generatedId;
-                string16 protocolName;
-                string16 leader;
-                string16 memberId;
-                int32 memberCount;
+                varstring protocolName;
+                varstring leader;
+                varstring memberId;
+                varuint32n memberCount;
             }
 
             struct MemberMetadata
             {
-                string16 memberId;
-                string16 groupInstanceId = null;
-                uint32 length;
-                octets[length] metadata;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varuint32n length;
             }
 
-            struct SyncGroupRequest
+            struct MemberMetadataPart2
             {
-                string16 groupId;
+                varuint32 taggedFields;
+            }
+
+            struct JoinGroupResponsePart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct SyncGroupRequest // v4
+            {
+                varuint32 taggedFields;
+                varstring groupId;
                 int32 generatedId;
-                string16 memberId;
-                string16 groupInstanceId = null;
-                int32 assignmentCount;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varuint32n assignmentCount;
             }
 
             struct Assignment
             {
-               string16 memberId;
-               int32 length;
-               octets[length] value = null;
+                varstring memberId;
+                varuint32n length;
+            }
+
+            struct AssignmentPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct SyncGroupRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct Partition
@@ -556,55 +586,78 @@ scope protocol
                 int32 offsetId;
             }
 
-            struct SyncGroupResponse
+            struct SyncGroupResponse // v4
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
-                uint32 assignmentLength;
-                octets[assignmentLength] assignment;
+                varuint32n assignmentLength;
             }
 
-            struct HeartbeatRequest
+            struct SyncGroupResponsePart2
             {
-                string16 groupId;
+                varuint32 taggedFields;
+            }
+
+            struct HeartbeatRequest // v4
+            {
+                varuint32 taggedFields;
+                varstring groupId;
                 int32 generatedId;
-                string16 memberId;
-                string16 groupInstanceId = null;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varuint32 trailingTaggedFields;
             }
 
-            struct HeartbeatResponse
+            struct HeartbeatResponse // v4
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
+                varuint32 trailingTaggedFields;
             }
 
-            struct LeaveGroupRequest
+            struct LeaveGroupRequest // v4
             {
-                string16 groupId;
-                int32 memberCount;
+                varuint32 taggedFields;
+                varstring groupId;
+                varuint32n memberCount;
             }
 
-            struct LeaveGroupResponse
+            struct LeaveGroupRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct LeaveGroupResponse // v4
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
-                int32 memberCount;
+                varuint32n memberCount;
             }
 
             struct LeaveMemberRequest
             {
-                string16 memberId;
-                string16 groupInstanceId = null;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varuint32 taggedFields;
             }
 
             struct LeaveMemberResponse
             {
-                string16 memberId;
-                string16 groupInstanceId = null;
+                varstring memberId;
+                varstring groupInstanceId = null;
                 int16 errorCode;
+                varuint32 taggedFields;
+            }
+
+            struct LeaveGroupResponsePart2
+            {
+                varuint32 taggedFields;
             }
 
             struct OffsetCommitRequest // v8

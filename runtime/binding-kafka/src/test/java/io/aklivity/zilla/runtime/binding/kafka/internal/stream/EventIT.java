@@ -32,7 +32,7 @@ import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
 public class EventIT
 {
     private final K3poRule k3po = new K3poRule()
-        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/group.f3.j5.s3.l3.h3")
+        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/group.f3.j6.s4.l4.h4")
         .addScriptRoot("app", "io/aklivity/zilla/specs/binding/kafka/streams/application/group");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(15, SECONDS));
