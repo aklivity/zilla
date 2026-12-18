@@ -281,27 +281,6 @@
                                                 {
                                                     "type": "string"
                                                 },
-                                                "expectCredentialsEncrypted":
-                                                {
-                                                    "type": "object",
-                                                    "properties":
-                                                    {
-                                                        "secretKey":
-                                                        {
-                                                            "type": "string"
-                                                        },
-                                                        "plaintext":
-                                                        {
-                                                            "type": "string"
-                                                        }
-                                                    },
-                                                    "required":
-                                                    [
-                                                        "secretKey",
-                                                        "plaintext"
-                                                    ],
-                                                    "additionalProperties": false
-                                                },
                                                 "attributes":
                                                 {
                                                     "type": "object",

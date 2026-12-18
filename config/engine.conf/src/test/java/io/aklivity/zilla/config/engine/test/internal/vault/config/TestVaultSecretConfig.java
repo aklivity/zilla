@@ -12,18 +12,24 @@
  * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations under the License.
  */
-package io.aklivity.zilla.config.engine.test.internal.binding.config;
+package io.aklivity.zilla.config.engine.test.internal.vault.config;
 
-public final class TestEncryptedCredentialsConfig
+import io.aklivity.zilla.config.engine.OptionsConfig;
+
+public final class TestVaultSecretConfig extends OptionsConfig
 {
-    public final String secretKey;
-    public final String plaintext;
+    public final String alias;
+    public final String entry;
+    public final String iv;
 
-    public TestEncryptedCredentialsConfig(
-        String secretKey,
-        String plaintext)
+    TestVaultSecretConfig(
+        String alias,
+        String entry,
+        String iv)
     {
-        this.secretKey = secretKey;
-        this.plaintext = plaintext;
+        super(null, null);
+        this.alias = alias;
+        this.entry = entry;
+        this.iv = iv;
     }
 }
