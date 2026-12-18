@@ -300,7 +300,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.initialId = supplyInitialId.applyAsLong(routedId);
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.correlation = binding.options.correlation;
-            this.acks = KafkaAckMode.valueOf(binding.options.acks.toUpperCase(Locale.ROOT));
+            this.acks = KafkaAckMode.valueOf(binding.entryAcks.toUpperCase(Locale.ROOT));
             this.helper = new KafkaA2aFetchHeaderHelper(correlation);
             this.filter = new KafkaA2aRecord(null)
                 .header(correlation.replyTo, condition.replyTo)

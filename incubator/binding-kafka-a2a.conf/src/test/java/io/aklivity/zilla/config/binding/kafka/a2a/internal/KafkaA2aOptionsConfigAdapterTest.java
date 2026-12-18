@@ -50,7 +50,8 @@ public class KafkaA2aOptionsConfigAdapterTest
     {
         String yaml =
             """
-            acks: leader_only
+            entry:
+              acks: leader_only
             correlation:
               headers:
                 operation: x-operation
@@ -64,7 +65,7 @@ public class KafkaA2aOptionsConfigAdapterTest
         KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
 
         assertThat(options, not(nullValue()));
-        assertThat(options.acks, equalTo("leader_only"));
+        assertThat(options.entry.acks, equalTo("leader_only"));
         assertThat(options.correlation.operation, equalTo("x-operation"));
         assertThat(options.correlation.agent, equalTo("x-agent"));
         assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
@@ -125,9 +126,28 @@ public class KafkaA2aOptionsConfigAdapterTest
         KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
 
         assertThat(options.entry, not(nullValue()));
+        assertThat(options.entry.acks, equalTo("in_sync_replicas"));
         assertThat(options.entry.authorization.name, equalTo("test0"));
         assertThat(options.entry.authorization.credentials, equalTo("token-1"));
         assertThat(options.authorization, nullValue());
+    }
+
+    @Test
+    public void shouldReadOptionsWithEntryAcks()
+    {
+        String yaml =
+            """
+            entry:
+              acks: none
+              authorization:
+                test0:
+                  credentials: token-1
+            """;
+
+        KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
+
+        assertThat(options.entry.acks, equalTo("none"));
+        assertThat(options.entry.authorization.name, equalTo("test0"));
     }
 
     @Test
@@ -143,6 +163,7 @@ public class KafkaA2aOptionsConfigAdapterTest
     {
         KafkaA2aOptionsConfig options = jsonb.fromJson("entry: {}", KafkaA2aOptionsConfig.class);
 
+        assertThat(options.entry.acks, equalTo("in_sync_replicas"));
         assertThat(options.entry.authorization, nullValue());
     }
 
@@ -159,7 +180,7 @@ public class KafkaA2aOptionsConfigAdapterTest
     {
         KafkaA2aOptionsConfig options = jsonb.fromJson("{}", KafkaA2aOptionsConfig.class);
 
-        assertThat(options.acks, equalTo("in_sync_replicas"));
+        assertThat(options.entry, nullValue());
         assertThat(options.correlation, equalTo(KafkaA2aOptionsConfig.DEFAULT.correlation));
     }
 
@@ -180,7 +201,9 @@ public class KafkaA2aOptionsConfigAdapterTest
     public void shouldWriteOptions()
     {
         KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
-            .acks("none")
+            .entry()
+                .acks("none")
+                .build()
             .correlation(KafkaA2aCorrelationConfig.builder()
                 .operation("x-operation")
                 .agent("x-agent")
@@ -195,7 +218,6 @@ public class KafkaA2aOptionsConfigAdapterTest
 
         assertThat(yaml, equalTo(
             """
-            acks: none
             correlation:
               headers:
                 operation: x-operation
@@ -204,6 +226,8 @@ public class KafkaA2aOptionsConfigAdapterTest
                 reply-to: x-reply-to
                 extensions: x-extensions
                 credentials: x-credentials
+            entry:
+              acks: none
             """));
     }
 
@@ -248,6 +272,45 @@ public class KafkaA2aOptionsConfigAdapterTest
                 test0:
                   credentials: token-1
             """));
+    }
+
+    @Test
+    public void shouldWriteOptionsWithEntryAcksAndAuthorization()
+    {
+        KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
+            .entry()
+                .acks("leader_only")
+                .authorization()
+                    .name("test0")
+                    .credentials("token-1")
+                    .build()
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+            """
+            entry:
+              acks: leader_only
+              authorization:
+                test0:
+                  credentials: token-1
+            """));
+    }
+
+    @Test
+    public void shouldWriteOptionsWithEntryOmittingDefaultAcks()
+    {
+        KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
+            .entry()
+                .acks("in_sync_replicas")
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo("entry: {}\n"));
     }
 
     @Test

@@ -22,6 +22,7 @@ public final class KafkaA2aEntryConfigBuilder<T> extends ConfigBuilder<T, KafkaA
 {
     private final Function<KafkaA2aEntryConfig, T> mapper;
 
+    private String acks = KafkaA2aEntryConfig.ACKS_DEFAULT;
     private KafkaA2aAuthorizationConfig authorization;
 
     KafkaA2aEntryConfigBuilder(
@@ -35,6 +36,13 @@ public final class KafkaA2aEntryConfigBuilder<T> extends ConfigBuilder<T, KafkaA
     protected Class<KafkaA2aEntryConfigBuilder<T>> thisType()
     {
         return (Class<KafkaA2aEntryConfigBuilder<T>>) getClass();
+    }
+
+    public KafkaA2aEntryConfigBuilder<T> acks(
+        String acks)
+    {
+        this.acks = acks;
+        return this;
     }
 
     public KafkaA2aEntryConfigBuilder<T> authorization(
@@ -52,6 +60,6 @@ public final class KafkaA2aEntryConfigBuilder<T> extends ConfigBuilder<T, KafkaA
     @Override
     public T build()
     {
-        return mapper.apply(new KafkaA2aEntryConfig(authorization));
+        return mapper.apply(new KafkaA2aEntryConfig(acks, authorization));
     }
 }

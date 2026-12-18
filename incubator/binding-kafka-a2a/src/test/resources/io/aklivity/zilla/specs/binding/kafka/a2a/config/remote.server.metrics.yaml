@@ -36,7 +36,8 @@ bindings:
         - a2a.*
     entry: kafka0
     options:
-      acks: leader_only
+      entry:
+        acks: leader_only
     routes:
       - exit: relay0
         when:

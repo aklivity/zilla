@@ -117,6 +117,12 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
+    public void shouldRejectRemoteServerOptionsAcks()
+    {
+        schema.validate("remote.server.options.acks.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
     public void shouldRejectRemoteServerOptionsUnknown()
     {
         schema.validate("remote.server.options.unknown.invalid.yaml");

@@ -18,7 +18,8 @@ bindings:
     kind: remote_server
     entry: kafka_cache_client
     options:
-      acks: leader_only
+      entry:
+        acks: leader_only
       authorization:
         authn_jwt:
           credentials: "Bearer {credentials}"

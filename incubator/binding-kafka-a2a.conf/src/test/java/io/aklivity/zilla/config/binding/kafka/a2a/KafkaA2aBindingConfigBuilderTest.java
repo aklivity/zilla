@@ -35,7 +35,9 @@ public class KafkaA2aBindingConfigBuilderTest
             .kind(KindConfig.REMOTE_SERVER)
             .entry("kafka0")
             .options()
-                .acks("leader_only")
+                .entry()
+                    .acks("leader_only")
+                    .build()
                 .correlation()
                     .operation("x-operation")
                     .agent("x-agent")
@@ -60,7 +62,7 @@ public class KafkaA2aBindingConfigBuilderTest
         assertThat(binding.entry, equalTo("kafka0"));
 
         KafkaA2aOptionsConfig options = (KafkaA2aOptionsConfig) binding.options;
-        assertThat(options.acks, equalTo("leader_only"));
+        assertThat(options.entry.acks, equalTo("leader_only"));
         assertThat(options.correlation.operation, equalTo("x-operation"));
         assertThat(options.correlation.agent, equalTo("x-agent"));
         assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
@@ -93,7 +95,7 @@ public class KafkaA2aBindingConfigBuilderTest
             .build();
 
         KafkaA2aOptionsConfig options = (KafkaA2aOptionsConfig) binding.options;
-        assertThat(options.acks, equalTo("in_sync_replicas"));
+        assertThat(options.entry, nullValue());
         assertThat(options.correlation.operation, equalTo("zilla:operation"));
         assertThat(options.correlation.agent, equalTo("zilla:agent"));
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));

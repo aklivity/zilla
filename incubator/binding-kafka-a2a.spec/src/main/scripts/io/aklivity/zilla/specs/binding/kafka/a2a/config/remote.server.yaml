@@ -21,7 +21,8 @@ bindings:
     kind: remote_server
     entry: kafka0
     options:
-      acks: leader_only
+      entry:
+        acks: leader_only
     routes:
       - exit: a2a0
         when:

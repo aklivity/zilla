@@ -29,16 +29,6 @@
                     "vault": false,
                     "options": {
                         "properties": {
-                            "acks": {
-                                "title": "Acks",
-                                "type": "string",
-                                "enum": [
-                                    "none",
-                                    "leader_only",
-                                    "in_sync_replicas"
-                                ],
-                                "default": "in_sync_replicas"
-                            },
                             "authorization": {
                                 "title": "Authorization",
                                 "type": "object",
@@ -67,6 +57,16 @@
                                 "x-incubating": true,
                                 "type": "object",
                                 "properties": {
+                                    "acks": {
+                                        "title": "Acks",
+                                        "type": "string",
+                                        "enum": [
+                                            "none",
+                                            "leader_only",
+                                            "in_sync_replicas"
+                                        ],
+                                        "default": "in_sync_replicas"
+                                    },
                                     "authorization": {
                                         "title": "Authorization",
                                         "type": "object",

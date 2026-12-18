@@ -26,7 +26,8 @@ bindings:
     kind: remote_server
     entry: kafka0
     options:
-      acks: leader_only
+      entry:
+        acks: leader_only
       authorization:
         test0:
           credentials: "Bearer {credentials}"

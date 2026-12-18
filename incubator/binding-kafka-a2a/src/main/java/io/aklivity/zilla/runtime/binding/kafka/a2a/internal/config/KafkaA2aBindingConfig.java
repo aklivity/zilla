@@ -22,6 +22,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aEntryConfig;
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
@@ -39,6 +40,7 @@ public final class KafkaA2aBindingConfig
     public final KafkaA2aOptionsConfig options;
     public final GuardHandler guard;
     public final GuardHandler entryGuard;
+    public final String entryAcks;
     public final List<KafkaA2aRouteConfig> routes;
 
     private final Pattern credentialsPattern;
@@ -66,6 +68,9 @@ public final class KafkaA2aBindingConfig
             .map(binding.resolveId::applyAsLong)
             .map(context::supplyGuard)
             .orElse(null);
+        this.entryAcks = Optional.ofNullable(options.entry)
+            .map(e -> e.acks)
+            .orElse(KafkaA2aEntryConfig.ACKS_DEFAULT);
         this.entryCredentials = Optional.ofNullable(options.entry)
             .map(e -> e.authorization)
             .map(a -> a.credentials)

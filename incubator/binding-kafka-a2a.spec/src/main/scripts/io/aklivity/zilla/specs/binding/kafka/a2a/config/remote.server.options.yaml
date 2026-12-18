@@ -21,7 +21,8 @@ bindings:
     kind: remote_server
     entry: kafka0
     options:
-      acks: in_sync_replicas
+      entry:
+        acks: in_sync_replicas
       correlation:
         headers:
           operation: x-operation
