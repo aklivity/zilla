@@ -2329,8 +2329,15 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                 }
                 else
                 {
-                    code.add("$[")
-                        .add("buffer().$L(limit(), ", putterName);
+                    code.add("$[");
+                    if (accessor == Accessor.SEGMENT)
+                    {
+                        code.add("segment().set($L, base() + limit(), ", layout(typeName, byteOrder));
+                    }
+                    else
+                    {
+                        code.add("buffer().$L(limit(), ", putterName);
+                    }
 
                     if (inputType != typeName)
                     {
@@ -2364,7 +2371,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                     {
                         code.add("value");
                     }
-                    if (byteOrder == NETWORK)
+                    if (byteOrder == NETWORK && accessor != Accessor.SEGMENT)
                     {
                         code.add(", $T.BIG_ENDIAN", ByteOrder.class);
                     }
@@ -2546,8 +2553,15 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                 }
                 else
                 {
-                    code.add("$[")
-                        .add("buffer().$L(limit(), ", putterName);
+                    code.add("$[");
+                    if (accessor == Accessor.SEGMENT)
+                    {
+                        code.add("segment().set($L, base() + limit(), ", layout(typeName, byteOrder));
+                    }
+                    else
+                    {
+                        code.add("buffer().$L(limit(), ", putterName);
+                    }
 
                     if (inputType != typeName)
                     {
@@ -2574,7 +2588,7 @@ public final class StructFlyweightGenerator extends ClassSpecGenerator
                     {
                         code.add("value");
                     }
-                    if (byteOrder == NETWORK)
+                    if (byteOrder == NETWORK && accessor != Accessor.SEGMENT)
                     {
                         code.add(", $T.BIG_ENDIAN", ByteOrder.class);
                     }
