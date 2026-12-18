@@ -29,10 +29,11 @@ public final class TestVaultOptionsConfigAdapter extends ConfigAdapter<OptionsCo
     private static final String KEY_NAME = "key";
     private static final String SIGNER_NAME = "signer";
     private static final String TRUST_NAME = "trust";
-    private static final String WRAP_NAME = "wrap";
+    private static final String SECRETS_NAME = "secrets";
     private static final String VAULT_NAME = "vault";
 
     private final TestVaultEntryConfigAdapter entry = new TestVaultEntryConfigAdapter();
+    private final TestVaultSecretConfigAdapter secret = new TestVaultSecretConfigAdapter();
 
     @Override
     public JsonObject adaptToJson(
@@ -75,17 +76,17 @@ public final class TestVaultOptionsConfigAdapter extends ConfigAdapter<OptionsCo
             }
         }
 
-        if (options.wrap != null)
+        if (options.secrets != null)
         {
-            if (options.wrap.size() == 1)
+            if (options.secrets.size() == 1)
             {
-                object.add(WRAP_NAME, entry.adaptToJson(options.wrap.get(0)));
+                object.add(SECRETS_NAME, secret.adaptToJson(options.secrets.get(0)));
             }
             else
             {
-                JsonArrayBuilder wrapArray = Json.createArrayBuilder();
-                options.wrap.forEach(w -> wrapArray.add(entry.adaptToJson(w)));
-                object.add(WRAP_NAME, wrapArray);
+                JsonArrayBuilder secretsArray = Json.createArrayBuilder();
+                options.secrets.forEach(s -> secretsArray.add(secret.adaptToJson(s)));
+                object.add(SECRETS_NAME, secretsArray);
             }
         }
 
@@ -150,22 +151,22 @@ public final class TestVaultOptionsConfigAdapter extends ConfigAdapter<OptionsCo
                 }
             }
 
-            if (object.containsKey(WRAP_NAME))
+            if (object.containsKey(SECRETS_NAME))
             {
-                JsonValue wrapValue = object.get(WRAP_NAME);
-                if (wrapValue.getValueType() == JsonValue.ValueType.ARRAY)
+                JsonValue secretsValue = object.get(SECRETS_NAME);
+                if (secretsValue.getValueType() == JsonValue.ValueType.ARRAY)
                 {
-                    JsonArray wrapArray = wrapValue.asJsonArray();
-                    for (JsonValue value : wrapArray)
+                    JsonArray secretsArray = secretsValue.asJsonArray();
+                    for (JsonValue value : secretsArray)
                     {
-                        TestVaultEntryConfig config = entry.adaptFromJson(value.asJsonObject());
-                        options.wrap(config.alias, config.entry);
+                        TestVaultSecretConfig config = secret.adaptFromJson(value.asJsonObject());
+                        options.secret(config.alias, config.entry, config.iv);
                     }
                 }
                 else
                 {
-                    TestVaultEntryConfig config = entry.adaptFromJson(wrapValue.asJsonObject());
-                    options.wrap(config.alias, config.entry);
+                    TestVaultSecretConfig config = secret.adaptFromJson(secretsValue.asJsonObject());
+                    options.secret(config.alias, config.entry, config.iv);
                 }
             }
 

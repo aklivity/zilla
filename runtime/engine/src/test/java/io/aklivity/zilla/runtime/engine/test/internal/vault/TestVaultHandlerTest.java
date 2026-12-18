@@ -22,6 +22,8 @@ import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
 
+import java.util.Arrays;
+import java.util.Base64;
 import java.util.List;
 
 import org.junit.Test;
@@ -37,6 +39,10 @@ import io.aklivity.zilla.runtime.engine.vault.SecretKeyManagerFactory;
 
 public class TestVaultHandlerTest
 {
+    private static final String IV = "AAECAwQFBgcICQoL";
+
+    private static final String OTHER_IV = "CwoJCAcGBQQDAgEA";
+
     // an arbitrary 32-byte AES-256 key, PEM-encoded exactly like a declarative TLS key/trust entry
     private static final String SECRET_KEY_PEM =
         "-----BEGIN SECRET KEY-----\n" +
@@ -189,6 +195,77 @@ public class TestVaultHandlerTest
         assertEquals(-1, manager.unwrap(source, 0, source.capacity(), dst, 0));
     }
 
+    @Test
+    public void shouldWrapIdenticallyWithConfiguredIv()
+    {
+        TestVaultHandler handler = newHandler();
+        SecretKeyManager manager = handler.initSecretKeys(List.of("kek")).getSecretKeyManager();
+        byte[] plaintext = "super secret payload".getBytes(UTF_8);
+        DirectBufferEx source = new UnsafeBufferEx(plaintext);
+
+        MutableDirectBufferEx first = new UnsafeBufferEx(new byte[128]);
+        int firstLength = manager.wrap("kek", source, 0, source.capacity(), first, 0);
+        MutableDirectBufferEx second = new UnsafeBufferEx(new byte[128]);
+        int secondLength = manager.wrap("kek", source, 0, source.capacity(), second, 0);
+
+        assertEquals(firstLength, secondLength);
+        byte[] firstWrapped = new byte[firstLength];
+        first.getBytes(0, firstWrapped);
+        byte[] secondWrapped = new byte[secondLength];
+        second.getBytes(0, secondWrapped);
+        assertArrayEquals(firstWrapped, secondWrapped);
+        assertArrayEquals(Base64.getDecoder().decode(IV), ivOf(firstWrapped, "kek"));
+
+        MutableDirectBufferEx unwrapped = new UnsafeBufferEx(new byte[128]);
+        int unwrappedLength = manager.unwrap(first, 0, firstLength, unwrapped, 0);
+        byte[] roundTripped = new byte[unwrappedLength];
+        unwrapped.getBytes(0, roundTripped);
+        assertArrayEquals(plaintext, roundTripped);
+    }
+
+    @Test
+    public void shouldWrapWithEachAliasIv()
+    {
+        TestVaultHandler handler = newHandlerWithTwoKeys();
+        SecretKeyManager manager = handler.initSecretKeys(List.of("kek", "other-kek")).getSecretKeyManager();
+        DirectBufferEx source = new UnsafeBufferEx("super secret payload".getBytes(UTF_8));
+
+        MutableDirectBufferEx wrapped = new UnsafeBufferEx(new byte[128]);
+        int wrappedLength = manager.wrap("kek", source, 0, source.capacity(), wrapped, 0);
+        byte[] wrappedKek = new byte[wrappedLength];
+        wrapped.getBytes(0, wrappedKek);
+
+        wrappedLength = manager.wrap("other-kek", source, 0, source.capacity(), wrapped, 0);
+        byte[] wrappedOther = new byte[wrappedLength];
+        wrapped.getBytes(0, wrappedOther);
+
+        assertArrayEquals(Base64.getDecoder().decode(IV), ivOf(wrappedKek, "kek"));
+        assertArrayEquals(Base64.getDecoder().decode(OTHER_IV), ivOf(wrappedOther, "other-kek"));
+    }
+
+    @Test(expected = IllegalArgumentException.class)
+    public void shouldRejectSecretWithIvOfWrongLength()
+    {
+        VaultConfig vault = GenericVaultConfig.builder()
+            .namespace("test")
+            .name("vault0")
+            .type("test")
+            .options(TestVaultOptionsConfig.builder()
+                .secret("kek", SECRET_KEY_PEM, "AAECAwQFBgcI")
+                .build())
+            .build();
+
+        new TestVaultHandler(vault);
+    }
+
+    private static byte[] ivOf(
+        byte[] wrapped,
+        String keyName)
+    {
+        int ivOffset = Integer.BYTES + keyName.length();
+        return Arrays.copyOfRange(wrapped, ivOffset, ivOffset + 12);
+    }
+
     private static TestVaultHandler newHandler()
     {
         VaultConfig vault = GenericVaultConfig.builder()
@@ -196,7 +273,7 @@ public class TestVaultHandlerTest
             .name("vault0")
             .type("test")
             .options(TestVaultOptionsConfig.builder()
-                .wrap("kek", SECRET_KEY_PEM)
+                .secret("kek", SECRET_KEY_PEM, IV)
                 .build())
             .build();
         return new TestVaultHandler(vault);
@@ -209,8 +286,8 @@ public class TestVaultHandlerTest
             .name("vault0")
             .type("test")
             .options(TestVaultOptionsConfig.builder()
-                .wrap("kek", SECRET_KEY_PEM)
-                .wrap("other-kek", OTHER_SECRET_KEY_PEM)
+                .secret("kek", SECRET_KEY_PEM, IV)
+                .secret("other-kek", OTHER_SECRET_KEY_PEM, OTHER_IV)
                 .build())
             .build();
         return new TestVaultHandler(vault);

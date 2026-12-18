@@ -148,7 +148,7 @@
                                     }
                                 ]
                             },
-                            "wrap":
+                            "secrets":
                             {
                                 "oneOf":
                                 [
@@ -163,12 +163,18 @@
                                             "entry":
                                             {
                                                 "type": "string"
+                                            },
+                                            "iv":
+                                            {
+                                                "type": "string",
+                                                "pattern": "^[A-Za-z0-9+/]{16}$"
                                             }
                                         },
                                         "required":
                                         [
                                             "alias",
-                                            "entry"
+                                            "entry",
+                                            "iv"
                                         ]
                                     },
                                     {
@@ -185,12 +191,18 @@
                                                 "entry":
                                                 {
                                                     "type": "string"
+                                                },
+                                                "iv":
+                                                {
+                                                    "type": "string",
+                                                    "pattern": "^[A-Za-z0-9+/]{16}$"
                                                 }
                                             },
                                             "required":
                                             [
                                                 "alias",
-                                                "entry"
+                                                "entry",
+                                                "iv"
                                             ]
                                         }
                                     }

@@ -50,6 +50,26 @@ public class SchemaTest
     }
 
     @Test
+    public void shouldValidateVaultSecretsWithIv()
+    {
+        JsonObject config = schema.validate("server.vault.options.secrets.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectVaultSecretsWithoutIv()
+    {
+        schema.validate("server.vault.options.secrets.iv.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectVaultSecretsWithIvOfWrongLength()
+    {
+        schema.validate("server.vault.options.secrets.iv.length.invalid.yaml");
+    }
+
+    @Test
     public void shouldValidateStoreAssertions()
     {
         JsonObject config = schema.validate("server.store.assertions.yaml");
