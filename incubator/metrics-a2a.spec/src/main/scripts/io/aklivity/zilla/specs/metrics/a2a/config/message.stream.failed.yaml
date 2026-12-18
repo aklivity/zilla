@@ -17,39 +17,39 @@
 name: test
 telemetry:
     metrics:
-        - a2a.message.stream
-        - a2a.message.stream.duration
-        - a2a.task.submitted
-        - a2a.task.working
-        - a2a.task.failed
-        - a2a.task.completed
+        - a2a.messages.stream
+        - a2a.messages.stream.duration
+        - a2a.tasks.submitted
+        - a2a.tasks.working
+        - a2a.tasks.failed
+        - a2a.tasks.completed
         - a2a.active.requests
     exporters:
         exporter0:
             type: test
             options:
                 metrics:
-                    - name: a2a.message.stream
+                    - name: a2a.messages.stream
                       binding: app0
                       kind: counter
                       value: 1
-                    - name: a2a.message.stream.duration
+                    - name: a2a.messages.stream.duration
                       binding: app0
                       kind: histogram
                       count: 1
-                    - name: a2a.task.submitted
+                    - name: a2a.tasks.submitted
                       binding: app0
                       kind: counter
                       value: 1
-                    - name: a2a.task.working
+                    - name: a2a.tasks.working
                       binding: app0
                       kind: counter
                       value: 1
-                    - name: a2a.task.failed
+                    - name: a2a.tasks.failed
                       binding: app0
                       kind: counter
                       value: 1
-                    - name: a2a.task.completed
+                    - name: a2a.tasks.completed
                       binding: app0
                       kind: counter
                       value: 0

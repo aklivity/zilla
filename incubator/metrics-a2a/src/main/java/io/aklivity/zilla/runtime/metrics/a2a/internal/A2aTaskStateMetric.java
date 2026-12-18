@@ -34,7 +34,7 @@ public final class A2aTaskStateMetric implements Metric
     static String name(
         A2aTaskState state)
     {
-        return String.format("%s.task.%s", GROUP, state.name().toLowerCase().replace('_', '.'));
+        return String.format("%s.tasks.%s", GROUP, state.name().toLowerCase().replace('_', '.'));
     }
 
     @Override

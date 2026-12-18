@@ -32,30 +32,37 @@ import io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW;
 
 enum A2aOperation
 {
-    AGENT_CARD(KIND_AGENT_CARD, "agent.card", "agent card requests"),
-    MESSAGE_SEND(KIND_MESSAGE_SEND, "message.send", "message sends"),
-    MESSAGE_STREAM(KIND_MESSAGE_STREAM, "message.stream", "message streams"),
-    TASKS_GET(KIND_TASKS_GET, "tasks.get", "task retrievals"),
-    TASKS_LIST(KIND_TASKS_LIST, "tasks.list", "task listings"),
-    TASKS_CANCEL(KIND_TASKS_CANCEL, "tasks.cancel", "task cancellations"),
-    TASKS_SUBSCRIBE(KIND_TASKS_SUBSCRIBE, "tasks.subscribe", "task subscriptions"),
-    PUSH_CONFIG_CREATE(KIND_PUSH_CONFIG_CREATE, "push.config.create", "push config creations"),
-    PUSH_CONFIG_GET(KIND_PUSH_CONFIG_GET, "push.config.get", "push config retrievals"),
-    PUSH_CONFIG_LIST(KIND_PUSH_CONFIG_LIST, "push.config.list", "push config listings"),
-    PUSH_CONFIG_DELETE(KIND_PUSH_CONFIG_DELETE, "push.config.delete", "push config deletions"),
-    EXTENDED_AGENT_CARD(KIND_EXTENDED_AGENT_CARD, "extended.agent.card", "extended agent card requests");
+    AGENT_CARD(KIND_AGENT_CARD, "agent.card", "agent.cards.get", "agent card requests"),
+    MESSAGE_SEND(KIND_MESSAGE_SEND, "message.send", "messages.send", "message sends"),
+    MESSAGE_STREAM(KIND_MESSAGE_STREAM, "message.stream", "messages.stream", "message streams"),
+    TASKS_GET(KIND_TASKS_GET, "tasks.get", "tasks.get", "task retrievals"),
+    TASKS_LIST(KIND_TASKS_LIST, "tasks.list", "tasks.list", "task listings"),
+    TASKS_CANCEL(KIND_TASKS_CANCEL, "tasks.cancel", "tasks.cancel", "task cancellations"),
+    TASKS_SUBSCRIBE(KIND_TASKS_SUBSCRIBE, "tasks.subscribe", "tasks.subscribe", "task subscriptions"),
+    PUSH_CONFIG_CREATE(KIND_PUSH_CONFIG_CREATE, "push.config.create", "push.configs.create", "push config creations"),
+    PUSH_CONFIG_GET(KIND_PUSH_CONFIG_GET, "push.config.get", "push.configs.get", "push config retrievals"),
+    PUSH_CONFIG_LIST(KIND_PUSH_CONFIG_LIST, "push.config.list", "push.configs.list", "push config listings"),
+    PUSH_CONFIG_DELETE(KIND_PUSH_CONFIG_DELETE, "push.config.delete", "push.configs.delete", "push config deletions"),
+    EXTENDED_AGENT_CARD(
+        KIND_EXTENDED_AGENT_CARD,
+        "extended.agent.card",
+        "extended.agent.cards.get",
+        "extended agent card requests");
 
     private final int kind;
     private final String segment;
+    private final String metric;
     private final String summary;
 
     A2aOperation(
         int kind,
         String segment,
+        String metric,
         String summary)
     {
         this.kind = kind;
         this.segment = segment;
+        this.metric = metric;
         this.summary = summary;
     }
 
@@ -67,6 +74,11 @@ enum A2aOperation
     String segment()
     {
         return segment;
+    }
+
+    String metric()
+    {
+        return metric;
     }
 
     String summary()

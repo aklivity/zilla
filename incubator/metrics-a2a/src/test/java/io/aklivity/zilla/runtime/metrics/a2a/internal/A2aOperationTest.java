@@ -99,6 +99,23 @@ public class A2aOperationTest
         assertThat(A2aOperation.MESSAGE_STREAM.summary(), equalTo("message streams"));
     }
 
+    @Test
+    public void shouldPluralizeMetricSegments()
+    {
+        assertThat(A2aOperation.AGENT_CARD.metric(), equalTo("agent.cards.get"));
+        assertThat(A2aOperation.MESSAGE_SEND.metric(), equalTo("messages.send"));
+        assertThat(A2aOperation.MESSAGE_STREAM.metric(), equalTo("messages.stream"));
+        assertThat(A2aOperation.TASKS_GET.metric(), equalTo("tasks.get"));
+        assertThat(A2aOperation.TASKS_LIST.metric(), equalTo("tasks.list"));
+        assertThat(A2aOperation.TASKS_CANCEL.metric(), equalTo("tasks.cancel"));
+        assertThat(A2aOperation.TASKS_SUBSCRIBE.metric(), equalTo("tasks.subscribe"));
+        assertThat(A2aOperation.PUSH_CONFIG_CREATE.metric(), equalTo("push.configs.create"));
+        assertThat(A2aOperation.PUSH_CONFIG_GET.metric(), equalTo("push.configs.get"));
+        assertThat(A2aOperation.PUSH_CONFIG_LIST.metric(), equalTo("push.configs.list"));
+        assertThat(A2aOperation.PUSH_CONFIG_DELETE.metric(), equalTo("push.configs.delete"));
+        assertThat(A2aOperation.EXTENDED_AGENT_CARD.metric(), equalTo("extended.agent.cards.get"));
+    }
+
     private static A2aBeginExFW beginEx(
         Consumer<A2aBeginExFW.Builder> mutator)
     {

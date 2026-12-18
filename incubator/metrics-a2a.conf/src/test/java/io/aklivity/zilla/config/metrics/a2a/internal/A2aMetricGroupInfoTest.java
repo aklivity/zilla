@@ -64,6 +64,6 @@ public class A2aMetricGroupInfoTest
             .map(JsonString::getString)
             .toList();
 
-        assertThat(names, hasItem("a2a.message.send"));
+        assertThat(names, hasItem("a2a.messages.send"));
     }
 }

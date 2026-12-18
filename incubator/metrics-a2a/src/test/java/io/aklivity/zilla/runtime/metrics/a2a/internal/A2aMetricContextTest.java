@@ -63,7 +63,7 @@ public class A2aMetricContextTest
     @Test
     public void shouldCountCompletedOperation()
     {
-        handler = handler("a2a.message.send");
+        handler = handler("a2a.messages.send");
 
         begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
         end(INITIAL_ID, 2_000L, null);
@@ -75,7 +75,7 @@ public class A2aMetricContextTest
     @Test
     public void shouldRecordDurationFromBeginToReplyEnd()
     {
-        handler = handler("a2a.message.send.duration");
+        handler = handler("a2a.messages.send.duration");
 
         begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
         end(INITIAL_ID, 2_000L, null);
@@ -87,7 +87,7 @@ public class A2aMetricContextTest
     @Test
     public void shouldIgnoreOtherOperations()
     {
-        handler = handler("a2a.message.send");
+        handler = handler("a2a.messages.send");
 
         begin(INITIAL_ID, 1_000L, b -> b.messageStream(m -> m.agent("forecast")));
         end(INITIAL_ID, 2_000L, null);
@@ -99,7 +99,7 @@ public class A2aMetricContextTest
     @Test
     public void shouldRecordErrorOutcomeFromEndExtension()
     {
-        handler = attributedHandler("a2a.message.send");
+        handler = attributedHandler("a2a.messages.send");
 
         begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
         end(INITIAL_ID, 2_000L, null);
@@ -111,7 +111,7 @@ public class A2aMetricContextTest
     @Test
     public void shouldRecordErrorOutcomeWhenAborted()
     {
-        handler = attributedHandler("a2a.message.send");
+        handler = attributedHandler("a2a.messages.send");
 
         begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
         abort(INITIAL_ID, 2_000L);
@@ -122,7 +122,7 @@ public class A2aMetricContextTest
     @Test
     public void shouldRecordErrorOutcomeWhenReset()
     {
-        handler = attributedHandler("a2a.message.send");
+        handler = attributedHandler("a2a.messages.send");
 
         begin(INITIAL_ID, 1_000L, b -> b.messageSend(m -> m.agent("forecast")));
         reset(INITIAL_ID, 2_000L, null);
@@ -145,7 +145,7 @@ public class A2aMetricContextTest
     @Test
     public void shouldCountTaskStateFromTaskAndStatusUpdate()
     {
-        handler = handler("a2a.task.working");
+        handler = handler("a2a.tasks.working");
 
         data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(
             A2aTaskState.WORKING))));

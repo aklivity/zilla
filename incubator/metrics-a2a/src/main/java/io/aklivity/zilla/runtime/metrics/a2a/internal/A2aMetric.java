@@ -40,8 +40,8 @@ public final class A2aMetric implements Metric
         A2aMeasure measure)
     {
         return measure == DURATION
-            ? String.format("%s.%s.duration", GROUP, operation.segment())
-            : String.format("%s.%s", GROUP, operation.segment());
+            ? String.format("%s.%s.duration", GROUP, operation.metric())
+            : String.format("%s.%s", GROUP, operation.metric());
     }
 
     @Override

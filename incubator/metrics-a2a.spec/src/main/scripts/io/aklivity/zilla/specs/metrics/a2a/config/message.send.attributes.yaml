@@ -17,28 +17,28 @@
 name: test
 telemetry:
     metrics:
-        - a2a.message.send
-        - a2a.message.send.duration
+        - a2a.messages.send
+        - a2a.messages.send.duration
     exporters:
         exporter0:
             type: test
             options:
                 metrics:
-                    - name: a2a.message.send
+                    - name: a2a.messages.send
                       binding: app0
                       kind: counter
                       attributes:
                           operation: "message.send"
                           outcome: "ok"
                       value: 1
-                    - name: a2a.message.send.duration
+                    - name: a2a.messages.send.duration
                       binding: app0
                       kind: histogram
                       attributes:
                           operation: "message.send"
                           outcome: "ok"
                       count: 1
-                    - name: a2a.message.send
+                    - name: a2a.messages.send
                       binding: app0
                       kind: counter
                       attributes:

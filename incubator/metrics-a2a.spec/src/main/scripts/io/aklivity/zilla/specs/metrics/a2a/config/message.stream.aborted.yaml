@@ -17,24 +17,24 @@
 name: test
 telemetry:
     metrics:
-        - a2a.message.stream
-        - a2a.task.submitted
-        - a2a.task.working
+        - a2a.messages.stream
+        - a2a.tasks.submitted
+        - a2a.tasks.working
         - a2a.active.requests
     exporters:
         exporter0:
             type: test
             options:
                 metrics:
-                    - name: a2a.message.stream
+                    - name: a2a.messages.stream
                       binding: app0
                       kind: counter
                       value: 1
-                    - name: a2a.task.submitted
+                    - name: a2a.tasks.submitted
                       binding: app0
                       kind: counter
                       value: 1
-                    - name: a2a.task.working
+                    - name: a2a.tasks.working
                       binding: app0
                       kind: counter
                       value: 1
