@@ -2,12 +2,12 @@
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "mqtt.cache.dropped.at.most.once"
+    "value": "mqtt.cache.dropped.qos0"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "mqtt.cache.expired.at.most.once"
+    "value": "mqtt.cache.expired.qos0"
   },
   {
     "op": "add",

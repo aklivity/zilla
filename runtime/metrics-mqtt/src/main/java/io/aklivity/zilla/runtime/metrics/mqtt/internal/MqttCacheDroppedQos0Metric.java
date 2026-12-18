@@ -14,49 +14,44 @@
  */
 package io.aklivity.zilla.runtime.metrics.mqtt.internal;
 
-import static io.aklivity.zilla.runtime.engine.metrics.MetricContext.Direction.BOTH;
-
-import java.util.function.LongConsumer;
-
-import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
+import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.metrics.MetricContext;
 
-public final class MqttCacheExpiredAtMostOnceMetricContext implements MetricContext
+public class MqttCacheDroppedQos0Metric implements Metric
 {
-    private final String group;
-    private final Metric.Kind kind;
+    public static final String NAME = String.format("%s.%s", MqttMetricGroup.NAME, "cache.dropped.qos0");
 
-    public MqttCacheExpiredAtMostOnceMetricContext(
-        String group,
-        Metric.Kind kind)
+    private static final String DESCRIPTION = "QoS 0 messages dropped by the MQTT cache when a bounded queue is full";
+
+    @Override
+    public String name()
     {
-        this.group = group;
-        this.kind = kind;
+        return NAME;
     }
 
     @Override
-    public String group()
+    public Kind kind()
     {
-        return group;
+        return Kind.COUNTER;
     }
 
     @Override
-    public Metric.Kind kind()
+    public Unit unit()
     {
-        return kind;
+        return Unit.COUNT;
     }
 
     @Override
-    public Direction direction()
+    public String description()
     {
-        return BOTH;
+        return DESCRIPTION;
     }
 
     @Override
-    public MessageConsumer supply(
-        LongConsumer recorder)
+    public MetricContext supply(
+        EngineContext context)
     {
-        return MessageConsumer.NOOP;
+        return new MqttCacheDroppedQos0MetricContext(MqttMetricGroup.NAME, kind());
     }
 }

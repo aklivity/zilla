@@ -112,8 +112,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
     private static final int NO_PACKET_ID = 0;
     private static final int HELD_FRAME_EXTENSION_ALLOWANCE = 256;
     private static final int WILL_SIGNAL_ID = 1;
-    private static final String DROPPED_AT_MOST_ONCE_METRIC = "mqtt.cache.dropped.at.most.once";
-    private static final String EXPIRED_AT_MOST_ONCE_METRIC = "mqtt.cache.expired.at.most.once";
+    private static final String DROPPED_QOS0_METRIC = "mqtt.cache.dropped.qos0";
+    private static final String EXPIRED_QOS0_METRIC = "mqtt.cache.expired.qos0";
     private static final String REJECTED_OVERSIZE_METRIC = "mqtt.cache.rejected.oversize";
     private static final String BLOCKED_PUBLISHES_METRIC = "mqtt.cache.blocked.publishes";
     private static final String UPSTREAM_FAILED_METRIC = "mqtt.cache.upstream.failed";
@@ -430,8 +430,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             this.id = binding.id;
             this.retainedStore = binding.store != null ? new MqttRetainedStore(binding.store) : null;
-            this.droppedMetric = metricWriter(Metric.Kind.COUNTER, DROPPED_AT_MOST_ONCE_METRIC, binding);
-            this.expiredMetric = metricWriter(Metric.Kind.COUNTER, EXPIRED_AT_MOST_ONCE_METRIC, binding);
+            this.droppedMetric = metricWriter(Metric.Kind.COUNTER, DROPPED_QOS0_METRIC, binding);
+            this.expiredMetric = metricWriter(Metric.Kind.COUNTER, EXPIRED_QOS0_METRIC, binding);
             this.rejectedMetric = metricWriter(Metric.Kind.COUNTER, REJECTED_OVERSIZE_METRIC, binding);
             this.blockedMetric = metricWriter(Metric.Kind.GAUGE, BLOCKED_PUBLISHES_METRIC, binding);
             this.upstreamFailedMetric = metricWriter(Metric.Kind.COUNTER, UPSTREAM_FAILED_METRIC, binding);
