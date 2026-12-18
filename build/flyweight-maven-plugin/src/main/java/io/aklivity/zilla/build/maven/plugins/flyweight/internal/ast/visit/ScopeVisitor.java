@@ -187,7 +187,7 @@ public final class ScopeVisitor extends AstNode.Visitor<Collection<TypeSpecGener
         TypeName kindTypeName = unionNode.kindType().equals(AstType.UINT8) ? resolver.resolveType(AstType.UINT8) :
             resolver.resolveClass(unionNode.kindType());
         UnionFlyweightGenerator generator = new UnionFlyweightGenerator(unionName, resolver.flyweightName(), baseName,
-            unionSuperType, kindTypeName, resolver);
+            unionSuperType, kindTypeName, resolver, accessor);
 
         return new UnionVisitor(generator, resolver).visitUnion(unionNode);
     }
