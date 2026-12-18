@@ -67,7 +67,7 @@ public class A2aBindingConfigTest
 
         assertThat(binding.target("/a2a/weather/.well-known/agent-card.json").agent(), equalTo("weather"));
         assertThat(binding.target("/a2a/weather/.well-known/agent-card.json").base(), equalTo("/a2a"));
-        assertThat(binding.target("/a2a/weather/.well-known/agent.json?x=1").agent(), equalTo("weather"));
+        assertThat(binding.target("/a2a/weather/.well-known/agent-card.json?x=1").agent(), equalTo("weather"));
         assertThat(binding.target("/a2a/weather/.well-known/other").agent(), equalTo("weather"));
         assertThat(binding.target("/weather/.well-known/agent-card.json").base(), equalTo(""));
     }
@@ -159,12 +159,10 @@ public class A2aBindingConfigTest
     public void shouldRecognizeCardPaths()
     {
         assertThat(A2aBindingConfig.isCardPath("/.well-known/agent-card.json"), equalTo(true));
-        assertThat(A2aBindingConfig.isCardPath("/a2a/weather/.well-known/agent.json"), equalTo(true));
+        assertThat(A2aBindingConfig.isCardPath("/a2a/weather/.well-known/agent-card.json"), equalTo(true));
         assertThat(A2aBindingConfig.isCardPath("/a2a/weather"), equalTo(false));
         assertThat(A2aBindingConfig.isCardPath(null), equalTo(false));
-        assertThat(A2aBindingConfig.isLegacyCardPath("/.well-known/agent.json"), equalTo(true));
-        assertThat(A2aBindingConfig.isLegacyCardPath("/.well-known/agent-card.json"), equalTo(false));
-        assertThat(A2aBindingConfig.isLegacyCardPath(null), equalTo(false));
+        assertThat(A2aBindingConfig.isCardPath("/.well-known/agent.json"), equalTo(false));
     }
 
     @Test

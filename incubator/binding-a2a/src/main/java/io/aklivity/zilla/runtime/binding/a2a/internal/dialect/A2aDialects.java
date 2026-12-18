@@ -31,11 +31,6 @@ public final class A2aDialects
         this.v03Allowed = any || versions.contains(A2aV03Dialect.VERSION);
     }
 
-    public A2aDialect legacy()
-    {
-        return v03Allowed ? v03 : null;
-    }
-
     /**
      * Resolves the dialect for a request, or {@code null} when the requested version is not supported.
      * An explicit version selects its dialect; an absent version is 0.3 unless the method is only named in 1.0.

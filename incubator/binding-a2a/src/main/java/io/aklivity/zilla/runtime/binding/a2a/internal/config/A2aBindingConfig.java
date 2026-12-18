@@ -40,7 +40,6 @@ public final class A2aBindingConfig
     private static final String PATH_ROOT = "/";
     private static final String WELL_KNOWN = "/.well-known/";
     private static final String WELL_KNOWN_CARD = "/.well-known/agent-card.json";
-    private static final String WELL_KNOWN_LEGACY_CARD = "/.well-known/agent.json";
 
     private static final Runnable NOOP = () ->
     {
@@ -224,13 +223,7 @@ public final class A2aBindingConfig
     public static boolean isCardPath(
         String path)
     {
-        return path != null && (path.endsWith(WELL_KNOWN_CARD) || path.endsWith(WELL_KNOWN_LEGACY_CARD));
-    }
-
-    public static boolean isLegacyCardPath(
-        String path)
-    {
-        return path != null && path.endsWith(WELL_KNOWN_LEGACY_CARD);
+        return path != null && path.endsWith(WELL_KNOWN_CARD);
     }
 
     private static String normalize(

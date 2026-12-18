@@ -41,7 +41,6 @@ public class A2aAgentCardParserTest
             "\"tenant\":\"acme\"},{\"url\":\"http://localhost:8082/a2a\",\"protocolBinding\":\"jsonrpc\"}]," +
             "\"skills\":[{\"id\":\"weather\",\"tags\":[\"a\"]},{\"id\":\"forecast\"}]}");
 
-        assertThat(card.legacy, is(false));
         assertThat(card.skills, contains("weather", "forecast"));
         assertThat(card.interfaces, hasSize(3));
         assertThat(card.offersJsonRpc(), is(true));
@@ -69,20 +68,6 @@ public class A2aAgentCardParserTest
         assertThat(streaming.streaming, is(true));
         assertThat(nonStreaming.streaming, is(false));
         assertThat(unspecified.streaming, is(false));
-    }
-
-    @Test
-    public void shouldParseLegacyCard()
-    {
-        final A2aAgentCard card = parse("{\"name\":\"Weather Agent\",\"url\":\"https://weather.example.com\"," +
-            "\"preferredTransport\":\"JSONRPC\",\"protocolVersion\":\"0.3.0\",\"additionalInterfaces\":" +
-            "[{\"url\":\"https://weather.example.com:8443/grpc\",\"transport\":\"GRPC\"}]," +
-            "\"skills\":[{\"id\":\"weather\"}]}");
-
-        assertThat(card.legacy, is(true));
-        assertThat(card.interfaces, hasSize(2));
-
-        assertThat(card.select(), nullValue());
     }
 
     @Test

@@ -84,7 +84,5 @@ public class A2aDialectsTest
         assertThat(all.resolveCard("0.3").version(), equalTo("0.3"));
         assertThat(v03.resolveCard(null).version(), equalTo("0.3"));
         assertThat(v10.resolveCard("0.3"), nullValue());
-        assertThat(v10.legacy(), nullValue());
-        assertThat(all.legacy().version(), equalTo("0.3"));
     }
 }

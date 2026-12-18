@@ -355,9 +355,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             else if (HTTP_METHOD_GET.equals(method) && A2aBindingConfig.isCardPath(path))
             {
                 final A2aTarget target = binding.target(path);
-                final A2aDialect dialect = A2aBindingConfig.isLegacyCardPath(path)
-                    ? binding.dialects.legacy()
-                    : binding.dialects.resolveCard(version);
+                final A2aDialect dialect = binding.dialects.resolveCard(version);
 
                 if (dialect == null)
                 {

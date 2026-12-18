@@ -146,7 +146,6 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final String STATUS_FORBIDDEN = "403";
     private static final String STATUS_SUCCESSFUL_PREFIX = "2";
     private static final String CARD_PATH_WELL_KNOWN = "/.well-known/agent-card.json";
-    private static final String CARD_PATH_WELL_KNOWN_LEGACY = "/.well-known/agent.json";
     private static final String BEARER_REALM = "a2a";
     private static final String JSON_RPC_VERSION = "2.0";
     private static final String JSON_RPC_END = "}";
@@ -2935,8 +2934,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 final MutableDirectBufferEx slotBuffer = encodePool.buffer(cardSlot);
                 final A2aAgentCard card = cardParser.parse(slotBuffer, 0, cardSlotLimit);
-                final A2aDialect wire = dialects.resolveCard(card.legacy ? VERSION_LEGACY : VERSION_CANONICAL);
-                final JsonObject canonical = wire.cardFromWire(readValue(slotBuffer, 0, cardSlotLimit).asJsonObject());
+                final JsonObject canonical = readValue(slotBuffer, 0, cardSlotLimit).asJsonObject();
                 final byte[] unified = A2aCardRoles.inject(canonical, binding::rolesOf).toString()
                     .getBytes(StandardCharsets.UTF_8);
                 translateBuffer.putBytes(0, unified);
@@ -2989,7 +2987,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     {
         final String base = agent != null ? binding.serverPath + "/" + agent : "";
         final HttpCardStream card = new HttpCardStream(consumer, binding, binding.id, routedId,
-            base + CARD_PATH_WELL_KNOWN, base + CARD_PATH_WELL_KNOWN_LEGACY);
+            base + CARD_PATH_WELL_KNOWN);
 
         card.doEncodeRequestBegin(traceId, authorization, 0);
     }
@@ -4074,21 +4072,18 @@ public final class A2aClientFactory implements A2aStreamFactory
         private final A2aCardConsumer consumer;
         private final A2aClientBindingConfig binding;
         private final String path;
-        private final String fallbackPath;
 
         HttpCardStream(
             A2aCardConsumer consumer,
             A2aClientBindingConfig binding,
             long originId,
             long routedId,
-            String path,
-            String fallbackPath)
+            String path)
         {
             super(originId, routedId);
             this.consumer = consumer;
             this.binding = binding;
             this.path = path;
-            this.fallbackPath = fallbackPath;
             this.decoder = decodeHold;
         }
 
@@ -4137,15 +4132,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             doNetReset(traceId, authorization);
 
-            if (status == 404 && fallbackPath != null)
-            {
-                final HttpCardStream fallback = new HttpCardStream(consumer, binding, originId, routedId, fallbackPath, null);
-                fallback.doEncodeRequestBegin(traceId, authorization, 0);
-            }
-            else
-            {
-                consumer.onCardRejected(traceId, authorization, status, challenge);
-            }
+            consumer.onCardRejected(traceId, authorization, status, challenge);
         }
 
         @Override
