@@ -102,6 +102,13 @@ final class MqttHeldFrames
         {
             release();
         }
+        else if (position > 0)
+        {
+            final MutableDirectBufferEx buffer = bufferPool.buffer(slot);
+            buffer.putBytes(0, buffer, position, limit - position);
+            limit -= position;
+            position = 0;
+        }
     }
 
     void release()
