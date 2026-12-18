@@ -61,7 +61,7 @@ public final class FlyweightGenerator extends ClassSpecGenerator
         this.accessor = accessor;
         this.classBuilder = classBuilder(thisName).addModifiers(PUBLIC, ABSTRACT);
         this.arrayAnyType = ParameterizedTypeName.get(arrayType.rawType, WildcardTypeName.subtypeOf(Object.class));
-        this.builderClassBuilder = new BuilderClassBuilder(thisName, arrayAnyType);
+        this.builderClassBuilder = new BuilderClassBuilder(thisName, arrayAnyType, accessor);
     }
 
     @Override
@@ -415,11 +415,14 @@ public final class FlyweightGenerator extends ClassSpecGenerator
         private final ParameterizedTypeName arrayAnyType;
         private final ParameterizedTypeName thisName;
         private final TypeVariableName typeVarT;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName flyweightType,
-            ParameterizedTypeName arrayAnyType)
+            ParameterizedTypeName arrayAnyType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             this.thisRawName = flyweightType.nestedClass("Builder");
             this.arrayAnyType = arrayAnyType;
 
@@ -433,7 +436,7 @@ public final class FlyweightGenerator extends ClassSpecGenerator
 
         public TypeSpec build()
         {
-            return classBuilder
+            classBuilder
                 .addField(flyweightField())
                 .addField(bufferField())
                 .addField(segmentField())
@@ -457,8 +460,33 @@ public final class FlyweightGenerator extends ClassSpecGenerator
                 .addMethod(rebuildMethod())
                 .addMethod(rebuildsMethod())
                 .addMethod(setMethod())
-                .addType(visitorInterface())
-                .build();
+                .addType(visitorInterface());
+
+            if (accessor == Accessor.SEGMENT)
+            {
+                classBuilder
+                    .addField(FieldSpec.builder(long.class, "base", PRIVATE).build())
+                    .addMethod(methodBuilder("segment")
+                        .addModifiers(PROTECTED, FINAL)
+                        .returns(MEMORY_SEGMENT_TYPE)
+                        .addStatement("return segment")
+                        .build())
+                    .addMethod(methodBuilder("base")
+                        .addModifiers(PROTECTED, FINAL)
+                        .returns(long.class)
+                        .addStatement("return base")
+                        .build());
+            }
+
+            return classBuilder.build();
+        }
+
+        private CodeBlock resolveBase(
+            String bufferExpression)
+        {
+            return accessor == Accessor.SEGMENT
+                ? CodeBlock.builder().addStatement("this.base = $L.wrapAdjustmentEx()", bufferExpression).build()
+                : CodeBlock.of("");
         }
 
         private TypeSpec visitorInterface()
@@ -621,6 +649,7 @@ public final class FlyweightGenerator extends ClassSpecGenerator
                       .addParameter(int.class, "maxLimit")
                       .addStatement("this.buffer = buffer")
                       .addStatement("this.segment = buffer.segment()")
+                      .addCode(resolveBase("buffer"))
                       .addStatement("this.offset = offset")
                       .addStatement("this.limit = offset")
                       .addStatement("this.maxLimit = maxLimit")
@@ -641,6 +670,7 @@ public final class FlyweightGenerator extends ClassSpecGenerator
                 .addParameter(arrayBuilderType, "array")
                 .addStatement("this.buffer = array.buffer()")
                 .addStatement("this.segment = array.buffer().segment()")
+                .addCode(resolveBase("array.buffer()"))
                 .addStatement("this.offset = array.limit()")
                 .addStatement("this.limit = array.limit()")
                 .addStatement("this.maxLimit = array.maxLimit()")
