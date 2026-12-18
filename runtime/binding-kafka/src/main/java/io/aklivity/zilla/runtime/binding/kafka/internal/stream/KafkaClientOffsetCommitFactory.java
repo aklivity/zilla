@@ -141,6 +141,8 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
     private final KafkaOffsetCommitClientDecoder decodeOffsetCommitPartition = this::decodeOffsetCommitPartition;
     private final KafkaOffsetCommitClientDecoder decodeOffsetCommitTopicTail = this::decodeOffsetCommitTopicTail;
     private final KafkaOffsetCommitClientDecoder decodeOffsetCommitTail = this::decodeOffsetCommitTail;
+    private final KafkaOffsetCommitClientDecoder decodeOffsetCommitRetryTopicTail = this::decodeOffsetCommitRetryTopicTail;
+    private final KafkaOffsetCommitClientDecoder decodeOffsetCommitRetryTail = this::decodeOffsetCommitRetryTail;
 
     private final KafkaOffsetCommitClientDecoder decodeIgnoreAll = this::decodeIgnoreAll;
     private final KafkaOffsetCommitClientDecoder decodeReject = this::decodeReject;
@@ -617,13 +619,11 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
             switch (errorCode)
             {
             case ERROR_NONE:
-                client.onDecodePartition(traceId);
                 client.decoder = decodeOffsetCommitTopicTail;
                 break;
             case ERROR_COORDINATOR_LOAD_IN_PROGRESS:
             case ERROR_COORDINATOR_NOT_AVAILABLE:
-                client.onDecodeCoordinatorNotReady(traceId);
-                client.decoder = decodeOffsetCommitTopicTail;
+                client.decoder = decodeOffsetCommitRetryTopicTail;
                 break;
             default:
                 client.onDecodeResponseErrorCode(traceId, client.originId, OFFSET_COMMIT_API_KEY, OFFSET_COMMIT_API_VERSION,
@@ -692,6 +692,68 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
             progress = tail.limit();
 
             client.onDecodePartition(traceId);
+
+            client.decoder = decodeOffsetCommitResponse;
+        }
+
+        return progress;
+    }
+
+    private int decodeOffsetCommitRetryTopicTail(
+        KafkaOffsetCommitClient client,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final int length = limit - progress;
+
+        decode:
+        if (length != 0)
+        {
+            final OffsetCommitTopicResponsePart2FW topicTail = offsetCommitTopicResponsePart2RO.tryWrap(buffer, progress, limit);
+            if (topicTail == null)
+            {
+                break decode;
+            }
+
+            progress = topicTail.limit();
+
+            client.decoder = decodeOffsetCommitRetryTail;
+        }
+
+        return progress;
+    }
+
+    private int decodeOffsetCommitRetryTail(
+        KafkaOffsetCommitClient client,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final int length = limit - progress;
+
+        decode:
+        if (length != 0)
+        {
+            final OffsetCommitResponsePart2FW tail = offsetCommitResponsePart2RO.tryWrap(buffer, progress, limit);
+            if (tail == null)
+            {
+                break decode;
+            }
+
+            progress = tail.limit();
+
+            client.onDecodeCoordinatorNotReady(traceId);
 
             client.decoder = decodeOffsetCommitResponse;
         }
