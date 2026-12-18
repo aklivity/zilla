@@ -56,19 +56,6 @@
                                 {
                                     "properties":
                                     {
-                                        "versions":
-                                        {
-                                            "title": "Versions",
-                                            "type": "array",
-                                            "items":
-                                            {
-                                                "type": "string",
-                                                "enum": [ "1.0", "0.3" ]
-                                            },
-                                            "minItems": 1,
-                                            "uniqueItems": true,
-                                            "default": [ "1.0", "0.3" ]
-                                        },
                                         "push":
                                         {
                                             "title": "Push",
@@ -219,19 +206,6 @@
                                                 "store"
                                             ],
                                             "additionalProperties": false
-                                        },
-                                        "versions":
-                                        {
-                                            "title": "Versions",
-                                            "type": "array",
-                                            "items":
-                                            {
-                                                "type": "string",
-                                                "enum": [ "1.0", "0.3" ]
-                                            },
-                                            "minItems": 1,
-                                            "uniqueItems": true,
-                                            "default": [ "1.0", "0.3" ]
                                         },
                                         "authorization":
                                         {

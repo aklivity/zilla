@@ -45,7 +45,6 @@ public class A2aClientBindingConfigTest
     {
         final A2aClientBindingConfig binding = new A2aClientBindingConfig(bare(), context);
 
-        assertThat(binding.versions, contains("1.0", "0.3"));
         assertThat(binding.guard, nullValue());
         assertThat(binding.serverScheme, nullValue());
         assertThat(binding.serverAuthority, nullValue());

@@ -1859,7 +1859,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             long authorization,
             A2aAgentCard card)
         {
-            this.selected = card.select(binding.versions);
+            this.selected = card.select();
 
             final List<String> denied = binding.deniedRoles(card.skills, authorization);
 
@@ -4107,7 +4107,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 .headersItem(h -> h.name(HTTP_HEADER_AUTHORITY).value(binding.serverAuthority))
                 .headersItem(h -> h.name(HTTP_HEADER_PATH).value(path))
                 .headersItem(h -> h.name(HTTP_HEADER_ACCEPT).value(CONTENT_TYPE_JSON))
-                .headersItem(h -> h.name(HTTP_HEADER_A2A_VERSION).value(binding.versions.get(0)));
+                .headersItem(h -> h.name(HTTP_HEADER_A2A_VERSION).value(VERSION_CANONICAL));
 
             if (authorizationHeader != null)
             {

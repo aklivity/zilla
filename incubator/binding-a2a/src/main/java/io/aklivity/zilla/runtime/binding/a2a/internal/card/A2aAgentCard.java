@@ -18,6 +18,8 @@ import java.util.List;
 
 public final class A2aAgentCard
 {
+    private static final String VERSION = "1.0";
+
     public final boolean legacy;
     public final boolean streaming;
     public final List<A2aAgentInterface> interfaces;
@@ -40,22 +42,13 @@ public final class A2aAgentCard
         return interfaces.stream().anyMatch(A2aAgentInterface::jsonRpc);
     }
 
-    public A2aAgentInterface select(
-        List<String> versions)
+    public A2aAgentInterface select()
     {
-        A2aAgentInterface selected = null;
-
-        for (int i = 0; selected == null && i < versions.size(); i++)
-        {
-            final String version = versions.get(i);
-            selected = interfaces.stream()
-                .filter(A2aAgentInterface::jsonRpc)
-                .filter(iface -> version.equals(versionOf(iface.version)))
-                .findFirst()
-                .orElse(null);
-        }
-
-        return selected;
+        return interfaces.stream()
+            .filter(A2aAgentInterface::jsonRpc)
+            .filter(iface -> VERSION.equals(versionOf(iface.version)))
+            .findFirst()
+            .orElse(null);
     }
 
     public static String versionOf(

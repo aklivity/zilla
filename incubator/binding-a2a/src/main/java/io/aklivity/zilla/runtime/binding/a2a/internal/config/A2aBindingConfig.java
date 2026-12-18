@@ -89,7 +89,7 @@ public final class A2aBindingConfig
             ? context.supplyStore(binding.resolveId.applyAsLong(options.push.store))
             : null;
         this.pushExitId = options != null && options.push != null ? binding.resolveId.applyAsLong(options.push.exit) : 0L;
-        this.dialects = new A2aDialects(options != null ? options.versions : null);
+        this.dialects = new A2aDialects(List.of("1.0"));
 
         final A2aAuthorizationConfig authorization = options != null ? options.authorization : null;
         final String callback = authorization != null && authorization.callback != null

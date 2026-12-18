@@ -17,10 +17,8 @@ package io.aklivity.zilla.config.binding.a2a.internal;
 import java.util.List;
 
 import jakarta.json.Json;
-import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
-import jakarta.json.JsonString;
 
 import io.aklivity.zilla.config.binding.a2a.A2aOptionsConfig;
 import io.aklivity.zilla.config.binding.a2a.A2aOptionsConfigBuilder;
@@ -31,7 +29,6 @@ import io.aklivity.zilla.config.engine.OptionsConfig;
 public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, JsonObject>
 {
     private static final String SERVER_NAME = "server";
-    private static final String VERSIONS_NAME = "versions";
     private static final String AUTHORIZATION_NAME = "authorization";
     private static final String AUTHORIZATION_CREDENTIALS_DEFAULT = "Bearer {credentials}";
     private static final String CACHE_NAME = "cache";
@@ -69,13 +66,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
             object.add(SERVER_NAME, a2aOptions.server);
         }
 
-        if (a2aOptions.versions != null)
-        {
-            JsonArrayBuilder versions = Json.createArrayBuilder();
-            a2aOptions.versions.forEach(versions::add);
-            object.add(VERSIONS_NAME, versions);
-        }
-
         if (a2aOptions.authorization != null)
         {
             object.add(AUTHORIZATION_NAME, authorization.adaptToJson(a2aOptions.authorization));
@@ -107,13 +97,6 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         if (object.containsKey(SERVER_NAME))
         {
             builder.server(object.getString(SERVER_NAME));
-        }
-
-        if (object.containsKey(VERSIONS_NAME))
-        {
-            builder.versions(object.getJsonArray(VERSIONS_NAME).getValuesAs(JsonString.class).stream()
-                .map(JsonString::getString)
-                .toList());
         }
 
         if (object.containsKey(AUTHORIZATION_NAME))

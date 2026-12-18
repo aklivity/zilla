@@ -22,7 +22,6 @@ import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.util.List;
 
 import org.junit.Test;
 
@@ -134,17 +133,6 @@ public class A2aBindingConfigTest
     public void shouldDefaultWithoutOptions()
     {
         final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
-
-        assertThat(binding.dialects.resolve("1.0", "SendMessage"), notNullValue());
-        assertThat(binding.dialects.resolve("0.3", "message/send"), notNullValue());
-    }
-
-    @Test
-    public void shouldRestrictVersions()
-    {
-        final A2aBindingConfig binding = new A2aBindingConfig(server(A2aOptionsConfig.builder()
-            .versions(List.of("1.0"))
-            .build()), context);
 
         assertThat(binding.dialects.resolve("1.0", "SendMessage"), notNullValue());
         assertThat(binding.dialects.resolve("0.3", "message/send"), nullValue());
