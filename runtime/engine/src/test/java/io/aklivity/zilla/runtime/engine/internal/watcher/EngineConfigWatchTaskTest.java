@@ -21,6 +21,8 @@ import static java.net.HttpURLConnection.HTTP_NOT_MODIFIED;
 import static java.net.HttpURLConnection.HTTP_OK;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.concurrent.TimeUnit.NANOSECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.agrona.LangUtil.rethrowUnchecked;
 import static org.junit.Assert.assertEquals;
@@ -38,6 +40,7 @@ import java.nio.file.Path;
 import java.util.Map;
 import java.util.Properties;
 import java.util.concurrent.BlockingQueue;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.Executors;
 import java.util.concurrent.LinkedBlockingQueue;
 import java.util.concurrent.Semaphore;
@@ -77,6 +80,27 @@ public class EngineConfigWatchTaskTest
 
             write(configPath, "name: after");
             assertEquals("name: after", task.applied.poll(TIMEOUT_SECONDS, SECONDS));
+        }
+    }
+
+    @Test
+    public void shouldAwaitInFlightChangeOnClose() throws Exception
+    {
+        Path configPath = temp.getRoot().toPath().toRealPath().resolve("zilla.yaml");
+        write(configPath, "name: before");
+
+        try (SlowWatchTask task = new SlowWatchTask(configPath))
+        {
+            task.watch(configPath.getFileName().toString());
+            task.submit();
+            task.slow = true;
+
+            write(configPath, "name: after");
+            assertTrue(task.entered.await(TIMEOUT_SECONDS, SECONDS));
+
+            task.close();
+
+            assertTrue(task.finished);
         }
     }
 
@@ -245,6 +269,54 @@ public class EngineConfigWatchTaskTest
             }
 
             observed.release();
+        }
+    }
+
+    private static final class SlowWatchTask extends EngineConfigWatchTask
+    {
+        private static final long IN_FLIGHT_MILLIS = 500L;
+
+        private final CountDownLatch entered;
+
+        private volatile boolean slow;
+        private volatile boolean finished;
+
+        SlowWatchTask(
+            Path configPath)
+        {
+            super(new EngineConfiguration(TextWatchTask.WATCH_ENABLED), mock(EngineEventContext.class), configPath);
+            this.entered = new CountDownLatch(1);
+        }
+
+        @Override
+        protected void onPathChanged(
+            Path watchedPath)
+        {
+            if (slow)
+            {
+                entered.countDown();
+
+                boolean interrupted = false;
+                long deadline = System.nanoTime() + MILLISECONDS.toNanos(IN_FLIGHT_MILLIS);
+                for (long remaining = deadline - System.nanoTime(); remaining > 0L; remaining = deadline - System.nanoTime())
+                {
+                    try
+                    {
+                        NANOSECONDS.sleep(remaining);
+                    }
+                    catch (InterruptedException ex)
+                    {
+                        interrupted = true;
+                    }
+                }
+
+                finished = true;
+
+                if (interrupted)
+                {
+                    Thread.currentThread().interrupt();
+                }
+            }
         }
     }
 }
