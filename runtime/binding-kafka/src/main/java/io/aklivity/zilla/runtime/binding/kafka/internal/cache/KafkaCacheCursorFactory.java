@@ -145,15 +145,17 @@ public final class KafkaCacheCursorFactory
             }
         }
 
-        public boolean initialized()
-        {
-            return segmentNode != null;
-        }
-
         public KafkaCacheEntryFW next(
             KafkaCacheEntryFW cacheEntry)
         {
             KafkaCacheEntryFW nextEntry = null;
+
+            if (segmentNode != null && segmentNode.segment() != segment)
+            {
+                final Node replacedNode = segmentNode;
+                close();
+                init(replacedNode, offset, latestOffset);
+            }
 
             next:
             while (segmentNode != null && nextEntry == null)
