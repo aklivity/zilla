@@ -847,7 +847,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
         private int heldFramePadding()
         {
-            return HeldFrames.HEADER_LENGTH + HELD_FRAME_EXTENSION_ALLOWANCE;
+            return MqttHeldFrames.HEADER_LENGTH + HELD_FRAME_EXTENSION_ALLOWANCE;
         }
 
         private int publishWindow()
@@ -1961,7 +1961,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private int assemblyExtensionLength;
         private int assemblyPayloadLength;
         private int assemblyFlags;
-        private final HeldFrames held = new HeldFrames();
+        private final MqttHeldFrames held = new MqttHeldFrames(bufferPool);
 
         private CachePublishStream(
             CacheBinding cache,
@@ -3501,7 +3501,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private String16FW assemblyTopicFW;
         private boolean assemblyReplay;
         private int assemblyFlags;
-        private final HeldFrames held = new HeldFrames();
+        private final MqttHeldFrames held = new MqttHeldFrames(bufferPool);
 
         private PeerSubscribeStream(
             CacheBinding cache,
@@ -3768,110 +3768,6 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             cleanup();
             state = StreamState.closeInitial(state);
-        }
-    }
-
-    @FunctionalInterface
-    private interface FrameProcessor
-    {
-        boolean process(
-            long traceId,
-            int flags,
-            long endSeq,
-            DirectBufferEx extensionBuffer,
-            int extensionOffset,
-            int extensionLength,
-            DirectBufferEx payloadBuffer,
-            int payloadOffset,
-            int payloadLength);
-    }
-
-    private final class HeldFrames
-    {
-        private static final int HEADER_LENGTH = 28;
-
-        private int slot = BufferPool.NO_SLOT;
-        private int limit;
-        private int position;
-
-        private boolean isEmpty()
-        {
-            return slot == BufferPool.NO_SLOT;
-        }
-
-        private boolean add(
-            long streamId,
-            long traceId,
-            int flags,
-            long endSeq,
-            DirectBufferEx extensionBuffer,
-            int extensionOffset,
-            int extensionLength,
-            DirectBufferEx payloadBuffer,
-            int payloadOffset,
-            int payloadLength)
-        {
-            final int next = bufferPool.reacquire(streamId, slot, limit + HEADER_LENGTH + extensionLength + payloadLength);
-            final boolean added = next != BufferPool.NO_SLOT;
-
-            if (added)
-            {
-                slot = next;
-
-                final MutableDirectBufferEx buffer = bufferPool.buffer(slot);
-                buffer.putInt(limit, flags);
-                buffer.putLong(limit + 4, traceId);
-                buffer.putLong(limit + 12, endSeq);
-                buffer.putInt(limit + 20, extensionLength);
-                buffer.putInt(limit + 24, payloadLength);
-                buffer.putBytes(limit + HEADER_LENGTH, extensionBuffer, extensionOffset, extensionLength);
-                buffer.putBytes(limit + HEADER_LENGTH + extensionLength, payloadBuffer, payloadOffset, payloadLength);
-                limit += HEADER_LENGTH + extensionLength + payloadLength;
-            }
-
-            return added;
-        }
-
-        private void drain(
-            FrameProcessor processor)
-        {
-            boolean progress = true;
-
-            while (progress && !isEmpty() && position < limit)
-            {
-                final MutableDirectBufferEx buffer = bufferPool.buffer(slot);
-                final int flags = buffer.getInt(position);
-                final long traceId = buffer.getLong(position + 4);
-                final long endSeq = buffer.getLong(position + 12);
-                final int extensionLength = buffer.getInt(position + 20);
-                final int payloadLength = buffer.getInt(position + 24);
-                final int extensionOffset = position + HEADER_LENGTH;
-                final int payloadOffset = extensionOffset + extensionLength;
-
-                progress = processor.process(traceId, flags, endSeq, buffer, extensionOffset, extensionLength,
-                    buffer, payloadOffset, payloadLength);
-
-                if (progress)
-                {
-                    position = payloadOffset + payloadLength;
-                }
-            }
-
-            if (position >= limit)
-            {
-                release();
-            }
-        }
-
-        private void release()
-        {
-            if (!isEmpty())
-            {
-                bufferPool.release(slot);
-                slot = BufferPool.NO_SLOT;
-                limit = 0;
-                position = 0;
-            }
         }
     }
 
