@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.common.agrona.buffer;
 
+import static java.lang.foreign.ValueLayout.JAVA_BYTE;
 import static org.junit.Assert.assertArrayEquals;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
@@ -43,6 +44,186 @@ import org.junit.Test;
  */
 public class UnsafeBufferExNativeTest
 {
+    private static final boolean GLOBAL_SEGMENT = Boolean.getBoolean("zilla.buffer.global");
+
+    @Test
+    public void shouldAddressSegmentThroughWrapAdjustmentEx()
+    {
+        final UnsafeBufferEx peer = new UnsafeBufferEx(ByteBuffer.allocateDirect(128), 16, 64);
+        peer.putByte(3, (byte) 0x6b);
+
+        final UnsafeBufferEx.Native buffer = peer.asNative();
+
+        assertEquals((byte) 0x6b, buffer.getByte(3));
+        assertEquals((byte) 0x6b, buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx() + 3));
+    }
+
+    @Test
+    public void shouldCheckBoundsOfBulkReadsAtBothEnds()
+    {
+        final UnsafeBufferEx.Native buffer = newBounded();
+        final byte[] dstArray = new byte[16];
+        final ByteBuffer dstDirect = ByteBuffer.allocateDirect(16);
+        final ByteBuffer dstHeap = ByteBuffer.allocate(16);
+        final UnsafeBufferEx dstBuffer = new UnsafeBufferEx(new byte[16]);
+        final MemorySegment dstSegment = Arena.ofAuto().allocate(16);
+
+        buffer.getBytes(0, dstArray, 0, 4);
+        buffer.getBytes(60, dstArray, 0, 4);
+        buffer.getBytes(60, dstBuffer, 0, 4);
+        buffer.getBytes(60, dstDirect, 0, 4);
+        buffer.getBytes(60, dstHeap, 0, 4);
+        buffer.getBytes(60, dstSegment, 0, 4);
+        assertEquals(4, buffer.getStringWithoutLengthUtf8(60, 4).length());
+        assertEquals(4, buffer.getStringWithoutLengthAscii(60, 4).length());
+
+        for (int index : new int[] {-1, 61})
+        {
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.getBytes(index, dstArray, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.getBytes(index, dstBuffer, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.getBytes(index, dstDirect, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.getBytes(index, dstHeap, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.getBytes(index, dstSegment, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.getStringWithoutLengthUtf8(index, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.getStringWithoutLengthAscii(index, 4));
+        }
+    }
+
+    @Test
+    public void shouldCheckBoundsOfBulkWritesAtBothEnds()
+    {
+        final UnsafeBufferEx.Native buffer = newBounded();
+        final byte[] srcArray = new byte[16];
+        final ByteBuffer srcDirect = ByteBuffer.allocateDirect(16);
+        final ByteBuffer srcHeap = ByteBuffer.allocate(16);
+        final UnsafeBufferEx srcBuffer = new UnsafeBufferEx(new byte[16]);
+        final DirectBuffer srcPlain = new org.agrona.concurrent.UnsafeBuffer(new byte[16]);
+        final MemorySegment srcSegment = Arena.ofAuto().allocate(16);
+
+        buffer.putBytes(0, srcArray, 0, 4);
+        buffer.putBytes(60, srcArray, 0, 4);
+        buffer.putBytes(60, srcBuffer, 0, 4);
+        buffer.putBytes(60, srcPlain, 0, 4);
+        buffer.putBytes(60, srcDirect, 0, 4);
+        buffer.putBytes(60, srcHeap, 0, 4);
+        buffer.putBytes(60, srcSegment, 0, 4);
+        buffer.setMemory(60, 4, (byte) 1);
+        buffer.putStringWithoutLengthUtf8(60, "abcd");
+
+        for (int index : new int[] {-1, 61})
+        {
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.putBytes(index, srcArray, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.putBytes(index, srcBuffer, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.putBytes(index, srcPlain, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.putBytes(index, srcDirect, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.putBytes(index, srcHeap, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.putBytes(index, srcSegment, 0, 4));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.setMemory(index, 4, (byte) 1));
+            assertThrows(IndexOutOfBoundsException.class, () -> buffer.putStringWithoutLengthUtf8(index, "abcd"));
+        }
+    }
+
+    @Test
+    public void shouldCheckBoundsOfBulkOperationsOnWrappedNativeBuffer()
+    {
+        final UnsafeBufferEx buffer = new UnsafeBufferEx(ByteBuffer.allocateDirect(128), 16, 64);
+        final UnsafeBufferEx wrapped = new UnsafeBufferEx();
+        wrapped.wrap(newBounded());
+        final byte[] bytes = new byte[16];
+        final ByteBuffer direct = ByteBuffer.allocateDirect(16);
+        final UnsafeBufferEx peer = new UnsafeBufferEx(new byte[16]);
+        final MemorySegment segment = Arena.ofAuto().allocate(16);
+
+        for (UnsafeBufferEx target : new UnsafeBufferEx[] {buffer, wrapped})
+        {
+            target.getBytes(60, bytes, 0, 4);
+            target.putBytes(60, bytes, 0, 4);
+            target.setMemory(60, 4, (byte) 1);
+
+            for (int index : new int[] {-1, 61})
+            {
+                assertThrows(IndexOutOfBoundsException.class, () -> target.getBytes(index, bytes, 0, 4));
+                assertThrows(IndexOutOfBoundsException.class, () -> target.getBytes(index, peer, 0, 4));
+                assertThrows(IndexOutOfBoundsException.class, () -> target.getBytes(index, direct, 0, 4));
+                assertThrows(IndexOutOfBoundsException.class, () -> target.getBytes(index, segment, 0, 4));
+                assertThrows(IndexOutOfBoundsException.class, () -> target.putBytes(index, bytes, 0, 4));
+                assertThrows(IndexOutOfBoundsException.class, () -> target.putBytes(index, peer, 0, 4));
+                assertThrows(IndexOutOfBoundsException.class, () -> target.putBytes(index, direct, 0, 4));
+                assertThrows(IndexOutOfBoundsException.class, () -> target.putBytes(index, segment, 0, 4));
+                assertThrows(IndexOutOfBoundsException.class, () -> target.setMemory(index, 4, (byte) 1));
+                assertThrows(IndexOutOfBoundsException.class, () -> target.getStringWithoutLengthUtf8(index, 4));
+                assertThrows(IndexOutOfBoundsException.class, () -> target.putStringWithoutLengthUtf8(index, "abcd"));
+            }
+        }
+    }
+
+    @Test
+    public void shouldAddressNativeSegmentByAbsoluteAddressWhenGlobalSegmentEnabled()
+    {
+        final UnsafeBufferEx.Native buffer = newBounded();
+        buffer.putByte(5, (byte) 0x4d);
+
+        assertEquals((byte) 0x4d, buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx() + 5));
+
+        if (GLOBAL_SEGMENT)
+        {
+            assertEquals(buffer.addressOffset(), buffer.wrapAdjustmentEx());
+            assertEquals(Long.MAX_VALUE, buffer.segment().byteSize());
+        }
+    }
+
+    @Test
+    public void shouldRoundTripThroughSlotBufferWrappingNative()
+    {
+        final UnsafeBufferEx.Native pool = newBounded();
+        final UnsafeBufferEx slot = new UnsafeBufferEx();
+        slot.wrap(pool, 8, 32);
+
+        slot.putBytes(0, new byte[] {1, 2, 3, 4}, 0, 4);
+        slot.setMemory(4, 4, (byte) 9);
+        final byte[] copied = new byte[8];
+        slot.getBytes(0, copied, 0, 8);
+
+        assertArrayEquals(new byte[] {1, 2, 3, 4, 9, 9, 9, 9}, copied);
+        assertEquals((byte) 3, pool.getByte(10));
+        assertEquals((byte) 9, slot.segment().get(JAVA_BYTE, slot.wrapAdjustmentEx() + 7));
+        assertThrows(IndexOutOfBoundsException.class, () -> slot.getBytes(30, copied, 0, 4));
+        assertThrows(IndexOutOfBoundsException.class, () -> slot.putBytes(-1, copied, 0, 4));
+    }
+
+    @Test
+    public void shouldVerifyAlignmentFromTheIndexZeroAddress()
+    {
+        final UnsafeBufferEx.Native aligned = new UnsafeBufferEx(ByteBuffer.allocateDirect(128), 16, 64).asNative();
+        aligned.verifyAlignment();
+
+        final UnsafeBufferEx slot = new UnsafeBufferEx();
+        slot.wrap(aligned, 8, 32);
+        slot.verifyAlignment();
+
+        slot.wrap(aligned, 4, 32);
+        assertThrows(IllegalStateException.class, slot::verifyAlignment);
+    }
+
+    @Test
+    public void shouldReadThroughReadOnlyViewOfWrappedNativeWindow()
+    {
+        final UnsafeBufferEx.Native pool = newBounded();
+        pool.putByte(12, (byte) 0x2f);
+        final UnsafeBufferEx slot = new UnsafeBufferEx();
+        slot.wrap(pool, 8, 32);
+
+        final DirectBufferEx readOnly = slot.asReadOnly();
+
+        assertEquals(32, readOnly.capacity());
+        assertEquals((byte) 0x2f, readOnly.getByte(4));
+    }
+
+    private static UnsafeBufferEx.Native newBounded()
+    {
+        return new UnsafeBufferEx(ByteBuffer.allocateDirect(128), 16, 64).asNative();
+    }
+
     @Test
     public void asNativeRejectsHeapByteArray()
     {

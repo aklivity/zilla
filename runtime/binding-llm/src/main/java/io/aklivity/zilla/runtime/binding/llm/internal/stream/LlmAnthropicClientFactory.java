@@ -3380,7 +3380,7 @@ public final class LlmAnthropicClientFactory implements LlmDialectHandler
 
             final int written = object
                 ? body.transfer(chars, 0, length,
-                    pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustment() + position))
+                    pieceTarget.wrap(pieceBuffer.segment(), pieceBuffer.wrapAdjustmentEx() + position))
                 : pieceBuffer.putStringWithoutLengthUtf8(position, chars, 0, length);
 
             position += written;

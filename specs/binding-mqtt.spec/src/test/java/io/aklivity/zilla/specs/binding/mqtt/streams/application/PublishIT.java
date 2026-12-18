@@ -553,6 +553,15 @@ public class PublishIT
 
     @Test
     @Specification({
+        "${app}/publish.abort.mid.payload.close.connection/client",
+        "${app}/publish.abort.mid.payload.close.connection/server"})
+    public void shouldPublishAbortMidPayloadCloseConnection() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/publish.subscribe.batched.v4/client",
         "${app}/publish.subscribe.batched.v4/server"})
     public void shouldPublishSubscribeBatchedV4() throws Exception

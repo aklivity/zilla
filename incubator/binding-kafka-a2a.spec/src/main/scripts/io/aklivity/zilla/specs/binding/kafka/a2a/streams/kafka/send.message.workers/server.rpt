@@ -34,6 +34,7 @@ read zilla:begin.ext ${kafka:beginEx()
 
 connected
 
+write await SECOND_CONSUMER_CONNECTED
 write zilla:data.ext ${kafka:dataEx()
                             .typeId(zilla:id("kafka"))
                             .merged()
@@ -75,6 +76,8 @@ read zilla:begin.ext ${kafka:beginEx()
                               .build()}
 
 connected
+
+write notify SECOND_CONSUMER_CONNECTED
 
 accepted
 

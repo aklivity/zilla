@@ -32,6 +32,15 @@ import org.junit.Test;
 public class ExpandableDirectByteBufferExTest
 {
     @Test
+    public void shouldAddressSegmentThroughWrapAdjustmentEx()
+    {
+        ExpandableDirectByteBufferEx buffer = new ExpandableDirectByteBufferEx(64);
+        buffer.putByte(9, (byte) 0x2b);
+
+        assertEquals((byte) 0x2b, buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx() + 9));
+    }
+
+    @Test
     public void shouldReuseSegmentWhenCapacityUnchanged()
     {
         ExpandableDirectByteBufferEx buffer = new ExpandableDirectByteBufferEx(64);

@@ -18,10 +18,14 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyFromBuffer;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.copyWholeArray;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentWrites.lengthAt;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.BIT_UTIL_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.UNSAFE_BUFFER_EX_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
@@ -32,29 +36,43 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class String32FlyweightGenerator extends ClassSpecGenerator
 {
     private final TypeSpec.Builder classBuilder;
     private final BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public String32FlyweightGenerator(
-        ClassName stringType)
+        ClassName stringType,
+        Accessor accessor)
     {
         super(stringType.peerClass("String32FW"));
 
+        this.accessor = accessor;
+
         this.classBuilder = classBuilder(thisName).superclass(stringType).addModifiers(PUBLIC, FINAL);
-        this.builderClassBuilder = new BuilderClassBuilder(stringType, thisName, stringType.nestedClass("Builder"));
+        this.builderClassBuilder = new BuilderClassBuilder(stringType, thisName, stringType.nestedClass("Builder"), accessor);
     }
 
     @Override
     public TypeSpec generate()
     {
+        if (accessor == Accessor.SEGMENT)
+        {
+            classBuilder
+                .addField(lengthLayout("LENGTH_BIG_ENDIAN", "BIG_ENDIAN"))
+                .addField(lengthLayout("LENGTH_LITTLE_ENDIAN", "LITTLE_ENDIAN"));
+        }
+
         return classBuilder
                 .addField(fieldSizeLengthConstant())
                 .addField(fieldByteOrder())
@@ -74,6 +92,15 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
                 .addMethod(toStringMethod())
                 .addMethod(lengthMethod())
                 .addType(builderClassBuilder.build())
+                .build();
+    }
+
+    private FieldSpec lengthLayout(
+        String name,
+        String order)
+    {
+        return FieldSpec.builder(ClassName.get("java.lang.foreign", "ValueLayout", "OfInt"), name, PRIVATE, STATIC, FINAL)
+                .initializer("$T.JAVA_INT_UNALIGNED.withOrder($T.$L)", VALUE_LAYOUT_TYPE, ByteOrder.class, order)
                 .build();
     }
 
@@ -215,10 +242,7 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
                     "limit() > maxLimit)")
                 .addStatement("return null")
                 .endControlFlow()
-                .addStatement("int length = length()")
-                .beginControlFlow("if (length != -1)")
-                .addStatement("valueRO.wrap(buffer, offset + FIELD_SIZE_LENGTH, length)")
-                .endControlFlow()
+                .addCode(wrapValue())
                 .addStatement("return this")
                 .build();
     }
@@ -235,11 +259,20 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
                 .addStatement("super.wrap(buffer, offset, maxLimit)")
                 .addStatement("checkLimit(offset + FIELD_SIZE_LENGTH, maxLimit)")
                 .addStatement("checkLimit(limit(), maxLimit)")
+                .addCode(wrapValue())
+                .addStatement("return this")
+                .build();
+    }
+
+    private CodeBlock wrapValue()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("")
+            : CodeBlock.builder()
                 .addStatement("int length = length()")
                 .beginControlFlow("if (length != -1)")
                 .addStatement("valueRO.wrap(buffer, offset + FIELD_SIZE_LENGTH, length)")
                 .endControlFlow()
-                .addStatement("return this")
                 .build();
     }
 
@@ -248,6 +281,21 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
         return methodBuilder("value")
                 .addModifiers(PUBLIC)
                 .returns(DIRECT_BUFFER_TYPE)
+                .addCode(valueBody())
+                .build();
+    }
+
+    private CodeBlock valueBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("final int length = length()")
+                .beginControlFlow("if (length != -1)")
+                .addStatement("valueRO.wrap(buffer(), offset() + FIELD_SIZE_LENGTH, length)")
+                .endControlFlow()
+                .addStatement("return length == -1 ? null : valueRO")
+                .build()
+            : CodeBlock.builder()
                 .addStatement("return length() == -1 ? null : valueRO")
                 .build();
     }
@@ -267,6 +315,19 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
         return methodBuilder("length")
                 .addModifiers(PUBLIC)
                 .returns(int.class)
+                .addCode(lengthBody())
+                .build();
+    }
+
+    private CodeBlock lengthBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("int length = segment().get(byteOrder == $T.BIG_ENDIAN ? LENGTH_BIG_ENDIAN : " +
+                        "LENGTH_LITTLE_ENDIAN, base() + offset())", ByteOrder.class)
+                .addStatement("return length < 0 ? -1 : length")
+                .build()
+            : CodeBlock.builder()
                 .addStatement("int length = buffer().getInt(offset(), byteOrder) & 0xFFFFFFFF")
                 .addStatement("return length < 0 ? -1 : length")
                 .build();
@@ -278,12 +339,15 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
         private final ClassName classType;
         private final ClassName stringType;
         private final ClassName string32Type;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName stringType,
             ClassName string32Type,
-            ClassName builderRawType)
+            ClassName builderRawType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             TypeName builderType = ParameterizedTypeName.get(builderRawType, string32Type);
 
             this.stringType = stringType;
@@ -367,14 +431,14 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
                     .beginControlFlow("if (value.length() == -1)")
                     .addStatement("int newLimit = offset() + FIELD_SIZE_LENGTH")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putInt(offset(), -1, byteOrder)")
+                    .addStatement("$L", lengthAt(accessor, "putInt", "offset()", "-1"))
                     .addStatement("limit(newLimit)")
                     .nextControlFlow("else")
                     .addStatement("int newLimit = offset() + FIELD_SIZE_LENGTH + value.length()")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putInt(offset(), value.length(), byteOrder)")
-                    .addStatement("buffer().putBytes(offset() + 4, value.buffer(), value.offset() + value.fieldSizeLength(), " +
-                        "value.length())")
+                    .addStatement("$L", lengthAt(accessor, "putInt", "offset()", "value.length()"))
+                    .addStatement("$L", copyFromBuffer(accessor, "offset() + 4", "value.buffer()",
+                        "value.offset() + value.fieldSizeLength()", "value.length()"))
                     .addStatement("limit(newLimit)")
                     .endControlFlow()
                     .addStatement("valueSet = true")
@@ -395,8 +459,8 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
                     .addStatement("int offset = offset()")
                     .addStatement("int newLimit = offset + length + FIELD_SIZE_LENGTH")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putInt(offset, length, byteOrder)")
-                    .addStatement("buffer().putBytes(offset + 4, srcBuffer, srcOffset, length)")
+                    .addStatement("$L", lengthAt(accessor, "putInt", "offset", "length"))
+                    .addStatement("$L", copyFromBuffer(accessor, "offset + 4", "srcBuffer", "srcOffset", "length"))
                     .addStatement("limit(newLimit)")
                     .addStatement("valueSet = true")
                     .addStatement("return this")
@@ -414,15 +478,15 @@ public final class String32FlyweightGenerator extends ClassSpecGenerator
                     .beginControlFlow("if (value == null)")
                     .addStatement("int newLimit = offset() + FIELD_SIZE_LENGTH")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putInt(offset(), -1, byteOrder)")
+                    .addStatement("$L", lengthAt(accessor, "putInt", "offset()", "-1"))
                     .addStatement("limit(newLimit)")
                     .nextControlFlow("else")
                     .addStatement("byte[] charBytes = value.getBytes(charset)")
                     .addStatement("checkLength(charBytes.length)")
                     .addStatement("int newLimit = offset() + FIELD_SIZE_LENGTH + charBytes.length")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("buffer().putInt(offset(), charBytes.length, byteOrder)")
-                    .addStatement("buffer().putBytes(offset() + 4, charBytes)")
+                    .addStatement("$L", lengthAt(accessor, "putInt", "offset()", "charBytes.length"))
+                    .addStatement("$L", copyWholeArray(accessor, "offset() + 4", "charBytes"))
                     .addStatement("limit(newLimit)")
                     .endControlFlow()
                     .addStatement("valueSet = true")

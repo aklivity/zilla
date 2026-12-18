@@ -8,7 +8,7 @@
   <parent>
     <groupId>io.aklivity.zilla</groupId>
     <artifactId>specs</artifactId>
-    <version>2.9.0-rc7</version>
+    <version>2.9.0-rc9</version>
     <relativePath>../pom.xml</relativePath>
   </parent>
 
@@ -88,6 +88,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core grpc kafka grpc_kafka</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.grpc.kafka.internal.types</packageName>
         </configuration>
         <executions>

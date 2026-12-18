@@ -18,32 +18,42 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate;
 import static com.squareup.javapoet.MethodSpec.constructorBuilder;
 import static com.squareup.javapoet.MethodSpec.methodBuilder;
 import static com.squareup.javapoet.TypeSpec.classBuilder;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentReads.bufferLocal;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.SegmentReads.byteAt;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.DIRECT_BUFFER_TYPE;
 import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.MUTABLE_DIRECT_BUFFER_TYPE;
+import static io.aklivity.zilla.build.maven.plugins.flyweight.internal.generate.TypeNames.VALUE_LAYOUT_TYPE;
 import static javax.lang.model.element.Modifier.FINAL;
 import static javax.lang.model.element.Modifier.PRIVATE;
 import static javax.lang.model.element.Modifier.PUBLIC;
 import static javax.lang.model.element.Modifier.STATIC;
 
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class Varuint32nFlyweightGenerator extends ClassSpecGenerator
 {
     private final TypeSpec.Builder classBuilder;
     private final BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public Varuint32nFlyweightGenerator(
-        ClassName flyweightType)
+        ClassName flyweightType,
+        Accessor accessor)
     {
         super(flyweightType.peerClass("Varuint32nFW"));
 
+        this.accessor = accessor;
+
         this.classBuilder = classBuilder(thisName).superclass(flyweightType).addModifiers(PUBLIC, FINAL);
-        this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType.nestedClass("Builder"));
+        this.builderClassBuilder = new BuilderClassBuilder(thisName, flyweightType.nestedClass("Builder"), accessor);
     }
 
     @Override
@@ -100,7 +110,7 @@ public final class Varuint32nFlyweightGenerator extends ClassSpecGenerator
         return methodBuilder("value")
                 .addModifiers(PUBLIC)
                 .returns(int.class)
-                .addStatement("final DirectBufferEx buffer = buffer()")
+                .addCode(bufferLocal(accessor))
                 .addStatement("final int offset = offset()")
                 .addStatement("final int limit = limit()")
                 .addStatement("int value = 0")
@@ -109,7 +119,7 @@ public final class Varuint32nFlyweightGenerator extends ClassSpecGenerator
                     .addStatement("int shift = 0")
                     .addStatement("int bits")
                     .beginControlFlow("do")
-                        .addStatement("bits = buffer.getByte(progress)")
+                        .addStatement("bits = $L", byteAt(accessor, "buffer", "progress"))
                         .addStatement("value |= (bits & 0x7F) << shift")
                         .addStatement("shift += 7")
                         .addStatement("progress++")
@@ -175,11 +185,12 @@ public final class Varuint32nFlyweightGenerator extends ClassSpecGenerator
         return methodBuilder("length0")
                 .addModifiers(PRIVATE)
                 .returns(int.class)
-                .addStatement("final DirectBufferEx buffer = buffer()")
+                .addCode(bufferLocal(accessor))
                 .addStatement("final int offset = offset()")
                 .addStatement("final int maxPos = maxLimit()")
                 .addStatement("int index = 0")
-                .beginControlFlow("while (index + offset < maxPos && (buffer.getByte(index + offset) & 0x80) != 0)")
+                .beginControlFlow("while (index + offset < maxPos && ($L & 0x80) != 0)",
+                    byteAt(accessor, "buffer", "index + offset"))
                     .addStatement("index++")
                 .endControlFlow()
                 .addStatement("int size = 1 + index")
@@ -193,14 +204,14 @@ public final class Varuint32nFlyweightGenerator extends ClassSpecGenerator
                 .addModifiers(PRIVATE)
                 .addParameter(int.class, "size")
                 .returns(int.class)
-                .addStatement("final DirectBufferEx buffer = buffer()")
+                .addCode(bufferLocal(accessor))
                 .addStatement("final int offset = offset()")
                 .addStatement("final int maxPos = maxLimit()")
                 .addStatement("int index = size - 1")
                 .beginControlFlow("while (" +
                     "index + offset > offset && " +
                     "index + offset < maxPos && " +
-                    "(buffer.getByte(index + offset) & 0x7f) == 0)")
+                    "($L & 0x7f) == 0)", byteAt(accessor, "buffer", "index + offset"))
                     .addStatement("index--")
                 .endControlFlow()
                 .addStatement("int unpadded = 1 + index")
@@ -213,11 +224,14 @@ public final class Varuint32nFlyweightGenerator extends ClassSpecGenerator
         private final TypeSpec.Builder classBuilder;
         private final ClassName classType;
         private final ClassName flyweightType;
+        private final Accessor accessor;
 
         private BuilderClassBuilder(
             ClassName flyweightType,
-            ClassName builderRawType)
+            ClassName builderRawType,
+            Accessor accessor)
         {
+            this.accessor = accessor;
             TypeName builderType = ParameterizedTypeName.get(builderRawType, flyweightType);
 
             this.flyweightType = flyweightType;
@@ -288,14 +302,14 @@ public final class Varuint32nFlyweightGenerator extends ClassSpecGenerator
                     .endControlFlow()
                     .addStatement("int newLimit = progress + size")
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("final MutableDirectBufferEx buffer = buffer()")
+                    .addCode(bufferLocal())
                     .beginControlFlow("do")
                         .addStatement("int bits = value & 0x7F")
                         .addStatement("value >>= 7")
                         .beginControlFlow("if (value != 0)")
                             .addStatement("bits |= 0x80")
                         .endControlFlow()
-                        .addStatement("buffer.putByte(progress++, (byte) (bits & 0xFF))")
+                        .addCode(progressPut())
                     .endControlFlow("while (value > 0)")
                     .addStatement("limit(newLimit)")
                     .addStatement("valueSet = true")
@@ -324,19 +338,37 @@ public final class Varuint32nFlyweightGenerator extends ClassSpecGenerator
                     .endControlFlow()
                     .addStatement("int newLimit = progress + size + $T.max(padding, 0)", Math.class)
                     .addStatement("checkLimit(newLimit, maxLimit())")
-                    .addStatement("final MutableDirectBufferEx buffer = buffer()")
+                    .addCode(bufferLocal())
                     .beginControlFlow("do")
                         .addStatement("int bits = value & 0x7F")
                         .addStatement("value >>= 7")
                         .beginControlFlow("if (value != 0 || padding > 0)")
                             .addStatement("bits |= 0x80")
                         .endControlFlow()
-                        .addStatement("buffer.putByte(progress++, (byte) (bits & 0xFF))")
+                        .addCode(progressPut())
                     .endControlFlow("while (value > 0 || padding-- > 0)")
                     .addStatement("limit(newLimit)")
                     .addStatement("valueSet = true")
                     .addStatement("return this")
                     .build();
+        }
+
+        private CodeBlock progressPut()
+        {
+            return accessor == Accessor.SEGMENT
+                ? CodeBlock.builder()
+                    .addStatement("segment().set($T.JAVA_BYTE, base() + progress++, (byte) (bits & 0xFF))", VALUE_LAYOUT_TYPE)
+                    .build()
+                : CodeBlock.builder()
+                    .addStatement("buffer.putByte(progress++, (byte) (bits & 0xFF))")
+                    .build();
+        }
+
+        private CodeBlock bufferLocal()
+        {
+            return accessor == Accessor.SEGMENT
+                ? CodeBlock.of("")
+                : CodeBlock.builder().addStatement("final MutableDirectBufferEx buffer = buffer()").build();
         }
 
         private MethodSpec buildMethod()

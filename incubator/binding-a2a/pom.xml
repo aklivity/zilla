@@ -8,7 +8,7 @@
   <parent>
     <groupId>io.aklivity.zilla</groupId>
     <artifactId>incubator</artifactId>
-    <version>2.9.0-rc7</version>
+    <version>2.9.0-rc9</version>
     <relativePath>../pom.xml</relativePath>
   </parent>
 
@@ -116,6 +116,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core internal http a2a</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.a2a.internal.types</packageName>
         </configuration>
         <executions>
