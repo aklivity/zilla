@@ -91,6 +91,7 @@ public class KafkaConfiguration extends Configuration
     public static final IntPropertyDef KAFKA_CACHE_FETCH_SEGMENT_INDEX_BYTES;
     public static final IntPropertyDef KAFKA_CACHE_PRODUCE_SEGMENT_BYTES;
     public static final IntPropertyDef KAFKA_CACHE_PRODUCE_SEGMENT_INDEX_BYTES;
+    public static final BooleanPropertyDef KAFKA_CACHE_PRODUCE_PLACEMENT_BY_WRITER;
     public static final BooleanPropertyDef KAFKA_CACHE_SERVER_BOOTSTRAP;
     public static final IntPropertyDef KAFKA_CACHE_CLIENT_RECONNECT_DELAY;
     public static final IntPropertyDef KAFKA_CACHE_CLIENT_CLEANUP_DELAY;
@@ -173,6 +174,7 @@ public class KafkaConfiguration extends Configuration
             KafkaConfiguration::produceDirectory, c -> produceDirectory(c, KafkaBinding.NAME + "-produce"));
         KAFKA_CACHE_PRODUCE_SEGMENT_BYTES = config.property("cache.produce.segment.bytes", 0x4000000);
         KAFKA_CACHE_PRODUCE_SEGMENT_INDEX_BYTES = config.property("cache.produce.segment.index.bytes", 0xA00000);
+        KAFKA_CACHE_PRODUCE_PLACEMENT_BY_WRITER = config.property("cache.produce.placement.by.writer", false);
         KAFKA_CACHE_CLIENT_TRAILERS_SIZE_MAX = config.property("cache.client.trailers.size.max", 256);
         KAFKA_CACHE_CLIENT_PRODUCE_KEY_HEADERS_SIZE_MAX = config.property("cache.client.produce.key.headers.size.max", 8192);
         KAFKA_CACHE_SERVER_TRAILERS_SIZE_MAX = config.property("cache.server.trailers.size.max", 256);
@@ -267,6 +269,11 @@ public class KafkaConfiguration extends Configuration
     public int clientProduceMaxBytes()
     {
         return KAFKA_CLIENT_PRODUCE_MAX_BYTES.getAsInt(this);
+    }
+
+    public boolean cacheProducePlacementByWriter()
+    {
+        return KAFKA_CACHE_PRODUCE_PLACEMENT_BY_WRITER.getAsBoolean(this);
     }
 
     public int clientProduceMaxInFlight()
