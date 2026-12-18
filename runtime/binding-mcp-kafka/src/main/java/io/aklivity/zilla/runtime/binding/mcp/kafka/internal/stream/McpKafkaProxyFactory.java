@@ -3712,7 +3712,7 @@ public class McpKafkaProxyFactory implements BindingHandler
         {
             final KafkaOffsetFW partition = fetchDataEx != null ? fetchDataEx.partition() : null;
             final boolean caughtUp = partition != null && partition.latestOffset() >= 0 &&
-                partition.partitionOffset() + 1 >= partition.latestOffset();
+                partition.partitionOffset() >= partition.latestOffset();
             final long deadlineMillis = caughtUp
                 ? Math.min(consumeDeadlineMillis, clock.millis() + CONSUME_CAUGHT_UP_GRACE_MILLIS)
                 : consumeDeadlineMillis;
