@@ -31,22 +31,29 @@ import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 
 import com.squareup.javapoet.ClassName;
+import com.squareup.javapoet.CodeBlock;
 import com.squareup.javapoet.FieldSpec;
 import com.squareup.javapoet.MethodSpec;
 import com.squareup.javapoet.ParameterizedTypeName;
 import com.squareup.javapoet.TypeName;
 import com.squareup.javapoet.TypeSpec;
 
+import io.aklivity.zilla.build.maven.plugins.flyweight.internal.Accessor;
+
 public final class VarStringFlyweightGenerator extends ClassSpecGenerator
 {
     private final ClassName varintType;
     private final TypeSpec.Builder classBuilder;
     private final BuilderClassBuilder builderClassBuilder;
+    private final Accessor accessor;
 
     public VarStringFlyweightGenerator(
-        ClassName stringType)
+        ClassName stringType,
+        Accessor accessor)
     {
         super(stringType.peerClass("VarStringFW"));
+
+        this.accessor = accessor;
 
         this.varintType = stringType.peerClass("Varuint32nFW");
         this.classBuilder = classBuilder(thisName).superclass(stringType).addModifiers(PUBLIC, FINAL);
@@ -174,10 +181,7 @@ public final class VarStringFlyweightGenerator extends ClassSpecGenerator
                     "limit() > maxLimit)")
                 .addStatement("return null")
                 .endControlFlow()
-                .addStatement("int length = length()")
-                .beginControlFlow("if (length != -1)")
-                .addStatement("valueRO.wrap(buffer, lengthRO.limit(), length)")
-                .endControlFlow()
+                .addCode(wrapValue())
                 .addStatement("return this")
                 .build();
     }
@@ -194,11 +198,20 @@ public final class VarStringFlyweightGenerator extends ClassSpecGenerator
                 .addStatement("super.wrap(buffer, offset, maxLimit)")
                 .addStatement("lengthRO.wrap(buffer, offset, maxLimit)")
                 .addStatement("checkLimit(limit(), maxLimit)")
+                .addCode(wrapValue())
+                .addStatement("return this")
+                .build();
+    }
+
+    private CodeBlock wrapValue()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.of("")
+            : CodeBlock.builder()
                 .addStatement("int length = length()")
                 .beginControlFlow("if (length != -1)")
                 .addStatement("valueRO.wrap(buffer, lengthRO.limit(), length)")
                 .endControlFlow()
-                .addStatement("return this")
                 .build();
     }
 
@@ -207,6 +220,21 @@ public final class VarStringFlyweightGenerator extends ClassSpecGenerator
         return methodBuilder("value")
                 .addModifiers(PUBLIC)
                 .returns(DIRECT_BUFFER_TYPE)
+                .addCode(valueBody())
+                .build();
+    }
+
+    private CodeBlock valueBody()
+    {
+        return accessor == Accessor.SEGMENT
+            ? CodeBlock.builder()
+                .addStatement("final int length = length()")
+                .beginControlFlow("if (length != -1)")
+                .addStatement("valueRO.wrap(buffer(), lengthRO.limit(), length)")
+                .endControlFlow()
+                .addStatement("return length == -1 ? null : valueRO")
+                .build()
+            : CodeBlock.builder()
                 .addStatement("return length() == -1 ? null : valueRO")
                 .build();
     }
