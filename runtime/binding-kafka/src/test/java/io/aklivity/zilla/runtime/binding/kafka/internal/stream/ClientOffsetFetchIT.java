@@ -100,4 +100,24 @@ public class ClientOffsetFetchIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/topic.offset.info/client",
+        "${net}/retry.coordinator.load.in.progress/server"})
+    public void shouldRetryCoordinatorLoadInProgress() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/topic.offset.info/client",
+        "${net}/retry.coordinator.not.available/server"})
+    public void shouldRetryCoordinatorNotAvailable() throws Exception
+    {
+        k3po.finish();
+    }
 }

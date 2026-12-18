@@ -77,6 +77,8 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
 
     private static final int ERROR_NONE = 0;
     private static final int ERROR_EXIST = -1;
+    private static final int ERROR_COORDINATOR_LOAD_IN_PROGRESS = 14;
+    private static final int ERROR_COORDINATOR_NOT_AVAILABLE = 15;
 
     private static final int SIGNAL_NEXT_REQUEST = 1;
 
@@ -601,18 +603,23 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
             progress = partition.limit();
 
             final short errorCode = partition.errorCode();
-            if (errorCode == ERROR_NONE)
+            switch (errorCode)
             {
+            case ERROR_NONE:
                 client.onDecodePartition(traceId);
-
                 client.decoder = decodeOffsetCommitResponse;
-            }
-            else
-            {
+                break;
+            case ERROR_COORDINATOR_LOAD_IN_PROGRESS:
+            case ERROR_COORDINATOR_NOT_AVAILABLE:
+                client.onDecodeCoordinatorNotReady(traceId);
+                client.decoder = decodeOffsetCommitResponse;
+                break;
+            default:
                 client.onDecodeResponseErrorCode(traceId, client.originId, OFFSET_COMMIT_API_KEY, OFFSET_COMMIT_API_VERSION,
                     errorCode);
                 client.errorCode = errorCode;
                 client.decoder = decodeReject;
+                break;
             }
         }
 
@@ -1413,7 +1420,7 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
 
             assert !commits.isEmpty();
 
-            KafkaPartitionOffset commit = commits.remove();
+            final KafkaPartitionOffset commit = commits.element();
 
             final OffsetCommitRequestFW offsetCommitRequest =
                 offsetCommitRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
@@ -1667,12 +1674,22 @@ public final class KafkaClientOffsetCommitFactory extends KafkaClientSaslHandsha
         private void onDecodePartition(
             long traceId)
         {
+            commits.remove();
+
             delegate.doApplicationBeginIfNecessary(traceId, authorization);
             delegate.doApplicationWindow(traceId);
 
             nextResponseId++;
 
             doEncodeRequestIfNecessary(traceId, initialBudgetId);
+        }
+
+        private void onDecodeCoordinatorNotReady(
+            long traceId)
+        {
+            nextResponseId++;
+
+            signaler.signalNow(originId, routedId, initialId, traceId, SIGNAL_NEXT_REQUEST, 0);
         }
 
         private void cleanupNetwork(

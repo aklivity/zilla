@@ -76,6 +76,8 @@ public final class KafkaClientOffsetFetchFactory extends KafkaClientSaslHandshak
 {
     private static final int ERROR_NONE = 0;
     private static final int ERROR_UNKNOWN_PARTITION = 3;
+    private static final int ERROR_COORDINATOR_LOAD_IN_PROGRESS = 14;
+    private static final int ERROR_COORDINATOR_NOT_AVAILABLE = 15;
     private static final int ERROR_UNAUTHORIZED_PARTITION = 29;
 
     private static final int SIGNAL_NEXT_REQUEST = 1;
@@ -723,8 +725,10 @@ public final class KafkaClientOffsetFetchFactory extends KafkaClientSaslHandshak
 
             progress = error.limit();
 
-            if (error.code() == ERROR_NONE)
+            final short errorCode = error.code();
+            switch (errorCode)
             {
+            case ERROR_NONE:
                 client.decodeableResponseBytes -= error.sizeof();
                 assert client.decodeableResponseBytes >= 0;
 
@@ -732,11 +736,20 @@ public final class KafkaClientOffsetFetchFactory extends KafkaClientSaslHandshak
 
                 client.decoder = decodeOffsetFetchResponse;
                 client.nextResponseId++;
-            }
-            else
-            {
-                client.errorCode = error.code();
+                break;
+            case ERROR_COORDINATOR_LOAD_IN_PROGRESS:
+            case ERROR_COORDINATOR_NOT_AVAILABLE:
+                client.decodeableResponseBytes -= error.sizeof();
+                assert client.decodeableResponseBytes >= 0;
+
+                client.onDecodeCoordinatorNotReady(traceId);
+
+                client.decoder = decodeOffsetFetchResponse;
+                break;
+            default:
+                client.errorCode = errorCode;
                 client.decoder = decodeReject;
+                break;
             }
         }
 
@@ -1754,6 +1767,14 @@ public final class KafkaClientOffsetFetchFactory extends KafkaClientSaslHandshak
 
                 delegate.doApplicationData(traceId, authorization, kafkaDataEx);
             }
+        }
+
+        private void onDecodeCoordinatorNotReady(
+            long traceId)
+        {
+            nextResponseId++;
+
+            signaler.signalNow(originId, routedId, initialId, traceId, SIGNAL_NEXT_REQUEST, 0);
         }
 
         private void onDecodeEmptyOffsetFetchResponse(
