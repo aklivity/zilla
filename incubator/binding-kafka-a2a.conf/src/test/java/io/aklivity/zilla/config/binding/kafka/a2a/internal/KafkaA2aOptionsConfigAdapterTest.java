@@ -112,6 +112,41 @@ public class KafkaA2aOptionsConfigAdapterTest
     }
 
     @Test
+    public void shouldReadOptionsWithEntryAuthorization()
+    {
+        String yaml =
+            """
+            entry:
+              authorization:
+                test0:
+                  credentials: token-1
+            """;
+
+        KafkaA2aOptionsConfig options = jsonb.fromJson(yaml, KafkaA2aOptionsConfig.class);
+
+        assertThat(options.entry, not(nullValue()));
+        assertThat(options.entry.authorization.name, equalTo("test0"));
+        assertThat(options.entry.authorization.credentials, equalTo("token-1"));
+        assertThat(options.authorization, nullValue());
+    }
+
+    @Test
+    public void shouldReadOptionsWithoutEntry()
+    {
+        KafkaA2aOptionsConfig options = jsonb.fromJson("{}", KafkaA2aOptionsConfig.class);
+
+        assertThat(options.entry, nullValue());
+    }
+
+    @Test
+    public void shouldReadOptionsWithEntryWithoutAuthorization()
+    {
+        KafkaA2aOptionsConfig options = jsonb.fromJson("entry: {}", KafkaA2aOptionsConfig.class);
+
+        assertThat(options.entry.authorization, nullValue());
+    }
+
+    @Test
     public void shouldReadOptionsWithoutAuthorization()
     {
         KafkaA2aOptionsConfig options = jsonb.fromJson("{}", KafkaA2aOptionsConfig.class);
@@ -190,6 +225,42 @@ public class KafkaA2aOptionsConfigAdapterTest
               test0:
                 credentials: "Bearer {credentials}"
             """));
+    }
+
+    @Test
+    public void shouldWriteOptionsWithEntryAuthorization()
+    {
+        KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
+            .entry()
+                .authorization()
+                    .name("test0")
+                    .credentials("token-1")
+                    .build()
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+            """
+            entry:
+              authorization:
+                test0:
+                  credentials: token-1
+            """));
+    }
+
+    @Test
+    public void shouldWriteOptionsWithEntryWithoutAuthorization()
+    {
+        KafkaA2aOptionsConfig options = KafkaA2aOptionsConfig.builder()
+            .entry()
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo("entry: {}\n"));
     }
 
     @Test

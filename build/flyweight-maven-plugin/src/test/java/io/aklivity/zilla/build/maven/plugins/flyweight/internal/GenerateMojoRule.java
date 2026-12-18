@@ -61,6 +61,12 @@ public class GenerateMojoRule extends MojoRule
         return this;
     }
 
+    GenerateMojoRule accessor(String accessor)
+    {
+        configuration.addChild("accessor", accessor);
+        return this;
+    }
+
     public void generate() throws Exception
     {
         configureMojo(mojo, configuration);

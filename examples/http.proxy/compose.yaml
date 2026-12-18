@@ -22,8 +22,6 @@ services:
   nginx:
     image: nginx:stable
     restart: unless-stopped
-    ports:
-      - 443:443
     volumes:
       - ./nginx.conf:/etc/nginx/nginx.conf
       - ./ssl:/etc/nginx/ssl

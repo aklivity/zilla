@@ -82,6 +82,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core proxy</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.proxy.internal.types</packageName>
         </configuration>
         <executions>

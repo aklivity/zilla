@@ -14,13 +14,17 @@
  */
 package io.aklivity.zilla.runtime.common.lang;
 
+import static java.nio.ByteOrder.BIG_ENDIAN;
+import static java.nio.ByteOrder.LITTLE_ENDIAN;
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
+import static org.junit.jupiter.api.Assertions.assertThrows;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import java.lang.foreign.MemorySegment;
 import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.charset.CharacterCodingException;
 import java.nio.charset.CharsetDecoder;
 import java.nio.charset.CodingErrorAction;
@@ -195,6 +199,104 @@ public class MemorySegmentsTest
                 assertMatchesDecoder((byte) first, (byte) second);
             }
         }
+    }
+
+    @Test
+    public void shouldReadUnsignedByte()
+    {
+        final MemorySegment segment = MemorySegment.ofArray(new byte[] {(byte) 0xff, 0x7f, 0x00, (byte) 0x80});
+
+        assertEquals(0xff, MemorySegments.getUnsignedByte(segment, 0));
+        assertEquals(0x7f, MemorySegments.getUnsignedByte(segment, 1));
+        assertEquals(0x00, MemorySegments.getUnsignedByte(segment, 2));
+        assertEquals(0x80, MemorySegments.getUnsignedByte(segment, 3));
+    }
+
+    @Test
+    public void shouldReadUnsignedShortInNativeAndExplicitByteOrder()
+    {
+        final MemorySegment segment = MemorySegment.ofArray(new byte[] {(byte) 0xff, (byte) 0xfe, 0x01});
+
+        assertEquals(0xfffe, MemorySegments.getUnsignedShort(segment, 0, BIG_ENDIAN));
+        assertEquals(0xfeff, MemorySegments.getUnsignedShort(segment, 0, LITTLE_ENDIAN));
+        assertEquals(0xfe01, MemorySegments.getUnsignedShort(segment, 1, BIG_ENDIAN));
+        assertEquals(0x01fe, MemorySegments.getUnsignedShort(segment, 1, LITTLE_ENDIAN));
+        assertEquals(MemorySegments.getUnsignedShort(segment, 0, ByteOrder.nativeOrder()),
+            MemorySegments.getUnsignedShort(segment, 0));
+    }
+
+    @Test
+    public void shouldReadUnsignedIntInNativeAndExplicitByteOrder()
+    {
+        final MemorySegment segment =
+            MemorySegment.ofArray(new byte[] {(byte) 0xff, (byte) 0xff, (byte) 0xff, (byte) 0xfe, 0x01});
+
+        assertEquals(0xfffffffeL, MemorySegments.getUnsignedInt(segment, 0, BIG_ENDIAN));
+        assertEquals(0xfeffffffL, MemorySegments.getUnsignedInt(segment, 0, LITTLE_ENDIAN));
+        assertEquals(0xfffffe01L, MemorySegments.getUnsignedInt(segment, 1, BIG_ENDIAN));
+        assertEquals(MemorySegments.getUnsignedInt(segment, 0, ByteOrder.nativeOrder()),
+            MemorySegments.getUnsignedInt(segment, 0));
+    }
+
+    @Test
+    public void shouldReadVarint32AtAnyOffset()
+    {
+        final int[] values = {0, 1, -1, 2, -2, 63, 64, -64, -65, 8191, 8192, -8192, -8193,
+            Integer.MAX_VALUE, Integer.MIN_VALUE, Integer.MAX_VALUE - 1, Integer.MIN_VALUE + 1};
+
+        for (int value : values)
+        {
+            final byte[] encoded = varint32(value);
+
+            for (int offset = 0; offset < 3; offset++)
+            {
+                final byte[] bytes = new byte[offset + encoded.length + 2];
+                System.arraycopy(encoded, 0, bytes, offset, encoded.length);
+                final MemorySegment segment = MemorySegment.ofArray(bytes);
+
+                assertEquals(value, MemorySegments.getVarint32(segment, offset), "value " + value);
+                assertEquals(encoded.length, MemorySegments.sizeofVarint32(segment, offset, bytes.length), "size " + value);
+            }
+        }
+    }
+
+    @Test
+    public void shouldRejectVarint32TooLong()
+    {
+        final MemorySegment tooLong = MemorySegment.ofArray(
+            new byte[] {(byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, 0x01});
+        final MemorySegment exceeds32Bits = MemorySegment.ofArray(
+            new byte[] {(byte) 0x80, (byte) 0x80, (byte) 0x80, (byte) 0x80, 0x10});
+
+        assertThrows(IllegalArgumentException.class, () -> MemorySegments.getVarint32(tooLong, 0));
+        assertThrows(IllegalArgumentException.class, () -> MemorySegments.sizeofVarint32(tooLong, 0, 7));
+        assertThrows(IllegalArgumentException.class, () -> MemorySegments.sizeofVarint32(exceeds32Bits, 0, 5));
+    }
+
+    @Test
+    public void shouldReportVarint32SizeUpToLimit()
+    {
+        final MemorySegment segment = MemorySegment.ofArray(new byte[] {(byte) 0x80, (byte) 0x80, 0x01});
+
+        assertEquals(3, MemorySegments.sizeofVarint32(segment, 0, 3));
+        assertEquals(2, MemorySegments.sizeofVarint32(segment, 0, 1));
+    }
+
+    private static byte[] varint32(
+        int value)
+    {
+        int zigzagged = (value << 1) ^ (value >> 31);
+        final byte[] bytes = new byte[5];
+        int length = 0;
+
+        while ((zigzagged & 0xffffff80) != 0)
+        {
+            bytes[length++] = (byte) ((zigzagged & 0x7f) | 0x80);
+            zigzagged >>>= 7;
+        }
+        bytes[length++] = (byte) (zigzagged & 0x7f);
+
+        return Arrays.copyOf(bytes, length);
     }
 
     @Test

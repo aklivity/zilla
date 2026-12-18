@@ -883,7 +883,7 @@ public final class JsonGeneratorImpl implements JsonGeneratorEx
 
         if (length > 0)
         {
-            value.transferTo(from, end, transferTarget.wrap(buffer.segment(), buffer.wrapAdjustment() + progress));
+            value.transferTo(from, end, transferTarget.wrap(buffer.segment(), buffer.wrapAdjustmentEx() + progress));
             progress += length;
         }
 

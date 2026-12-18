@@ -31,8 +31,6 @@ import java.util.ArrayList;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
-import java.util.function.LongConsumer;
-import java.util.function.LongPredicate;
 import java.util.function.LongSupplier;
 import java.util.function.LongUnaryOperator;
 
@@ -138,8 +136,6 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final LongUnaryOperator supplyReplyId;
     private final LongSupplier supplyTraceId;
     private final EngineContext context;
-    private final LongPredicate activate;
-    private final LongConsumer deactivate;
     private final Signaler signaler;
     private final Clock clock;
     private final String groupIdFormat;
@@ -149,9 +145,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
     public KafkaA2aRemoteServerFactory(
         KafkaA2aConfiguration config,
-        EngineContext context,
-        LongPredicate activate,
-        LongConsumer deactivate)
+        EngineContext context)
     {
         this.decodePool = context.bufferPool();
         this.encodePool = context.bufferPool().duplicate();
@@ -164,8 +158,6 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         this.signaler = context.signaler();
         this.clock = context.clock();
         this.context = context;
-        this.activate = activate;
-        this.deactivate = deactivate;
         this.bindings = new Long2ObjectHashMap<>();
         this.reconnects = new Long2LongHashMap(NO_CANCEL_ID);
         this.servers = new ArrayList<>();
@@ -181,26 +173,22 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         final KafkaA2aBindingConfig newBinding = new KafkaA2aBindingConfig(binding, context);
         bindings.put(binding.id, newBinding);
 
-        if (activate.test(binding.id))
-        {
-            final String groupId = String.format(groupIdFormat, context.supplyNamespace(binding.id), binding.name);
+        final String groupId = String.format(groupIdFormat, context.supplyNamespace(binding.id), binding.name);
 
-            newBinding.routes.forEach(r ->
-                r.when.forEach(c ->
-                    servers.add(new KafkaRemoteServer(newBinding, r, c, groupId))));
+        newBinding.routes.forEach(r ->
+            r.when.forEach(c ->
+                servers.add(new KafkaRemoteServer(newBinding, r, c, groupId))));
 
-            reconnects.put(binding.id, signaler.signalAt(
-                clock.millis(),
-                SIGNAL_INITIATE_KAFKA_STREAM,
-                signalId -> onKafkaStreamInitializationSignal(binding.id, signalId)));
-        }
+        reconnects.put(binding.id, signaler.signalAt(
+            clock.millis(),
+            SIGNAL_INITIATE_KAFKA_STREAM,
+            signalId -> onKafkaStreamInitializationSignal(binding.id, signalId)));
     }
 
     public void detach(
         long bindingId)
     {
         bindings.remove(bindingId);
-        deactivate.accept(bindingId);
 
         final long reconnectAt = reconnects.remove(bindingId);
         if (reconnectAt != NO_CANCEL_ID)
@@ -278,6 +266,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final long exitId;
         private long initialId;
         private long replyId;
+        private long authorization;
 
         private MessageConsumer kafka;
         private KafkaRequestDecoder decoder;
@@ -326,7 +315,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private void initiate(
             long traceId)
         {
-            doKafkaBegin(traceId, 0L, 0L);
+            authorization = binding.authorizeEntry(traceId);
+            doKafkaBegin(traceId, authorization, 0L);
         }
 
         private void doKafkaBegin(
@@ -429,7 +419,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             long traceId)
         {
             cancelReconnect();
-            cleanup(traceId, 0L);
+            cleanup(traceId, authorization);
         }
 
         private void reconnect(

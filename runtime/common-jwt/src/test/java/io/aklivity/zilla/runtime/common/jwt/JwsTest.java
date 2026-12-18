@@ -23,8 +23,14 @@ import java.nio.charset.StandardCharsets;
 import java.security.KeyPair;
 import java.security.PrivateKey;
 import java.security.Signature;
+import java.util.Arrays;
+import java.util.Random;
+
+import javax.crypto.SecretKey;
+import javax.crypto.spec.SecretKeySpec;
 
 import jakarta.json.Json;
+import jakarta.json.JsonObject;
 
 import org.junit.jupiter.api.Test;
 
@@ -341,8 +347,197 @@ class JwsTest
         assertEquals(JwsAlgorithm.EDDSA, JwsAlgorithm.of("EdDSA"));
         assertEquals("EdDSA", JwsAlgorithm.EDDSA.joseName());
         assertNull(JwsAlgorithm.of("none"));
-        assertNull(JwsAlgorithm.of("HS256"));
+        assertEquals(JwsAlgorithm.HS256, JwsAlgorithm.of("HS256"));
+        assertEquals(JwsAlgorithm.HS384, JwsAlgorithm.of("HS384"));
+        assertEquals(JwsAlgorithm.HS512, JwsAlgorithm.of("HS512"));
+        assertEquals("HS384", JwsAlgorithm.HS384.joseName());
         assertNull(JwsAlgorithm.of(null));
+    }
+
+    private static final String RFC7515_HMAC_KEY =
+        "AyM1SysPpbyDfgZld3umj1qzKObwVMkoqQ-EstJQLr_T-1qS0gZH75aKtMN3Yj0iPS4hcgUuTwjAzZr1Z9CAow";
+    private static final String RFC7515_HMAC_TOKEN =
+        "eyJ0eXAiOiJKV1QiLA0KICJhbGciOiJIUzI1NiJ9." +
+        "eyJpc3MiOiJqb2UiLA0KICJleHAiOjEzMDA4MTkzODAsDQogImh0dHA6Ly9leGFtcGxlLmNvbS9pc19yb290Ijp0cnVlfQ." +
+        "dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk";
+
+    private static final JwsAlgorithm[] HMAC_ALGORITHMS = {JwsAlgorithm.HS256, JwsAlgorithm.HS384, JwsAlgorithm.HS512};
+    private static final int[] HMAC_SIZES = {32, 48, 64};
+
+    @Test
+    void shouldVerifyRfc7515HmacVector() throws Exception
+    {
+        Jwk jwk = Jwk.parse(Json.createObjectBuilder().add("kty", "oct").add("k", RFC7515_HMAC_KEY).build());
+
+        assertEquals(JwtTestKeys.RFC7515_PAYLOAD, Jws.parse(RFC7515_HMAC_TOKEN).verifiedPayload(jwk));
+    }
+
+    @Test
+    void shouldSignAndVerifyEachHmacAlgorithm() throws Exception
+    {
+        for (int i = 0; i < HMAC_ALGORITHMS.length; i++)
+        {
+            JwsAlgorithm algorithm = HMAC_ALGORITHMS[i];
+            SecretKey secret = secret(HMAC_SIZES[i], 1);
+
+            String token = Jws.sign(algorithm, secret, "test", PAYLOAD);
+            Jws jws = Jws.parse(token);
+            Jwk jwk = Jwk.of(secret);
+
+            assertEquals(algorithm.joseName(), jws.algorithm(), algorithm.joseName());
+            assertEquals("test", jws.keyId(), algorithm.joseName());
+            assertEquals(PAYLOAD, jws.verifiedPayload(jwk), algorithm.joseName());
+        }
+    }
+
+    @Test
+    void shouldVerifyHmacWithKeyLongerThanHashOutput() throws Exception
+    {
+        SecretKey secret = secret(100, 2);
+        String token = Jws.sign(JwsAlgorithm.HS256, secret, null, PAYLOAD);
+
+        assertEquals(PAYLOAD, Jws.parse(token).verifiedPayload(Jwk.of(secret)));
+    }
+
+    @Test
+    void shouldFailHmacVerificationWithOtherKey() throws Exception
+    {
+        for (int i = 0; i < HMAC_ALGORITHMS.length; i++)
+        {
+            String token = Jws.sign(HMAC_ALGORITHMS[i], secret(HMAC_SIZES[i], 1), null, PAYLOAD);
+
+            assertNull(Jws.parse(token).verifiedPayload(Jwk.of(secret(HMAC_SIZES[i], 2))), HMAC_ALGORITHMS[i].joseName());
+        }
+    }
+
+    @Test
+    void shouldFailHmacVerificationWhenPayloadModified() throws Exception
+    {
+        for (int i = 0; i < HMAC_ALGORITHMS.length; i++)
+        {
+            SecretKey secret = secret(HMAC_SIZES[i], 1);
+            String[] parts = Jws.sign(HMAC_ALGORITHMS[i], secret, null, PAYLOAD).split("\\.");
+            String mallory = Base64Url.encode("{\"sub\":\"mallory\"}".getBytes(StandardCharsets.UTF_8));
+
+            assertNull(Jws.parse(parts[0] + "." + mallory + "." + parts[2]).verifiedPayload(Jwk.of(secret)),
+                HMAC_ALGORITHMS[i].joseName());
+        }
+    }
+
+    @Test
+    void shouldFailHmacVerificationWhenSignatureModifiedTruncatedOrWrongLength() throws Exception
+    {
+        for (int i = 0; i < HMAC_ALGORITHMS.length; i++)
+        {
+            SecretKey secret = secret(HMAC_SIZES[i], 1);
+            Jwk jwk = Jwk.of(secret);
+            String[] parts = Jws.sign(HMAC_ALGORITHMS[i], secret, null, PAYLOAD).split("\\.");
+            byte[] mac = Base64Url.decode(parts[2]);
+
+            byte[] flipped = mac.clone();
+            flipped[0] ^= 0x01;
+            byte[] extended = Arrays.copyOf(mac, mac.length + 1);
+            String prefix = parts[0] + "." + parts[1] + ".";
+
+            assertNull(Jws.parse(prefix + Base64Url.encode(flipped)).verifiedPayload(jwk), "flipped");
+            assertNull(Jws.parse(prefix + parts[2].substring(0, parts[2].length() / 2)).verifiedPayload(jwk), "truncated");
+            assertNull(Jws.parse(prefix + Base64Url.encode(extended)).verifiedPayload(jwk), "extended");
+            assertNull(Jws.parse(prefix + Base64Url.encode(new byte[1])).verifiedPayload(jwk), "one byte");
+            assertNull(Jws.parse(prefix).verifiedPayload(jwk), "empty");
+        }
+    }
+
+    @Test
+    void shouldRefuseHmacKeyShorterThanHashOutput() throws Exception
+    {
+        for (int i = 0; i < HMAC_ALGORITHMS.length; i++)
+        {
+            JwsAlgorithm algorithm = HMAC_ALGORITHMS[i];
+            SecretKey full = secret(HMAC_SIZES[i], 1);
+            SecretKey shorter = secret(HMAC_SIZES[i] - 1, 1);
+            String token = Jws.sign(algorithm, full, null, PAYLOAD);
+
+            assertThrows(JwtException.class, () -> Jws.sign(algorithm, shorter, null, PAYLOAD), algorithm.joseName());
+            assertThrows(JwtException.class, () -> Jws.parse(token).verifiedPayload(Jwk.of(shorter)), algorithm.joseName());
+        }
+    }
+
+    @Test
+    void shouldRefuseHmacKeyShorterThanHashOutputForLargerHash() throws Exception
+    {
+        SecretKey thirtyTwo = secret(32, 1);
+        String token = Jws.sign(JwsAlgorithm.HS256, thirtyTwo, null, PAYLOAD);
+        String hs512 = token.replaceFirst("^[^.]+",
+            Base64Url.encode("{\"alg\":\"HS512\"}".getBytes(StandardCharsets.UTF_8)));
+
+        assertThrows(JwtException.class, () -> Jws.parse(hs512).verifiedPayload(Jwk.of(thirtyTwo)));
+    }
+
+    @Test
+    void shouldRejectHmacAlgorithmWithPublicKey() throws Exception
+    {
+        String hs256 = Jws.sign(JwsAlgorithm.HS256, secret(32, 1), null, PAYLOAD);
+        String forged = Base64Url.encode("{\"alg\":\"HS256\"}".getBytes(StandardCharsets.UTF_8)) + "." +
+            Base64Url.encode(PAYLOAD.getBytes(StandardCharsets.UTF_8)) + "." + hs256.split("\\.")[2];
+
+        for (KeyPair pair : new KeyPair[] {JwtTestKeys.RSA_2048, JwtTestKeys.EC_P256, JwtTestKeys.ED25519})
+        {
+            Jwk publicKey = jwk(pair);
+
+            assertThrows(JwtException.class, () -> Jws.parse(hs256).verifiedPayload(publicKey));
+            assertThrows(JwtException.class, () -> Jws.parse(forged).verifiedPayload(publicKey));
+        }
+    }
+
+    @Test
+    void shouldRejectAsymmetricAlgorithmWithSecretKey() throws Exception
+    {
+        Jwk oct = Jwk.of(secret(64, 1));
+        String[] tokens =
+        {
+            Jws.sign(JwsAlgorithm.RS256, JwtTestKeys.RSA_2048.getPrivate(), null, PAYLOAD),
+            Jws.sign(JwsAlgorithm.PS256, JwtTestKeys.RSA_2048.getPrivate(), null, PAYLOAD),
+            Jws.sign(JwsAlgorithm.ES256, JwtTestKeys.EC_P256.getPrivate(), null, PAYLOAD),
+            Jws.sign(JwsAlgorithm.EDDSA, JwtTestKeys.ED25519.getPrivate(), null, PAYLOAD)
+        };
+
+        for (String token : tokens)
+        {
+            assertThrows(JwtException.class, () -> Jws.parse(token).verifiedPayload(oct), token);
+        }
+    }
+
+    @Test
+    void shouldRejectSigningAsymmetricAlgorithmWithSecretKey()
+    {
+        SecretKey secret = secret(64, 1);
+
+        assertThrows(JwtException.class, () -> Jws.sign(JwsAlgorithm.RS256, secret, null, PAYLOAD));
+        assertThrows(JwtException.class, () -> Jws.sign(JwsAlgorithm.ES256, secret, null, PAYLOAD));
+        assertThrows(JwtException.class, () -> Jws.sign(JwsAlgorithm.EDDSA, secret, null, PAYLOAD));
+    }
+
+    @Test
+    void shouldRejectHmacKeyAlgorithmMismatch() throws Exception
+    {
+        SecretKey secret = secret(64, 1);
+        String token = Jws.sign(JwsAlgorithm.HS256, secret, null, PAYLOAD);
+        JsonObject json = Json.createObjectBuilder()
+            .add("kty", "oct")
+            .add("alg", "HS512")
+            .add("k", Base64Url.encode(secret.getEncoded()))
+            .build();
+
+        assertThrows(JwtException.class, () -> Jws.parse(token).verifiedPayload(Jwk.parse(json)));
+    }
+
+    private static SecretKey secret(
+        int length,
+        int seed)
+    {
+        byte[] bytes = new byte[length];
+        new Random(seed).nextBytes(bytes);
+        return new SecretKeySpec(bytes, "HmacSHA256");
     }
 
     private static Jwk jwk(

@@ -261,8 +261,40 @@ public class UnsafeBufferExTest
             assertEquals(1, buffer.getByte(30));
             assertEquals(3, buffer.getByte(32));
 
-            assertEquals(buffer.getByte(0), buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustment()));
-            assertEquals(buffer.getByte(20), buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustment() + 20));
+            assertEquals(buffer.getByte(0), buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx()));
+            assertEquals(buffer.getByte(20), buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx() + 20));
+        }
+
+        @Test
+        public void shouldAddressSegmentThroughWrapAdjustmentEx()
+        {
+            final UnsafeBufferEx buffer = factory.create();
+
+            for (int index = 0; index < 64; index += 8)
+            {
+                buffer.putByte(index, (byte) (index + 1));
+                assertEquals(buffer.getByte(index), buffer.segment().get(JAVA_BYTE, buffer.wrapAdjustmentEx() + index));
+            }
+        }
+
+        @Test
+        public void shouldAddressSegmentThroughWrapAdjustmentExWhenWrappingAnotherBuffer()
+        {
+            final UnsafeBufferEx inner = factory.create();
+            inner.putByte(16, (byte) 0x7f);
+            inner.putByte(17, (byte) 0x55);
+
+            final UnsafeBufferEx window = new UnsafeBufferEx();
+            window.wrap(inner, 16, 32);
+            assertEquals((byte) 0x7f, window.getByte(0));
+            assertEquals((byte) 0x55, window.segment().get(JAVA_BYTE, window.wrapAdjustmentEx() + 1));
+
+            final UnsafeBufferEx whole = new UnsafeBufferEx(inner);
+            assertEquals((byte) 0x7f, whole.segment().get(JAVA_BYTE, whole.wrapAdjustmentEx() + 16));
+
+            final UnsafeBufferEx rewrapped = new UnsafeBufferEx();
+            rewrapped.wrap(window, 1, 8);
+            assertEquals((byte) 0x55, rewrapped.segment().get(JAVA_BYTE, rewrapped.wrapAdjustmentEx()));
         }
 
         @Test

@@ -33,8 +33,8 @@ public class StringModelExtHandlerTest
         {
         };
 
-        assertEquals(0, handler.decodePadding());
-        assertEquals(0, handler.encodePadding());
+        assertEquals(0, handler.decodePadding(1000));
+        assertEquals(0, handler.encodePadding(1000));
     }
 
     @Test

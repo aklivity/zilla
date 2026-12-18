@@ -86,6 +86,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core schema_registry internal</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.catalog.schema.registry.internal.types</packageName>
         </configuration>
         <executions>

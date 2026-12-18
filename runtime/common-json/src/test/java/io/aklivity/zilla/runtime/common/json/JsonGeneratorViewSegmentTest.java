@@ -19,6 +19,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
+import java.nio.ByteBuffer;
+
 import org.junit.jupiter.api.Test;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
@@ -29,7 +31,7 @@ class JsonGeneratorViewSegmentTest
 {
     private static final String WRITTEN = "a\\/b \\u00e9 \\ud83d\\ude00 é 😀 \\\"q\\\" \\n end";
 
-    private final MutableDirectBufferEx buffer = new UnsafeBufferEx(new byte[1024]);
+    private final MutableDirectBufferEx buffer = new UnsafeBufferEx(ByteBuffer.allocateDirect(1024));
 
     @Test
     void shouldCopyEncodedBytesAsWrittenIntoEscapedScope()
