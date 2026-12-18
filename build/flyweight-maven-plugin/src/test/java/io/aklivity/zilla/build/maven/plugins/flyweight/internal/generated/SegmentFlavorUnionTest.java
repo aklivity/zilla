@@ -85,6 +85,102 @@ public class SegmentFlavorUnionTest
         assertEquals(-32, union.width32());
     }
 
+    @Test
+    public void shouldReadUnsignedWidthsMembersInDeclaredByteOrderThroughSegment()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(64), 8, 32);
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner.UnionUnsignedWidthsFW.Builder
+            nativeBuilder = new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner
+                .UnionUnsignedWidthsFW.Builder();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.networkOrder.UnionUnsignedWidthsFW.Builder
+            networkBuilder = new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.networkOrder
+                .UnionUnsignedWidthsFW.Builder();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner.UnionUnsignedWidthsFW
+            nativeUnion = new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+                .UnionUnsignedWidthsFW();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.networkOrder
+            .UnionUnsignedWidthsFW networkUnion = new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types
+                .segment.networkOrder.UnionUnsignedWidthsFW();
+
+        int limit = nativeBuilder.wrap(backing, 4, 28).unsigned8((byte) 0xfe).build().limit();
+        nativeUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(1, nativeUnion.kind());
+        assertEquals(0xfe, nativeUnion.unsigned8());
+
+        limit = nativeBuilder.wrap(backing, 4, 28).unsigned16((short) 0xfedc).build().limit();
+        nativeUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(2, nativeUnion.kind());
+        assertEquals(0xfedc, nativeUnion.unsigned16());
+
+        limit = nativeBuilder.wrap(backing, 4, 28).unsigned32(0xfedcba98).build().limit();
+        nativeUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(3, nativeUnion.kind());
+        assertEquals(0xfedcba98L, nativeUnion.unsigned32());
+
+        limit = nativeBuilder.wrap(backing, 4, 28).unsigned64(0x0123456789abcdefL).build().limit();
+        nativeUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(4, nativeUnion.kind());
+        assertEquals(0x0123456789abcdefL, nativeUnion.unsigned64());
+
+        limit = networkBuilder.wrap(backing, 4, 28).unsigned8((byte) 0xfe).build().limit();
+        networkUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(1, networkUnion.kind());
+        assertEquals(0xfe, networkUnion.unsigned8());
+
+        limit = networkBuilder.wrap(backing, 4, 28).unsigned16((short) 0xfedc).build().limit();
+        networkUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(2, networkUnion.kind());
+        assertEquals(0xfedc, networkUnion.unsigned16());
+
+        limit = networkBuilder.wrap(backing, 4, 28).unsigned32(0xfedcba98).build().limit();
+        networkUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(3, networkUnion.kind());
+        assertEquals(0xfedcba98L, networkUnion.unsigned32());
+
+        limit = networkBuilder.wrap(backing, 4, 28).unsigned64(0x0123456789abcdefL).build().limit();
+        networkUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(4, networkUnion.kind());
+        assertEquals(0x0123456789abcdefL, networkUnion.unsigned64());
+    }
+
+    @Test
+    public void shouldReadInteger24MembersInDeclaredByteOrderThroughSegment()
+    {
+        final UnsafeBufferEx backing = new UnsafeBufferEx(allocateDirect(64), 8, 32);
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner.UnionInteger24FW.Builder
+            nativeBuilder = new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.inner
+                .UnionInteger24FW.Builder();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.networkOrder.UnionInteger24FW.Builder
+            networkBuilder = new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.networkOrder
+                .UnionInteger24FW.Builder();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner.UnionInteger24FW
+            nativeUnion = new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.inner
+                .UnionInteger24FW();
+        final io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.networkOrder.UnionInteger24FW
+            networkUnion = new io.aklivity.zilla.build.maven.plugins.flyweight.internal.test.types.segment.networkOrder
+                .UnionInteger24FW();
+
+        int limit = nativeBuilder.wrap(backing, 4, 28).signed24(-0x123456).build().limit();
+        nativeUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(1, nativeUnion.kind());
+        assertEquals(-0x123456, nativeUnion.signed24());
+
+        limit = nativeBuilder.wrap(backing, 4, 28).unsigned24(0xfedcba).build().limit();
+        nativeUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(2, nativeUnion.kind());
+        assertEquals(0xfedcba, nativeUnion.unsigned24());
+
+        limit = networkBuilder.wrap(backing, 4, 28).signed24(-0x123456).build().limit();
+        networkUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(1, networkUnion.kind());
+        assertEquals(-0x123456, networkUnion.signed24());
+
+        limit = networkBuilder.wrap(backing, 4, 28).unsigned24(0xfedcba).build().limit();
+        networkUnion.wrap(withoutPrimitiveGetters(backing), 4, limit);
+        assertEquals(2, networkUnion.kind());
+        assertEquals(0xfedcba, networkUnion.unsigned24());
+    }
+
     private static DirectBufferEx withoutPrimitiveGetters(
         DirectBufferEx delegate)
     {
