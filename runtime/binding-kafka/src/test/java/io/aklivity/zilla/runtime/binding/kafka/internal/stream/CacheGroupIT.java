@@ -67,6 +67,17 @@ public class CacheGroupIT
     @Test
     @Configuration("cache.yaml")
     @Specification({
+        "${app}/rebalance.protocol.highlander.padding/client",
+        "${app}/rebalance.protocol.highlander.padding/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRebalanceLeaderWithPadding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
         "${app}/server.sent.read.abort.after.join.group/client",
         "${app}/server.sent.read.abort.after.join.group/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
