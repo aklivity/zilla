@@ -39,6 +39,8 @@ public class HttpKafkaWithProduceResult
             new HttpKafkaWithProduceAsyncHeaderResult(new String8FW(":status"), new String16FW("204"));
     private static final HttpKafkaWithProduceAsyncHeaderResult HTTP_STATUS_400 =
             new HttpKafkaWithProduceAsyncHeaderResult(new String8FW(":status"), new String16FW("400"));
+    private static final HttpKafkaWithProduceAsyncHeaderResult HTTP_STATUS_431 =
+            new HttpKafkaWithProduceAsyncHeaderResult(new String8FW(":status"), new String16FW("431"));
     private static final HttpKafkaWithProduceAsyncHeaderResult HTTP_CONTENT_LENGTH_0 =
             new HttpKafkaWithProduceAsyncHeaderResult(new String8FW("content-length"), new String16FW("0"));
 
@@ -310,6 +312,12 @@ public class HttpKafkaWithProduceResult
         Array32FW.Builder<HttpHeaderFW.Builder, HttpHeaderFW> builder)
     {
         builder.item(HTTP_STATUS_400::header);
+    }
+
+    public void errorHeadersTooLarge(
+        Array32FW.Builder<HttpHeaderFW.Builder, HttpHeaderFW> builder)
+    {
+        builder.item(HTTP_STATUS_431::header);
     }
 
     public boolean async()
