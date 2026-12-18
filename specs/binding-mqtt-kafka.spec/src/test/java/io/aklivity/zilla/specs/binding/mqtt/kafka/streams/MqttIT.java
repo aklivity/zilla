@@ -272,6 +272,15 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/subscribe.retained.server.sent.reset/client",
+        "${mqtt}/subscribe.retained.server.sent.reset/server"})
+    public void shouldSubscribeRetainedServerSentReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/subscribe.one.message/client",
         "${mqtt}/subscribe.one.message/server"})
     public void shouldReceiveOneMessage() throws Exception
