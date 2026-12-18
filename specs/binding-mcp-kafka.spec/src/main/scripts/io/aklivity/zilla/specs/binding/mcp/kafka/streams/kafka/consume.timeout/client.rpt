@@ -33,7 +33,7 @@ read zilla:data.ext ${kafka:matchDataEx()
                            .merged()
                              .fetch()
                                .timestamp(1000)
-                               .partition(0, 0, 1)
+                               .partition(0, 0, 0)
                                .progress(0, 1)
                                .build()
                            .build()}

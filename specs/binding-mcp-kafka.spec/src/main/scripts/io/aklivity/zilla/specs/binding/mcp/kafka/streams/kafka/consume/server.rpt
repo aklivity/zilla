@@ -51,7 +51,7 @@ write zilla:data.ext ${kafka:dataEx()
                             .merged()
                                .fetch()
                                 .timestamp(2000)
-                                .partition(0, 1, 2)
+                                .partition(0, 1, 1)
                                 .progress(0, 2)
                                 .build()
                             .build()}
