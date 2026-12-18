@@ -67,7 +67,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core apicurio</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.catalog.apicurio.internal.types</packageName>
         </configuration>
         <executions>

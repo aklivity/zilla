@@ -131,7 +131,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core http filesystem</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.http.filesystem.internal.types</packageName>
         </configuration>
         <executions>

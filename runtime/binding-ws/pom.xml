@@ -109,7 +109,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core http ws</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.ws.internal.types</packageName>
         </configuration>
         <executions>

@@ -140,7 +140,6 @@
         <configuration>
           <scopeNames>core tcp proxy</scopeNames>
           <packageName>io.aklivity.zilla.runtime.binding.tcp.internal.types</packageName>
-          <accessor>SEGMENT</accessor>
         </configuration>
         <executions>
           <execution>

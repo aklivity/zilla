@@ -89,7 +89,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core agui_a2a</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.agui.a2a.internal.types</packageName>
         </configuration>
         <executions>

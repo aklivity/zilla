@@ -93,7 +93,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core pgsql</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.pgsql.kafka.internal.types</packageName>
         </configuration>
         <executions>

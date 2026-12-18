@@ -116,7 +116,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core internal http a2a</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.a2a.internal.types</packageName>
         </configuration>
         <executions>

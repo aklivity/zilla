@@ -88,7 +88,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core tls proxy</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.tls.internal.types</packageName>
         </configuration>
         <executions>
