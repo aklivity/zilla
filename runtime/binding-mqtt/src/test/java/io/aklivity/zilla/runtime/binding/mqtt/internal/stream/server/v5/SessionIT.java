@@ -343,6 +343,18 @@ public class SessionIT
 
     @Test
     @Configuration("server.store.takeover.yaml")
+    @Configure(name = SESSION_LEASE_NAME, value = "PT60S")
+    @Configure(name = SESSION_RENEW_NAME, value = "PT30S")
+    @Specification({
+        "${net}/session.client.takeover/client",
+        "${app}/session.client.takeover/server"})
+    public void shouldTakeOverSessionBeforeRenew() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.store.takeover.yaml")
     @Configure(name = SESSION_LEASE_NAME, value = "PT1S")
     @Configure(name = SESSION_RENEW_NAME, value = "PT0.1S")
     @Specification({
