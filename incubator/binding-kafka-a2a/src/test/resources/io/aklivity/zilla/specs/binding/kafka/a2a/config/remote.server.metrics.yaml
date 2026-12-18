@@ -38,6 +38,9 @@ bindings:
     options:
       entry:
         acks: leader_only
+      correlation:
+        topics:
+          requests: a2a-requests
     routes:
       - exit: relay0
         when:

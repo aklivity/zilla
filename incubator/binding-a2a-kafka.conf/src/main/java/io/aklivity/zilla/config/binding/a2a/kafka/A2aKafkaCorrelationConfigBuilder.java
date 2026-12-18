@@ -28,8 +28,8 @@ public final class A2aKafkaCorrelationConfigBuilder<T> extends ConfigBuilder<T, 
     private String replyTo = A2aKafkaCorrelationConfig.REPLY_TO_DEFAULT;
     private String extensions = A2aKafkaCorrelationConfig.EXTENSIONS_DEFAULT;
     private String credentials = A2aKafkaCorrelationConfig.CREDENTIALS_DEFAULT;
-    private String requestsTopic = A2aKafkaCorrelationConfig.REQUESTS_TOPIC_DEFAULT;
-    private String repliesTopic = A2aKafkaCorrelationConfig.REPLIES_TOPIC_DEFAULT;
+    private String requestsTopic;
+    private String repliesTopic;
 
     A2aKafkaCorrelationConfigBuilder(
         Function<A2aKafkaCorrelationConfig, T> mapper)

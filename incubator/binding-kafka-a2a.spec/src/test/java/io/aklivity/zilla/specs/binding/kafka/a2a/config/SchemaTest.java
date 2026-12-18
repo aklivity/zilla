@@ -75,14 +75,6 @@ public class SchemaTest
     }
 
     @Test
-    public void shouldValidateRemoteServerCorrelationOptional()
-    {
-        JsonObject config = schema.validate("remote.server.correlation.optional.yaml");
-
-        assertThat(config, not(nullValue()));
-    }
-
-    @Test
     public void shouldValidateRemoteServerCorrelationTopics()
     {
         JsonObject config = schema.validate("remote.server.correlation.topics.yaml");
@@ -144,6 +136,30 @@ public class SchemaTest
     public void shouldRejectRemoteServerAuthorizationCredentialsPlaceholder()
     {
         schema.validate("remote.server.authorization.credentials.placeholder.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectRemoteServerOptionsRequired()
+    {
+        schema.validate("remote.server.options.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectRemoteServerCorrelationRequired()
+    {
+        schema.validate("remote.server.correlation.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectRemoteServerCorrelationTopicsRequired()
+    {
+        schema.validate("remote.server.correlation.topics.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectRemoteServerCorrelationTopicsRequestsRequired()
+    {
+        schema.validate("remote.server.correlation.topics.requests.required.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

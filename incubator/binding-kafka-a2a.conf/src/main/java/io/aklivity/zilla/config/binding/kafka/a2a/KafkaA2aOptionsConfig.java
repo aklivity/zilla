@@ -14,25 +14,14 @@
  */
 package io.aklivity.zilla.config.binding.kafka.a2a;
 
+import static java.util.Objects.requireNonNull;
+
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class KafkaA2aOptionsConfig extends OptionsConfig
 {
-    public static final KafkaA2aOptionsConfig DEFAULT =
-        new KafkaA2aOptionsConfig(
-            new KafkaA2aCorrelationConfig(
-                KafkaA2aCorrelationConfig.OPERATION_DEFAULT,
-                KafkaA2aCorrelationConfig.AGENT_DEFAULT,
-                KafkaA2aCorrelationConfig.CORRELATION_ID_DEFAULT,
-                KafkaA2aCorrelationConfig.REPLY_TO_DEFAULT,
-                KafkaA2aCorrelationConfig.EXTENSIONS_DEFAULT,
-                KafkaA2aCorrelationConfig.CREDENTIALS_DEFAULT,
-                KafkaA2aCorrelationConfig.REQUESTS_TOPIC_DEFAULT),
-            null,
-            null);
-
     public final KafkaA2aCorrelationConfig correlation;
     public final KafkaA2aAuthorizationConfig authorization;
     public final KafkaA2aEntryConfig entry;
@@ -54,7 +43,7 @@ public final class KafkaA2aOptionsConfig extends OptionsConfig
         KafkaA2aEntryConfig entry)
     {
         super(null, null);
-        this.correlation = correlation;
+        this.correlation = requireNonNull(correlation);
         this.authorization = authorization;
         this.entry = entry;
     }

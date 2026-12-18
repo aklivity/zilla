@@ -23,6 +23,9 @@ bindings:
       authorization:
         authn_jwt:
           credentials: "Bearer {credentials}"
+      correlation:
+        topics:
+          requests: a2a-requests
     routes:
       - when:
           - reply-to: a2a-replies

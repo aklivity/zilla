@@ -23,7 +23,7 @@ public final class A2aKafkaOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aK
 {
     private final Function<OptionsConfig, T> mapper;
 
-    private A2aKafkaCorrelationConfig correlation = A2aKafkaOptionsConfig.DEFAULT.correlation;
+    private A2aKafkaCorrelationConfig correlation;
     private A2aKafkaAuthorizationConfig authorization;
 
     A2aKafkaOptionsConfigBuilder(

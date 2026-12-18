@@ -14,7 +14,6 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.a2a.internal.config;
 
-import static io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig.DEFAULT;
 import static java.util.stream.Collectors.toList;
 
 import java.util.List;
@@ -54,9 +53,7 @@ public final class KafkaA2aBindingConfig
         this.name = binding.name;
         this.kind = binding.kind;
         this.entryId = binding.entryId;
-        this.options = Optional.ofNullable(binding.options)
-            .map(KafkaA2aOptionsConfig.class::cast)
-            .orElse(DEFAULT);
+        this.options = (KafkaA2aOptionsConfig) binding.options;
         this.guard = Optional.ofNullable(options.authorization)
             .map(a -> a.name)
             .map(binding.resolveId::applyAsLong)

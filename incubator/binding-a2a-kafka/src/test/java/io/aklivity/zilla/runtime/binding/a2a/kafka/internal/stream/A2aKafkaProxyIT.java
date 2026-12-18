@@ -66,11 +66,11 @@ public class A2aKafkaProxyIT
     }
 
     @Test
-    @Configuration("proxy.route.with.defaults.yaml")
+    @Configuration("proxy.route.with.acks.yaml")
     @Specification({
         "${app}/send.message/client",
         "${kafka}/send.message/server"})
-    public void shouldSendMessageToDefaultTopics() throws Exception
+    public void shouldSendMessageWithCorrelationTopics() throws Exception
     {
         k3po.finish();
     }

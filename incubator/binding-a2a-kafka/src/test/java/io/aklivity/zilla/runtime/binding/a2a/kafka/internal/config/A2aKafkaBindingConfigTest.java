@@ -96,48 +96,7 @@ public class A2aKafkaBindingConfigTest
     }
 
     @Test
-    public void shouldResolveDefaultTopicsWhenWithOmitted()
-    {
-        final BindingConfig config = io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaBindingConfig.builder()
-            .namespace("test")
-            .name("app0")
-            .kind(KindConfig.PROXY)
-            .route()
-                .exit("kafka0")
-                .build()
-            .build();
-
-        final A2aKafkaRouteConfig route = route(config);
-
-        assertThat(route.with.topic, equalTo("a2a-requests"));
-        assertThat(route.with.replyTo, equalTo("a2a-replies"));
-        assertThat(route.with.acks, equalTo("in_sync_replicas"));
-    }
-
-    @Test
-    public void shouldResolveDefaultTopicsWhenWithOmitsTopics()
-    {
-        final BindingConfig config = io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaBindingConfig.builder()
-            .namespace("test")
-            .name("app0")
-            .kind(KindConfig.PROXY)
-            .route()
-                .exit("kafka0")
-                .with()
-                    .acks("leader_only")
-                    .build()
-                .build()
-            .build();
-
-        final A2aKafkaRouteConfig route = route(config);
-
-        assertThat(route.with.topic, equalTo("a2a-requests"));
-        assertThat(route.with.replyTo, equalTo("a2a-replies"));
-        assertThat(route.with.acks, equalTo("leader_only"));
-    }
-
-    @Test
-    public void shouldResolveCorrelationTopicsWhenWithOmitsTopics()
+    public void shouldResolveCorrelationTopicsWhenWithOmitted()
     {
         final BindingConfig config = io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaBindingConfig.builder()
             .namespace("test")
@@ -158,6 +117,89 @@ public class A2aKafkaBindingConfigTest
 
         assertThat(route.with.topic, equalTo("x-requests"));
         assertThat(route.with.replyTo, equalTo("x-replies"));
+        assertThat(route.with.acks, equalTo("in_sync_replicas"));
+    }
+
+    @Test
+    public void shouldResolveCorrelationTopicsWhenWithOmitsTopics()
+    {
+        final BindingConfig config = io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.PROXY)
+            .options()
+                .correlation()
+                    .requestsTopic("x-requests")
+                    .repliesTopic("x-replies")
+                    .build()
+                .build()
+            .route()
+                .exit("kafka0")
+                .with()
+                    .acks("leader_only")
+                    .build()
+                .build()
+            .build();
+
+        final A2aKafkaRouteConfig route = route(config);
+
+        assertThat(route.with.topic, equalTo("x-requests"));
+        assertThat(route.with.replyTo, equalTo("x-replies"));
+        assertThat(route.with.acks, equalTo("leader_only"));
+    }
+
+    @Test
+    public void shouldResolveWithTopicOverridingOnlyRequestsTopic()
+    {
+        final BindingConfig config = io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.PROXY)
+            .options()
+                .correlation()
+                    .requestsTopic("x-requests")
+                    .repliesTopic("x-replies")
+                    .build()
+                .build()
+            .route()
+                .exit("kafka0")
+                .with()
+                    .topic("weather-requests")
+                    .build()
+                .build()
+            .build();
+
+        final A2aKafkaRouteConfig route = route(config);
+
+        assertThat(route.with.topic, equalTo("weather-requests"));
+        assertThat(route.with.replyTo, equalTo("x-replies"));
+    }
+
+    @Test
+    public void shouldResolveWithReplyToOverridingOnlyRepliesTopic()
+    {
+        final BindingConfig config = io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.PROXY)
+            .options()
+                .correlation()
+                    .requestsTopic("x-requests")
+                    .repliesTopic("x-replies")
+                    .build()
+                .build()
+            .route()
+                .exit("kafka0")
+                .with()
+                    .replyTo("weather-replies")
+                    .build()
+                .build()
+            .build();
+
+        final A2aKafkaRouteConfig route = route(config);
+
+        assertThat(route.with.topic, equalTo("x-requests"));
+        assertThat(route.with.replyTo, equalTo("weather-replies"));
     }
 
     @Test
@@ -213,6 +255,10 @@ public class A2aKafkaBindingConfigTest
                     .name("test0")
                     .credentials(credentials)
                     .build()
+                .correlation()
+                    .requestsTopic("a2a-requests")
+                    .repliesTopic("a2a-replies")
+                    .build()
                 .build()
             .route()
                 .exit("kafka0")
@@ -236,6 +282,12 @@ public class A2aKafkaBindingConfigTest
             .namespace("test")
             .name("app0")
             .kind(KindConfig.PROXY)
+            .options()
+                .correlation()
+                    .requestsTopic("a2a-requests")
+                    .repliesTopic("a2a-replies")
+                    .build()
+                .build()
             .route()
                 .exit("kafka0")
                 .when()

@@ -23,6 +23,7 @@ bindings:
     options:
       correlation:
         topics:
+          requests: x-requests
           replies: x-replies
     routes:
       - exit: a2a0

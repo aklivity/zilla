@@ -44,7 +44,6 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     private static final String CORRELATION_TOPICS_REQUESTS_NAME = "requests";
 
     private static final String ACKS_DEFAULT = KafkaA2aEntryConfig.ACKS_DEFAULT;
-    private static final KafkaA2aCorrelationConfig CORRELATION_DEFAULT = KafkaA2aOptionsConfig.DEFAULT.correlation;
 
     @Override
     public JsonObject adaptToJson(
@@ -55,64 +54,51 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
         JsonObjectBuilder object = Json.createObjectBuilder();
 
         KafkaA2aCorrelationConfig correlation = kafkaA2aOptions.correlation;
-        if (correlation != null &&
-            !CORRELATION_DEFAULT.equals(correlation))
+
+        JsonObjectBuilder newHeaders = Json.createObjectBuilder();
+
+        if (!KafkaA2aCorrelationConfig.OPERATION_DEFAULT.equals(correlation.operation))
         {
-            JsonObjectBuilder newHeaders = Json.createObjectBuilder();
-
-            if (!CORRELATION_DEFAULT.operation.equals(correlation.operation))
-            {
-                newHeaders.add(CORRELATION_HEADERS_OPERATION_NAME, correlation.operation);
-            }
-
-            if (!CORRELATION_DEFAULT.agent.equals(correlation.agent))
-            {
-                newHeaders.add(CORRELATION_HEADERS_AGENT_NAME, correlation.agent);
-            }
-
-            if (!CORRELATION_DEFAULT.correlationId.equals(correlation.correlationId))
-            {
-                newHeaders.add(CORRELATION_HEADERS_CORRELATION_ID_NAME, correlation.correlationId);
-            }
-
-            if (!CORRELATION_DEFAULT.replyTo.equals(correlation.replyTo))
-            {
-                newHeaders.add(CORRELATION_HEADERS_REPLY_TO_NAME, correlation.replyTo);
-            }
-
-            if (!CORRELATION_DEFAULT.extensions.equals(correlation.extensions))
-            {
-                newHeaders.add(CORRELATION_HEADERS_EXTENSIONS_NAME, correlation.extensions);
-            }
-
-            if (!CORRELATION_DEFAULT.credentials.equals(correlation.credentials))
-            {
-                newHeaders.add(CORRELATION_HEADERS_CREDENTIALS_NAME, correlation.credentials);
-            }
-
-            JsonObjectBuilder newTopics = Json.createObjectBuilder();
-
-            if (!CORRELATION_DEFAULT.requestsTopic.equals(correlation.requestsTopic))
-            {
-                newTopics.add(CORRELATION_TOPICS_REQUESTS_NAME, correlation.requestsTopic);
-            }
-
-            JsonObjectBuilder newCorrelation = Json.createObjectBuilder();
-
-            final JsonObject headersObject = newHeaders.build();
-            if (!headersObject.isEmpty())
-            {
-                newCorrelation.add(CORRELATION_HEADERS_NAME, headersObject);
-            }
-
-            final JsonObject topicsObject = newTopics.build();
-            if (!topicsObject.isEmpty())
-            {
-                newCorrelation.add(CORRELATION_TOPICS_NAME, topicsObject);
-            }
-
-            object.add(CORRELATION_NAME, newCorrelation);
+            newHeaders.add(CORRELATION_HEADERS_OPERATION_NAME, correlation.operation);
         }
+
+        if (!KafkaA2aCorrelationConfig.AGENT_DEFAULT.equals(correlation.agent))
+        {
+            newHeaders.add(CORRELATION_HEADERS_AGENT_NAME, correlation.agent);
+        }
+
+        if (!KafkaA2aCorrelationConfig.CORRELATION_ID_DEFAULT.equals(correlation.correlationId))
+        {
+            newHeaders.add(CORRELATION_HEADERS_CORRELATION_ID_NAME, correlation.correlationId);
+        }
+
+        if (!KafkaA2aCorrelationConfig.REPLY_TO_DEFAULT.equals(correlation.replyTo))
+        {
+            newHeaders.add(CORRELATION_HEADERS_REPLY_TO_NAME, correlation.replyTo);
+        }
+
+        if (!KafkaA2aCorrelationConfig.EXTENSIONS_DEFAULT.equals(correlation.extensions))
+        {
+            newHeaders.add(CORRELATION_HEADERS_EXTENSIONS_NAME, correlation.extensions);
+        }
+
+        if (!KafkaA2aCorrelationConfig.CREDENTIALS_DEFAULT.equals(correlation.credentials))
+        {
+            newHeaders.add(CORRELATION_HEADERS_CREDENTIALS_NAME, correlation.credentials);
+        }
+
+        JsonObjectBuilder newCorrelation = Json.createObjectBuilder();
+
+        final JsonObject headersObject = newHeaders.build();
+        if (!headersObject.isEmpty())
+        {
+            newCorrelation.add(CORRELATION_HEADERS_NAME, headersObject);
+        }
+
+        newCorrelation.add(CORRELATION_TOPICS_NAME, Json.createObjectBuilder()
+            .add(CORRELATION_TOPICS_REQUESTS_NAME, correlation.requestsTopic));
+
+        object.add(CORRELATION_NAME, newCorrelation);
 
         KafkaA2aAuthorizationConfig authorization = kafkaA2aOptions.authorization;
         if (authorization != null)
@@ -149,33 +135,24 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     public OptionsConfig adaptFromJson(
         JsonObject object)
     {
-        KafkaA2aCorrelationConfig newCorrelation = CORRELATION_DEFAULT;
+        JsonObject correlation = object.getJsonObject(CORRELATION_NAME);
+        JsonObject headers = correlation.containsKey(CORRELATION_HEADERS_NAME)
+            ? correlation.getJsonObject(CORRELATION_HEADERS_NAME)
+            : JsonValue.EMPTY_JSON_OBJECT;
+        JsonObject topics = correlation.getJsonObject(CORRELATION_TOPICS_NAME);
 
-        if (object.containsKey(CORRELATION_NAME))
-        {
-            JsonObject correlation = object.getJsonObject(CORRELATION_NAME);
-            if (correlation.containsKey(CORRELATION_HEADERS_NAME) ||
-                correlation.containsKey(CORRELATION_TOPICS_NAME))
-            {
-                JsonObject headers = correlation.containsKey(CORRELATION_HEADERS_NAME)
-                    ? correlation.getJsonObject(CORRELATION_HEADERS_NAME)
-                    : JsonValue.EMPTY_JSON_OBJECT;
-                JsonObject topics = correlation.containsKey(CORRELATION_TOPICS_NAME)
-                    ? correlation.getJsonObject(CORRELATION_TOPICS_NAME)
-                    : JsonValue.EMPTY_JSON_OBJECT;
-
-                newCorrelation = KafkaA2aCorrelationConfig.builder()
-                    .operation(headers.getString(CORRELATION_HEADERS_OPERATION_NAME, CORRELATION_DEFAULT.operation))
-                    .agent(headers.getString(CORRELATION_HEADERS_AGENT_NAME, CORRELATION_DEFAULT.agent))
-                    .correlationId(headers.getString(CORRELATION_HEADERS_CORRELATION_ID_NAME,
-                        CORRELATION_DEFAULT.correlationId))
-                    .replyTo(headers.getString(CORRELATION_HEADERS_REPLY_TO_NAME, CORRELATION_DEFAULT.replyTo))
-                    .extensions(headers.getString(CORRELATION_HEADERS_EXTENSIONS_NAME, CORRELATION_DEFAULT.extensions))
-                    .credentials(headers.getString(CORRELATION_HEADERS_CREDENTIALS_NAME, CORRELATION_DEFAULT.credentials))
-                    .requestsTopic(topics.getString(CORRELATION_TOPICS_REQUESTS_NAME, CORRELATION_DEFAULT.requestsTopic))
-                    .build();
-            }
-        }
+        KafkaA2aCorrelationConfig newCorrelation = KafkaA2aCorrelationConfig.builder()
+            .operation(headers.getString(CORRELATION_HEADERS_OPERATION_NAME, KafkaA2aCorrelationConfig.OPERATION_DEFAULT))
+            .agent(headers.getString(CORRELATION_HEADERS_AGENT_NAME, KafkaA2aCorrelationConfig.AGENT_DEFAULT))
+            .correlationId(headers.getString(CORRELATION_HEADERS_CORRELATION_ID_NAME,
+                KafkaA2aCorrelationConfig.CORRELATION_ID_DEFAULT))
+            .replyTo(headers.getString(CORRELATION_HEADERS_REPLY_TO_NAME, KafkaA2aCorrelationConfig.REPLY_TO_DEFAULT))
+            .extensions(headers.getString(CORRELATION_HEADERS_EXTENSIONS_NAME,
+                KafkaA2aCorrelationConfig.EXTENSIONS_DEFAULT))
+            .credentials(headers.getString(CORRELATION_HEADERS_CREDENTIALS_NAME,
+                KafkaA2aCorrelationConfig.CREDENTIALS_DEFAULT))
+            .requestsTopic(topics.getString(CORRELATION_TOPICS_REQUESTS_NAME))
+            .build();
 
         KafkaA2aAuthorizationConfig newAuthorization = null;
 

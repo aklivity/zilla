@@ -84,7 +84,7 @@ public class KafkaA2aRemoteServerIT
     @Specification({
         "${kafka}/send.message/server",
         "${app}/send.message/server"})
-    public void shouldSendMessageFromDefaultRequestsTopic() throws Exception
+    public void shouldSendMessageWithCorrelationTopics() throws Exception
     {
         k3po.finish();
     }

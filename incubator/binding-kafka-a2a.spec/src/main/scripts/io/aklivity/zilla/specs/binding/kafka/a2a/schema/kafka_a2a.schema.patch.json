@@ -139,16 +139,24 @@
                                         "properties": {
                                             "requests": {
                                                 "title": "Requests Topic",
-                                                "type": "string",
-                                                "default": "a2a-requests"
+                                                "type": "string"
                                             }
                                         },
+                                        "required": [
+                                            "requests"
+                                        ],
                                         "additionalProperties": false
                                     }
                                 },
+                                "required": [
+                                    "topics"
+                                ],
                                 "additionalProperties": false
                             }
                         },
+                        "required": [
+                            "correlation"
+                        ],
                         "additionalProperties": false
                     },
                     "routes": {
@@ -233,6 +241,7 @@
                     "exit": false
                 },
                 "required": [
+                    "options",
                     "routes"
                 ]
             }

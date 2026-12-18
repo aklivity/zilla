@@ -16,12 +16,12 @@
 ---
 name: test
 bindings:
-  app0:
-    type: a2a-kafka
-    kind: proxy
+  kafka_a2a0:
+    type: kafka-a2a
+    kind: remote_server
+    entry: kafka0
+    options:
+      entry:
+        acks: leader_only
     routes:
-      - exit: kafka0
-        when:
-          - agent: weather
-        with:
-          acks: leader_only
+      - exit: a2a0

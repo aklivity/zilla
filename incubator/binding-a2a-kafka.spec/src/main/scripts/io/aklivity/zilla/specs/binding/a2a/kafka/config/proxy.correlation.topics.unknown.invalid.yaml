@@ -22,6 +22,8 @@ bindings:
     options:
       correlation:
         topics:
+          requests: a2a-requests
+          replies: a2a-replies
           unknown: value
     routes:
       - exit: kafka0

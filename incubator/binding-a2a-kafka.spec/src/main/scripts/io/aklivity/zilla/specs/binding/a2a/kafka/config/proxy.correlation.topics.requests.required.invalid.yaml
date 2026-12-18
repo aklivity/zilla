@@ -16,11 +16,14 @@
 ---
 name: test
 bindings:
-  kafka_a2a0:
-    type: kafka-a2a
-    kind: remote_server
-    entry: kafka0
+  app0:
+    type: a2a-kafka
+    kind: proxy
     options:
-      correlation: {}
+      correlation:
+        topics:
+          replies: a2a-replies
     routes:
-      - exit: a2a0
+      - exit: kafka0
+        when:
+          - agent: weather

@@ -14,6 +14,8 @@
  */
 package io.aklivity.zilla.config.binding.a2a.kafka;
 
+import static java.util.Objects.requireNonNull;
+
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.Config;
@@ -26,8 +28,6 @@ public final class A2aKafkaCorrelationConfig extends Config
     public static final String REPLY_TO_DEFAULT = "zilla:reply-to";
     public static final String EXTENSIONS_DEFAULT = "zilla:extensions";
     public static final String CREDENTIALS_DEFAULT = "zilla:credentials";
-    public static final String REQUESTS_TOPIC_DEFAULT = "a2a-requests";
-    public static final String REPLIES_TOPIC_DEFAULT = "a2a-replies";
 
     public final String operation;
     public final String agent;
@@ -65,7 +65,7 @@ public final class A2aKafkaCorrelationConfig extends Config
         this.replyTo = replyTo;
         this.extensions = extensions;
         this.credentials = credentials;
-        this.requestsTopic = requestsTopic;
-        this.repliesTopic = repliesTopic;
+        this.requestsTopic = requireNonNull(requestsTopic);
+        this.repliesTopic = requireNonNull(repliesTopic);
     }
 }

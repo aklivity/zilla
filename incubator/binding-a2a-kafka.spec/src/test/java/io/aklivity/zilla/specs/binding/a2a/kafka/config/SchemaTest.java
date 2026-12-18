@@ -83,14 +83,6 @@ public class SchemaTest
     }
 
     @Test
-    public void shouldValidateProxyCorrelationOptional()
-    {
-        JsonObject config = schema.validate("proxy.correlation.optional.yaml");
-
-        assertThat(config, not(nullValue()));
-    }
-
-    @Test
     public void shouldValidateProxyCorrelationTopics()
     {
         JsonObject config = schema.validate("proxy.correlation.topics.yaml");
@@ -107,9 +99,9 @@ public class SchemaTest
     }
 
     @Test
-    public void shouldValidateProxyRouteWithDefaults()
+    public void shouldValidateProxyRouteWithAcks()
     {
-        JsonObject config = schema.validate("proxy.route.with.defaults.yaml");
+        JsonObject config = schema.validate("proxy.route.with.acks.yaml");
 
         assertThat(config, not(nullValue()));
     }
@@ -152,6 +144,36 @@ public class SchemaTest
     public void shouldRejectProxyAuthorizationCredentialsPlaceholder()
     {
         schema.validate("proxy.authorization.credentials.placeholder.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyOptionsRequired()
+    {
+        schema.validate("proxy.options.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyCorrelationRequired()
+    {
+        schema.validate("proxy.correlation.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyCorrelationTopicsRequired()
+    {
+        schema.validate("proxy.correlation.topics.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyCorrelationTopicsRequestsRequired()
+    {
+        schema.validate("proxy.correlation.topics.requests.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyCorrelationTopicsRepliesRequired()
+    {
+        schema.validate("proxy.correlation.topics.replies.required.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

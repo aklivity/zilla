@@ -99,21 +99,29 @@
                                         "properties": {
                                             "requests": {
                                                 "title": "Requests Topic",
-                                                "type": "string",
-                                                "default": "a2a-requests"
+                                                "type": "string"
                                             },
                                             "replies": {
                                                 "title": "Replies Topic",
-                                                "type": "string",
-                                                "default": "a2a-replies"
+                                                "type": "string"
                                             }
                                         },
+                                        "required": [
+                                            "requests",
+                                            "replies"
+                                        ],
                                         "additionalProperties": false
                                     }
                                 },
+                                "required": [
+                                    "topics"
+                                ],
                                 "additionalProperties": false
                             }
                         },
+                        "required": [
+                            "correlation"
+                        ],
                         "additionalProperties": false
                     },
                     "entry": false,
@@ -214,6 +222,7 @@
                     "exit": false
                 },
                 "required": [
+                    "options",
                     "routes"
                 ]
             }

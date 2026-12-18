@@ -84,13 +84,16 @@ public class KafkaA2aBindingConfigBuilderTest
     }
 
     @Test
-    public void shouldBuildRemoteServerBindingWithDefaultOptions()
+    public void shouldBuildRemoteServerBindingWithDefaultHeaders()
     {
         KafkaA2aBindingConfig binding = KafkaA2aBindingConfig.builder()
             .namespace("test")
             .name("app0")
             .kind(KindConfig.REMOTE_SERVER)
             .options()
+                .correlation()
+                    .requestsTopic("a2a-requests")
+                    .build()
                 .build()
             .route()
                 .exit("a2a0")
@@ -104,7 +107,22 @@ public class KafkaA2aBindingConfigBuilderTest
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
+        assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
         assertThat(options.correlation.requestsTopic, equalTo("a2a-requests"));
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void shouldNotBuildOptionsWithoutCorrelation()
+    {
+        KafkaA2aOptionsConfig.builder()
+            .build();
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void shouldNotBuildCorrelationWithoutRequestsTopic()
+    {
+        KafkaA2aCorrelationConfig.builder()
+            .build();
     }
 
     @Test
@@ -114,6 +132,11 @@ public class KafkaA2aBindingConfigBuilderTest
             .namespace("test")
             .name("app0")
             .kind(KindConfig.REMOTE_SERVER)
+            .options()
+                .correlation()
+                    .requestsTopic("a2a-requests")
+                    .build()
+                .build()
             .route()
                 .exit("a2a0")
                 .when()

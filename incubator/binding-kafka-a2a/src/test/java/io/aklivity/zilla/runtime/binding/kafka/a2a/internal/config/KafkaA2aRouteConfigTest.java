@@ -26,7 +26,6 @@ import org.junit.Test;
 
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aConditionConfig;
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aCorrelationConfig;
-import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 
@@ -34,6 +33,9 @@ public class KafkaA2aRouteConfigTest
 {
     private static final long AUTHORIZED = 1L;
     private static final long UNAUTHORIZED = 2L;
+    private static final KafkaA2aCorrelationConfig CORRELATION = KafkaA2aCorrelationConfig.builder()
+        .requestsTopic("a2a-requests")
+        .build();
 
     @Test
     public void shouldAuthorizeWhenNoGuard()
@@ -60,13 +62,13 @@ public class KafkaA2aRouteConfigTest
     }
 
     @Test
-    public void shouldConsumeDefaultRequestsTopicWhenWhenOmitted()
+    public void shouldConsumeCorrelationRequestsTopicWhenWhenOmitted()
     {
         final RouteConfig config = RouteConfig.builder()
             .exit("a2a0")
             .build();
 
-        final KafkaA2aRouteConfig route = new KafkaA2aRouteConfig(config, KafkaA2aOptionsConfig.DEFAULT.correlation);
+        final KafkaA2aRouteConfig route = new KafkaA2aRouteConfig(config, CORRELATION);
 
         assertThat(route.when, hasSize(1));
         assertThat(route.when.get(0).topic, equalTo("a2a-requests"));
@@ -76,13 +78,13 @@ public class KafkaA2aRouteConfigTest
     }
 
     @Test
-    public void shouldConsumeDefaultRequestsTopicWhenTopicOmitted()
+    public void shouldConsumeConditionFieldsWhenTopicOmitted()
     {
         final KafkaA2aRouteConfig route = route(KafkaA2aConditionConfig.builder()
             .replyTo("a2a-replies")
             .agent("weather")
             .operation("SendMessage")
-            .build(), KafkaA2aOptionsConfig.DEFAULT.correlation);
+            .build(), CORRELATION);
 
         assertThat(route.when, hasSize(1));
         assertThat(route.when.get(0).topic, equalTo("a2a-requests"));
@@ -100,7 +102,7 @@ public class KafkaA2aRouteConfigTest
             .agent("finance")
             .operation("SendMessage")
             .operation("GetTask")
-            .build(), KafkaA2aOptionsConfig.DEFAULT.correlation);
+            .build(), CORRELATION);
 
         assertThat(route.when, hasSize(1));
         assertThat(route.when.get(0).agent, contains("weather", "finance"));
@@ -144,7 +146,7 @@ public class KafkaA2aRouteConfigTest
             .build();
         config.authorized = authorized;
 
-        return new KafkaA2aRouteConfig(config, KafkaA2aOptionsConfig.DEFAULT.correlation);
+        return new KafkaA2aRouteConfig(config, CORRELATION);
     }
 
     private static KafkaA2aRouteConfig route(

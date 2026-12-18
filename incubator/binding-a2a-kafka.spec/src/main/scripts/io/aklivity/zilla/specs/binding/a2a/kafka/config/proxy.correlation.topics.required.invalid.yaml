@@ -20,7 +20,9 @@ bindings:
     type: a2a-kafka
     kind: proxy
     options:
-      correlation: {}
+      correlation:
+        headers:
+          agent: x-agent
     routes:
       - exit: kafka0
         when:
