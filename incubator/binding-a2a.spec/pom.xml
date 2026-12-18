@@ -82,6 +82,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core http a2a</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.a2a.internal.types</packageName>
         </configuration>
         <executions>

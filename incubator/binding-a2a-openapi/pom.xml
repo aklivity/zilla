@@ -176,6 +176,7 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core a2a_openapi</scopeNames>
+          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.a2a.openapi.internal.types</packageName>
         </configuration>
         <executions>
