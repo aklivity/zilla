@@ -681,6 +681,8 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
             if (released)
             {
+                produceBudget.refresh(this);
+
                 final long traceId = supplyTraceId.getAsLong();
                 flushClientFanInitialIfNecessary(traceId);
                 doFlushClientInitialIfNecessary(traceId);
@@ -854,6 +856,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
 
                 stream.segment = partition.newProduceHeadIfNecessary(partitionOffset, key, valueLength,
                     stream.valuePaddingMax, headers.sizeof(), trailersSizeMax);
+                produceBudget.refresh(this);
 
                 if (stream.segment != null)
                 {
@@ -1346,6 +1349,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
             }
 
             partition.removeAcknowledgedSegments(finalOffsetNext, produceBudget);
+            produceBudget.refresh(this);
 
             registerIdleHead();
         }

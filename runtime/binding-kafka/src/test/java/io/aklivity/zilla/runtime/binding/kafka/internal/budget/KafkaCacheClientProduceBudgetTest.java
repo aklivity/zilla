@@ -97,6 +97,62 @@ public final class KafkaCacheClientProduceBudgetTest
         verify(creditor).credit(anyLong(), eq(7L), eq(100L));
     }
 
+    @Test
+    public void shouldDivideCapacityOnceLogStartsHoldingStagedBytes()
+    {
+        final KafkaCacheClientProduceBudget budget = newBudget();
+        final long[] staged = {0L};
+        final KafkaCacheProduceLog starting = () -> staged[0];
+        budget.register(log(100L));
+        budget.register(starting);
+
+        staged[0] = 50L;
+        budget.refresh(starting);
+
+        assertEquals(CAPACITY / 2, budget.share());
+    }
+
+    @Test
+    public void shouldNotDivideCapacityOnceLogStopsHoldingStagedBytes()
+    {
+        final KafkaCacheClientProduceBudget budget = newBudget();
+        final long[] staged = {500L};
+        final KafkaCacheProduceLog draining = () -> staged[0];
+        budget.register(draining);
+        budget.register(log(100L));
+
+        staged[0] = 0L;
+        budget.refresh(draining);
+
+        assertEquals(CAPACITY, budget.share());
+    }
+
+    @Test
+    public void shouldCountLogOnceWhenRefreshedRepeatedly()
+    {
+        final KafkaCacheClientProduceBudget budget = newBudget();
+        final KafkaCacheProduceLog holding = log(100L);
+        budget.register(holding);
+        budget.register(log(300L));
+
+        budget.refresh(holding);
+        budget.refresh(holding);
+
+        assertEquals(CAPACITY / 2, budget.share());
+    }
+
+    @Test
+    public void shouldShareCapacityOfOneLogAfterClose()
+    {
+        final KafkaCacheClientProduceBudget budget = newBudget();
+        budget.register(log(100L));
+        budget.register(log(300L));
+
+        budget.close();
+
+        assertEquals(CAPACITY, budget.share());
+    }
+
     private KafkaCacheClientProduceBudget newBudget()
     {
         when(creditor.acquire(BUDGET_ID)).thenReturn(7L);

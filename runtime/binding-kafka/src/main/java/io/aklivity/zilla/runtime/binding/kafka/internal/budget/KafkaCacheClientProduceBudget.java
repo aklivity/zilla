@@ -38,7 +38,7 @@ public final class KafkaCacheClientProduceBudget implements KafkaCacheProduceRec
     private final List<KafkaCacheSegment> reclaimedSegments;
     private final IntArrayList reclaimedBytes;
     private final Set<KafkaCacheProduceIdleHead> idleHeads;
-    private final Set<KafkaCacheProduceLog> logs;
+    private final Set<KafkaCacheProduceLog> holders;
     private final long capacity;
     private final Consumer<Runnable> dispatch;
 
@@ -55,7 +55,7 @@ public final class KafkaCacheClientProduceBudget implements KafkaCacheProduceRec
         this.reclaimedSegments = new ArrayList<>();
         this.reclaimedBytes = new IntArrayList();
         this.idleHeads = new LinkedHashSet<>();
-        this.logs = new LinkedHashSet<>();
+        this.holders = new LinkedHashSet<>();
         this.capacity = capacity;
 
         creditor.credit(0L, budgetIndex, capacity);
@@ -99,28 +99,31 @@ public final class KafkaCacheClientProduceBudget implements KafkaCacheProduceRec
     public void register(
         KafkaCacheProduceLog log)
     {
-        logs.add(log);
+        refresh(log);
     }
 
     public void unregister(
         KafkaCacheProduceLog log)
     {
-        logs.remove(log);
+        holders.remove(log);
+    }
+
+    public void refresh(
+        KafkaCacheProduceLog log)
+    {
+        if (log.stagedBytes() > 0L)
+        {
+            holders.add(log);
+        }
+        else
+        {
+            holders.remove(log);
+        }
     }
 
     public long share()
     {
-        long holding = 0L;
-
-        for (KafkaCacheProduceLog log : logs)
-        {
-            if (log.stagedBytes() > 0L)
-            {
-                holding++;
-            }
-        }
-
-        return capacity / Math.max(holding, 1L);
+        return capacity / Math.max(holders.size(), 1);
     }
 
     public void markIdle(
@@ -151,7 +154,7 @@ public final class KafkaCacheClientProduceBudget implements KafkaCacheProduceRec
     public void close()
     {
         idleHeads.clear();
-        logs.clear();
+        holders.clear();
         reclaimedSegments.clear();
         reclaimedBytes.clear();
 
