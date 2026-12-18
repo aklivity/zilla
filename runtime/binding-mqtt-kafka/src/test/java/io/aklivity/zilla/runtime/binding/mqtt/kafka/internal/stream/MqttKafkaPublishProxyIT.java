@@ -376,6 +376,29 @@ public class MqttKafkaPublishProxyIT
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
     @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
     @Specification({
+        "${mqtt}/publish.qos2.session.store.server.sent.reset/client",
+        "${kafka}/publish.qos2.session.store.server.sent.reset/server"})
+    public void shouldPublishQos2SessionStoreServerSentReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Specification({
+        "${mqtt}/publish.qos2.server.sent.reset/client",
+        "${kafka}/publish.qos2.server.sent.reset/server"})
+    public void shouldPublishQos2ServerSentReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Configure(name = WILL_AVAILABLE_NAME, value = "false")
+    @Configure(name = SESSION_STATE_STORE_ENABLED_NAME, value = "true")
+    @Specification({
         "${mqtt}/publish.qos2.session.store.before.offsets/client",
         "${kafka}/publish.qos2.session.store.before.offsets/server"})
     public void shouldSendMessageQos2WithSessionStateStoreBeforeOffsets() throws Exception
@@ -503,11 +526,10 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = ENGINE_BUFFER_SLOT_CAPACITY_NAME, value = "128")
     @Specification({
-        "${mqtt}/publish.qos2.pipelined.exhausted/client",
-        "${kafka}/publish.qos2.pipelined.exhausted/server"})
-    public void shouldResetMessagesQos2PipelinedWhenQueueExhausted() throws Exception
+        "${mqtt}/publish.qos2.abort.before.commit/client",
+        "${kafka}/publish.qos2.abort.before.commit/server"})
+    public void shouldPublishQos2AbortBeforeCommit() throws Exception
     {
         k3po.finish();
     }

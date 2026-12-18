@@ -332,7 +332,7 @@ write zilla:begin.ext ${kafka:beginEx()
 
 connected
 
-write notify SENT_ABORT
+write await ACKNOWLEDGED_MESSAGE_ONE
 write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -388,7 +388,6 @@ read advised zilla:flush ${kafka:flushEx()
                                   .build()
                               .build()}
 
-write option zilla:flags "init"
 write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -405,5 +404,24 @@ write zilla:data.ext ${kafka:dataEx()
                                .build()
                            .build()}
 write "message"
+write flush
+
+write zilla:data.ext ${kafka:dataEx()
+                           .typeId(zilla:id("kafka"))
+                           .merged()
+                            .produce()
+                               .deferred(0)
+                               .producerId(1)
+                               .producerEpoch(1)
+                               .partition(-1, 2)
+                               .key("sensor/one")
+                               .header("zilla:filter", "sensor")
+                               .header("zilla:filter", "one")
+                               .header("zilla:local", "client")
+                               .header("zilla:qos", "2")
+                               .build()
+                           .build()}
+write "message2"
+write flush
 write abort
 read aborted
