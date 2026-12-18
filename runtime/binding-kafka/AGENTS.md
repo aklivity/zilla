@@ -122,3 +122,41 @@ decode slot size, and is complete once the headers arrive on the FIN frame.
   broker answers a release for a lapsed or reacquired record with an invalid
   record state error that does not affect the member, and the client factory
   has already cleared the offset from its in-flight set
+
+## Kafka API versions sent by the client
+
+The `client` binding sends one fixed version of each Kafka API and does not
+negotiate it: the first flexible (KIP-482) version, so that every request and
+response uses compact strings, compact arrays and tagged fields. The version
+is pinned by the network scripts, which match the request header and body
+byte for byte; a client that sends another version fails the scripts, so a
+version change is a spec change first: rename the script folder, rewrite the
+frames, then change the factory.
+
+| API | Version | Pinned by (specs `streams/network`) |
+| --- | --- | --- |
+| Metadata | 9 | `metadata.v9` |
+| Produce | 9 | `produce.v9` |
+| Fetch | 12 | `fetch.v12` |
+| ListOffsets | 6 | `fetch.v12/partition.offset.*` |
+| InitProducerId | 2 | `init.producer.id.v2` |
+| OffsetFetch | 6 | `offset.fetch.v6` |
+| OffsetCommit | 8 | `offset.commit.v8` |
+| FindCoordinator, JoinGroup, SyncGroup, Heartbeat, LeaveGroup | 3, 6, 4, 4, 4 | `group.f3.j6.s4.l4.h4` |
+| DescribeConfigs | 4 | `describe.configs.v4` |
+| AlterConfigs | 2 | `alter.configs.v2` |
+| CreateTopics | 7 | `create.topics.v7` |
+| DeleteTopics | 6 | `delete.topics.v6` |
+| DescribeCluster | 0 | `describe.cluster.v0` |
+| SaslAuthenticate | 2 | every `*.sasl.handshake.v1` folder |
+| SaslHandshake | 1 (the latest; the API has no flexible version) | `sasl.handshake.v1`, `*.sasl.handshake.v1` |
+
+- The `*.sasl.handshake.v1` folders repeat each API's scenario behind
+  SaslHandshake v1 and SaslAuthenticate v2, with the same version in the
+  folder name.
+- The explicit `api` stream (`KafkaClientApiFactory`) sends the version the
+  application asks for; its scripts name the version they use
+  (`sasl.authenticate.v2`, `create.topics.v7.authorized`), and the ApiVersions
+  response in those scripts advertises the maximum the client may use.
+- ApiVersions is requested at version 0 by the explicit `api` and share
+  factories; the response carries no flexible fields at that version.
