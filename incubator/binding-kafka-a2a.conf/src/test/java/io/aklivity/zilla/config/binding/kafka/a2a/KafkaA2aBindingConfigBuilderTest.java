@@ -15,6 +15,7 @@
 package io.aklivity.zilla.config.binding.kafka.a2a;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -35,13 +36,16 @@ public class KafkaA2aBindingConfigBuilderTest
             .kind(KindConfig.REMOTE_SERVER)
             .entry("kafka0")
             .options()
-                .acks("leader_only")
+                .entry()
+                    .acks("leader_only")
+                    .build()
                 .correlation()
                     .operation("x-operation")
                     .agent("x-agent")
                     .correlationId("x-correlation-id")
                     .replyTo("x-reply-to")
                     .extensions("x-extensions")
+                    .requestsTopic("x-requests")
                     .build()
                 .build()
             .route()
@@ -50,7 +54,7 @@ public class KafkaA2aBindingConfigBuilderTest
                     .topic("a2a-requests")
                     .replyTo("a2a-replies")
                     .agent("weather")
-                    .operation("messageSend")
+                    .operation("SendMessage")
                     .build()
                 .build()
             .build();
@@ -60,12 +64,13 @@ public class KafkaA2aBindingConfigBuilderTest
         assertThat(binding.entry, equalTo("kafka0"));
 
         KafkaA2aOptionsConfig options = (KafkaA2aOptionsConfig) binding.options;
-        assertThat(options.acks, equalTo("leader_only"));
+        assertThat(options.entry.acks, equalTo("leader_only"));
         assertThat(options.correlation.operation, equalTo("x-operation"));
         assertThat(options.correlation.agent, equalTo("x-agent"));
         assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
         assertThat(options.correlation.extensions, equalTo("x-extensions"));
+        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
 
         assertThat(binding.routes, hasSize(1));
         assertThat(binding.routes.get(0).exit, equalTo("a2a0"));
@@ -74,18 +79,21 @@ public class KafkaA2aBindingConfigBuilderTest
         KafkaA2aConditionConfig condition = (KafkaA2aConditionConfig) binding.routes.get(0).when.get(0);
         assertThat(condition.topic, equalTo("a2a-requests"));
         assertThat(condition.replyTo, equalTo("a2a-replies"));
-        assertThat(condition.agent, equalTo("weather"));
-        assertThat(condition.operation, equalTo("messageSend"));
+        assertThat(condition.agent, contains("weather"));
+        assertThat(condition.operation, contains("SendMessage"));
     }
 
     @Test
-    public void shouldBuildRemoteServerBindingWithDefaultOptions()
+    public void shouldBuildRemoteServerBindingWithDefaultHeaders()
     {
         KafkaA2aBindingConfig binding = KafkaA2aBindingConfig.builder()
             .namespace("test")
             .name("app0")
             .kind(KindConfig.REMOTE_SERVER)
             .options()
+                .correlation()
+                    .requestsTopic("a2a-requests")
+                    .build()
                 .build()
             .route()
                 .exit("a2a0")
@@ -93,11 +101,55 @@ public class KafkaA2aBindingConfigBuilderTest
             .build();
 
         KafkaA2aOptionsConfig options = (KafkaA2aOptionsConfig) binding.options;
-        assertThat(options.acks, equalTo("in_sync_replicas"));
+        assertThat(options.entry, nullValue());
         assertThat(options.correlation.operation, equalTo("zilla:operation"));
         assertThat(options.correlation.agent, equalTo("zilla:agent"));
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
+        assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
+        assertThat(options.correlation.requestsTopic, equalTo("a2a-requests"));
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void shouldNotBuildOptionsWithoutCorrelation()
+    {
+        KafkaA2aOptionsConfig.builder()
+            .build();
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void shouldNotBuildCorrelationWithoutRequestsTopic()
+    {
+        KafkaA2aCorrelationConfig.builder()
+            .build();
+    }
+
+    @Test
+    public void shouldBuildRemoteServerBindingWithConditionLists()
+    {
+        KafkaA2aBindingConfig binding = KafkaA2aBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.REMOTE_SERVER)
+            .options()
+                .correlation()
+                    .requestsTopic("a2a-requests")
+                    .build()
+                .build()
+            .route()
+                .exit("a2a0")
+                .when()
+                    .agent("weather")
+                    .agent("finance")
+                    .operation("SendMessage")
+                    .operation("GetTask")
+                    .build()
+                .build()
+            .build();
+
+        KafkaA2aConditionConfig condition = (KafkaA2aConditionConfig) binding.routes.get(0).when.get(0);
+        assertThat(condition.agent, contains("weather", "finance"));
+        assertThat(condition.operation, contains("SendMessage", "GetTask"));
     }
 }

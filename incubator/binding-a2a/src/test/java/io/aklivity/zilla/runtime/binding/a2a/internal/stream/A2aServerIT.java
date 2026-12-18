@@ -58,7 +58,7 @@ public class A2aServerIT
     @Specification({
         "${net}/send.message/client",
         "${app}/send.message/server"})
-    public void shouldRecordMessageSendMetric() throws Exception
+    public void shouldRecordSendMessageMetric() throws Exception
     {
         k3po.finish();
     }
@@ -186,26 +186,17 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
+        "${net}/version.missing/client"})
+    public void shouldRejectMissingVersion() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
         "${net}/version.unsupported/client"})
     public void shouldRejectUnsupportedVersion() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("server.versions.v10.yaml")
-    @Specification({
-        "${net}/version.unsupported/client"})
-    public void shouldRejectUnsupportedVersionWhenLockedToV10() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("server.versions.v03.yaml")
-    @Specification({
-        "${net}/version.unsupported/client"})
-    public void shouldRejectUnsupportedVersionWhenLockedToV03() throws Exception
     {
         k3po.finish();
     }
@@ -231,9 +222,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.authorization.yaml")
     @Specification({
-        "${net}/stream.message.authorization.request/client",
-        "${app}/stream.message.authorization.request/server"})
-    public void shouldRequestAuthorizationOnStreamMessage() throws Exception
+        "${net}/send.streaming.message.authorization.request/client",
+        "${app}/send.streaming.message.authorization.request/server"})
+    public void shouldRequestAuthorizationOnSendStreamingMessage() throws Exception
     {
         k3po.finish();
     }
@@ -241,8 +232,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.authorization.yaml")
     @Specification({
-        "${net}/stream.message.authorization.request.alias/client",
-        "${app}/stream.message.authorization.request.alias/server"})
+        "${net}/send.streaming.message.authorization.request.alias/client",
+        "${app}/send.streaming.message.authorization.request.alias/server"})
     public void shouldAliasTaskIdsOnResumedStream() throws Exception
     {
         k3po.finish();
@@ -251,8 +242,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.authorization.yaml")
     @Specification({
-        "${net}/stream.message.authorization.request.oversize/client",
-        "${app}/stream.message.authorization.request.oversize/server"})
+        "${net}/send.streaming.message.authorization.request.oversize/client",
+        "${app}/send.streaming.message.authorization.request.oversize/server"})
     public void shouldAbortResumedStreamOnOversizeEvent() throws Exception
     {
         k3po.finish();
@@ -261,8 +252,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.authorization.yaml")
     @Specification({
-        "${net}/tasks.get.authorization.request/client",
-        "${app}/tasks.get.authorization.request/server"})
+        "${net}/get.task.authorization.request/client",
+        "${app}/get.task.authorization.request/server"})
     public void shouldGetTaskWhileAuthorizationRequested() throws Exception
     {
         k3po.finish();
@@ -271,8 +262,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.authorization.yaml")
     @Specification({
-        "${net}/tasks.cancel.authorization.request/client",
-        "${app}/tasks.cancel.authorization.request/server"})
+        "${net}/cancel.task.authorization.request/client",
+        "${app}/cancel.task.authorization.request/server"})
     public void shouldCancelTaskWhileAuthorizationRequested() throws Exception
     {
         k3po.finish();
@@ -348,9 +339,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/stream.message/client",
-        "${app}/stream.message/server"})
-    public void shouldStreamMessage() throws Exception
+        "${net}/send.streaming.message/client",
+        "${app}/send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
     {
         k3po.finish();
     }
@@ -358,9 +349,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/stream.message.100k/client",
-        "${app}/stream.message.100k/server"})
-    public void shouldStreamMessageWith100k() throws Exception
+        "${net}/send.streaming.message.100k/client",
+        "${app}/send.streaming.message.100k/server"})
+    public void shouldSendStreamingMessageWith100k() throws Exception
     {
         k3po.finish();
     }
@@ -368,9 +359,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/stream.message.aborted/client",
-        "${app}/stream.message.aborted/server"})
-    public void shouldAbortStreamMessage() throws Exception
+        "${net}/send.streaming.message.aborted/client",
+        "${app}/send.streaming.message.aborted/server"})
+    public void shouldAbortSendStreamingMessage() throws Exception
     {
         k3po.finish();
     }
@@ -378,9 +369,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/stream.message.client.aborted/client",
-        "${app}/stream.message.client.aborted/server"})
-    public void shouldDetachStreamMessageOnClientAbort() throws Exception
+        "${net}/send.streaming.message.client.aborted/client",
+        "${app}/send.streaming.message.client.aborted/server"})
+    public void shouldDetachSendStreamingMessageOnClientAbort() throws Exception
     {
         k3po.finish();
     }
@@ -388,9 +379,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/stream.message.auth.required/client",
-        "${app}/stream.message.auth.required/server"})
-    public void shouldStreamMessageAuthRequired() throws Exception
+        "${net}/send.streaming.message.auth.required/client",
+        "${app}/send.streaming.message.auth.required/server"})
+    public void shouldSendStreamingMessageAuthRequired() throws Exception
     {
         k3po.finish();
     }
@@ -398,9 +389,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/stream.message.canceled/client",
-        "${app}/stream.message.canceled/server"})
-    public void shouldStreamMessageCanceled() throws Exception
+        "${net}/send.streaming.message.canceled/client",
+        "${app}/send.streaming.message.canceled/server"})
+    public void shouldSendStreamingMessageCanceled() throws Exception
     {
         k3po.finish();
     }
@@ -408,9 +399,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/stream.message.failed/client",
-        "${app}/stream.message.failed/server"})
-    public void shouldStreamMessageFailed() throws Exception
+        "${net}/send.streaming.message.failed/client",
+        "${app}/send.streaming.message.failed/server"})
+    public void shouldSendStreamingMessageFailed() throws Exception
     {
         k3po.finish();
     }
@@ -418,9 +409,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/stream.message.input.required/client",
-        "${app}/stream.message.input.required/server"})
-    public void shouldStreamMessageInputRequired() throws Exception
+        "${net}/send.streaming.message.input.required/client",
+        "${app}/send.streaming.message.input.required/server"})
+    public void shouldSendStreamingMessageInputRequired() throws Exception
     {
         k3po.finish();
     }
@@ -428,9 +419,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/stream.message.rejected/client",
-        "${app}/stream.message.rejected/server"})
-    public void shouldStreamMessageRejected() throws Exception
+        "${net}/send.streaming.message.rejected/client",
+        "${app}/send.streaming.message.rejected/server"})
+    public void shouldSendStreamingMessageRejected() throws Exception
     {
         k3po.finish();
     }
@@ -438,9 +429,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/stream.message.status.message/client",
-        "${app}/stream.message.status.message/server"})
-    public void shouldStreamMessageStatusMessage() throws Exception
+        "${net}/send.streaming.message.status.message/client",
+        "${app}/send.streaming.message.status.message/server"})
+    public void shouldSendStreamingMessageStatusMessage() throws Exception
     {
         k3po.finish();
     }
@@ -498,9 +489,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/subscribe.task/client",
-        "${app}/subscribe.task/server"})
-    public void shouldSubscribeTask() throws Exception
+        "${net}/subscribe.to.task/client",
+        "${app}/subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
     {
         k3po.finish();
     }
@@ -508,9 +499,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/subscribe.task.terminal.unsupported/client",
-        "${app}/subscribe.task.terminal.unsupported/server"})
-    public void shouldRejectSubscribeTaskTerminal() throws Exception
+        "${net}/subscribe.to.task.terminal.unsupported/client",
+        "${app}/subscribe.to.task.terminal.unsupported/server"})
+    public void shouldRejectSubscribeToTaskTerminal() throws Exception
     {
         k3po.finish();
     }
@@ -518,9 +509,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
-        "${net}/push.config.create/client",
-        "${app}/push.config.create.subscribe/server"})
-    public void shouldCreatePushConfig() throws Exception
+        "${net}/create.task.push.notification.config/client",
+        "${app}/create.task.push.notification.config.subscribe/server"})
+    public void shouldCreateTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -537,8 +528,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/stream.message.push.inline.unsupported/client"})
-    public void shouldRejectStreamMessagePushInlineUnsupported() throws Exception
+        "${net}/send.streaming.message.push.inline.unsupported/client"})
+    public void shouldRejectSendStreamingMessagePushInlineUnsupported() throws Exception
     {
         k3po.finish();
     }
@@ -546,26 +537,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.yaml")
     @Specification({
-        "${net}/send.message.push.inline.unsupported.v03/client"})
-    public void shouldRejectSendMessagePushInlineUnsupportedV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("server.yaml")
-    @Specification({
-        "${net}/stream.message.push.inline.unsupported.v03/client"})
-    public void shouldRejectStreamMessagePushInlineUnsupportedV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("server.yaml")
-    @Specification({
-        "${net}/push.config.create.not.supported/client"})
-    public void shouldRejectPushConfigCreateNotSupported() throws Exception
+        "${net}/create.task.push.notification.config.not.supported/client"})
+    public void shouldRejectCreateTaskPushNotificationConfigNotSupported() throws Exception
     {
         k3po.finish();
     }
@@ -573,8 +546,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.allow.yaml")
     @Specification({
-        "${net}/push.config.create.blocked/client"})
-    public void shouldRejectPushConfigCreateBlocked() throws Exception
+        "${net}/create.task.push.notification.config.blocked/client"})
+    public void shouldRejectCreateTaskPushNotificationConfigBlocked() throws Exception
     {
         k3po.finish();
     }
@@ -582,8 +555,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.get/client"})
-    public void shouldGetPushConfig() throws Exception
+        "${net}/get.task.push.notification.config/client"})
+    public void shouldGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -591,8 +564,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.list/client"})
-    public void shouldListPushConfigs() throws Exception
+        "${net}/list.task.push.notification.configs/client"})
+    public void shouldListTaskPushNotificationConfigs() throws Exception
     {
         k3po.finish();
     }
@@ -620,10 +593,10 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.delete.yaml")
     @Specification({
-        "${net}/push.config.delete/client",
-        "${app}/push.config.delete/server"})
+        "${net}/delete.task.push.notification.config/client",
+        "${app}/delete.task.push.notification.config/server"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
-    public void shouldDeletePushConfig() throws Exception
+    public void shouldDeleteTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -631,8 +604,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.guard.push.yaml")
     @Specification({
-        "${net}/extended.agent.card/client",
-        "${app}/extended.agent.card/server"})
+        "${net}/get.extended.agent.card/client",
+        "${app}/get.extended.agent.card/server"})
     public void shouldGetExtendedAgentCard() throws Exception
     {
         k3po.finish();
@@ -641,9 +614,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.guard.yaml")
     @Specification({
-        "${net}/extended.agent.card.not.configured/client",
-        "${app}/extended.agent.card.not.configured/server"})
-    public void shouldRejectExtendedAgentCardNotConfigured() throws Exception
+        "${net}/get.extended.agent.card.not.configured/client",
+        "${app}/get.extended.agent.card.not.configured/server"})
+    public void shouldRejectGetExtendedAgentCardNotConfigured() throws Exception
     {
         k3po.finish();
     }
@@ -651,7 +624,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.store.yaml")
     @Specification({
-        "${net}/push.config.create/client",
+        "${net}/create.task.push.notification.config/client",
         "${app}/push.deliver/server",
         "${net}/push.deliver/server"})
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
@@ -665,7 +638,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
-        "${net}/push.config.create/client",
+        "${net}/create.task.push.notification.config/client",
         "${app}/push.deliver/server",
         "${net}/push.deliver.retry/server"})
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
@@ -678,7 +651,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
-        "${net}/push.config.create/client",
+        "${net}/create.task.push.notification.config/client",
         "${app}/push.deliver/server",
         "${net}/push.deliver.unreachable/server"})
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
@@ -691,7 +664,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
-        "${net}/push.config.create/client",
+        "${net}/create.task.push.notification.config/client",
         "${app}/push.deliver.ordered/server",
         "${net}/push.deliver.ordered/server"})
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
@@ -704,7 +677,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
-        "${net}/push.config.create/client",
+        "${net}/create.task.push.notification.config/client",
         "${app}/push.deliver.100k/server",
         "${net}/push.deliver.100k/server"})
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
@@ -730,7 +703,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.replay.yaml")
     @Specification({
-        "${app}/subscribe.task.terminal.unsupported/server"})
+        "${app}/subscribe.to.task.terminal.unsupported/server"})
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
@@ -755,10 +728,10 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.store.yaml")
     @Specification({
-        "${net}/push.config.create.delete/client",
-        "${app}/push.config.create.delete/server"})
+        "${net}/create.task.push.notification.config.delete/client",
+        "${app}/create.task.push.notification.config.delete/server"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
-    public void shouldDeletePersistedPushConfig() throws Exception
+    public void shouldDeletePersistedTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -766,7 +739,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.fanout.yaml")
     @Specification({
-        "${net}/push.config.create.fanout/client",
+        "${net}/create.task.push.notification.config.fanout/client",
         "${app}/push.deliver.fanout/server",
         "${net}/push.deliver.fanout/server"})
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
@@ -780,7 +753,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
-        "${net}/push.config.create.internal/client",
+        "${net}/create.task.push.notification.config.internal/client",
         "${app}/push.deliver.blocked.resolved/server"})
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
     @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
@@ -792,8 +765,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.graceful.yaml")
     @Specification({
-        "${net}/push.config.create/client",
-        "${app}/push.config.create.subscribe/server"})
+        "${net}/create.task.push.notification.config/client",
+        "${app}/create.task.push.notification.config.subscribe/server"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldReleasePushOwnershipOnShutdown() throws Exception
     {
@@ -803,8 +776,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.takeover.yaml")
     @Specification({
-        "${net}/push.config.create.takeover/client",
-        "${app}/push.config.create.takeover/server"})
+        "${net}/create.task.push.notification.config.takeover/client",
+        "${app}/create.task.push.notification.config.takeover/server"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT0.6S")
     public void shouldTakeOverPushOwnership() throws Exception
@@ -851,7 +824,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.returning.yaml")
     @Specification({
-        "${net}/push.config.get/client"})
+        "${net}/get.task.push.notification.config/client"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
     @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
@@ -863,8 +836,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.get.slug/client"})
-    public void shouldGetPushConfigSlug() throws Exception
+        "${net}/get.task.push.notification.config.slug/client"})
+    public void shouldGetTaskPushNotificationConfigSlug() throws Exception
     {
         k3po.finish();
     }
@@ -872,8 +845,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.get.not.found/client"})
-    public void shouldRejectPushConfigGetNotFound() throws Exception
+        "${net}/get.task.push.notification.config.not.found/client"})
+    public void shouldRejectGetTaskPushNotificationConfigNotFound() throws Exception
     {
         k3po.finish();
     }
@@ -881,8 +854,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.list.empty/client"})
-    public void shouldListPushConfigsEmpty() throws Exception
+        "${net}/list.task.push.notification.configs.empty/client"})
+    public void shouldListTaskPushNotificationConfigsEmpty() throws Exception
     {
         k3po.finish();
     }
@@ -890,8 +863,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.list.page.first/client"})
-    public void shouldListPushConfigsFirstPage() throws Exception
+        "${net}/list.task.push.notification.configs.page.first/client"})
+    public void shouldListTaskPushNotificationConfigsFirstPage() throws Exception
     {
         k3po.finish();
     }
@@ -899,8 +872,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.list.page.last/client"})
-    public void shouldListPushConfigsLastPage() throws Exception
+        "${net}/list.task.push.notification.configs.page.last/client"})
+    public void shouldListTaskPushNotificationConfigsLastPage() throws Exception
     {
         k3po.finish();
     }
@@ -908,8 +881,8 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.read.yaml")
     @Specification({
-        "${net}/push.config.list.invalid.page/client"})
-    public void shouldRejectPushConfigListInvalidPage() throws Exception
+        "${net}/list.task.push.notification.configs.invalid.page/client"})
+    public void shouldRejectListTaskPushNotificationConfigsInvalidPage() throws Exception
     {
         k3po.finish();
     }
@@ -917,9 +890,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
-        "${net}/push.config.create.get/client",
-        "${app}/push.config.create/server"})
-    public void shouldGetCreatedPushConfig() throws Exception
+        "${net}/create.task.push.notification.config.get/client",
+        "${app}/create.task.push.notification.config/server"})
+    public void shouldGetCreatedTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -1030,9 +1003,9 @@ public class A2aServerIT
     @Test
     @Configuration("server.guard.push.yaml")
     @Specification({
-        "${net}/push.config.create.secured/client",
-        "${app}/push.config.create.subscribe.secured/server"})
-    public void shouldCreatePushConfigSecuredWithServerSubscribe() throws Exception
+        "${net}/create.task.push.notification.config.secured/client",
+        "${app}/create.task.push.notification.config.subscribe.secured/server"})
+    public void shouldCreateTaskPushNotificationConfigSecuredWithServerSubscribe() throws Exception
     {
         k3po.finish();
     }

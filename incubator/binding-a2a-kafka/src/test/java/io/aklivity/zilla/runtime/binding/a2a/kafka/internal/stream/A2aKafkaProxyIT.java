@@ -66,11 +66,21 @@ public class A2aKafkaProxyIT
     }
 
     @Test
+    @Configuration("proxy.route.with.acks.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${kafka}/send.message/server"})
+    public void shouldSendMessageWithCorrelationTopics() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.metrics.yaml")
     @Specification({
         "${app}/send.message/client",
         "${kafka}/send.message/server"})
-    public void shouldRecordMessageSendMetric() throws Exception
+    public void shouldRecordSendMessageMetric() throws Exception
     {
         k3po.finish();
     }
@@ -197,9 +207,9 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/push.config.get/client",
-        "${kafka}/push.config.get/server"})
-    public void shouldGetPushConfig() throws Exception
+        "${app}/get.task.push.notification.config/client",
+        "${kafka}/get.task.push.notification.config/server"})
+    public void shouldGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }

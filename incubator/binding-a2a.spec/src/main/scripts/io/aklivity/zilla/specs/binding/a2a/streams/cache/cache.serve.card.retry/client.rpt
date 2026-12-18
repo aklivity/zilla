@@ -23,7 +23,7 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .agentCard()
+                           .getAgentCard()
                                .agent("weather")
                                .build()
                            .build()}
@@ -49,7 +49,7 @@ connect await EXPIRED
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .agentCard()
+                           .getAgentCard()
                                .agent("weather")
                                .build()
                            .build()}

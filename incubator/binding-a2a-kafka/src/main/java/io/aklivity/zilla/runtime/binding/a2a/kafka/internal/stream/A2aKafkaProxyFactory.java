@@ -18,11 +18,11 @@ import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKaf
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaEventInspector.NO_KIND;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.FETCH_ONLY;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.PRODUCE_ONLY;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_ARTIFACT_UPDATE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_STATUS_UPDATE;
@@ -196,44 +196,44 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         {
             switch (beginEx.kind())
             {
-            case KIND_MESSAGE_SEND:
-                newStream = newBodyOperation(binding, A2aKafkaOperation.MESSAGE_SEND,
-                    beginEx.messageSend().agent().asString(),
-                    beginEx.messageSend().extensions().asString(),
+            case KIND_SEND_MESSAGE:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.SEND_MESSAGE,
+                    beginEx.sendMessage().agent().asString(),
+                    beginEx.sendMessage().extensions().asString(),
                     null,
-                    beginEx.messageSend().contentLength(),
+                    beginEx.sendMessage().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
-            case KIND_TASKS_GET:
-                newStream = newBodyOperation(binding, A2aKafkaOperation.TASKS_GET,
-                    beginEx.tasksGet().agent().asString(),
-                    beginEx.tasksGet().extensions().asString(),
-                    beginEx.tasksGet().taskId().asString(),
-                    beginEx.tasksGet().contentLength(),
+            case KIND_GET_TASK:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.GET_TASK,
+                    beginEx.getTask().agent().asString(),
+                    beginEx.getTask().extensions().asString(),
+                    beginEx.getTask().taskId().asString(),
+                    beginEx.getTask().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
-            case KIND_TASKS_CANCEL:
-                newStream = newBodyOperation(binding, A2aKafkaOperation.TASKS_CANCEL,
-                    beginEx.tasksCancel().agent().asString(),
-                    beginEx.tasksCancel().extensions().asString(),
-                    beginEx.tasksCancel().taskId().asString(),
-                    beginEx.tasksCancel().contentLength(),
+            case KIND_CANCEL_TASK:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.CANCEL_TASK,
+                    beginEx.cancelTask().agent().asString(),
+                    beginEx.cancelTask().extensions().asString(),
+                    beginEx.cancelTask().taskId().asString(),
+                    beginEx.cancelTask().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
-            case KIND_TASKS_LIST:
-                newStream = newBodyOperation(binding, A2aKafkaOperation.TASKS_LIST,
-                    beginEx.tasksList().agent().asString(),
-                    beginEx.tasksList().extensions().asString(),
+            case KIND_LIST_TASKS:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.LIST_TASKS,
+                    beginEx.listTasks().agent().asString(),
+                    beginEx.listTasks().extensions().asString(),
                     null,
-                    beginEx.tasksList().contentLength(),
+                    beginEx.listTasks().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
-            case KIND_PUSH_CONFIG_GET:
-                newStream = newBodyOperation(binding, A2aKafkaOperation.PUSH_CONFIG_GET,
-                    beginEx.pushConfigGet().agent().asString(),
-                    beginEx.pushConfigGet().extensions().asString(),
-                    beginEx.pushConfigGet().taskId().asString(),
-                    beginEx.pushConfigGet().contentLength(),
+            case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.GET_TASK_PUSH_NOTIFICATION_CONFIG,
+                    beginEx.getTaskPushNotificationConfig().agent().asString(),
+                    beginEx.getTaskPushNotificationConfig().extensions().asString(),
+                    beginEx.getTaskPushNotificationConfig().taskId().asString(),
+                    beginEx.getTaskPushNotificationConfig().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
             default:
@@ -262,7 +262,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
         MessageConsumer newStream = null;
 
-        if (route != null && route.with.replyTo != null)
+        if (route != null)
         {
             final A2aKafkaCorrelationConfig correlation = binding.options.correlation;
             final String correlationId = supplyCorrelationId.get();

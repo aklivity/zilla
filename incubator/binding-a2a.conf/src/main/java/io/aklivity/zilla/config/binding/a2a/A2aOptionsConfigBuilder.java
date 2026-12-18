@@ -14,7 +14,6 @@
  */
 package io.aklivity.zilla.config.binding.a2a;
 
-import java.util.List;
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.ConfigBuilder;
@@ -24,7 +23,6 @@ public final class A2aOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aOption
 {
     private final Function<OptionsConfig, T> mapper;
 
-    private List<String> versions;
     private A2aAuthorizationConfig authorization;
     private String server;
     private A2aCacheConfig cache;
@@ -42,13 +40,6 @@ public final class A2aOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aOption
     protected Class<A2aOptionsConfigBuilder<T>> thisType()
     {
         return (Class<A2aOptionsConfigBuilder<T>>) getClass();
-    }
-
-    public A2aOptionsConfigBuilder<T> versions(
-        List<String> versions)
-    {
-        this.versions = versions;
-        return this;
     }
 
     public A2aOptionsConfigBuilder<T> authorization(
@@ -109,6 +100,6 @@ public final class A2aOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aOption
     @Override
     public T build()
     {
-        return mapper.apply(new A2aOptionsConfig(versions, authorization, server, cache, push, clientPush));
+        return mapper.apply(new A2aOptionsConfig(authorization, server, cache, push, clientPush));
     }
 }

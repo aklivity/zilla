@@ -17,6 +17,7 @@ package io.aklivity.zilla.config.binding.a2a.kafka.internal;
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
+import jakarta.json.JsonValue;
 
 import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaAuthorizationConfig;
 import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaCorrelationConfig;
@@ -36,8 +37,9 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     private static final String CORRELATION_HEADERS_REPLY_TO_NAME = "reply-to";
     private static final String CORRELATION_HEADERS_EXTENSIONS_NAME = "extensions";
     private static final String CORRELATION_HEADERS_CREDENTIALS_NAME = "credentials";
-
-    private static final A2aKafkaCorrelationConfig CORRELATION_DEFAULT = A2aKafkaOptionsConfig.DEFAULT.correlation;
+    private static final String CORRELATION_TOPICS_NAME = "topics";
+    private static final String CORRELATION_TOPICS_REQUESTS_NAME = "requests";
+    private static final String CORRELATION_TOPICS_REPLIES_NAME = "replies";
 
     @Override
     public JsonObject adaptToJson(
@@ -48,46 +50,52 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
         JsonObjectBuilder object = Json.createObjectBuilder();
 
         A2aKafkaCorrelationConfig correlation = a2aKafkaOptions.correlation;
-        if (correlation != null &&
-            !CORRELATION_DEFAULT.equals(correlation))
+
+        JsonObjectBuilder newHeaders = Json.createObjectBuilder();
+
+        if (!A2aKafkaCorrelationConfig.OPERATION_DEFAULT.equals(correlation.operation))
         {
-            JsonObjectBuilder newHeaders = Json.createObjectBuilder();
-
-            if (!CORRELATION_DEFAULT.operation.equals(correlation.operation))
-            {
-                newHeaders.add(CORRELATION_HEADERS_OPERATION_NAME, correlation.operation);
-            }
-
-            if (!CORRELATION_DEFAULT.agent.equals(correlation.agent))
-            {
-                newHeaders.add(CORRELATION_HEADERS_AGENT_NAME, correlation.agent);
-            }
-
-            if (!CORRELATION_DEFAULT.correlationId.equals(correlation.correlationId))
-            {
-                newHeaders.add(CORRELATION_HEADERS_CORRELATION_ID_NAME, correlation.correlationId);
-            }
-
-            if (!CORRELATION_DEFAULT.replyTo.equals(correlation.replyTo))
-            {
-                newHeaders.add(CORRELATION_HEADERS_REPLY_TO_NAME, correlation.replyTo);
-            }
-
-            if (!CORRELATION_DEFAULT.extensions.equals(correlation.extensions))
-            {
-                newHeaders.add(CORRELATION_HEADERS_EXTENSIONS_NAME, correlation.extensions);
-            }
-
-            if (!CORRELATION_DEFAULT.credentials.equals(correlation.credentials))
-            {
-                newHeaders.add(CORRELATION_HEADERS_CREDENTIALS_NAME, correlation.credentials);
-            }
-
-            JsonObjectBuilder newCorrelation = Json.createObjectBuilder();
-            newCorrelation.add(CORRELATION_HEADERS_NAME, newHeaders);
-
-            object.add(CORRELATION_NAME, newCorrelation);
+            newHeaders.add(CORRELATION_HEADERS_OPERATION_NAME, correlation.operation);
         }
+
+        if (!A2aKafkaCorrelationConfig.AGENT_DEFAULT.equals(correlation.agent))
+        {
+            newHeaders.add(CORRELATION_HEADERS_AGENT_NAME, correlation.agent);
+        }
+
+        if (!A2aKafkaCorrelationConfig.CORRELATION_ID_DEFAULT.equals(correlation.correlationId))
+        {
+            newHeaders.add(CORRELATION_HEADERS_CORRELATION_ID_NAME, correlation.correlationId);
+        }
+
+        if (!A2aKafkaCorrelationConfig.REPLY_TO_DEFAULT.equals(correlation.replyTo))
+        {
+            newHeaders.add(CORRELATION_HEADERS_REPLY_TO_NAME, correlation.replyTo);
+        }
+
+        if (!A2aKafkaCorrelationConfig.EXTENSIONS_DEFAULT.equals(correlation.extensions))
+        {
+            newHeaders.add(CORRELATION_HEADERS_EXTENSIONS_NAME, correlation.extensions);
+        }
+
+        if (!A2aKafkaCorrelationConfig.CREDENTIALS_DEFAULT.equals(correlation.credentials))
+        {
+            newHeaders.add(CORRELATION_HEADERS_CREDENTIALS_NAME, correlation.credentials);
+        }
+
+        JsonObjectBuilder newCorrelation = Json.createObjectBuilder();
+
+        final JsonObject headersObject = newHeaders.build();
+        if (!headersObject.isEmpty())
+        {
+            newCorrelation.add(CORRELATION_HEADERS_NAME, headersObject);
+        }
+
+        newCorrelation.add(CORRELATION_TOPICS_NAME, Json.createObjectBuilder()
+            .add(CORRELATION_TOPICS_REQUESTS_NAME, correlation.requestsTopic)
+            .add(CORRELATION_TOPICS_REPLIES_NAME, correlation.repliesTopic));
+
+        object.add(CORRELATION_NAME, newCorrelation);
 
         A2aKafkaAuthorizationConfig authorization = a2aKafkaOptions.authorization;
         if (authorization != null)
@@ -104,26 +112,25 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     public OptionsConfig adaptFromJson(
         JsonObject object)
     {
-        A2aKafkaCorrelationConfig newCorrelation = CORRELATION_DEFAULT;
+        JsonObject correlation = object.getJsonObject(CORRELATION_NAME);
+        JsonObject headers = correlation.containsKey(CORRELATION_HEADERS_NAME)
+            ? correlation.getJsonObject(CORRELATION_HEADERS_NAME)
+            : JsonValue.EMPTY_JSON_OBJECT;
+        JsonObject topics = correlation.getJsonObject(CORRELATION_TOPICS_NAME);
 
-        if (object.containsKey(CORRELATION_NAME))
-        {
-            JsonObject correlation = object.getJsonObject(CORRELATION_NAME);
-            if (correlation.containsKey(CORRELATION_HEADERS_NAME))
-            {
-                JsonObject headers = correlation.getJsonObject(CORRELATION_HEADERS_NAME);
-
-                newCorrelation = A2aKafkaCorrelationConfig.builder()
-                    .operation(headers.getString(CORRELATION_HEADERS_OPERATION_NAME, CORRELATION_DEFAULT.operation))
-                    .agent(headers.getString(CORRELATION_HEADERS_AGENT_NAME, CORRELATION_DEFAULT.agent))
-                    .correlationId(headers.getString(CORRELATION_HEADERS_CORRELATION_ID_NAME,
-                        CORRELATION_DEFAULT.correlationId))
-                    .replyTo(headers.getString(CORRELATION_HEADERS_REPLY_TO_NAME, CORRELATION_DEFAULT.replyTo))
-                    .extensions(headers.getString(CORRELATION_HEADERS_EXTENSIONS_NAME, CORRELATION_DEFAULT.extensions))
-                    .credentials(headers.getString(CORRELATION_HEADERS_CREDENTIALS_NAME, CORRELATION_DEFAULT.credentials))
-                    .build();
-            }
-        }
+        A2aKafkaCorrelationConfig newCorrelation = A2aKafkaCorrelationConfig.builder()
+            .operation(headers.getString(CORRELATION_HEADERS_OPERATION_NAME, A2aKafkaCorrelationConfig.OPERATION_DEFAULT))
+            .agent(headers.getString(CORRELATION_HEADERS_AGENT_NAME, A2aKafkaCorrelationConfig.AGENT_DEFAULT))
+            .correlationId(headers.getString(CORRELATION_HEADERS_CORRELATION_ID_NAME,
+                A2aKafkaCorrelationConfig.CORRELATION_ID_DEFAULT))
+            .replyTo(headers.getString(CORRELATION_HEADERS_REPLY_TO_NAME, A2aKafkaCorrelationConfig.REPLY_TO_DEFAULT))
+            .extensions(headers.getString(CORRELATION_HEADERS_EXTENSIONS_NAME,
+                A2aKafkaCorrelationConfig.EXTENSIONS_DEFAULT))
+            .credentials(headers.getString(CORRELATION_HEADERS_CREDENTIALS_NAME,
+                A2aKafkaCorrelationConfig.CREDENTIALS_DEFAULT))
+            .requestsTopic(topics.getString(CORRELATION_TOPICS_REQUESTS_NAME))
+            .repliesTopic(topics.getString(CORRELATION_TOPICS_REPLIES_NAME))
+            .build();
 
         A2aKafkaAuthorizationConfig newAuthorization = null;
 

@@ -51,14 +51,16 @@ bindings:
       authorization:
         authn_jwt:
           credentials: "Bearer {credentials}"
+      correlation:
+        topics:
+          requests: a2a-requests
+          replies: a2a-replies
     routes:
       - when:
           - agent: weather
         exit: kafka_cache_client
         with:
-          topic: a2a-requests
           acks: leader_only
-          reply-to: a2a-replies
   kafka_cache_client:
     type: kafka
     kind: cache_client

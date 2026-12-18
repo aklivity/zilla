@@ -926,8 +926,8 @@ public final class AguiA2aProxyFactory implements BindingHandler
             {
                 final String echoed = switch (beginEx.kind())
                 {
-                case A2aBeginExFW.KIND_MESSAGE_STREAM -> beginEx.messageStream().extensions().asString();
-                case A2aBeginExFW.KIND_MESSAGE_SEND -> beginEx.messageSend().extensions().asString();
+                case A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().extensions().asString();
+                case A2aBeginExFW.KIND_SEND_MESSAGE -> beginEx.sendMessage().extensions().asString();
                 default -> null;
                 };
 
@@ -1559,7 +1559,7 @@ public final class AguiA2aProxyFactory implements BindingHandler
         {
             return a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(a2aTypeId)
-                .agentCard(c -> c.agent(proxy.agent))
+                .getAgentCard(c -> c.agent(proxy.agent))
                 .build();
         }
 
@@ -1812,11 +1812,11 @@ public final class AguiA2aProxyFactory implements BindingHandler
         {
             final A2aBeginExFW.Builder builder = a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity()).typeId(a2aTypeId);
 
-            return operation == AguiA2aOperation.MESSAGE_STREAM
-                ? builder.messageStream(m -> m.agent(proxy.agent)
+            return operation == AguiA2aOperation.SEND_STREAMING_MESSAGE
+                ? builder.sendStreamingMessage(m -> m.agent(proxy.agent)
                     .extensions(proxy.extensions())
                     .contentLength(bodyLength)).build()
-                : builder.messageSend(m -> m.agent(proxy.agent)
+                : builder.sendMessage(m -> m.agent(proxy.agent)
                     .extensions(proxy.extensions())
                     .contentLength(bodyLength)).build();
         }
@@ -1863,7 +1863,7 @@ public final class AguiA2aProxyFactory implements BindingHandler
         {
             return a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(a2aTypeId)
-                .tasksCancel(t -> t.agent(proxy.agent)
+                .cancelTask(t -> t.agent(proxy.agent)
                     .extensions(proxy.extensions())
                     .taskId(proxy.resumeTaskId)
                     .contentLength(body.length))
@@ -1903,7 +1903,7 @@ public final class AguiA2aProxyFactory implements BindingHandler
         {
             return a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(a2aTypeId)
-                .tasksCancel(t -> t.agent(proxy.agent).extensions(proxy.extensions()).taskId(taskId)
+                .cancelTask(t -> t.agent(proxy.agent).extensions(proxy.extensions()).taskId(taskId)
                     .contentLength(body.length))
                 .build();
         }

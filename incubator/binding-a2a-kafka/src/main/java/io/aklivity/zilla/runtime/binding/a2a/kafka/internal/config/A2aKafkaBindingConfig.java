@@ -14,7 +14,6 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config;
 
-import static io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaOptionsConfig.DEFAULT;
 import static java.util.stream.Collectors.toList;
 
 import java.util.List;
@@ -46,9 +45,7 @@ public final class A2aKafkaBindingConfig
         this.id = binding.id;
         this.name = binding.name;
         this.kind = binding.kind;
-        this.options = Optional.ofNullable(binding.options)
-            .map(A2aKafkaOptionsConfig.class::cast)
-            .orElse(DEFAULT);
+        this.options = (A2aKafkaOptionsConfig) binding.options;
         this.guard = Optional.ofNullable(options.authorization)
             .map(a -> a.name)
             .map(binding.resolveId::applyAsLong)
@@ -57,7 +54,9 @@ public final class A2aKafkaBindingConfig
         this.credentialsExpression = Optional.ofNullable(options.authorization)
             .map(a -> a.credentials)
             .orElse(null);
-        this.routes = binding.routes.stream().map(A2aKafkaRouteConfig::new).collect(toList());
+        this.routes = binding.routes.stream()
+            .map(r -> new A2aKafkaRouteConfig(r, options.correlation))
+            .collect(toList());
     }
 
     public A2aKafkaRouteConfig resolve(

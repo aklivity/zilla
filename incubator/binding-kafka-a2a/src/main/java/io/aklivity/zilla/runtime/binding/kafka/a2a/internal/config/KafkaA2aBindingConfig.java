@@ -14,7 +14,6 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.a2a.internal.config;
 
-import static io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig.DEFAULT;
 import static java.util.stream.Collectors.toList;
 
 import java.util.List;
@@ -22,6 +21,7 @@ import java.util.Optional;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aEntryConfig;
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
@@ -39,6 +39,7 @@ public final class KafkaA2aBindingConfig
     public final KafkaA2aOptionsConfig options;
     public final GuardHandler guard;
     public final GuardHandler entryGuard;
+    public final String entryAcks;
     public final List<KafkaA2aRouteConfig> routes;
 
     private final Pattern credentialsPattern;
@@ -52,9 +53,7 @@ public final class KafkaA2aBindingConfig
         this.name = binding.name;
         this.kind = binding.kind;
         this.entryId = binding.entryId;
-        this.options = Optional.ofNullable(binding.options)
-            .map(KafkaA2aOptionsConfig.class::cast)
-            .orElse(DEFAULT);
+        this.options = (KafkaA2aOptionsConfig) binding.options;
         this.guard = Optional.ofNullable(options.authorization)
             .map(a -> a.name)
             .map(binding.resolveId::applyAsLong)
@@ -66,6 +65,9 @@ public final class KafkaA2aBindingConfig
             .map(binding.resolveId::applyAsLong)
             .map(context::supplyGuard)
             .orElse(null);
+        this.entryAcks = Optional.ofNullable(options.entry)
+            .map(e -> e.acks)
+            .orElse(KafkaA2aEntryConfig.ACKS_DEFAULT);
         this.entryCredentials = Optional.ofNullable(options.entry)
             .map(e -> e.authorization)
             .map(a -> a.credentials)
@@ -74,7 +76,9 @@ public final class KafkaA2aBindingConfig
             .map(a -> a.credentials)
             .map(c -> Pattern.compile(c.replace(CREDENTIALS_PLACEHOLDER, "(?<credentials>[^\\s]+)")))
             .orElse(null);
-        this.routes = binding.routes.stream().map(KafkaA2aRouteConfig::new).collect(toList());
+        this.routes = binding.routes.stream()
+            .map(r -> new KafkaA2aRouteConfig(r, options.correlation))
+            .collect(toList());
     }
 
     public long authorize(

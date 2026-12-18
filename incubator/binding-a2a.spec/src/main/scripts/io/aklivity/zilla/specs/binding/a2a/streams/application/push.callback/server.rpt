@@ -26,7 +26,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .tasksSubscribe()
+                          .subscribeToTask()
                               .agent("weather")
                               .taskId("t-1")
                               .contentLength(12)
@@ -37,7 +37,7 @@ connected
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .tasksSubscribe()
+                           .subscribeToTask()
                                .taskId("t-1")
                                .build()
                            .build()}

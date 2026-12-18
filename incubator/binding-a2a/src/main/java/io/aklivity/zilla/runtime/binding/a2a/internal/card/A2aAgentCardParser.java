@@ -26,7 +26,6 @@ import io.aklivity.zilla.runtime.common.json.JsonParserEx;
 
 public final class A2aAgentCardParser
 {
-    private static final String DEFAULT_LEGACY_VERSION = "0.3";
     private static final String DEFAULT_VERSION = "1.0";
 
     private final JsonParserEx parser = JsonEx.createParser(Map.of());
@@ -39,12 +38,8 @@ public final class A2aAgentCardParser
         parser.wrap(buffer, offset, limit);
 
         final List<A2aAgentInterface> supported = new ArrayList<>();
-        final List<A2aAgentInterface> additional = new ArrayList<>();
         final List<String> skills = new ArrayList<>();
 
-        String url = null;
-        String transport = null;
-        String version = null;
         String topKey = null;
         String itemKey = null;
         String itemUrl = null;
@@ -53,7 +48,6 @@ public final class A2aAgentCardParser
         String itemTenant = null;
         String capabilityKey = null;
         boolean streaming = false;
-        boolean legacy = true;
         int depth = 0;
 
         while (parser.hasNext())
@@ -81,10 +75,6 @@ public final class A2aAgentCardParser
                     {
                         supported.add(new A2aAgentInterface(itemUrl, itemBinding, itemVersion, itemTenant));
                     }
-                    else if ("additionalInterfaces".equals(topKey))
-                    {
-                        additional.add(new A2aAgentInterface(itemUrl, itemBinding, itemVersion, itemTenant));
-                    }
                 }
                 depth--;
                 break;
@@ -92,7 +82,6 @@ public final class A2aAgentCardParser
                 if (depth == 1)
                 {
                     topKey = parser.getString();
-                    legacy &= !"supportedInterfaces".equals(topKey);
                 }
                 else if (depth == 2)
                 {
@@ -108,24 +97,7 @@ public final class A2aAgentCardParser
                 break;
             case VALUE_STRING:
                 final String value = parser.getString();
-                if (depth == 1)
-                {
-                    switch (topKey)
-                    {
-                    case "url":
-                        url = value;
-                        break;
-                    case "preferredTransport":
-                        transport = value;
-                        break;
-                    case "protocolVersion":
-                        version = value;
-                        break;
-                    default:
-                        break;
-                    }
-                }
-                else if (depth == 3 && itemKey != null)
+                if (depth == 3 && itemKey != null)
                 {
                     switch (itemKey)
                     {
@@ -139,7 +111,6 @@ public final class A2aAgentCardParser
                         itemUrl = value;
                         break;
                     case "protocolBinding":
-                    case "transport":
                         itemBinding = value;
                         break;
                     case "protocolVersion":
@@ -160,22 +131,9 @@ public final class A2aAgentCardParser
         parser.reset();
 
         final List<A2aAgentInterface> interfaces = new ArrayList<>();
-        if (legacy)
-        {
-            final String cardVersion = version != null ? version : DEFAULT_LEGACY_VERSION;
-            if (url != null)
-            {
-                interfaces.add(new A2aAgentInterface(url, transport != null ? transport : A2aAgentInterface.BINDING_JSONRPC,
-                    cardVersion, null));
-            }
-            additional.forEach(a -> interfaces.add(new A2aAgentInterface(a.url, a.binding, cardVersion, null)));
-        }
-        else
-        {
-            supported.forEach(s -> interfaces.add(new A2aAgentInterface(s.url, s.binding,
-                s.version != null ? s.version : DEFAULT_VERSION, s.tenant)));
-        }
+        supported.forEach(s -> interfaces.add(new A2aAgentInterface(s.url, s.binding,
+            s.version != null ? s.version : DEFAULT_VERSION, s.tenant)));
 
-        return new A2aAgentCard(legacy, streaming, interfaces, skills);
+        return new A2aAgentCard(streaming, interfaces, skills);
     }
 }

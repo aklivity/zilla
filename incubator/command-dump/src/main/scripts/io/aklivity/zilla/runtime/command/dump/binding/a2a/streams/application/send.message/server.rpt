@@ -21,7 +21,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
         .typeId(zilla:id("a2a"))
-        .messageSend()
+        .sendMessage()
             .agent("forecast")
             .extensions("urn:example:ext")
             .contentLength(15)

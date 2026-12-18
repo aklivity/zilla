@@ -45,12 +45,11 @@ public class A2aClientBindingConfigTest
     {
         final A2aClientBindingConfig binding = new A2aClientBindingConfig(bare(), context);
 
-        assertThat(binding.versions, contains("1.0", "0.3"));
         assertThat(binding.guard, nullValue());
         assertThat(binding.serverScheme, nullValue());
         assertThat(binding.serverAuthority, nullValue());
         assertThat(binding.serverPath, nullValue());
-        assertThat(binding.authorizationOf("token-1"), equalTo("Bearer token-1"));
+        assertThat(binding.authorizationOf("token-1"), nullValue());
         assertThat(binding.authorizationOf(null), nullValue());
     }
 

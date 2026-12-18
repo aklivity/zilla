@@ -42,21 +42,20 @@ public class A2aMetricGroupTest
         Collection<String> metricNames = metricGroup.metricNames();
 
         assertThat(metricNames, containsInAnyOrder(
-            "a2a.agent.card", "a2a.agent.card.duration",
-            "a2a.message.send", "a2a.message.send.duration",
-            "a2a.message.stream", "a2a.message.stream.duration",
+            "a2a.agent.cards.get", "a2a.agent.cards.get.duration",
+            "a2a.messages.send", "a2a.messages.send.duration",
+            "a2a.messages.stream", "a2a.messages.stream.duration",
             "a2a.tasks.get", "a2a.tasks.get.duration",
             "a2a.tasks.list", "a2a.tasks.list.duration",
             "a2a.tasks.cancel", "a2a.tasks.cancel.duration",
             "a2a.tasks.subscribe", "a2a.tasks.subscribe.duration",
-            "a2a.push.config.create", "a2a.push.config.create.duration",
-            "a2a.push.config.get", "a2a.push.config.get.duration",
-            "a2a.push.config.list", "a2a.push.config.list.duration",
-            "a2a.push.config.delete", "a2a.push.config.delete.duration",
-            "a2a.extended.agent.card", "a2a.extended.agent.card.duration",
-            "a2a.task.submitted", "a2a.task.working", "a2a.task.completed", "a2a.task.failed",
-            "a2a.task.canceled", "a2a.task.input.required", "a2a.task.rejected", "a2a.task.auth.required",
-            "a2a.reset.bearer", "a2a.reset.error",
+            "a2a.tasks.push.configs.create", "a2a.tasks.push.configs.create.duration",
+            "a2a.tasks.push.configs.get", "a2a.tasks.push.configs.get.duration",
+            "a2a.tasks.push.configs.list", "a2a.tasks.push.configs.list.duration",
+            "a2a.tasks.push.configs.delete", "a2a.tasks.push.configs.delete.duration",
+            "a2a.agent.cards.extended.get", "a2a.agent.cards.extended.get.duration",
+            "a2a.tasks.state.completed", "a2a.tasks.state.failed",
+            "a2a.tasks.state.canceled", "a2a.tasks.state.rejected",
             "a2a.active.requests"));
     }
 
@@ -65,6 +64,8 @@ public class A2aMetricGroupTest
     {
         MetricGroup metricGroup = new A2aMetricGroup(config);
 
+        assertThat(metricGroup.supply("a2a.reset.bearer"), nullValue());
+        assertThat(metricGroup.supply("a2a.reset.error"), nullValue());
         assertThat(metricGroup.supply("a2a.unknown"), nullValue());
         assertThat(metricGroup.name(), equalTo("a2a"));
     }
@@ -74,12 +75,12 @@ public class A2aMetricGroupTest
     {
         MetricGroup metricGroup = new A2aMetricGroup(config);
 
-        Metric metric = metricGroup.supply("a2a.message.send");
+        Metric metric = metricGroup.supply("a2a.messages.send");
 
-        assertThat(metric.name(), equalTo("a2a.message.send"));
+        assertThat(metric.name(), equalTo("a2a.messages.send"));
         assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
-        assertThat(metric.description(), equalTo("A2A message sends"));
+        assertThat(metric.description(), equalTo("A2A SendMessage requests"));
     }
 
     @Test
@@ -87,12 +88,12 @@ public class A2aMetricGroupTest
     {
         MetricGroup metricGroup = new A2aMetricGroup(config);
 
-        Metric metric = metricGroup.supply("a2a.message.send.duration");
+        Metric metric = metricGroup.supply("a2a.messages.send.duration");
 
-        assertThat(metric.name(), equalTo("a2a.message.send.duration"));
+        assertThat(metric.name(), equalTo("a2a.messages.send.duration"));
         assertThat(metric.kind(), equalTo(Metric.Kind.HISTOGRAM));
         assertThat(metric.unit(), equalTo(Metric.Unit.NANOSECONDS));
-        assertThat(metric.description(), equalTo("Duration of A2A message sends"));
+        assertThat(metric.description(), equalTo("Duration of A2A SendMessage requests"));
     }
 
     @Test
@@ -100,25 +101,24 @@ public class A2aMetricGroupTest
     {
         MetricGroup metricGroup = new A2aMetricGroup(config);
 
-        Metric metric = metricGroup.supply("a2a.task.input.required");
+        Metric metric = metricGroup.supply("a2a.tasks.state.failed");
 
-        assertThat(metric.name(), equalTo("a2a.task.input.required"));
+        assertThat(metric.name(), equalTo("a2a.tasks.state.failed"));
         assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
         assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
-        assertThat(metric.description(), equalTo("A2A task transitions to INPUT_REQUIRED"));
+        assertThat(metric.description(), equalTo("A2A terminal task results delivered as FAILED"));
     }
 
     @Test
-    public void shouldResolveResetCounter()
+    public void shouldResolveNonTerminalTaskStateAsNull()
     {
         MetricGroup metricGroup = new A2aMetricGroup(config);
 
-        Metric metric = metricGroup.supply("a2a.reset.bearer");
-
-        assertThat(metric.name(), equalTo("a2a.reset.bearer"));
-        assertThat(metric.kind(), equalTo(Metric.Kind.COUNTER));
-        assertThat(metric.unit(), equalTo(Metric.Unit.COUNT));
-        assertThat(metric.description(), equalTo("A2A streams reset with bearer challenge"));
+        assertThat(metricGroup.supply("a2a.tasks.state.submitted"), nullValue());
+        assertThat(metricGroup.supply("a2a.tasks.state.working"), nullValue());
+        assertThat(metricGroup.supply("a2a.tasks.state.input.required"), nullValue());
+        assertThat(metricGroup.supply("a2a.tasks.state.auth.required"), nullValue());
+        assertThat(metricGroup.supply("a2a.tasks.completed"), nullValue());
     }
 
     @Test
@@ -138,7 +138,7 @@ public class A2aMetricGroupTest
     public void shouldResolveContext()
     {
         MetricGroup metricGroup = new A2aMetricGroup(config);
-        Metric metric = metricGroup.supply("a2a.message.send");
+        Metric metric = metricGroup.supply("a2a.messages.send");
 
         MetricContext context = metric.supply(mock(EngineContext.class));
 
@@ -153,10 +153,8 @@ public class A2aMetricGroupTest
         MetricGroup metricGroup = new A2aMetricGroup(config);
         EngineContext engine = mock(EngineContext.class);
 
-        assertThat(metricGroup.supply("a2a.task.working").supply(engine).direction(),
-            equalTo(MetricContext.Direction.SENT));
-        assertThat(metricGroup.supply("a2a.reset.error").supply(engine).direction(),
-            equalTo(MetricContext.Direction.RECEIVED));
+        assertThat(metricGroup.supply("a2a.tasks.state.completed").supply(engine).direction(),
+            equalTo(MetricContext.Direction.BOTH));
         assertThat(metricGroup.supply("a2a.active.requests").supply(engine).direction(),
             equalTo(MetricContext.Direction.BOTH));
     }

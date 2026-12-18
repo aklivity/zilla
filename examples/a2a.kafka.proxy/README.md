@@ -46,7 +46,8 @@ written to the topic by anything other than the gateway needs a token that valid
 | Valid token in `zilla:credentials` | The agent is called with the same token; the task is returned on `a2a-replies` |
 | Invalid token, or no `zilla:credentials` header | `kafka-a2a` answers `Unauthorized` on `a2a-replies` and the agent is never called |
 
-The topics `a2a-requests` and `a2a-replies` are created by the `kafka-init` service, with four partitions each.
+The topics `a2a-requests` and `a2a-replies` are required in `options.correlation.topics` of each binding, with no
+defaults, and are created by the `kafka-init` service, with four partitions each.
 
 ## Requirements
 

@@ -17,13 +17,13 @@
 name: test
 telemetry:
   metrics:
-    - a2a.message.send
+    - a2a.messages.send
   exporters:
     exporter0:
       type: test
       options:
         metrics:
-          - name: a2a.message.send
+          - name: a2a.messages.send
             binding: net0
             kind: counter
             value: 1

@@ -53,14 +53,17 @@
                                                         "credentials": {
                                                             "title": "Credentials",
                                                             "type": "string",
-                                                            "pattern": ".*\\{credentials\\}.*",
-                                                            "default": "Bearer {credentials}"
+                                                            "pattern": ".*\\{credentials\\}.*"
                                                         }
                                                     },
+                                                    "required": [
+                                                        "credentials"
+                                                    ],
                                                     "additionalProperties": false
                                                 }
                                             },
                                             "additionalProperties": false,
+                                            "minProperties": 1,
                                             "maxProperties": 1
                                         }
                                     },
@@ -195,14 +198,17 @@
                                                         "credentials": {
                                                             "title": "Credentials",
                                                             "type": "string",
-                                                            "pattern": ".*\\{credentials\\}.*",
-                                                            "default": "Bearer {credentials}"
+                                                            "pattern": ".*\\{credentials\\}.*"
                                                         }
                                                     },
+                                                    "required": [
+                                                        "credentials"
+                                                    ],
                                                     "additionalProperties": false
                                                 }
                                             },
                                             "additionalProperties": false,
+                                            "minProperties": 1,
                                             "maxProperties": 1
                                         }
                                     },

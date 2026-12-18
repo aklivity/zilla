@@ -17,29 +17,29 @@ package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaReplyShape.DIRECT;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaReplyShape.PLAIN;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaReplyShape.WRAPPED;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_STREAM;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_CREATE;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_DELETE;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_TASKS_SUBSCRIBE;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
 
 public enum A2aKafkaOperation
 {
-    MESSAGE_SEND("messageSend", KIND_MESSAGE_SEND),
-    MESSAGE_STREAM("messageStream", KIND_MESSAGE_STREAM),
-    TASKS_GET("tasksGet", KIND_TASKS_GET, DIRECT),
-    TASKS_LIST("tasksList", KIND_TASKS_LIST, PLAIN),
-    TASKS_CANCEL("tasksCancel", KIND_TASKS_CANCEL, DIRECT),
-    TASKS_SUBSCRIBE("tasksSubscribe", KIND_TASKS_SUBSCRIBE),
-    PUSH_CONFIG_CREATE("pushConfigCreate", KIND_PUSH_CONFIG_CREATE, PLAIN),
-    PUSH_CONFIG_GET("pushConfigGet", KIND_PUSH_CONFIG_GET, PLAIN),
-    PUSH_CONFIG_LIST("pushConfigList", KIND_PUSH_CONFIG_LIST, PLAIN),
-    PUSH_CONFIG_DELETE("pushConfigDelete", KIND_PUSH_CONFIG_DELETE, PLAIN);
+    SEND_MESSAGE("SendMessage", KIND_SEND_MESSAGE),
+    SEND_STREAMING_MESSAGE("SendStreamingMessage", KIND_SEND_STREAMING_MESSAGE),
+    GET_TASK("GetTask", KIND_GET_TASK, DIRECT),
+    LIST_TASKS("ListTasks", KIND_LIST_TASKS, PLAIN),
+    CANCEL_TASK("CancelTask", KIND_CANCEL_TASK, DIRECT),
+    SUBSCRIBE_TO_TASK("SubscribeToTask", KIND_SUBSCRIBE_TO_TASK),
+    CREATE_TASK_PUSH_NOTIFICATION_CONFIG("CreateTaskPushNotificationConfig", KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG, PLAIN),
+    GET_TASK_PUSH_NOTIFICATION_CONFIG("GetTaskPushNotificationConfig", KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG, PLAIN),
+    LIST_TASK_PUSH_NOTIFICATION_CONFIGS("ListTaskPushNotificationConfigs", KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS, PLAIN),
+    DELETE_TASK_PUSH_NOTIFICATION_CONFIG("DeleteTaskPushNotificationConfig", KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG, PLAIN);
 
     public final String named;
     public final int kind;

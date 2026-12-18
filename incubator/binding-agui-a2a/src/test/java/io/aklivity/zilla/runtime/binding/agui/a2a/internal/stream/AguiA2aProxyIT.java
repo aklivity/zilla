@@ -60,7 +60,7 @@ public class AguiA2aProxyIT
     @Specification({
         "${agui}/interrupt.input.required/client",
         "${agent}/interrupt.input.required/server"})
-    public void shouldRecordMessageStreamMetric() throws Exception
+    public void shouldRecordSendStreamingMessageMetric() throws Exception
     {
         k3po.finish();
     }

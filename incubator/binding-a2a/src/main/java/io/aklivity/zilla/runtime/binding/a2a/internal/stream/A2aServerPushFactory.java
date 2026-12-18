@@ -1055,7 +1055,7 @@ final class A2aServerPushFactory
             final A2aBeginExFW beginEx = a2aBeginExRW
                 .wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(a2aTypeId)
-                .tasksSubscribe(b ->
+                .subscribeToTask(b ->
                 {
                     if (task.agent != null)
                     {

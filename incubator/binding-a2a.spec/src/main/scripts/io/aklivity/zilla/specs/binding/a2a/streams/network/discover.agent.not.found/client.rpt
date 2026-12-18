@@ -36,29 +36,3 @@ read zilla:begin.ext ${http:matchBeginEx()
                            .build()}
 
 read closed
-read notify STEP_1
-
-connect await STEP_1
-        "zilla://streams/net0"
-        option zilla:window 8192
-        option zilla:transmission "half-duplex"
-
-write zilla:begin.ext ${http:beginEx()
-                            .typeId(zilla:id("http"))
-                            .header(":method", "GET")
-                            .header(":scheme", "http")
-                            .header(":authority", "localhost:8080")
-                            .header(":path", "/a2a/unknown/.well-known/agent.json")
-                            .header("accept", "application/json")
-                            .build()}
-
-connected
-
-write close
-
-read zilla:begin.ext ${http:matchBeginEx()
-                           .typeId(zilla:id("http"))
-                           .header(":status", "404")
-                           .build()}
-
-read closed

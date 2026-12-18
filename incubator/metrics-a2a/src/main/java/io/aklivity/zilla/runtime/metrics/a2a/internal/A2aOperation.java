@@ -14,48 +14,75 @@
  */
 package io.aklivity.zilla.runtime.metrics.a2a.internal;
 
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_AGENT_CARD;
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_EXTENDED_AGENT_CARD;
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_STREAM;
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_CREATE;
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_DELETE;
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_GET;
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_LIST;
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
-import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_SUBSCRIBE;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_AGENT_CARD;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_EXTENDED_AGENT_CARD;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
 
 import io.aklivity.zilla.runtime.metrics.a2a.internal.types.String16FW;
 import io.aklivity.zilla.runtime.metrics.a2a.internal.types.stream.A2aBeginExFW;
 
 enum A2aOperation
 {
-    AGENT_CARD(KIND_AGENT_CARD, "agent.card", "agent card requests"),
-    MESSAGE_SEND(KIND_MESSAGE_SEND, "message.send", "message sends"),
-    MESSAGE_STREAM(KIND_MESSAGE_STREAM, "message.stream", "message streams"),
-    TASKS_GET(KIND_TASKS_GET, "tasks.get", "task retrievals"),
-    TASKS_LIST(KIND_TASKS_LIST, "tasks.list", "task listings"),
-    TASKS_CANCEL(KIND_TASKS_CANCEL, "tasks.cancel", "task cancellations"),
-    TASKS_SUBSCRIBE(KIND_TASKS_SUBSCRIBE, "tasks.subscribe", "task subscriptions"),
-    PUSH_CONFIG_CREATE(KIND_PUSH_CONFIG_CREATE, "push.config.create", "push config creations"),
-    PUSH_CONFIG_GET(KIND_PUSH_CONFIG_GET, "push.config.get", "push config retrievals"),
-    PUSH_CONFIG_LIST(KIND_PUSH_CONFIG_LIST, "push.config.list", "push config listings"),
-    PUSH_CONFIG_DELETE(KIND_PUSH_CONFIG_DELETE, "push.config.delete", "push config deletions"),
-    EXTENDED_AGENT_CARD(KIND_EXTENDED_AGENT_CARD, "extended.agent.card", "extended agent card requests");
+    GET_AGENT_CARD(KIND_GET_AGENT_CARD, "GetAgentCard", "agent.cards.get", "GetAgentCard requests"),
+    SEND_MESSAGE(KIND_SEND_MESSAGE, "SendMessage", "messages.send", "SendMessage requests"),
+    SEND_STREAMING_MESSAGE(
+        KIND_SEND_STREAMING_MESSAGE,
+        "SendStreamingMessage",
+        "messages.stream",
+        "SendStreamingMessage requests"),
+    GET_TASK(KIND_GET_TASK, "GetTask", "tasks.get", "GetTask requests"),
+    LIST_TASKS(KIND_LIST_TASKS, "ListTasks", "tasks.list", "ListTasks requests"),
+    CANCEL_TASK(KIND_CANCEL_TASK, "CancelTask", "tasks.cancel", "CancelTask requests"),
+    SUBSCRIBE_TO_TASK(KIND_SUBSCRIBE_TO_TASK, "SubscribeToTask", "tasks.subscribe", "SubscribeToTask requests"),
+    CREATE_TASK_PUSH_NOTIFICATION_CONFIG(
+        KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG,
+        "CreateTaskPushNotificationConfig",
+        "tasks.push.configs.create",
+        "CreateTaskPushNotificationConfig requests"),
+    GET_TASK_PUSH_NOTIFICATION_CONFIG(
+        KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG,
+        "GetTaskPushNotificationConfig",
+        "tasks.push.configs.get",
+        "GetTaskPushNotificationConfig requests"),
+    LIST_TASK_PUSH_NOTIFICATION_CONFIGS(
+        KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS,
+        "ListTaskPushNotificationConfigs",
+        "tasks.push.configs.list",
+        "ListTaskPushNotificationConfigs requests"),
+    DELETE_TASK_PUSH_NOTIFICATION_CONFIG(
+        KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG,
+        "DeleteTaskPushNotificationConfig",
+        "tasks.push.configs.delete",
+        "DeleteTaskPushNotificationConfig requests"),
+    GET_EXTENDED_AGENT_CARD(
+        KIND_GET_EXTENDED_AGENT_CARD,
+        "GetExtendedAgentCard",
+        "agent.cards.extended.get",
+        "GetExtendedAgentCard requests");
 
     private final int kind;
-    private final String segment;
+    private final String operation;
+    private final String metric;
     private final String summary;
 
     A2aOperation(
         int kind,
-        String segment,
+        String operation,
+        String metric,
         String summary)
     {
         this.kind = kind;
-        this.segment = segment;
+        this.operation = operation;
+        this.metric = metric;
         this.summary = summary;
     }
 
@@ -64,9 +91,14 @@ enum A2aOperation
         return kind;
     }
 
-    String segment()
+    String operation()
     {
-        return segment;
+        return operation;
+    }
+
+    String metric()
+    {
+        return metric;
     }
 
     String summary()
@@ -82,7 +114,7 @@ enum A2aOperation
         switch (field)
         {
         case "operation":
-            value = segment;
+            value = operation;
             break;
         case "agent":
             value = agent(beginEx);
@@ -103,41 +135,41 @@ enum A2aOperation
         String value;
         switch (kind)
         {
-        case KIND_AGENT_CARD:
-            value = asString(beginEx.agentCard().agent());
+        case KIND_GET_AGENT_CARD:
+            value = asString(beginEx.getAgentCard().agent());
             break;
-        case KIND_MESSAGE_SEND:
-            value = asString(beginEx.messageSend().agent());
+        case KIND_SEND_MESSAGE:
+            value = asString(beginEx.sendMessage().agent());
             break;
-        case KIND_MESSAGE_STREAM:
-            value = asString(beginEx.messageStream().agent());
+        case KIND_SEND_STREAMING_MESSAGE:
+            value = asString(beginEx.sendStreamingMessage().agent());
             break;
-        case KIND_TASKS_GET:
-            value = asString(beginEx.tasksGet().agent());
+        case KIND_GET_TASK:
+            value = asString(beginEx.getTask().agent());
             break;
-        case KIND_TASKS_LIST:
-            value = asString(beginEx.tasksList().agent());
+        case KIND_LIST_TASKS:
+            value = asString(beginEx.listTasks().agent());
             break;
-        case KIND_TASKS_CANCEL:
-            value = asString(beginEx.tasksCancel().agent());
+        case KIND_CANCEL_TASK:
+            value = asString(beginEx.cancelTask().agent());
             break;
-        case KIND_TASKS_SUBSCRIBE:
-            value = asString(beginEx.tasksSubscribe().agent());
+        case KIND_SUBSCRIBE_TO_TASK:
+            value = asString(beginEx.subscribeToTask().agent());
             break;
-        case KIND_PUSH_CONFIG_CREATE:
-            value = asString(beginEx.pushConfigCreate().agent());
+        case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
+            value = asString(beginEx.createTaskPushNotificationConfig().agent());
             break;
-        case KIND_PUSH_CONFIG_GET:
-            value = asString(beginEx.pushConfigGet().agent());
+        case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG:
+            value = asString(beginEx.getTaskPushNotificationConfig().agent());
             break;
-        case KIND_PUSH_CONFIG_LIST:
-            value = asString(beginEx.pushConfigList().agent());
+        case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS:
+            value = asString(beginEx.listTaskPushNotificationConfigs().agent());
             break;
-        case KIND_PUSH_CONFIG_DELETE:
-            value = asString(beginEx.pushConfigDelete().agent());
+        case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG:
+            value = asString(beginEx.deleteTaskPushNotificationConfig().agent());
             break;
-        case KIND_EXTENDED_AGENT_CARD:
-            value = asString(beginEx.extendedAgentCard().agent());
+        case KIND_GET_EXTENDED_AGENT_CARD:
+            value = asString(beginEx.getExtendedAgentCard().agent());
             break;
         default:
             value = null;
@@ -152,26 +184,26 @@ enum A2aOperation
         String value;
         switch (kind)
         {
-        case KIND_TASKS_GET:
-            value = asString(beginEx.tasksGet().taskId());
+        case KIND_GET_TASK:
+            value = asString(beginEx.getTask().taskId());
             break;
-        case KIND_TASKS_CANCEL:
-            value = asString(beginEx.tasksCancel().taskId());
+        case KIND_CANCEL_TASK:
+            value = asString(beginEx.cancelTask().taskId());
             break;
-        case KIND_TASKS_SUBSCRIBE:
-            value = asString(beginEx.tasksSubscribe().taskId());
+        case KIND_SUBSCRIBE_TO_TASK:
+            value = asString(beginEx.subscribeToTask().taskId());
             break;
-        case KIND_PUSH_CONFIG_CREATE:
-            value = asString(beginEx.pushConfigCreate().taskId());
+        case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
+            value = asString(beginEx.createTaskPushNotificationConfig().taskId());
             break;
-        case KIND_PUSH_CONFIG_GET:
-            value = asString(beginEx.pushConfigGet().taskId());
+        case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG:
+            value = asString(beginEx.getTaskPushNotificationConfig().taskId());
             break;
-        case KIND_PUSH_CONFIG_LIST:
-            value = asString(beginEx.pushConfigList().taskId());
+        case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS:
+            value = asString(beginEx.listTaskPushNotificationConfigs().taskId());
             break;
-        case KIND_PUSH_CONFIG_DELETE:
-            value = asString(beginEx.pushConfigDelete().taskId());
+        case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG:
+            value = asString(beginEx.deleteTaskPushNotificationConfig().taskId());
             break;
         default:
             value = null;

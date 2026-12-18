@@ -27,7 +27,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .agentCard()
+                          .getAgentCard()
                               .agent("weather")
                               .build()
                           .build()}
@@ -47,7 +47,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .messageStream()
+                          .sendStreamingMessage()
                               .agent("weather")
                               .contentLength(152)
                               .build()
@@ -88,7 +88,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .tasksCancel()
+                          .cancelTask()
                               .agent("weather")
                               .taskId("t-1")
                               .contentLength(12)

@@ -54,7 +54,7 @@ public class A2aProxyIT
         "${app}/send.message/client",
         "${app}/send.message/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRecordMessageSendMetric() throws Exception
+    public void shouldRecordSendMessageMetric() throws Exception
     {
         k3po.finish();
     }
@@ -106,10 +106,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/stream.message/client",
-        "${app}/stream.message/server"})
+        "${app}/send.streaming.message/client",
+        "${app}/send.streaming.message/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldStreamMessage() throws Exception
+    public void shouldSendStreamingMessage() throws Exception
     {
         k3po.finish();
     }
@@ -117,10 +117,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/stream.message.100k/client",
-        "${app}/stream.message.100k/server"})
+        "${app}/send.streaming.message.100k/client",
+        "${app}/send.streaming.message.100k/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldStreamMessage100k() throws Exception
+    public void shouldSendStreamingMessage100k() throws Exception
     {
         k3po.finish();
     }
@@ -128,10 +128,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/stream.message.aborted/client",
-        "${app}/stream.message.aborted/server"})
+        "${app}/send.streaming.message.aborted/client",
+        "${app}/send.streaming.message.aborted/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldAbortStreamMessage() throws Exception
+    public void shouldAbortSendStreamingMessage() throws Exception
     {
         k3po.finish();
     }
@@ -194,10 +194,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/subscribe.task/client",
-        "${app}/subscribe.task/server"})
+        "${app}/subscribe.to.task/client",
+        "${app}/subscribe.to.task/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldSubscribeTask() throws Exception
+    public void shouldSubscribeToTask() throws Exception
     {
         k3po.finish();
     }
@@ -205,10 +205,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/subscribe.task.terminal.unsupported/client",
-        "${app}/subscribe.task.terminal.unsupported/server"})
+        "${app}/subscribe.to.task.terminal.unsupported/client",
+        "${app}/subscribe.to.task.terminal.unsupported/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldRejectSubscribeTaskTerminal() throws Exception
+    public void shouldRejectSubscribeToTaskTerminal() throws Exception
     {
         k3po.finish();
     }
@@ -216,10 +216,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/push.config.create/client",
-        "${app}/push.config.create/server"})
+        "${app}/create.task.push.notification.config/client",
+        "${app}/create.task.push.notification.config/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldCreatePushConfig() throws Exception
+    public void shouldCreateTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -227,10 +227,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/push.config.get/client",
-        "${app}/push.config.get/server"})
+        "${app}/get.task.push.notification.config/client",
+        "${app}/get.task.push.notification.config/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldGetPushConfig() throws Exception
+    public void shouldGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -238,10 +238,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/push.config.list/client",
-        "${app}/push.config.list/server"})
+        "${app}/list.task.push.notification.configs/client",
+        "${app}/list.task.push.notification.configs/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldListPushConfig() throws Exception
+    public void shouldListTaskPushNotificationConfigs() throws Exception
     {
         k3po.finish();
     }
@@ -249,10 +249,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/push.config.delete/client",
-        "${app}/push.config.delete/server"})
+        "${app}/delete.task.push.notification.config/client",
+        "${app}/delete.task.push.notification.config/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
-    public void shouldDeletePushConfig() throws Exception
+    public void shouldDeleteTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -282,10 +282,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/extended.agent.card/client",
-        "${app}/extended.agent.card/server"})
+        "${app}/get.extended.agent.card/client",
+        "${app}/get.extended.agent.card/server"})
     @ScriptProperty({"serverAddress \"zilla://streams/app1\"", "authorization 1L"})
-    public void shouldExtendedAgentCard() throws Exception
+    public void shouldGetExtendedAgentCard() throws Exception
     {
         k3po.finish();
     }
@@ -313,8 +313,8 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.yaml")
     @Specification({
-        "${app}/agent.card.not.found/client"})
-    public void shouldRejectAgentCardNotFound() throws Exception
+        "${app}/get.agent.card.not.found/client"})
+    public void shouldRejectGetAgentCardNotFound() throws Exception
     {
         k3po.finish();
     }
@@ -340,8 +340,8 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/agent.card.forbidden/client"})
-    public void shouldRejectForbiddenAgentCard() throws Exception
+        "${app}/get.agent.card.forbidden/client"})
+    public void shouldRejectForbiddenGetAgentCard() throws Exception
     {
         k3po.finish();
     }
@@ -349,10 +349,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/push.config.create.guarded/client",
-        "${app}/push.config.create.guarded/server"})
+        "${app}/create.task.push.notification.config.guarded/client",
+        "${app}/create.task.push.notification.config.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldCreatePushConfigByAgentWithoutSession() throws Exception
+    public void shouldCreateTaskPushNotificationConfigByAgentWithoutSession() throws Exception
     {
         k3po.finish();
     }
@@ -360,10 +360,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/push.config.get.guarded/client",
-        "${app}/push.config.get.guarded/server"})
+        "${app}/get.task.push.notification.config.guarded/client",
+        "${app}/get.task.push.notification.config.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldGetPushConfigByAgentWithoutSession() throws Exception
+    public void shouldGetTaskPushNotificationConfigByAgentWithoutSession() throws Exception
     {
         k3po.finish();
     }
@@ -371,10 +371,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/push.config.list.guarded/client",
-        "${app}/push.config.list.guarded/server"})
+        "${app}/list.task.push.notification.configs.guarded/client",
+        "${app}/list.task.push.notification.configs.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldListPushConfigsByAgentWithoutSession() throws Exception
+    public void shouldListTaskPushNotificationConfigsByAgentWithoutSession() throws Exception
     {
         k3po.finish();
     }
@@ -382,10 +382,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/push.config.delete.guarded/client",
-        "${app}/push.config.delete.guarded/server"})
+        "${app}/delete.task.push.notification.config.guarded/client",
+        "${app}/delete.task.push.notification.config.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldDeletePushConfigByAgentWithoutSession() throws Exception
+    public void shouldDeleteTaskPushNotificationConfigByAgentWithoutSession() throws Exception
     {
         k3po.finish();
     }
@@ -393,10 +393,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/subscribe.task.guarded/client",
-        "${app}/subscribe.task.guarded/server"})
+        "${app}/subscribe.to.task.guarded/client",
+        "${app}/subscribe.to.task.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldSubscribeTaskByAgentWithoutSession() throws Exception
+    public void shouldSubscribeToTaskByAgentWithoutSession() throws Exception
     {
         k3po.finish();
     }
@@ -404,8 +404,8 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/push.config.create.guarded.forbidden/client"})
-    public void shouldRejectCreatePushConfigWithSessionWithoutRole() throws Exception
+        "${app}/create.task.push.notification.config.guarded.forbidden/client"})
+    public void shouldRejectCreateTaskPushNotificationConfigWithSessionWithoutRole() throws Exception
     {
         k3po.finish();
     }
@@ -413,8 +413,8 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/push.config.get.guarded.forbidden/client"})
-    public void shouldRejectGetPushConfigWithSessionWithoutRole() throws Exception
+        "${app}/get.task.push.notification.config.guarded.forbidden/client"})
+    public void shouldRejectGetTaskPushNotificationConfigWithSessionWithoutRole() throws Exception
     {
         k3po.finish();
     }
@@ -422,8 +422,8 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/push.config.list.guarded.forbidden/client"})
-    public void shouldRejectListPushConfigsWithSessionWithoutRole() throws Exception
+        "${app}/list.task.push.notification.configs.guarded.forbidden/client"})
+    public void shouldRejectListTaskPushNotificationConfigsWithSessionWithoutRole() throws Exception
     {
         k3po.finish();
     }
@@ -431,8 +431,8 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/push.config.delete.guarded.forbidden/client"})
-    public void shouldRejectDeletePushConfigWithSessionWithoutRole() throws Exception
+        "${app}/delete.task.push.notification.config.guarded.forbidden/client"})
+    public void shouldRejectDeleteTaskPushNotificationConfigWithSessionWithoutRole() throws Exception
     {
         k3po.finish();
     }
@@ -440,8 +440,8 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/subscribe.task.guarded.forbidden/client"})
-    public void shouldRejectSubscribeTaskWithSessionWithoutRole() throws Exception
+        "${app}/subscribe.to.task.guarded.forbidden/client"})
+    public void shouldRejectSubscribeToTaskWithSessionWithoutRole() throws Exception
     {
         k3po.finish();
     }

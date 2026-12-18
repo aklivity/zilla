@@ -30,6 +30,10 @@ bindings:
       authorization:
         test0:
           credentials: "Bearer {credentials}"
+      correlation:
+        topics:
+          requests: a2a-requests
+          replies: a2a-replies
     routes:
       - exit: kafka0
         when:

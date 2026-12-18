@@ -23,7 +23,7 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .tasksGet()
+                           .getTask()
                                .agent("weather")
                                .taskId("t-1")
                                .contentLength(30)

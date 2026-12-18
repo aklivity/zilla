@@ -47,6 +47,24 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/send.message.unfiltered/client",
+        "${kafka}/send.message.unfiltered/server"})
+    public void shouldSendMessageUnfiltered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.filters/client",
+        "${kafka}/send.message.filters/server"})
+    public void shouldSendMessageWithFilters() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.consumer.aborted/client",
         "${kafka}/send.message.consumer.aborted/server"})
     public void shouldSendMessageAfterConsumerAborted() throws Exception
@@ -173,9 +191,9 @@ public class KafkaIT
 
     @Test
     @Specification({
-        "${kafka}/push.config.get/client",
-        "${kafka}/push.config.get/server"})
-    public void shouldGetPushConfig() throws Exception
+        "${kafka}/get.task.push.notification.config/client",
+        "${kafka}/get.task.push.notification.config/server"})
+    public void shouldGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }

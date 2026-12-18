@@ -31,11 +31,7 @@ public final class A2aClientBindingConfig
 {
     public static final String CREDENTIALS_PLACEHOLDER = "{credentials}";
 
-    private static final String DEFAULT_CREDENTIALS = "Bearer " + CREDENTIALS_PLACEHOLDER;
-    private static final List<String> DEFAULT_VERSIONS = List.of("1.0", "0.3");
-
     public final long id;
-    public final List<String> versions;
     public final GuardHandler guard;
     public final String credentials;
     public final boolean needsCredentials;
@@ -57,14 +53,11 @@ public final class A2aClientBindingConfig
         final A2aOptionsConfig options = (A2aOptionsConfig) binding.options;
         final A2aAuthorizationConfig authorization = options != null ? options.authorization : null;
 
-        this.versions = options != null && options.versions != null ? options.versions : DEFAULT_VERSIONS;
         this.guard = authorization != null
             ? context.supplyGuard(binding.resolveId.applyAsLong(authorization.name))
             : null;
-        this.credentials = authorization != null && authorization.credentials != null
-            ? authorization.credentials
-            : DEFAULT_CREDENTIALS;
-        this.needsCredentials = this.credentials.contains(CREDENTIALS_PLACEHOLDER);
+        this.credentials = authorization != null ? authorization.credentials : null;
+        this.needsCredentials = this.credentials != null && this.credentials.contains(CREDENTIALS_PLACEHOLDER);
 
         final URI server = options != null && options.server != null ? URI.create(options.server) : null;
         this.serverScheme = server != null ? server.getScheme() : null;

@@ -43,10 +43,10 @@ public class A2aApplicationIT
 
     @Test
     @Specification({
-        "${app}/agent.card/client",
-        "${app}/agent.card/server",
+        "${app}/get.agent.card/client",
+        "${app}/get.agent.card/server",
     })
-    public void shouldDissectAgentCard() throws Exception
+    public void shouldDissectGetAgentCard() throws Exception
     {
         k3po.finish();
     }
@@ -63,100 +63,100 @@ public class A2aApplicationIT
 
     @Test
     @Specification({
-        "${app}/stream.message/client",
-        "${app}/stream.message/server",
+        "${app}/send.streaming.message/client",
+        "${app}/send.streaming.message/server",
     })
-    public void shouldDissectStreamMessage() throws Exception
+    public void shouldDissectSendStreamingMessage() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/tasks.get/client",
-        "${app}/tasks.get/server",
+        "${app}/get.task/client",
+        "${app}/get.task/server",
     })
-    public void shouldDissectTasksGet() throws Exception
+    public void shouldDissectGetTask() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/tasks.list/client",
-        "${app}/tasks.list/server",
+        "${app}/list.tasks/client",
+        "${app}/list.tasks/server",
     })
-    public void shouldDissectTasksList() throws Exception
+    public void shouldDissectListTasks() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/tasks.cancel/client",
-        "${app}/tasks.cancel/server",
+        "${app}/cancel.task/client",
+        "${app}/cancel.task/server",
     })
-    public void shouldDissectTasksCancel() throws Exception
+    public void shouldDissectCancelTask() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/tasks.subscribe/client",
-        "${app}/tasks.subscribe/server",
+        "${app}/subscribe.to.task/client",
+        "${app}/subscribe.to.task/server",
     })
-    public void shouldDissectTasksSubscribe() throws Exception
+    public void shouldDissectSubscribeToTask() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.create/client",
-        "${app}/push.config.create/server",
+        "${app}/create.task.push.notification.config/client",
+        "${app}/create.task.push.notification.config/server",
     })
-    public void shouldDissectPushConfigCreate() throws Exception
+    public void shouldDissectCreateTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.get/client",
-        "${app}/push.config.get/server",
+        "${app}/get.task.push.notification.config/client",
+        "${app}/get.task.push.notification.config/server",
     })
-    public void shouldDissectPushConfigGet() throws Exception
+    public void shouldDissectGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.list/client",
-        "${app}/push.config.list/server",
+        "${app}/list.task.push.notification.configs/client",
+        "${app}/list.task.push.notification.configs/server",
     })
-    public void shouldDissectPushConfigList() throws Exception
+    public void shouldDissectListTaskPushNotificationConfigs() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.delete/client",
-        "${app}/push.config.delete/server",
+        "${app}/delete.task.push.notification.config/client",
+        "${app}/delete.task.push.notification.config/server",
     })
-    public void shouldDissectPushConfigDelete() throws Exception
+    public void shouldDissectDeleteTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/extended.agent.card/client",
-        "${app}/extended.agent.card/server",
+        "${app}/get.extended.agent.card/client",
+        "${app}/get.extended.agent.card/server",
     })
-    public void shouldDissectExtendedAgentCard() throws Exception
+    public void shouldDissectGetExtendedAgentCard() throws Exception
     {
         k3po.finish();
     }

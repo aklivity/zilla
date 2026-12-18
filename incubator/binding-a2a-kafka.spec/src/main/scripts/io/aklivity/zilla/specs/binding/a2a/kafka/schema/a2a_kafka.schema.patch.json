@@ -92,14 +92,36 @@
                                             }
                                         },
                                         "additionalProperties": false
+                                    },
+                                    "topics": {
+                                        "title": "Correlation Kafka Topics",
+                                        "type": "object",
+                                        "properties": {
+                                            "requests": {
+                                                "title": "Requests Topic",
+                                                "type": "string"
+                                            },
+                                            "replies": {
+                                                "title": "Replies Topic",
+                                                "type": "string"
+                                            }
+                                        },
+                                        "required": [
+                                            "requests",
+                                            "replies"
+                                        ],
+                                        "additionalProperties": false
                                     }
                                 },
                                 "required": [
-                                    "headers"
+                                    "topics"
                                 ],
                                 "additionalProperties": false
                             }
                         },
+                        "required": [
+                            "correlation"
+                        ],
                         "additionalProperties": false
                     },
                     "entry": false,
@@ -135,16 +157,16 @@
                                                     {
                                                         "type": "string",
                                                         "enum": [
-                                                            "messageSend",
-                                                            "messageStream",
-                                                            "tasksGet",
-                                                            "tasksList",
-                                                            "tasksCancel",
-                                                            "tasksSubscribe",
-                                                            "pushConfigCreate",
-                                                            "pushConfigGet",
-                                                            "pushConfigList",
-                                                            "pushConfigDelete"
+                                                            "SendMessage",
+                                                            "SendStreamingMessage",
+                                                            "GetTask",
+                                                            "ListTasks",
+                                                            "CancelTask",
+                                                            "SubscribeToTask",
+                                                            "CreateTaskPushNotificationConfig",
+                                                            "GetTaskPushNotificationConfig",
+                                                            "ListTaskPushNotificationConfigs",
+                                                            "DeleteTaskPushNotificationConfig"
                                                         ]
                                                     },
                                                     {
@@ -152,16 +174,16 @@
                                                         "items": {
                                                             "type": "string",
                                                             "enum": [
-                                                                "messageSend",
-                                                                "messageStream",
-                                                                "tasksGet",
-                                                                "tasksList",
-                                                                "tasksCancel",
-                                                                "tasksSubscribe",
-                                                                "pushConfigCreate",
-                                                                "pushConfigGet",
-                                                                "pushConfigList",
-                                                                "pushConfigDelete"
+                                                                "SendMessage",
+                                                                "SendStreamingMessage",
+                                                                "GetTask",
+                                                                "ListTasks",
+                                                                "CancelTask",
+                                                                "SubscribeToTask",
+                                                                "CreateTaskPushNotificationConfig",
+                                                                "GetTaskPushNotificationConfig",
+                                                                "ListTaskPushNotificationConfigs",
+                                                                "DeleteTaskPushNotificationConfig"
                                                             ]
                                                         }
                                                     }
@@ -192,21 +214,15 @@
                                             "type": "string"
                                         }
                                     },
-                                    "additionalProperties": false,
-                                    "required": [
-                                        "topic",
-                                        "reply-to"
-                                    ]
+                                    "additionalProperties": false
                                 }
-                            },
-                            "required": [
-                                "with"
-                            ]
+                            }
                         }
                     },
                     "exit": false
                 },
                 "required": [
+                    "options",
                     "routes"
                 ]
             }

@@ -52,14 +52,14 @@ public class A2aKafkaConditionConfigAdapterTest
         String yaml =
             """
             agent: weather
-            operation: messageSend
+            operation: SendMessage
             """;
 
         A2aKafkaConditionConfig condition = jsonb.fromJson(yaml, A2aKafkaConditionConfig.class);
 
         assertThat(condition, not(nullValue()));
         assertThat(condition.agent, contains("weather"));
-        assertThat(condition.operation, contains("messageSend"));
+        assertThat(condition.operation, contains("SendMessage"));
     }
 
     @Test
@@ -71,14 +71,14 @@ public class A2aKafkaConditionConfigAdapterTest
               - weather
               - travel
             operation:
-              - messageSend
-              - tasksGet
+              - SendMessage
+              - GetTask
             """;
 
         A2aKafkaConditionConfig condition = jsonb.fromJson(yaml, A2aKafkaConditionConfig.class);
 
         assertThat(condition.agent, contains("weather", "travel"));
-        assertThat(condition.operation, contains("messageSend", "tasksGet"));
+        assertThat(condition.operation, contains("SendMessage", "GetTask"));
     }
 
     @Test
@@ -95,13 +95,13 @@ public class A2aKafkaConditionConfigAdapterTest
     {
         A2aKafkaConditionConfig condition = A2aKafkaConditionConfig.builder()
             .agent("weather")
-            .operation("messageSend")
+            .operation("SendMessage")
             .build();
 
         assertThat(jsonb.toJson(condition), equalTo(
             """
             agent: weather
-            operation: messageSend
+            operation: SendMessage
             """));
     }
 
@@ -111,16 +111,16 @@ public class A2aKafkaConditionConfigAdapterTest
         A2aKafkaConditionConfig condition = A2aKafkaConditionConfig.builder()
             .agent("weather")
             .agent("travel")
-            .operation("messageSend")
-            .operation("tasksGet")
+            .operation("SendMessage")
+            .operation("GetTask")
             .build();
 
         String yaml = jsonb.toJson(condition);
 
         assertThat(yaml, containsString("- weather"));
         assertThat(yaml, containsString("- travel"));
-        assertThat(yaml, containsString("- messageSend"));
-        assertThat(yaml, containsString("- tasksGet"));
+        assertThat(yaml, containsString("- SendMessage"));
+        assertThat(yaml, containsString("- GetTask"));
     }
 
     @Test

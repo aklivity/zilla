@@ -16,13 +16,11 @@ package io.aklivity.zilla.runtime.binding.a2a.internal.config;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
-import static org.hamcrest.Matchers.notNullValue;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
-import java.util.List;
 
 import org.junit.Test;
 
@@ -68,7 +66,7 @@ public class A2aBindingConfigTest
 
         assertThat(binding.target("/a2a/weather/.well-known/agent-card.json").agent(), equalTo("weather"));
         assertThat(binding.target("/a2a/weather/.well-known/agent-card.json").base(), equalTo("/a2a"));
-        assertThat(binding.target("/a2a/weather/.well-known/agent.json?x=1").agent(), equalTo("weather"));
+        assertThat(binding.target("/a2a/weather/.well-known/agent-card.json?x=1").agent(), equalTo("weather"));
         assertThat(binding.target("/a2a/weather/.well-known/other").agent(), equalTo("weather"));
         assertThat(binding.target("/weather/.well-known/agent-card.json").base(), equalTo(""));
     }
@@ -131,26 +129,6 @@ public class A2aBindingConfigTest
     }
 
     @Test
-    public void shouldDefaultWithoutOptions()
-    {
-        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
-
-        assertThat(binding.dialects.resolve("1.0", "SendMessage"), notNullValue());
-        assertThat(binding.dialects.resolve("0.3", "message/send"), notNullValue());
-    }
-
-    @Test
-    public void shouldRestrictVersions()
-    {
-        final A2aBindingConfig binding = new A2aBindingConfig(server(A2aOptionsConfig.builder()
-            .versions(List.of("1.0"))
-            .build()), context);
-
-        assertThat(binding.dialects.resolve("1.0", "SendMessage"), notNullValue());
-        assertThat(binding.dialects.resolve("0.3", "message/send"), nullValue());
-    }
-
-    @Test
     public void shouldResolveGuard()
     {
         final GuardHandler guard = mock(GuardHandler.class);
@@ -171,12 +149,10 @@ public class A2aBindingConfigTest
     public void shouldRecognizeCardPaths()
     {
         assertThat(A2aBindingConfig.isCardPath("/.well-known/agent-card.json"), equalTo(true));
-        assertThat(A2aBindingConfig.isCardPath("/a2a/weather/.well-known/agent.json"), equalTo(true));
+        assertThat(A2aBindingConfig.isCardPath("/a2a/weather/.well-known/agent-card.json"), equalTo(true));
         assertThat(A2aBindingConfig.isCardPath("/a2a/weather"), equalTo(false));
         assertThat(A2aBindingConfig.isCardPath(null), equalTo(false));
-        assertThat(A2aBindingConfig.isLegacyCardPath("/.well-known/agent.json"), equalTo(true));
-        assertThat(A2aBindingConfig.isLegacyCardPath("/.well-known/agent-card.json"), equalTo(false));
-        assertThat(A2aBindingConfig.isLegacyCardPath(null), equalTo(false));
+        assertThat(A2aBindingConfig.isCardPath("/.well-known/agent.json"), equalTo(false));
     }
 
     @Test

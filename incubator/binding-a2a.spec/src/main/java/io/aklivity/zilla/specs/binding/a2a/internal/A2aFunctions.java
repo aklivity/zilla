@@ -27,34 +27,34 @@ import io.aklivity.zilla.specs.binding.a2a.internal.types.A2aFlag;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.A2aTaskState;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.String16FW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aAbortExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aAgentCardBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aArtifactUpdateDataExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aBearerError;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aBearerResetExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aCallbackFlushExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aCancelTaskBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aChallengeExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aCreateTaskPushNotificationConfigBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aDataExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aDeleteTaskPushNotificationConfigBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aEndExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aErrorResetExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aExtendedAgentCardBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aFlushExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aGetAgentCardBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aGetExtendedAgentCardBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aGetTaskBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aGetTaskPushNotificationConfigBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aListTaskPushNotificationConfigsBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aListTasksBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aMessageDataExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aMessageSendBeginExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aMessageStreamBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aOutcome;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigCreateBeginExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigDeleteBeginExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigGetBeginExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushConfigListBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aRequestChallengeExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aResetExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aSendMessageBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aSendStreamingMessageBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aStatusUpdateDataExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aSubscribeToTaskBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aTaskDataExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aTasksCancelBeginExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aTasksGetBeginExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aTasksListBeginExFW;
-import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aTasksSubscribeBeginExFW;
 
 public final class A2aFunctions
 {
@@ -159,64 +159,64 @@ public final class A2aFunctions
             return this;
         }
 
-        public A2aAgentCardBeginExBuilder agentCard()
+        public A2aGetAgentCardBeginExBuilder getAgentCard()
         {
-            return new A2aAgentCardBeginExBuilder();
+            return new A2aGetAgentCardBeginExBuilder();
         }
 
-        public A2aMessageSendBeginExBuilder messageSend()
+        public A2aSendMessageBeginExBuilder sendMessage()
         {
-            return new A2aMessageSendBeginExBuilder();
+            return new A2aSendMessageBeginExBuilder();
         }
 
-        public A2aMessageStreamBeginExBuilder messageStream()
+        public A2aSendStreamingMessageBeginExBuilder sendStreamingMessage()
         {
-            return new A2aMessageStreamBeginExBuilder();
+            return new A2aSendStreamingMessageBeginExBuilder();
         }
 
-        public A2aTasksGetBeginExBuilder tasksGet()
+        public A2aGetTaskBeginExBuilder getTask()
         {
-            return new A2aTasksGetBeginExBuilder();
+            return new A2aGetTaskBeginExBuilder();
         }
 
-        public A2aTasksListBeginExBuilder tasksList()
+        public A2aListTasksBeginExBuilder listTasks()
         {
-            return new A2aTasksListBeginExBuilder();
+            return new A2aListTasksBeginExBuilder();
         }
 
-        public A2aTasksCancelBeginExBuilder tasksCancel()
+        public A2aCancelTaskBeginExBuilder cancelTask()
         {
-            return new A2aTasksCancelBeginExBuilder();
+            return new A2aCancelTaskBeginExBuilder();
         }
 
-        public A2aTasksSubscribeBeginExBuilder tasksSubscribe()
+        public A2aSubscribeToTaskBeginExBuilder subscribeToTask()
         {
-            return new A2aTasksSubscribeBeginExBuilder();
+            return new A2aSubscribeToTaskBeginExBuilder();
         }
 
-        public A2aPushConfigCreateBeginExBuilder pushConfigCreate()
+        public A2aCreateTaskPushNotificationConfigBeginExBuilder createTaskPushNotificationConfig()
         {
-            return new A2aPushConfigCreateBeginExBuilder();
+            return new A2aCreateTaskPushNotificationConfigBeginExBuilder();
         }
 
-        public A2aPushConfigGetBeginExBuilder pushConfigGet()
+        public A2aGetTaskPushNotificationConfigBeginExBuilder getTaskPushNotificationConfig()
         {
-            return new A2aPushConfigGetBeginExBuilder();
+            return new A2aGetTaskPushNotificationConfigBeginExBuilder();
         }
 
-        public A2aPushConfigListBeginExBuilder pushConfigList()
+        public A2aListTaskPushNotificationConfigsBeginExBuilder listTaskPushNotificationConfigs()
         {
-            return new A2aPushConfigListBeginExBuilder();
+            return new A2aListTaskPushNotificationConfigsBeginExBuilder();
         }
 
-        public A2aPushConfigDeleteBeginExBuilder pushConfigDelete()
+        public A2aDeleteTaskPushNotificationConfigBeginExBuilder deleteTaskPushNotificationConfig()
         {
-            return new A2aPushConfigDeleteBeginExBuilder();
+            return new A2aDeleteTaskPushNotificationConfigBeginExBuilder();
         }
 
-        public A2aExtendedAgentCardBeginExBuilder extendedAgentCard()
+        public A2aGetExtendedAgentCardBeginExBuilder getExtendedAgentCard()
         {
-            return new A2aExtendedAgentCardBeginExBuilder();
+            return new A2aGetExtendedAgentCardBeginExBuilder();
         }
         public byte[] build()
         {
@@ -225,19 +225,19 @@ public final class A2aFunctions
             return array;
         }
 
-        public final class A2aAgentCardBeginExBuilder
+        public final class A2aGetAgentCardBeginExBuilder
         {
             private String agent;
             private long timeout;
 
-            public A2aAgentCardBeginExBuilder agent(
+            public A2aGetAgentCardBeginExBuilder agent(
                 String agent)
             {
                 this.agent = agent;
                 return this;
             }
 
-            public A2aAgentCardBeginExBuilder timeout(
+            public A2aGetAgentCardBeginExBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -246,12 +246,12 @@ public final class A2aFunctions
 
             public A2aBeginExBuilder build()
             {
-                beginExRW.agentCard(b -> b.agent(agent).timeout(timeout));
+                beginExRW.getAgentCard(b -> b.agent(agent).timeout(timeout));
                 return A2aBeginExBuilder.this;
             }
         }
 
-        public final class A2aMessageSendBeginExBuilder
+        public final class A2aSendMessageBeginExBuilder
         {
             private String agent;
             private String extensions;
@@ -259,35 +259,35 @@ public final class A2aFunctions
             private long timeout;
             private String authorizationCallback;
 
-            public A2aMessageSendBeginExBuilder agent(
+            public A2aSendMessageBeginExBuilder agent(
                 String agent)
             {
                 this.agent = agent;
                 return this;
             }
 
-            public A2aMessageSendBeginExBuilder extensions(
+            public A2aSendMessageBeginExBuilder extensions(
                 String extensions)
             {
                 this.extensions = extensions;
                 return this;
             }
 
-            public A2aMessageSendBeginExBuilder contentLength(
+            public A2aSendMessageBeginExBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aMessageSendBeginExBuilder timeout(
+            public A2aSendMessageBeginExBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
                 return this;
             }
 
-            public A2aMessageSendBeginExBuilder authorizationCallback(
+            public A2aSendMessageBeginExBuilder authorizationCallback(
                 String authorizationCallback)
             {
                 this.authorizationCallback = authorizationCallback;
@@ -296,7 +296,7 @@ public final class A2aFunctions
 
             public A2aBeginExBuilder build()
             {
-                beginExRW.messageSend(b -> b
+                beginExRW.sendMessage(b -> b
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength)
@@ -306,7 +306,7 @@ public final class A2aFunctions
             }
         }
 
-        public final class A2aMessageStreamBeginExBuilder
+        public final class A2aSendStreamingMessageBeginExBuilder
         {
             private String agent;
             private String extensions;
@@ -314,35 +314,35 @@ public final class A2aFunctions
             private long timeout;
             private String authorizationCallback;
 
-            public A2aMessageStreamBeginExBuilder agent(
+            public A2aSendStreamingMessageBeginExBuilder agent(
                 String agent)
             {
                 this.agent = agent;
                 return this;
             }
 
-            public A2aMessageStreamBeginExBuilder extensions(
+            public A2aSendStreamingMessageBeginExBuilder extensions(
                 String extensions)
             {
                 this.extensions = extensions;
                 return this;
             }
 
-            public A2aMessageStreamBeginExBuilder contentLength(
+            public A2aSendStreamingMessageBeginExBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aMessageStreamBeginExBuilder timeout(
+            public A2aSendStreamingMessageBeginExBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
                 return this;
             }
 
-            public A2aMessageStreamBeginExBuilder authorizationCallback(
+            public A2aSendStreamingMessageBeginExBuilder authorizationCallback(
                 String authorizationCallback)
             {
                 this.authorizationCallback = authorizationCallback;
@@ -351,7 +351,7 @@ public final class A2aFunctions
 
             public A2aBeginExBuilder build()
             {
-                beginExRW.messageStream(b -> b
+                beginExRW.sendStreamingMessage(b -> b
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength)
@@ -361,7 +361,7 @@ public final class A2aFunctions
             }
         }
 
-        public final class A2aTasksGetBeginExBuilder
+        public final class A2aGetTaskBeginExBuilder
         {
             private String agent;
             private String extensions;
@@ -369,35 +369,35 @@ public final class A2aFunctions
             private int contentLength = -1;
             private long timeout;
 
-            public A2aTasksGetBeginExBuilder agent(
+            public A2aGetTaskBeginExBuilder agent(
                 String agent)
             {
                 this.agent = agent;
                 return this;
             }
 
-            public A2aTasksGetBeginExBuilder extensions(
+            public A2aGetTaskBeginExBuilder extensions(
                 String extensions)
             {
                 this.extensions = extensions;
                 return this;
             }
 
-            public A2aTasksGetBeginExBuilder taskId(
+            public A2aGetTaskBeginExBuilder taskId(
                 String taskId)
             {
                 this.taskId = taskId;
                 return this;
             }
 
-            public A2aTasksGetBeginExBuilder contentLength(
+            public A2aGetTaskBeginExBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aTasksGetBeginExBuilder timeout(
+            public A2aGetTaskBeginExBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -406,7 +406,7 @@ public final class A2aFunctions
 
             public A2aBeginExBuilder build()
             {
-                beginExRW.tasksGet(b -> b
+                beginExRW.getTask(b -> b
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)
@@ -416,35 +416,35 @@ public final class A2aFunctions
             }
         }
 
-        public final class A2aTasksListBeginExBuilder
+        public final class A2aListTasksBeginExBuilder
         {
             private String agent;
             private String extensions;
             private int contentLength = -1;
             private long timeout;
 
-            public A2aTasksListBeginExBuilder agent(
+            public A2aListTasksBeginExBuilder agent(
                 String agent)
             {
                 this.agent = agent;
                 return this;
             }
 
-            public A2aTasksListBeginExBuilder extensions(
+            public A2aListTasksBeginExBuilder extensions(
                 String extensions)
             {
                 this.extensions = extensions;
                 return this;
             }
 
-            public A2aTasksListBeginExBuilder contentLength(
+            public A2aListTasksBeginExBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aTasksListBeginExBuilder timeout(
+            public A2aListTasksBeginExBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -453,7 +453,7 @@ public final class A2aFunctions
 
             public A2aBeginExBuilder build()
             {
-                beginExRW.tasksList(b -> b
+                beginExRW.listTasks(b -> b
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength)
@@ -462,7 +462,7 @@ public final class A2aFunctions
             }
         }
 
-        public final class A2aTasksCancelBeginExBuilder
+        public final class A2aCancelTaskBeginExBuilder
         {
             private String agent;
             private String extensions;
@@ -470,35 +470,35 @@ public final class A2aFunctions
             private int contentLength = -1;
             private long timeout;
 
-            public A2aTasksCancelBeginExBuilder agent(
+            public A2aCancelTaskBeginExBuilder agent(
                 String agent)
             {
                 this.agent = agent;
                 return this;
             }
 
-            public A2aTasksCancelBeginExBuilder extensions(
+            public A2aCancelTaskBeginExBuilder extensions(
                 String extensions)
             {
                 this.extensions = extensions;
                 return this;
             }
 
-            public A2aTasksCancelBeginExBuilder taskId(
+            public A2aCancelTaskBeginExBuilder taskId(
                 String taskId)
             {
                 this.taskId = taskId;
                 return this;
             }
 
-            public A2aTasksCancelBeginExBuilder contentLength(
+            public A2aCancelTaskBeginExBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aTasksCancelBeginExBuilder timeout(
+            public A2aCancelTaskBeginExBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -507,13 +507,13 @@ public final class A2aFunctions
 
             public A2aBeginExBuilder build()
             {
-                beginExRW.tasksCancel(b -> b.agent(agent).extensions(extensions).taskId(taskId).contentLength(contentLength)
+                beginExRW.cancelTask(b -> b.agent(agent).extensions(extensions).taskId(taskId).contentLength(contentLength)
                     .timeout(timeout));
                 return A2aBeginExBuilder.this;
             }
         }
 
-        public final class A2aTasksSubscribeBeginExBuilder
+        public final class A2aSubscribeToTaskBeginExBuilder
         {
             private String agent;
             private String extensions;
@@ -521,35 +521,35 @@ public final class A2aFunctions
             private int contentLength = -1;
             private long timeout;
 
-            public A2aTasksSubscribeBeginExBuilder agent(
+            public A2aSubscribeToTaskBeginExBuilder agent(
                 String agent)
             {
                 this.agent = agent;
                 return this;
             }
 
-            public A2aTasksSubscribeBeginExBuilder extensions(
+            public A2aSubscribeToTaskBeginExBuilder extensions(
                 String extensions)
             {
                 this.extensions = extensions;
                 return this;
             }
 
-            public A2aTasksSubscribeBeginExBuilder taskId(
+            public A2aSubscribeToTaskBeginExBuilder taskId(
                 String taskId)
             {
                 this.taskId = taskId;
                 return this;
             }
 
-            public A2aTasksSubscribeBeginExBuilder contentLength(
+            public A2aSubscribeToTaskBeginExBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aTasksSubscribeBeginExBuilder timeout(
+            public A2aSubscribeToTaskBeginExBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -558,13 +558,13 @@ public final class A2aFunctions
 
             public A2aBeginExBuilder build()
             {
-                beginExRW.tasksSubscribe(b -> b.agent(agent).extensions(extensions).taskId(taskId).contentLength(contentLength)
+                beginExRW.subscribeToTask(b -> b.agent(agent).extensions(extensions).taskId(taskId).contentLength(contentLength)
                     .timeout(timeout));
                 return A2aBeginExBuilder.this;
             }
         }
 
-        public final class A2aPushConfigCreateBeginExBuilder
+        public final class A2aCreateTaskPushNotificationConfigBeginExBuilder
         {
             private String agent;
             private String extensions;
@@ -572,35 +572,35 @@ public final class A2aFunctions
             private int contentLength = -1;
             private long timeout;
 
-            public A2aPushConfigCreateBeginExBuilder agent(
+            public A2aCreateTaskPushNotificationConfigBeginExBuilder agent(
                 String agent)
             {
                 this.agent = agent;
                 return this;
             }
 
-            public A2aPushConfigCreateBeginExBuilder extensions(
+            public A2aCreateTaskPushNotificationConfigBeginExBuilder extensions(
                 String extensions)
             {
                 this.extensions = extensions;
                 return this;
             }
 
-            public A2aPushConfigCreateBeginExBuilder taskId(
+            public A2aCreateTaskPushNotificationConfigBeginExBuilder taskId(
                 String taskId)
             {
                 this.taskId = taskId;
                 return this;
             }
 
-            public A2aPushConfigCreateBeginExBuilder contentLength(
+            public A2aCreateTaskPushNotificationConfigBeginExBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aPushConfigCreateBeginExBuilder timeout(
+            public A2aCreateTaskPushNotificationConfigBeginExBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -609,62 +609,7 @@ public final class A2aFunctions
 
             public A2aBeginExBuilder build()
             {
-                beginExRW.pushConfigCreate(b -> b
-                    .agent(agent)
-                    .extensions(extensions)
-                    .taskId(taskId)
-                    .contentLength(contentLength)
-                    .timeout(timeout));
-                return A2aBeginExBuilder.this;
-            }
-        }
-
-        public final class A2aPushConfigGetBeginExBuilder
-        {
-            private String agent;
-            private String extensions;
-            private String taskId;
-            private int contentLength = -1;
-            private long timeout;
-
-            public A2aPushConfigGetBeginExBuilder agent(
-                String agent)
-            {
-                this.agent = agent;
-                return this;
-            }
-
-            public A2aPushConfigGetBeginExBuilder extensions(
-                String extensions)
-            {
-                this.extensions = extensions;
-                return this;
-            }
-
-            public A2aPushConfigGetBeginExBuilder taskId(
-                String taskId)
-            {
-                this.taskId = taskId;
-                return this;
-            }
-
-            public A2aPushConfigGetBeginExBuilder contentLength(
-                int contentLength)
-            {
-                this.contentLength = contentLength;
-                return this;
-            }
-
-            public A2aPushConfigGetBeginExBuilder timeout(
-                long timeout)
-            {
-                this.timeout = timeout;
-                return this;
-            }
-
-            public A2aBeginExBuilder build()
-            {
-                beginExRW.pushConfigGet(b -> b
+                beginExRW.createTaskPushNotificationConfig(b -> b
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)
@@ -674,7 +619,7 @@ public final class A2aFunctions
             }
         }
 
-        public final class A2aPushConfigListBeginExBuilder
+        public final class A2aGetTaskPushNotificationConfigBeginExBuilder
         {
             private String agent;
             private String extensions;
@@ -682,35 +627,35 @@ public final class A2aFunctions
             private int contentLength = -1;
             private long timeout;
 
-            public A2aPushConfigListBeginExBuilder agent(
+            public A2aGetTaskPushNotificationConfigBeginExBuilder agent(
                 String agent)
             {
                 this.agent = agent;
                 return this;
             }
 
-            public A2aPushConfigListBeginExBuilder extensions(
+            public A2aGetTaskPushNotificationConfigBeginExBuilder extensions(
                 String extensions)
             {
                 this.extensions = extensions;
                 return this;
             }
 
-            public A2aPushConfigListBeginExBuilder taskId(
+            public A2aGetTaskPushNotificationConfigBeginExBuilder taskId(
                 String taskId)
             {
                 this.taskId = taskId;
                 return this;
             }
 
-            public A2aPushConfigListBeginExBuilder contentLength(
+            public A2aGetTaskPushNotificationConfigBeginExBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aPushConfigListBeginExBuilder timeout(
+            public A2aGetTaskPushNotificationConfigBeginExBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -719,58 +664,7 @@ public final class A2aFunctions
 
             public A2aBeginExBuilder build()
             {
-                beginExRW.pushConfigList(b -> b.agent(agent).extensions(extensions).taskId(taskId).contentLength(contentLength)
-                    .timeout(timeout));
-                return A2aBeginExBuilder.this;
-            }
-        }
-
-        public final class A2aPushConfigDeleteBeginExBuilder
-        {
-            private String agent;
-            private String extensions;
-            private String taskId;
-            private int contentLength = -1;
-            private long timeout;
-
-            public A2aPushConfigDeleteBeginExBuilder agent(
-                String agent)
-            {
-                this.agent = agent;
-                return this;
-            }
-
-            public A2aPushConfigDeleteBeginExBuilder extensions(
-                String extensions)
-            {
-                this.extensions = extensions;
-                return this;
-            }
-
-            public A2aPushConfigDeleteBeginExBuilder taskId(
-                String taskId)
-            {
-                this.taskId = taskId;
-                return this;
-            }
-
-            public A2aPushConfigDeleteBeginExBuilder contentLength(
-                int contentLength)
-            {
-                this.contentLength = contentLength;
-                return this;
-            }
-
-            public A2aPushConfigDeleteBeginExBuilder timeout(
-                long timeout)
-            {
-                this.timeout = timeout;
-                return this;
-            }
-
-            public A2aBeginExBuilder build()
-            {
-                beginExRW.pushConfigDelete(b -> b
+                beginExRW.getTaskPushNotificationConfig(b -> b
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)
@@ -780,27 +674,43 @@ public final class A2aFunctions
             }
         }
 
-        public final class A2aExtendedAgentCardBeginExBuilder
+        public final class A2aListTaskPushNotificationConfigsBeginExBuilder
         {
             private String agent;
             private String extensions;
+            private String taskId;
+            private int contentLength = -1;
             private long timeout;
 
-            public A2aExtendedAgentCardBeginExBuilder agent(
+            public A2aListTaskPushNotificationConfigsBeginExBuilder agent(
                 String agent)
             {
                 this.agent = agent;
                 return this;
             }
 
-            public A2aExtendedAgentCardBeginExBuilder extensions(
+            public A2aListTaskPushNotificationConfigsBeginExBuilder extensions(
                 String extensions)
             {
                 this.extensions = extensions;
                 return this;
             }
 
-            public A2aExtendedAgentCardBeginExBuilder timeout(
+            public A2aListTaskPushNotificationConfigsBeginExBuilder taskId(
+                String taskId)
+            {
+                this.taskId = taskId;
+                return this;
+            }
+
+            public A2aListTaskPushNotificationConfigsBeginExBuilder contentLength(
+                int contentLength)
+            {
+                this.contentLength = contentLength;
+                return this;
+            }
+
+            public A2aListTaskPushNotificationConfigsBeginExBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -809,7 +719,97 @@ public final class A2aFunctions
 
             public A2aBeginExBuilder build()
             {
-                beginExRW.extendedAgentCard(b -> b.agent(agent).extensions(extensions).timeout(timeout));
+                beginExRW.listTaskPushNotificationConfigs(b -> b.agent(agent).extensions(extensions).taskId(taskId)
+                    .contentLength(contentLength).timeout(timeout));
+                return A2aBeginExBuilder.this;
+            }
+        }
+
+        public final class A2aDeleteTaskPushNotificationConfigBeginExBuilder
+        {
+            private String agent;
+            private String extensions;
+            private String taskId;
+            private int contentLength = -1;
+            private long timeout;
+
+            public A2aDeleteTaskPushNotificationConfigBeginExBuilder agent(
+                String agent)
+            {
+                this.agent = agent;
+                return this;
+            }
+
+            public A2aDeleteTaskPushNotificationConfigBeginExBuilder extensions(
+                String extensions)
+            {
+                this.extensions = extensions;
+                return this;
+            }
+
+            public A2aDeleteTaskPushNotificationConfigBeginExBuilder taskId(
+                String taskId)
+            {
+                this.taskId = taskId;
+                return this;
+            }
+
+            public A2aDeleteTaskPushNotificationConfigBeginExBuilder contentLength(
+                int contentLength)
+            {
+                this.contentLength = contentLength;
+                return this;
+            }
+
+            public A2aDeleteTaskPushNotificationConfigBeginExBuilder timeout(
+                long timeout)
+            {
+                this.timeout = timeout;
+                return this;
+            }
+
+            public A2aBeginExBuilder build()
+            {
+                beginExRW.deleteTaskPushNotificationConfig(b -> b
+                    .agent(agent)
+                    .extensions(extensions)
+                    .taskId(taskId)
+                    .contentLength(contentLength)
+                    .timeout(timeout));
+                return A2aBeginExBuilder.this;
+            }
+        }
+
+        public final class A2aGetExtendedAgentCardBeginExBuilder
+        {
+            private String agent;
+            private String extensions;
+            private long timeout;
+
+            public A2aGetExtendedAgentCardBeginExBuilder agent(
+                String agent)
+            {
+                this.agent = agent;
+                return this;
+            }
+
+            public A2aGetExtendedAgentCardBeginExBuilder extensions(
+                String extensions)
+            {
+                this.extensions = extensions;
+                return this;
+            }
+
+            public A2aGetExtendedAgentCardBeginExBuilder timeout(
+                long timeout)
+            {
+                this.timeout = timeout;
+                return this;
+            }
+
+            public A2aBeginExBuilder build()
+            {
+                beginExRW.getExtendedAgentCard(b -> b.agent(agent).extensions(extensions).timeout(timeout));
                 return A2aBeginExBuilder.this;
             }
         }
@@ -831,98 +831,102 @@ public final class A2aFunctions
             return this;
         }
 
-        public A2aAgentCardBeginExMatcherBuilder agentCard()
+        public A2aGetAgentCardBeginExMatcherBuilder getAgentCard()
         {
-            this.kind = A2aBeginExFW.KIND_AGENT_CARD;
-            final A2aAgentCardBeginExMatcherBuilder matcher = new A2aAgentCardBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_GET_AGENT_CARD;
+            final A2aGetAgentCardBeginExMatcherBuilder matcher = new A2aGetAgentCardBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
 
-        public A2aMessageSendBeginExMatcherBuilder messageSend()
+        public A2aSendMessageBeginExMatcherBuilder sendMessage()
         {
-            this.kind = A2aBeginExFW.KIND_MESSAGE_SEND;
-            final A2aMessageSendBeginExMatcherBuilder matcher = new A2aMessageSendBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_SEND_MESSAGE;
+            final A2aSendMessageBeginExMatcherBuilder matcher = new A2aSendMessageBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
 
-        public A2aMessageStreamBeginExMatcherBuilder messageStream()
+        public A2aSendStreamingMessageBeginExMatcherBuilder sendStreamingMessage()
         {
-            this.kind = A2aBeginExFW.KIND_MESSAGE_STREAM;
-            final A2aMessageStreamBeginExMatcherBuilder matcher = new A2aMessageStreamBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
+            final A2aSendStreamingMessageBeginExMatcherBuilder matcher = new A2aSendStreamingMessageBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
 
-        public A2aTasksGetBeginExMatcherBuilder tasksGet()
+        public A2aGetTaskBeginExMatcherBuilder getTask()
         {
-            this.kind = A2aBeginExFW.KIND_TASKS_GET;
-            final A2aTasksGetBeginExMatcherBuilder matcher = new A2aTasksGetBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_GET_TASK;
+            final A2aGetTaskBeginExMatcherBuilder matcher = new A2aGetTaskBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
 
-        public A2aTasksListBeginExMatcherBuilder tasksList()
+        public A2aListTasksBeginExMatcherBuilder listTasks()
         {
-            this.kind = A2aBeginExFW.KIND_TASKS_LIST;
-            final A2aTasksListBeginExMatcherBuilder matcher = new A2aTasksListBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_LIST_TASKS;
+            final A2aListTasksBeginExMatcherBuilder matcher = new A2aListTasksBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
 
-        public A2aTasksCancelBeginExMatcherBuilder tasksCancel()
+        public A2aCancelTaskBeginExMatcherBuilder cancelTask()
         {
-            this.kind = A2aBeginExFW.KIND_TASKS_CANCEL;
-            final A2aTasksCancelBeginExMatcherBuilder matcher = new A2aTasksCancelBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_CANCEL_TASK;
+            final A2aCancelTaskBeginExMatcherBuilder matcher = new A2aCancelTaskBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
 
-        public A2aTasksSubscribeBeginExMatcherBuilder tasksSubscribe()
+        public A2aSubscribeToTaskBeginExMatcherBuilder subscribeToTask()
         {
-            this.kind = A2aBeginExFW.KIND_TASKS_SUBSCRIBE;
-            final A2aTasksSubscribeBeginExMatcherBuilder matcher = new A2aTasksSubscribeBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
+            final A2aSubscribeToTaskBeginExMatcherBuilder matcher = new A2aSubscribeToTaskBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
 
-        public A2aPushConfigCreateBeginExMatcherBuilder pushConfigCreate()
+        public A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder createTaskPushNotificationConfig()
         {
-            this.kind = A2aBeginExFW.KIND_PUSH_CONFIG_CREATE;
-            final A2aPushConfigCreateBeginExMatcherBuilder matcher = new A2aPushConfigCreateBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
+            final A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder matcher =
+                new A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
 
-        public A2aPushConfigGetBeginExMatcherBuilder pushConfigGet()
+        public A2aGetTaskPushNotificationConfigBeginExMatcherBuilder getTaskPushNotificationConfig()
         {
-            this.kind = A2aBeginExFW.KIND_PUSH_CONFIG_GET;
-            final A2aPushConfigGetBeginExMatcherBuilder matcher = new A2aPushConfigGetBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
+            final A2aGetTaskPushNotificationConfigBeginExMatcherBuilder matcher =
+                new A2aGetTaskPushNotificationConfigBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
 
-        public A2aPushConfigListBeginExMatcherBuilder pushConfigList()
+        public A2aListTaskPushNotificationConfigsBeginExMatcherBuilder listTaskPushNotificationConfigs()
         {
-            this.kind = A2aBeginExFW.KIND_PUSH_CONFIG_LIST;
-            final A2aPushConfigListBeginExMatcherBuilder matcher = new A2aPushConfigListBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+            final A2aListTaskPushNotificationConfigsBeginExMatcherBuilder matcher =
+                new A2aListTaskPushNotificationConfigsBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
 
-        public A2aPushConfigDeleteBeginExMatcherBuilder pushConfigDelete()
+        public A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder deleteTaskPushNotificationConfig()
         {
-            this.kind = A2aBeginExFW.KIND_PUSH_CONFIG_DELETE;
-            final A2aPushConfigDeleteBeginExMatcherBuilder matcher = new A2aPushConfigDeleteBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
+            final A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder matcher =
+                new A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
 
-        public A2aExtendedAgentCardBeginExMatcherBuilder extendedAgentCard()
+        public A2aGetExtendedAgentCardBeginExMatcherBuilder getExtendedAgentCard()
         {
-            this.kind = A2aBeginExFW.KIND_EXTENDED_AGENT_CARD;
-            final A2aExtendedAgentCardBeginExMatcherBuilder matcher = new A2aExtendedAgentCardBeginExMatcherBuilder();
+            this.kind = A2aBeginExFW.KIND_GET_EXTENDED_AGENT_CARD;
+            final A2aGetExtendedAgentCardBeginExMatcherBuilder matcher = new A2aGetExtendedAgentCardBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
@@ -972,19 +976,19 @@ public final class A2aFunctions
             return caseMatcher == null || caseMatcher.test(beginEx);
         }
 
-        public final class A2aAgentCardBeginExMatcherBuilder
+        public final class A2aGetAgentCardBeginExMatcherBuilder
         {
             private String16FW agent;
             private Long timeout;
 
-            public A2aAgentCardBeginExMatcherBuilder agent(
+            public A2aGetAgentCardBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aAgentCardBeginExMatcherBuilder timeout(
+            public A2aGetAgentCardBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -999,24 +1003,24 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aAgentCardBeginExFW agentCard = beginEx.agentCard();
-                return matchAgent(agentCard) && matchTimeout(agentCard);
+                final A2aGetAgentCardBeginExFW getAgentCard = beginEx.getAgentCard();
+                return matchAgent(getAgentCard) && matchTimeout(getAgentCard);
             }
 
             private boolean matchAgent(
-                A2aAgentCardBeginExFW agentCard)
+                A2aGetAgentCardBeginExFW getAgentCard)
             {
-                return agent == null || agent.equals(agentCard.agent());
+                return agent == null || agent.equals(getAgentCard.agent());
             }
 
             private boolean matchTimeout(
-                A2aAgentCardBeginExFW agentCard)
+                A2aGetAgentCardBeginExFW getAgentCard)
             {
-                return timeout == null || timeout == agentCard.timeout();
+                return timeout == null || timeout == getAgentCard.timeout();
             }
         }
 
-        public final class A2aMessageSendBeginExMatcherBuilder
+        public final class A2aSendMessageBeginExMatcherBuilder
         {
             private String16FW agent;
             private String16FW extensions;
@@ -1024,35 +1028,35 @@ public final class A2aFunctions
             private Long timeout;
             private String16FW authorizationCallback;
 
-            public A2aMessageSendBeginExMatcherBuilder agent(
+            public A2aSendMessageBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aMessageSendBeginExMatcherBuilder extensions(
+            public A2aSendMessageBeginExMatcherBuilder extensions(
                 String extensions)
             {
                 this.extensions = new String16FW(extensions);
                 return this;
             }
 
-            public A2aMessageSendBeginExMatcherBuilder contentLength(
+            public A2aSendMessageBeginExMatcherBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aMessageSendBeginExMatcherBuilder timeout(
+            public A2aSendMessageBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
                 return this;
             }
 
-            public A2aMessageSendBeginExMatcherBuilder authorizationCallback(
+            public A2aSendMessageBeginExMatcherBuilder authorizationCallback(
                 String authorizationCallback)
             {
                 this.authorizationCallback = new String16FW(authorizationCallback);
@@ -1067,43 +1071,43 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aMessageSendBeginExFW messageSend = beginEx.messageSend();
-                return matchAgent(messageSend) && matchExtensions(messageSend) && matchContentLength(messageSend) &&
-                    matchTimeout(messageSend) && matchAuthorizationCallback(messageSend);
+                final A2aSendMessageBeginExFW sendMessage = beginEx.sendMessage();
+                return matchAgent(sendMessage) && matchExtensions(sendMessage) && matchContentLength(sendMessage) &&
+                    matchTimeout(sendMessage) && matchAuthorizationCallback(sendMessage);
             }
 
             private boolean matchAgent(
-                A2aMessageSendBeginExFW messageSend)
+                A2aSendMessageBeginExFW sendMessage)
             {
-                return agent == null || agent.equals(messageSend.agent());
+                return agent == null || agent.equals(sendMessage.agent());
             }
 
             private boolean matchExtensions(
-                A2aMessageSendBeginExFW messageSend)
+                A2aSendMessageBeginExFW sendMessage)
             {
-                return extensions == null || extensions.equals(messageSend.extensions());
+                return extensions == null || extensions.equals(sendMessage.extensions());
             }
 
             private boolean matchContentLength(
-                A2aMessageSendBeginExFW messageSend)
+                A2aSendMessageBeginExFW sendMessage)
             {
-                return contentLength == null || contentLength == messageSend.contentLength();
+                return contentLength == null || contentLength == sendMessage.contentLength();
             }
 
             private boolean matchTimeout(
-                A2aMessageSendBeginExFW messageSend)
+                A2aSendMessageBeginExFW sendMessage)
             {
-                return timeout == null || timeout == messageSend.timeout();
+                return timeout == null || timeout == sendMessage.timeout();
             }
 
             private boolean matchAuthorizationCallback(
-                A2aMessageSendBeginExFW messageSend)
+                A2aSendMessageBeginExFW sendMessage)
             {
-                return authorizationCallback == null || authorizationCallback.equals(messageSend.authorizationCallback());
+                return authorizationCallback == null || authorizationCallback.equals(sendMessage.authorizationCallback());
             }
         }
 
-        public final class A2aMessageStreamBeginExMatcherBuilder
+        public final class A2aSendStreamingMessageBeginExMatcherBuilder
         {
             private String16FW agent;
             private String16FW extensions;
@@ -1111,35 +1115,35 @@ public final class A2aFunctions
             private Long timeout;
             private String16FW authorizationCallback;
 
-            public A2aMessageStreamBeginExMatcherBuilder agent(
+            public A2aSendStreamingMessageBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aMessageStreamBeginExMatcherBuilder extensions(
+            public A2aSendStreamingMessageBeginExMatcherBuilder extensions(
                 String extensions)
             {
                 this.extensions = new String16FW(extensions);
                 return this;
             }
 
-            public A2aMessageStreamBeginExMatcherBuilder contentLength(
+            public A2aSendStreamingMessageBeginExMatcherBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aMessageStreamBeginExMatcherBuilder timeout(
+            public A2aSendStreamingMessageBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
                 return this;
             }
 
-            public A2aMessageStreamBeginExMatcherBuilder authorizationCallback(
+            public A2aSendStreamingMessageBeginExMatcherBuilder authorizationCallback(
                 String authorizationCallback)
             {
                 this.authorizationCallback = new String16FW(authorizationCallback);
@@ -1154,43 +1158,44 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aMessageStreamBeginExFW messageStream = beginEx.messageStream();
-                return matchAgent(messageStream) && matchExtensions(messageStream) && matchContentLength(messageStream) &&
-                    matchTimeout(messageStream) && matchAuthorizationCallback(messageStream);
+                final A2aSendStreamingMessageBeginExFW streamingMessage = beginEx.sendStreamingMessage();
+                return matchAgent(streamingMessage) && matchExtensions(streamingMessage) &&
+                    matchContentLength(streamingMessage) && matchTimeout(streamingMessage) &&
+                    matchAuthorizationCallback(streamingMessage);
             }
 
             private boolean matchAgent(
-                A2aMessageStreamBeginExFW messageStream)
+                A2aSendStreamingMessageBeginExFW streamingMessage)
             {
-                return agent == null || agent.equals(messageStream.agent());
+                return agent == null || agent.equals(streamingMessage.agent());
             }
 
             private boolean matchExtensions(
-                A2aMessageStreamBeginExFW messageStream)
+                A2aSendStreamingMessageBeginExFW streamingMessage)
             {
-                return extensions == null || extensions.equals(messageStream.extensions());
+                return extensions == null || extensions.equals(streamingMessage.extensions());
             }
 
             private boolean matchContentLength(
-                A2aMessageStreamBeginExFW messageStream)
+                A2aSendStreamingMessageBeginExFW streamingMessage)
             {
-                return contentLength == null || contentLength == messageStream.contentLength();
+                return contentLength == null || contentLength == streamingMessage.contentLength();
             }
 
             private boolean matchTimeout(
-                A2aMessageStreamBeginExFW messageStream)
+                A2aSendStreamingMessageBeginExFW streamingMessage)
             {
-                return timeout == null || timeout == messageStream.timeout();
+                return timeout == null || timeout == streamingMessage.timeout();
             }
 
             private boolean matchAuthorizationCallback(
-                A2aMessageStreamBeginExFW messageStream)
+                A2aSendStreamingMessageBeginExFW streamingMessage)
             {
-                return authorizationCallback == null || authorizationCallback.equals(messageStream.authorizationCallback());
+                return authorizationCallback == null || authorizationCallback.equals(streamingMessage.authorizationCallback());
             }
         }
 
-        public final class A2aTasksGetBeginExMatcherBuilder
+        public final class A2aGetTaskBeginExMatcherBuilder
         {
             private String16FW agent;
             private String16FW extensions;
@@ -1198,35 +1203,35 @@ public final class A2aFunctions
             private Integer contentLength;
             private Long timeout;
 
-            public A2aTasksGetBeginExMatcherBuilder agent(
+            public A2aGetTaskBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aTasksGetBeginExMatcherBuilder extensions(
+            public A2aGetTaskBeginExMatcherBuilder extensions(
                 String extensions)
             {
                 this.extensions = new String16FW(extensions);
                 return this;
             }
 
-            public A2aTasksGetBeginExMatcherBuilder taskId(
+            public A2aGetTaskBeginExMatcherBuilder taskId(
                 String taskId)
             {
                 this.taskId = new String16FW(taskId);
                 return this;
             }
 
-            public A2aTasksGetBeginExMatcherBuilder contentLength(
+            public A2aGetTaskBeginExMatcherBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aTasksGetBeginExMatcherBuilder timeout(
+            public A2aGetTaskBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -1241,71 +1246,71 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aTasksGetBeginExFW tasksGet = beginEx.tasksGet();
-                return matchAgent(tasksGet) && matchExtensions(tasksGet) && matchTaskId(tasksGet) &&
-                    matchContentLength(tasksGet) && matchTimeout(tasksGet);
+                final A2aGetTaskBeginExFW getTask = beginEx.getTask();
+                return matchAgent(getTask) && matchExtensions(getTask) && matchTaskId(getTask) &&
+                    matchContentLength(getTask) && matchTimeout(getTask);
             }
 
             private boolean matchAgent(
-                A2aTasksGetBeginExFW tasksGet)
+                A2aGetTaskBeginExFW getTask)
             {
-                return agent == null || agent.equals(tasksGet.agent());
+                return agent == null || agent.equals(getTask.agent());
             }
 
             private boolean matchExtensions(
-                A2aTasksGetBeginExFW tasksGet)
+                A2aGetTaskBeginExFW getTask)
             {
-                return extensions == null || extensions.equals(tasksGet.extensions());
+                return extensions == null || extensions.equals(getTask.extensions());
             }
 
             private boolean matchTaskId(
-                A2aTasksGetBeginExFW tasksGet)
+                A2aGetTaskBeginExFW getTask)
             {
-                return taskId == null || taskId.equals(tasksGet.taskId());
+                return taskId == null || taskId.equals(getTask.taskId());
             }
 
             private boolean matchContentLength(
-                A2aTasksGetBeginExFW tasksGet)
+                A2aGetTaskBeginExFW getTask)
             {
-                return contentLength == null || contentLength == tasksGet.contentLength();
+                return contentLength == null || contentLength == getTask.contentLength();
             }
 
             private boolean matchTimeout(
-                A2aTasksGetBeginExFW tasksGet)
+                A2aGetTaskBeginExFW getTask)
             {
-                return timeout == null || timeout == tasksGet.timeout();
+                return timeout == null || timeout == getTask.timeout();
             }
         }
 
-        public final class A2aTasksListBeginExMatcherBuilder
+        public final class A2aListTasksBeginExMatcherBuilder
         {
             private String16FW agent;
             private String16FW extensions;
             private Integer contentLength;
             private Long timeout;
 
-            public A2aTasksListBeginExMatcherBuilder agent(
+            public A2aListTasksBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aTasksListBeginExMatcherBuilder extensions(
+            public A2aListTasksBeginExMatcherBuilder extensions(
                 String extensions)
             {
                 this.extensions = new String16FW(extensions);
                 return this;
             }
 
-            public A2aTasksListBeginExMatcherBuilder contentLength(
+            public A2aListTasksBeginExMatcherBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aTasksListBeginExMatcherBuilder timeout(
+            public A2aListTasksBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -1320,37 +1325,37 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aTasksListBeginExFW tasksList = beginEx.tasksList();
-                return matchAgent(tasksList) && matchExtensions(tasksList) &&
-                    matchContentLength(tasksList) && matchTimeout(tasksList);
+                final A2aListTasksBeginExFW listTasks = beginEx.listTasks();
+                return matchAgent(listTasks) && matchExtensions(listTasks) &&
+                    matchContentLength(listTasks) && matchTimeout(listTasks);
             }
 
             private boolean matchAgent(
-                A2aTasksListBeginExFW tasksList)
+                A2aListTasksBeginExFW listTasks)
             {
-                return agent == null || agent.equals(tasksList.agent());
+                return agent == null || agent.equals(listTasks.agent());
             }
 
             private boolean matchExtensions(
-                A2aTasksListBeginExFW tasksList)
+                A2aListTasksBeginExFW listTasks)
             {
-                return extensions == null || extensions.equals(tasksList.extensions());
+                return extensions == null || extensions.equals(listTasks.extensions());
             }
 
             private boolean matchContentLength(
-                A2aTasksListBeginExFW tasksList)
+                A2aListTasksBeginExFW listTasks)
             {
-                return contentLength == null || contentLength == tasksList.contentLength();
+                return contentLength == null || contentLength == listTasks.contentLength();
             }
 
             private boolean matchTimeout(
-                A2aTasksListBeginExFW tasksList)
+                A2aListTasksBeginExFW listTasks)
             {
-                return timeout == null || timeout == tasksList.timeout();
+                return timeout == null || timeout == listTasks.timeout();
             }
         }
 
-        public final class A2aTasksCancelBeginExMatcherBuilder
+        public final class A2aCancelTaskBeginExMatcherBuilder
         {
             private String16FW agent;
             private String16FW extensions;
@@ -1358,35 +1363,35 @@ public final class A2aFunctions
             private Integer contentLength;
             private Long timeout;
 
-            public A2aTasksCancelBeginExMatcherBuilder agent(
+            public A2aCancelTaskBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aTasksCancelBeginExMatcherBuilder extensions(
+            public A2aCancelTaskBeginExMatcherBuilder extensions(
                 String extensions)
             {
                 this.extensions = new String16FW(extensions);
                 return this;
             }
 
-            public A2aTasksCancelBeginExMatcherBuilder taskId(
+            public A2aCancelTaskBeginExMatcherBuilder taskId(
                 String taskId)
             {
                 this.taskId = new String16FW(taskId);
                 return this;
             }
 
-            public A2aTasksCancelBeginExMatcherBuilder contentLength(
+            public A2aCancelTaskBeginExMatcherBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aTasksCancelBeginExMatcherBuilder timeout(
+            public A2aCancelTaskBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -1401,43 +1406,43 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aTasksCancelBeginExFW tasksCancel = beginEx.tasksCancel();
-                return matchAgent(tasksCancel) && matchExtensions(tasksCancel) && matchTaskId(tasksCancel) &&
-                    matchContentLength(tasksCancel) && matchTimeout(tasksCancel);
+                final A2aCancelTaskBeginExFW cancelTask = beginEx.cancelTask();
+                return matchAgent(cancelTask) && matchExtensions(cancelTask) && matchTaskId(cancelTask) &&
+                    matchContentLength(cancelTask) && matchTimeout(cancelTask);
             }
 
             private boolean matchAgent(
-                A2aTasksCancelBeginExFW tasksCancel)
+                A2aCancelTaskBeginExFW cancelTask)
             {
-                return agent == null || agent.equals(tasksCancel.agent());
+                return agent == null || agent.equals(cancelTask.agent());
             }
 
             private boolean matchExtensions(
-                A2aTasksCancelBeginExFW tasksCancel)
+                A2aCancelTaskBeginExFW cancelTask)
             {
-                return extensions == null || extensions.equals(tasksCancel.extensions());
+                return extensions == null || extensions.equals(cancelTask.extensions());
             }
 
             private boolean matchTaskId(
-                A2aTasksCancelBeginExFW tasksCancel)
+                A2aCancelTaskBeginExFW cancelTask)
             {
-                return taskId == null || taskId.equals(tasksCancel.taskId());
+                return taskId == null || taskId.equals(cancelTask.taskId());
             }
 
             private boolean matchContentLength(
-                A2aTasksCancelBeginExFW tasksCancel)
+                A2aCancelTaskBeginExFW cancelTask)
             {
-                return contentLength == null || contentLength == tasksCancel.contentLength();
+                return contentLength == null || contentLength == cancelTask.contentLength();
             }
 
             private boolean matchTimeout(
-                A2aTasksCancelBeginExFW tasksCancel)
+                A2aCancelTaskBeginExFW cancelTask)
             {
-                return timeout == null || timeout == tasksCancel.timeout();
+                return timeout == null || timeout == cancelTask.timeout();
             }
         }
 
-        public final class A2aTasksSubscribeBeginExMatcherBuilder
+        public final class A2aSubscribeToTaskBeginExMatcherBuilder
         {
             private String16FW agent;
             private String16FW extensions;
@@ -1445,35 +1450,35 @@ public final class A2aFunctions
             private Integer contentLength;
             private Long timeout;
 
-            public A2aTasksSubscribeBeginExMatcherBuilder agent(
+            public A2aSubscribeToTaskBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aTasksSubscribeBeginExMatcherBuilder extensions(
+            public A2aSubscribeToTaskBeginExMatcherBuilder extensions(
                 String extensions)
             {
                 this.extensions = new String16FW(extensions);
                 return this;
             }
 
-            public A2aTasksSubscribeBeginExMatcherBuilder taskId(
+            public A2aSubscribeToTaskBeginExMatcherBuilder taskId(
                 String taskId)
             {
                 this.taskId = new String16FW(taskId);
                 return this;
             }
 
-            public A2aTasksSubscribeBeginExMatcherBuilder contentLength(
+            public A2aSubscribeToTaskBeginExMatcherBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aTasksSubscribeBeginExMatcherBuilder timeout(
+            public A2aSubscribeToTaskBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -1488,43 +1493,43 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aTasksSubscribeBeginExFW tasksSubscribe = beginEx.tasksSubscribe();
-                return matchAgent(tasksSubscribe) && matchExtensions(tasksSubscribe) && matchTaskId(tasksSubscribe) &&
-                    matchContentLength(tasksSubscribe) && matchTimeout(tasksSubscribe);
+                final A2aSubscribeToTaskBeginExFW subscribeToTask = beginEx.subscribeToTask();
+                return matchAgent(subscribeToTask) && matchExtensions(subscribeToTask) && matchTaskId(subscribeToTask) &&
+                    matchContentLength(subscribeToTask) && matchTimeout(subscribeToTask);
             }
 
             private boolean matchAgent(
-                A2aTasksSubscribeBeginExFW tasksSubscribe)
+                A2aSubscribeToTaskBeginExFW subscribeToTask)
             {
-                return agent == null || agent.equals(tasksSubscribe.agent());
+                return agent == null || agent.equals(subscribeToTask.agent());
             }
 
             private boolean matchExtensions(
-                A2aTasksSubscribeBeginExFW tasksSubscribe)
+                A2aSubscribeToTaskBeginExFW subscribeToTask)
             {
-                return extensions == null || extensions.equals(tasksSubscribe.extensions());
+                return extensions == null || extensions.equals(subscribeToTask.extensions());
             }
 
             private boolean matchTaskId(
-                A2aTasksSubscribeBeginExFW tasksSubscribe)
+                A2aSubscribeToTaskBeginExFW subscribeToTask)
             {
-                return taskId == null || taskId.equals(tasksSubscribe.taskId());
+                return taskId == null || taskId.equals(subscribeToTask.taskId());
             }
 
             private boolean matchContentLength(
-                A2aTasksSubscribeBeginExFW tasksSubscribe)
+                A2aSubscribeToTaskBeginExFW subscribeToTask)
             {
-                return contentLength == null || contentLength == tasksSubscribe.contentLength();
+                return contentLength == null || contentLength == subscribeToTask.contentLength();
             }
 
             private boolean matchTimeout(
-                A2aTasksSubscribeBeginExFW tasksSubscribe)
+                A2aSubscribeToTaskBeginExFW subscribeToTask)
             {
-                return timeout == null || timeout == tasksSubscribe.timeout();
+                return timeout == null || timeout == subscribeToTask.timeout();
             }
         }
 
-        public final class A2aPushConfigCreateBeginExMatcherBuilder
+        public final class A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder
         {
             private String16FW agent;
             private String16FW extensions;
@@ -1532,35 +1537,35 @@ public final class A2aFunctions
             private Integer contentLength;
             private Long timeout;
 
-            public A2aPushConfigCreateBeginExMatcherBuilder agent(
+            public A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aPushConfigCreateBeginExMatcherBuilder extensions(
+            public A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder extensions(
                 String extensions)
             {
                 this.extensions = new String16FW(extensions);
                 return this;
             }
 
-            public A2aPushConfigCreateBeginExMatcherBuilder taskId(
+            public A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder taskId(
                 String taskId)
             {
                 this.taskId = new String16FW(taskId);
                 return this;
             }
 
-            public A2aPushConfigCreateBeginExMatcherBuilder contentLength(
+            public A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aPushConfigCreateBeginExMatcherBuilder timeout(
+            public A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -1575,43 +1580,43 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aPushConfigCreateBeginExFW pushConfigCreate = beginEx.pushConfigCreate();
-                return matchAgent(pushConfigCreate) && matchExtensions(pushConfigCreate) && matchTaskId(pushConfigCreate) &&
-                    matchContentLength(pushConfigCreate) && matchTimeout(pushConfigCreate);
+                final A2aCreateTaskPushNotificationConfigBeginExFW createConfig = beginEx.createTaskPushNotificationConfig();
+                return matchAgent(createConfig) && matchExtensions(createConfig) && matchTaskId(createConfig) &&
+                    matchContentLength(createConfig) && matchTimeout(createConfig);
             }
 
             private boolean matchAgent(
-                A2aPushConfigCreateBeginExFW pushConfigCreate)
+                A2aCreateTaskPushNotificationConfigBeginExFW createConfig)
             {
-                return agent == null || agent.equals(pushConfigCreate.agent());
+                return agent == null || agent.equals(createConfig.agent());
             }
 
             private boolean matchExtensions(
-                A2aPushConfigCreateBeginExFW pushConfigCreate)
+                A2aCreateTaskPushNotificationConfigBeginExFW createConfig)
             {
-                return extensions == null || extensions.equals(pushConfigCreate.extensions());
+                return extensions == null || extensions.equals(createConfig.extensions());
             }
 
             private boolean matchTaskId(
-                A2aPushConfigCreateBeginExFW pushConfigCreate)
+                A2aCreateTaskPushNotificationConfigBeginExFW createConfig)
             {
-                return taskId == null || taskId.equals(pushConfigCreate.taskId());
+                return taskId == null || taskId.equals(createConfig.taskId());
             }
 
             private boolean matchContentLength(
-                A2aPushConfigCreateBeginExFW pushConfigCreate)
+                A2aCreateTaskPushNotificationConfigBeginExFW createConfig)
             {
-                return contentLength == null || contentLength == pushConfigCreate.contentLength();
+                return contentLength == null || contentLength == createConfig.contentLength();
             }
 
             private boolean matchTimeout(
-                A2aPushConfigCreateBeginExFW pushConfigCreate)
+                A2aCreateTaskPushNotificationConfigBeginExFW createConfig)
             {
-                return timeout == null || timeout == pushConfigCreate.timeout();
+                return timeout == null || timeout == createConfig.timeout();
             }
         }
 
-        public final class A2aPushConfigGetBeginExMatcherBuilder
+        public final class A2aGetTaskPushNotificationConfigBeginExMatcherBuilder
         {
             private String16FW agent;
             private String16FW extensions;
@@ -1619,35 +1624,35 @@ public final class A2aFunctions
             private Integer contentLength;
             private Long timeout;
 
-            public A2aPushConfigGetBeginExMatcherBuilder agent(
+            public A2aGetTaskPushNotificationConfigBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aPushConfigGetBeginExMatcherBuilder extensions(
+            public A2aGetTaskPushNotificationConfigBeginExMatcherBuilder extensions(
                 String extensions)
             {
                 this.extensions = new String16FW(extensions);
                 return this;
             }
 
-            public A2aPushConfigGetBeginExMatcherBuilder taskId(
+            public A2aGetTaskPushNotificationConfigBeginExMatcherBuilder taskId(
                 String taskId)
             {
                 this.taskId = new String16FW(taskId);
                 return this;
             }
 
-            public A2aPushConfigGetBeginExMatcherBuilder contentLength(
+            public A2aGetTaskPushNotificationConfigBeginExMatcherBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aPushConfigGetBeginExMatcherBuilder timeout(
+            public A2aGetTaskPushNotificationConfigBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -1662,43 +1667,43 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aPushConfigGetBeginExFW pushConfigGet = beginEx.pushConfigGet();
-                return matchAgent(pushConfigGet) && matchExtensions(pushConfigGet) && matchTaskId(pushConfigGet) &&
-                    matchContentLength(pushConfigGet) && matchTimeout(pushConfigGet);
+                final A2aGetTaskPushNotificationConfigBeginExFW getConfig = beginEx.getTaskPushNotificationConfig();
+                return matchAgent(getConfig) && matchExtensions(getConfig) && matchTaskId(getConfig) &&
+                    matchContentLength(getConfig) && matchTimeout(getConfig);
             }
 
             private boolean matchAgent(
-                A2aPushConfigGetBeginExFW pushConfigGet)
+                A2aGetTaskPushNotificationConfigBeginExFW getConfig)
             {
-                return agent == null || agent.equals(pushConfigGet.agent());
+                return agent == null || agent.equals(getConfig.agent());
             }
 
             private boolean matchExtensions(
-                A2aPushConfigGetBeginExFW pushConfigGet)
+                A2aGetTaskPushNotificationConfigBeginExFW getConfig)
             {
-                return extensions == null || extensions.equals(pushConfigGet.extensions());
+                return extensions == null || extensions.equals(getConfig.extensions());
             }
 
             private boolean matchTaskId(
-                A2aPushConfigGetBeginExFW pushConfigGet)
+                A2aGetTaskPushNotificationConfigBeginExFW getConfig)
             {
-                return taskId == null || taskId.equals(pushConfigGet.taskId());
+                return taskId == null || taskId.equals(getConfig.taskId());
             }
 
             private boolean matchContentLength(
-                A2aPushConfigGetBeginExFW pushConfigGet)
+                A2aGetTaskPushNotificationConfigBeginExFW getConfig)
             {
-                return contentLength == null || contentLength == pushConfigGet.contentLength();
+                return contentLength == null || contentLength == getConfig.contentLength();
             }
 
             private boolean matchTimeout(
-                A2aPushConfigGetBeginExFW pushConfigGet)
+                A2aGetTaskPushNotificationConfigBeginExFW getConfig)
             {
-                return timeout == null || timeout == pushConfigGet.timeout();
+                return timeout == null || timeout == getConfig.timeout();
             }
         }
 
-        public final class A2aPushConfigListBeginExMatcherBuilder
+        public final class A2aListTaskPushNotificationConfigsBeginExMatcherBuilder
         {
             private String16FW agent;
             private String16FW extensions;
@@ -1706,35 +1711,35 @@ public final class A2aFunctions
             private Integer contentLength;
             private Long timeout;
 
-            public A2aPushConfigListBeginExMatcherBuilder agent(
+            public A2aListTaskPushNotificationConfigsBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aPushConfigListBeginExMatcherBuilder extensions(
+            public A2aListTaskPushNotificationConfigsBeginExMatcherBuilder extensions(
                 String extensions)
             {
                 this.extensions = new String16FW(extensions);
                 return this;
             }
 
-            public A2aPushConfigListBeginExMatcherBuilder taskId(
+            public A2aListTaskPushNotificationConfigsBeginExMatcherBuilder taskId(
                 String taskId)
             {
                 this.taskId = new String16FW(taskId);
                 return this;
             }
 
-            public A2aPushConfigListBeginExMatcherBuilder contentLength(
+            public A2aListTaskPushNotificationConfigsBeginExMatcherBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aPushConfigListBeginExMatcherBuilder timeout(
+            public A2aListTaskPushNotificationConfigsBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -1749,43 +1754,43 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aPushConfigListBeginExFW pushConfigList = beginEx.pushConfigList();
-                return matchAgent(pushConfigList) && matchExtensions(pushConfigList) && matchTaskId(pushConfigList) &&
-                    matchContentLength(pushConfigList) && matchTimeout(pushConfigList);
+                final A2aListTaskPushNotificationConfigsBeginExFW listConfigs = beginEx.listTaskPushNotificationConfigs();
+                return matchAgent(listConfigs) && matchExtensions(listConfigs) && matchTaskId(listConfigs) &&
+                    matchContentLength(listConfigs) && matchTimeout(listConfigs);
             }
 
             private boolean matchAgent(
-                A2aPushConfigListBeginExFW pushConfigList)
+                A2aListTaskPushNotificationConfigsBeginExFW listConfigs)
             {
-                return agent == null || agent.equals(pushConfigList.agent());
+                return agent == null || agent.equals(listConfigs.agent());
             }
 
             private boolean matchExtensions(
-                A2aPushConfigListBeginExFW pushConfigList)
+                A2aListTaskPushNotificationConfigsBeginExFW listConfigs)
             {
-                return extensions == null || extensions.equals(pushConfigList.extensions());
+                return extensions == null || extensions.equals(listConfigs.extensions());
             }
 
             private boolean matchTaskId(
-                A2aPushConfigListBeginExFW pushConfigList)
+                A2aListTaskPushNotificationConfigsBeginExFW listConfigs)
             {
-                return taskId == null || taskId.equals(pushConfigList.taskId());
+                return taskId == null || taskId.equals(listConfigs.taskId());
             }
 
             private boolean matchContentLength(
-                A2aPushConfigListBeginExFW pushConfigList)
+                A2aListTaskPushNotificationConfigsBeginExFW listConfigs)
             {
-                return contentLength == null || contentLength == pushConfigList.contentLength();
+                return contentLength == null || contentLength == listConfigs.contentLength();
             }
 
             private boolean matchTimeout(
-                A2aPushConfigListBeginExFW pushConfigList)
+                A2aListTaskPushNotificationConfigsBeginExFW listConfigs)
             {
-                return timeout == null || timeout == pushConfigList.timeout();
+                return timeout == null || timeout == listConfigs.timeout();
             }
         }
 
-        public final class A2aPushConfigDeleteBeginExMatcherBuilder
+        public final class A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder
         {
             private String16FW agent;
             private String16FW extensions;
@@ -1793,35 +1798,35 @@ public final class A2aFunctions
             private Integer contentLength;
             private Long timeout;
 
-            public A2aPushConfigDeleteBeginExMatcherBuilder agent(
+            public A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aPushConfigDeleteBeginExMatcherBuilder extensions(
+            public A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder extensions(
                 String extensions)
             {
                 this.extensions = new String16FW(extensions);
                 return this;
             }
 
-            public A2aPushConfigDeleteBeginExMatcherBuilder taskId(
+            public A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder taskId(
                 String taskId)
             {
                 this.taskId = new String16FW(taskId);
                 return this;
             }
 
-            public A2aPushConfigDeleteBeginExMatcherBuilder contentLength(
+            public A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder contentLength(
                 int contentLength)
             {
                 this.contentLength = contentLength;
                 return this;
             }
 
-            public A2aPushConfigDeleteBeginExMatcherBuilder timeout(
+            public A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -1836,63 +1841,63 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aPushConfigDeleteBeginExFW pushConfigDelete = beginEx.pushConfigDelete();
-                return matchAgent(pushConfigDelete) && matchExtensions(pushConfigDelete) && matchTaskId(pushConfigDelete) &&
-                    matchContentLength(pushConfigDelete) && matchTimeout(pushConfigDelete);
+                final A2aDeleteTaskPushNotificationConfigBeginExFW deleteConfig = beginEx.deleteTaskPushNotificationConfig();
+                return matchAgent(deleteConfig) && matchExtensions(deleteConfig) && matchTaskId(deleteConfig) &&
+                    matchContentLength(deleteConfig) && matchTimeout(deleteConfig);
             }
 
             private boolean matchAgent(
-                A2aPushConfigDeleteBeginExFW pushConfigDelete)
+                A2aDeleteTaskPushNotificationConfigBeginExFW deleteConfig)
             {
-                return agent == null || agent.equals(pushConfigDelete.agent());
+                return agent == null || agent.equals(deleteConfig.agent());
             }
 
             private boolean matchExtensions(
-                A2aPushConfigDeleteBeginExFW pushConfigDelete)
+                A2aDeleteTaskPushNotificationConfigBeginExFW deleteConfig)
             {
-                return extensions == null || extensions.equals(pushConfigDelete.extensions());
+                return extensions == null || extensions.equals(deleteConfig.extensions());
             }
 
             private boolean matchTaskId(
-                A2aPushConfigDeleteBeginExFW pushConfigDelete)
+                A2aDeleteTaskPushNotificationConfigBeginExFW deleteConfig)
             {
-                return taskId == null || taskId.equals(pushConfigDelete.taskId());
+                return taskId == null || taskId.equals(deleteConfig.taskId());
             }
 
             private boolean matchContentLength(
-                A2aPushConfigDeleteBeginExFW pushConfigDelete)
+                A2aDeleteTaskPushNotificationConfigBeginExFW deleteConfig)
             {
-                return contentLength == null || contentLength == pushConfigDelete.contentLength();
+                return contentLength == null || contentLength == deleteConfig.contentLength();
             }
 
             private boolean matchTimeout(
-                A2aPushConfigDeleteBeginExFW pushConfigDelete)
+                A2aDeleteTaskPushNotificationConfigBeginExFW deleteConfig)
             {
-                return timeout == null || timeout == pushConfigDelete.timeout();
+                return timeout == null || timeout == deleteConfig.timeout();
             }
         }
 
-        public final class A2aExtendedAgentCardBeginExMatcherBuilder
+        public final class A2aGetExtendedAgentCardBeginExMatcherBuilder
         {
             private String16FW agent;
             private String16FW extensions;
             private Long timeout;
 
-            public A2aExtendedAgentCardBeginExMatcherBuilder agent(
+            public A2aGetExtendedAgentCardBeginExMatcherBuilder agent(
                 String agent)
             {
                 this.agent = new String16FW(agent);
                 return this;
             }
 
-            public A2aExtendedAgentCardBeginExMatcherBuilder extensions(
+            public A2aGetExtendedAgentCardBeginExMatcherBuilder extensions(
                 String extensions)
             {
                 this.extensions = new String16FW(extensions);
                 return this;
             }
 
-            public A2aExtendedAgentCardBeginExMatcherBuilder timeout(
+            public A2aGetExtendedAgentCardBeginExMatcherBuilder timeout(
                 long timeout)
             {
                 this.timeout = timeout;
@@ -1907,26 +1912,26 @@ public final class A2aFunctions
             private boolean match(
                 A2aBeginExFW beginEx)
             {
-                final A2aExtendedAgentCardBeginExFW extendedAgentCard = beginEx.extendedAgentCard();
-                return matchAgent(extendedAgentCard) && matchExtensions(extendedAgentCard) && matchTimeout(extendedAgentCard);
+                final A2aGetExtendedAgentCardBeginExFW extendedCard = beginEx.getExtendedAgentCard();
+                return matchAgent(extendedCard) && matchExtensions(extendedCard) && matchTimeout(extendedCard);
             }
 
             private boolean matchAgent(
-                A2aExtendedAgentCardBeginExFW extendedAgentCard)
+                A2aGetExtendedAgentCardBeginExFW extendedCard)
             {
-                return agent == null || agent.equals(extendedAgentCard.agent());
+                return agent == null || agent.equals(extendedCard.agent());
             }
 
             private boolean matchExtensions(
-                A2aExtendedAgentCardBeginExFW extendedAgentCard)
+                A2aGetExtendedAgentCardBeginExFW extendedCard)
             {
-                return extensions == null || extensions.equals(extendedAgentCard.extensions());
+                return extensions == null || extensions.equals(extendedCard.extensions());
             }
 
             private boolean matchTimeout(
-                A2aExtendedAgentCardBeginExFW extendedAgentCard)
+                A2aGetExtendedAgentCardBeginExFW extendedCard)
             {
-                return timeout == null || timeout == extendedAgentCard.timeout();
+                return timeout == null || timeout == extendedCard.timeout();
             }
         }
     }

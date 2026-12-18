@@ -26,7 +26,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .messageSend()
+                          .sendMessage()
                               .agent("weather")
                               .contentLength(104)
                               .authorizationCallback("https://gateway.example.com/agents/auth/callback")

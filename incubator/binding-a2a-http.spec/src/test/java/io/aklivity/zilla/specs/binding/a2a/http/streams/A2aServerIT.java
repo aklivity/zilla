@@ -209,18 +209,18 @@ public class A2aServerIT
 
     @Test
     @Specification({
-        "${app}/push.config.create.unsupported/client",
-        "${app}/push.config.create.unsupported/server"})
-    public void shouldRejectPushConfigCreateAsUnsupported() throws Exception
+        "${app}/create.task.push.notification.config.unsupported/client",
+        "${app}/create.task.push.notification.config.unsupported/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigAsUnsupported() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/extended.agent.card.unsupported/client",
-        "${app}/extended.agent.card.unsupported/server"})
-    public void shouldRejectExtendedAgentCardAsUnsupported() throws Exception
+        "${app}/get.extended.agent.card.unsupported/client",
+        "${app}/get.extended.agent.card.unsupported/server"})
+    public void shouldRejectGetExtendedAgentCardAsUnsupported() throws Exception
     {
         k3po.finish();
     }

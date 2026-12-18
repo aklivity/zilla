@@ -35,7 +35,7 @@ public final class A2aCacheConfigAdapter extends ConfigAdapter<A2aCacheConfig, J
     private static final String AUTHORIZATION_NAME = "authorization";
     private static final String DISCOVERY_NAME = "discovery";
 
-    private final A2aAuthorizationConfigAdapter authorization = new A2aAuthorizationConfigAdapter(null);
+    private final A2aAuthorizationConfigAdapter authorization = new A2aAuthorizationConfigAdapter();
     private final A2aDiscoveryConfigAdapter discovery;
 
     public A2aCacheConfigAdapter()

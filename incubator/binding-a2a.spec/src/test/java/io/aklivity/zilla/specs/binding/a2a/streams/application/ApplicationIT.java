@@ -38,36 +38,27 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/agent.card/client",
-        "${app}/agent.card/server"})
-    public void shouldAgentCard() throws Exception
+        "${app}/get.agent.card/client",
+        "${app}/get.agent.card/server"})
+    public void shouldGetAgentCard() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/agent.card.guarded/client",
-        "${app}/agent.card.guarded/server"})
-    public void shouldAgentCardGuarded() throws Exception
+        "${app}/get.agent.card.guarded/client",
+        "${app}/get.agent.card.guarded/server"})
+    public void shouldGetAgentCardGuarded() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/agent.card.slug/client",
-        "${app}/agent.card.slug/server"})
-    public void shouldAgentCardSlug() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/agent.card.v0.3/client",
-        "${app}/agent.card.v0.3/server"})
-    public void shouldAgentCardV03() throws Exception
+        "${app}/get.agent.card.slug/client",
+        "${app}/get.agent.card.slug/server"})
+    public void shouldGetAgentCardSlug() throws Exception
     {
         k3po.finish();
     }
@@ -101,18 +92,18 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/extended.agent.card/client",
-        "${app}/extended.agent.card/server"})
-    public void shouldExtendedAgentCard() throws Exception
+        "${app}/get.extended.agent.card/client",
+        "${app}/get.extended.agent.card/server"})
+    public void shouldGetExtendedAgentCard() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/extended.agent.card.not.configured/client",
-        "${app}/extended.agent.card.not.configured/server"})
-    public void shouldExtendedAgentCardNotConfigured() throws Exception
+        "${app}/get.extended.agent.card.not.configured/client",
+        "${app}/get.extended.agent.card.not.configured/server"})
+    public void shouldGetExtendedAgentCardNotConfigured() throws Exception
     {
         k3po.finish();
     }
@@ -155,8 +146,8 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/agent.card.fragmented/client",
-        "${app}/agent.card.fragmented/server"})
+        "${app}/get.agent.card.fragmented/client",
+        "${app}/get.agent.card.fragmented/server"})
     public void shouldGetAgentCardFragmented() throws Exception
     {
         k3po.finish();
@@ -164,9 +155,9 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.config.get.slug.fragmented/client",
-        "${app}/push.config.get.slug.fragmented/server"})
-    public void shouldPushConfigGetSlugFragmented() throws Exception
+        "${app}/get.task.push.notification.config.slug.fragmented/client",
+        "${app}/get.task.push.notification.config.slug.fragmented/server"})
+    public void shouldGetTaskPushNotificationConfigSlugFragmented() throws Exception
     {
         k3po.finish();
     }
@@ -209,18 +200,18 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.config.create/client",
-        "${app}/push.config.create/server"})
-    public void shouldPushConfigCreate() throws Exception
+        "${app}/create.task.push.notification.config/client",
+        "${app}/create.task.push.notification.config/server"})
+    public void shouldCreateTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.create.subscribe/client",
-        "${app}/push.config.create.subscribe/server"})
-    public void shouldPushConfigCreateSubscribe() throws Exception
+        "${app}/create.task.push.notification.config.subscribe/client",
+        "${app}/create.task.push.notification.config.subscribe/server"})
+    public void shouldCreateTaskPushNotificationConfigSubscribe() throws Exception
     {
         k3po.finish();
     }
@@ -290,9 +281,9 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.config.create.delete/client",
-        "${app}/push.config.create.delete/server"})
-    public void shouldPushConfigCreateDelete() throws Exception
+        "${app}/create.task.push.notification.config.delete/client",
+        "${app}/create.task.push.notification.config.delete/server"})
+    public void shouldCreateTaskPushNotificationConfigDelete() throws Exception
     {
         k3po.finish();
     }
@@ -308,63 +299,63 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.config.create.takeover/client",
-        "${app}/push.config.create.takeover/server"})
-    public void shouldPushConfigCreateTakeover() throws Exception
+        "${app}/create.task.push.notification.config.takeover/client",
+        "${app}/create.task.push.notification.config.takeover/server"})
+    public void shouldCreateTaskPushNotificationConfigTakeover() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.create.slug/client",
-        "${app}/push.config.create.slug/server"})
-    public void shouldPushConfigCreateSlug() throws Exception
+        "${app}/create.task.push.notification.config.slug/client",
+        "${app}/create.task.push.notification.config.slug/server"})
+    public void shouldCreateTaskPushNotificationConfigSlug() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.delete/client",
-        "${app}/push.config.delete/server"})
-    public void shouldPushConfigDelete() throws Exception
+        "${app}/delete.task.push.notification.config/client",
+        "${app}/delete.task.push.notification.config/server"})
+    public void shouldDeleteTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.get/client",
-        "${app}/push.config.get/server"})
-    public void shouldPushConfigGet() throws Exception
+        "${app}/get.task.push.notification.config/client",
+        "${app}/get.task.push.notification.config/server"})
+    public void shouldGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.get.slug/client",
-        "${app}/push.config.get.slug/server"})
-    public void shouldPushConfigGetSlug() throws Exception
+        "${app}/get.task.push.notification.config.slug/client",
+        "${app}/get.task.push.notification.config.slug/server"})
+    public void shouldGetTaskPushNotificationConfigSlug() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.list/client",
-        "${app}/push.config.list/server"})
-    public void shouldPushConfigList() throws Exception
+        "${app}/list.task.push.notification.configs/client",
+        "${app}/list.task.push.notification.configs/server"})
+    public void shouldListTaskPushNotificationConfigs() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.list.slug/client",
-        "${app}/push.config.list.slug/server"})
-    public void shouldPushConfigListSlug() throws Exception
+        "${app}/list.task.push.notification.configs.slug/client",
+        "${app}/list.task.push.notification.configs.slug/server"})
+    public void shouldListTaskPushNotificationConfigsSlug() throws Exception
     {
         k3po.finish();
     }
@@ -443,117 +434,117 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/stream.message/client",
-        "${app}/stream.message/server"})
-    public void shouldStreamMessage() throws Exception
+        "${app}/send.streaming.message/client",
+        "${app}/send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/stream.message.auth.required/client",
-        "${app}/stream.message.auth.required/server"})
-    public void shouldStreamMessageAuthRequired() throws Exception
+        "${app}/send.streaming.message.auth.required/client",
+        "${app}/send.streaming.message.auth.required/server"})
+    public void shouldSendStreamingMessageAuthRequired() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/stream.message.canceled/client",
-        "${app}/stream.message.canceled/server"})
-    public void shouldStreamMessageCanceled() throws Exception
+        "${app}/send.streaming.message.canceled/client",
+        "${app}/send.streaming.message.canceled/server"})
+    public void shouldSendStreamingMessageCanceled() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/stream.message.failed/client",
-        "${app}/stream.message.failed/server"})
-    public void shouldStreamMessageFailed() throws Exception
+        "${app}/send.streaming.message.failed/client",
+        "${app}/send.streaming.message.failed/server"})
+    public void shouldSendStreamingMessageFailed() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/stream.message.input.required/client",
-        "${app}/stream.message.input.required/server"})
-    public void shouldStreamMessageInputRequired() throws Exception
+        "${app}/send.streaming.message.input.required/client",
+        "${app}/send.streaming.message.input.required/server"})
+    public void shouldSendStreamingMessageInputRequired() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/stream.message.rejected/client",
-        "${app}/stream.message.rejected/server"})
-    public void shouldStreamMessageRejected() throws Exception
+        "${app}/send.streaming.message.rejected/client",
+        "${app}/send.streaming.message.rejected/server"})
+    public void shouldSendStreamingMessageRejected() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/stream.message.status.message/client",
-        "${app}/stream.message.status.message/server"})
-    public void shouldStreamMessageStatusMessage() throws Exception
+        "${app}/send.streaming.message.status.message/client",
+        "${app}/send.streaming.message.status.message/server"})
+    public void shouldSendStreamingMessageStatusMessage() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/stream.message.100k/client",
-        "${app}/stream.message.100k/server"})
-    public void shouldStreamMessage100k() throws Exception
+        "${app}/send.streaming.message.100k/client",
+        "${app}/send.streaming.message.100k/server"})
+    public void shouldSendStreamingMessage100k() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/stream.message.aborted/client",
-        "${app}/stream.message.aborted/server"})
-    public void shouldStreamMessageAborted() throws Exception
+        "${app}/send.streaming.message.aborted/client",
+        "${app}/send.streaming.message.aborted/server"})
+    public void shouldSendStreamingMessageAborted() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/stream.message.parse.error/client",
-        "${app}/stream.message.parse.error/server"})
-    public void shouldStreamMessageParseError() throws Exception
+        "${app}/send.streaming.message.parse.error/client",
+        "${app}/send.streaming.message.parse.error/server"})
+    public void shouldSendStreamingMessageParseError() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/stream.message.client.aborted/client",
-        "${app}/stream.message.client.aborted/server"})
-    public void shouldStreamMessageClientAborted() throws Exception
+        "${app}/send.streaming.message.client.aborted/client",
+        "${app}/send.streaming.message.client.aborted/server"})
+    public void shouldSendStreamingMessageClientAborted() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/subscribe.task/client",
-        "${app}/subscribe.task/server"})
-    public void shouldSubscribeTask() throws Exception
+        "${app}/subscribe.to.task/client",
+        "${app}/subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/subscribe.task.terminal.unsupported/client",
-        "${app}/subscribe.task.terminal.unsupported/server"})
-    public void shouldSubscribeTaskTerminalUnsupported() throws Exception
+        "${app}/subscribe.to.task.terminal.unsupported/client",
+        "${app}/subscribe.to.task.terminal.unsupported/server"})
+    public void shouldSubscribeToTaskTerminalUnsupported() throws Exception
     {
         k3po.finish();
     }
@@ -578,9 +569,9 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/subscribe.task.authorization.unavailable/client",
-        "${app}/subscribe.task.authorization.unavailable/server"})
-    public void shouldSubscribeTaskAuthorizationUnavailable() throws Exception
+        "${app}/subscribe.to.task.authorization.unavailable/client",
+        "${app}/subscribe.to.task.authorization.unavailable/server"})
+    public void shouldSubscribeToTaskAuthorizationUnavailable() throws Exception
     {
         k3po.finish();
     }
@@ -605,54 +596,54 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/agent.card.not.found/client",
-        "${app}/agent.card.not.found/server"})
-    public void shouldRejectAgentCardNotFound() throws Exception
+        "${app}/get.agent.card.not.found/client",
+        "${app}/get.agent.card.not.found/server"})
+    public void shouldRejectGetAgentCardNotFound() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/agent.card.forbidden/client",
-        "${app}/agent.card.forbidden/server"})
-    public void shouldRejectAgentCardForbidden() throws Exception
+        "${app}/get.agent.card.forbidden/client",
+        "${app}/get.agent.card.forbidden/server"})
+    public void shouldRejectGetAgentCardForbidden() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/agent.card.skills/client",
-        "${app}/agent.card.skills/server"})
-    public void shouldAgentCardSkills() throws Exception
+        "${app}/get.agent.card.skills/client",
+        "${app}/get.agent.card.skills/server"})
+    public void shouldGetAgentCardSkills() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/agent.card.skills.filtered/client",
-        "${app}/agent.card.skills.filtered/server"})
-    public void shouldAgentCardSkillsFiltered() throws Exception
+        "${app}/get.agent.card.skills.filtered/client",
+        "${app}/get.agent.card.skills.filtered/server"})
+    public void shouldGetAgentCardSkillsFiltered() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/agent.card.skills.restricted/client",
-        "${app}/agent.card.skills.restricted/server"})
-    public void shouldRejectAgentCardSkillsRestricted() throws Exception
+        "${app}/get.agent.card.skills.restricted/client",
+        "${app}/get.agent.card.skills.restricted/server"})
+    public void shouldRejectGetAgentCardSkillsRestricted() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/agent.card.extended.twice/client",
-        "${app}/agent.card.extended.twice/server"})
-    public void shouldExtendedAgentCardTwice() throws Exception
+        "${app}/get.extended.agent.card.twice/client",
+        "${app}/get.extended.agent.card.twice/server"})
+    public void shouldGetExtendedAgentCardTwice() throws Exception
     {
         k3po.finish();
     }
@@ -767,108 +758,108 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.config.create.guarded/client",
-        "${app}/push.config.create.guarded/server"})
-    public void shouldCreatePushConfigGuarded() throws Exception
+        "${app}/create.task.push.notification.config.guarded/client",
+        "${app}/create.task.push.notification.config.guarded/server"})
+    public void shouldCreateTaskPushNotificationConfigGuarded() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.get.guarded/client",
-        "${app}/push.config.get.guarded/server"})
-    public void shouldGetPushConfigGuarded() throws Exception
+        "${app}/get.task.push.notification.config.guarded/client",
+        "${app}/get.task.push.notification.config.guarded/server"})
+    public void shouldGetTaskPushNotificationConfigGuarded() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.list.guarded/client",
-        "${app}/push.config.list.guarded/server"})
-    public void shouldListPushConfigsGuarded() throws Exception
+        "${app}/list.task.push.notification.configs.guarded/client",
+        "${app}/list.task.push.notification.configs.guarded/server"})
+    public void shouldListTaskPushNotificationConfigsGuarded() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.delete.guarded/client",
-        "${app}/push.config.delete.guarded/server"})
-    public void shouldDeletePushConfigGuarded() throws Exception
+        "${app}/delete.task.push.notification.config.guarded/client",
+        "${app}/delete.task.push.notification.config.guarded/server"})
+    public void shouldDeleteTaskPushNotificationConfigGuarded() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/subscribe.task.guarded/client",
-        "${app}/subscribe.task.guarded/server"})
-    public void shouldSubscribeTaskGuarded() throws Exception
+        "${app}/subscribe.to.task.guarded/client",
+        "${app}/subscribe.to.task.guarded/server"})
+    public void shouldSubscribeToTaskGuarded() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.create.guarded.forbidden/client",
-        "${app}/push.config.create.guarded.forbidden/server"})
-    public void shouldCreatePushConfigGuardedForbidden() throws Exception
+        "${app}/create.task.push.notification.config.guarded.forbidden/client",
+        "${app}/create.task.push.notification.config.guarded.forbidden/server"})
+    public void shouldCreateTaskPushNotificationConfigGuardedForbidden() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.get.guarded.forbidden/client",
-        "${app}/push.config.get.guarded.forbidden/server"})
-    public void shouldGetPushConfigGuardedForbidden() throws Exception
+        "${app}/get.task.push.notification.config.guarded.forbidden/client",
+        "${app}/get.task.push.notification.config.guarded.forbidden/server"})
+    public void shouldGetTaskPushNotificationConfigGuardedForbidden() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.list.guarded.forbidden/client",
-        "${app}/push.config.list.guarded.forbidden/server"})
-    public void shouldListPushConfigsGuardedForbidden() throws Exception
+        "${app}/list.task.push.notification.configs.guarded.forbidden/client",
+        "${app}/list.task.push.notification.configs.guarded.forbidden/server"})
+    public void shouldListTaskPushNotificationConfigsGuardedForbidden() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.delete.guarded.forbidden/client",
-        "${app}/push.config.delete.guarded.forbidden/server"})
-    public void shouldDeletePushConfigGuardedForbidden() throws Exception
+        "${app}/delete.task.push.notification.config.guarded.forbidden/client",
+        "${app}/delete.task.push.notification.config.guarded.forbidden/server"})
+    public void shouldDeleteTaskPushNotificationConfigGuardedForbidden() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/subscribe.task.guarded.forbidden/client",
-        "${app}/subscribe.task.guarded.forbidden/server"})
-    public void shouldSubscribeTaskGuardedForbidden() throws Exception
+        "${app}/subscribe.to.task.guarded.forbidden/client",
+        "${app}/subscribe.to.task.guarded.forbidden/server"})
+    public void shouldSubscribeToTaskGuardedForbidden() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.create.subscribe.secured/client",
-        "${app}/push.config.create.subscribe.secured/server"})
-    public void shouldCreatePushConfigSubscribeSecured() throws Exception
+        "${app}/create.task.push.notification.config.subscribe.secured/client",
+        "${app}/create.task.push.notification.config.subscribe.secured/server"})
+    public void shouldCreateTaskPushNotificationConfigSubscribeSecured() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.create.forwarded/client",
-        "${app}/push.config.create.forwarded/server"})
-    public void shouldCreatePushConfigForwarded() throws Exception
+        "${app}/create.task.push.notification.config.forwarded/client",
+        "${app}/create.task.push.notification.config.forwarded/server"})
+    public void shouldCreateTaskPushNotificationConfigForwarded() throws Exception
     {
         k3po.finish();
     }
@@ -911,63 +902,63 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.config.delete.forwarded/client",
-        "${app}/push.config.delete.forwarded/server"})
-    public void shouldDeletePushConfigForwarded() throws Exception
+        "${app}/delete.task.push.notification.config.forwarded/client",
+        "${app}/delete.task.push.notification.config.forwarded/server"})
+    public void shouldDeleteTaskPushNotificationConfigForwarded() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.create.again/client",
-        "${app}/push.config.create.again/server"})
-    public void shouldCreatePushConfigAgain() throws Exception
+        "${app}/create.task.push.notification.config.again/client",
+        "${app}/create.task.push.notification.config.again/server"})
+    public void shouldCreateTaskPushNotificationConfigAgain() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.create.failed/client",
-        "${app}/push.config.create.failed/server"})
-    public void shouldFailPushConfigCreate() throws Exception
+        "${app}/create.task.push.notification.config.failed/client",
+        "${app}/create.task.push.notification.config.failed/server"})
+    public void shouldFailCreateTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.create.not.supported/client",
-        "${app}/push.config.create.not.supported/server"})
-    public void shouldRejectPushConfigCreateNotSupported() throws Exception
+        "${app}/create.task.push.notification.config.not.supported/client",
+        "${app}/create.task.push.notification.config.not.supported/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigNotSupported() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.get.not.supported/client",
-        "${app}/push.config.get.not.supported/server"})
-    public void shouldRejectPushConfigGetNotSupported() throws Exception
+        "${app}/get.task.push.notification.config.not.supported/client",
+        "${app}/get.task.push.notification.config.not.supported/server"})
+    public void shouldRejectGetTaskPushNotificationConfigNotSupported() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.list.not.supported/client",
-        "${app}/push.config.list.not.supported/server"})
-    public void shouldRejectPushConfigListNotSupported() throws Exception
+        "${app}/list.task.push.notification.configs.not.supported/client",
+        "${app}/list.task.push.notification.configs.not.supported/server"})
+    public void shouldRejectListTaskPushNotificationConfigsNotSupported() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/push.config.delete.not.supported/client",
-        "${app}/push.config.delete.not.supported/server"})
-    public void shouldRejectPushConfigDeleteNotSupported() throws Exception
+        "${app}/delete.task.push.notification.config.not.supported/client",
+        "${app}/delete.task.push.notification.config.not.supported/server"})
+    public void shouldRejectDeleteTaskPushNotificationConfigNotSupported() throws Exception
     {
         k3po.finish();
     }

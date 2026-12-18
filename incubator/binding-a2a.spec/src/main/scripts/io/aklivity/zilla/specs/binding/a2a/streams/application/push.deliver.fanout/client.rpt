@@ -22,7 +22,7 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .pushConfigCreate()
+                           .createTaskPushNotificationConfig()
                                .taskId("t-1")
                                .contentLength(163)
                                .build()
@@ -46,7 +46,7 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .tasksSubscribe()
+                           .subscribeToTask()
                                .taskId("t-1")
                                .contentLength(12)
                                .build()
@@ -79,7 +79,7 @@ connect await CLIENT_FIRST_DONE
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .pushConfigCreate()
+                           .createTaskPushNotificationConfig()
                                .taskId("t-1")
                                .contentLength(163)
                                .build()

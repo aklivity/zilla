@@ -24,7 +24,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .tasksGet()
+                          .getTask()
                               .taskId("t-1")
                               .contentLength(12)
                               .build()

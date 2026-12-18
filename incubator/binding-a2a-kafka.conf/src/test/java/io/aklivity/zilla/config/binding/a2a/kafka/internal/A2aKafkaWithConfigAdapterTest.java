@@ -16,6 +16,7 @@ package io.aklivity.zilla.config.binding.a2a.kafka.internal;
 
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.nullValue;
 
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbBuilder;
@@ -74,6 +75,31 @@ public class A2aKafkaWithConfigAdapterTest
     }
 
     @Test
+    public void shouldReadProduceWithoutTopics()
+    {
+        String yaml =
+            """
+            acks: leader_only
+            """;
+
+        A2aKafkaWithConfig with = jsonb.fromJson(yaml, A2aKafkaWithConfig.class);
+
+        assertThat(with.topic, nullValue());
+        assertThat(with.acks, equalTo("leader_only"));
+        assertThat(with.replyTo, nullValue());
+    }
+
+    @Test
+    public void shouldReadEmptyProduce()
+    {
+        A2aKafkaWithConfig with = jsonb.fromJson("{}", A2aKafkaWithConfig.class);
+
+        assertThat(with.topic, nullValue());
+        assertThat(with.acks, equalTo("in_sync_replicas"));
+        assertThat(with.replyTo, nullValue());
+    }
+
+    @Test
     public void shouldWriteProduce()
     {
         A2aKafkaWithConfig with = A2aKafkaWithConfig.builder()
@@ -103,5 +129,24 @@ public class A2aKafkaWithConfigAdapterTest
             topic: a2a-requests
             reply-to: a2a-replies
             """));
+    }
+
+    @Test
+    public void shouldWriteProduceOmittingTopics()
+    {
+        A2aKafkaWithConfig with = A2aKafkaWithConfig.builder()
+            .acks("leader_only")
+            .build();
+
+        assertThat(jsonb.toJson(with), equalTo(
+            """
+            acks: leader_only
+            """));
+    }
+
+    @Test
+    public void shouldWriteEmptyProduce()
+    {
+        assertThat(jsonb.toJson(A2aKafkaWithConfig.builder().build()), equalTo("{}\n"));
     }
 }

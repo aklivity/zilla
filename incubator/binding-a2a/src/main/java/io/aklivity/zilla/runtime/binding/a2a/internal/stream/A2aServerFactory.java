@@ -14,17 +14,17 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_EXTENDED_AGENT_CARD;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_STREAM;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_CREATE;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_DELETE;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_SUBSCRIBE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_EXTENDED_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
@@ -59,14 +59,13 @@ import org.agrona.collections.Long2ObjectHashMap;
 
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration;
+import io.aklivity.zilla.runtime.binding.a2a.internal.A2aError;
+import io.aklivity.zilla.runtime.binding.a2a.internal.A2aOperation;
+import io.aklivity.zilla.runtime.binding.a2a.internal.A2aRequestParams;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aAuthorizationResult;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aRouteConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aTarget;
-import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aDialect;
-import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aError;
-import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aOperation;
-import io.aklivity.zilla.runtime.binding.a2a.internal.dialect.A2aRequestParams;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushDeletion;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistration;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
@@ -129,6 +128,9 @@ public final class A2aServerFactory implements A2aStreamFactory
     private static final String HTTP_HEADER_WWW_AUTHENTICATE = "www-authenticate";
     private static final String HTTP_HEADER_A2A_VERSION = "a2a-version";
     private static final String HTTP_HEADER_A2A_EXTENSIONS = "a2a-extensions";
+    private static final String A2A_VERSION = "1.0";
+    private static final String BINDING_JSONRPC = "JSONRPC";
+    private static final String SCHEME_BEARER = "bearer";
     private static final String CONTENT_TYPE_JSON = "application/json";
     private static final String CONTENT_TYPE_EVENT_STREAM = "text/event-stream";
     private static final String STATUS_200 = "200";
@@ -345,8 +347,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                         version,
                         contentLength,
                         urlOf(httpBeginEx, target.path()),
-                        callbackUrlOf(binding, httpBeginEx, target),
-                        null);
+                        callbackUrlOf(binding, httpBeginEx, target));
 
                     newStream = new A2aServer(sender, originId, routedId, initialId, authResult.authorization(),
                         authResult.deauthorize(), route.id, binding, request, startRpc, decodeJsonRpc)::onNetMessage;
@@ -355,11 +356,8 @@ public final class A2aServerFactory implements A2aStreamFactory
             else if (HTTP_METHOD_GET.equals(method) && A2aBindingConfig.isCardPath(path))
             {
                 final A2aTarget target = binding.target(path);
-                final A2aDialect dialect = A2aBindingConfig.isLegacyCardPath(path)
-                    ? binding.dialects.legacy()
-                    : binding.dialects.resolveCard(version);
 
-                if (dialect == null)
+                if (version != null && !version.isBlank() && !supportedVersion(version))
                 {
                     newStream = new A2aRejectHandler(sender, STATUS_404)::onNetBegin;
                 }
@@ -367,7 +365,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 {
                     final A2aServerRequest request = new A2aServerRequest(
                         target.agent(), null, version, -1, urlOf(httpBeginEx, target.path()),
-                        callbackUrlOf(binding, httpBeginEx, target), dialect);
+                        callbackUrlOf(binding, httpBeginEx, target));
 
                     newStream = new A2aServer(sender, originId, routedId, initialId, authorization, NOOP,
                         route.id, binding, request, startCard, decodeDone)::onNetMessage;
@@ -422,8 +420,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         String version,
         int contentLength,
         String url,
-        String callbackUrl,
-        A2aDialect dialect)
+        String callbackUrl)
     {
     }
 
@@ -674,10 +671,9 @@ public final class A2aServerFactory implements A2aStreamFactory
             }
 
             final String method = parser.getString();
-            final A2aDialect dialect = server.binding.dialects.resolve(server.request.version(), method);
-            final A2aOperation operation = dialect != null ? dialect.operation(method) : null;
+            final A2aOperation operation = operationOf(method);
 
-            if (dialect == null)
+            if (!supportedVersion(server.request.version()))
             {
                 server.onDecodeVersionNotSupported(traceId, authorization);
                 break decode;
@@ -693,7 +689,6 @@ public final class A2aServerFactory implements A2aStreamFactory
                 break decode;
             }
 
-            server.dialect = dialect;
             server.operation = operation;
             server.decoder = decodeJsonRpcNext;
 
@@ -728,7 +723,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             server.decodedParamsProgress = (int) parser.getLocation().getStreamOffset() - 1;
             server.decodedSkipObjectDepth = 1;
 
-            if (server.operation.message() && server.dialect.verbatim() && !server.binding.consent() &&
+            if (server.operation.message() && !server.binding.consent() &&
                 (server.binding.pushSupported() || server.request.contentLength() < 0 ||
                     server.request.contentLength() > decodeMax))
             {
@@ -926,7 +921,6 @@ public final class A2aServerFactory implements A2aStreamFactory
         private final A2aServerStart start;
         private Runnable deauthorize;
 
-        private A2aDialect dialect;
         private A2aOperation operation;
         private A2aPushRegistration pushRegistration;
         private A2aPushDeletion pushDeletion;
@@ -993,7 +987,6 @@ public final class A2aServerFactory implements A2aStreamFactory
             this.request = request;
             this.start = start;
             this.decoder = decoder;
-            this.dialect = request.dialect();
             this.initialMax = decodeMax;
         }
 
@@ -1336,14 +1329,15 @@ public final class A2aServerFactory implements A2aStreamFactory
             int end)
         {
             final A2aRequestParams routed = params != null || !operation.message()
-                ? dialect.request(operation, params)
+                ? requestOf(operation, params)
                 : null;
 
-            final A2aPushRegistration registration = routed != null && operation == A2aOperation.PUSH_CONFIG_CREATE
+            final A2aPushRegistration registration =
+                routed != null && operation == A2aOperation.CREATE_TASK_PUSH_NOTIFICATION_CONFIG
                 ? pushRegistrationOf(routed, params)
                 : null;
 
-            if (routed == null || operation == A2aOperation.PUSH_CONFIG_CREATE &&
+            if (routed == null || operation == A2aOperation.CREATE_TASK_PUSH_NOTIFICATION_CONFIG &&
                 (registration == null || !binding.pushPolicy.permits(registration.webhook())))
             {
                 onDecodeInvalidParams(traceId, authorization);
@@ -1374,7 +1368,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 }
 
                 pushRegistration = registration;
-                pushDeletion = operation == A2aOperation.PUSH_CONFIG_DELETE && binding.pushSupported()
+                pushDeletion = operation == A2aOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG && binding.pushSupported()
                     ? pushDeletionOf(routed, params)
                     : null;
 
@@ -1491,7 +1485,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                         forwardSynthetic(traceId, authorization, taskId, record, real, routed,
                             withTaskId(base, taskId, real));
                     }
-                    else if (operation == A2aOperation.TASKS_CANCEL)
+                    else if (operation == A2aOperation.CANCEL_TASK)
                     {
                         final A2aStream held = consents.get(taskId);
                         if (held != null)
@@ -1503,11 +1497,11 @@ public final class A2aServerFactory implements A2aStreamFactory
                             dropAuthorizationRecord(taskId);
                         }
 
-                        doEncodeResult(traceId, authorization, dialect.result(operation, Json.createObjectBuilder()
+                        doEncodeResult(traceId, authorization, Json.createObjectBuilder()
                             .add("id", taskId)
                             .add("contextId", taskId)
                             .add("status", Json.createObjectBuilder().add("state", "TASK_STATE_CANCELED"))
-                            .build()));
+                            .build());
                     }
                     else if (operation.message() && authorized)
                     {
@@ -1611,7 +1605,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         {
             if (!StreamState.replyClosed(state))
             {
-                if (operation == A2aOperation.PUSH_CONFIG_GET)
+                if (operation == A2aOperation.GET_TASK_PUSH_NOTIFICATION_CONFIG)
                 {
                     final JsonValue config = configs.stream()
                         .filter(c -> c instanceof JsonObject object && configId.equals(object.getString("id", null)))
@@ -1620,7 +1614,7 @@ public final class A2aServerFactory implements A2aStreamFactory
 
                     if (config != null)
                     {
-                        doEncodeResult(traceId, authorization, dialect.result(operation, config));
+                        doEncodeResult(traceId, authorization, config);
                     }
                     else
                     {
@@ -1642,7 +1636,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                         list.add("nextPageToken", Integer.toString(pageLimit));
                     }
 
-                    doEncodeResult(traceId, authorization, dialect.result(operation, list.build()));
+                    doEncodeResult(traceId, authorization, list.build());
                 }
             }
         }
@@ -1709,8 +1703,8 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             switch (operation)
             {
-            case MESSAGE_SEND:
-                builder.messageSend(b ->
+            case SEND_MESSAGE:
+                builder.sendMessage(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
@@ -1718,8 +1712,8 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ifPresent(request.callbackUrl(), b::authorizationCallback);
                 });
                 break;
-            case MESSAGE_STREAM:
-                builder.messageStream(b ->
+            case SEND_STREAMING_MESSAGE:
+                builder.sendStreamingMessage(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
@@ -1727,64 +1721,64 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ifPresent(request.callbackUrl(), b::authorizationCallback);
                 });
                 break;
-            case TASKS_GET:
-                builder.tasksGet(b ->
+            case GET_TASK:
+                builder.getTask(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.taskId(routed.taskId()).contentLength(contentLength);
                 });
                 break;
-            case TASKS_LIST:
-                builder.tasksList(b ->
+            case LIST_TASKS:
+                builder.listTasks(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.contentLength(contentLength);
                 });
                 break;
-            case TASKS_CANCEL:
-                builder.tasksCancel(b ->
+            case CANCEL_TASK:
+                builder.cancelTask(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.taskId(routed.taskId()).contentLength(contentLength);
                 });
                 break;
-            case TASKS_SUBSCRIBE:
-                builder.tasksSubscribe(b ->
+            case SUBSCRIBE_TO_TASK:
+                builder.subscribeToTask(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.taskId(routed.taskId()).contentLength(contentLength);
                 });
                 break;
-            case PUSH_CONFIG_CREATE:
-                builder.pushConfigCreate(b ->
+            case CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
+                builder.createTaskPushNotificationConfig(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.taskId(routed.taskId()).contentLength(contentLength);
                 });
                 break;
-            case PUSH_CONFIG_GET:
-                builder.pushConfigGet(b ->
+            case GET_TASK_PUSH_NOTIFICATION_CONFIG:
+                builder.getTaskPushNotificationConfig(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.taskId(routed.taskId()).contentLength(contentLength);
                 });
                 break;
-            case PUSH_CONFIG_LIST:
-                builder.pushConfigList(b ->
+            case LIST_TASK_PUSH_NOTIFICATION_CONFIGS:
+                builder.listTaskPushNotificationConfigs(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.taskId(routed.taskId()).contentLength(contentLength);
                 });
                 break;
-            case PUSH_CONFIG_DELETE:
-                builder.pushConfigDelete(b ->
+            case DELETE_TASK_PUSH_NOTIFICATION_CONFIG:
+                builder.deleteTaskPushNotificationConfig(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
@@ -1792,7 +1786,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 });
                 break;
             default:
-                builder.extendedAgentCard(b ->
+                builder.getExtendedAgentCard(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
@@ -1961,9 +1955,9 @@ public final class A2aServerFactory implements A2aStreamFactory
                         .add("message", message))
                     .build();
 
-                doEncodeResult(traceId, authorization, dialect.result(operation, operation.message()
+                doEncodeResult(traceId, authorization, operation.message()
                     ? Json.createObjectBuilder().add("task", task).build()
-                    : task));
+                    : task);
             }
         }
 
@@ -1972,7 +1966,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             long authorization,
             JsonObject event)
         {
-            final byte[] bytes = dialect.result(operation, event).toString().getBytes(UTF_8);
+            final byte[] bytes = event.toString().getBytes(UTF_8);
 
             doNetEvent(traceId, authorization, INIT | FIN, new UnsafeBufferEx(bytes), 0, bytes.length, true, true);
         }
@@ -2373,7 +2367,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         server.stream.doAppBegin(traceId, authorization, a2aBeginExRW
             .wrap(codecBuffer, 0, codecBuffer.capacity())
             .typeId(a2aTypeId)
-            .agentCard(b -> ifPresent(agent, b::agent))
+            .getAgentCard(b -> ifPresent(agent, b::agent))
             .build());
     }
 
@@ -2437,8 +2431,8 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             JsonParserEx parser = null;
 
-            if (server.operation == null || server.operation == A2aOperation.EXTENDED_AGENT_CARD ||
-                !server.dialect.verbatim() || server.taskAlias != null)
+            if (server.operation == null || server.operation == A2aOperation.GET_EXTENDED_AGENT_CARD ||
+                server.taskAlias != null)
             {
                 parser = createReplyParser();
                 this.decoder = decodeReplyTranslated;
@@ -3143,17 +3137,17 @@ public final class A2aServerFactory implements A2aStreamFactory
     {
         return switch (beginEx.kind())
         {
-        case KIND_MESSAGE_SEND -> beginEx.messageSend().extensions().asString();
-        case KIND_MESSAGE_STREAM -> beginEx.messageStream().extensions().asString();
-        case KIND_TASKS_GET -> beginEx.tasksGet().extensions().asString();
-        case KIND_TASKS_LIST -> beginEx.tasksList().extensions().asString();
-        case KIND_TASKS_CANCEL -> beginEx.tasksCancel().extensions().asString();
-        case KIND_TASKS_SUBSCRIBE -> beginEx.tasksSubscribe().extensions().asString();
-        case KIND_PUSH_CONFIG_CREATE -> beginEx.pushConfigCreate().extensions().asString();
-        case KIND_PUSH_CONFIG_GET -> beginEx.pushConfigGet().extensions().asString();
-        case KIND_PUSH_CONFIG_LIST -> beginEx.pushConfigList().extensions().asString();
-        case KIND_PUSH_CONFIG_DELETE -> beginEx.pushConfigDelete().extensions().asString();
-        case KIND_EXTENDED_AGENT_CARD -> beginEx.extendedAgentCard().extensions().asString();
+        case KIND_SEND_MESSAGE -> beginEx.sendMessage().extensions().asString();
+        case KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().extensions().asString();
+        case KIND_GET_TASK -> beginEx.getTask().extensions().asString();
+        case KIND_LIST_TASKS -> beginEx.listTasks().extensions().asString();
+        case KIND_CANCEL_TASK -> beginEx.cancelTask().extensions().asString();
+        case KIND_SUBSCRIBE_TO_TASK -> beginEx.subscribeToTask().extensions().asString();
+        case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.createTaskPushNotificationConfig().extensions().asString();
+        case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.getTaskPushNotificationConfig().extensions().asString();
+        case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> beginEx.listTaskPushNotificationConfigs().extensions().asString();
+        case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.deleteTaskPushNotificationConfig().extensions().asString();
+        case KIND_GET_EXTENDED_AGENT_CARD -> beginEx.getExtendedAgentCard().extensions().asString();
         default -> null;
         };
     }
@@ -3420,10 +3414,10 @@ public final class A2aServerFactory implements A2aStreamFactory
         if (canonical != null)
         {
             final boolean secured = operation == null && server.binding.secured();
-            final boolean card = operation == null || operation == A2aOperation.EXTENDED_AGENT_CARD;
+            final boolean card = operation == null || operation == A2aOperation.GET_EXTENDED_AGENT_CARD;
             final JsonValue rendered = card
-                ? server.dialect.card(canonical.asJsonObject(), server.request.url(), secured)
-                : server.dialect.result(operation, canonical);
+                ? cardOf(canonical.asJsonObject(), server.request.url(), secured)
+                : canonical;
             final JsonValue advertised = card && !server.binding.pushSupported()
                 ? retractPush(rendered.asJsonObject())
                 : rendered;
@@ -3652,6 +3646,147 @@ public final class A2aServerFactory implements A2aStreamFactory
                 .add("capabilities", Json.createObjectBuilder(capabilities).add("pushNotifications", false))
                 .build()
             : card;
+    }
+
+    private static boolean supportedVersion(
+        String version)
+    {
+        final String requested = version != null ? version.trim() : "";
+
+        return requested.equals(A2A_VERSION) || requested.startsWith(A2A_VERSION + ".");
+    }
+
+    private static A2aOperation operationOf(
+        String method)
+    {
+        A2aOperation operation = null;
+
+        for (A2aOperation candidate : A2aOperation.values())
+        {
+            if (candidate.method().equals(method))
+            {
+                operation = candidate;
+                break;
+            }
+        }
+
+        return operation;
+    }
+
+    private static A2aRequestParams requestOf(
+        A2aOperation operation,
+        JsonObject params)
+    {
+        final JsonObject members = params != null ? params : JsonValue.EMPTY_JSON_OBJECT;
+
+        final String taskId = switch (operation)
+        {
+        case GET_TASK, CANCEL_TASK, SUBSCRIBE_TO_TASK -> members.getString("id", null);
+        case CREATE_TASK_PUSH_NOTIFICATION_CONFIG,
+             LIST_TASK_PUSH_NOTIFICATION_CONFIGS,
+             GET_TASK_PUSH_NOTIFICATION_CONFIG,
+             DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> members.getString("taskId", null);
+        default -> null;
+        };
+
+        final boolean valid = switch (operation)
+        {
+        case GET_TASK,
+             CANCEL_TASK,
+             SUBSCRIBE_TO_TASK,
+             CREATE_TASK_PUSH_NOTIFICATION_CONFIG,
+             LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> taskId != null;
+        case GET_TASK_PUSH_NOTIFICATION_CONFIG,
+             DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> taskId != null && members.getString("id", null) != null;
+        default -> true;
+        };
+
+        return valid ? new A2aRequestParams(taskId, null) : null;
+    }
+
+    private static JsonObject cardOf(
+        JsonObject canonical,
+        String url,
+        boolean secured)
+    {
+        final JsonObjectBuilder builder = Json.createObjectBuilder();
+        canonical.forEach((name, value) ->
+        {
+            switch (name)
+            {
+            case "supportedInterfaces":
+                builder.add(name, interfacesOf(value, url));
+                break;
+            case "signatures":
+            case "securitySchemes":
+            case "securityRequirements":
+            case "security":
+                break;
+            default:
+                builder.add(name, value);
+                break;
+            }
+        });
+
+        if (!canonical.containsKey("supportedInterfaces"))
+        {
+            builder.add("supportedInterfaces", interfacesOf(JsonValue.EMPTY_JSON_ARRAY, url));
+        }
+
+        if (secured)
+        {
+            builder.add("securitySchemes", Json.createObjectBuilder()
+                .add(SCHEME_BEARER, Json.createObjectBuilder()
+                    .add("httpAuthSecurityScheme", Json.createObjectBuilder()
+                        .add("scheme", "Bearer"))));
+            builder.add("securityRequirements", Json.createArrayBuilder()
+                .add(Json.createObjectBuilder()
+                    .add("schemes", Json.createObjectBuilder()
+                        .add(SCHEME_BEARER, Json.createObjectBuilder()
+                            .add("list", Json.createArrayBuilder())))));
+        }
+
+        return builder.build();
+    }
+
+    private static JsonArray interfacesOf(
+        JsonValue declared,
+        String url)
+    {
+        final JsonArray canonical = declared instanceof JsonArray array ? array : JsonValue.EMPTY_JSON_ARRAY;
+        final JsonArrayBuilder builder = Json.createArrayBuilder();
+
+        boolean served = false;
+        for (JsonValue item : canonical)
+        {
+            if (item instanceof JsonObject candidate && BINDING_JSONRPC.equals(candidate.getString("protocolBinding", null)))
+            {
+                final JsonObjectBuilder rewritten = Json.createObjectBuilder();
+                candidate.forEach((name, value) ->
+                {
+                    if ("url".equals(name))
+                    {
+                        rewritten.add(name, url);
+                    }
+                    else
+                    {
+                        rewritten.add(name, value);
+                    }
+                });
+                builder.add(rewritten);
+                served = true;
+            }
+        }
+
+        if (!served)
+        {
+            builder.add(Json.createObjectBuilder()
+                .add("url", url)
+                .add("protocolBinding", BINDING_JSONRPC)
+                .add("protocolVersion", A2A_VERSION));
+        }
+
+        return builder.build();
     }
 
     private void endReplyTranslated(

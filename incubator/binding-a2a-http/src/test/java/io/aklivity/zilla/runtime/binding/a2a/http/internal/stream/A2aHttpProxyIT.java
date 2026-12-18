@@ -63,7 +63,7 @@ public class A2aHttpProxyIT
     @Specification({
         "${app}/get.item/client",
         "${http}/get.item/server"})
-    public void shouldRecordMessageSendMetric() throws Exception
+    public void shouldRecordSendMessageMetric() throws Exception
     {
         k3po.finish();
     }
@@ -253,8 +253,8 @@ public class A2aHttpProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/push.config.create.unsupported/client"})
-    public void shouldRejectPushConfigCreate() throws Exception
+        "${app}/create.task.push.notification.config.unsupported/client"})
+    public void shouldRejectCreateTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -262,8 +262,8 @@ public class A2aHttpProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/extended.agent.card.unsupported/client"})
-    public void shouldRejectExtendedAgentCard() throws Exception
+        "${app}/get.extended.agent.card.unsupported/client"})
+    public void shouldRejectGetExtendedAgentCard() throws Exception
     {
         k3po.finish();
     }

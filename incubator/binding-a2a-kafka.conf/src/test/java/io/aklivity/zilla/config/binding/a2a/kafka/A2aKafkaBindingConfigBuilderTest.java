@@ -19,6 +19,7 @@ import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
+import static org.hamcrest.Matchers.nullValue;
 
 import org.junit.Test;
 
@@ -40,14 +41,16 @@ public class A2aKafkaBindingConfigBuilderTest
                     .agent("x-agent")
                     .correlationId("x-correlation-id")
                     .replyTo("x-reply-to")
+                    .requestsTopic("x-requests")
+                    .repliesTopic("x-replies")
                     .build()
                 .build()
             .route()
                 .exit("kafka0")
                 .when()
                     .agent("weather")
-                    .operation("messageSend")
-                    .operation("tasksGet")
+                    .operation("SendMessage")
+                    .operation("GetTask")
                     .build()
                 .with()
                     .topic("a2a-requests")
@@ -65,13 +68,15 @@ public class A2aKafkaBindingConfigBuilderTest
         assertThat(options.correlation.agent, equalTo("x-agent"));
         assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
+        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
+        assertThat(options.correlation.repliesTopic, equalTo("x-replies"));
 
         assertThat(binding.routes, hasSize(1));
         assertThat(binding.routes.get(0).exit, equalTo("kafka0"));
 
         A2aKafkaConditionConfig condition = (A2aKafkaConditionConfig) binding.routes.get(0).when.get(0);
         assertThat(condition.agent, contains("weather"));
-        assertThat(condition.operation, contains("messageSend", "tasksGet"));
+        assertThat(condition.operation, contains("SendMessage", "GetTask"));
 
         assertThat(binding.routes.get(0).with, instanceOf(A2aKafkaWithConfig.class));
         A2aKafkaWithConfig with = (A2aKafkaWithConfig) binding.routes.get(0).with;
@@ -81,13 +86,17 @@ public class A2aKafkaBindingConfigBuilderTest
     }
 
     @Test
-    public void shouldBuildProxyBindingWithDefaultOptions()
+    public void shouldBuildProxyBindingWithDefaultHeaders()
     {
         A2aKafkaBindingConfig binding = A2aKafkaBindingConfig.builder()
             .namespace("test")
             .name("app0")
             .kind(KindConfig.PROXY)
             .options()
+                .correlation()
+                    .requestsTopic("a2a-requests")
+                    .repliesTopic("a2a-replies")
+                    .build()
                 .build()
             .route()
                 .exit("kafka0")
@@ -103,8 +112,56 @@ public class A2aKafkaBindingConfigBuilderTest
         assertThat(options.correlation.agent, equalTo("zilla:agent"));
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
+        assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
+        assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
+        assertThat(options.correlation.requestsTopic, equalTo("a2a-requests"));
+        assertThat(options.correlation.repliesTopic, equalTo("a2a-replies"));
 
         A2aKafkaWithConfig with = (A2aKafkaWithConfig) binding.routes.get(0).with;
         assertThat(with.acks, equalTo("in_sync_replicas"));
+    }
+
+    @Test
+    public void shouldBuildProxyBindingWithoutWith()
+    {
+        A2aKafkaBindingConfig binding = A2aKafkaBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.PROXY)
+            .options()
+                .correlation()
+                    .requestsTopic("a2a-requests")
+                    .repliesTopic("a2a-replies")
+                    .build()
+                .build()
+            .route()
+                .exit("kafka0")
+                .build()
+            .build();
+
+        assertThat(binding.routes.get(0).with, nullValue());
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void shouldNotBuildOptionsWithoutCorrelation()
+    {
+        A2aKafkaOptionsConfig.builder()
+            .build();
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void shouldNotBuildCorrelationWithoutRequestsTopic()
+    {
+        A2aKafkaCorrelationConfig.builder()
+            .repliesTopic("a2a-replies")
+            .build();
+    }
+
+    @Test(expected = NullPointerException.class)
+    public void shouldNotBuildCorrelationWithoutRepliesTopic()
+    {
+        A2aKafkaCorrelationConfig.builder()
+            .requestsTopic("a2a-requests")
+            .build();
     }
 }

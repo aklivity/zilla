@@ -14,9 +14,16 @@
  */
 package io.aklivity.zilla.config.binding.kafka.a2a.internal;
 
+import java.util.ArrayList;
+import java.util.List;
+
 import jakarta.json.Json;
+import jakarta.json.JsonArray;
+import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
+import jakarta.json.JsonString;
+import jakarta.json.JsonValue;
 
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aConditionConfig;
 import io.aklivity.zilla.config.engine.ConditionConfig;
@@ -49,12 +56,12 @@ public final class KafkaA2aConditionConfigAdapter extends ConfigAdapter<Conditio
 
         if (kafkaA2aCondition.agent != null)
         {
-            object.add(AGENT_NAME, kafkaA2aCondition.agent);
+            adaptToJson(object, AGENT_NAME, kafkaA2aCondition.agent);
         }
 
         if (kafkaA2aCondition.operation != null)
         {
-            object.add(OPERATION_NAME, kafkaA2aCondition.operation);
+            adaptToJson(object, OPERATION_NAME, kafkaA2aCondition.operation);
         }
 
         return object.build();
@@ -67,8 +74,51 @@ public final class KafkaA2aConditionConfigAdapter extends ConfigAdapter<Conditio
         return KafkaA2aConditionConfig.builder()
             .topic(object.getString(TOPIC_NAME, null))
             .replyTo(object.getString(REPLY_TO_NAME, null))
-            .agent(object.getString(AGENT_NAME, null))
-            .operation(object.getString(OPERATION_NAME, null))
+            .agents(adaptFromJson(object, AGENT_NAME))
+            .operations(adaptFromJson(object, OPERATION_NAME))
             .build();
+    }
+
+    private static void adaptToJson(
+        JsonObjectBuilder object,
+        String name,
+        List<String> values)
+    {
+        if (values.size() == 1)
+        {
+            object.add(name, values.get(0));
+        }
+        else
+        {
+            JsonArrayBuilder array = Json.createArrayBuilder();
+            values.forEach(array::add);
+            object.add(name, array);
+        }
+    }
+
+    private static List<String> adaptFromJson(
+        JsonObject object,
+        String name)
+    {
+        List<String> values = null;
+
+        if (object.containsKey(name))
+        {
+            JsonValue value = object.get(name);
+            List<String> newValues = new ArrayList<>();
+
+            if (value instanceof JsonArray)
+            {
+                ((JsonArray) value).forEach(item -> newValues.add(((JsonString) item).getString()));
+            }
+            else
+            {
+                newValues.add(((JsonString) value).getString());
+            }
+
+            values = newValues;
+        }
+
+        return values;
     }
 }

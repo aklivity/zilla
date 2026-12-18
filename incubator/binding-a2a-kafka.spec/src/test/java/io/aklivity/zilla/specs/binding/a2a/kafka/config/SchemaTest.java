@@ -82,6 +82,46 @@ public class SchemaTest
         assertThat(config, not(nullValue()));
     }
 
+    @Test
+    public void shouldValidateProxyCorrelationTopics()
+    {
+        JsonObject config = schema.validate("proxy.correlation.topics.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRouteWithOptional()
+    {
+        JsonObject config = schema.validate("proxy.route.with.optional.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRouteWithAcks()
+    {
+        JsonObject config = schema.validate("proxy.route.with.acks.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRouteTopicOptional()
+    {
+        JsonObject config = schema.validate("proxy.route.topic.optional.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRouteReplyToOptional()
+    {
+        JsonObject config = schema.validate("proxy.route.reply-to.optional.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
     @Test(expected = JsonException.class)
     public void shouldRejectProxyKind()
     {
@@ -107,15 +147,39 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectProxyRouteTopicMissing()
+    public void shouldRejectProxyOptionsRequired()
     {
-        schema.validate("proxy.route.topic.required.invalid.yaml");
+        schema.validate("proxy.options.required.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectProxyRouteReplyToMissing()
+    public void shouldRejectProxyCorrelationRequired()
     {
-        schema.validate("proxy.route.reply-to.required.invalid.yaml");
+        schema.validate("proxy.correlation.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyCorrelationTopicsRequired()
+    {
+        schema.validate("proxy.correlation.topics.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyCorrelationTopicsRequestsRequired()
+    {
+        schema.validate("proxy.correlation.topics.requests.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyCorrelationTopicsRepliesRequired()
+    {
+        schema.validate("proxy.correlation.topics.replies.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyCorrelationTopicsUnknown()
+    {
+        schema.validate("proxy.correlation.topics.unknown.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

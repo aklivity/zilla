@@ -20,6 +20,9 @@ import io.aklivity.zilla.config.engine.Config;
 
 public final class KafkaA2aEntryConfig extends Config
 {
+    public static final String ACKS_DEFAULT = "in_sync_replicas";
+
+    public final String acks;
     public final KafkaA2aAuthorizationConfig authorization;
 
     public static KafkaA2aEntryConfigBuilder<KafkaA2aEntryConfig> builder()
@@ -34,8 +37,10 @@ public final class KafkaA2aEntryConfig extends Config
     }
 
     KafkaA2aEntryConfig(
+        String acks,
         KafkaA2aAuthorizationConfig authorization)
     {
+        this.acks = acks;
         this.authorization = authorization;
     }
 }

@@ -22,7 +22,7 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .tasksList()
+                           .listTasks()
                                .contentLength(33)
                                .build()
                            .build()}
