@@ -692,18 +692,18 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void retain(
             Message message,
             boolean durable,
-            Runnable stored,
+            Runnable delivered,
             Runnable failed)
         {
             if ((message.flags & RETAIN_FLAG) == 0)
             {
-                stored.run();
+                routeAndDeliver(message, delivered);
             }
             else if (message.payloadLength == 0)
             {
                 if (retainedStore != null && durable)
                 {
-                    retainedStore.clear(message.topic, () -> onRetainCleared(message, stored));
+                    retainedStore.clear(message.topic, () -> onRetainCleared(message, delivered));
                 }
                 else
                 {
@@ -711,7 +711,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     {
                         retainedStore.clear(message.topic, NOOP);
                     }
-                    onRetainCleared(message, stored);
+                    onRetainCleared(message, delivered);
                 }
             }
             else
@@ -728,35 +728,44 @@ public final class MqttCacheFactory implements MqttStreamFactory
                     if (durable)
                     {
                         retainedStore.write(heap.topic, heap.flags, heap.extensionLength, body, ttl,
-                            () -> onRetainWritten(heap, stored), failed);
+                            () -> onRetainWritten(heap, message, delivered), failed);
                     }
                     else
                     {
                         retainedStore.write(heap.topic, heap.flags, heap.extensionLength, body, ttl, NOOP, NOOP);
-                        onRetainWritten(heap, stored);
+                        onRetainWritten(heap, message, delivered);
                     }
                 }
                 else
                 {
-                    onRetainWritten(heap, stored);
+                    onRetainWritten(heap, message, delivered);
                 }
             }
         }
 
         private void onRetainCleared(
             Message message,
-            Runnable stored)
+            Runnable delivered)
         {
             retained.remove(message.topic);
-            stored.run();
+            routeAndDeliver(message, delivered);
         }
 
         private void onRetainWritten(
             Message heap,
-            Runnable stored)
+            Message message,
+            Runnable delivered)
         {
             retained.put(heap.topic, heap);
-            stored.run();
+            routeAndDeliver(message, delivered);
+        }
+
+        private void routeAndDeliver(
+            Message message,
+            Runnable delivered)
+        {
+            route(message);
+            delivered.run();
         }
 
         private void publish(
@@ -813,11 +822,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             if (message.valid())
             {
-                retain(message, durable, () ->
-                {
-                    route(message);
-                    delivered.run();
-                }, failed);
+                retain(message, durable, delivered, failed);
             }
             else
             {
