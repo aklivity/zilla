@@ -23,7 +23,6 @@ import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.concurrent.Signaler.NO_CANCEL_ID;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-import java.nio.ByteOrder;
 import java.time.Clock;
 import java.time.Duration;
 import java.util.ArrayDeque;
@@ -52,14 +51,19 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.Array32FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.String16FW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.VarStringFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.RequestHeaderFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.ResponseHeaderFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ConfigResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ConfigResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.DescribeConfigsRequestCompletedFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.DescribeConfigsRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.DescribeConfigsResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.DescribeConfigsResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ResourceRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ResourceRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ResourceResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.ResourceResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.config.SynonymResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.consumer.ConsumerAssignmentMetadataFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.consumer.ConsumerAssignmentTopicUserdataFW;
@@ -71,19 +75,25 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.consumer.Con
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.consumer.ConsumerSubscriptionUserdataFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.consumer.ConsumerTopicPartitionFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.AssignmentFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.AssignmentPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.FindCoordinatorRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.FindCoordinatorResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.HeartbeatRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.HeartbeatResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.JoinGroupRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.JoinGroupRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.JoinGroupResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.LeaveGroupRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.LeaveGroupRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.LeaveGroupResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.LeaveMemberRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.LeaveMemberResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.MemberMetadataFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.MemberMetadataPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.ProtocolMetadataFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.ProtocolMetadataPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.SyncGroupRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.SyncGroupRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.group.SyncGroupResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.rebalance.ConsumerAssignmentFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.rebalance.MemberAssignmentFW;
@@ -136,18 +146,18 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
     private static final short SIGNAL_SYNC_GROUP_REQUEST = 2;
     private static final short SIGNAL_HEARTBEAT_REQUEST = 3;
     private static final short DESCRIBE_CONFIGS_API_KEY = 32;
-    private static final short DESCRIBE_CONFIGS_API_VERSION = 1;
+    private static final short DESCRIBE_CONFIGS_API_VERSION = 4;
     private static final byte RESOURCE_TYPE_BROKER = 4;
     private static final short FIND_COORDINATOR_API_KEY = 10;
-    private static final short FIND_COORDINATOR_API_VERSION = 1;
+    private static final short FIND_COORDINATOR_API_VERSION = 3;
     private static final short JOIN_GROUP_API_KEY = 11;
-    private static final short JOIN_GROUP_VERSION = 5;
+    private static final short JOIN_GROUP_VERSION = 6;
     private static final short SYNC_GROUP_API_KEY = 14;
-    private static final short SYNC_GROUP_VERSION = 3;
+    private static final short SYNC_GROUP_VERSION = 4;
     private static final short LEAVE_GROUP_API_KEY = 13;
-    private static final short LEAVE_GROUP_VERSION = 3;
+    private static final short LEAVE_GROUP_VERSION = 4;
     private static final short HEARTBEAT_API_KEY = 12;
-    private static final short HEARTBEAT_VERSION = 3;
+    private static final short HEARTBEAT_VERSION = 4;
 
     private static final byte DESCRIBE_CONFIG_INCLUDE_SYNONYMS = (byte) 0x01;
     private static final byte DESCRIBE_CONFIG_EXCLUDE_SYNONYMS = (byte) 0x00;
@@ -188,17 +198,23 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
     private final RequestHeaderFW.Builder requestHeaderRW = new RequestHeaderFW.Builder();
     private final DescribeConfigsRequestFW.Builder describeConfigsRequestRW = new DescribeConfigsRequestFW.Builder();
     private final ResourceRequestFW.Builder resourceRequestRW = new ResourceRequestFW.Builder();
-    private final String16FW.Builder configNameRW = new String16FW.Builder(ByteOrder.BIG_ENDIAN);
+    private final VarStringFW.Builder configNameRW = new VarStringFW.Builder();
+    private final ResourceRequestPart2FW.Builder resourceRequestPart2RW = new ResourceRequestPart2FW.Builder();
     private final DescribeConfigsRequestCompletedFW.Builder describeConfigsRequestCompletedRW =
         new DescribeConfigsRequestCompletedFW.Builder();
     private final FindCoordinatorRequestFW.Builder findCoordinatorRequestRW = new FindCoordinatorRequestFW.Builder();
     private final JoinGroupRequestFW.Builder joinGroupRequestRW = new JoinGroupRequestFW.Builder();
     private final ProtocolMetadataFW.Builder protocolMetadataRW = new ProtocolMetadataFW.Builder();
+    private final ProtocolMetadataPart2FW.Builder protocolMetadataPart2RW = new ProtocolMetadataPart2FW.Builder();
+    private final JoinGroupRequestPart2FW.Builder joinGroupRequestPart2RW = new JoinGroupRequestPart2FW.Builder();
     private final SyncGroupRequestFW.Builder syncGroupRequestRW = new SyncGroupRequestFW.Builder();
     private final AssignmentFW.Builder assignmentRW = new AssignmentFW.Builder();
+    private final AssignmentPart2FW.Builder assignmentPart2RW = new AssignmentPart2FW.Builder();
+    private final SyncGroupRequestPart2FW.Builder syncGroupRequestPart2RW = new SyncGroupRequestPart2FW.Builder();
     private final HeartbeatRequestFW.Builder heartbeatRequestRW = new HeartbeatRequestFW.Builder();
     private final LeaveGroupRequestFW.Builder leaveGroupRequestRW = new LeaveGroupRequestFW.Builder();
     private final LeaveMemberRequestFW.Builder leaveMemberRequestRW = new LeaveMemberRequestFW.Builder();
+    private final LeaveGroupRequestPart2FW.Builder leaveGroupRequestPart2RW = new LeaveGroupRequestPart2FW.Builder();
     private final ConsumerSubscriptionMetadataFW.Builder groupSubscriptionMetadataRW =
         new ConsumerSubscriptionMetadataFW.Builder();
     private final ConsumerAssignmentMetadataFW.Builder assignmentMetadataRW = new ConsumerAssignmentMetadataFW.Builder();
@@ -218,11 +234,16 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
     private final ResourceResponseFW resourceResponseRO = new ResourceResponseFW();
     private final ConfigResponseFW configResponseRO = new ConfigResponseFW();
     private final SynonymResponseFW synonymResponseRO = new SynonymResponseFW();
+    private final ConfigResponsePart2FW configResponsePart2RO = new ConfigResponsePart2FW();
+    private final ResourceResponsePart2FW resourceResponsePart2RO = new ResourceResponsePart2FW();
+    private final DescribeConfigsResponsePart2FW describeConfigsResponsePart2RO = new DescribeConfigsResponsePart2FW();
     private final ResponseHeaderFW responseHeaderRO = new ResponseHeaderFW();
     private final DescribeConfigsResponseFW describeConfigsResponseRO = new DescribeConfigsResponseFW();
     private final FindCoordinatorResponseFW findCoordinatorResponseRO = new FindCoordinatorResponseFW();
     private final JoinGroupResponseFW joinGroupResponseRO = new JoinGroupResponseFW();
     private final MemberMetadataFW memberMetadataRO = new MemberMetadataFW();
+    private final MemberMetadataPart2FW memberMetadataPart2RO = new MemberMetadataPart2FW();
+    private final OctetsFW syncAssignmentRO = new OctetsFW();
     private final SyncGroupResponseFW syncGroupResponseRO = new SyncGroupResponseFW();
     private final HeartbeatResponseFW heartbeatResponseRO = new HeartbeatResponseFW();
     private final LeaveGroupResponseFW leaveGroupResponseRO = new LeaveGroupResponseFW();
@@ -818,6 +839,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             if (length >= responseHeader.sizeof() + responseSize)
             {
+                final int responseLimit = responseHeader.limit() + responseSize;
                 progress = responseHeader.limit();
 
                 final DescribeConfigsResponseFW describeConfigsResponse =
@@ -847,10 +869,12 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
                     if (errorCode != ERROR_NONE || !client.delegate.nodeId.equals(resourceName))
                     {
                         client.onDecodeResource(traceId, client.authorization, errorCode, resourceName);
+                        progress = responseLimit;
+                        break decode;
                     }
                     else
                     {
-                        final int configCount = resource.configCount();
+                        final int configCount = Math.max(resource.configCount(), 0);
                         configs.clear();
                         for (int configIndex = 0; configIndex < configCount; configIndex++)
                         {
@@ -864,7 +888,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
                             final String name = config.name().asString();
                             final String value = config.value().asString();
-                            final int synonymsCount = config.synonyms();
+                            final int synonymsCount = Math.max(config.synonyms(), 0);
 
                             configs.put(name, value);
 
@@ -884,11 +908,36 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
                                 configs.put(synonymName, synonymValue);
                             }
+
+                            final ConfigResponsePart2FW configPart2 = configResponsePart2RO.tryWrap(buffer, progress, limit);
+                            if (configPart2 == null)
+                            {
+                                break decode;
+                            }
+
+                            progress = configPart2.limit();
                         }
+
+                        final ResourceResponsePart2FW resourcePart2 = resourceResponsePart2RO.tryWrap(buffer, progress, limit);
+                        if (resourcePart2 == null)
+                        {
+                            break decode;
+                        }
+
+                        progress = resourcePart2.limit();
 
                         client.onDecodeDescribeResponse(traceId, configs);
                     }
                 }
+
+                final DescribeConfigsResponsePart2FW responsePart2 =
+                    describeConfigsResponsePart2RO.tryWrap(buffer, progress, limit);
+                if (responsePart2 == null)
+                {
+                    break decode;
+                }
+
+                progress = responsePart2.limit();
             }
         }
 
@@ -1063,6 +1112,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
             if (length >= responseHeader.sizeof() + responseSize)
             {
                 progress = responseHeader.limit();
+                final int responseLimit = progress + responseSize;
 
                 final JoinGroupResponseFW joinGroupResponse =
                     joinGroupResponseRO.tryWrap(buffer, progress, limit);
@@ -1099,16 +1149,22 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
                     for (int i = 0; i < joinGroupResponse.memberCount(); i++)
                     {
                         final MemberMetadataFW memberMetadata = memberMetadataRO.tryWrap(buffer, progress, limit);
-                        if (memberMetadata != null)
-                        {
-                            client.members.add(new MemberProtocol(
-                                memberMetadata.memberId().asString(), memberMetadata.metadata()));
-                            progress = memberMetadata.limit();
-                        }
-                        else
+                        if (memberMetadata == null)
                         {
                             break decode;
                         }
+
+                        final int metadataLimit = memberMetadata.limit() + Math.max(memberMetadata.length(), 0);
+                        final MemberMetadataPart2FW memberMetadataPart2 =
+                            memberMetadataPart2RO.tryWrap(buffer, metadataLimit, limit);
+                        if (memberMetadataPart2 == null)
+                        {
+                            break decode;
+                        }
+
+                        client.members.add(new MemberProtocol(memberMetadata.memberId().asString(),
+                            new OctetsFW().wrap(buffer, memberMetadata.limit(), metadataLimit)));
+                        progress = memberMetadataPart2.limit();
                     }
 
                     client.onJoinGroupResponse(traceId, authorization, joinGroupResponse.leader().asString(),
@@ -1120,6 +1176,8 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
                     client.decoder = decodeJoinGroupReject;
                     break;
                 }
+
+                progress = responseLimit;
             }
         }
 
@@ -1153,6 +1211,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
             if (length >= responseHeader.sizeof() + responseSize)
             {
                 progress = responseHeader.limit();
+                final int responseLimit = progress + responseSize;
 
                 final SyncGroupResponseFW syncGroupResponse =
                     syncGroupResponseRO.tryWrap(buffer, progress, limit);
@@ -1172,7 +1231,8 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
                     client.onSyncGroupRebalance(traceId, authorization);
                     break;
                 case ERROR_NONE:
-                    client.onSyncGroupResponse(traceId, authorization, syncGroupResponse.assignment());
+                    client.onSyncGroupResponse(traceId, authorization, syncAssignmentRO.wrap(buffer, syncGroupResponse.limit(),
+                        syncGroupResponse.limit() + Math.max(syncGroupResponse.assignmentLength(), 0)));
                     break;
                 default:
                     client.onDecodeResponseErrorCode(traceId, client.originId, SYNC_GROUP_API_KEY, SYNC_GROUP_VERSION, errorCode);
@@ -1180,6 +1240,8 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
                     client.decoder = decodeCoordinatorReject;
                     break;
                 }
+
+                progress = responseLimit;
             }
         }
 
@@ -1276,6 +1338,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
             if (length >= responseHeader.sizeof() + responseSize)
             {
                 progress = responseHeader.limit();
+                final int responseLimit = progress + responseSize;
 
                 final LeaveGroupResponseFW leaveGroupResponse =
                     leaveGroupResponseRO.tryWrap(buffer, progress, limit);
@@ -1325,6 +1388,8 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
                     client.errorCode = errorCode;
                     client.decoder = decodeCoordinatorReject;
                 }
+
+                progress = responseLimit;
             }
         }
 
@@ -2294,8 +2359,10 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             final FindCoordinatorRequestFW findCoordinatorRequest =
                 findCoordinatorRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                    .taggedFields(0)
                     .key(delegate.groupId)
                     .keyType(GROUP_KEY_TYPE)
+                    .trailingTaggedFields(0)
                     .build();
 
             encodeProgress = findCoordinatorRequest.limit();
@@ -2532,7 +2599,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
             long traceId,
             long authorization,
             int nodeId,
-            String16FW host,
+            VarStringFW host,
             int port)
         {
             nextResponseId++;
@@ -3064,6 +3131,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             final DescribeConfigsRequestFW describeConfigsRequest =
                 describeConfigsRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                    .taggedFields(0)
                     .resourceCount(1)
                     .build();
 
@@ -3079,16 +3147,25 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             for (String config : configs.keySet())
             {
-                final String16FW configName = configNameRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                final VarStringFW configName = configNameRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
                     .set(config, UTF_8)
                     .build();
 
                 encodeProgress = configName.limit();
             }
 
+            final ResourceRequestPart2FW resourceRequestPart2 =
+                resourceRequestPart2RW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                    .taggedFields(0)
+                    .build();
+
+            encodeProgress = resourceRequestPart2.limit();
+
             final DescribeConfigsRequestCompletedFW requestCompleted =
                 describeConfigsRequestCompletedRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
                     .includeSynonyms(includeSynonyms)
+                    .includeDocumentation(0)
+                    .taggedFields(0)
                     .build();
 
             encodeProgress = requestCompleted.limit();
@@ -3857,6 +3934,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             final JoinGroupRequestFW joinGroupRequest =
                 joinGroupRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                    .taggedFields(0)
                     .groupId(delegate.groupId)
                     .sessionTimeoutMillis(delegate.timeout)
                     .rebalanceTimeoutMillis((int) rebalanceTimeout.toMillis())
@@ -3876,10 +3954,22 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
             final ProtocolMetadataFW protocolMetadata =
                 protocolMetadataRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
                     .name(delegate.protocol)
-                    .metadata(extBuffer, 0, metadataLimit)
+                    .metadataLength(metadataLimit)
                     .build();
 
-            encodeProgress = protocolMetadata.limit();
+            encodeBuffer.putBytes(protocolMetadata.limit(), extBuffer, 0, metadataLimit);
+
+            final ProtocolMetadataPart2FW protocolMetadataPart2 =
+                protocolMetadataPart2RW.wrap(encodeBuffer, protocolMetadata.limit() + metadataLimit, encodeLimit)
+                    .taggedFields(0)
+                    .build();
+
+            final JoinGroupRequestPart2FW joinGroupRequestPart2 =
+                joinGroupRequestPart2RW.wrap(encodeBuffer, protocolMetadataPart2.limit(), encodeLimit)
+                    .taggedFields(0)
+                    .build();
+
+            encodeProgress = joinGroupRequestPart2.limit();
 
             final int requestId = nextRequestId++;
             final int requestSize = encodeProgress - encodeOffset - RequestHeaderFW.FIELD_OFFSET_API_KEY;
@@ -4903,6 +4993,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             final SyncGroupRequestFW syncGroupRequest =
                 syncGroupRequestRW.wrap(encodeBuffer, encodeProgress.get(), encodeLimit)
+                    .taggedFields(0)
                     .groupId(delegate.groupId)
                     .generatedId(generationId)
                     .memberId(memberId)
@@ -4926,13 +5017,21 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
                     int newProgressOffset = doGenerateAssignmentMetadata(topicPartitions, assignmentTopicsUserdataRW,
                         progressOffset.get());
+                    final int assignmentLength = newProgressOffset - progressOffset.get();
                     final AssignmentFW memberAssignment =
                         assignmentRW.wrap(encodeBuffer, encodeProgress.get(), encodeLimit)
-                            .memberId(a.memberId())
-                            .value(extBuffer, progressOffset.get(), newProgressOffset)
+                            .memberId(a.memberId().asString())
+                            .length(assignmentLength)
                             .build();
 
-                    encodeProgress.set(memberAssignment.limit());
+                    encodeBuffer.putBytes(memberAssignment.limit(), extBuffer, progressOffset.get(), assignmentLength);
+
+                    final AssignmentPart2FW memberAssignmentPart2 =
+                        assignmentPart2RW.wrap(encodeBuffer, memberAssignment.limit() + assignmentLength, encodeLimit)
+                            .taggedFields(0)
+                            .build();
+
+                    encodeProgress.set(memberAssignmentPart2.limit());
                     progressOffset.set(newProgressOffset);
                 });
             }
@@ -4943,12 +5042,24 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
                     final AssignmentFW groupAssignment =
                         assignmentRW.wrap(encodeBuffer, encodeProgress.get(), encodeLimit)
                             .memberId(m.memberId)
-                            .value(EMPTY_OCTETS)
+                            .length(0)
                             .build();
 
-                    encodeProgress.set(groupAssignment.limit());
+                    final AssignmentPart2FW groupAssignmentPart2 =
+                        assignmentPart2RW.wrap(encodeBuffer, groupAssignment.limit(), encodeLimit)
+                            .taggedFields(0)
+                            .build();
+
+                    encodeProgress.set(groupAssignmentPart2.limit());
                 });
             }
+
+            final SyncGroupRequestPart2FW syncGroupRequestPart2 =
+                syncGroupRequestPart2RW.wrap(encodeBuffer, encodeProgress.get(), encodeLimit)
+                    .taggedFields(0)
+                    .build();
+
+            encodeProgress.set(syncGroupRequestPart2.limit());
 
             final int requestId = nextRequestId++;
             final int requestSize = encodeProgress.get() - encodeOffset - RequestHeaderFW.FIELD_OFFSET_API_KEY;
@@ -4990,10 +5101,12 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             final HeartbeatRequestFW heartbeatRequest =
                 heartbeatRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                    .taggedFields(0)
                     .groupId(delegate.groupId)
                     .generatedId(generationId)
                     .memberId(memberId)
                     .groupInstanceId(delegate.groupMembership.instanceId)
+                    .trailingTaggedFields(0)
                     .build();
 
             encodeProgress = heartbeatRequest.limit();
@@ -5036,6 +5149,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
 
             final LeaveGroupRequestFW leaveGroupRequest =
                 leaveGroupRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                    .taggedFields(0)
                     .groupId(delegate.groupId)
                     .memberCount(1)
                     .build();
@@ -5047,9 +5161,15 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
             final LeaveMemberRequestFW leaveMember = leaveMemberRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
                 .memberId(memberId)
                 .groupInstanceId(delegate.groupMembership.instanceId)
+                .taggedFields(0)
                 .build();
 
-            encodeProgress = leaveMember.limit();
+            final LeaveGroupRequestPart2FW leaveGroupRequestPart2 =
+                leaveGroupRequestPart2RW.wrap(encodeBuffer, leaveMember.limit(), encodeLimit)
+                    .taggedFields(0)
+                    .build();
+
+            encodeProgress = leaveGroupRequestPart2.limit();
 
             final int requestId = nextRequestId++;
             final int requestSize = encodeProgress - encodeOffset - RequestHeaderFW.FIELD_OFFSET_API_KEY;

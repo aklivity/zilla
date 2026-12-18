@@ -52,8 +52,8 @@ public class KafkaSaslAuthenticateIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/sasl.authenticate.v1/client",
-        "${net}/sasl.authenticate.v1/server"})
+        "${app}/sasl.authenticate.v2/client",
+        "${net}/sasl.authenticate.v2/server"})
     public void shouldAuthenticateSaslPlain() throws Exception
     {
         k3po.finish();

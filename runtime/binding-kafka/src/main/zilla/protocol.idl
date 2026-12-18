@@ -42,7 +42,7 @@ scope protocol
         {
             struct RecordSet
             {
-                int32 length;
+                varuint32n length;
             }
 
             struct RecordBatch
@@ -89,94 +89,142 @@ scope protocol
 
         scope config
         {
-            struct DescribeConfigsRequest
+            struct DescribeConfigsRequest // v4
             {
-              int32 resourceCount;
+                varuint32 taggedFields;
+                varuint32n resourceCount;
             }
 
             struct ResourceRequest
             {
                 int8 type;
-                string16 name;
-                int32 configNamesCount;
+                varstring name;
+                varuint32n configNamesCount;
+            }
+
+            struct ResourceRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct DescribeConfigsRequestCompleted
             {
                 uint8 includeSynonyms;
+                uint8 includeDocumentation;
+                varuint32 taggedFields;
             }
 
-            struct DescribeConfigsResponse
+            struct DescribeConfigsResponse // v4
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
-                int32 resourceCount;
+                varuint32n resourceCount;
             }
 
             struct ResourceResponse
             {
                 int16 errorCode;
-                string16 errorMessage;
+                varstring errorMessage = null;
                 int8 type;
-                string16 name;
-                int32 configCount;
+                varstring name;
+                varuint32n configCount;
             }
 
             struct ConfigResponse
             {
-                string16 name;
-                string16 value;
+                varstring name;
+                varstring value = null;
                 int8 isReadOnly;
                 int8 configSource;
                 int8 isSensitive;
-                int32 synonyms;
+                varuint32n synonyms;
             }
 
             struct SynonymResponse
             {
-                string16 name;
-                string16 value;
+                varstring name;
+                varstring value = null;
                 int8 source;
+                varuint32 taggedFields;
+            }
+
+            struct ConfigResponsePart2
+            {
+                int8 configType;
+                varstring documentation = null;
+                varuint32 taggedFields;
+            }
+
+            struct ResourceResponsePart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct DescribeConfigsResponsePart2
+            {
+                varuint32 taggedFields;
             }
         }
 
         scope fetch
         {
-            struct FetchRequest
+            struct FetchRequest // v12
             {
+                varuint32 taggedFields;
                 int32 replicaId = -1;
                 int32 maxWaitTimeMillis;
                 int32 minBytes;
                 int32 maxBytes;
                 int8 isolationLevel;
-                int32 topicCount;
+                int32 sessionId = 0;
+                int32 sessionEpoch = -1;
+                varuint32n topicCount;
             }
 
             struct TopicRequest
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct PartitionRequest
             {
                 int32 partitionId;
+                int32 currentLeaderEpoch = -1;
                 int64 fetchOffset;
+                int32 lastFetchedEpoch = -1;
                 int64 logStartOffset = -1;
                 int32 maxBytes;
+                varuint32 taggedFields;
             }
 
-            struct FetchResponse
+            struct TopicRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct FetchRequestPart2
+            {
+                varuint32n forgottenTopicCount;
+                varstring rackId;
+                varuint32 taggedFields;
+            }
+
+            struct FetchResponse // v12
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
-                int32 topicCount;
+                int16 errorCode;
+                int32 sessionId;
+                varuint32n topicCount;
             }
 
             struct TopicResponse
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct PartitionResponse
@@ -186,13 +234,40 @@ scope protocol
                 int64 highWatermark;
                 int64 lastStableOffset;
                 int64 logStartOffset;
-                int32 abortedTransactionCount;
+                varuint32n abortedTransactionCount;
             }
 
             struct TransactionResponse
             {
                 int64 producerId;
                 int64 firstOffset;
+                varuint32 taggedFields;
+            }
+
+            struct PartitionResponsePart2
+            {
+                int32 preferredReadReplica;
+            }
+
+            struct TaggedFieldsResponse
+            {
+                varuint32 count;
+            }
+
+            struct TaggedFieldResponse
+            {
+                varuint32 tag;
+                varuint32 size;
+            }
+
+            struct TopicResponsePart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct FetchResponsePart2
+            {
+                varuint32 taggedFields;
             }
 
             enum ControlRecordKeyType
@@ -216,36 +291,50 @@ scope protocol
                 READ_COMMITTED
             }
 
-            struct OffsetsRequest // version 2
+            struct OffsetsRequest // v6
             {
+                varuint32 taggedFields;
                 int32 replicaId = -1;
                 IsolationLevel isolationLevel;
-                int32 topicCount;
+                varuint32n topicCount;
             }
 
             struct OffsetsTopicRequest
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct OffsetsPartitionRequest
             {
                 int32 partitionId;
+                int32 currentLeaderEpoch = -1;
                 int64 timestamp = -2;
+                varuint32 taggedFields;
+            }
+
+            struct OffsetsTopicRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct OffsetsRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct OffsetsResponse
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
-                int32 topicCount;
+                varuint32n topicCount;
             }
 
             struct OffsetsTopicResponse
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct OffsetsPartitionResponse
@@ -254,94 +343,67 @@ scope protocol
                 int16 errorCode;
                 int64 timestamp;
                 int64 offset;
-            }
-        }
-
-        scope metadata
-        {
-            struct MetadataRequest
-            {
-                int32 topicCount = 1;
-                string16 topicName;   // TODO: string array
-                int8 allow_auto_topic_creation = 0;
+                int32 leaderEpoch;
+                varuint32 taggedFields;
             }
 
-            struct MetadataResponse
+            struct OffsetsTopicResponsePart2
             {
-                int32 correlationId;
-                int32 throttleTimeMillis;
-                int32 brokerCount;
+                varuint32 taggedFields;
             }
 
-            struct BrokerMetadata
+            struct OffsetsResponsePart2
             {
-                int32 nodeId;
-                string16 host;
-                int32 port;
-                string16 rack; // = null
-            }
-
-            struct MetadataResponsePart2
-            {
-                string16 clusterId;
-                int32 controllerId;
-                int32 topicCount;
-            }
-
-            struct TopicMetadata
-            {
-                int16 errorCode;
-                string16 topic;
-                int8 isInternal;
-                int32 partitionCount;
-            }
-
-            struct PartitionMetadata
-            {
-                int16 errorCode;
-                int32 partitionId;
-                int32 leader;
-                int32 replicaCount;
-                int32[replicaCount] replicas = null;
-                int32 inSyncReplicasCount;
-                int32[inSyncReplicasCount] inSyncReplicas = null;
-                int32 offlineReplicasCount;
-                int32[offlineReplicasCount] offlineReplicas = null;
+                varuint32 taggedFields;
             }
         }
 
         scope produce
         {
-            struct ProduceRequest // v3
+            struct ProduceRequest // v9
             {
-                string16 transactionalId;
+                varuint32 taggedFields;
+                varstring transactionalId = null;
                 int16 acks;
                 int32 timeout;
-                int32 topicCount;
+                varuint32n topicCount;
             }
 
             struct ProduceTopicRequest
             {
-                string16 topic;
-                int32 partitionCount;
+                varstring topic;
+                varuint32n partitionCount;
             }
 
             struct ProducePartitionRequest
             {
                 int32 partitionId;
-                int32 recordSetLength;
+                varuint32n recordSetLength;
             }
 
-            struct ProduceResponse // v3
+            struct ProduceRequestTrailer
+            {
+                varuint32 partitionTaggedFields;
+                varuint32 topicTaggedFields;
+                varuint32 requestTaggedFields;
+            }
+
+            struct ProduceResponse // v9
             {
                 int32 correlationId;
-                int32 topicCount;
+                varuint32 taggedFields;
+                varuint32n topicCount;
             }
 
             struct ProduceTopicResponse
             {
-                string16 topic;
-                int32 partitionCount;
+                varstring topic;
+                varuint32n partitionCount;
+            }
+
+            struct ProduceTopicResponsePart2
+            {
+                varuint32 taggedFields;
             }
 
             struct ProducePartitionResponse
@@ -350,66 +412,109 @@ scope protocol
                 int16 errorCode;
                 int64 baseOffset;
                 int64 logAppendTime;
+                int64 logStartOffset;
+                varuint32n recordErrorCount;
+            }
+
+            struct ProduceRecordErrorResponse
+            {
+                int32 batchIndex;
+                varstring batchIndexErrorMessage = null;
+                varuint32 taggedFields;
+            }
+
+            struct ProducePartitionResponsePart2
+            {
+                varstring errorMessage = null;
+                varuint32 taggedFields;
             }
 
             struct ProduceResponseTrailer
             {
                 int32 throttleTimeMillis;
+                varuint32 taggedFields;
+            }
+        }
+
+        scope init_producer_id
+        {
+            struct InitProducerIdRequest // v2
+            {
+                varuint32 taggedFields;
+                varstring transaction = null;
+                int32 transactionTimeoutMs = 60000;
             }
 
-            struct InitProducerIdRequest
+            struct InitProducerIdRequestPart2
             {
-                string16 transaction = null;
-                int32 transactionTimeoutMs = 60000;
-                int64 producerId;
-                int16 producerEpoch;
+                varuint32 taggedFields;
             }
 
             struct InitProducerIdResponse
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
                 int64 producerId;
                 int16 producerEpoch;
             }
+
+            struct InitProducerIdResponsePart2
+            {
+                varuint32 taggedFields;
+            }
         }
 
         scope group
         {
-            struct FindCoordinatorRequest
+            struct FindCoordinatorRequest // v3
             {
-                string16 key;
+                varuint32 taggedFields;
+                varstring key;
                 int8 keyType;
+                varuint32 trailingTaggedFields;
             }
 
-            struct FindCoordinatorResponse
+            struct FindCoordinatorResponse // v3
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
-                string16 errorMessage = null;
+                varstring errorMessage = null;
                 int32 nodeId;
-                string16 host;
+                varstring host;
                 int32 port;
+                varuint32 trailingTaggedFields;
             }
 
-            struct JoinGroupRequest
+            struct JoinGroupRequest // v6
             {
-                string16 groupId;
+                varuint32 taggedFields;
+                varstring groupId;
                 int32 sessionTimeoutMillis;
                 int32 rebalanceTimeoutMillis;
-                string16 memberId;
-                string16 groupInstanceId = null;
-                string16 protocolType;
-                int32 protocolCount;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varstring protocolType;
+                varuint32n protocolCount;
             }
 
             struct ProtocolMetadata
             {
-                string16 name;
-                uint32 metadataLength;
-                octets[metadataLength] metadata;
+                varstring name;
+                varuint32n metadataLength;
+            }
+
+            struct ProtocolMetadataPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct JoinGroupRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct RangeProtocol
@@ -419,40 +524,60 @@ scope protocol
                 int32 partitionCount;
             }
 
-            struct JoinGroupResponse
+            struct JoinGroupResponse // v6
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
                 int32 generatedId;
-                string16 protocolName;
-                string16 leader;
-                string16 memberId;
-                int32 memberCount;
+                varstring protocolName;
+                varstring leader;
+                varstring memberId;
+                varuint32n memberCount;
             }
 
             struct MemberMetadata
             {
-                string16 memberId;
-                string16 groupInstanceId = null;
-                uint32 length;
-                octets[length] metadata;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varuint32n length;
             }
 
-            struct SyncGroupRequest
+            struct MemberMetadataPart2
             {
-                string16 groupId;
+                varuint32 taggedFields;
+            }
+
+            struct JoinGroupResponsePart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct SyncGroupRequest // v4
+            {
+                varuint32 taggedFields;
+                varstring groupId;
                 int32 generatedId;
-                string16 memberId;
-                string16 groupInstanceId = null;
-                int32 assignmentCount;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varuint32n assignmentCount;
             }
 
             struct Assignment
             {
-               string16 memberId;
-               int32 length;
-               octets[length] value = null;
+                varstring memberId;
+                varuint32n length;
+            }
+
+            struct AssignmentPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct SyncGroupRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct Partition
@@ -461,70 +586,94 @@ scope protocol
                 int32 offsetId;
             }
 
-            struct SyncGroupResponse
+            struct SyncGroupResponse // v4
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
-                uint32 assignmentLength;
-                octets[assignmentLength] assignment;
+                varuint32n assignmentLength;
             }
 
-            struct HeartbeatRequest
+            struct SyncGroupResponsePart2
             {
-                string16 groupId;
+                varuint32 taggedFields;
+            }
+
+            struct HeartbeatRequest // v4
+            {
+                varuint32 taggedFields;
+                varstring groupId;
                 int32 generatedId;
-                string16 memberId;
-                string16 groupInstanceId = null;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varuint32 trailingTaggedFields;
             }
 
-            struct HeartbeatResponse
+            struct HeartbeatResponse // v4
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
+                varuint32 trailingTaggedFields;
             }
 
-            struct LeaveGroupRequest
+            struct LeaveGroupRequest // v4
             {
-                string16 groupId;
-                int32 memberCount;
+                varuint32 taggedFields;
+                varstring groupId;
+                varuint32n memberCount;
             }
 
-            struct LeaveGroupResponse
+            struct LeaveGroupRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct LeaveGroupResponse // v4
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
                 int16 errorCode;
-                int32 memberCount;
+                varuint32n memberCount;
             }
 
             struct LeaveMemberRequest
             {
-                string16 memberId;
-                string16 groupInstanceId = null;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varuint32 taggedFields;
             }
 
             struct LeaveMemberResponse
             {
-                string16 memberId;
-                string16 groupInstanceId = null;
+                varstring memberId;
+                varstring groupInstanceId = null;
                 int16 errorCode;
+                varuint32 taggedFields;
             }
 
-            struct OffsetCommitRequest
+            struct LeaveGroupResponsePart2
             {
-                string16 groupId;
+                varuint32 taggedFields;
+            }
+
+            struct OffsetCommitRequest // v8
+            {
+                varuint32 taggedFields;
+                varstring groupId;
                 int32 generationId;
-                string16 memberId;
-                string16 groupInstanceId = null;
-                int32 topicCount;
+                varstring memberId;
+                varstring groupInstanceId = null;
+                varuint32n topicCount;
             }
 
             struct OffsetCommitTopicRequest
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct OffsetCommitTopicPartitionRequest
@@ -532,38 +681,62 @@ scope protocol
                 int32 partitionIndex;
                 int64 partitionOffset;
                 int32 leaderEpoch;
-                string16 metadata = null;
+                varstring metadata = null;
+                varuint32 taggedFields;
+            }
+
+            struct OffsetCommitTopicRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct OffsetCommitRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct OffsetCommitResponse
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMs;
-                int32 topicCount;
+                varuint32n topicCount;
             }
 
             struct OffsetCommitTopicResponse
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct OffsetCommitTopicPartitionResponse
             {
                 int32 partitionIndex;
                 int16 errorCode;
+                varuint32 taggedFields;
             }
 
-            struct OffsetFetchRequest
+            struct OffsetCommitTopicResponsePart2
             {
-                string16 groupId;
-                int32 topicCount;
+                varuint32 taggedFields;
+            }
+
+            struct OffsetCommitResponsePart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct OffsetFetchRequest // v6
+            {
+                varuint32 taggedFields;
+                varstring groupId;
+                varuint32n topicCount;
             }
 
             struct OffsetFetchTopicRequest
             {
-                string16 name;
-                int32 partitionsCount;
+                varstring name;
+                varuint32n partitionsCount;
             }
 
             struct OffsetFetchTopicPartitionRequest
@@ -571,17 +744,28 @@ scope protocol
                 int32 partitionIndex;
             }
 
+            struct OffsetFetchTopicRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct OffsetFetchRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
             struct OffsetFetchResponse
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
-                int32 topicCount;
+                varuint32n topicCount;
             }
 
             struct OffsetFetchTopicResponse
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct OffsetFetchPartitionResponse
@@ -589,13 +773,20 @@ scope protocol
                 int32 partitionIndex;
                 int64 committedOffset;
                 int32 committedLeaderEpoch;
-                string16 metadata = null;
+                varstring metadata = null;
                 int16 errorCode;
+                varuint32 taggedFields;
+            }
+
+            struct OffsetFetchTopicResponsePart2
+            {
+                varuint32 taggedFields;
             }
 
             struct OffsetFetchErrorResponse
             {
                 int16 code;
+                varuint32 taggedFields;
             }
         }
 
@@ -1007,42 +1198,57 @@ scope protocol
 
         scope alter_configs
         {
-            struct AlterConfigsRequest // v1
+            struct AlterConfigsRequest // v2
             {
-                int32 resourceCount;
+                varuint32 taggedFields;
+                varuint32n resourceCount;
             }
 
             struct ResourceRequest
             {
                 uint8 type;
-                string16 name;
-                int32 configCount;
+                varstring name;
+                varuint32n configCount;
             }
 
             struct ConfigRequest
             {
-                string16 name;
-                string16 value = null;
+                varstring name;
+                varstring value = null;
+                varuint32 taggedFields;
+            }
+
+            struct ResourceRequestPart2
+            {
+                varuint32 taggedFields;
             }
 
             struct AlterConfigsRequestPart2
             {
                 uint8 validate_only;
+                varuint32 taggedFields;
             }
 
             struct AlterConfigsResponse
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
-                int32 resourceCount;
+                varuint32n resourceCount;
             }
 
             struct ResourceResponse
             {
                 int16 error;
-                string16 message = null;
+                varstring message = null;
                 uint8 type;
-                string16 name;
+                varstring name;
+                varuint32 taggedFields;
+            }
+
+            struct AlterConfigsResponsePart2
+            {
+                varuint32 taggedFields;
             }
         }
 
@@ -1905,20 +2111,30 @@ scope protocol
                 string16 mechanism;
             }
 
-            struct SaslAuthenticateRequest // v1
+            struct SaslAuthenticateRequest // v2
             {
-                int32 authBytesLen;
-                octets[authBytesLen] authBytes = null;
+                varuint32 taggedFields;
+                varuint32n authBytesLen;
             }
 
-            struct SaslAuthenticateResponse // v1
+            struct SaslAuthenticateRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct SaslAuthenticateResponse // v2
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int16 errorCode;
-                string16 errorMessage;
-                int32 authBytesLen;
-                octets[authBytesLen] authBytes = null;
+                varstring errorMessage = null;
+                varuint32n authBytesLen;
+            }
+
+            struct SaslAuthenticateResponsePart2
+            {
                 int64 sessionLifetimeMs;
+                varuint32 taggedFields;
             }
         }
 

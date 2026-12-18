@@ -116,7 +116,7 @@ public final class KafkaCacheClientProduceFactory implements BindingHandler
     private static final int PRODUCE_FLUSH_SEQUENCE = -1;
 
     private static final int PRODUCE_API_KEY = 0;
-    private static final int PRODUCE_API_VERSION = 3;
+    private static final int PRODUCE_API_VERSION = 9;
 
     private static final int ERROR_RECORD_LIST_TOO_LARGE = 18;
     private static final int ERROR_KAFKA_STORAGE_ERROR = 56;

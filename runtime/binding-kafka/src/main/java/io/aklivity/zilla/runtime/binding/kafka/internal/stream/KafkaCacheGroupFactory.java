@@ -837,7 +837,7 @@ public final class KafkaCacheGroupFactory implements BindingHandler
             assert acknowledge <= sequence;
             assert sequence >= initialSeq;
 
-            initialSeq = sequence;
+            initialSeq = sequence + reserved;
 
             assert initialAck <= initialSeq;
 

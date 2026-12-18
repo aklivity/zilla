@@ -362,6 +362,16 @@ public class CacheMergedIT
     @Test
     @Configuration("cache.options.merged.yaml")
     @Specification({
+        "${app}/merged.fetch.partition.offsets.empty/client",
+        "${app}/unmerged.fetch.partition.offsets.empty/server"})
+    public void shouldFetchMergedPartitionOffsetsEmpty() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.options.merged.yaml")
+    @Specification({
         "${app}/merged.fetch.partition.offsets.earliest.overflow/client",
         "${app}/unmerged.fetch.partition.offsets.earliest/server"})
     public void shouldFetchMergedPartitionOffsetsEarliestOverflow() throws Exception

@@ -54,6 +54,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaHeaderFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaKeyFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.String16FW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.VarStringFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.RequestHeaderFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.ResponseHeaderFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.message.RecordBatchFW;
@@ -61,11 +62,15 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.message.Reco
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.message.RecordTrailerFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.ProducePartitionRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.ProducePartitionResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.ProducePartitionResponsePart2FW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.ProduceRecordErrorResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.ProduceRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.ProduceRequestTrailerFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.ProduceResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.ProduceResponseTrailerFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.ProduceTopicRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.ProduceTopicResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.produce.ProduceTopicResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.BeginFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.DataFW;
@@ -96,6 +101,7 @@ import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker implements BindingHandler
 {
     private static final int PRODUCE_REQUEST_RECORDS_OFFSET_MAX = 512;
+    private static final int PRODUCE_REQUEST_TRAILER_SIZE = 3; // partition, topic, request tagged fields
 
     private static final long RECORD_BATCH_PRODUCER_ID_NONE = -1;
     private static final int RECORD_BATCH_BASE_SEQUENCE_NONE = -1;
@@ -124,9 +130,16 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
     private static final Array32FW<KafkaHeaderFW> EMPTY_HEADERS =
         new Array32FW.Builder<>(new KafkaHeaderFW.Builder(), new KafkaHeaderFW())
         .wrap(new UnsafeBufferEx(new byte[64]), 0, 64).build();
+    private static final ProduceRequestTrailerFW PRODUCE_REQUEST_TRAILER =
+        new ProduceRequestTrailerFW.Builder()
+        .wrap(new UnsafeBufferEx(new byte[PRODUCE_REQUEST_TRAILER_SIZE]), 0, PRODUCE_REQUEST_TRAILER_SIZE)
+        .partitionTaggedFields(0)
+        .topicTaggedFields(0)
+        .requestTaggedFields(0)
+        .build();
 
     private static final short PRODUCE_API_KEY = 0;
-    private static final short PRODUCE_API_VERSION = 3;
+    private static final short PRODUCE_API_VERSION = 9;
 
     private final BeginFW beginRO = new BeginFW();
     private final DataFW dataRO = new DataFW();
@@ -163,7 +176,10 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
     private final ResponseHeaderFW responseHeaderRO = new ResponseHeaderFW();
     private final ProduceResponseFW produceResponseRO = new ProduceResponseFW();
     private final ProduceTopicResponseFW produceTopicResponseRO = new ProduceTopicResponseFW();
+    private final ProduceTopicResponsePart2FW produceTopicResponsePart2RO = new ProduceTopicResponsePart2FW();
     private final ProducePartitionResponseFW producePartitionResponseRO = new ProducePartitionResponseFW();
+    private final ProduceRecordErrorResponseFW produceRecordErrorResponseRO = new ProduceRecordErrorResponseFW();
+    private final ProducePartitionResponsePart2FW producePartitionResponsePart2RO = new ProducePartitionResponsePart2FW();
     private final ProduceResponseTrailerFW produceResponseTrailerRO = new ProduceResponseTrailerFW();
 
     private final KafkaProduceClientFlusher flushRecord = this::flushRecord;
@@ -183,6 +199,9 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
     private final KafkaProduceClientDecoder decodeProduceTopic = this::decodeProduceTopic;
     private final KafkaProduceClientDecoder decodeProducePartitions = this::decodeProducePartitions;
     private final KafkaProduceClientDecoder decodeProducePartition = this::decodeProducePartition;
+    private final KafkaProduceClientDecoder decodeProduceRecordErrors = this::decodeProduceRecordErrors;
+    private final KafkaProduceClientDecoder decodeProducePartitionTail = this::decodeProducePartitionTail;
+    private final KafkaProduceClientDecoder decodeProduceTopicTail = this::decodeProduceTopicTail;
     private final KafkaProduceClientDecoder decodeProduceResponseTrailer = this::decodeProduceResponseTrailer;
     private final KafkaProduceClientDecoder decodeIgnoreAll = this::decodeIgnoreAll;
     private final KafkaProduceClientDecoder decodeReject = this::decodeReject;
@@ -855,7 +874,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                 break decode;
             }
 
-            final String16FW topic = topicResponse.topic();
+            final VarStringFW topic = topicResponse.topic();
             final String topicName = topic.asString();
             assert client.topic.equals(topicName);
 
@@ -884,10 +903,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
     {
         if (client.decodablePartitions == 0)
         {
-            client.decodableTopics--;
-            assert client.decodableTopics >= 0;
-
-            client.decoder = decodeProduceTopics;
+            client.decoder = decodeProduceTopicTail;
         }
         else
         {
@@ -932,9 +948,113 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
             client.decodablePartitions--;
             assert client.decodablePartitions >= 0;
 
+            client.decodableRecordErrors = partition.recordErrorCount();
+
             client.onDecodeProducePartition(traceId, authorization, errorCode, partitionId, baseOffset, logAppendTime);
 
-            client.decoder = decodeProducePartitions;
+            client.decoder = decodeProduceRecordErrors;
+        }
+
+        return progress;
+    }
+
+    private int decodeProduceRecordErrors(
+        KafkaProduceStream.KafkaProduceClient client,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final int length = limit - progress;
+
+        decode:
+        if (client.decodableRecordErrors == 0)
+        {
+            client.decoder = decodeProducePartitionTail;
+        }
+        else if (length != 0)
+        {
+            final ProduceRecordErrorResponseFW recordError = produceRecordErrorResponseRO.tryWrap(buffer, progress, limit);
+            if (recordError == null)
+            {
+                break decode;
+            }
+
+            progress = recordError.limit();
+
+            client.decodableResponseBytes -= recordError.sizeof();
+            assert client.decodableResponseBytes >= 0;
+
+            client.decodableRecordErrors--;
+            assert client.decodableRecordErrors >= 0;
+        }
+
+        return progress;
+    }
+
+    private int decodeProducePartitionTail(
+        KafkaProduceStream.KafkaProduceClient client,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final int length = limit - progress;
+
+        if (length != 0)
+        {
+            final ProducePartitionResponsePart2FW partitionTail =
+                producePartitionResponsePart2RO.tryWrap(buffer, progress, limit);
+            if (partitionTail != null)
+            {
+                progress = partitionTail.limit();
+
+                client.decodableResponseBytes -= partitionTail.sizeof();
+                assert client.decodableResponseBytes >= 0;
+
+                client.decoder = decodeProducePartitions;
+            }
+        }
+
+        return progress;
+    }
+
+    private int decodeProduceTopicTail(
+        KafkaProduceStream.KafkaProduceClient client,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int progress,
+        int limit)
+    {
+        final int length = limit - progress;
+
+        if (length != 0)
+        {
+            final ProduceTopicResponsePart2FW topicTail = produceTopicResponsePart2RO.tryWrap(buffer, progress, limit);
+            if (topicTail != null)
+            {
+                progress = topicTail.limit();
+
+                client.decodableResponseBytes -= topicTail.sizeof();
+                assert client.decodableResponseBytes >= 0;
+
+                client.decodableTopics--;
+                assert client.decodableTopics >= 0;
+
+                client.decoder = decodeProduceTopics;
+            }
         }
 
         return progress;
@@ -1387,6 +1507,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
             private int decodableResponseBytes;
             private int decodableTopics;
             private int decodablePartitions;
+            private int decodableRecordErrors;
 
             private int nextResponseId;
             private final LongArrayQueue batchStartSequences = new LongArrayQueue();
@@ -2056,7 +2177,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                 encodeProgress = requestHeader.limit();
 
                 final ProduceRequestFW produceRequest = produceRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
-                        .transactionalId(TRANSACTION_ID_NONE)
+                        .taggedFields(0)
                         .acks(encodeableAckMode.value())
                         .timeout(produceMaxWaitMillis)
                         .topicCount(1)
@@ -2090,7 +2211,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                 final int encodeSizeOf = encodeProgress - encodeOffset;
                 final int requestId = nextRequestId++;
 
-                final int requestSize = encodeSizeOf - FIELD_OFFSET_API_KEY + recordBatchLength;
+                final int requestSize = encodeSizeOf - FIELD_OFFSET_API_KEY + recordBatchLength + PRODUCE_REQUEST_TRAILER_SIZE;
 
                 assert flushableRequestBytes == 0;
                 flushableRequestBytes = requestSize + FIELD_OFFSET_API_KEY;
@@ -2193,7 +2314,8 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                 int limit)
             {
                 final int maxLength = limit - offset;
-                final int maxRequestLength = flushable ? Math.min(maxLength, flushableRequestBytes) : maxLength;
+                final int flushableBatchBytes = Math.max(flushableRequestBytes - PRODUCE_REQUEST_TRAILER_SIZE, 0);
+                final int maxRequestLength = flushable ? Math.min(maxLength, flushableBatchBytes) : maxLength;
                 final int initialWin = initialMax - (int)(initialSeq - initialAck);
                 final int length = Math.max(Math.min(initialWin - initialPad, maxRequestLength), 0);
 
@@ -2221,6 +2343,9 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
                         }
                     }
                 }
+
+                final int trailerLength = flushable ? doEncodeProduceRequestTrailer(traceId, authorization, budgetId) : 0;
+                final int sentLength = length + trailerLength;
 
                 final int remaining = maxLength - length;
                 if (remaining > 0)
@@ -2267,25 +2392,56 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
 
                 if (flushable)
                 {
-                    if (encodedAckMode == KafkaAckMode.NONE && length > 0 && flushableRequestBytes == 0)
+                    if (encodedAckMode == KafkaAckMode.NONE && sentLength > 0 && flushableRequestBytes == 0)
                     {
                         onDecodeProduceResponse(traceId);
                     }
                     else if (encodeableRecordBytesDeferred > 0 && flushableRequestBytes != 0)
                     {
                         final int encodeBytesBuffered = encodeSlotLimit - encodeSlotOffset;
-                        final int encodeRequestBytesBuffered =
-                                Math.max(flushableRequestBytes - encodeableRecordBytesDeferred - 1, 0);
+                        final int encodeRequestBytesPending = encodeableRecordBytesDeferred + PRODUCE_REQUEST_TRAILER_SIZE + 1;
+                        final int encodeRequestBytesBuffered = Math.max(flushableRequestBytes - encodeRequestBytesPending, 0);
                         final int encodeNoAck = Math.max(encodeRequestBytesBuffered, encodeBytesBuffered);
                         final int noAck = (int) (stream.initialSeq - stream.initialAck);
                         stream.doAppWindow(traceId, noAck, noAck + encodeMaxBytes - encodeNoAck);
                     }
 
-                    if (length > 0 && flushableRequestBytes == 0 && encodeSlot != NO_SLOT)
+                    if (sentLength > 0 && flushableRequestBytes == 0 && encodeSlot != NO_SLOT)
                     {
                         doSignalNextRequestIfNecessary(traceId);
                     }
                 }
+            }
+
+            private int doEncodeProduceRequestTrailer(
+                long traceId,
+                long authorization,
+                long budgetId)
+            {
+                final int initialWin = initialMax - (int)(initialSeq - initialAck);
+                final int trailerPending = Math.min(flushableRequestBytes, PRODUCE_REQUEST_TRAILER_SIZE);
+                final int length = flushableRequestBytes == trailerPending
+                    ? Math.max(Math.min(initialWin - initialPad, trailerPending), 0)
+                    : 0;
+
+                if (length > 0)
+                {
+                    final int reserved = length + initialPad;
+                    final int offset = PRODUCE_REQUEST_TRAILER_SIZE - trailerPending;
+
+                    doData(network, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                            traceId, authorization, budgetId, reserved, PRODUCE_REQUEST_TRAILER.buffer(),
+                            PRODUCE_REQUEST_TRAILER.offset() + offset, length, EMPTY_OCTETS);
+
+                    initialSeq += reserved;
+
+                    assert initialAck <= initialSeq;
+
+                    flushableRequestBytes -= length;
+                    assert flushableRequestBytes >= 0;
+                }
+
+                return length;
             }
 
             private void decodeNetwork(

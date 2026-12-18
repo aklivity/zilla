@@ -34,7 +34,7 @@ import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 public class ClientOffsetFetchIT
 {
     private final K3poRule k3po = new K3poRule()
-        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/offset.fetch.v5")
+        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/offset.fetch.v6")
         .addScriptRoot("app", "io/aklivity/zilla/specs/binding/kafka/streams/application/offset.fetch");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(15, SECONDS));
@@ -97,6 +97,26 @@ public class ClientOffsetFetchIT
         "${app}/abort.during.response/client",
         "${net}/abort.during.response/server"})
     public void shouldAbortDuringResponse() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/topic.offset.info/client",
+        "${net}/retry.coordinator.load.in.progress/server"})
+    public void shouldRetryCoordinatorLoadInProgress() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/topic.offset.info/client",
+        "${net}/retry.coordinator.not.available/server"})
+    public void shouldRetryCoordinatorNotAvailable() throws Exception
     {
         k3po.finish();
     }

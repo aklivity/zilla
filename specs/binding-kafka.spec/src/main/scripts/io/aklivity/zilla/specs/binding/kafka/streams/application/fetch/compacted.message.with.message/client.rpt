@@ -124,6 +124,13 @@ connected
 read advised zilla:flush ${kafka:flushEx()
                                 .typeId(zilla:id("kafka"))
                                 .fetch()
+                                    .partition(0, 0, 2)
+                                    .build()
+                                .build()}
+
+read advised zilla:flush ${kafka:flushEx()
+                                .typeId(zilla:id("kafka"))
+                                .fetch()
                                     .partition(0, 1, 2)
                                     .build()
                                 .build()}

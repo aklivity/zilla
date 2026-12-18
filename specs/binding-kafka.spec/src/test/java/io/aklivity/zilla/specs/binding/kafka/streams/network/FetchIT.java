@@ -31,7 +31,7 @@ import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 public class FetchIT
 {
     private final K3poRule k3po = new K3poRule()
-        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/fetch.v5");
+        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/fetch.v12");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(10, SECONDS));
 

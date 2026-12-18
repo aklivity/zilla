@@ -32,7 +32,7 @@ public class GroupSaslIT
 {
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("net",
-            "io/aklivity/zilla/specs/binding/kafka/streams/network/group.sasl.f1.j5.s3.l3.h3.handshake.v1");
+            "io/aklivity/zilla/specs/binding/kafka/streams/network/group.sasl.f3.j6.s4.l4.h4.handshake.v1");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(5, SECONDS));
 

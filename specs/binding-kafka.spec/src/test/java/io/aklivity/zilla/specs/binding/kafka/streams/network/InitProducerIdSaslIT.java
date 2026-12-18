@@ -31,7 +31,7 @@ public class InitProducerIdSaslIT
 {
     private final K3poRule k3po = new K3poRule()
         .addScriptRoot("net",
-            "io/aklivity/zilla/specs/binding/kafka/streams/network/init.producer.id.v4.sasl.handshake.v1");
+            "io/aklivity/zilla/specs/binding/kafka/streams/network/init.producer.id.v2.sasl.handshake.v1");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(5, SECONDS));
 

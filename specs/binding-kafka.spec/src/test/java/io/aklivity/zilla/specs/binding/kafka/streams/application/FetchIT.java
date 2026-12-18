@@ -130,6 +130,15 @@ public class FetchIT
 
     @Test
     @Specification({
+        "${app}/partition.offset.earliest.empty/client",
+        "${app}/partition.offset.earliest.empty/server"})
+    public void shouldRequestPartitionOffsetEarliestEmpty() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/partition.offset.latest/client",
         "${app}/partition.offset.latest/server"})
     public void shouldRequestPartitionOffsetLatest() throws Exception

@@ -122,3 +122,67 @@ decode slot size, and is complete once the headers arrive on the FIN frame.
   broker answers a release for a lapsed or reacquired record with an invalid
   record state error that does not affect the member, and the client factory
   has already cleared the offset from its in-flight set
+
+## Fetch offset fields: next versus last
+
+`KafkaOffset` carries `partitionOffset`, `stableOffset` and `latestOffset`. The Kafka wire values
+`highWatermark` and `lastStableOffset` are the next offset to be written, so the client converts them
+once, at the wire boundary (`KafkaClientFetchFactory`), to the last available offset. Everywhere else the
+meaning of a field is fixed by the frame it travels in:
+
+| Frame | `partitionOffset` | `stableOffset`, `latestOffset` |
+| --- | --- | --- |
+| BEGIN request | next offset to read, or a sentinel (`LIVE` -1, `HISTORICAL` -2) | sentinel |
+| BEGIN reply | next offset actually fetched | last available offset |
+| DATA | offset of the record itself | last available offset |
+| FLUSH | last offset covered, inclusive; -1 when nothing is covered yet | last available offset |
+| merged `progress` | next offset to read (SSE, gRPC and HTTP ids carry this value unchanged) | last available offset |
+
+- The cache fanouts (`KafkaCacheServerFetchFactory`, `KafkaCacheClientFetchFactory`) keep one
+  `partitionOffset` that always means last covered: BEGIN stores the reply offset minus one, DATA stores the
+  record offset, FLUSH stores the flushed offset. A member stream tracks the next offset it has still to send,
+  which is the fanout value plus one.
+- A cursor position is a next offset, so a gap skip advances to the fanout value plus one. That is only
+  correct while the fanout value means last covered.
+- An empty partition is a flush of `first available offset - 1`, which is -1 when the partition starts at 0.
+- The merged factory converts the other way: a member flush covers up to its value, so merged `progress` becomes the flushed
+  offset plus one, and a DATA frame sets it to the record offset plus one. A partition that is empty from offset 0 therefore
+  reports progress 0, never the -1 `LIVE` sentinel.
+
+## Kafka API versions sent by the client
+
+The `client` binding sends one fixed version of each Kafka API and does not
+negotiate it: the first flexible (KIP-482) version, so that every request and
+response uses compact strings, compact arrays and tagged fields. The version
+is pinned by the network scripts, which match the request header and body
+byte for byte; a client that sends another version fails the scripts, so a
+version change is a spec change first: rename the script folder, rewrite the
+frames, then change the factory.
+
+| API | Version | Pinned by (specs `streams/network`) |
+| --- | --- | --- |
+| Metadata | 9 | `metadata.v9` |
+| Produce | 9 | `produce.v9` |
+| Fetch | 12 | `fetch.v12` |
+| ListOffsets | 6 | `fetch.v12/partition.offset.*` |
+| InitProducerId | 2 | `init.producer.id.v2` |
+| OffsetFetch | 6 | `offset.fetch.v6` |
+| OffsetCommit | 8 | `offset.commit.v8` |
+| FindCoordinator, JoinGroup, SyncGroup, Heartbeat, LeaveGroup | 3, 6, 4, 4, 4 | `group.f3.j6.s4.l4.h4` |
+| DescribeConfigs | 4 | `describe.configs.v4` |
+| AlterConfigs | 2 | `alter.configs.v2` |
+| CreateTopics | 7 | `create.topics.v7` |
+| DeleteTopics | 6 | `delete.topics.v6` |
+| DescribeCluster | 0 | `describe.cluster.v0` |
+| SaslAuthenticate | 2 | every `*.sasl.handshake.v1` folder |
+| SaslHandshake | 1 (the latest; the API has no flexible version) | `sasl.handshake.v1`, `*.sasl.handshake.v1` |
+
+- The `*.sasl.handshake.v1` folders repeat each API's scenario behind
+  SaslHandshake v1 and SaslAuthenticate v2, with the same version in the
+  folder name.
+- The explicit `api` stream (`KafkaClientApiFactory`) sends the version the
+  application asks for; its scripts name the version they use
+  (`sasl.authenticate.v2`, `create.topics.v7.authorized`), and the ApiVersions
+  response in those scripts advertises the maximum the client may use.
+- ApiVersions is requested at version 0 by the explicit `api` and share
+  factories; the response carries no flexible fields at that version.

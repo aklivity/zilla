@@ -42,8 +42,10 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.ResponseHead
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.alter_configs.AlterConfigsRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.alter_configs.AlterConfigsRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.alter_configs.AlterConfigsResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.alter_configs.AlterConfigsResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.alter_configs.ConfigRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.alter_configs.ResourceRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.alter_configs.ResourceRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.alter_configs.ResourceResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.BeginFW;
@@ -79,7 +81,7 @@ public final class KafkaClientAlterConfigsFactory extends KafkaClientSaslHandsha
     private static final Consumer<OctetsFW.Builder> EMPTY_EXTENSION = ex -> {};
 
     private static final short ALTER_CONFIGS_API_KEY = 33;
-    private static final short ALTER_CONFIGS_API_VERSION = 1;
+    private static final short ALTER_CONFIGS_API_VERSION = 2;
 
     private final BeginFW beginRO = new BeginFW();
     private final DataFW dataRO = new DataFW();
@@ -105,11 +107,13 @@ public final class KafkaClientAlterConfigsFactory extends KafkaClientSaslHandsha
     private final AlterConfigsRequestFW.Builder alterConfigsRequestRW = new AlterConfigsRequestFW.Builder();
     private final ResourceRequestFW.Builder resourceRequestRW = new ResourceRequestFW.Builder();
     private final ConfigRequestFW.Builder configRequestRW = new ConfigRequestFW.Builder();
+    private final ResourceRequestPart2FW.Builder resourceRequestPart2RW = new ResourceRequestPart2FW.Builder();
     private final AlterConfigsRequestPart2FW.Builder alterConfigsRequestPart2RW = new AlterConfigsRequestPart2FW.Builder();
 
     private final ResponseHeaderFW responseHeaderRO = new ResponseHeaderFW();
     private final AlterConfigsResponseFW alterConfigsResponseRO = new AlterConfigsResponseFW();
     private final ResourceResponseFW resourceResponseRO = new ResourceResponseFW();
+    private final AlterConfigsResponsePart2FW alterConfigsResponsePart2RO = new AlterConfigsResponsePart2FW();
 
     private final KafkaAlterConfigsClientDecoder decodeSaslHandshakeResponse = this::decodeSaslHandshakeResponse;
     private final KafkaAlterConfigsClientDecoder decodeSaslHandshake = this::decodeSaslHandshake;
@@ -525,7 +529,7 @@ public final class KafkaClientAlterConfigsFactory extends KafkaClientSaslHandsha
                 break decode;
             }
 
-            progress = alterConfigsResponse.limit();
+            int resourceProgress = alterConfigsResponse.limit();
 
             final int topicCount = alterConfigsResponse.resourceCount();
             final int throttle = alterConfigsResponse.throttleTimeMillis();
@@ -533,14 +537,13 @@ public final class KafkaClientAlterConfigsFactory extends KafkaClientSaslHandsha
             responseTopics.clear();
             for (int topicIndex = 0; topicIndex < topicCount; topicIndex++)
             {
-                final ResourceResponseFW resource = resourceResponseRO.tryWrap(buffer, progress, limit);
+                final ResourceResponseFW resource = resourceResponseRO.tryWrap(buffer, resourceProgress, limit);
                 if (resource == null)
                 {
-                    client.decoder = decodeIgnoreAll;
                     break decode;
                 }
 
-                progress = resource.limit();
+                resourceProgress = resource.limit();
 
                 responseTopics.add(new AlterConfigsResponseInfo(
                     resource.error(),
@@ -548,6 +551,15 @@ public final class KafkaClientAlterConfigsFactory extends KafkaClientSaslHandsha
                     KafkaResourceType.valueOf(resource.type()),
                     resource.name().asString()));
             }
+
+            final AlterConfigsResponsePart2FW alterConfigsResponsePart2 =
+                alterConfigsResponsePart2RO.tryWrap(buffer, resourceProgress, limit);
+            if (alterConfigsResponsePart2 == null)
+            {
+                break decode;
+            }
+
+            progress = alterConfigsResponsePart2.limit();
 
             client.onDecodeAlterConfigsResponse(traceId, authorization, throttle, responseTopics);
         }
@@ -1266,6 +1278,7 @@ public final class KafkaClientAlterConfigsFactory extends KafkaClientSaslHandsha
 
             final AlterConfigsRequestFW alterConfigsRequest =
                 alterConfigsRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                    .taggedFields(0)
                     .resourceCount(request.resources().size())
                     .build();
 
@@ -1286,15 +1299,24 @@ public final class KafkaClientAlterConfigsFactory extends KafkaClientSaslHandsha
                     ConfigRequestFW configRequest = configRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
                         .name(config.name)
                         .value(config.value)
+                        .taggedFields(0)
                         .build();
 
                     encodeProgress = configRequest.limit();
                 }
+
+                final ResourceRequestPart2FW resourceRequestPart2 =
+                    resourceRequestPart2RW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                        .taggedFields(0)
+                        .build();
+
+                encodeProgress = resourceRequestPart2.limit();
             }
 
             AlterConfigsRequestPart2FW alterConfigsRequestPart2 = alterConfigsRequestPart2RW
                 .wrap(encodeBuffer, encodeProgress, encodeLimit)
                 .validate_only(request.validateOnly)
+                .taggedFields(0)
                 .build();
 
             encodeProgress = alterConfigsRequestPart2.limit();

@@ -34,7 +34,7 @@ import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 public class ClientOffsetCommitIT
 {
     private final K3poRule k3po = new K3poRule()
-        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/offset.commit.v7")
+        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/offset.commit.v8")
         .addScriptRoot("app", "io/aklivity/zilla/specs/binding/kafka/streams/application/offset.commit");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(15, SECONDS));
@@ -164,6 +164,26 @@ public class ClientOffsetCommitIT
         "${app}/update.topic.partition.offsets/client",
         "${net}/update.topic.partition.offsets.fragmented/server"})
     public void shouldUpdateTopicPartitionOffsetsFragmentedResponse() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/update.topic.partition.offset/client",
+        "${net}/retry.coordinator.load.in.progress/server"})
+    public void shouldRetryCoordinatorLoadInProgress() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/update.topic.partition.offset/client",
+        "${net}/retry.coordinator.not.available/server"})
+    public void shouldRetryCoordinatorNotAvailable() throws Exception
     {
         k3po.finish();
     }

@@ -54,7 +54,7 @@ write advise zilla:flush ${kafka:flushEx()
                                .merged()
                                 .fetch()
                                   .fetch()
-                                   .progress(0, 2, 2, 2)
+                                   .progress(0, 3, 2, 2)
                                    .build()
                                .build()}
 

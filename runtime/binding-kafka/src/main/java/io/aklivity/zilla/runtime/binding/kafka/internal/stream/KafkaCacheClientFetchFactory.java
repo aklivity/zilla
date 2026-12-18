@@ -1022,7 +1022,7 @@ public final class KafkaCacheClientFetchFactory implements BindingHandler
             assert partitionOffset >= 0 && partitionOffset >= this.partitionOffset;
             assert stableOffset <= latestOffset;
 
-            this.partitionOffset = partitionOffset;
+            this.partitionOffset = partitionOffset - 1L;
             this.stableOffset = stableOffset;
             this.latestOffset = latestOffset;
 

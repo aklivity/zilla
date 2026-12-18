@@ -240,6 +240,15 @@ public class MergedIT
 
     @Test
     @Specification({
+        "${app}/merged.fetch.partition.offsets.empty/client",
+        "${app}/merged.fetch.partition.offsets.empty/server"})
+    public void shouldFetchMergedPartitionOffsetsEmpty() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/merged.fetch.partition.offsets.earliest.overflow/client",
         "${app}/merged.fetch.partition.offsets.earliest.overflow/server"})
     public void shouldFetchMergedPartitionOffsetsEarliestOverflow() throws Exception
@@ -579,6 +588,15 @@ public class MergedIT
         "${app}/unmerged.fetch.partition.offsets.earliest/client",
         "${app}/unmerged.fetch.partition.offsets.earliest/server"})
     public void shouldFetchUnmergedPartitionOffsetsEarliest() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/unmerged.fetch.partition.offsets.empty/client",
+        "${app}/unmerged.fetch.partition.offsets.empty/server"})
+    public void shouldFetchUnmergedPartitionOffsetsEmpty() throws Exception
     {
         k3po.finish();
     }

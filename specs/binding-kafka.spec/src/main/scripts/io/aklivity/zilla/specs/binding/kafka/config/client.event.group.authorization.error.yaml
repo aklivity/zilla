@@ -29,7 +29,7 @@ telemetry:
           - qname: test:app0
             id: binding.kafka.group.authorization.failed
             name: BINDING_KAFKA_GROUP_AUTHORIZATION_FAILED
-            message: "FindCoordinator (Version: 1) Group authorization failed."
+            message: "FindCoordinator (Version: 3) Group authorization failed."
           - qname: engine:events
             id: engine.stopped
             name: ENGINE_STOPPED

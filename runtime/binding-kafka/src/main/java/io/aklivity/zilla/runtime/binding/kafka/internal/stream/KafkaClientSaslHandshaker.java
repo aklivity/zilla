@@ -39,7 +39,9 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.String16FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.RequestHeaderFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.ResponseHeaderFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslAuthenticateRequestFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslAuthenticateRequestPart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslAuthenticateResponseFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslAuthenticateResponsePart2FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslHandshakeMechanismResponseFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslHandshakeRequestFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.codec.sasl.SaslHandshakeResponseFW;
@@ -56,7 +58,7 @@ public abstract class KafkaClientSaslHandshaker
     private static final short SASL_HANDSHAKE_API_VERSION = 1;
 
     private static final short SASL_AUTHENTICATE_API_KEY = 36;
-    private static final short SASL_AUTHENTICATE_API_VERSION = 1;
+    private static final short SASL_AUTHENTICATE_API_VERSION = 2;
     private static final int ERROR_NONE = 0;
     private static final int ERROR_CORRUPT_MESSAGE = 2;
     private static final int ERROR_OFFSET_METADATA_TOO_LARGE = 12;
@@ -82,11 +84,14 @@ public abstract class KafkaClientSaslHandshaker
     private final RequestHeaderFW.Builder requestHeaderRW = new RequestHeaderFW.Builder();
     private final SaslHandshakeRequestFW.Builder saslHandshakeRequestRW = new SaslHandshakeRequestFW.Builder();
     private final SaslAuthenticateRequestFW.Builder saslAuthenticateRequestRW = new SaslAuthenticateRequestFW.Builder();
+    private final SaslAuthenticateRequestPart2FW.Builder saslAuthenticateRequestPart2RW =
+        new SaslAuthenticateRequestPart2FW.Builder();
 
     private final ResponseHeaderFW responseHeaderRO = new ResponseHeaderFW();
     private final SaslHandshakeResponseFW saslHandshakeResponseRO = new SaslHandshakeResponseFW();
     private final SaslHandshakeMechanismResponseFW saslHandshakeMechanismResponseRO = new SaslHandshakeMechanismResponseFW();
     private final SaslAuthenticateResponseFW saslAuthenticateResponseRO = new SaslAuthenticateResponseFW();
+    private final SaslAuthenticateResponsePart2FW saslAuthenticateResponsePart2RO = new SaslAuthenticateResponsePart2FW();
     private final KafkaEventContext event;
 
     private KafkaSaslClientDecoder decodeSaslPlainAuthenticate = this::decodeSaslPlainAuthenticate;
@@ -96,7 +101,7 @@ public abstract class KafkaClientSaslHandshaker
 
     private final SecureRandom random = new SecureRandom();
 
-    private final MutableDirectBufferEx scramBuffer = new UnsafeBufferEx(new byte[1024]);
+    private final MutableDirectBufferEx authBytesBuffer;
 
     private Supplier<String> nonceSupplier;
 
@@ -115,6 +120,7 @@ public abstract class KafkaClientSaslHandshaker
         this.supplyInitialId = context::supplyInitialId;
         this.supplyReplyId = context::supplyReplyId;
         this.writeBuffer = context.writeBuffer("write");
+        this.authBytesBuffer = new UnsafeBufferEx(new byte[writeBuffer.capacity()]);
         this.nonceSupplier = config.nonceSupplier();
         this.clientIdsByServer = new Object2ObjectHashMap<>();
         this.event = new KafkaEventContext(context);
@@ -279,19 +285,13 @@ public abstract class KafkaClientSaslHandshaker
             final String username = resolveUsername();
             final String password = resolvePassword();
 
-            final SaslAuthenticateRequestFW authenticateRequest =
-                    saslAuthenticateRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
-                            .authBytes(a -> a.put((b, o, l) ->
-                            {
-                                int p = o;
-                                b.putByte(p++, (byte) 0);
-                                p += b.putStringWithoutLengthUtf8(p, username);
-                                b.putByte(p++, (byte) 0);
-                                p += b.putStringWithoutLengthUtf8(p, password);
-                                return p - o;
-                            }))
-                            .build();
-            encodeProgress = authenticateRequest.limit();
+            int authBytesProgress = 0;
+            authBytesBuffer.putByte(authBytesProgress++, (byte) 0);
+            authBytesProgress += authBytesBuffer.putStringWithoutLengthUtf8(authBytesProgress, username);
+            authBytesBuffer.putByte(authBytesProgress++, (byte) 0);
+            authBytesProgress += authBytesBuffer.putStringWithoutLengthUtf8(authBytesProgress, password);
+
+            encodeProgress = encodeSaslAuthenticateRequest(encodeBuffer, encodeProgress, encodeLimit, authBytesProgress);
 
             final int requestId = nextRequestId++;
             final int requestSize = encodeProgress - encodeOffset - RequestHeaderFW.FIELD_OFFSET_API_KEY;
@@ -338,14 +338,9 @@ public abstract class KafkaClientSaslHandshaker
             scram = new KafkaScram(KafkaScramMechanism.forMechanismName(sasl.mechanism.toUpperCase()),
                 username, nonceSupplier.get());
 
-            final int scramBytes = scramBuffer.putStringWithoutLengthUtf8(0, scram.clientFirst());
+            final int scramBytes = authBytesBuffer.putStringWithoutLengthUtf8(0, scram.clientFirst());
 
-            final SaslAuthenticateRequestFW authenticateRequest =
-                    saslAuthenticateRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
-                            .authBytes(scramBuffer, 0, scramBytes)
-                            .build();
-
-            encodeProgress = authenticateRequest.limit();
+            encodeProgress = encodeSaslAuthenticateRequest(encodeBuffer, encodeProgress, encodeLimit, scramBytes);
 
             final int requestId = nextRequestId++;
             final int requestSize = encodeProgress - encodeOffset - RequestHeaderFW.FIELD_OFFSET_API_KEY;
@@ -372,7 +367,7 @@ public abstract class KafkaClientSaslHandshaker
                 long traceId,
                 long budgetId)
         {
-            final int scramBytes = scramBuffer.putStringWithoutLengthUtf8(0, scramFinal);
+            final int scramBytes = authBytesBuffer.putStringWithoutLengthUtf8(0, scramFinal);
 
             final MutableDirectBufferEx encodeBuffer = writeBuffer;
             final int encodeOffset = DataFW.FIELD_OFFSET_PAYLOAD;
@@ -390,12 +385,7 @@ public abstract class KafkaClientSaslHandshaker
 
             encodeProgress = requestHeader.limit();
 
-            final SaslAuthenticateRequestFW authenticateRequest =
-                    saslAuthenticateRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
-                            .authBytes(scramBuffer, 0, scramBytes)
-                            .build();
-
-            encodeProgress = authenticateRequest.limit();
+            encodeProgress = encodeSaslAuthenticateRequest(encodeBuffer, encodeProgress, encodeLimit, scramBytes);
 
             final int requestId = nextRequestId++;
             final int requestSize = encodeProgress - encodeOffset - RequestHeaderFW.FIELD_OFFSET_API_KEY;
@@ -513,23 +503,17 @@ public abstract class KafkaClientSaslHandshaker
 
             final String token = resolveToken();
 
-            final SaslAuthenticateRequestFW authenticateRequest =
-                    saslAuthenticateRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
-                            .authBytes(a -> a.put((b, o, l) ->
-                            {
-                                int p = o;
-                                b.putBytes(p, SASL_OAUTHBEARER_GS2_HEADER);
-                                p += SASL_OAUTHBEARER_GS2_HEADER.length;
-                                b.putByte(p++, (byte) 0x01);
-                                b.putBytes(p, SASL_OAUTHBEARER_AUTH_BEARER);
-                                p += SASL_OAUTHBEARER_AUTH_BEARER.length;
-                                p += b.putStringWithoutLengthUtf8(p, token);
-                                b.putBytes(p, SASL_OAUTHBEARER_END);
-                                p += SASL_OAUTHBEARER_END.length;
-                                return p - o;
-                            }))
-                            .build();
-            encodeProgress = authenticateRequest.limit();
+            int authBytesProgress = 0;
+            authBytesBuffer.putBytes(authBytesProgress, SASL_OAUTHBEARER_GS2_HEADER);
+            authBytesProgress += SASL_OAUTHBEARER_GS2_HEADER.length;
+            authBytesBuffer.putByte(authBytesProgress++, (byte) 0x01);
+            authBytesBuffer.putBytes(authBytesProgress, SASL_OAUTHBEARER_AUTH_BEARER);
+            authBytesProgress += SASL_OAUTHBEARER_AUTH_BEARER.length;
+            authBytesProgress += authBytesBuffer.putStringWithoutLengthUtf8(authBytesProgress, token);
+            authBytesBuffer.putBytes(authBytesProgress, SASL_OAUTHBEARER_END);
+            authBytesProgress += SASL_OAUTHBEARER_END.length;
+
+            encodeProgress = encodeSaslAuthenticateRequest(encodeBuffer, encodeProgress, encodeLimit, authBytesProgress);
 
             final int requestId = nextRequestId++;
             final int requestSize = encodeProgress - encodeOffset - RequestHeaderFW.FIELD_OFFSET_API_KEY;
@@ -818,8 +802,10 @@ public abstract class KafkaClientSaslHandshaker
         if (length != 0)
         {
             final SaslAuthenticateResponseFW authenticateResponse = saslAuthenticateResponseRO.tryWrap(buffer, progress, limit);
+            final SaslAuthenticateResponsePart2FW authenticateResponsePart2 =
+                tryWrapSaslAuthenticateResponsePart2(buffer, authenticateResponse, limit);
 
-            if (authenticateResponse != null)
+            if (authenticateResponsePart2 != null)
             {
                 final int errorCode = authenticateResponse.errorCode();
                 if (errorCode != ERROR_NONE)
@@ -828,10 +814,9 @@ public abstract class KafkaClientSaslHandshaker
                         authenticateResponse.errorMessage().asString());
                 }
 
-                progress = authenticateResponse.limit();
-
-                client.decodableResponseBytes -= authenticateResponse.sizeof();
+                client.decodableResponseBytes -= authenticateResponsePart2.limit() - progress;
                 assert client.decodableResponseBytes >= 0;
+                progress = authenticateResponsePart2.limit();
 
                 client.onDecodeSaslResponse(traceId);
                 client.onDecodeSaslAuthenticateResponse(traceId, authorization, errorCode);
@@ -857,8 +842,10 @@ public abstract class KafkaClientSaslHandshaker
         if (length != 0)
         {
             final SaslAuthenticateResponseFW authenticateResponse = saslAuthenticateResponseRO.tryWrap(buffer, progress, limit);
+            final SaslAuthenticateResponsePart2FW authenticateResponsePart2 =
+                tryWrapSaslAuthenticateResponsePart2(buffer, authenticateResponse, limit);
 
-            if (authenticateResponse != null)
+            if (authenticateResponsePart2 != null)
             {
                 final int errorCode = authenticateResponse.errorCode();
                 final int authBytesLen = authenticateResponse.authBytesLen();
@@ -870,8 +857,7 @@ public abstract class KafkaClientSaslHandshaker
                     final String errorDetail;
                     if (authBytesLen > 0)
                     {
-                        final DirectBufferEx errorBytes = authenticateResponse.authBytes().value();
-                        errorDetail = errorBytes.getStringWithoutLengthUtf8(0, errorBytes.capacity());
+                        errorDetail = buffer.getStringWithoutLengthUtf8(authenticateResponse.limit(), authBytesLen);
                     }
                     else
                     {
@@ -880,10 +866,9 @@ public abstract class KafkaClientSaslHandshaker
                     event.saslAuthenticationFailed(traceId, client.originId, null, errorDetail);
                 }
 
-                progress = authenticateResponse.limit();
-
-                client.decodableResponseBytes -= authenticateResponse.sizeof();
+                client.decodableResponseBytes -= authenticateResponsePart2.limit() - progress;
                 assert client.decodableResponseBytes >= 0;
+                progress = authenticateResponsePart2.limit();
 
                 client.onDecodeSaslResponse(traceId);
                 client.onDecodeSaslAuthenticateResponse(traceId, authorization, authErrorCode);
@@ -909,8 +894,10 @@ public abstract class KafkaClientSaslHandshaker
         if (length != 0)
         {
             final SaslAuthenticateResponseFW authenticateResponse = saslAuthenticateResponseRO.tryWrap(buffer, progress, limit);
+            final SaslAuthenticateResponsePart2FW authenticateResponsePart2 =
+                tryWrapSaslAuthenticateResponsePart2(buffer, authenticateResponse, limit);
 
-            if (authenticateResponse != null)
+            if (authenticateResponsePart2 != null)
             {
                 final int errorCode = authenticateResponse.errorCode();
                 if (errorCode != ERROR_NONE)
@@ -919,14 +906,12 @@ public abstract class KafkaClientSaslHandshaker
                         authenticateResponse.errorMessage().asString());
                 }
 
-                progress = authenticateResponse.limit();
-
-                client.decodableResponseBytes -= authenticateResponse.sizeof();
+                client.decodableResponseBytes -= authenticateResponsePart2.limit() - progress;
                 assert client.decodableResponseBytes >= 0;
+                progress = authenticateResponsePart2.limit();
 
-                DirectBufferEx serverFirstResponse = authenticateResponse.authBytes().value();
-                String serverFirstMessage = serverFirstResponse.getStringWithoutLengthUtf8(0,
-                        serverFirstResponse.capacity());
+                final String serverFirstMessage = buffer.getStringWithoutLengthUtf8(authenticateResponse.limit(),
+                    Math.max(authenticateResponse.authBytesLen(), 0));
 
                 client.scramFinal = errorCode == ERROR_NONE
                     ? client.scram.clientFinal(serverFirstMessage, client.resolvePassword())
@@ -966,19 +951,19 @@ public abstract class KafkaClientSaslHandshaker
         if (length != 0)
         {
             final SaslAuthenticateResponseFW authenticateResponse = saslAuthenticateResponseRO.tryWrap(buffer, progress, limit);
+            final SaslAuthenticateResponsePart2FW authenticateResponsePart2 =
+                tryWrapSaslAuthenticateResponsePart2(buffer, authenticateResponse, limit);
 
-            if (authenticateResponse != null)
+            if (authenticateResponsePart2 != null)
             {
                 final int errorCode = authenticateResponse.errorCode();
 
-                progress = authenticateResponse.limit();
-
-                client.decodableResponseBytes -= authenticateResponse.sizeof();
+                client.decodableResponseBytes -= authenticateResponsePart2.limit() - progress;
                 assert client.decodableResponseBytes >= 0;
+                progress = authenticateResponsePart2.limit();
 
-                DirectBufferEx serverFinalResponse = authenticateResponse.authBytes().value();
-                String serverFinalMessage = serverFinalResponse.getStringWithoutLengthUtf8(0,
-                        serverFinalResponse.capacity());
+                final String serverFinalMessage = buffer.getStringWithoutLengthUtf8(authenticateResponse.limit(),
+                    Math.max(authenticateResponse.authBytesLen(), 0));
                 if (!client.scram.verify(serverFinalMessage))
                 {
                     event.saslAuthenticationFailed(traceId, client.originId, client.resolveUsername());
@@ -994,6 +979,46 @@ public abstract class KafkaClientSaslHandshaker
         }
 
         return progress;
+    }
+
+    private int encodeSaslAuthenticateRequest(
+        MutableDirectBufferEx encodeBuffer,
+        int encodeProgress,
+        int encodeLimit,
+        int authBytesLength)
+    {
+        final SaslAuthenticateRequestFW authenticateRequest =
+            saslAuthenticateRequestRW.wrap(encodeBuffer, encodeProgress, encodeLimit)
+                .taggedFields(0)
+                .authBytesLen(authBytesLength)
+                .build();
+
+        encodeBuffer.putBytes(authenticateRequest.limit(), authBytesBuffer, 0, authBytesLength);
+
+        return saslAuthenticateRequestPart2RW.wrap(encodeBuffer, authenticateRequest.limit() + authBytesLength, encodeLimit)
+            .taggedFields(0)
+            .build()
+            .limit();
+    }
+
+    private SaslAuthenticateResponsePart2FW tryWrapSaslAuthenticateResponsePart2(
+        DirectBufferEx buffer,
+        SaslAuthenticateResponseFW authenticateResponse,
+        int limit)
+    {
+        SaslAuthenticateResponsePart2FW authenticateResponsePart2 = null;
+
+        if (authenticateResponse != null)
+        {
+            final int authBytesLimit = authenticateResponse.limit() + Math.max(authenticateResponse.authBytesLen(), 0);
+
+            if (authBytesLimit <= limit)
+            {
+                authenticateResponsePart2 = saslAuthenticateResponsePart2RO.tryWrap(buffer, authBytesLimit, limit);
+            }
+        }
+
+        return authenticateResponsePart2;
     }
 
     private String16FW supplyClientId(
