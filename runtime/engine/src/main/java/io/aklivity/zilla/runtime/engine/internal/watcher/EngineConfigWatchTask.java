@@ -102,7 +102,6 @@ public abstract class EngineConfigWatchTask implements AutoCloseable, Callable<V
             }
             catch (InterruptedException ex)
             {
-                watcher.close();
                 break;
             }
         }

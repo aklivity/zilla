@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.engine.internal.watcher;
 
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.agrona.LangUtil.rethrowUnchecked;
 
 import java.io.IOException;
@@ -120,6 +121,15 @@ public final class EngineConfigWatcher implements AutoCloseable
         if (executor != null)
         {
             executor.shutdownNow();
+
+            try
+            {
+                executor.awaitTermination(5L, SECONDS);
+            }
+            catch (InterruptedException ex)
+            {
+                Thread.currentThread().interrupt();
+            }
         }
     }
 
