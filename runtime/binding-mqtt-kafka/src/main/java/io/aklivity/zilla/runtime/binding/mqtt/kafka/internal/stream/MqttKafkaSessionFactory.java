@@ -2123,7 +2123,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
         {
             final long partitionKey = partitionKey(topic, partitionId);
             final KafkaOffsetMetadata offsetMetadata = metadata.offsets.get(partitionKey);
-            offsetMetadata.packetIds.remove((Integer) packetId);
+            offsetMetadata.packetIds.removeInt(packetId);
             offsetMetadata.sequence++;
 
             if (isInboundStored())
