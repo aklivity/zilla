@@ -15,6 +15,8 @@
 package io.aklivity.zilla.config.binding.kafka.a2a.internal;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
@@ -60,8 +62,8 @@ public class KafkaA2aConditionConfigAdapterTest
         assertThat(condition, not(nullValue()));
         assertThat(condition.topic, equalTo("a2a-requests"));
         assertThat(condition.replyTo, equalTo("a2a-replies"));
-        assertThat(condition.agent, equalTo("weather"));
-        assertThat(condition.operation, equalTo("SendMessage"));
+        assertThat(condition.agent, contains("weather"));
+        assertThat(condition.operation, contains("SendMessage"));
     }
 
     @Test
@@ -110,6 +112,26 @@ public class KafkaA2aConditionConfigAdapterTest
     }
 
     @Test
+    public void shouldReadConditionWithArrays()
+    {
+        String yaml =
+            """
+            reply-to: a2a-replies
+            agent:
+              - weather
+              - finance
+            operation:
+              - SendMessage
+              - GetTask
+            """;
+
+        KafkaA2aConditionConfig condition = jsonb.fromJson(yaml, KafkaA2aConditionConfig.class);
+
+        assertThat(condition.agent, contains("weather", "finance"));
+        assertThat(condition.operation, contains("SendMessage", "GetTask"));
+    }
+
+    @Test
     public void shouldReadEmptyCondition()
     {
         KafkaA2aConditionConfig condition = jsonb.fromJson("{}", KafkaA2aConditionConfig.class);
@@ -137,6 +159,26 @@ public class KafkaA2aConditionConfigAdapterTest
             agent: weather
             operation: SendMessage
             """));
+    }
+
+    @Test
+    public void shouldWriteConditionWithMultipleValuesAsArrays()
+    {
+        KafkaA2aConditionConfig condition = KafkaA2aConditionConfig.builder()
+            .replyTo("a2a-replies")
+            .agent("weather")
+            .agent("finance")
+            .operation("SendMessage")
+            .operation("GetTask")
+            .build();
+
+        String yaml = jsonb.toJson(condition);
+
+        assertThat(yaml, containsString("reply-to: a2a-replies"));
+        assertThat(yaml, containsString("- weather"));
+        assertThat(yaml, containsString("- finance"));
+        assertThat(yaml, containsString("- SendMessage"));
+        assertThat(yaml, containsString("- GetTask"));
     }
 
     @Test

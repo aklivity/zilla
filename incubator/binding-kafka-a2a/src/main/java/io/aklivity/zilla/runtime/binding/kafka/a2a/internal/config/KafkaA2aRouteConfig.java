@@ -59,8 +59,8 @@ public final class KafkaA2aRouteConfig
         return KafkaA2aConditionConfig.builder()
             .topic(condition.topic != null ? condition.topic : correlation.requestsTopic)
             .replyTo(condition.replyTo)
-            .agent(condition.agent)
-            .operation(condition.operation)
+            .agents(condition.agent)
+            .operations(condition.operation)
             .build();
     }
 }

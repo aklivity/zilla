@@ -114,6 +114,14 @@ public class SchemaTest
         assertThat(config, not(nullValue()));
     }
 
+    @Test
+    public void shouldValidateRemoteServerWhenLists()
+    {
+        JsonObject config = schema.validate("remote.server.when.lists.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
     @Test(expected = JsonException.class)
     public void shouldRejectRemoteServerKind()
     {
@@ -148,6 +156,12 @@ public class SchemaTest
     public void shouldRejectRemoteServerWhenOperationUnknown()
     {
         schema.validate("remote.server.when.operation.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectRemoteServerWhenOperationListUnknown()
+    {
+        schema.validate("remote.server.when.operation.list.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

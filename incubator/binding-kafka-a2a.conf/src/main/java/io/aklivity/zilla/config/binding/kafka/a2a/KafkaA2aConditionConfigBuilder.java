@@ -14,6 +14,8 @@
  */
 package io.aklivity.zilla.config.binding.kafka.a2a;
 
+import java.util.LinkedList;
+import java.util.List;
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.ConditionConfig;
@@ -25,8 +27,8 @@ public final class KafkaA2aConditionConfigBuilder<T> extends ConfigBuilder<T, Ka
 
     private String topic;
     private String replyTo;
-    private String agent;
-    private String operation;
+    private List<String> agent;
+    private List<String> operation;
 
     KafkaA2aConditionConfigBuilder(
         Function<ConditionConfig, T> mapper)
@@ -58,12 +60,34 @@ public final class KafkaA2aConditionConfigBuilder<T> extends ConfigBuilder<T, Ka
     public KafkaA2aConditionConfigBuilder<T> agent(
         String agent)
     {
+        if (this.agent == null)
+        {
+            this.agent = new LinkedList<>();
+        }
+        this.agent.add(agent);
+        return this;
+    }
+
+    public KafkaA2aConditionConfigBuilder<T> agents(
+        List<String> agent)
+    {
         this.agent = agent;
         return this;
     }
 
     public KafkaA2aConditionConfigBuilder<T> operation(
         String operation)
+    {
+        if (this.operation == null)
+        {
+            this.operation = new LinkedList<>();
+        }
+        this.operation.add(operation);
+        return this;
+    }
+
+    public KafkaA2aConditionConfigBuilder<T> operations(
+        List<String> operation)
     {
         this.operation = operation;
         return this;

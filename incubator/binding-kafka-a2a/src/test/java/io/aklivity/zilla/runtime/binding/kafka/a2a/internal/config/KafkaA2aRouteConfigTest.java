@@ -15,6 +15,7 @@
 package io.aklivity.zilla.runtime.binding.kafka.a2a.internal.config;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -86,8 +87,24 @@ public class KafkaA2aRouteConfigTest
         assertThat(route.when, hasSize(1));
         assertThat(route.when.get(0).topic, equalTo("a2a-requests"));
         assertThat(route.when.get(0).replyTo, equalTo("a2a-replies"));
-        assertThat(route.when.get(0).agent, equalTo("weather"));
-        assertThat(route.when.get(0).operation, equalTo("SendMessage"));
+        assertThat(route.when.get(0).agent, contains("weather"));
+        assertThat(route.when.get(0).operation, contains("SendMessage"));
+    }
+
+    @Test
+    public void shouldConsumeAgentsAndOperationsFromLists()
+    {
+        final KafkaA2aRouteConfig route = route(KafkaA2aConditionConfig.builder()
+            .replyTo("a2a-replies")
+            .agent("weather")
+            .agent("finance")
+            .operation("SendMessage")
+            .operation("GetTask")
+            .build(), KafkaA2aOptionsConfig.DEFAULT.correlation);
+
+        assertThat(route.when, hasSize(1));
+        assertThat(route.when.get(0).agent, contains("weather", "finance"));
+        assertThat(route.when.get(0).operation, contains("SendMessage", "GetTask"));
     }
 
     @Test

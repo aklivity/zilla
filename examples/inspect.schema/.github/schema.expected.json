@@ -5711,22 +5711,54 @@
                                                     },
                                                     "agent": {
                                                         "title": "Agent",
-                                                        "type": "string"
+                                                        "oneOf": [
+                                                            {
+                                                                "type": "string"
+                                                            },
+                                                            {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        ]
                                                     },
                                                     "operation": {
                                                         "title": "Operation",
-                                                        "type": "string",
-                                                        "enum": [
-                                                            "SendMessage",
-                                                            "SendStreamingMessage",
-                                                            "GetTask",
-                                                            "ListTasks",
-                                                            "CancelTask",
-                                                            "SubscribeToTask",
-                                                            "CreateTaskPushNotificationConfig",
-                                                            "GetTaskPushNotificationConfig",
-                                                            "ListTaskPushNotificationConfigs",
-                                                            "DeleteTaskPushNotificationConfig"
+                                                        "oneOf": [
+                                                            {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "SendMessage",
+                                                                    "SendStreamingMessage",
+                                                                    "GetTask",
+                                                                    "ListTasks",
+                                                                    "CancelTask",
+                                                                    "SubscribeToTask",
+                                                                    "CreateTaskPushNotificationConfig",
+                                                                    "GetTaskPushNotificationConfig",
+                                                                    "ListTaskPushNotificationConfigs",
+                                                                    "DeleteTaskPushNotificationConfig"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "SendMessage",
+                                                                        "SendStreamingMessage",
+                                                                        "GetTask",
+                                                                        "ListTasks",
+                                                                        "CancelTask",
+                                                                        "SubscribeToTask",
+                                                                        "CreateTaskPushNotificationConfig",
+                                                                        "GetTaskPushNotificationConfig",
+                                                                        "ListTaskPushNotificationConfigs",
+                                                                        "DeleteTaskPushNotificationConfig"
+                                                                    ]
+                                                                }
+                                                            }
                                                         ]
                                                     }
                                                 },

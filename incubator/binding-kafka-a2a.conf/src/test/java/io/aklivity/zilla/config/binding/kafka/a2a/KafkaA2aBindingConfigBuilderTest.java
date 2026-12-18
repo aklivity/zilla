@@ -15,6 +15,7 @@
 package io.aklivity.zilla.config.binding.kafka.a2a;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.nullValue;
@@ -78,8 +79,8 @@ public class KafkaA2aBindingConfigBuilderTest
         KafkaA2aConditionConfig condition = (KafkaA2aConditionConfig) binding.routes.get(0).when.get(0);
         assertThat(condition.topic, equalTo("a2a-requests"));
         assertThat(condition.replyTo, equalTo("a2a-replies"));
-        assertThat(condition.agent, equalTo("weather"));
-        assertThat(condition.operation, equalTo("SendMessage"));
+        assertThat(condition.agent, contains("weather"));
+        assertThat(condition.operation, contains("SendMessage"));
     }
 
     @Test
@@ -104,5 +105,28 @@ public class KafkaA2aBindingConfigBuilderTest
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
         assertThat(options.correlation.requestsTopic, equalTo("a2a-requests"));
+    }
+
+    @Test
+    public void shouldBuildRemoteServerBindingWithConditionLists()
+    {
+        KafkaA2aBindingConfig binding = KafkaA2aBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.REMOTE_SERVER)
+            .route()
+                .exit("a2a0")
+                .when()
+                    .agent("weather")
+                    .agent("finance")
+                    .operation("SendMessage")
+                    .operation("GetTask")
+                    .build()
+                .build()
+            .build();
+
+        KafkaA2aConditionConfig condition = (KafkaA2aConditionConfig) binding.routes.get(0).when.get(0);
+        assertThat(condition.agent, contains("weather", "finance"));
+        assertThat(condition.operation, contains("SendMessage", "GetTask"));
     }
 }

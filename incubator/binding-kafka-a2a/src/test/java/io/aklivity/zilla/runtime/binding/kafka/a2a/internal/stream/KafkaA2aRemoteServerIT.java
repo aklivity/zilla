@@ -100,6 +100,16 @@ public class KafkaA2aRemoteServerIT
     }
 
     @Test
+    @Configuration("remote.server.when.lists.yaml")
+    @Specification({
+        "${kafka}/send.message.filters/server",
+        "${app}/send.message/server"})
+    public void shouldSendMessageWithFilters() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("remote.server.yaml")
     @Specification({
         "${kafka}/send.message.consumer.aborted/server",

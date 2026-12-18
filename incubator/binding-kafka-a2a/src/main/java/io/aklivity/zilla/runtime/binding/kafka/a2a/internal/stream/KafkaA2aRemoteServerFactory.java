@@ -24,10 +24,12 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.NONE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static java.util.stream.Collectors.toList;
 
 import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
@@ -78,6 +80,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 {
     private static final String A2A_TYPE_NAME = "a2a";
     private static final String KAFKA_TYPE_NAME = "kafka";
+    private static final List<String> UNFILTERED = Collections.singletonList(null);
     private static final String OPERATION_SEND_MESSAGE = "SendMessage";
     private static final String OPERATION_GET_TASK = "GetTask";
     private static final String OPERATION_CANCEL_TASK = "CancelTask";
@@ -204,6 +207,23 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         servers.removeIf(s -> s.originId == bindingId);
     }
 
+    private static List<KafkaA2aRecord> filters(
+        KafkaA2aCorrelationConfig correlation,
+        KafkaA2aConditionConfig condition)
+    {
+        final List<String> agents = condition.agent != null ? condition.agent : UNFILTERED;
+        final List<String> operations = condition.operation != null ? condition.operation : UNFILTERED;
+
+        return agents.stream()
+            .flatMap(agent -> operations.stream()
+                .map(operation -> new KafkaA2aRecord(null)
+                    .header(correlation.replyTo, condition.replyTo)
+                    .header(correlation.agent, agent)
+                    .header(correlation.operation, operation)))
+            .filter(KafkaA2aRecord::hasHeaders)
+            .collect(toList());
+    }
+
     @Override
     public int originTypeId()
     {
@@ -256,7 +276,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final Deque<A2aClient> requests;
         private final KafkaA2aCorrelationConfig correlation;
         private final KafkaA2aFetchHeaderHelper helper;
-        private final KafkaA2aRecord filter;
+        private final List<KafkaA2aRecord> filters;
         private final KafkaAckMode acks;
         private final String topic;
         private final String groupId;
@@ -303,10 +323,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.correlation = binding.options.correlation;
             this.acks = KafkaAckMode.valueOf(binding.entryAcks.toUpperCase(Locale.ROOT));
             this.helper = new KafkaA2aFetchHeaderHelper(correlation);
-            this.filter = new KafkaA2aRecord(null)
-                .header(correlation.replyTo, condition.replyTo)
-                .header(correlation.agent, condition.agent)
-                .header(correlation.operation, condition.operation);
+            this.filters = filters(correlation, condition);
             this.topic = condition.topic;
             this.groupId = groupId;
             this.requests = new ArrayDeque<>();
@@ -348,10 +365,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 .groupId(groupId)
                 .partitionsItem(p -> p.partitionId(-1).partitionOffset(-2L));
 
-            if (filter.hasHeaders())
-            {
-                merged.filtersItem(filter::filterHeaders);
-            }
+            filters.forEach(f -> merged.filtersItem(f::filterHeaders));
         }
 
         private void doKafkaAbort(
