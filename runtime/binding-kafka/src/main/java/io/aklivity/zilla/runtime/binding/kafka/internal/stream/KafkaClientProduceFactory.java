@@ -875,8 +875,7 @@ public final class KafkaClientProduceFactory extends KafkaClientSaslHandshaker i
             }
 
             final VarStringFW topic = topicResponse.topic();
-            final String topicName = topic.asString();
-            assert client.topic.equals(topicName);
+            assert client.topic.equals(topic.asString());
 
             progress = topicResponse.limit();
 
