@@ -245,6 +245,17 @@ public class CacheFetchIT
         k3po.finish();
     }
 
+    @Test
+    @Configuration("cache.yaml")
+    @Specification({
+        "${app}/partition.offset.earliest.empty/client",
+        "${app}/partition.offset.earliest.empty/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRequestPartitionOffsetEarliestEmpty() throws Exception
+    {
+        k3po.finish();
+    }
+
     @Ignore("TODO")
     @Test
     @Configuration("cache.yaml")
