@@ -1326,8 +1326,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
         {
             final byte[] bytes = new byte[extensionLength + payloadLength];
             buffer.getBytes(offset, bytes, 0, bytes.length);
-            return new Message(topic, topicFW, flags, new UnsafeBufferEx(bytes), 0, extensionLength, payloadLength, null, 0L,
-                System.currentTimeMillis());
+            return new Message(topic, encodeTopic(topic), flags, new UnsafeBufferEx(bytes), 0, extensionLength,
+                payloadLength, null, 0L, System.currentTimeMillis());
         }
 
         private int remainingExpiry()
@@ -2107,10 +2107,10 @@ public final class MqttCacheFactory implements MqttStreamFactory
                         assemblyFlags = dataEx.publish().flags();
                         assemblyPacketId = dataEx.publish().packetId();
                         assemblyTopic = peer ? dataEx.publish().topic().asString() : topic;
-                        assemblyTopicFW = peer ? encodeTopic(assemblyTopic) : topicFW;
                         assemblyUnreleasedPacketId = dataEx.publish().qos() == MqttQoS.EXACTLY_ONCE.value()
                             ? dataEx.publish().packetId() : 0;
                         region.buffer().putBytes(assemblyOffset, dataEx.buffer(), dataEx.offset(), dataEx.sizeof());
+                        assemblyTopicFW = peer ? storedTopic(region, assemblyOffset, dataEx) : topicFW;
                         assemblyOffset += assemblyExtensionLength;
                     }
                 }
@@ -2178,6 +2178,17 @@ public final class MqttCacheFactory implements MqttStreamFactory
             }
 
             return consumed;
+        }
+
+        private String16FW storedTopic(
+            MqttCacheRegion region,
+            int extensionOffset,
+            MqttDataExFW dataEx)
+        {
+            final String16FW topic = dataEx.publish().topic();
+            final int topicOffset = extensionOffset + topic.offset() - dataEx.offset();
+
+            return new String16FW().wrap(region.buffer(), topicOffset, topicOffset + topic.sizeof());
         }
 
         private void acknowledgeByFlush(
