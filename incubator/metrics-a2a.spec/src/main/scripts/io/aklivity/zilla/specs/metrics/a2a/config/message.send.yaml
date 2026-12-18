@@ -20,7 +20,10 @@ telemetry:
         - a2a.messages.send
         - a2a.messages.send.duration
         - a2a.messages.stream
-        - a2a.tasks.completed
+        - a2a.tasks.state.completed
+        - a2a.tasks.state.failed
+        - a2a.tasks.state.canceled
+        - a2a.tasks.state.rejected
         - a2a.active.requests
     exporters:
         exporter0:
@@ -39,10 +42,22 @@ telemetry:
                       binding: app0
                       kind: counter
                       value: 0
-                    - name: a2a.tasks.completed
+                    - name: a2a.tasks.state.completed
                       binding: app0
                       kind: counter
                       value: 1
+                    - name: a2a.tasks.state.failed
+                      binding: app0
+                      kind: counter
+                      value: 0
+                    - name: a2a.tasks.state.canceled
+                      binding: app0
+                      kind: counter
+                      value: 0
+                    - name: a2a.tasks.state.rejected
+                      binding: app0
+                      kind: counter
+                      value: 0
                     - name: a2a.active.requests
                       binding: app0
                       kind: gauge

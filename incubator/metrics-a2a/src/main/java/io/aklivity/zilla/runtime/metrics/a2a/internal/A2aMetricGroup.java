@@ -16,9 +16,14 @@ package io.aklivity.zilla.runtime.metrics.a2a.internal;
 
 import static io.aklivity.zilla.runtime.metrics.a2a.internal.A2aMeasure.COUNT;
 import static io.aklivity.zilla.runtime.metrics.a2a.internal.A2aMeasure.DURATION;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.A2aTaskState.CANCELED;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.A2aTaskState.COMPLETED;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.A2aTaskState.FAILED;
+import static io.aklivity.zilla.runtime.metrics.a2a.internal.types.A2aTaskState.REJECTED;
 
 import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
@@ -31,6 +36,8 @@ public class A2aMetricGroup implements MetricGroup
 {
     public static final String NAME = "a2a";
 
+    private static final List<A2aTaskState> TERMINAL_STATES = List.of(COMPLETED, FAILED, CANCELED, REJECTED);
+
     private final Map<String, Supplier<Metric>> a2aMetrics;
 
     public A2aMetricGroup(
@@ -42,12 +49,9 @@ public class A2aMetricGroup implements MetricGroup
             metrics.put(A2aMetric.name(operation, COUNT), () -> new A2aMetric(operation, COUNT));
             metrics.put(A2aMetric.name(operation, DURATION), () -> new A2aMetric(operation, DURATION));
         }
-        for (A2aTaskState state : A2aTaskState.values())
+        for (A2aTaskState state : TERMINAL_STATES)
         {
-            if (state != A2aTaskState.UNSPECIFIED)
-            {
-                metrics.put(A2aTaskStateMetric.name(state), () -> new A2aTaskStateMetric(state));
-            }
+            metrics.put(A2aTaskStateMetric.name(state), () -> new A2aTaskStateMetric(state));
         }
         for (A2aReset reset : A2aReset.values())
         {

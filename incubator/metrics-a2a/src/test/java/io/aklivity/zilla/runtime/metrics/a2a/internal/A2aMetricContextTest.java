@@ -143,20 +143,195 @@ public class A2aMetricContextTest
     }
 
     @Test
-    public void shouldCountTaskStateFromTaskAndStatusUpdate()
+    public void shouldCountTerminalStatusUpdateOnce()
     {
-        handler = handler("a2a.tasks.working");
+        handler = handler("a2a.tasks.state.completed");
 
-        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(
-            A2aTaskState.WORKING))));
-        data(REPLY_ID, d -> d.statusUpdate(t -> t.taskId("t-1").state(s -> s.set(
-            A2aTaskState.WORKING))));
-        data(REPLY_ID, d -> d.statusUpdate(t -> t.taskId("t-1").state(s -> s.set(
-            A2aTaskState.COMPLETED))));
+        begin(INITIAL_ID, 1_000L, b -> b.sendStreamingMessage(m -> m.agent("forecast")));
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.SUBMITTED))));
+        data(REPLY_ID, d -> d.statusUpdate(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.WORKING))));
+        data(REPLY_ID, d -> d.statusUpdate(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+        data(REPLY_ID, d -> d.statusUpdate(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.FAILED))));
         data(REPLY_ID, d -> d.message(m -> m.taskId("t-1")));
         dataWithoutExtension(REPLY_ID);
 
-        assertThat(recorded, equalTo(List.of(1L, 1L)));
+        assertThat(recorded, equalTo(List.of(1L)));
+    }
+
+    @Test
+    public void shouldCountTerminalStatusUpdateOnSubscribeToTask()
+    {
+        handler = handler("a2a.tasks.state.completed");
+
+        begin(INITIAL_ID, 1_000L, b -> b.subscribeToTask(t -> t.agent("forecast").taskId("t-1")));
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.WORKING))));
+        data(REPLY_ID, d -> d.statusUpdate(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+
+        assertThat(recorded, equalTo(List.of(1L)));
+    }
+
+    @Test
+    public void shouldCountTerminalStatusUpdateWithoutBegin()
+    {
+        handler = handler("a2a.tasks.state.canceled");
+
+        data(REPLY_ID, d -> d.statusUpdate(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.CANCELED))));
+
+        assertThat(recorded, equalTo(List.of(1L)));
+    }
+
+    @Test
+    public void shouldCountTaskOnSendMessage()
+    {
+        handler = handler("a2a.tasks.state.completed");
+
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+
+        assertThat(recorded, equalTo(List.of(1L)));
+    }
+
+    @Test
+    public void shouldCountTaskOnSendStreamingMessage()
+    {
+        handler = handler("a2a.tasks.state.rejected");
+
+        begin(INITIAL_ID, 1_000L, b -> b.sendStreamingMessage(m -> m.agent("forecast")));
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.REJECTED))));
+
+        assertThat(recorded, equalTo(List.of(1L)));
+    }
+
+    @Test
+    public void shouldCountTaskOnCancelTask()
+    {
+        handler = handler("a2a.tasks.state.canceled");
+
+        begin(INITIAL_ID, 1_000L, b -> b.cancelTask(t -> t.agent("forecast").taskId("t-1")));
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.CANCELED))));
+
+        assertThat(recorded, equalTo(List.of(1L)));
+    }
+
+    @Test
+    public void shouldCountTaskOnEachExchange()
+    {
+        handler = handler("a2a.tasks.state.failed");
+
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
+        begin(INITIAL_ID + 4, 1_000L, b -> b.getTask(t -> t.agent("forecast").taskId("t-1")));
+        data(REPLY_ID + 4, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.FAILED))));
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-2").state(s -> s.set(A2aTaskState.FAILED))));
+
+        assertThat(recorded, equalTo(List.of(1L)));
+    }
+
+    @Test
+    public void shouldNotCountTaskOnGetTask()
+    {
+        handler = handler("a2a.tasks.state.completed");
+
+        begin(INITIAL_ID, 1_000L, b -> b.getTask(t -> t.agent("forecast").taskId("t-1")));
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+
+        assertThat(recorded, equalTo(List.of()));
+    }
+
+    @Test
+    public void shouldNotCountTaskOnListTasks()
+    {
+        handler = handler("a2a.tasks.state.completed");
+
+        begin(INITIAL_ID, 1_000L, b -> b.listTasks(t -> t.agent("forecast")));
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+
+        assertThat(recorded, equalTo(List.of()));
+    }
+
+    @Test
+    public void shouldNotCountTaskOnSubscribeToTask()
+    {
+        handler = handler("a2a.tasks.state.completed");
+
+        begin(INITIAL_ID, 1_000L, b -> b.subscribeToTask(t -> t.agent("forecast").taskId("t-1")));
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+
+        assertThat(recorded, equalTo(List.of()));
+    }
+
+    @Test
+    public void shouldNotCountTaskWithoutBegin()
+    {
+        handler = handler("a2a.tasks.state.completed");
+
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+
+        assertThat(recorded, equalTo(List.of()));
+    }
+
+    @Test
+    public void shouldNotCountNonTerminalStates()
+    {
+        handler = handler("a2a.tasks.state.completed");
+
+        begin(INITIAL_ID, 1_000L, b -> b.sendStreamingMessage(m -> m.agent("forecast")));
+        for (A2aTaskState state : List.of(A2aTaskState.UNSPECIFIED, A2aTaskState.SUBMITTED, A2aTaskState.WORKING,
+            A2aTaskState.INPUT_REQUIRED, A2aTaskState.AUTH_REQUIRED))
+        {
+            data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(state))));
+            data(REPLY_ID, d -> d.statusUpdate(t -> t.taskId("t-1").state(s -> s.set(state))));
+        }
+
+        assertThat(recorded, equalTo(List.of()));
+    }
+
+    @Test
+    public void shouldNotCountTaskStateOnRequestStream()
+    {
+        handler = handler("a2a.tasks.state.completed");
+
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
+        data(INITIAL_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+        data(INITIAL_ID, d -> d.statusUpdate(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+
+        assertThat(recorded, equalTo(List.of()));
+    }
+
+    @Test
+    public void shouldNotCountTaskAfterReplyEnd()
+    {
+        handler = handler("a2a.tasks.state.completed");
+
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
+        end(INITIAL_ID, 2_000L, null);
+        end(REPLY_ID, 3_000L, null);
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+
+        assertThat(recorded, equalTo(List.of()));
+    }
+
+    @Test
+    public void shouldNotCountTaskAfterAbort()
+    {
+        handler = handler("a2a.tasks.state.completed");
+
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
+        abort(INITIAL_ID, 2_000L);
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+
+        assertThat(recorded, equalTo(List.of()));
+    }
+
+    @Test
+    public void shouldNotCountTaskAfterReset()
+    {
+        handler = handler("a2a.tasks.state.completed");
+
+        begin(INITIAL_ID, 1_000L, b -> b.sendMessage(m -> m.agent("forecast")));
+        reset(REPLY_ID, 2_000L, null);
+        data(REPLY_ID, d -> d.task(t -> t.taskId("t-1").state(s -> s.set(A2aTaskState.COMPLETED))));
+
+        assertThat(recorded, equalTo(List.of()));
     }
 
     @Test

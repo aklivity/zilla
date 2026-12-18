@@ -81,4 +81,68 @@ public class SchemaTest
 
         assertThat(config, not(nullValue()));
     }
+
+    @Test
+    public void shouldValidateMessageSendInputRequired()
+    {
+        JsonObject config = schema.validate("message.send.input.required.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateMessageStreamCompleted()
+    {
+        JsonObject config = schema.validate("message.stream.completed.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateMessageStreamCanceled()
+    {
+        JsonObject config = schema.validate("message.stream.canceled.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateMessageStreamRejected()
+    {
+        JsonObject config = schema.validate("message.stream.rejected.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateMessageStreamInputRequired()
+    {
+        JsonObject config = schema.validate("message.stream.input.required.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateTaskCancel()
+    {
+        JsonObject config = schema.validate("task.cancel.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateTaskGet()
+    {
+        JsonObject config = schema.validate("task.get.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateTaskSubscribe()
+    {
+        JsonObject config = schema.validate("task.subscribe.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
 }

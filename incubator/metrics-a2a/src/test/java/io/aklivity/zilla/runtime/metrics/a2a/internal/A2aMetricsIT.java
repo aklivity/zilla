@@ -91,6 +91,94 @@ public class A2aMetricsIT
     }
 
     @Test
+    @Configuration("message.send.input.required.yaml")
+    @Specification({
+        "${app}/send.message.task.input.required/client",
+        "${app}/send.message.task.input.required/server" })
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRecordMessageSendInputRequired() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("message.stream.completed.yaml")
+    @Specification({
+        "${app}/stream.message/client",
+        "${app}/stream.message/server" })
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRecordMessageStreamCompleted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("message.stream.canceled.yaml")
+    @Specification({
+        "${app}/stream.message.canceled/client",
+        "${app}/stream.message.canceled/server" })
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRecordMessageStreamCanceled() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("message.stream.rejected.yaml")
+    @Specification({
+        "${app}/stream.message.rejected/client",
+        "${app}/stream.message.rejected/server" })
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRecordMessageStreamRejected() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("message.stream.input.required.yaml")
+    @Specification({
+        "${app}/stream.message.input.required/client",
+        "${app}/stream.message.input.required/server" })
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRecordMessageStreamInputRequired() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("task.cancel.yaml")
+    @Specification({
+        "${app}/cancel.task/client",
+        "${app}/cancel.task/server" })
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRecordTaskCancel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("task.get.yaml")
+    @Specification({
+        "${app}/get.task/client",
+        "${app}/get.task/server" })
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRecordTaskGet() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("task.subscribe.yaml")
+    @Specification({
+        "${app}/subscribe.task/client",
+        "${app}/subscribe.task/server" })
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRecordTaskSubscribe() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("forbidden.bearer.yaml")
     @Specification({
         "${app}/forbidden.bearer/client",

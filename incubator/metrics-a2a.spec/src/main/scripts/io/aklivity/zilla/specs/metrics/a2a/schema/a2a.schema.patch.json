@@ -122,42 +122,22 @@
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.tasks.submitted"
+    "value": "a2a.tasks.state.completed"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.tasks.working"
+    "value": "a2a.tasks.state.failed"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.tasks.completed"
+    "value": "a2a.tasks.state.canceled"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.tasks.failed"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.tasks.canceled"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.tasks.input.required"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.tasks.rejected"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.tasks.auth.required"
+    "value": "a2a.tasks.state.rejected"
   },
   {
     "op": "add",
