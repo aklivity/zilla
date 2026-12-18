@@ -29,7 +29,7 @@ telemetry:
           - qname: test:app0
             id: binding.kafka.produce.staging.undersized
             name: BINDING_KAFKA_PRODUCE_STAGING_UNDERSIZED
-            message: "Produce staging budget (512 bytes per worker) cannot hold one segment (700 bytes) for topic (test), it holds 0 segment(s)."
+            message: "Produce staging budget (128 bytes per worker) cannot hold one entry (476 bytes) for topic (test)."
           - qname: engine:events
             id: engine.stopped
             name: ENGINE_STOPPED
