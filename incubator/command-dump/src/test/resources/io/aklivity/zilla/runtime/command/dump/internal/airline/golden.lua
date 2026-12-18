@@ -3450,8 +3450,12 @@ function handle_mqtt_begin_subscribe_extension(buffer, offset, ext_subtree)
     local packets_length = dissect_and_add_mqtt_packets(buffer, packets_offset, ext_subtree)
     -- outbound
     local outbound_offset = packets_offset + packets_length
-    add_mqtt_binary_as_subtree(buffer, outbound_offset, ext_subtree, "Outbound",
+    local outbound_length = add_mqtt_binary_as_subtree(buffer, outbound_offset, ext_subtree, "Outbound",
         fields.mqtt_ext_outbound_length, fields.mqtt_ext_outbound)
+    -- capabilities
+    local capabilities_offset = outbound_offset + outbound_length
+    local slice_capabilities = buffer(capabilities_offset, 1)
+    ext_subtree:add_le(fields.mqtt_ext_capabilities, slice_capabilities)
 end
 
 function dissect_and_add_mqtt_packets(buffer, offset, tree)
@@ -3664,8 +3668,13 @@ function handle_mqtt_data_publish_extension(buffer, offset, ext_subtree)
     local deferred_length = 4
     local slice_deferred = buffer(deferred_offset, deferred_length)
     ext_subtree:add_le(fields.mqtt_ext_deferred, slice_deferred)
+    -- topic
+    local topic_offset = deferred_offset + deferred_length
+    local topic_length, slice_topic_length, slice_topic_text = dissect_length_value(buffer, topic_offset, 2)
+    add_string_as_subtree(buffer(topic_offset, topic_length), ext_subtree, "Topic: %s",
+        slice_topic_length, slice_topic_text, fields.mqtt_ext_topic_length, fields.mqtt_ext_topic)
     -- qos
-    local qos_offset = deferred_offset + deferred_length
+    local qos_offset = topic_offset + topic_length
     local qos_length = 1
     local slice_qos = buffer(qos_offset, qos_length)
     ext_subtree:add_le(fields.mqtt_ext_qos, slice_qos)

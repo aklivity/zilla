@@ -34,6 +34,7 @@ public final class TestRouter implements Router
 
     public static volatile LongBinaryOperator affinityResolver;
     public static volatile UnaryOperator<long[]> affinityIdsResolver;
+    public static volatile LongBinaryOperator routedResolver;
     public static final List<RouteableContext> ROUTEABLES = new CopyOnWriteArrayList<>();
 
     private final Map<String, Integer> labelIds;
