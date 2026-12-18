@@ -145,6 +145,9 @@ meaning of a field is fixed by the frame it travels in:
 - A cursor position is a next offset, so a gap skip advances to the fanout value plus one. That is only
   correct while the fanout value means last covered.
 - An empty partition is a flush of `first available offset - 1`, which is -1 when the partition starts at 0.
+- The merged factory converts the other way: a member flush covers up to its value, so merged `progress` becomes the flushed
+  offset plus one, and a DATA frame sets it to the record offset plus one. A partition that is empty from offset 0 therefore
+  reports progress 0, never the -1 `LIVE` sentinel.
 
 ## Kafka API versions sent by the client
 
