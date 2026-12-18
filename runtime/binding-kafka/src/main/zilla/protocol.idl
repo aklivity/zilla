@@ -42,7 +42,7 @@ scope protocol
         {
             struct RecordSet
             {
-                int32 length;
+                varuint32n length;
             }
 
             struct RecordBatch
@@ -142,41 +142,62 @@ scope protocol
 
         scope fetch
         {
-            struct FetchRequest
+            struct FetchRequest // v12
             {
+                varuint32 taggedFields;
                 int32 replicaId = -1;
                 int32 maxWaitTimeMillis;
                 int32 minBytes;
                 int32 maxBytes;
                 int8 isolationLevel;
-                int32 topicCount;
+                int32 sessionId = 0;
+                int32 sessionEpoch = -1;
+                varuint32n topicCount;
             }
 
             struct TopicRequest
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct PartitionRequest
             {
                 int32 partitionId;
+                int32 currentLeaderEpoch = -1;
                 int64 fetchOffset;
+                int32 lastFetchedEpoch = -1;
                 int64 logStartOffset = -1;
                 int32 maxBytes;
+                varuint32 taggedFields;
             }
 
-            struct FetchResponse
+            struct TopicRequestPart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct FetchRequestPart2
+            {
+                varuint32n forgottenTopicCount;
+                varstring rackId;
+                varuint32 taggedFields;
+            }
+
+            struct FetchResponse // v12
             {
                 int32 correlationId;
+                varuint32 taggedFields;
                 int32 throttleTimeMillis;
-                int32 topicCount;
+                int16 errorCode;
+                int32 sessionId;
+                varuint32n topicCount;
             }
 
             struct TopicResponse
             {
-                string16 name;
-                int32 partitionCount;
+                varstring name;
+                varuint32n partitionCount;
             }
 
             struct PartitionResponse
@@ -186,13 +207,40 @@ scope protocol
                 int64 highWatermark;
                 int64 lastStableOffset;
                 int64 logStartOffset;
-                int32 abortedTransactionCount;
+                varuint32n abortedTransactionCount;
             }
 
             struct TransactionResponse
             {
                 int64 producerId;
                 int64 firstOffset;
+                varuint32 taggedFields;
+            }
+
+            struct PartitionResponsePart2
+            {
+                int32 preferredReadReplica;
+            }
+
+            struct TaggedFieldsResponse
+            {
+                varuint32 count;
+            }
+
+            struct TaggedFieldResponse
+            {
+                varuint32 tag;
+                varuint32 size;
+            }
+
+            struct TopicResponsePart2
+            {
+                varuint32 taggedFields;
+            }
+
+            struct FetchResponsePart2
+            {
+                varuint32 taggedFields;
             }
 
             enum ControlRecordKeyType

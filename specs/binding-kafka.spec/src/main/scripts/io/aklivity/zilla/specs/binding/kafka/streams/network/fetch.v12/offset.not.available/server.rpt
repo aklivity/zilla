@@ -1,0 +1,151 @@
+#
+# Copyright 2021-2026 Aklivity Inc.
+#
+# Aklivity licenses this file to you under the Apache License,
+# version 2.0 (the "License"); you may not use this file except in compliance
+# with the License. You may obtain a copy of the License at:
+#
+#   http://www.apache.org/licenses/LICENSE-2.0
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OR CONDITIONS OF ANY KIND, either express or implied. See the
+# License for the specific language governing permissions and limitations
+# under the License.
+#
+
+property networkAcceptWindow 8192
+
+accept "zilla://streams/net0"
+  option zilla:window ${networkAcceptWindow}
+  option zilla:transmission "duplex"
+  option zilla:byteorder "network"
+
+accepted
+
+connected
+
+read 27                                 # size
+     3s                                 # metadata
+     9s                                 # v9
+     (int:requestId)
+     5s "zilla"                         # client id
+     [0x00]                             # tagged fields
+     [0x02]                             # topics
+       [0x05] "test"                    # "test" topic
+       [0x00]                           # tagged fields
+     [0x00]                             # allow_auto_topic_creation
+     [0x00]                             # include cluster authorized operations
+     [0x00]                             # include topic authorized operations
+     [0x00]                             # tagged fields
+
+write 92                                # size
+      ${requestId}
+      [0x00]                            # tagged fields
+      0                                 # throttle time ms
+      [0x02]                            # brokers
+        0xb1                            # broker id
+        [0x14] "broker1.example.com"    # host name
+        9092                            # port
+        [0x00]                          # no rack
+        [0x00]                          # tagged fields
+      [0x0a] "cluster 1"                # cluster id
+      1                                 # controller id
+      [0x02]                            # topics
+        0s                              # no error
+        [0x05] "test"                   # "test" topic
+        [0x00]                          # not internal
+        [0x02]                          # partitions
+          0s                            # no error
+          0                             # partition
+          0xb1                          # leader
+          0                             # leader epoch
+          [0x01]                        # no replicas
+          [0x01]                        # no in-sync replicas
+          [0x01]                        # no offline replicas
+          [0x00]                        # tagged fields
+        -2147483648                     # topic authorized operations
+        [0x00]                          # tagged fields
+      -2147483648                       # cluster authorized operations
+      [0x00]                            # tagged fields
+
+read 27                                 # size
+     3s                                 # metadata
+     9s                                 # v9
+     (int:requestId)
+     5s "zilla"                         # client id
+     [0x00]                             # tagged fields
+     [0x02]                             # topics
+       [0x05] "test"                    # "test" topic
+       [0x00]                           # tagged fields
+     [0x00]                             # allow_auto_topic_creation
+     [0x00]                             # include cluster authorized operations
+     [0x00]                             # include topic authorized operations
+     [0x00]                             # tagged fields
+
+accepted
+
+read zilla:begin.ext ${proxy:matchBeginEx()
+                              .typeId(zilla:id("proxy"))
+                              .addressInet()
+                                .protocol("stream")
+                                .source("0.0.0.0")
+                                .destination("broker1.example.com")
+                                .sourcePort(0)
+                                .destinationPort(9092)
+                                .build()
+                              .info()
+                                .authority("broker1.example.com")
+                                .build()
+                              .build()}
+
+connected
+
+read 85
+     1s                                 # fetch
+     12s                                # v12
+     (int:requestId)
+     5s "zilla"                         # client id
+     [0x00]                             # tagged fields
+     -1                                 # replica id
+     [0..4]                             # max wait ms
+     1                                  # min bytes
+     [0..4]                             # max bytes
+     [0x00]                             # isolation level
+     0                                  # session id
+     -1                                 # session epoch
+     [0x02]                             # topics
+       [0x05] "test"                    # "test" topic
+       [0x02]                           # partitions
+         0                              # partition
+         -1                             # current leader epoch
+         0L                             # fetch offset
+         -1                             # last fetched epoch
+         -1L                            # log start offset
+         [0..4]                         # partition max bytes
+         [0x00]                         # tagged fields
+       [0x00]                           # tagged fields
+     [0x01]                             # no forgotten topics
+     [0x01]                             # rack id
+     [0x00]                             # tagged fields
+
+write 61
+      ${requestId}
+      [0x00]                            # tagged fields
+      0                                 # throttle time ms
+      0s                                # no error
+      0                                 # session id
+      [0x02]                            # topics
+        [0x05] "test"                   # "test" topic
+        [0x02]                          # partitions
+          0                             # partition
+          78s                           # offset not available
+          -1L                           # high water mark
+          -1L                           # last stable offset
+          -1L                           # log start offset
+          [0x00]                        # no aborted transactions
+          -1                            # preferred read replica
+          [0x01]                        # no records
+      [0x00]                            # tagged fields (partition)
+      [0x00]                            # tagged fields (topic)
+      [0x00]                            # tagged fields

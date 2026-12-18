@@ -36,7 +36,7 @@ import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 public class ClientFetchSaslIT
 {
     private final K3poRule k3po = new K3poRule()
-        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/fetch.v5.sasl.handshake.v1")
+        .addScriptRoot("net", "io/aklivity/zilla/specs/binding/kafka/streams/network/fetch.v12.sasl.handshake.v1")
         .addScriptRoot("app", "io/aklivity/zilla/specs/binding/kafka/streams/application/fetch");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(15, SECONDS));
