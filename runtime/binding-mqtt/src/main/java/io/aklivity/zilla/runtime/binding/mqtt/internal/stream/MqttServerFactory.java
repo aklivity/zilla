@@ -8962,8 +8962,16 @@ public final class MqttServerFactory implements MqttStreamFactory
                 setPublishAppClosed();
 
                 final long traceId = abort.traceId();
+                final long authorization = abort.authorization();
 
-                cleanupAbort(traceId);
+                if (decodePublisherKey == topicKey && decoder == decodePublishPayload)
+                {
+                    onPublishFailure(traceId, authorization, IMPLEMENTATION_SPECIFIC_ERROR);
+                }
+                else
+                {
+                    cleanupAbort(traceId);
+                }
             }
 
             private void onPublishWindow(

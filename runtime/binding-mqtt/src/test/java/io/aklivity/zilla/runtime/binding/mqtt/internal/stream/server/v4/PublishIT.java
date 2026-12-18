@@ -433,6 +433,16 @@ public class PublishIT
         k3po.finish();
     }
 
+    @Test
+    @Configuration("server.yaml")
+    @Specification({
+        "${net}/publish.abort.mid.payload.close.connection/client",
+        "${app}/publish.abort.mid.payload.close.connection/server"})
+    public void shouldPublishAbortMidPayloadCloseConnection() throws Exception
+    {
+        k3po.finish();
+    }
+
     // [MQTT-1.5.3-1]
     @Test
     @Configuration("server.yaml")
