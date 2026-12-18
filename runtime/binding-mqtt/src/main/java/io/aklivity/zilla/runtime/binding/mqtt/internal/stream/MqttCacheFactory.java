@@ -40,6 +40,7 @@ import org.agrona.LangUtil;
 import org.agrona.collections.Int2ObjectHashMap;
 import org.agrona.collections.IntHashSet;
 import org.agrona.collections.Long2ObjectHashMap;
+import org.agrona.collections.Object2IntHashMap;
 
 import io.aklivity.zilla.config.binding.mqtt.MqttCachePublish;
 import io.aklivity.zilla.config.engine.BindingConfig;
@@ -373,7 +374,10 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final long id;
         private final MqttTopicFilterTrie<Subscription> subscriptions = new MqttTopicFilterTrie<>();
         private final Map<String, Message> retained = new HashMap<>();
-        private final Map<String, Integer> sharedCounters = new HashMap<>();
+        private final Object2IntHashMap<String> sharedCounters = new Object2IntHashMap<>(0);
+        private final List<Subscription> matches = new ArrayList<>();
+        private final Consumer<Subscription> collectMatch = matches::add;
+        private final List<Delivery> routed = new ArrayList<>();
         private final String upstreamClientId = cacheClientId != null ? cacheClientId : "zilla:" + UUID.randomUUID();
         private final MqttCacheRing ring;
         private final MqttCacheBacklog backlog;
@@ -541,34 +545,108 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private void route(
             Message message)
         {
-            final Map<CacheSubscribeStream, Delivery> deliveries = new IdentityHashMap<>();
-            final Map<String, List<Subscription>> shared = new HashMap<>();
-            final int publishQos = message.publish().qos();
+            matches.clear();
+            subscriptions.match(message.topic, collectMatch);
 
-            subscriptions.match(message.topic, subscription ->
+            final int publishQos = message.qos;
+            final int count = matches.size();
+
+            for (int index = 0; index < count; index++)
             {
-                if (subscription.accepts(publishQos))
+                final Subscription subscription = matches.get(index);
+                if (subscription.shareName == null && subscription.accepts(publishQos))
                 {
-                    if (subscription.shareName != null)
-                    {
-                        shared.computeIfAbsent(subscription.shareName + "/" + subscription.pattern, k -> new ArrayList<>())
-                            .add(subscription);
-                    }
-                    else
-                    {
-                        deliveries.computeIfAbsent(subscription.stream, s -> new Delivery(message)).add(subscription, false);
-                    }
+                    routeTo(subscription, message);
                 }
-            });
+            }
 
-            shared.forEach((key, members) ->
+            for (int index = 0; index < count; index++)
             {
-                final int counter = sharedCounters.merge(key, 1, Integer::sum) - 1;
-                final Subscription member = members.get(counter % members.size());
-                deliveries.computeIfAbsent(member.stream, s -> new Delivery(message)).add(member, false);
-            });
+                final Subscription subscription = matches.get(index);
+                if (subscription.shareName != null && subscription.accepts(publishQos) &&
+                    firstAcceptedInGroup(index, publishQos))
+                {
+                    routeTo(selectMember(index, publishQos), message);
+                }
+            }
 
-            deliveries.forEach((stream, delivery) -> stream.enqueue(delivery));
+            matches.clear();
+
+            final int routedCount = routed.size();
+            for (int index = 0; index < routedCount; index++)
+            {
+                routed.get(index).matched.get(0).stream.routing = null;
+            }
+
+            for (int index = 0; index < routedCount; index++)
+            {
+                final Delivery delivery = routed.get(index);
+                delivery.matched.get(0).stream.enqueue(delivery);
+            }
+
+            routed.clear();
+        }
+
+        private void routeTo(
+            Subscription subscription,
+            Message message)
+        {
+            final CacheSubscribeStream stream = subscription.stream;
+            Delivery delivery = stream.routing;
+            if (delivery == null)
+            {
+                delivery = new Delivery(message);
+                stream.routing = delivery;
+                routed.add(delivery);
+            }
+            delivery.add(subscription, false);
+        }
+
+        private boolean firstAcceptedInGroup(
+            int index,
+            int publishQos)
+        {
+            final String groupKey = matches.get(index).groupKey;
+            boolean first = true;
+            for (int earlier = 0; first && earlier < index; earlier++)
+            {
+                final Subscription other = matches.get(earlier);
+                first = !groupKey.equals(other.groupKey) || !other.accepts(publishQos);
+            }
+            return first;
+        }
+
+        private Subscription selectMember(
+            int index,
+            int publishQos)
+        {
+            final String groupKey = matches.get(index).groupKey;
+            final int count = matches.size();
+
+            int members = 0;
+            for (int other = index; other < count; other++)
+            {
+                final Subscription candidate = matches.get(other);
+                if (groupKey.equals(candidate.groupKey) && candidate.accepts(publishQos))
+                {
+                    members++;
+                }
+            }
+
+            final int counter = sharedCounters.getValue(groupKey);
+            sharedCounters.put(groupKey, counter + 1);
+
+            int selected = counter % members;
+            Subscription member = null;
+            for (int other = index; member == null; other++)
+            {
+                final Subscription candidate = matches.get(other);
+                if (groupKey.equals(candidate.groupKey) && candidate.accepts(publishQos) && selected-- == 0)
+                {
+                    member = candidate;
+                }
+            }
+            return member;
         }
 
         private void scheduleWill(
@@ -792,7 +870,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
             if (shared)
             {
-                final String key = subscription.groupKey();
+                final String key = subscription.groupKey;
                 groups.computeIfAbsent(key, k -> new ArrayList<>()).add(subscription);
                 groupFeeds.computeIfAbsent(key, k -> openPeers(subscription.pattern, subscription.flags, null, key));
             }
@@ -846,7 +924,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
 
             if (subscription.shareName != null)
             {
-                final String key = subscription.groupKey();
+                final String key = subscription.groupKey;
                 final List<Subscription> members = groups.get(key);
                 if (members != null)
                 {
@@ -977,7 +1055,8 @@ public final class MqttCacheFactory implements MqttStreamFactory
             final List<Subscription> members = groups.get(groupKey);
             if (members != null && !members.isEmpty())
             {
-                final int counter = sharedCounters.merge(groupKey, 1, Integer::sum) - 1;
+                final int counter = sharedCounters.getValue(groupKey);
+                sharedCounters.put(groupKey, counter + 1);
                 final Subscription member = members.get(counter % members.size());
                 final Delivery delivery = new Delivery(message);
                 delivery.add(member, false);
@@ -1020,6 +1099,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final int subscriptionId;
         private final int qos;
         private final int flags;
+        private final String groupKey;
         private PeerFilter peerFilter;
 
         private Subscription(
@@ -1036,11 +1116,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
             this.subscriptionId = subscriptionId;
             this.qos = qos;
             this.flags = flags;
-        }
-
-        private String groupKey()
-        {
-            return shareName + "/" + pattern;
+            this.groupKey = shareName != null ? shareName + "/" + pattern : null;
         }
 
         private boolean accepts(
@@ -2136,6 +2212,7 @@ public final class MqttCacheFactory implements MqttStreamFactory
         private final String clientId;
         private final int qos;
         private final boolean peer;
+        private Delivery routing;
         private int queuedBytes;
         private int nextPacketId = 1;
 
