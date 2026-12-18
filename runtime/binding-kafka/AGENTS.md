@@ -123,6 +123,29 @@ decode slot size, and is complete once the headers arrive on the FIN frame.
   record state error that does not affect the member, and the client factory
   has already cleared the offset from its in-flight set
 
+## Fetch offset fields: next versus last
+
+`KafkaOffset` carries `partitionOffset`, `stableOffset` and `latestOffset`. The Kafka wire values
+`highWatermark` and `lastStableOffset` are the next offset to be written, so the client converts them
+once, at the wire boundary (`KafkaClientFetchFactory`), to the last available offset. Everywhere else the
+meaning of a field is fixed by the frame it travels in:
+
+| Frame | `partitionOffset` | `stableOffset`, `latestOffset` |
+| --- | --- | --- |
+| BEGIN request | next offset to read, or a sentinel (`LIVE` -1, `HISTORICAL` -2) | sentinel |
+| BEGIN reply | next offset actually fetched | last available offset |
+| DATA | offset of the record itself | last available offset |
+| FLUSH | last offset covered, inclusive; -1 when nothing is covered yet | last available offset |
+| merged `progress` | next offset to read (SSE, gRPC and HTTP ids carry this value unchanged) | last available offset |
+
+- The cache fanouts (`KafkaCacheServerFetchFactory`, `KafkaCacheClientFetchFactory`) keep one
+  `partitionOffset` that always means last covered: BEGIN stores the reply offset minus one, DATA stores the
+  record offset, FLUSH stores the flushed offset. A member stream tracks the next offset it has still to send,
+  which is the fanout value plus one.
+- A cursor position is a next offset, so a gap skip advances to the fanout value plus one. That is only
+  correct while the fanout value means last covered.
+- An empty partition is a flush of `first available offset - 1`, which is -1 when the partition starts at 0.
+
 ## Kafka API versions sent by the client
 
 The `client` binding sends one fixed version of each Kafka API and does not

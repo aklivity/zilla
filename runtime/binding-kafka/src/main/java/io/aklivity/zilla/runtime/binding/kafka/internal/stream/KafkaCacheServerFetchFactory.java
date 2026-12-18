@@ -852,7 +852,7 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
             assert partitionOffset >= 0L && partitionOffset >= this.partitionOffset;
             assert stableOffset <= latestOffset;
 
-            this.partitionOffset = partitionOffset;
+            this.partitionOffset = partitionOffset - 1L;
             this.stableOffset = stableOffset;
             this.latestOffset = latestOffset;
 
@@ -882,7 +882,7 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
             final Array32FW<KafkaTransactionFW> transactions = kafkaFetchFlushEx.transactions();
 
             assert partitionId == partition.id();
-            assert partitionOffset >= 0L && partitionOffset >= this.partitionOffset;
+            assert partitionOffset >= -1L && partitionOffset >= this.partitionOffset;
             assert stableOffset <= latestOffset;
 
             if (!transactions.isEmpty())
@@ -1656,7 +1656,7 @@ public final class KafkaCacheServerFetchFactory implements BindingHandler
         {
             state = StreamState.openingReply(state);
 
-            this.partitionOffset = Math.max(partitionOffset, group.partitionOffset);
+            this.partitionOffset = Math.max(partitionOffset, group.partitionOffset + 1L);
 
             doBegin(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
                     traceId, authorization, leaderId,
