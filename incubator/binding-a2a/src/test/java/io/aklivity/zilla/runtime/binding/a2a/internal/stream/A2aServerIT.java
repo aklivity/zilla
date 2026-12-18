@@ -202,24 +202,6 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.versions.v10.yaml")
-    @Specification({
-        "${net}/version.unsupported/client"})
-    public void shouldRejectUnsupportedVersionWhenLockedToV10() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("server.versions.v03.yaml")
-    @Specification({
-        "${net}/version.unsupported/client"})
-    public void shouldRejectUnsupportedVersionWhenLockedToV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
     @Configuration("server.yaml")
     @Specification({
         "${net}/parse.error/client"})
@@ -548,24 +530,6 @@ public class A2aServerIT
     @Specification({
         "${net}/stream.message.push.inline.unsupported/client"})
     public void shouldRejectStreamMessagePushInlineUnsupported() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("server.yaml")
-    @Specification({
-        "${net}/send.message.push.inline.unsupported.v03/client"})
-    public void shouldRejectSendMessagePushInlineUnsupportedV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("server.yaml")
-    @Specification({
-        "${net}/stream.message.push.inline.unsupported.v03/client"})
-    public void shouldRejectStreamMessagePushInlineUnsupportedV03() throws Exception
     {
         k3po.finish();
     }

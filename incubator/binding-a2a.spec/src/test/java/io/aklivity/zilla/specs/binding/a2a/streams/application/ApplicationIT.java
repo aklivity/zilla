@@ -65,15 +65,6 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/agent.card.v0.3/client",
-        "${app}/agent.card.v0.3/server"})
-    public void shouldAgentCardV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/agent.not.found/client",
         "${app}/agent.not.found/server"})
     public void shouldAgentNotFound() throws Exception

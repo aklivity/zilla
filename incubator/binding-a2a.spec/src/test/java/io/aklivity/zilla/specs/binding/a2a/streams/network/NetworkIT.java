@@ -56,24 +56,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/agent.card.legacy.agent.json/client",
-        "${net}/agent.card.legacy.agent.json/server"})
-    public void shouldAgentCardLegacyAgentJson() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/agent.card.legacy.slug.not.found/client",
-        "${net}/agent.card.legacy.slug.not.found/server"})
-    public void shouldAgentCardLegacySlugNotFound() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/agent.card.no.jsonrpc/client",
         "${net}/agent.card.no.jsonrpc/server"})
     public void shouldAgentCardNoJsonrpc() throws Exception
@@ -128,15 +110,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/agent.card.v0.3/client",
-        "${net}/agent.card.v0.3/server"})
-    public void shouldAgentCardV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/agent.card.version.unsupported/client",
         "${net}/agent.card.version.unsupported/server"})
     public void shouldAgentCardVersionUnsupported() throws Exception
@@ -173,15 +146,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/cancel.task.v0.3/client",
-        "${net}/cancel.task.v0.3/server"})
-    public void shouldCancelTaskV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.agent.card/client",
         "${net}/discover.agent.card/server"})
     public void shouldDiscoverAgentCard() throws Exception
@@ -200,27 +164,9 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.agent.card.legacy/client",
-        "${net}/discover.agent.card.legacy/server"})
-    public void shouldDiscoverAgentCardLegacy() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.agent.card.slug/client",
         "${net}/discover.agent.card.slug/server"})
     public void shouldDiscoverAgentCardSlug() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.agent.card.v0.3/client",
-        "${net}/discover.agent.card.v0.3/server"})
-    public void shouldDiscoverAgentCardV03() throws Exception
     {
         k3po.finish();
     }
@@ -248,15 +194,6 @@ public class NetworkIT
         "${net}/discover.cancel.task.not.cancelable/client",
         "${net}/discover.cancel.task.not.cancelable/server"})
     public void shouldDiscoverCancelTaskNotCancelable() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.cancel.task.v0.3/client",
-        "${net}/discover.cancel.task.v0.3/server"})
-    public void shouldDiscoverCancelTaskV03() throws Exception
     {
         k3po.finish();
     }
@@ -335,15 +272,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.get.task.v0.3/client",
-        "${net}/discover.get.task.v0.3/server"})
-    public void shouldDiscoverGetTaskV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.interface.unsupported/client",
         "${net}/discover.interface.unsupported/server"})
     public void shouldDiscoverInterfaceUnsupported() throws Exception
@@ -380,27 +308,9 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.push.config.create.v0.3/client",
-        "${net}/discover.push.config.create.v0.3/server"})
-    public void shouldDiscoverPushConfigCreateV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.push.config.delete/client",
         "${net}/discover.push.config.delete/server"})
     public void shouldDiscoverPushConfigDelete() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.push.config.delete.v0.3/client",
-        "${net}/discover.push.config.delete.v0.3/server"})
-    public void shouldDiscoverPushConfigDeleteV03() throws Exception
     {
         k3po.finish();
     }
@@ -416,27 +326,9 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.push.config.get.v0.3/client",
-        "${net}/discover.push.config.get.v0.3/server"})
-    public void shouldDiscoverPushConfigGetV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.push.config.list/client",
         "${net}/discover.push.config.list/server"})
     public void shouldDiscoverPushConfigList() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.push.config.list.v0.3/client",
-        "${net}/discover.push.config.list.v0.3/server"})
-    public void shouldDiscoverPushConfigListV03() throws Exception
     {
         k3po.finish();
     }
@@ -488,15 +380,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.send.message.legacy/client",
-        "${net}/discover.send.message.legacy/server"})
-    public void shouldDiscoverSendMessageLegacy() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.send.message.slug/client",
         "${net}/discover.send.message.slug/server"})
     public void shouldDiscoverSendMessageSlug() throws Exception
@@ -536,15 +419,6 @@ public class NetworkIT
         "${net}/discover.send.message.tenant/client",
         "${net}/discover.send.message.tenant/server"})
     public void shouldDiscoverSendMessageTenant() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.send.message.v0.3/client",
-        "${net}/discover.send.message.v0.3/server"})
-    public void shouldDiscoverSendMessageV03() throws Exception
     {
         k3po.finish();
     }
@@ -641,15 +515,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.stream.message.v0.3/client",
-        "${net}/discover.stream.message.v0.3/server"})
-    public void shouldDiscoverStreamMessageV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.subscribe.task/client",
         "${net}/discover.subscribe.task/server"})
     public void shouldDiscoverSubscribeTask() throws Exception
@@ -668,27 +533,9 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.subscribe.task.v0.3/client",
-        "${net}/discover.subscribe.task.v0.3/server"})
-    public void shouldDiscoverSubscribeTaskV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.unauthorized.bearer/client",
         "${net}/discover.unauthorized.bearer/server"})
     public void shouldDiscoverUnauthorizedBearer() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.version.locked/client",
-        "${net}/discover.version.locked/server"})
-    public void shouldDiscoverVersionLocked() throws Exception
     {
         k3po.finish();
     }
@@ -788,15 +635,6 @@ public class NetworkIT
         "${net}/get.task.not.found/client",
         "${net}/get.task.not.found/server"})
     public void shouldGetTaskNotFound() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/get.task.v0.3/client",
-        "${net}/get.task.v0.3/server"})
-    public void shouldGetTaskV03() throws Exception
     {
         k3po.finish();
     }
@@ -974,36 +812,9 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/push.config.create.slug.v0.3/client",
-        "${net}/push.config.create.slug.v0.3/server"})
-    public void shouldPushConfigCreateSlugV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.config.create.v0.3/client",
-        "${net}/push.config.create.v0.3/server"})
-    public void shouldPushConfigCreateV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/push.config.delete/client",
         "${net}/push.config.delete/server"})
     public void shouldPushConfigDelete() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.config.delete.v0.3/client",
-        "${net}/push.config.delete.v0.3/server"})
-    public void shouldPushConfigDeleteV03() throws Exception
     {
         k3po.finish();
     }
@@ -1028,27 +839,9 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/push.config.get.v0.3/client",
-        "${net}/push.config.get.v0.3/server"})
-    public void shouldPushConfigGetV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/push.config.list/client",
         "${net}/push.config.list/server"})
     public void shouldPushConfigList() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.config.list.v0.3/client",
-        "${net}/push.config.list.v0.3/server"})
-    public void shouldPushConfigListV03() throws Exception
     {
         k3po.finish();
     }
@@ -1064,27 +857,9 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/push.config.get.not.found.v0.3/client",
-        "${net}/push.config.get.not.found.v0.3/server"})
-    public void shouldPushConfigGetNotFoundV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/push.config.list.empty/client",
         "${net}/push.config.list.empty/server"})
     public void shouldPushConfigListEmpty() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.config.list.empty.v0.3/client",
-        "${net}/push.config.list.empty.v0.3/server"})
-    public void shouldPushConfigListEmptyV03() throws Exception
     {
         k3po.finish();
     }
@@ -1208,15 +983,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/send.message.v0.3/client",
-        "${net}/send.message.v0.3/server"})
-    public void shouldSendMessageV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/stream.message/client",
         "${net}/stream.message/server"})
     public void shouldStreamMessage() throws Exception
@@ -1307,15 +1073,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/stream.message.v0.3/client",
-        "${net}/stream.message.v0.3/server"})
-    public void shouldStreamMessageV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/subscribe.task/client",
         "${net}/subscribe.task/server"})
     public void shouldSubscribeTask() throws Exception
@@ -1328,15 +1085,6 @@ public class NetworkIT
         "${net}/subscribe.task.terminal.unsupported/client",
         "${net}/subscribe.task.terminal.unsupported/server"})
     public void shouldSubscribeTaskTerminalUnsupported() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/subscribe.task.v0.3/client",
-        "${net}/subscribe.task.v0.3/server"})
-    public void shouldSubscribeTaskV03() throws Exception
     {
         k3po.finish();
     }
@@ -1379,27 +1127,9 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/push.principal.get.owner.v0.3/client",
-        "${net}/push.principal.get.owner.v0.3/server"})
-    public void shouldPushPrincipalGetOwnerV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/push.principal.get.other/client",
         "${net}/push.principal.get.other/server"})
     public void shouldPushPrincipalGetOther() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.principal.get.other.v0.3/client",
-        "${net}/push.principal.get.other.v0.3/server"})
-    public void shouldPushPrincipalGetOtherV03() throws Exception
     {
         k3po.finish();
     }
@@ -1418,15 +1148,6 @@ public class NetworkIT
         "${net}/push.principal.list.other/client",
         "${net}/push.principal.list.other/server"})
     public void shouldPushPrincipalListOther() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.principal.list.other.v0.3/client",
-        "${net}/push.principal.list.other.v0.3/server"})
-    public void shouldPushPrincipalListOtherV03() throws Exception
     {
         k3po.finish();
     }
@@ -1463,15 +1184,6 @@ public class NetworkIT
         "${net}/push.principal.delete.other/client",
         "${net}/push.principal.delete.other/server"})
     public void shouldPushPrincipalDeleteOther() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.principal.delete.other.v0.3/client",
-        "${net}/push.principal.delete.other.v0.3/server"})
-    public void shouldPushPrincipalDeleteOtherV03() throws Exception
     {
         k3po.finish();
     }

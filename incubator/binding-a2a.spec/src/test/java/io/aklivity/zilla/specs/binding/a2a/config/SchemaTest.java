@@ -60,14 +60,6 @@ public class SchemaTest
     }
 
     @Test
-    public void shouldValidateClientVersions()
-    {
-        JsonObject config = schema.validate("client.versions.yaml");
-
-        assertThat(config, not(nullValue()));
-    }
-
-    @Test
     public void shouldValidateClient()
     {
         JsonObject config = schema.validate("client.yaml");
@@ -184,22 +176,6 @@ public class SchemaTest
     }
 
     @Test
-    public void shouldValidateServerVersionsV03()
-    {
-        JsonObject config = schema.validate("server.versions.v03.yaml");
-
-        assertThat(config, not(nullValue()));
-    }
-
-    @Test
-    public void shouldValidateServerVersionsV10()
-    {
-        JsonObject config = schema.validate("server.versions.v10.yaml");
-
-        assertThat(config, not(nullValue()));
-    }
-
-    @Test
     public void shouldValidateServer()
     {
         JsonObject config = schema.validate("server.yaml");
@@ -235,12 +211,6 @@ public class SchemaTest
     public void shouldRejectClientServer()
     {
         schema.validate("client.server.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
-    public void shouldRejectClientVersionsUnknown()
-    {
-        schema.validate("client.versions.unknown.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
@@ -379,18 +349,6 @@ public class SchemaTest
         schema.validate("server.url.removed.invalid.yaml");
     }
 
-    @Test(expected = JsonException.class)
-    public void shouldRejectServerVersionsEmpty()
-    {
-        schema.validate("server.versions.empty.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
-    public void shouldRejectServerVersionsUnknown()
-    {
-        schema.validate("server.versions.unknown.invalid.yaml");
-    }
-
     @Test
     public void shouldValidateClientCredentials()
     {
@@ -403,14 +361,6 @@ public class SchemaTest
     public void shouldValidateClientRoutesGuarded()
     {
         JsonObject config = schema.validate("client.routes.guarded.yaml");
-
-        assertThat(config, not(nullValue()));
-    }
-
-    @Test
-    public void shouldValidateClientVersionsV03()
-    {
-        JsonObject config = schema.validate("client.versions.v03.yaml");
 
         assertThat(config, not(nullValue()));
     }

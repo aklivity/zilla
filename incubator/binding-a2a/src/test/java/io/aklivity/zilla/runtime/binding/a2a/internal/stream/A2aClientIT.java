@@ -528,26 +528,6 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
-        "${app}/agent.card.v0.3/client",
-        "${net}/discover.agent.card.legacy/server"})
-    public void shouldAgentCardLegacy() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.yaml")
-    @Specification({
-        "${app}/send.message/client",
-        "${net}/discover.send.message.legacy/server"})
-    public void shouldSendMessageLegacy() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.yaml")
-    @Specification({
         "${app}/send.message/client",
         "${net}/discover.send.message.tenant/server"})
     public void shouldSendMessageTenant() throws Exception
@@ -581,112 +561,6 @@ public class A2aClientIT
         "${app}/version.unsupported/client",
         "${net}/discover.version.unsupported/server"})
     public void shouldRejectVersionUnsupported() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.versions.yaml")
-    @Specification({
-        "${app}/version.unsupported/client",
-        "${net}/discover.version.locked/server"})
-    public void shouldRejectVersionLockedDown() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.versions.v03.yaml")
-    @Specification({
-        "${app}/send.message/client",
-        "${net}/discover.send.message.v0.3/server"})
-    public void shouldSendMessageV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.versions.v03.yaml")
-    @Specification({
-        "${app}/stream.message/client",
-        "${net}/discover.stream.message.v0.3/server"})
-    public void shouldStreamMessageV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.versions.v03.yaml")
-    @Specification({
-        "${app}/get.task/client",
-        "${net}/discover.get.task.v0.3/server"})
-    public void shouldGetTaskV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.versions.v03.yaml")
-    @Specification({
-        "${app}/cancel.task/client",
-        "${net}/discover.cancel.task.v0.3/server"})
-    public void shouldCancelTaskV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.versions.v03.yaml")
-    @Specification({
-        "${app}/subscribe.task/client",
-        "${net}/discover.subscribe.task.v0.3/server"})
-    public void shouldSubscribeTaskV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.versions.v03.yaml")
-    @Specification({
-        "${app}/push.config.create.not.supported/client"})
-    public void shouldRejectPushConfigCreateV03NotSupported() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.versions.v03.yaml")
-    @Specification({
-        "${app}/push.config.get.not.supported/client"})
-    public void shouldRejectPushConfigGetV03NotSupported() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.versions.v03.yaml")
-    @Specification({
-        "${app}/push.config.list.not.supported/client"})
-    public void shouldRejectPushConfigListV03NotSupported() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.versions.v03.yaml")
-    @Specification({
-        "${app}/push.config.delete.not.supported/client"})
-    public void shouldRejectPushConfigDeleteV03NotSupported() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.versions.v03.yaml")
-    @Specification({
-        "${app}/agent.card.v0.3/client",
-        "${net}/discover.agent.card.v0.3/server"})
-    public void shouldAgentCardV03() throws Exception
     {
         k3po.finish();
     }
@@ -842,16 +716,6 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.versions.v03.yaml")
-    @Specification({
-        "${app}/push.config.get/client",
-        "${net}/discover.push.config.get.v0.3/server"})
-    public void shouldForwardPushConfigGetV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
     @Configuration("client.push.yaml")
     @Specification({
         "${app}/push.config.list/client",
@@ -862,31 +726,11 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.versions.v03.yaml")
-    @Specification({
-        "${app}/push.config.list/client",
-        "${net}/discover.push.config.list.v0.3/server"})
-    public void shouldForwardPushConfigListV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
     @Configuration("client.push.yaml")
     @Specification({
         "${app}/push.config.delete/client",
         "${net}/discover.push.config.delete/server"})
     public void shouldForwardPushConfigDelete() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.versions.v03.yaml")
-    @Specification({
-        "${app}/push.config.delete/client",
-        "${net}/discover.push.config.delete.v0.3/server"})
-    public void shouldForwardPushConfigDeleteV03() throws Exception
     {
         k3po.finish();
     }

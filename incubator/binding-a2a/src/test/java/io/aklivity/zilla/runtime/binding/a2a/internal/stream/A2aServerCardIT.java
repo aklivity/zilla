@@ -67,26 +67,6 @@ public class A2aServerCardIT
     }
 
     @Test
-    @Configuration("server.push.exit.yaml")
-    @Specification({
-        "${net}/agent.card.v0.3/client",
-        "${app}/agent.card/server"})
-    public void shouldGetAgentCardV03() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("server.push.exit.yaml")
-    @Specification({
-        "${net}/agent.card.legacy.agent.json/client",
-        "${app}/agent.card/server"})
-    public void shouldGetAgentCardLegacyAgentJson() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
     @Configuration("server.yaml")
     @Specification({
         "${net}/agent.card.push.unsupported/client",
