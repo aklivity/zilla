@@ -2560,7 +2560,7 @@ public class EngineWorker implements EngineContext, Agent
                 .owner(false)
                 .build();
 
-        return new DefaultBudgetDebitor(localIndex, ownerIndex, layout);
+        return new DefaultBudgetDebitor(localIndex, ownerIndex, layout, this::doSystemFlush);
     }
 
     private int resolveRemoteIndex(

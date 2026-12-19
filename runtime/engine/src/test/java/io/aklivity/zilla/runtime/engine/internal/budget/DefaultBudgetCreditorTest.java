@@ -16,6 +16,8 @@
 package io.aklivity.zilla.runtime.engine.internal.budget;
 
 import static io.aklivity.zilla.runtime.engine.budget.BudgetCreditor.NO_CREDITOR_INDEX;
+import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.FLAG_BUDGET_ORDERED;
+import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.budgetFlagsOffset;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.mockito.Mockito.verify;
@@ -31,6 +33,65 @@ import io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout;
 
 public class DefaultBudgetCreditorTest
 {
+    @Test
+    public void shouldAcquireOrdered() throws Exception
+    {
+        final BudgetFlusher flusher = Mockito.mock(BudgetFlusher.class);
+        final BudgetsLayout layout = new BudgetsLayout.Builder()
+            .owner(true)
+            .path(Paths.get("target/zilla-itests/budgets0"))
+            .capacity(1024)
+            .build();
+
+        try (DefaultBudgetCreditor creditor = new DefaultBudgetCreditor(0, layout, flusher))
+        {
+            final long creditorIndex = creditor.acquire(1L, true);
+            final int index = (int) creditorIndex;
+
+            assertNotEquals(NO_CREDITOR_INDEX, creditorIndex);
+            assertEquals(FLAG_BUDGET_ORDERED, layout.buffer().getLongVolatile(budgetFlagsOffset(index)));
+        }
+    }
+
+    @Test
+    public void shouldAcquireUnorderedByDefault() throws Exception
+    {
+        final BudgetFlusher flusher = Mockito.mock(BudgetFlusher.class);
+        final BudgetsLayout layout = new BudgetsLayout.Builder()
+            .owner(true)
+            .path(Paths.get("target/zilla-itests/budgets0"))
+            .capacity(1024)
+            .build();
+
+        try (DefaultBudgetCreditor creditor = new DefaultBudgetCreditor(0, layout, flusher))
+        {
+            final long creditorIndex = creditor.acquire(1L);
+            final int index = (int) creditorIndex;
+
+            assertEquals(0L, layout.buffer().getLongVolatile(budgetFlagsOffset(index)));
+        }
+    }
+
+    @Test
+    public void shouldClearOrderedWhenReleased() throws Exception
+    {
+        final BudgetFlusher flusher = Mockito.mock(BudgetFlusher.class);
+        final BudgetsLayout layout = new BudgetsLayout.Builder()
+            .owner(true)
+            .path(Paths.get("target/zilla-itests/budgets0"))
+            .capacity(1024)
+            .build();
+
+        try (DefaultBudgetCreditor creditor = new DefaultBudgetCreditor(0, layout, flusher))
+        {
+            final long creditorIndex = creditor.acquire(1L, true);
+            final int index = (int) creditorIndex;
+            creditor.release(creditorIndex);
+
+            assertEquals(0L, layout.buffer().getLongVolatile(budgetFlagsOffset(index)));
+        }
+    }
+
     @Test
     public void shouldAcquire() throws Exception
     {

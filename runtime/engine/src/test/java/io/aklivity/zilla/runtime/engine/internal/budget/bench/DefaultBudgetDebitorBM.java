@@ -60,6 +60,9 @@ public class DefaultBudgetDebitorBM
     @Param({"0", "1", "8"})
     public int parked;
 
+    @Param({"false", "true"})
+    public boolean ordered;
+
     private final AtomicInteger workers = new AtomicInteger();
 
     private BudgetsLayout layout;
@@ -77,7 +80,7 @@ public class DefaultBudgetDebitorBM
             .build();
 
         creditor = new DefaultBudgetCreditor(OWNER_INDEX, layout, (traceId, budgetId, watchers) -> {});
-        creditorIndex = creditor.acquire(BUDGET_ID);
+        creditorIndex = creditor.acquire(BUDGET_ID, ordered);
         creditor.credit(0L, creditorIndex, CAPACITY);
 
         parker = new DefaultBudgetDebitor(PARKER_WATCHER_INDEX, OWNER_INDEX, layout);
