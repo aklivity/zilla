@@ -67,7 +67,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core x509</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.guard.x509.internal.types</packageName>
         </configuration>
         <executions>

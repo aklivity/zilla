@@ -97,7 +97,6 @@
         <artifactId>flyweight-maven-plugin</artifactId>
         <configuration>
           <scopeNames>core</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.guard.inline.internal.types</packageName>
         </configuration>
         <executions>

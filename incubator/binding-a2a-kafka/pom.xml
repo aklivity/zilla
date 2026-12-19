@@ -122,7 +122,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core kafka a2a</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types</packageName>
         </configuration>
         <executions>

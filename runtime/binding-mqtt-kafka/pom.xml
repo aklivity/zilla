@@ -125,7 +125,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core mqtt mqtt_kafka kafka internal</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.types</packageName>
         </configuration>
         <executions>

@@ -83,7 +83,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core ws</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.ws.internal.types</packageName>
         </configuration>
         <executions>

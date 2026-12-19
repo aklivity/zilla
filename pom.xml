@@ -311,6 +311,9 @@
           <groupId>io.aklivity.zilla</groupId>
           <artifactId>flyweight-maven-plugin</artifactId>
           <version>${project.version}</version>
+          <configuration>
+            <accessor>SEGMENT</accessor>
+          </configuration>
           <dependencies>
             <dependency>
               <groupId>io.aklivity.zilla</groupId>

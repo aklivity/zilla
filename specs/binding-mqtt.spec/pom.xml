@@ -88,7 +88,6 @@
         <version>${project.version}</version>
         <configuration>
           <scopeNames>core mqtt proxy</scopeNames>
-          <accessor>SEGMENT</accessor>
           <packageName>io.aklivity.zilla.specs.binding.mqtt.internal.types</packageName>
         </configuration>
         <executions>
