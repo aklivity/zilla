@@ -79,6 +79,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     private static final String KAFKA_TYPE_NAME = "kafka";
 
 
+    private static final int FLAGS_INIT_FIN = 0x03;
     private static final int JSON_RPC_INVALID_PARAMS = -32602;
     private static final int JSON_RPC_INTERNAL_ERROR = -32603;
 
@@ -305,11 +306,17 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 .header(correlation.extensions, extensions != null && !extensions.isEmpty() ? extensions : null)
                 .header(correlation.replyTo, route.with.replyTo)
                 .header(correlation.correlationId, correlationId);
+            final A2aKafkaRecord terminator = new A2aKafkaRecord(taskId != null ? taskId : correlationId)
+                .header(correlation.operation, operation.named)
+                .header(correlation.agent, agent)
+                .header(correlation.extensions, extensions != null && !extensions.isEmpty() ? extensions : null)
+                .header(correlation.replyTo, route.with.replyTo)
+                .header(correlation.correlationId, correlationId);
             final A2aKafkaRecord reply = new A2aKafkaRecord(correlationId)
                 .header(correlation.correlationId, correlationId);
 
             newStream = new A2aProduceReplyProxy(binding, sender, originId, routedId, initialId, route.id, authorization,
-                affinity, taskId, operation, contentLength, route.with, request, reply)::onA2aMessage;
+                affinity, taskId, operation, contentLength, route.with, request, terminator, reply)::onA2aMessage;
         }
 
         return newStream;
@@ -414,6 +421,11 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
         protected abstract void cleanupKafka(
             long traceId);
+
+        protected void onA2aClosed(
+            long traceId)
+        {
+        }
 
         protected final void acquire(
             long traceId,
@@ -709,6 +721,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
                 doEnd(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
                     traceId, authorization);
+
+                onA2aClosed(traceId);
             }
 
             releaseGuardSession();
@@ -725,6 +739,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
                 doAbort(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
                     traceId, authorization);
+
+                onA2aClosed(traceId);
             }
         }
 
@@ -757,6 +773,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
                 doReset(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
                     traceId, authorization, resetEx);
+
+                onA2aClosed(traceId);
             }
         }
     }
@@ -882,6 +900,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     private final class A2aProduceReplyProxy extends A2aProduceProxy
     {
         private final KafkaCorrelateProxy correlater;
+        private final A2aKafkaRecord terminator;
 
         private A2aProduceReplyProxy(
             A2aKafkaBindingConfig binding,
@@ -897,10 +916,12 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             int contentLength,
             A2aKafkaWithConfig with,
             A2aKafkaRecord request,
+            A2aKafkaRecord terminator,
             A2aKafkaRecord reply)
         {
             super(binding, sender, originId, routedId, initialId, resolvedId, authorization, affinity,
                 taskId, operation, contentLength, with, request);
+            this.terminator = terminator;
             this.correlater = new KafkaCorrelateProxy(routedId, resolvedId, this, with.replyTo, reply);
         }
 
@@ -962,7 +983,10 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void onRequest(
             long traceId)
         {
-            producer.doKafkaEndDeferred(traceId);
+            if (!operation.streaming)
+            {
+                producer.doKafkaEndDeferred(traceId);
+            }
         }
 
         @Override
@@ -978,6 +1002,16 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         }
 
         @Override
+        protected void onA2aClosed(
+            long traceId)
+        {
+            if (operation.streaming && requestComplete())
+            {
+                producer.doKafkaTerminate(traceId, terminator);
+            }
+        }
+
+        @Override
         protected void onA2aReplyWindow(
             long traceId)
         {
@@ -988,7 +1022,16 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void abortKafka(
             long traceId)
         {
-            super.abortKafka(traceId);
+            if (operation.streaming && requestComplete())
+            {
+                producer.doKafkaTerminate(traceId, terminator);
+                doA2aAbort(traceId);
+            }
+            else
+            {
+                super.abortKafka(traceId);
+            }
+
             correlater.doKafkaAbort(traceId);
         }
 
@@ -996,7 +1039,16 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void cleanupKafka(
             long traceId)
         {
-            super.cleanupKafka(traceId);
+            if (operation.streaming && requestComplete())
+            {
+                producer.doKafkaTerminate(traceId, terminator);
+                producer.doKafkaReset(traceId);
+            }
+            else
+            {
+                super.cleanupKafka(traceId);
+            }
+
             correlater.cleanup(traceId);
         }
     }
@@ -1097,6 +1149,34 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             initialSeq += reserved;
 
             assert initialSeq <= initialAck + initialMax;
+        }
+
+        private void doKafkaTerminate(
+            long traceId,
+            A2aKafkaRecord terminator)
+        {
+            if (StreamState.initialOpened(state) && !StreamState.initialClosed(state))
+            {
+                if (initialMax - (int) (initialSeq - initialAck) >= initialPad)
+                {
+                    final Flyweight extension = kafkaDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                        .typeId(kafkaTypeId)
+                        .merged(m -> m.produce(mp -> mp
+                            .deferred(0)
+                            .timestamp(clock.millis())
+                            .partition(p -> p.partitionId(-1).partitionOffset(-1))
+                            .key(terminator::key)
+                            .headers(terminator::headers)))
+                        .build();
+
+                    doKafkaData(traceId, initialBud, initialPad, FLAGS_INIT_FIN, null, 0, 0, extension);
+                    doKafkaEnd(traceId);
+                }
+                else
+                {
+                    doKafkaAbort(traceId);
+                }
+            }
         }
 
         private void doKafkaEndDeferred(

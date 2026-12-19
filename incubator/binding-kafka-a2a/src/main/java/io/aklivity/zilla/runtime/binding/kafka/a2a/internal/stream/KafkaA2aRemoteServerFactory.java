@@ -31,8 +31,10 @@ import java.util.ArrayDeque;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
+import java.util.Map;
 import java.util.function.LongSupplier;
 import java.util.function.LongUnaryOperator;
 
@@ -284,6 +286,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final class KafkaRemoteServer
     {
         private final Deque<A2aClient> requests;
+        private final Map<String, A2aClient> streams;
         private final KafkaA2aCorrelationConfig correlation;
         private final KafkaA2aFetchHeaderHelper helper;
         private final List<KafkaA2aRecord> filters;
@@ -337,6 +340,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.topic = condition.topic;
             this.groupId = groupId;
             this.requests = new ArrayDeque<>();
+            this.streams = new HashMap<>();
             this.decoder = decodeRecord;
         }
 
@@ -614,6 +618,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             if (!StreamState.replyClosed(state))
             {
                 final int size = payload != null ? payload.sizeof() : 0;
+                boolean cancel = false;
 
                 if (hasInit(flags))
                 {
@@ -625,7 +630,15 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     if (kafkaDataEx != null)
                     {
                         helper.visit(kafkaDataEx);
-                        requests.addLast(newA2aClient(size));
+
+                        if (payload != null)
+                        {
+                            requests.addLast(newA2aClient(size));
+                        }
+                        else
+                        {
+                            cancel = true;
+                        }
                     }
                     else
                     {
@@ -633,7 +646,11 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     }
                 }
 
-                if (requests.isEmpty())
+                if (cancel)
+                {
+                    onCancel(traceId, authorization);
+                }
+                else if (requests.isEmpty())
                 {
                     reconnect(traceId, authorization);
                 }
@@ -661,8 +678,30 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private A2aClient newA2aClient(
             int size)
         {
-            return new A2aClient(this, helper.operation, helper.agent, helper.extensions, helper.key, helper.replyTo,
-                helper.correlationId, helper.credentials, helper.partitionId, helper.partitionOffset, size + helper.deferred);
+            final A2aClient client = new A2aClient(this, helper.operation, helper.agent, helper.extensions, helper.key,
+                helper.replyTo, helper.correlationId, helper.credentials, helper.partitionId, helper.partitionOffset,
+                size + helper.deferred);
+
+            if (client.streaming())
+            {
+                streams.put(helper.correlationId, client);
+            }
+
+            return client;
+        }
+
+        private void onCancel(
+            long traceId,
+            long authorization)
+        {
+            final A2aClient stream = streams.remove(helper.correlationId);
+
+            if (stream != null)
+            {
+                stream.cleanup(traceId, authorization);
+            }
+
+            doKafkaCommitOffset(traceId, authorization, helper.partitionId, helper.partitionOffset);
         }
 
         private void flushRequests(
@@ -1137,6 +1176,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             long traceId,
             long authorization)
         {
+            server.streams.remove(correlationId, this);
+
             doA2aAbort(traceId, authorization);
             doA2aReset(traceId, authorization);
 
@@ -1407,6 +1448,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             assert replyAck <= replySeq;
 
+            server.streams.remove(correlationId, this);
             deauthorizeSession();
 
             if (streaming())
@@ -1436,6 +1478,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             state = StreamState.closeReply(state);
 
             assert replyAck <= replySeq;
+
+            server.streams.remove(correlationId, this);
 
             final ExtensionFW abortEx = extension.get(extensionRO::tryWrap);
             final A2aAbortExFW a2aAbortEx = abortEx != null && abortEx.typeId() == a2aTypeId
@@ -1493,6 +1537,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             state = StreamState.closeInitial(state);
 
             assert initialAck <= initialSeq;
+
+            server.streams.remove(correlationId, this);
 
             final ExtensionFW resetEx = extension.get(extensionRO::tryWrap);
             final A2aResetExFW a2aResetEx = resetEx != null && resetEx.typeId() == a2aTypeId
