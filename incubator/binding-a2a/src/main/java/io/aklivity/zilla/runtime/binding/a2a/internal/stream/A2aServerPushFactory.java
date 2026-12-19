@@ -209,8 +209,7 @@ final class A2aServerPushFactory
                 store.get(rosterKey, (rosterEntry, rosterValue) ->
                     store.put(rosterKey, enrolled(rosterValue, cfgKey).toString(), null, r ->
                     {
-                        task.targets = targetsOf(configs);
-                        task.onTargets();
+                        task.onPersisted(targetsOf(configs));
                         persisted.run();
                     })));
         });
@@ -820,6 +819,20 @@ final class A2aServerPushFactory
 
             awaiters.clear();
             refused.forEach(awaiter -> awaiter.failed().accept(failure));
+        }
+
+        private void onPersisted(
+            List<A2aPushTarget> persisted)
+        {
+            targets = persisted;
+
+            if (adopters.containsKey(binding.id))
+            {
+                tasks.putIfAbsent(taskKey(binding, cfgKey), this);
+                open(false);
+            }
+
+            onTargets();
         }
 
         private void onTargets()

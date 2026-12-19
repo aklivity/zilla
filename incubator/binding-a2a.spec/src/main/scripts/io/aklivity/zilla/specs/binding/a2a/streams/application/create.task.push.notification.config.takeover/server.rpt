@@ -69,7 +69,7 @@ read '{"id":"t-1"}'
 
 write flush
 
-read abort
+read aborted
 
 accepted
 

@@ -989,4 +989,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.subscribe.aborted/client",
+        "${app}/create.task.push.notification.config.subscribe.aborted/server"})
+    public void shouldCreateTaskPushNotificationConfigSubscribeAborted() throws Exception
+    {
+        k3po.finish();
+    }
 }
