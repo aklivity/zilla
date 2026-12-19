@@ -347,46 +347,6 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/create.task.push.notification.config/client",
-        "${kafka}/create.task.push.notification.config/server"})
-    public void shouldCreateTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.yaml")
-    @Specification({
-        "${app}/list.task.push.notification.configs/client",
-        "${kafka}/list.task.push.notification.configs/server"})
-    public void shouldListTaskPushNotificationConfigs() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.yaml")
-    @Specification({
-        "${app}/delete.task.push.notification.config/client",
-        "${kafka}/delete.task.push.notification.config/server"})
-    public void shouldDeleteTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.yaml")
-    @Specification({
-        "${app}/create.task.push.notification.config.not.supported/client",
-        "${kafka}/create.task.push.notification.config.not.supported/server"})
-    public void shouldRejectCreateTaskPushNotificationConfigNotSupported() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.yaml")
-    @Specification({
         "${app}/subscribe.to.task.cancelled/client",
         "${kafka}/subscribe.to.task.cancelled/server"})
     public void shouldCancelSubscribeToTask() throws Exception

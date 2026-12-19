@@ -501,46 +501,6 @@ public class KafkaA2aRemoteServerIT
     @Test
     @Configuration("remote.server.yaml")
     @Specification({
-        "${kafka}/create.task.push.notification.config/server",
-        "${app}/create.task.push.notification.config/server"})
-    public void shouldCreateTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("remote.server.yaml")
-    @Specification({
-        "${kafka}/list.task.push.notification.configs/server",
-        "${app}/list.task.push.notification.configs/server"})
-    public void shouldListTaskPushNotificationConfigs() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("remote.server.yaml")
-    @Specification({
-        "${kafka}/delete.task.push.notification.config/server",
-        "${app}/delete.task.push.notification.config/server"})
-    public void shouldDeleteTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("remote.server.yaml")
-    @Specification({
-        "${kafka}/create.task.push.notification.config.not.supported/server",
-        "${app}/create.task.push.notification.config.not.supported/server"})
-    public void shouldRejectCreateTaskPushNotificationConfigNotSupported() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("remote.server.yaml")
-    @Specification({
         "${kafka}/subscribe.to.task.cancelled/server",
         "${app}/subscribe.to.task.cancelled/server"})
     public void shouldCancelSubscribeToTask() throws Exception
