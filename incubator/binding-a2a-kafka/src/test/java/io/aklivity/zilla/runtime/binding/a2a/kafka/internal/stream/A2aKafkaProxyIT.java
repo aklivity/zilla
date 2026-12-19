@@ -383,4 +383,24 @@ public class A2aKafkaProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.cancelled/client",
+        "${kafka}/subscribe.to.task.cancelled/server"})
+    public void shouldCancelSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.cancelled/client",
+        "${kafka}/send.streaming.message.cancelled/server"})
+    public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
 }

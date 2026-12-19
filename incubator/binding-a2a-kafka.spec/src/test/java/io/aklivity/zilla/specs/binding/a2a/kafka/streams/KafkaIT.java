@@ -269,4 +269,22 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.to.task.cancelled/client",
+        "${kafka}/subscribe.to.task.cancelled/server"})
+    public void shouldCancelSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.cancelled/client",
+        "${kafka}/send.streaming.message.cancelled/server"})
+    public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
 }

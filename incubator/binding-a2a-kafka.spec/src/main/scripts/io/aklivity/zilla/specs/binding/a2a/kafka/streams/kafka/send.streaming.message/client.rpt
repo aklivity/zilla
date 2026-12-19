@@ -48,6 +48,21 @@ write zilla:data.ext ${kafka:dataEx()
 write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 write flush
 
+write zilla:data.ext ${kafka:dataEx()
+                           .typeId(zilla:id("kafka"))
+                           .merged()
+                               .produce()
+                                   .deferred(0)
+                                   .partition(-1, -1)
+                                   .key("corr-1")
+                                   .header("zilla:operation", "SendStreamingMessage")
+                                   .header("zilla:agent", "weather")
+                                   .header("zilla:reply-to", "a2a-replies")
+                                   .header("zilla:correlation-id", "corr-1")
+                                   .build()
+                               .build()}
+write zilla:data.null
+
 write close
 read closed
 

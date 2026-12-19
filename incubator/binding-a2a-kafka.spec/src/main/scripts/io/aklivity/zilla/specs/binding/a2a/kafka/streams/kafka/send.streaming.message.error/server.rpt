@@ -49,6 +49,21 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .build()}
 read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
+read zilla:data.ext ${kafka:matchDataEx()
+                           .typeId(zilla:id("kafka"))
+                           .merged()
+                               .produce()
+                                   .deferred(0)
+                                   .partition(-1, -1)
+                                   .key("corr-1")
+                                   .header("zilla:operation", "SendStreamingMessage")
+                                   .header("zilla:agent", "weather")
+                                   .header("zilla:reply-to", "a2a-replies")
+                                   .header("zilla:correlation-id", "corr-1")
+                                   .build()
+                               .build()}
+read zilla:data.null
+
 read closed
 write close
 

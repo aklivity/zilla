@@ -537,4 +537,44 @@ public class KafkaA2aRemoteServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/subscribe.to.task.cancelled/server",
+        "${app}/subscribe.to.task.cancelled/server"})
+    public void shouldCancelSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.cancelled/server",
+        "${app}/send.streaming.message.cancelled/server"})
+    public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/subscribe.to.task.terminator.completed/server",
+        "${app}/subscribe.to.task/server"})
+    public void shouldIgnoreTerminatorAfterCompletedStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/terminator.unmatched/server",
+        "${app}/subscribe.to.task/server"})
+    public void shouldIgnoreTerminatorWithoutStream() throws Exception
+    {
+        k3po.finish();
+    }
 }
