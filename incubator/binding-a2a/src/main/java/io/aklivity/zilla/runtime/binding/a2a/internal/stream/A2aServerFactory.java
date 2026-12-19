@@ -1668,7 +1668,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 inlinePush = null;
                 push.create(binding, new A2aPushRegistration(inline.agent(), taskId, inline.configId(), inline.webhook(),
                         inline.token(), inline.scheme(), inline.credentials(), inline.principal(), inline.caller()),
-                    authorization, resolvedId, Runnable::run, () -> {}, failure -> {});
+                    authorization, resolvedId, Runnable::run, () -> {}, failure -> {}, true);
             }
         }
 
@@ -1788,7 +1788,8 @@ public final class A2aServerFactory implements A2aStreamFactory
                             forward.run();
                         },
                         () -> doEncodeResult(traceId, authorization, A2aServerPushFactory.configOf(registration)),
-                        failure -> onPushFailed(traceId, authorization, failure));
+                        failure -> onPushFailed(traceId, authorization, failure),
+                        false);
                 }
                 else if (taskId != null)
                 {

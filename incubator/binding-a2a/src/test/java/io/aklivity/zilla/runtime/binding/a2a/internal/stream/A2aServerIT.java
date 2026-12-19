@@ -1324,4 +1324,56 @@ public class A2aServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.terminal/client",
+        "${app}/send.message.inline.push.terminal/server",
+        "${net}/push.deliver.snapshot/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldSendMessageInlinePushTerminal() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.terminal.failed/client",
+        "${app}/send.message.inline.push.terminal.failed/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldSendMessageInlinePushTerminalFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.terminal.working/client",
+        "${app}/send.message.inline.push.terminal.working/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldSendMessageInlinePushTerminalWorking() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/send.streaming.message.inline.push.terminal/client",
+        "${app}/send.streaming.message.inline.push.terminal/server",
+        "${net}/push.deliver.snapshot/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldSendStreamingMessageInlinePushTerminal() throws Exception
+    {
+        k3po.finish();
+    }
 }

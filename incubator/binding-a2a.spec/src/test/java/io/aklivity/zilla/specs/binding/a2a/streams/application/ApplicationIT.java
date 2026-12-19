@@ -1178,4 +1178,40 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.terminal/client",
+        "${app}/send.message.inline.push.terminal/server"})
+    public void shouldSendMessageInlinePushTerminal() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.terminal.failed/client",
+        "${app}/send.message.inline.push.terminal.failed/server"})
+    public void shouldSendMessageInlinePushTerminalFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.terminal.working/client",
+        "${app}/send.message.inline.push.terminal.working/server"})
+    public void shouldSendMessageInlinePushTerminalWorking() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.inline.push.terminal/client",
+        "${app}/send.streaming.message.inline.push.terminal/server"})
+    public void shouldSendStreamingMessageInlinePushTerminal() throws Exception
+    {
+        k3po.finish();
+    }
 }
