@@ -13,48 +13,14 @@
 # specific language governing permissions and limitations under the License.
 #
 
+property authorization 1L
+
 property serverAddress "zilla://streams/app0"
 
 accept ${serverAddress}
        option zilla:window 8192
        option zilla:transmission "half-duplex"
-       option zilla:authorization 1L
-
-accepted
-
-read zilla:begin.ext ${a2a:matchBeginEx()
-                          .typeId(zilla:id("a2a"))
-                          .getTask()
-                              .taskId("t-1")
-                              .contentLength(12)
-                              .build()
-                          .build()}
-
-connected
-
-read '{"id":"t-1"}'
-
-write flush
-
-write zilla:data.ext ${a2a:dataEx()
-                          .typeId(zilla:id("a2a"))
-                          .task()
-                              .taskId("t-1")
-                              .contextId("c-1")
-                              .state("WORKING")
-                              .build()
-                          .build()}
-write '{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}'
-write flush
-
-write close
-
-read closed
-
-accept ${serverAddress}
-       option zilla:window 8192
-       option zilla:transmission "half-duplex"
-       option zilla:authorization 0L
+       option zilla:authorization ${authorization}
 
 accepted
 

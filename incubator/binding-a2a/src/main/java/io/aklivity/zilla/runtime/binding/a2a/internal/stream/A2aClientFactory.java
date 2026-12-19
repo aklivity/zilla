@@ -299,8 +299,16 @@ public final class A2aClientFactory implements A2aStreamFactory
 
     private record ErrorDetail(
         int code,
-        String message)
+        String message,
+        int status,
+        String challenge)
     {
+        ErrorDetail(
+            int code,
+            String message)
+        {
+            this(code, message, 0, null);
+        }
     }
 
     private final HttpResponseDecoder decodeEvent = this::decodeEvent;
@@ -1992,7 +2000,14 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 if (!StreamState.replyClosed(state))
                 {
-                    doAppResetError(traceId, authorization, failure.code(), failure.message());
+                    if (failure.status() > 0)
+                    {
+                        doAppRejected(traceId, authorization, failure.status(), failure.challenge(), null);
+                    }
+                    else
+                    {
+                        doAppResetError(traceId, authorization, failure.code(), failure.message());
+                    }
                 }
             }
             else if (StreamState.replyClosed(state))
@@ -3999,7 +4014,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             String challenge)
         {
             doNetReset(traceId, authorization);
-            settle(traceId, authorization, new ErrorDetail(ERROR_CODE_BAD_GATEWAY, ERROR_MESSAGE_BAD_GATEWAY));
+            settle(traceId, authorization, new ErrorDetail(status, reasonOf(status), status, challenge));
         }
 
         @Override

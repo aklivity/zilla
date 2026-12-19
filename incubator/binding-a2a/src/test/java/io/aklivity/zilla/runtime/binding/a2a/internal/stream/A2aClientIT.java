@@ -775,4 +775,35 @@ public class A2aClientIT
             ? "c0ffee00c0ffee00c0ffee00c0ffee00"
             : "7e57c0de7e57c0de7e57c0de7e57c0de";
     }
+
+    @Test
+    @Configuration("client.push.credentials.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/subscribe.to.task.carrier.close/client",
+        "${net}/discover.subscribe.to.task.carrier.credentials/server"})
+    public void shouldRegisterCarrierWithCallerCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.static.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.carrier.close/client",
+        "${net}/discover.subscribe.to.task.carrier.credentials/server"})
+    public void shouldRegisterCarrierWithOwnCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.carrier.unauthorized/client",
+        "${net}/discover.subscribe.to.task.carrier.unauthorized/server"})
+    public void shouldRejectCarrierRegistrationUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
 }

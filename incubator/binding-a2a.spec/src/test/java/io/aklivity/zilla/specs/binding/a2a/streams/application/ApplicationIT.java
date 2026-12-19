@@ -998,4 +998,40 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.joined.denied/client",
+        "${app}/create.task.push.notification.config.joined.denied/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigJoinedDenied() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.subscribe.secured.reopened/client",
+        "${app}/create.task.push.notification.config.subscribe.secured.reopened/server"})
+    public void shouldCreateTaskPushNotificationConfigSubscribeSecuredReopened() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.deliver.secured/client",
+        "${app}/push.deliver.secured/server"})
+    public void shouldDeliverPushSecured() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task.carrier.unauthorized/client",
+        "${app}/subscribe.to.task.carrier.unauthorized/server"})
+    public void shouldRejectSubscribeToTaskCarrierUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
 }

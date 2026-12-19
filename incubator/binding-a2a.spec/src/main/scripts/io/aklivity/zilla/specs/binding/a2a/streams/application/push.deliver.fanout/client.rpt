@@ -22,38 +22,6 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .getTask()
-                               .taskId("t-1")
-                               .contentLength(12)
-                               .build()
-                           .build()}
-
-connected
-
-write '{"id":"t-1"}'
-
-read zilla:data.ext ${a2a:matchDataEx()
-                         .typeId(zilla:id("a2a"))
-                         .task()
-                             .taskId("t-1")
-                             .contextId("c-1")
-                             .state("WORKING")
-                             .build()
-                         .build()}
-read '{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}'
-
-read closed
-
-write close
-read notify CLIENT_FIRST_DONE
-
-connect "zilla://streams/app0"
-        option zilla:window 8192
-        option zilla:transmission "half-duplex"
-        option zilla:authorization ${authorization}
-
-write zilla:begin.ext ${a2a:beginEx()
-                           .typeId(zilla:id("a2a"))
                            .subscribeToTask()
                                .taskId("t-1")
                                .contentLength(12)

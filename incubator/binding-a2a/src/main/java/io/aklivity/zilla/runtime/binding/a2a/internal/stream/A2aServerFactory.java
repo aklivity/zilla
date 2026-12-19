@@ -924,6 +924,7 @@ public final class A2aServerFactory implements A2aStreamFactory
 
         private A2aOperation operation;
         private A2aPushRegistration pushRegistration;
+        private Runnable pushProceed;
         private A2aPushDeletion pushDeletion;
 
         private long initialSeq;
@@ -1261,6 +1262,58 @@ public final class A2aServerFactory implements A2aStreamFactory
             doEncodeResponseError(traceId, authorization, A2aError.VERSION_NOT_SUPPORTED.code(), null, idOrNull());
         }
 
+        private void doEncodeReset(
+            long traceId,
+            long authorization,
+            A2aResetExFW resetEx)
+        {
+            if (resetEx != null && resetEx.kind() == A2aResetExFW.KIND_BEARER)
+            {
+                doEncodeResponseBearer(traceId, authorization, resetEx.bearer());
+            }
+            else if (resetEx != null && resetEx.kind() == A2aResetExFW.KIND_ERROR)
+            {
+                final A2aErrorResetExFW error = resetEx.error();
+                final int code = error.code();
+
+                if (code >= STATUS_RANGE_MIN && code <= STATUS_RANGE_MAX)
+                {
+                    doEncodeResponseStatus(traceId, authorization, Integer.toString(code));
+                }
+                else if (operation != null)
+                {
+                    doEncodeResponseError(traceId, authorization, code, error.message().asString(), idOrNull());
+                }
+                else
+                {
+                    doEncodeResponseStatus(traceId, authorization, STATUS_502);
+                }
+            }
+            else
+            {
+                doEncodeResponseStatus(traceId, authorization, STATUS_502);
+            }
+        }
+
+        private void onPushFailed(
+            long traceId,
+            long authorization,
+            A2aServerPushFactory.A2aPushFailure failure)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                if (failure.resetEx() != null)
+                {
+                    doEncodeReset(traceId, authorization,
+                        a2aResetExRO.tryWrap(new UnsafeBufferEx(failure.resetEx()), 0, failure.resetEx().length));
+                }
+                else
+                {
+                    doEncodeResponseError(traceId, authorization, failure.code(), failure.message(), idOrNull());
+                }
+            }
+        }
+
         private String idOrNull()
         {
             return decodedId != null ? decodedId : JSON_RPC_ID_NULL;
@@ -1390,7 +1443,19 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ? syntheticCandidateOf(routed, params)
                     : null;
 
-                if (taskId != null)
+                if (registration != null)
+                {
+                    decoder = decodeIgnore;
+                    push.create(binding, registration, authorization, resolvedId,
+                        proceed ->
+                        {
+                            this.pushProceed = proceed;
+                            forward.run();
+                        },
+                        () -> doEncodeResult(traceId, authorization, A2aServerPushFactory.configOf(registration)),
+                        failure -> onPushFailed(traceId, authorization, failure));
+                }
+                else if (taskId != null)
                 {
                     decoder = decodeIgnore;
                     binding.authorizationStore.get(authorizationTaskKey(taskId), (key, record) ->
@@ -2958,31 +3023,9 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 server.doNetAbort(traceId, authorization);
             }
-            else if (resetEx != null && resetEx.kind() == A2aResetExFW.KIND_BEARER)
-            {
-                server.doEncodeResponseBearer(traceId, authorization, resetEx.bearer());
-            }
-            else if (resetEx != null && resetEx.kind() == A2aResetExFW.KIND_ERROR)
-            {
-                final A2aErrorResetExFW error = resetEx.error();
-                final int code = error.code();
-
-                if (code >= STATUS_RANGE_MIN && code <= STATUS_RANGE_MAX)
-                {
-                    server.doEncodeResponseStatus(traceId, authorization, Integer.toString(code));
-                }
-                else if (server.operation != null)
-                {
-                    server.doEncodeResponseError(traceId, authorization, code, error.message().asString(), server.idOrNull());
-                }
-                else
-                {
-                    server.doEncodeResponseStatus(traceId, authorization, STATUS_502);
-                }
-            }
             else
             {
-                server.doEncodeResponseStatus(traceId, authorization, STATUS_502);
+                server.doEncodeReset(traceId, authorization, resetEx);
             }
 
             state = StreamState.closeInitial(state);
@@ -3218,13 +3261,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         long traceId,
         long authorization)
     {
-        final A2aServer server = stream.server;
-        final A2aPushRegistration registration = server.pushRegistration;
-
-        push.create(server.binding, registration,
-            () -> server.doEncodeResult(traceId, authorization, A2aServerPushFactory.configOf(registration)),
-            failure -> server.doEncodeResponseError(traceId, authorization, failure.code(), failure.message(),
-                server.idOrNull()));
+        stream.server.pushProceed.run();
     }
 
     private int decodeReplyEventStart(

@@ -1259,4 +1259,40 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/create.task.push.notification.config.joined.denied/client",
+        "${net}/create.task.push.notification.config.joined.denied/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigJoinedDenied() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver.secured/client",
+        "${net}/push.deliver.secured/server"})
+    public void shouldDeliverPushSecured() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.subscribe.to.task.carrier.credentials/client",
+        "${net}/discover.subscribe.to.task.carrier.credentials/server"})
+    public void shouldDiscoverSubscribeToTaskCarrierCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.subscribe.to.task.carrier.unauthorized/client",
+        "${net}/discover.subscribe.to.task.carrier.unauthorized/server"})
+    public void shouldDiscoverSubscribeToTaskCarrierUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
 }

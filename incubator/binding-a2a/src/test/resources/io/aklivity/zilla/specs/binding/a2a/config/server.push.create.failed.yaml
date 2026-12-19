@@ -19,7 +19,13 @@ stores:
   memory0:
     type: test
     options:
-      assertions: []
+      assertions:
+        - op: put
+          key: a2a/push/own//t-1
+          value: 'regex:\{"instanceId":"node-1","worker":0,"affinity":\d+,"token":"[0-9a-f-]+","rosters":\["a2a/push/node/node-1/0"\]\}'
+          ttl: PT30S
+        - op: delete
+          key: a2a/push/own//t-1
 bindings:
   net0:
     type: a2a
