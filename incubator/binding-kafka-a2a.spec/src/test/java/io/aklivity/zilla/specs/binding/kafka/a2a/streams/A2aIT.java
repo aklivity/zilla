@@ -287,4 +287,40 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config/client",
+        "${app}/create.task.push.notification.config/server"})
+    public void shouldCreateTaskPushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/list.task.push.notification.configs/client",
+        "${app}/list.task.push.notification.configs/server"})
+    public void shouldListTaskPushNotificationConfigs() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/delete.task.push.notification.config/client",
+        "${app}/delete.task.push.notification.config/server"})
+    public void shouldDeleteTaskPushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.not.supported/client",
+        "${app}/create.task.push.notification.config.not.supported/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
 }
