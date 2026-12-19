@@ -35,6 +35,7 @@ public class JwtGuardIT
 
     private final K3poRule k3po = new K3poRule()
             .addScriptRoot("keys", "io/aklivity/zilla/specs/guard/jwt/config/keys")
+            .addScriptRoot("refresh", "io/aklivity/zilla/specs/guard/jwt/config/refresh")
             .addScriptRoot("net", "io/aklivity/zilla/specs/engine/streams/network")
             .addScriptRoot("app", "io/aklivity/zilla/specs/engine/streams/application");
 
@@ -73,6 +74,18 @@ public class JwtGuardIT
         "${keys}/issuer"
     })
     public void shouldInitializeGuardWithImplicitKeys() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("authorize.keys.refresh.yaml")
+    @Specification({
+        "${keys}/rotated",
+        "${refresh}/key.rotated/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldAuthorizeAfterKeysRefreshed() throws Exception
     {
         k3po.finish();
     }
