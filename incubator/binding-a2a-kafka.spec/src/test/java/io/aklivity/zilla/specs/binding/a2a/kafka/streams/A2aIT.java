@@ -182,18 +182,36 @@ public class A2aIT
 
     @Test
     @Specification({
-        "${app}/send.streaming.message.unsupported/client",
-        "${app}/send.streaming.message.unsupported/server"})
-    public void shouldRejectSendStreamingMessageUnsupported() throws Exception
+        "${app}/send.streaming.message/client",
+        "${app}/send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/subscribe.to.task.unsupported/client",
-        "${app}/subscribe.to.task.unsupported/server"})
-    public void shouldRejectSubscribeToTaskUnsupported() throws Exception
+        "${app}/send.streaming.message.error/client",
+        "${app}/send.streaming.message.error/server"})
+    public void shouldSendStreamingMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.error.first/client",
+        "${app}/send.streaming.message.error.first/server"})
+    public void shouldSendStreamingMessageErrorFirst() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task/client",
+        "${app}/subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
     {
         k3po.finish();
     }

@@ -15,7 +15,7 @@
 
 property authorization 0L
 
-property serverAddress "zilla://streams/app0"
+property serverAddress "zilla://streams/a2a0"
 
 accept ${serverAddress}
        option zilla:window 8192
@@ -26,20 +26,34 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .subscribeToTask()
+                          .sendStreamingMessage()
                               .agent("weather")
-                              .taskId("task-1")
+                              .contentLength(104)
                               .build()
                           .build()}
 
 connected
 
-write zilla:reset.ext ${a2a:resetEx()
-                           .typeId(zilla:id("a2a"))
-                           .error()
-                               .code(-32004)
-                               .message("Unsupported operation")
-                               .build()
-                           .build()}
+read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
-read abort
+write flush
+
+read closed
+
+write zilla:data.ext ${a2a:dataEx()
+                          .typeId(zilla:id("a2a"))
+                          .task()
+                              .taskId("t-1")
+                              .contextId("c-1")
+                              .state("SUBMITTED")
+                              .build()
+                          .build()}
+write '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_SUBMITTED"}}}'
+write flush
+
+write zilla:abort.ext ${a2a:abortEx()
+                           .typeId(zilla:id("a2a"))
+                           .reason("Agent failed")
+                           .build()}
+write flush
+write abort

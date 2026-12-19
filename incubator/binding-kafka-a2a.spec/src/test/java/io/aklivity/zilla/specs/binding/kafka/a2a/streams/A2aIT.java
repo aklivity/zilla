@@ -224,4 +224,40 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message/client",
+        "${app}/send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.reply.aborted/client",
+        "${app}/send.streaming.message.reply.aborted/server"})
+    public void shouldSendStreamingMessageReplyAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.error/client",
+        "${app}/send.streaming.message.error/server"})
+    public void shouldSendStreamingMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task/client",
+        "${app}/subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
 }

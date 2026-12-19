@@ -427,4 +427,44 @@ public class KafkaA2aRemoteServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message/server",
+        "${app}/send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.reply.aborted/server",
+        "${app}/send.streaming.message.reply.aborted/server"})
+    public void shouldSendStreamingMessageReplyAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.error/server",
+        "${app}/send.streaming.message.error/server"})
+    public void shouldSendStreamingMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/subscribe.to.task/server",
+        "${app}/subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
 }

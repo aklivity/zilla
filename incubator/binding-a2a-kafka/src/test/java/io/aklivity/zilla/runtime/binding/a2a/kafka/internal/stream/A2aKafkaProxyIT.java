@@ -277,8 +277,9 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/send.streaming.message.unsupported/client"})
-    public void shouldRejectSendStreamingMessageUnsupported() throws Exception
+        "${app}/send.streaming.message/client",
+        "${kafka}/send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
     {
         k3po.finish();
     }
@@ -286,8 +287,29 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/subscribe.to.task.unsupported/client"})
-    public void shouldRejectSubscribeToTaskUnsupported() throws Exception
+        "${app}/send.streaming.message.error/client",
+        "${kafka}/send.streaming.message.error/server"})
+    public void shouldSendStreamingMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.error.first/client",
+        "${kafka}/send.streaming.message.error.first/server"})
+    public void shouldSendStreamingMessageErrorFirst() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/subscribe.to.task/client",
+        "${kafka}/subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
     {
         k3po.finish();
     }
