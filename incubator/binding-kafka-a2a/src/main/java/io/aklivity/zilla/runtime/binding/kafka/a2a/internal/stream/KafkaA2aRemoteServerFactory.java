@@ -91,6 +91,9 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private static final String OPERATION_CANCEL_TASK = "CancelTask";
     private static final String OPERATION_LIST_TASKS = "ListTasks";
     private static final String OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG = "GetTaskPushNotificationConfig";
+    private static final String OPERATION_CREATE_TASK_PUSH_NOTIFICATION_CONFIG = "CreateTaskPushNotificationConfig";
+    private static final String OPERATION_LIST_TASK_PUSH_NOTIFICATION_CONFIGS = "ListTaskPushNotificationConfigs";
+    private static final String OPERATION_DELETE_TASK_PUSH_NOTIFICATION_CONFIG = "DeleteTaskPushNotificationConfig";
 
     private static final int SIGNAL_INITIATE_KAFKA_STREAM = 1;
     private static final int SIGNAL_RECONNECT_KAFKA_STREAM = 2;
@@ -939,7 +942,10 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private boolean requiresTaskId()
         {
             return OPERATION_GET_TASK.equals(operation) || OPERATION_CANCEL_TASK.equals(operation) ||
-                OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation) || OPERATION_SUBSCRIBE_TO_TASK.equals(operation);
+                OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation) || OPERATION_SUBSCRIBE_TO_TASK.equals(operation) ||
+                OPERATION_CREATE_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation) ||
+                OPERATION_LIST_TASK_PUSH_NOTIFICATION_CONFIGS.equals(operation) ||
+                OPERATION_DELETE_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation);
         }
 
         private boolean requestable()
@@ -993,6 +999,30 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             else if (OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation))
             {
                 beginExRW.getTaskPushNotificationConfig(t -> t
+                    .agent(agent)
+                    .extensions(extensions)
+                    .taskId(taskId)
+                    .contentLength(contentLength));
+            }
+            else if (OPERATION_CREATE_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation))
+            {
+                beginExRW.createTaskPushNotificationConfig(t -> t
+                    .agent(agent)
+                    .extensions(extensions)
+                    .taskId(taskId)
+                    .contentLength(contentLength));
+            }
+            else if (OPERATION_LIST_TASK_PUSH_NOTIFICATION_CONFIGS.equals(operation))
+            {
+                beginExRW.listTaskPushNotificationConfigs(t -> t
+                    .agent(agent)
+                    .extensions(extensions)
+                    .taskId(taskId)
+                    .contentLength(contentLength));
+            }
+            else if (OPERATION_DELETE_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation))
+            {
+                beginExRW.deleteTaskPushNotificationConfig(t -> t
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)

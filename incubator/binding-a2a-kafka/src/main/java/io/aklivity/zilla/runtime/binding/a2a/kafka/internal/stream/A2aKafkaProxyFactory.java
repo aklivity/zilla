@@ -18,9 +18,12 @@ import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKaf
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.FETCH_ONLY;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.PRODUCE_ONLY;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
@@ -223,6 +226,30 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.getTaskPushNotificationConfig().extensions().asString(),
                     beginEx.getTaskPushNotificationConfig().taskId().asString(),
                     beginEx.getTaskPushNotificationConfig().contentLength(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.CREATE_TASK_PUSH_NOTIFICATION_CONFIG,
+                    beginEx.createTaskPushNotificationConfig().agent().asString(),
+                    beginEx.createTaskPushNotificationConfig().extensions().asString(),
+                    beginEx.createTaskPushNotificationConfig().taskId().asString(),
+                    beginEx.createTaskPushNotificationConfig().contentLength(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.LIST_TASK_PUSH_NOTIFICATION_CONFIGS,
+                    beginEx.listTaskPushNotificationConfigs().agent().asString(),
+                    beginEx.listTaskPushNotificationConfigs().extensions().asString(),
+                    beginEx.listTaskPushNotificationConfigs().taskId().asString(),
+                    beginEx.listTaskPushNotificationConfigs().contentLength(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG,
+                    beginEx.deleteTaskPushNotificationConfig().agent().asString(),
+                    beginEx.deleteTaskPushNotificationConfig().extensions().asString(),
+                    beginEx.deleteTaskPushNotificationConfig().taskId().asString(),
+                    beginEx.deleteTaskPushNotificationConfig().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
             case KIND_SEND_STREAMING_MESSAGE:
