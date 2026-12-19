@@ -78,7 +78,7 @@ write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
                                .produce()
-                                   .deferred(15915)
+                                   .deferred(108)
                                    .partition(-1, -1)
                                    .key("corr-1")
                                    .header("zilla:correlation-id", "corr-1")
@@ -88,22 +88,14 @@ write zilla:data.ext ${kafka:dataEx()
                                    .header("zilla:artifact-id", "a-1")
                                    .build()
                                .build()}
-write '{"artifactUp'
-write flush
-
-write option zilla:flags "none"
-write 'date":{"taskId":"t-1","contextId":"c-1","artifact":{"artifactId":"a-1","parts":[{"text":"' ${core:randomBase64(18000)}
-write flush
-
-write option zilla:flags "fin"
-write '"}]}}}'
+write '{"artifactUpdate":{"taskId":"t-1","contextId":"c-1","artifact":{"artifactId":"a-1","parts":[{"text":"Partly cloudy"}]}}}'
 write flush
 
 write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
                                .produce()
-                                   .deferred(0)
+                                   .deferred(81)
                                    .partition(-1, -1)
                                    .key("corr-1")
                                    .header("zilla:correlation-id", "corr-1")

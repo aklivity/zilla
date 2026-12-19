@@ -16,7 +16,7 @@
 property authorization 0L
 
 connect "zilla://streams/app0"
-        option zilla:window 8192
+        option zilla:window 12
         option zilla:transmission "half-duplex"
         option zilla:authorization ${authorization}
 
@@ -40,7 +40,7 @@ read zilla:data.ext ${a2a:matchDataEx()
                              .artifactId("a-1")
                              .build()
                          .build()}
-read '{"artifactUpdate":{"taskId":"t-1","contextId":"c-1","artifact":{"artifactId":"a-1","parts":[{"text":"' ${core:randomBase64(18000)} '"}]}}}'
+read '{"artifactUpdate":{"taskId":"t-1","contextId":"c-1","artifact":{"artifactId":"a-1","parts":[{"text":"Partly cloudy"}]}}}'
 
 read zilla:data.ext ${a2a:matchDataEx()
                          .typeId(zilla:id("a2a"))
@@ -48,6 +48,7 @@ read zilla:data.ext ${a2a:matchDataEx()
                              .taskId("t-1")
                              .contextId("c-1")
                              .state("COMPLETED")
+                             .deferred(81)
                              .build()
                          .build()}
 read '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'

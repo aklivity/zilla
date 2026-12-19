@@ -14,9 +14,6 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config;
 
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaReplyShape.DIRECT;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaReplyShape.PLAIN;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaReplyShape.WRAPPED;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
@@ -31,45 +28,34 @@ import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.
 public enum A2aKafkaOperation
 {
     SEND_MESSAGE("SendMessage", KIND_SEND_MESSAGE),
-    SEND_STREAMING_MESSAGE("SendStreamingMessage", KIND_SEND_STREAMING_MESSAGE, WRAPPED, true),
-    GET_TASK("GetTask", KIND_GET_TASK, DIRECT),
-    LIST_TASKS("ListTasks", KIND_LIST_TASKS, PLAIN),
-    CANCEL_TASK("CancelTask", KIND_CANCEL_TASK, DIRECT),
-    SUBSCRIBE_TO_TASK("SubscribeToTask", KIND_SUBSCRIBE_TO_TASK, WRAPPED, true),
-    CREATE_TASK_PUSH_NOTIFICATION_CONFIG("CreateTaskPushNotificationConfig", KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG, PLAIN),
-    GET_TASK_PUSH_NOTIFICATION_CONFIG("GetTaskPushNotificationConfig", KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG, PLAIN),
-    LIST_TASK_PUSH_NOTIFICATION_CONFIGS("ListTaskPushNotificationConfigs", KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS, PLAIN),
-    DELETE_TASK_PUSH_NOTIFICATION_CONFIG("DeleteTaskPushNotificationConfig", KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG, PLAIN);
+    SEND_STREAMING_MESSAGE("SendStreamingMessage", KIND_SEND_STREAMING_MESSAGE, true),
+    GET_TASK("GetTask", KIND_GET_TASK),
+    LIST_TASKS("ListTasks", KIND_LIST_TASKS),
+    CANCEL_TASK("CancelTask", KIND_CANCEL_TASK),
+    SUBSCRIBE_TO_TASK("SubscribeToTask", KIND_SUBSCRIBE_TO_TASK, true),
+    CREATE_TASK_PUSH_NOTIFICATION_CONFIG("CreateTaskPushNotificationConfig", KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG),
+    GET_TASK_PUSH_NOTIFICATION_CONFIG("GetTaskPushNotificationConfig", KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG),
+    LIST_TASK_PUSH_NOTIFICATION_CONFIGS("ListTaskPushNotificationConfigs", KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS),
+    DELETE_TASK_PUSH_NOTIFICATION_CONFIG("DeleteTaskPushNotificationConfig", KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG);
 
     public final String named;
     public final int kind;
-    public final A2aKafkaReplyShape reply;
     public final boolean streaming;
 
     A2aKafkaOperation(
         String named,
         int kind)
     {
-        this(named, kind, WRAPPED);
+        this(named, kind, false);
     }
 
     A2aKafkaOperation(
         String named,
         int kind,
-        A2aKafkaReplyShape reply)
-    {
-        this(named, kind, reply, false);
-    }
-
-    A2aKafkaOperation(
-        String named,
-        int kind,
-        A2aKafkaReplyShape reply,
         boolean streaming)
     {
         this.named = named;
         this.kind = kind;
-        this.reply = reply;
         this.streaming = streaming;
     }
 

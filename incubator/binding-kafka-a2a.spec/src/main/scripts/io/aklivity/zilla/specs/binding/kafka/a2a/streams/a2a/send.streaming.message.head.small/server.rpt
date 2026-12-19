@@ -46,18 +46,10 @@ write zilla:data.ext ${a2a:dataEx()
                               .taskId("t-1")
                               .contextId("c-1")
                               .artifactId("a-1")
-                              .deferred(15915)
+                              .deferred(108)
                               .build()
                           .build()}
-write '{"artifactUp'
-write flush
-
-write option zilla:flags "none"
-write 'date":{"taskId":"t-1","contextId":"c-1","artifact":{"artifactId":"a-1","parts":[{"text":"' ${core:randomBase64(18000)}
-write flush
-
-write option zilla:flags "fin"
-write '"}]}}}'
+write '{"artifactUpdate":{"taskId":"t-1","contextId":"c-1","artifact":{"artifactId":"a-1","parts":[{"text":"Partly cloudy"}]}}}'
 write flush
 
 write zilla:data.ext ${a2a:dataEx()
@@ -66,6 +58,7 @@ write zilla:data.ext ${a2a:dataEx()
                               .taskId("t-1")
                               .contextId("c-1")
                               .state("COMPLETED")
+                              .deferred(81)
                               .build()
                           .build()}
 write '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'

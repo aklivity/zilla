@@ -132,6 +132,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final A2aReplyDecoder decodeReplyMessage = this::decodeReplyMessage;
     private final A2aReplyDecoder decodeReplyStream = this::decodeReplyStream;
     private final A2aReplyDecoder decodeReplyEvent = this::decodeReplyEvent;
+    private final A2aReplyDecoder decodeReplyFragment = this::decodeReplyFragment;
     private final A2aReplyDecoder decodeReplyIgnore = this::decodeReplyIgnore;
 
     private final Long2ObjectHashMap<KafkaA2aBindingConfig> bindings;
@@ -846,6 +847,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private long replyAck;
         private int replyMax;
 
+        private final KafkaA2aEventHeaders replyEvent = new KafkaA2aEventHeaders();
+
         private A2aReplyDecoder replyDecoder;
         private int replyLength;
 
@@ -1055,36 +1058,6 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             }
         }
 
-        private void doKafkaReply(
-            long traceId,
-            long authorization,
-            byte[] payload)
-        {
-            cleanupEncodeSlot();
-
-            replyDecoder = decodeReplyIgnore;
-
-            if (producer != null)
-            {
-                producer.cleanup(traceId, authorization);
-            }
-
-            producer = new KafkaProducer(this);
-            encodeSlot = encodePool.acquire(producer.initialId);
-
-            if (encodeSlot == NO_SLOT || payload.length > encodePool.slotCapacity())
-            {
-                cleanup(traceId, authorization);
-            }
-            else
-            {
-                encodePool.buffer(encodeSlot).putBytes(0, payload);
-                encodeSlotOffset = payload.length;
-
-                producer.doKafkaBegin(traceId, authorization);
-            }
-        }
-
         private void doA2aAbort(
             long traceId,
             long authorization)
@@ -1250,15 +1223,32 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             replyDecoder.decode(this, traceId, authorization, flags, extension, payload);
         }
 
+        private void doKafkaStatus(
+            long traceId,
+            long authorization,
+            int code,
+            String message)
+        {
+            doKafkaMarker(traceId, authorization, Integer.toString(code), message);
+        }
+
         private void doKafkaMarker(
             long traceId,
             long authorization,
             String status,
             String message)
         {
+            final boolean midRecord = replyDecoder == decodeReplyStream || replyDecoder == decodeReplyFragment;
+
             cleanupEncodeSlot();
 
             replyDecoder = decodeReplyIgnore;
+
+            if (producer != null && midRecord)
+            {
+                producer.cleanup(traceId, authorization);
+                producer = null;
+            }
 
             if (producer == null)
             {
@@ -1273,7 +1263,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             long traceId,
             long authorization)
         {
-            if (replyDecoder == decodeReplyEvent && !StreamState.replyClosed(state))
+            if ((replyDecoder == decodeReplyEvent || replyDecoder == decodeReplyFragment) && !StreamState.replyClosed(state))
             {
                 replyAck = replySeq - (producer.initialSeq - producer.initialAck);
                 replyMax = producer.initialMax;
@@ -1363,8 +1353,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             long traceId,
             long authorization)
         {
-            doKafkaReply(traceId, authorization,
-                KafkaA2aError.json(KafkaA2aError.INTERNAL_ERROR_CODE, KafkaA2aError.REPLY_TOO_LARGE_MESSAGE));
+            doKafkaStatus(traceId, authorization, KafkaA2aError.INTERNAL_ERROR_CODE, KafkaA2aError.REPLY_TOO_LARGE_MESSAGE);
             server.onRequestFailed(this, traceId, authorization);
 
             doA2aReset(traceId, authorization);
@@ -1424,17 +1413,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 : null;
             final String reason = a2aAbortEx != null ? a2aAbortEx.reason().asString() : null;
 
-            if (streaming())
-            {
-                doKafkaMarker(traceId, authorization, Integer.toString(KafkaA2aError.INTERNAL_ERROR_CODE),
-                    reason != null ? reason : KafkaA2aError.INTERNAL_ERROR_MESSAGE);
-            }
-            else
-            {
-                doKafkaReply(traceId, authorization, KafkaA2aError.json(KafkaA2aError.INTERNAL_ERROR_CODE,
-                    reason != null ? reason : KafkaA2aError.INTERNAL_ERROR_MESSAGE));
-            }
-
+            doKafkaStatus(traceId, authorization, KafkaA2aError.INTERNAL_ERROR_CODE,
+                reason != null ? reason : KafkaA2aError.INTERNAL_ERROR_MESSAGE);
             doA2aAbort(traceId, authorization);
             deauthorizeSession();
             server.onRequestFailed(this, traceId, authorization);
@@ -1493,21 +1473,13 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             {
                 final A2aErrorResetExFW error = a2aResetEx.error();
 
-                if (streaming())
-                {
-                    doKafkaMarker(traceId, authorization, Integer.toString(error.code()), error.message().asString());
-                }
-                else
-                {
-                    doKafkaReply(traceId, authorization, KafkaA2aError.json(error.code(), error.message().asString()));
-                }
-
+                doKafkaStatus(traceId, authorization, error.code(), error.message().asString());
                 deauthorizeSession();
                 server.onRequestFailed(this, traceId, authorization);
             }
             else if (a2aResetEx != null && a2aResetEx.kind() == A2aResetExFW.KIND_BEARER)
             {
-                doKafkaReply(traceId, authorization, KafkaA2aError.unauthorized());
+                doKafkaStatus(traceId, authorization, KafkaA2aError.UNAUTHORIZED_CODE, KafkaA2aError.UNAUTHORIZED_MESSAGE);
                 deauthorizeSession();
                 server.onRequestFailed(this, traceId, authorization);
             }
@@ -1575,8 +1547,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private Flyweight produceDataEx(
             int deferred)
         {
-            final KafkaA2aRecord record = new KafkaA2aRecord(delegate.correlationId)
-                .header(delegate.server.correlation.correlationId, delegate.correlationId);
+            final KafkaA2aRecord record = delegate.replyEvent.headers(new KafkaA2aRecord(delegate.correlationId)
+                .header(delegate.server.correlation.correlationId, delegate.correlationId));
 
             return kafkaDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(kafkaTypeId)
@@ -1652,7 +1624,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
                 assert initialSeq <= initialAck + initialMax;
 
-                if (STATUS_OK.equals(markerStatus))
+                if (STATUS_OK.equals(markerStatus) || !delegate.streaming())
                 {
                     doKafkaEnd(traceId, authorization);
                 }
@@ -1884,9 +1856,12 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             assert initialAck <= initialSeq;
 
-            if (delegate.streaming())
+            if (markerStatus != null)
             {
                 flushKafkaMarker(traceId, authorization);
+            }
+            else if (delegate.streaming())
+            {
                 delegate.onProduceWindow(traceId, authorization);
             }
             else
@@ -1990,8 +1965,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         if (request.remaining == 0)
         {
-            request.doKafkaReply(traceId, authorization,
-                KafkaA2aError.json(KafkaA2aError.INVALID_REQUEST_CODE, KafkaA2aError.INVALID_REQUEST_MESSAGE));
+            request.doKafkaStatus(traceId, authorization, KafkaA2aError.INVALID_REQUEST_CODE,
+                KafkaA2aError.INVALID_REQUEST_MESSAGE);
         }
 
         return progress;
@@ -2010,7 +1985,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         if (request.remaining == 0)
         {
-            request.doKafkaReply(traceId, authorization, KafkaA2aError.unauthorized());
+            request.doKafkaStatus(traceId, authorization, KafkaA2aError.UNAUTHORIZED_CODE,
+                KafkaA2aError.UNAUTHORIZED_MESSAGE);
         }
 
         return progress;
@@ -2049,7 +2025,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         OctetsFW payload)
     {
         final int size = payload != null ? payload.sizeof() : 0;
-        final int deferred = hasInit(flags) ? deferredOf(extension) : 0;
+        final int deferred = hasInit(flags) ? eventOf(client.replyEvent, extension) : 0;
 
         if (deferred > 0)
         {
@@ -2093,9 +2069,29 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         OctetsFW extension,
         OctetsFW payload)
     {
-        final int deferred = hasInit(flags) ? deferredOf(extension) : 0;
+        if (hasInit(flags))
+        {
+            client.producer.doKafkaData(traceId, authorization, flags, eventOf(client.replyEvent, extension), payload);
+        }
+        else
+        {
+            client.producer.doKafkaData(traceId, authorization, flags, 0, payload);
+        }
 
-        client.producer.doKafkaData(traceId, authorization, flags, deferred, payload);
+        client.replyDecoder = hasFin(flags) ? decodeReplyEvent : decodeReplyFragment;
+    }
+
+    private void decodeReplyFragment(
+        A2aClient client,
+        long traceId,
+        long authorization,
+        int flags,
+        OctetsFW extension,
+        OctetsFW payload)
+    {
+        client.producer.doKafkaData(traceId, authorization, flags, 0, payload);
+
+        client.replyDecoder = hasFin(flags) ? decodeReplyEvent : decodeReplyFragment;
     }
 
     private void decodeReplyIgnore(
@@ -2109,13 +2105,16 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         client.replyAck = client.replySeq;
     }
 
-    private int deferredOf(
+    private int eventOf(
+        KafkaA2aEventHeaders event,
         OctetsFW extension)
     {
         final ExtensionFW dataEx = extension.get(extensionRO::tryWrap);
         final A2aDataExFW a2aDataEx = dataEx != null && dataEx.typeId() == a2aTypeId
             ? extension.get(a2aDataExRO::tryWrap)
             : null;
+
+        event.wrap(a2aDataEx);
 
         int deferred = 0;
 
