@@ -1618,19 +1618,20 @@ public final class A2aServerFactory implements A2aStreamFactory
             cleanupInline();
 
             final String webhook = config != null ? config.getString("url", null) : null;
+            final String configId = config != null ? config.getString("id", supplyPushId.get()) : null;
 
             if (decoder == decodeIgnore)
             {
                 inlinePush = null;
             }
-            else if (webhook != null && binding.pushPolicy.permits(webhook))
+            else if (pushRegisterable(webhook, configId))
             {
                 final JsonObject authentication = config.get("authentication") instanceof JsonObject object ? object : null;
 
                 inlinePush = new A2aPushRegistration(
                     request.agent(),
                     null,
-                    config.getString("id", supplyPushId.get()),
+                    configId,
                     webhook,
                     config.getString("token", null),
                     authentication != null ? authentication.getString("scheme", null) : null,
@@ -1644,6 +1645,13 @@ public final class A2aServerFactory implements A2aStreamFactory
                 stream.doAppReset(traceId, authorization);
                 stream.doAppAbort(traceId, authorization);
             }
+        }
+
+        private boolean pushRegisterable(
+            String webhook,
+            String configId)
+        {
+            return webhook != null && configId != null && binding.pushPolicy.permits(webhook);
         }
 
         private void onInlineReply(
@@ -1719,7 +1727,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 : null;
 
             if (routed == null || operation == A2aOperation.CREATE_TASK_PUSH_NOTIFICATION_CONFIG &&
-                (registration == null || !binding.pushPolicy.permits(registration.webhook())))
+                !(registration != null && pushRegisterable(registration.webhook(), registration.configId())))
             {
                 onDecodeInvalidParams(traceId, authorization);
             }

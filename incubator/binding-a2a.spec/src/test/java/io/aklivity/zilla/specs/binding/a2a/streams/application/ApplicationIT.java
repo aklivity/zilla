@@ -1151,4 +1151,31 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.blocked/client",
+        "${app}/send.message.inline.push.blocked/server"})
+    public void shouldSendMessageInlinePushBlocked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.invalid/client",
+        "${app}/send.message.inline.push.invalid/server"})
+    public void shouldSendMessageInlinePushInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.subscribe.denied/client",
+        "${app}/send.message.inline.push.subscribe.denied/server"})
+    public void shouldSendMessageInlinePushSubscribeDenied() throws Exception
+    {
+        k3po.finish();
+    }
 }

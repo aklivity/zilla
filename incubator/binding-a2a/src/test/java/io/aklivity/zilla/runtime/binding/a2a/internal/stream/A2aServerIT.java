@@ -1293,4 +1293,35 @@ public class A2aServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.push.allow.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.blocked/client",
+        "${app}/send.message.inline.push.blocked/server"})
+    public void shouldSendMessageInlinePushBlocked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.invalid/client",
+        "${app}/send.message.inline.push.invalid/server"})
+    public void shouldSendMessageInlinePushInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.subscribe.denied/client",
+        "${app}/send.message.inline.push.subscribe.denied/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldSendMessageInlinePushSubscribeDenied() throws Exception
+    {
+        k3po.finish();
+    }
 }
