@@ -1034,4 +1034,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task.carrier.delete.rejected/client",
+        "${app}/subscribe.to.task.carrier.delete.rejected/server"})
+    public void shouldCloseSubscribeToTaskCarrierWhenDeleteRejected() throws Exception
+    {
+        k3po.finish();
+    }
 }

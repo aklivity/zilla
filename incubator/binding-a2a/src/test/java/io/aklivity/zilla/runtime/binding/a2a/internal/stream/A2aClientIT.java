@@ -806,4 +806,14 @@ public class A2aClientIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("client.push.delete.rejected.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.carrier.delete.rejected/client",
+        "${net}/discover.subscribe.to.task.carrier.delete.rejected/server"})
+    public void shouldCloseCarrierWhenAgentRejectsDelete() throws Exception
+    {
+        k3po.finish();
+    }
 }

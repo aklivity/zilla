@@ -1295,4 +1295,13 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.subscribe.to.task.carrier.delete.rejected/client",
+        "${net}/discover.subscribe.to.task.carrier.delete.rejected/server"})
+    public void shouldDiscoverSubscribeToTaskCarrierDeleteRejected() throws Exception
+    {
+        k3po.finish();
+    }
 }
