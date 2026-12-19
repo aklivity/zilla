@@ -206,4 +206,13 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.event.large/client",
+        "${kafka}/send.streaming.message.event.large/server"})
+    public void shouldSendStreamingMessageEventLarge() throws Exception
+    {
+        k3po.finish();
+    }
 }

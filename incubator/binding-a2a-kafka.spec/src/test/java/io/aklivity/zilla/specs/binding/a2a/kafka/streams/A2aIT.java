@@ -215,4 +215,13 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.event.large/client",
+        "${app}/send.streaming.message.event.large/server"})
+    public void shouldSendStreamingMessageEventLarge() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -467,4 +467,14 @@ public class KafkaA2aRemoteServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.event.large/server",
+        "${app}/send.streaming.message.event.large/server"})
+    public void shouldSendStreamingMessageEventLarge() throws Exception
+    {
+        k3po.finish();
+    }
 }
