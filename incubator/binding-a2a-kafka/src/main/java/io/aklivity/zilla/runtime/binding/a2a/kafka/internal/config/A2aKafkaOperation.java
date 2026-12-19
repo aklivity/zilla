@@ -31,11 +31,11 @@ import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.
 public enum A2aKafkaOperation
 {
     SEND_MESSAGE("SendMessage", KIND_SEND_MESSAGE),
-    SEND_STREAMING_MESSAGE("SendStreamingMessage", KIND_SEND_STREAMING_MESSAGE),
+    SEND_STREAMING_MESSAGE("SendStreamingMessage", KIND_SEND_STREAMING_MESSAGE, WRAPPED, true),
     GET_TASK("GetTask", KIND_GET_TASK, DIRECT),
     LIST_TASKS("ListTasks", KIND_LIST_TASKS, PLAIN),
     CANCEL_TASK("CancelTask", KIND_CANCEL_TASK, DIRECT),
-    SUBSCRIBE_TO_TASK("SubscribeToTask", KIND_SUBSCRIBE_TO_TASK),
+    SUBSCRIBE_TO_TASK("SubscribeToTask", KIND_SUBSCRIBE_TO_TASK, WRAPPED, true),
     CREATE_TASK_PUSH_NOTIFICATION_CONFIG("CreateTaskPushNotificationConfig", KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG, PLAIN),
     GET_TASK_PUSH_NOTIFICATION_CONFIG("GetTaskPushNotificationConfig", KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG, PLAIN),
     LIST_TASK_PUSH_NOTIFICATION_CONFIGS("ListTaskPushNotificationConfigs", KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS, PLAIN),
@@ -44,6 +44,7 @@ public enum A2aKafkaOperation
     public final String named;
     public final int kind;
     public final A2aKafkaReplyShape reply;
+    public final boolean streaming;
 
     A2aKafkaOperation(
         String named,
@@ -57,9 +58,19 @@ public enum A2aKafkaOperation
         int kind,
         A2aKafkaReplyShape reply)
     {
+        this(named, kind, reply, false);
+    }
+
+    A2aKafkaOperation(
+        String named,
+        int kind,
+        A2aKafkaReplyShape reply,
+        boolean streaming)
+    {
         this.named = named;
         this.kind = kind;
         this.reply = reply;
+        this.streaming = streaming;
     }
 
     public static A2aKafkaOperation ofKind(
