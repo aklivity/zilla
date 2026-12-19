@@ -179,4 +179,22 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.unsupported/client",
+        "${app}/send.streaming.message.unsupported/server"})
+    public void shouldRejectSendStreamingMessageUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task.unsupported/client",
+        "${app}/subscribe.to.task.unsupported/server"})
+    public void shouldRejectSubscribeToTaskUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
 }

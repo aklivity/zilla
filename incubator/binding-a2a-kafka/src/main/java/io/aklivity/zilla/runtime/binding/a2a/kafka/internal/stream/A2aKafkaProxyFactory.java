@@ -23,6 +23,8 @@ import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_ARTIFACT_UPDATE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_STATUS_UPDATE;
@@ -80,6 +82,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     private static final String KAFKA_TYPE_NAME = "kafka";
 
 
+    private static final int JSON_RPC_UNSUPPORTED_OPERATION = -32004;
     private static final int JSON_RPC_INVALID_PARAMS = -32602;
     private static final int JSON_RPC_INTERNAL_ERROR = -32603;
 
@@ -236,9 +239,43 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.getTaskPushNotificationConfig().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
+            case KIND_SEND_STREAMING_MESSAGE:
+                newStream = newUnsupportedOperation(binding, A2aKafkaOperation.SEND_STREAMING_MESSAGE,
+                    beginEx.sendStreamingMessage().agent().asString(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_SUBSCRIBE_TO_TASK:
+                newStream = newUnsupportedOperation(binding, A2aKafkaOperation.SUBSCRIBE_TO_TASK,
+                    beginEx.subscribeToTask().agent().asString(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
             default:
                 break;
             }
+        }
+
+        return newStream;
+    }
+
+    private MessageConsumer newUnsupportedOperation(
+        A2aKafkaBindingConfig binding,
+        A2aKafkaOperation operation,
+        String agent,
+        MessageConsumer sender,
+        long originId,
+        long routedId,
+        long initialId,
+        long authorization,
+        long affinity)
+    {
+        final A2aKafkaRouteConfig route = binding.resolve(authorization, agent, operation);
+
+        MessageConsumer newStream = null;
+
+        if (route != null)
+        {
+            newStream = new A2aUnsupportedProxy(binding, sender, originId, routedId, initialId, route.id, authorization,
+                affinity, operation)::onA2aMessage;
         }
 
         return newStream;
@@ -746,6 +783,52 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 doReset(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
                     traceId, authorization, resetEx);
             }
+        }
+    }
+
+    private final class A2aUnsupportedProxy extends A2aProxy
+    {
+        private A2aUnsupportedProxy(
+            A2aKafkaBindingConfig binding,
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            long resolvedId,
+            long authorization,
+            long affinity,
+            A2aKafkaOperation operation)
+        {
+            super(binding, null, sender, originId, routedId, initialId, resolvedId, authorization, affinity,
+                null, operation);
+        }
+
+        @Override
+        protected void onA2aOpened(
+            long traceId)
+        {
+            initialMax = decodePool.slotCapacity();
+            doA2aWindow(traceId, 0L, 0);
+
+            cleanup(traceId, JSON_RPC_UNSUPPORTED_OPERATION, "Unsupported operation");
+        }
+
+        @Override
+        protected void onA2aReplyWindow(
+            long traceId)
+        {
+        }
+
+        @Override
+        protected void abortKafka(
+            long traceId)
+        {
+        }
+
+        @Override
+        protected void cleanupKafka(
+            long traceId)
+        {
         }
     }
 
