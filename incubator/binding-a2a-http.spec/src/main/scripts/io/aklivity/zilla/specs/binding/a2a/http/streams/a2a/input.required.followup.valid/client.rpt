@@ -20,7 +20,7 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .messageSend()
+                           .sendMessage()
                                .contentLength(83)
                                .build()
                            .build()}
@@ -52,7 +52,7 @@ connect await INPUT_REQUIRED
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .messageSend()
+                           .sendMessage()
                                .contentLength(190)
                                .build()
                            .build()}

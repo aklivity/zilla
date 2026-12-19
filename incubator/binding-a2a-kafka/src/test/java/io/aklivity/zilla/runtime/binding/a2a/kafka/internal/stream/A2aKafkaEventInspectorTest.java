@@ -187,7 +187,7 @@ public class A2aKafkaEventInspectorTest
     }
 
     @Test
-    public void shouldPassThroughPushConfig()
+    public void shouldPassThroughTaskPushNotificationConfig()
     {
         assertTrue(inspectPlain("{\"id\":\"cfg-1\",\"taskId\":\"t-1\",\"url\":\"https://example.com/hook\"}"));
 

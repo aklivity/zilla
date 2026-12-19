@@ -24,7 +24,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .agentCard()
+                          .getAgentCard()
                               .agent("support")
                               .build()
                           .build()}
@@ -44,7 +44,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .messageStream()
+                          .sendStreamingMessage()
                               .agent("support")
                               .contentLength(152)
                               .build()

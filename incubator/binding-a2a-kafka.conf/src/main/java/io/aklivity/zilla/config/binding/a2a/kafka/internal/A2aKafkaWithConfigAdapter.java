@@ -36,7 +36,10 @@ public final class A2aKafkaWithConfigAdapter extends ConfigAdapter<WithConfig, J
 
         JsonObjectBuilder object = Json.createObjectBuilder();
 
-        object.add(TOPIC_NAME, a2aKafkaWith.topic);
+        if (a2aKafkaWith.topic != null)
+        {
+            object.add(TOPIC_NAME, a2aKafkaWith.topic);
+        }
 
         if (!A2aKafkaWithConfig.ACKS_DEFAULT.equals(a2aKafkaWith.acks))
         {
@@ -56,7 +59,7 @@ public final class A2aKafkaWithConfigAdapter extends ConfigAdapter<WithConfig, J
         JsonObject object)
     {
         A2aKafkaWithConfig with = A2aKafkaWithConfig.builder()
-            .topic(object.getString(TOPIC_NAME))
+            .topic(object.getString(TOPIC_NAME, null))
             .acks(object.getString(ACKS_NAME, A2aKafkaWithConfig.ACKS_DEFAULT))
             .replyTo(object.getString(REPLY_TO_NAME, null))
             .build();

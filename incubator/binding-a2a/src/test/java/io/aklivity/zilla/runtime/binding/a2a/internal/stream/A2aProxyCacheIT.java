@@ -55,7 +55,7 @@ public class A2aProxyCacheIT
     @Test
     @Configuration("proxy.cache.yaml")
     @Specification({
-        "${app}/agent.card.slug/client",
+        "${app}/get.agent.card.slug/client",
         "${cache}/cache.hydrate/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
     public void shouldServeCardFromCache() throws Exception
@@ -66,7 +66,7 @@ public class A2aProxyCacheIT
     @Test
     @Configuration("proxy.cache.yaml")
     @Specification({
-        "${app}/agent.card.fragmented/client",
+        "${app}/get.agent.card.fragmented/client",
         "${cache}/cache.hydrate.fragmented/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
     public void shouldServeFragmentedCardFromCache() throws Exception
@@ -184,7 +184,7 @@ public class A2aProxyCacheIT
     @Test
     @Configuration("proxy.cache.guarded.yaml")
     @Specification({
-        "${app}/agent.card.skills/client",
+        "${app}/get.agent.card.skills/client",
         "${cache}/cache.hydrate.guarded/server"})
     @ScriptProperty({"serverAddress \"zilla://streams/app1\"", "authorization 1L"})
     public void shouldServeCardWithPermittedSkills() throws Exception
@@ -195,7 +195,7 @@ public class A2aProxyCacheIT
     @Test
     @Configuration("proxy.cache.guarded.yaml")
     @Specification({
-        "${app}/agent.card.skills.filtered/client",
+        "${app}/get.agent.card.skills.filtered/client",
         "${cache}/cache.hydrate.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
     public void shouldServeCardWithoutRestrictedSkills() throws Exception
@@ -206,7 +206,7 @@ public class A2aProxyCacheIT
     @Test
     @Configuration("proxy.cache.restricted.yaml")
     @Specification({
-        "${app}/agent.card.skills.restricted/client",
+        "${app}/get.agent.card.skills.restricted/client",
         "${cache}/cache.hydrate.restricted/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
     public void shouldRejectCardWithAllSkillsRestricted() throws Exception
@@ -217,8 +217,8 @@ public class A2aProxyCacheIT
     @Test
     @Configuration("proxy.cache.credentials.yaml")
     @Specification({
-        "${app}/agent.card.extended.twice/client",
-        "${app}/agent.card.extended.twice/server"})
+        "${app}/get.extended.agent.card.twice/client",
+        "${app}/get.extended.agent.card.twice/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
     public void shouldForwardExtendedCardWithoutCaching() throws Exception
     {
@@ -228,7 +228,7 @@ public class A2aProxyCacheIT
     @Test
     @Configuration("proxy.cache.yaml")
     @Specification({
-        "${app}/agent.card.slug/client",
+        "${app}/get.agent.card.slug/client",
         "${cache}/cache.hydrate/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
     @Configure(name = ENGINE_WORKERS_NAME, value = "2")

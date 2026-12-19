@@ -45,11 +45,11 @@ public class A2aFunctionsTest
     }
 
     @Test
-    public void shouldGenerateAgentCardBeginEx()
+    public void shouldGenerateGetAgentCardBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .agentCard()
+            .getAgentCard()
                 .agent("agent-1")
                 .timeout(30000L)
                 .build()
@@ -58,16 +58,16 @@ public class A2aFunctionsTest
         assertNotNull(bytes);
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.agentCard().agent().asString());
-        assertEquals(30000L, beginEx.agentCard().timeout());
+        assertEquals("agent-1", beginEx.getAgentCard().agent().asString());
+        assertEquals(30000L, beginEx.getAgentCard().timeout());
     }
 
     @Test
-    public void shouldMatchAgentCardBeginEx() throws Exception
+    public void shouldMatchGetAgentCardBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .agentCard()
+            .getAgentCard()
                 .agent("agent-1")
                 .timeout(30000L)
                 .build()
@@ -78,18 +78,18 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .agentCard(b -> b.agent("agent-1").timeout(30000L))
+            .getAgentCard(b -> b.agent("agent-1").timeout(30000L))
             .build();
 
         assertNotNull(matcher.match(byteBuf));
     }
 
     @Test(expected = Exception.class)
-    public void shouldNotMatchAgentCardBeginEx() throws Exception
+    public void shouldNotMatchGetAgentCardBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .agentCard()
+            .getAgentCard()
                 .agent("wrong")
                 .build()
             .build();
@@ -99,85 +99,18 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .agentCard(b -> b.agent("agent-1").timeout(30000L))
+            .getAgentCard(b -> b.agent("agent-1").timeout(30000L))
             .build();
 
         matcher.match(byteBuf);
     }
 
     @Test
-    public void shouldGenerateMessageSendBeginEx()
+    public void shouldGenerateSendMessageBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .messageSend()
-                .agent("agent-1")
-                .extensions("extensions-1")
-                .contentLength(7)
-                .timeout(30000L)
-                .build()
-            .build();
-
-        assertNotNull(bytes);
-
-        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.messageSend().agent().asString());
-        assertEquals("extensions-1", beginEx.messageSend().extensions().asString());
-        assertEquals(7, beginEx.messageSend().contentLength());
-        assertEquals(30000L, beginEx.messageSend().timeout());
-    }
-
-    @Test
-    public void shouldMatchMessageSendBeginEx() throws Exception
-    {
-        BytesMatcher matcher = A2aFunctions.matchBeginEx()
-            .typeId(0)
-            .messageSend()
-                .agent("agent-1")
-                .extensions("extensions-1")
-                .contentLength(7)
-                .timeout(30000L)
-                .build()
-            .build();
-
-        ByteBuffer byteBuf = ByteBuffer.allocate(512);
-
-        new A2aBeginExFW.Builder()
-            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
-            .typeId(0)
-            .messageSend(b -> b.agent("agent-1").extensions("extensions-1").contentLength(7).timeout(30000L))
-            .build();
-
-        assertNotNull(matcher.match(byteBuf));
-    }
-
-    @Test(expected = Exception.class)
-    public void shouldNotMatchMessageSendBeginEx() throws Exception
-    {
-        BytesMatcher matcher = A2aFunctions.matchBeginEx()
-            .typeId(0)
-            .messageSend()
-                .agent("wrong")
-                .build()
-            .build();
-
-        ByteBuffer byteBuf = ByteBuffer.allocate(512);
-
-        new A2aBeginExFW.Builder()
-            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
-            .typeId(0)
-            .messageSend(b -> b.agent("agent-1").extensions("extensions-1").contentLength(7).timeout(30000L))
-            .build();
-
-        matcher.match(byteBuf);
-    }
-
-    @Test
-    public void shouldGenerateMessageStreamBeginEx()
-    {
-        byte[] bytes = A2aFunctions.beginEx()
-            .typeId(0)
-            .messageStream()
+            .sendMessage()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .contentLength(7)
@@ -188,18 +121,18 @@ public class A2aFunctionsTest
         assertNotNull(bytes);
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.messageStream().agent().asString());
-        assertEquals("extensions-1", beginEx.messageStream().extensions().asString());
-        assertEquals(7, beginEx.messageStream().contentLength());
-        assertEquals(30000L, beginEx.messageStream().timeout());
+        assertEquals("agent-1", beginEx.sendMessage().agent().asString());
+        assertEquals("extensions-1", beginEx.sendMessage().extensions().asString());
+        assertEquals(7, beginEx.sendMessage().contentLength());
+        assertEquals(30000L, beginEx.sendMessage().timeout());
     }
 
     @Test
-    public void shouldMatchMessageStreamBeginEx() throws Exception
+    public void shouldMatchSendMessageBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .messageStream()
+            .sendMessage()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .contentLength(7)
@@ -212,18 +145,18 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .messageStream(b -> b.agent("agent-1").extensions("extensions-1").contentLength(7).timeout(30000L))
+            .sendMessage(b -> b.agent("agent-1").extensions("extensions-1").contentLength(7).timeout(30000L))
             .build();
 
         assertNotNull(matcher.match(byteBuf));
     }
 
     @Test(expected = Exception.class)
-    public void shouldNotMatchMessageStreamBeginEx() throws Exception
+    public void shouldNotMatchSendMessageBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .messageStream()
+            .sendMessage()
                 .agent("wrong")
                 .build()
             .build();
@@ -233,18 +166,85 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .messageStream(b -> b.agent("agent-1").extensions("extensions-1").contentLength(7).timeout(30000L))
+            .sendMessage(b -> b.agent("agent-1").extensions("extensions-1").contentLength(7).timeout(30000L))
             .build();
 
         matcher.match(byteBuf);
     }
 
     @Test
-    public void shouldGenerateTasksGetBeginEx()
+    public void shouldGenerateSendStreamingMessageBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .tasksGet()
+            .sendStreamingMessage()
+                .agent("agent-1")
+                .extensions("extensions-1")
+                .contentLength(7)
+                .timeout(30000L)
+                .build()
+            .build();
+
+        assertNotNull(bytes);
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("agent-1", beginEx.sendStreamingMessage().agent().asString());
+        assertEquals("extensions-1", beginEx.sendStreamingMessage().extensions().asString());
+        assertEquals(7, beginEx.sendStreamingMessage().contentLength());
+        assertEquals(30000L, beginEx.sendStreamingMessage().timeout());
+    }
+
+    @Test
+    public void shouldMatchSendStreamingMessageBeginEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .sendStreamingMessage()
+                .agent("agent-1")
+                .extensions("extensions-1")
+                .contentLength(7)
+                .timeout(30000L)
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(512);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .sendStreamingMessage(b -> b.agent("agent-1").extensions("extensions-1").contentLength(7).timeout(30000L))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchSendStreamingMessageBeginEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .sendStreamingMessage()
+                .agent("wrong")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(512);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .sendStreamingMessage(b -> b.agent("agent-1").extensions("extensions-1").contentLength(7).timeout(30000L))
+            .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldGenerateGetTaskBeginEx()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .getTask()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -256,19 +256,19 @@ public class A2aFunctionsTest
         assertNotNull(bytes);
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.tasksGet().agent().asString());
-        assertEquals("extensions-1", beginEx.tasksGet().extensions().asString());
-        assertEquals("taskId-1", beginEx.tasksGet().taskId().asString());
-        assertEquals(30, beginEx.tasksGet().contentLength());
-        assertEquals(30000L, beginEx.tasksGet().timeout());
+        assertEquals("agent-1", beginEx.getTask().agent().asString());
+        assertEquals("extensions-1", beginEx.getTask().extensions().asString());
+        assertEquals("taskId-1", beginEx.getTask().taskId().asString());
+        assertEquals(30, beginEx.getTask().contentLength());
+        assertEquals(30000L, beginEx.getTask().timeout());
     }
 
     @Test
-    public void shouldMatchTasksGetBeginEx() throws Exception
+    public void shouldMatchGetTaskBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .tasksGet()
+            .getTask()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -282,18 +282,18 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .tasksGet(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1").contentLength(30).timeout(30000L))
+            .getTask(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1").contentLength(30).timeout(30000L))
             .build();
 
         assertNotNull(matcher.match(byteBuf));
     }
 
     @Test(expected = Exception.class)
-    public void shouldNotMatchTasksGetBeginEx() throws Exception
+    public void shouldNotMatchGetTaskBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .tasksGet()
+            .getTask()
                 .agent("wrong")
                 .build()
             .build();
@@ -303,18 +303,18 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .tasksGet(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1").contentLength(30).timeout(30000L))
+            .getTask(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1").contentLength(30).timeout(30000L))
             .build();
 
         matcher.match(byteBuf);
     }
 
     @Test
-    public void shouldGenerateTasksListBeginEx()
+    public void shouldGenerateListTasksBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .tasksList()
+            .listTasks()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .contentLength(7)
@@ -325,18 +325,18 @@ public class A2aFunctionsTest
         assertNotNull(bytes);
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.tasksList().agent().asString());
-        assertEquals("extensions-1", beginEx.tasksList().extensions().asString());
-        assertEquals(7, beginEx.tasksList().contentLength());
-        assertEquals(30000L, beginEx.tasksList().timeout());
+        assertEquals("agent-1", beginEx.listTasks().agent().asString());
+        assertEquals("extensions-1", beginEx.listTasks().extensions().asString());
+        assertEquals(7, beginEx.listTasks().contentLength());
+        assertEquals(30000L, beginEx.listTasks().timeout());
     }
 
     @Test
-    public void shouldMatchTasksListBeginEx() throws Exception
+    public void shouldMatchListTasksBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .tasksList()
+            .listTasks()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .contentLength(7)
@@ -349,7 +349,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .tasksList(b -> b
+            .listTasks(b -> b
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .contentLength(7)
@@ -360,11 +360,11 @@ public class A2aFunctionsTest
     }
 
     @Test(expected = Exception.class)
-    public void shouldNotMatchTasksListBeginEx() throws Exception
+    public void shouldNotMatchListTasksBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .tasksList()
+            .listTasks()
                 .agent("wrong")
                 .build()
             .build();
@@ -374,7 +374,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .tasksList(b -> b
+            .listTasks(b -> b
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .contentLength(7)
@@ -385,11 +385,11 @@ public class A2aFunctionsTest
     }
 
     @Test
-    public void shouldGenerateTasksCancelBeginEx()
+    public void shouldGenerateCancelTaskBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .tasksCancel()
+            .cancelTask()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -401,19 +401,19 @@ public class A2aFunctionsTest
         assertNotNull(bytes);
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.tasksCancel().agent().asString());
-        assertEquals("extensions-1", beginEx.tasksCancel().extensions().asString());
-        assertEquals("taskId-1", beginEx.tasksCancel().taskId().asString());
-        assertEquals(30, beginEx.tasksCancel().contentLength());
-        assertEquals(30000L, beginEx.tasksCancel().timeout());
+        assertEquals("agent-1", beginEx.cancelTask().agent().asString());
+        assertEquals("extensions-1", beginEx.cancelTask().extensions().asString());
+        assertEquals("taskId-1", beginEx.cancelTask().taskId().asString());
+        assertEquals(30, beginEx.cancelTask().contentLength());
+        assertEquals(30000L, beginEx.cancelTask().timeout());
     }
 
     @Test
-    public void shouldMatchTasksCancelBeginEx() throws Exception
+    public void shouldMatchCancelTaskBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .tasksCancel()
+            .cancelTask()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -427,18 +427,18 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .tasksCancel(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1").contentLength(30).timeout(30000L))
+            .cancelTask(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1").contentLength(30).timeout(30000L))
             .build();
 
         assertNotNull(matcher.match(byteBuf));
     }
 
     @Test(expected = Exception.class)
-    public void shouldNotMatchTasksCancelBeginEx() throws Exception
+    public void shouldNotMatchCancelTaskBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .tasksCancel()
+            .cancelTask()
                 .agent("wrong")
                 .build()
             .build();
@@ -448,18 +448,18 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .tasksCancel(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1").contentLength(30).timeout(30000L))
+            .cancelTask(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1").contentLength(30).timeout(30000L))
             .build();
 
         matcher.match(byteBuf);
     }
 
     @Test
-    public void shouldGenerateTasksSubscribeBeginEx()
+    public void shouldGenerateSubscribeToTaskBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .tasksSubscribe()
+            .subscribeToTask()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -471,19 +471,19 @@ public class A2aFunctionsTest
         assertNotNull(bytes);
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.tasksSubscribe().agent().asString());
-        assertEquals("extensions-1", beginEx.tasksSubscribe().extensions().asString());
-        assertEquals("taskId-1", beginEx.tasksSubscribe().taskId().asString());
-        assertEquals(30, beginEx.tasksSubscribe().contentLength());
-        assertEquals(30000L, beginEx.tasksSubscribe().timeout());
+        assertEquals("agent-1", beginEx.subscribeToTask().agent().asString());
+        assertEquals("extensions-1", beginEx.subscribeToTask().extensions().asString());
+        assertEquals("taskId-1", beginEx.subscribeToTask().taskId().asString());
+        assertEquals(30, beginEx.subscribeToTask().contentLength());
+        assertEquals(30000L, beginEx.subscribeToTask().timeout());
     }
 
     @Test
-    public void shouldMatchTasksSubscribeBeginEx() throws Exception
+    public void shouldMatchSubscribeToTaskBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .tasksSubscribe()
+            .subscribeToTask()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -497,7 +497,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .tasksSubscribe(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1")
+            .subscribeToTask(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1")
                 .contentLength(30).timeout(30000L))
             .build();
 
@@ -505,11 +505,11 @@ public class A2aFunctionsTest
     }
 
     @Test(expected = Exception.class)
-    public void shouldNotMatchTasksSubscribeBeginEx() throws Exception
+    public void shouldNotMatchSubscribeToTaskBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .tasksSubscribe()
+            .subscribeToTask()
                 .agent("wrong")
                 .build()
             .build();
@@ -519,7 +519,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .tasksSubscribe(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1")
+            .subscribeToTask(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1")
                 .contentLength(30).timeout(30000L))
             .build();
 
@@ -527,11 +527,11 @@ public class A2aFunctionsTest
     }
 
     @Test
-    public void shouldGeneratePushConfigCreateBeginEx()
+    public void shouldGenerateCreateTaskPushNotificationConfigBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .pushConfigCreate()
+            .createTaskPushNotificationConfig()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -543,19 +543,19 @@ public class A2aFunctionsTest
         assertNotNull(bytes);
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.pushConfigCreate().agent().asString());
-        assertEquals("extensions-1", beginEx.pushConfigCreate().extensions().asString());
-        assertEquals("taskId-1", beginEx.pushConfigCreate().taskId().asString());
-        assertEquals(7, beginEx.pushConfigCreate().contentLength());
-        assertEquals(30000L, beginEx.pushConfigCreate().timeout());
+        assertEquals("agent-1", beginEx.createTaskPushNotificationConfig().agent().asString());
+        assertEquals("extensions-1", beginEx.createTaskPushNotificationConfig().extensions().asString());
+        assertEquals("taskId-1", beginEx.createTaskPushNotificationConfig().taskId().asString());
+        assertEquals(7, beginEx.createTaskPushNotificationConfig().contentLength());
+        assertEquals(30000L, beginEx.createTaskPushNotificationConfig().timeout());
     }
 
     @Test
-    public void shouldMatchPushConfigCreateBeginEx() throws Exception
+    public void shouldMatchCreateTaskPushNotificationConfigBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .pushConfigCreate()
+            .createTaskPushNotificationConfig()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -569,7 +569,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .pushConfigCreate(b -> b
+            .createTaskPushNotificationConfig(b -> b
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -581,11 +581,11 @@ public class A2aFunctionsTest
     }
 
     @Test(expected = Exception.class)
-    public void shouldNotMatchPushConfigCreateBeginEx() throws Exception
+    public void shouldNotMatchCreateTaskPushNotificationConfigBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .pushConfigCreate()
+            .createTaskPushNotificationConfig()
                 .agent("wrong")
                 .build()
             .build();
@@ -595,7 +595,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .pushConfigCreate(b -> b
+            .createTaskPushNotificationConfig(b -> b
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -607,11 +607,11 @@ public class A2aFunctionsTest
     }
 
     @Test
-    public void shouldGeneratePushConfigGetBeginEx()
+    public void shouldGenerateGetTaskPushNotificationConfigBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .pushConfigGet()
+            .getTaskPushNotificationConfig()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -623,19 +623,19 @@ public class A2aFunctionsTest
         assertNotNull(bytes);
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.pushConfigGet().agent().asString());
-        assertEquals("extensions-1", beginEx.pushConfigGet().extensions().asString());
-        assertEquals("taskId-1", beginEx.pushConfigGet().taskId().asString());
-        assertEquals(30, beginEx.pushConfigGet().contentLength());
-        assertEquals(30000L, beginEx.pushConfigGet().timeout());
+        assertEquals("agent-1", beginEx.getTaskPushNotificationConfig().agent().asString());
+        assertEquals("extensions-1", beginEx.getTaskPushNotificationConfig().extensions().asString());
+        assertEquals("taskId-1", beginEx.getTaskPushNotificationConfig().taskId().asString());
+        assertEquals(30, beginEx.getTaskPushNotificationConfig().contentLength());
+        assertEquals(30000L, beginEx.getTaskPushNotificationConfig().timeout());
     }
 
     @Test
-    public void shouldMatchPushConfigGetBeginEx() throws Exception
+    public void shouldMatchGetTaskPushNotificationConfigBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .pushConfigGet()
+            .getTaskPushNotificationConfig()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -649,7 +649,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .pushConfigGet(b -> b
+            .getTaskPushNotificationConfig(b -> b
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -661,11 +661,11 @@ public class A2aFunctionsTest
     }
 
     @Test(expected = Exception.class)
-    public void shouldNotMatchPushConfigGetBeginEx() throws Exception
+    public void shouldNotMatchGetTaskPushNotificationConfigBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .pushConfigGet()
+            .getTaskPushNotificationConfig()
                 .agent("wrong")
                 .build()
             .build();
@@ -675,7 +675,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .pushConfigGet(b -> b
+            .getTaskPushNotificationConfig(b -> b
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -687,11 +687,11 @@ public class A2aFunctionsTest
     }
 
     @Test
-    public void shouldGeneratePushConfigListBeginEx()
+    public void shouldGenerateListTaskPushNotificationConfigsBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .pushConfigList()
+            .listTaskPushNotificationConfigs()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -703,19 +703,19 @@ public class A2aFunctionsTest
         assertNotNull(bytes);
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.pushConfigList().agent().asString());
-        assertEquals("extensions-1", beginEx.pushConfigList().extensions().asString());
-        assertEquals("taskId-1", beginEx.pushConfigList().taskId().asString());
-        assertEquals(30, beginEx.pushConfigList().contentLength());
-        assertEquals(30000L, beginEx.pushConfigList().timeout());
+        assertEquals("agent-1", beginEx.listTaskPushNotificationConfigs().agent().asString());
+        assertEquals("extensions-1", beginEx.listTaskPushNotificationConfigs().extensions().asString());
+        assertEquals("taskId-1", beginEx.listTaskPushNotificationConfigs().taskId().asString());
+        assertEquals(30, beginEx.listTaskPushNotificationConfigs().contentLength());
+        assertEquals(30000L, beginEx.listTaskPushNotificationConfigs().timeout());
     }
 
     @Test
-    public void shouldMatchPushConfigListBeginEx() throws Exception
+    public void shouldMatchListTaskPushNotificationConfigsBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .pushConfigList()
+            .listTaskPushNotificationConfigs()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -729,7 +729,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .pushConfigList(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1")
+            .listTaskPushNotificationConfigs(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1")
                 .contentLength(30).timeout(30000L))
             .build();
 
@@ -737,11 +737,11 @@ public class A2aFunctionsTest
     }
 
     @Test(expected = Exception.class)
-    public void shouldNotMatchPushConfigListBeginEx() throws Exception
+    public void shouldNotMatchListTaskPushNotificationConfigsBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .pushConfigList()
+            .listTaskPushNotificationConfigs()
                 .agent("wrong")
                 .build()
             .build();
@@ -751,7 +751,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .pushConfigList(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1")
+            .listTaskPushNotificationConfigs(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1")
                 .contentLength(30).timeout(30000L))
             .build();
 
@@ -759,11 +759,11 @@ public class A2aFunctionsTest
     }
 
     @Test
-    public void shouldGeneratePushConfigDeleteBeginEx()
+    public void shouldGenerateDeleteTaskPushNotificationConfigBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .pushConfigDelete()
+            .deleteTaskPushNotificationConfig()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -775,19 +775,19 @@ public class A2aFunctionsTest
         assertNotNull(bytes);
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.pushConfigDelete().agent().asString());
-        assertEquals("extensions-1", beginEx.pushConfigDelete().extensions().asString());
-        assertEquals("taskId-1", beginEx.pushConfigDelete().taskId().asString());
-        assertEquals(30, beginEx.pushConfigDelete().contentLength());
-        assertEquals(30000L, beginEx.pushConfigDelete().timeout());
+        assertEquals("agent-1", beginEx.deleteTaskPushNotificationConfig().agent().asString());
+        assertEquals("extensions-1", beginEx.deleteTaskPushNotificationConfig().extensions().asString());
+        assertEquals("taskId-1", beginEx.deleteTaskPushNotificationConfig().taskId().asString());
+        assertEquals(30, beginEx.deleteTaskPushNotificationConfig().contentLength());
+        assertEquals(30000L, beginEx.deleteTaskPushNotificationConfig().timeout());
     }
 
     @Test
-    public void shouldMatchPushConfigDeleteBeginEx() throws Exception
+    public void shouldMatchDeleteTaskPushNotificationConfigBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .pushConfigDelete()
+            .deleteTaskPushNotificationConfig()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -801,7 +801,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .pushConfigDelete(b -> b
+            .deleteTaskPushNotificationConfig(b -> b
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -813,11 +813,11 @@ public class A2aFunctionsTest
     }
 
     @Test(expected = Exception.class)
-    public void shouldNotMatchPushConfigDeleteBeginEx() throws Exception
+    public void shouldNotMatchDeleteTaskPushNotificationConfigBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .pushConfigDelete()
+            .deleteTaskPushNotificationConfig()
                 .agent("wrong")
                 .build()
             .build();
@@ -827,7 +827,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .pushConfigDelete(b -> b
+            .deleteTaskPushNotificationConfig(b -> b
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
@@ -839,11 +839,11 @@ public class A2aFunctionsTest
     }
 
     @Test
-    public void shouldGenerateExtendedAgentCardBeginEx()
+    public void shouldGenerateGetExtendedAgentCardBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .extendedAgentCard()
+            .getExtendedAgentCard()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .timeout(30000L)
@@ -853,17 +853,17 @@ public class A2aFunctionsTest
         assertNotNull(bytes);
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
-        assertEquals("agent-1", beginEx.extendedAgentCard().agent().asString());
-        assertEquals("extensions-1", beginEx.extendedAgentCard().extensions().asString());
-        assertEquals(30000L, beginEx.extendedAgentCard().timeout());
+        assertEquals("agent-1", beginEx.getExtendedAgentCard().agent().asString());
+        assertEquals("extensions-1", beginEx.getExtendedAgentCard().extensions().asString());
+        assertEquals(30000L, beginEx.getExtendedAgentCard().timeout());
     }
 
     @Test
-    public void shouldMatchExtendedAgentCardBeginEx() throws Exception
+    public void shouldMatchGetExtendedAgentCardBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .extendedAgentCard()
+            .getExtendedAgentCard()
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .timeout(30000L)
@@ -875,18 +875,18 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .extendedAgentCard(b -> b.agent("agent-1").extensions("extensions-1").timeout(30000L))
+            .getExtendedAgentCard(b -> b.agent("agent-1").extensions("extensions-1").timeout(30000L))
             .build();
 
         assertNotNull(matcher.match(byteBuf));
     }
 
     @Test(expected = Exception.class)
-    public void shouldNotMatchExtendedAgentCardBeginEx() throws Exception
+    public void shouldNotMatchGetExtendedAgentCardBeginEx() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .extendedAgentCard()
+            .getExtendedAgentCard()
                 .agent("wrong")
                 .build()
             .build();
@@ -896,7 +896,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .extendedAgentCard(b -> b.agent("agent-1").extensions("extensions-1").timeout(30000L))
+            .getExtendedAgentCard(b -> b.agent("agent-1").extensions("extensions-1").timeout(30000L))
             .build();
 
         matcher.match(byteBuf);
@@ -1453,11 +1453,11 @@ public class A2aFunctionsTest
     }
 
     @Test
-    public void shouldGenerateMessageSendBeginExWithAuthorizationCallback()
+    public void shouldGenerateSendMessageBeginExWithAuthorizationCallback()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .messageSend()
+            .sendMessage()
                 .agent("agent-1")
                 .authorizationCallback("https://gateway.example.com/agents/auth/callback")
                 .build()
@@ -1465,15 +1465,15 @@ public class A2aFunctionsTest
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
         assertEquals("https://gateway.example.com/agents/auth/callback",
-            beginEx.messageSend().authorizationCallback().asString());
+            beginEx.sendMessage().authorizationCallback().asString());
     }
 
     @Test
-    public void shouldMatchMessageSendBeginExWithAuthorizationCallback() throws Exception
+    public void shouldMatchSendMessageBeginExWithAuthorizationCallback() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .messageSend()
+            .sendMessage()
                 .authorizationCallback("https://gateway.example.com/agents/auth/callback")
                 .build()
             .build();
@@ -1483,18 +1483,18 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .messageSend(b -> b.authorizationCallback("https://gateway.example.com/agents/auth/callback"))
+            .sendMessage(b -> b.authorizationCallback("https://gateway.example.com/agents/auth/callback"))
             .build();
 
         assertNotNull(matcher.match(byteBuf));
     }
 
     @Test
-    public void shouldGenerateMessageStreamBeginExWithAuthorizationCallback()
+    public void shouldGenerateSendStreamingMessageBeginExWithAuthorizationCallback()
     {
         byte[] bytes = A2aFunctions.beginEx()
             .typeId(0)
-            .messageStream()
+            .sendStreamingMessage()
                 .agent("agent-1")
                 .authorizationCallback("https://gateway.example.com/agents/auth/callback")
                 .build()
@@ -1502,15 +1502,15 @@ public class A2aFunctionsTest
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
         assertEquals("https://gateway.example.com/agents/auth/callback",
-            beginEx.messageStream().authorizationCallback().asString());
+            beginEx.sendStreamingMessage().authorizationCallback().asString());
     }
 
     @Test
-    public void shouldMatchMessageStreamBeginExWithAuthorizationCallback() throws Exception
+    public void shouldMatchSendStreamingMessageBeginExWithAuthorizationCallback() throws Exception
     {
         BytesMatcher matcher = A2aFunctions.matchBeginEx()
             .typeId(0)
-            .messageStream()
+            .sendStreamingMessage()
                 .authorizationCallback("https://gateway.example.com/agents/auth/callback")
                 .build()
             .build();
@@ -1520,7 +1520,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .messageStream(b -> b.authorizationCallback("https://gateway.example.com/agents/auth/callback"))
+            .sendStreamingMessage(b -> b.authorizationCallback("https://gateway.example.com/agents/auth/callback"))
             .build();
 
         assertNotNull(matcher.match(byteBuf));

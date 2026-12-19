@@ -96,7 +96,7 @@ public final class AguiA2aAgentCard
 
     public AguiA2aOperation operation()
     {
-        return streaming ? AguiA2aOperation.MESSAGE_STREAM : AguiA2aOperation.MESSAGE_SEND;
+        return streaming ? AguiA2aOperation.SEND_STREAMING_MESSAGE : AguiA2aOperation.SEND_MESSAGE;
     }
 
     public boolean acceptsInput(

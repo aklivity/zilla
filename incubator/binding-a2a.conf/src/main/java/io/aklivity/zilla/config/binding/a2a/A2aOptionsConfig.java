@@ -14,14 +14,12 @@
  */
 package io.aklivity.zilla.config.binding.a2a;
 
-import java.util.List;
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class A2aOptionsConfig extends OptionsConfig
 {
-    public final List<String> versions;
     public final A2aAuthorizationConfig authorization;
     public final String server;
     public final A2aCacheConfig cache;
@@ -29,7 +27,6 @@ public final class A2aOptionsConfig extends OptionsConfig
     public final A2aClientPushConfig clientPush;
 
     A2aOptionsConfig(
-        List<String> versions,
         A2aAuthorizationConfig authorization,
         String server,
         A2aCacheConfig cache,
@@ -37,7 +34,6 @@ public final class A2aOptionsConfig extends OptionsConfig
         A2aClientPushConfig clientPush)
     {
         super(null, cache != null && cache.discovery != null ? cache.discovery.refs() : null);
-        this.versions = versions;
         this.authorization = authorization;
         this.server = server;
         this.cache = cache;

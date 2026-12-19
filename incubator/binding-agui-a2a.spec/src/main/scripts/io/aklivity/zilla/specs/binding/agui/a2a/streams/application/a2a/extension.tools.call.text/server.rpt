@@ -24,7 +24,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .agentCard()
+                          .getAgentCard()
                               .build()
                           .build()}
 
@@ -43,7 +43,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .messageStream()
+                          .sendStreamingMessage()
                               .extensions("https://a2a.aklivity.io/ext/agui/v1")
                               .contentLength(152)
                               .build()
@@ -55,7 +55,7 @@ read '{"message":{"messageId":"msg-1","role":"ROLE_USER","parts":[{"text":"Hello
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .messageStream()
+                           .sendStreamingMessage()
                                .extensions("https://a2a.aklivity.io/ext/agui/v1")
                                .build()
                            .build()}

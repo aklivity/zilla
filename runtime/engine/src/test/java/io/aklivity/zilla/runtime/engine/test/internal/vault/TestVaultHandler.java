@@ -25,7 +25,6 @@ import java.security.KeyFactory;
 import java.security.KeyStore;
 import java.security.KeyStore.TrustedCertificateEntry;
 import java.security.PrivateKey;
-import java.security.SecureRandom;
 import java.security.cert.Certificate;
 import java.security.cert.CertificateFactory;
 import java.security.spec.KeySpec;
@@ -52,6 +51,7 @@ import io.aklivity.zilla.config.engine.VaultConfig;
 import io.aklivity.zilla.config.engine.VaultedConfig;
 import io.aklivity.zilla.config.engine.test.internal.vault.config.TestVaultEntryConfig;
 import io.aklivity.zilla.config.engine.test.internal.vault.config.TestVaultOptionsConfig;
+import io.aklivity.zilla.config.engine.test.internal.vault.config.TestVaultSecretConfig;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.lang.KeyStoreCache;
@@ -75,12 +75,10 @@ public final class TestVaultHandler implements VaultHandler
     private static final int GCM_IV_LENGTH = 12;
     private static final int GCM_TAG_LENGTH_BITS = 128;
 
-    private static final SecureRandom RANDOM = new SecureRandom();
-
     private final List<TestVaultEntryConfig> keys;
     private final TestVaultEntryConfig signer;
     private final List<TestVaultEntryConfig> trust;
-    private final Map<String, SecretKey> wraps;
+    private final Map<String, TestSecret> secrets;
     private final VaultHandler delegate;
 
     public TestVaultHandler(
@@ -90,7 +88,7 @@ public final class TestVaultHandler implements VaultHandler
     }
 
     // when options.vault names another vault in the same namespace, the engine resolves it to
-    // options.vault.id before attach (see EngineManager); any key/trust/wrap alias this handler
+    // options.vault.id before attach (see EngineManager); any key/trust/secrets alias this handler
     // cannot itself satisfy falls through to that referenced vault, so a vault with no material of
     // its own can still front one that does
     public TestVaultHandler(
@@ -101,7 +99,7 @@ public final class TestVaultHandler implements VaultHandler
         this.keys = options != null ? options.keys : null;
         this.signer = options != null ? options.signer : null;
         this.trust = options != null ? options.trust : null;
-        this.wraps = options != null ? newWraps(options.wrap) : null;
+        this.secrets = options != null ? newSecrets(options.secrets) : null;
         this.delegate = delegate(options, context);
     }
 
@@ -113,21 +111,34 @@ public final class TestVaultHandler implements VaultHandler
         return ref != null && context != null ? context.supplyVault(ref.id) : null;
     }
 
-    private static Map<String, SecretKey> newWraps(
-        List<TestVaultEntryConfig> wrap)
+    private static Map<String, TestSecret> newSecrets(
+        List<TestVaultSecretConfig> secrets)
     {
-        Map<String, SecretKey> wraps = null;
+        Map<String, TestSecret> newSecrets = null;
 
-        if (wrap != null)
+        if (secrets != null)
         {
-            wraps = new HashMap<>();
-            for (TestVaultEntryConfig config : wrap)
+            newSecrets = new HashMap<>();
+            for (TestVaultSecretConfig config : secrets)
             {
-                wraps.put(config.alias, newSecretKey(config.entry));
+                newSecrets.put(config.alias, new TestSecret(newSecretKey(config.entry), newIv(config.iv)));
             }
         }
 
-        return wraps;
+        return newSecrets;
+    }
+
+    private static byte[] newIv(
+        String base64)
+    {
+        byte[] iv = Base64.getDecoder().decode(base64);
+
+        if (iv.length != GCM_IV_LENGTH)
+        {
+            throw new IllegalArgumentException(String.format("secret iv must be %d bytes, was %d", GCM_IV_LENGTH, iv.length));
+        }
+
+        return iv;
     }
 
     private static SecretKey newSecretKey(
@@ -149,21 +160,20 @@ public final class TestVaultHandler implements VaultHandler
     // wraps bytes with a length-prefixed copy of `key` ahead of the iv + ciphertext, so a
     // matching #unwrapNamed can recover which key to unwrap under with no key argument
     private static byte[] wrapNamed(
-        SecretKey secretKey,
+        TestSecret secret,
         String key,
         DirectBufferEx bytes,
         int index,
         int length)
         throws Exception
     {
-        byte[] iv = new byte[GCM_IV_LENGTH];
-        RANDOM.nextBytes(iv);
+        byte[] iv = secret.iv;
 
         byte[] plaintext = new byte[length];
         bytes.getBytes(index, plaintext);
 
         Cipher cipher = Cipher.getInstance(CIPHER_TRANSFORM);
-        cipher.init(Cipher.ENCRYPT_MODE, secretKey, new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv));
+        cipher.init(Cipher.ENCRYPT_MODE, secret.key, new GCMParameterSpec(GCM_TAG_LENGTH_BITS, iv));
         byte[] ciphertext = cipher.doFinal(plaintext);
 
         byte[] name = key.getBytes(UTF_8);
@@ -446,39 +456,53 @@ public final class TestVaultHandler implements VaultHandler
     public SecretKeyManagerFactory initSecretKeys(
         List<String> aliases)
     {
-        Map<String, SecretKey> matched = matchedWraps(aliases);
+        Map<String, TestSecret> matched = matchedSecrets(aliases);
         SecretKeyManager manager = !matched.isEmpty() ? new TestSecretKeyManager(matched) : null;
         return manager != null
             ? () -> manager
             : delegate != null ? delegate.initSecretKeys(aliases) : null;
     }
 
-    private Map<String, SecretKey> matchedWraps(
+    private Map<String, TestSecret> matchedSecrets(
         List<String> aliases)
     {
-        Map<String, SecretKey> matched = new HashMap<>();
-        if (aliases != null && wraps != null)
+        Map<String, TestSecret> matched = new HashMap<>();
+        if (aliases != null && secrets != null)
         {
             for (String alias : aliases)
             {
-                SecretKey key = wraps.get(alias);
-                if (key != null)
+                TestSecret secret = secrets.get(alias);
+                if (secret != null)
                 {
-                    matched.put(alias, key);
+                    matched.put(alias, secret);
                 }
             }
         }
         return matched;
     }
 
+    private static final class TestSecret
+    {
+        private final SecretKey key;
+        private final byte[] iv;
+
+        private TestSecret(
+            SecretKey key,
+            byte[] iv)
+        {
+            this.key = key;
+            this.iv = iv;
+        }
+    }
+
     private static final class TestSecretKeyManager implements SecretKeyManager
     {
-        private final Map<String, SecretKey> keys;
+        private final Map<String, TestSecret> secrets;
 
         private TestSecretKeyManager(
-            Map<String, SecretKey> keys)
+            Map<String, TestSecret> secrets)
         {
-            this.keys = keys;
+            this.secrets = secrets;
         }
 
         @Override
@@ -490,14 +514,14 @@ public final class TestVaultHandler implements VaultHandler
             MutableDirectBufferEx dst,
             int dstIndex)
         {
-            SecretKey secretKey = keys.get(keyName);
+            TestSecret secret = secrets.get(keyName);
             int written = -1;
 
-            if (secretKey != null)
+            if (secret != null)
             {
                 try
                 {
-                    byte[] wrapped = wrapNamed(secretKey, keyName, bytes, index, length);
+                    byte[] wrapped = wrapNamed(secret, keyName, bytes, index, length);
                     dst.putBytes(dstIndex, wrapped);
                     written = wrapped.length;
                 }
@@ -519,14 +543,14 @@ public final class TestVaultHandler implements VaultHandler
             int dstIndex)
         {
             String keyName = nameOf(bytes, index, length);
-            SecretKey secretKey = keyName != null ? keys.get(keyName) : null;
+            TestSecret secret = keyName != null ? secrets.get(keyName) : null;
             int written = -1;
 
-            if (secretKey != null)
+            if (secret != null)
             {
                 try
                 {
-                    byte[] plaintext = unwrapNamed(secretKey, bytes, index, length);
+                    byte[] plaintext = unwrapNamed(secret.key, bytes, index, length);
                     dst.putBytes(dstIndex, plaintext);
                     written = plaintext.length;
                 }

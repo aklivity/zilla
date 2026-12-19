@@ -29,7 +29,7 @@ public final class TestVaultOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
     private List<TestVaultEntryConfig> keys;
     private TestVaultEntryConfig signer;
     private List<TestVaultEntryConfig> trust;
-    private List<TestVaultEntryConfig> wrap;
+    private List<TestVaultSecretConfig> secrets;
     private VaultedConfig vault;
 
     TestVaultOptionsConfigBuilder(
@@ -77,15 +77,16 @@ public final class TestVaultOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
         return this;
     }
 
-    public TestVaultOptionsConfigBuilder<T> wrap(
+    public TestVaultOptionsConfigBuilder<T> secret(
         String alias,
-        String entry)
+        String entry,
+        String iv)
     {
-        if (wrap == null)
+        if (secrets == null)
         {
-            wrap = new ArrayList<>();
+            secrets = new ArrayList<>();
         }
-        wrap.add(new TestVaultEntryConfig(alias, entry));
+        secrets.add(new TestVaultSecretConfig(alias, entry, iv));
         return this;
     }
 
@@ -99,6 +100,6 @@ public final class TestVaultOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
     @Override
     public T build()
     {
-        return mapper.apply(new TestVaultOptionsConfig(keys, signer, trust, wrap, vault));
+        return mapper.apply(new TestVaultOptionsConfig(keys, signer, trust, secrets, vault));
     }
 }

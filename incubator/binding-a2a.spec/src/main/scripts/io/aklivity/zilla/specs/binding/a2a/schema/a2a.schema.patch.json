@@ -56,19 +56,6 @@
                                 {
                                     "properties":
                                     {
-                                        "versions":
-                                        {
-                                            "title": "Versions",
-                                            "type": "array",
-                                            "items":
-                                            {
-                                                "type": "string",
-                                                "enum": [ "1.0", "0.3" ]
-                                            },
-                                            "minItems": 1,
-                                            "uniqueItems": true,
-                                            "default": [ "1.0", "0.3" ]
-                                        },
                                         "push":
                                         {
                                             "title": "Push",
@@ -114,8 +101,7 @@
                                                         {
                                                             "title": "Credentials",
                                                             "type": "string",
-                                                            "pattern": ".*\\{credentials\\}.*",
-                                                            "default": "Bearer {credentials}"
+                                                            "pattern": ".*\\{credentials\\}.*"
                                                         },
                                                         "callback":
                                                         {
@@ -135,6 +121,7 @@
                                                             "type": "string"
                                                         }
                                                     },
+                                                    "required": [ "credentials" ],
                                                     "if":
                                                     {
                                                         "anyOf":
@@ -151,6 +138,7 @@
                                                 }
                                             },
                                             "additionalProperties": false,
+                                            "minProperties": 1,
                                             "maxProperties": 1
                                         }
                                     },
@@ -220,19 +208,6 @@
                                             ],
                                             "additionalProperties": false
                                         },
-                                        "versions":
-                                        {
-                                            "title": "Versions",
-                                            "type": "array",
-                                            "items":
-                                            {
-                                                "type": "string",
-                                                "enum": [ "1.0", "0.3" ]
-                                            },
-                                            "minItems": 1,
-                                            "uniqueItems": true,
-                                            "default": [ "1.0", "0.3" ]
-                                        },
                                         "authorization":
                                         {
                                             "title": "Authorization",
@@ -247,14 +222,15 @@
                                                         "credentials":
                                                         {
                                                             "title": "Credentials",
-                                                            "type": "string",
-                                                            "default": "Bearer {credentials}"
+                                                            "type": "string"
                                                         }
                                                     },
+                                                    "required": [ "credentials" ],
                                                     "additionalProperties": false
                                                 }
                                             },
                                             "additionalProperties": false,
+                                            "minProperties": 1,
                                             "maxProperties": 1
                                         }
                                     },

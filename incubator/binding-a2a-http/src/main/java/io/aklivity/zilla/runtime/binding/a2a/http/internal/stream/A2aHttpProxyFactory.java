@@ -14,18 +14,18 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.http.internal.stream;
 
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_AGENT_CARD;
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_EXTENDED_AGENT_CARD;
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_STREAM;
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_CREATE;
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_DELETE;
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_TASKS_SUBSCRIBE;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_GET_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_GET_EXTENDED_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
@@ -248,33 +248,33 @@ public final class A2aHttpProxyFactory implements BindingHandler
         {
             switch (beginEx.kind())
             {
-            case KIND_AGENT_CARD:
+            case KIND_GET_AGENT_CARD:
                 newStream = new A2aCardProxy(binding, sender, originId, routedId, initialId,
                     authorization, affinity)::onA2aMessage;
                 break;
-            case KIND_MESSAGE_SEND:
-                newStream = new A2aMessageProxy(binding, false, beginEx.messageSend().contentLength(),
+            case KIND_SEND_MESSAGE:
+                newStream = new A2aMessageProxy(binding, false, beginEx.sendMessage().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage;
                 break;
-            case KIND_MESSAGE_STREAM:
-                newStream = new A2aMessageProxy(binding, true, beginEx.messageStream().contentLength(),
+            case KIND_SEND_STREAMING_MESSAGE:
+                newStream = new A2aMessageProxy(binding, true, beginEx.sendStreamingMessage().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage;
                 break;
-            case KIND_TASKS_GET:
-            case KIND_TASKS_LIST:
-            case KIND_TASKS_CANCEL:
-            case KIND_TASKS_SUBSCRIBE:
+            case KIND_GET_TASK:
+            case KIND_LIST_TASKS:
+            case KIND_CANCEL_TASK:
+            case KIND_SUBSCRIBE_TO_TASK:
                 newStream = new A2aRejectProxy(binding, A2A_UNSUPPORTED_OPERATION, "Unsupported operation",
                     sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage;
                 break;
-            case KIND_PUSH_CONFIG_CREATE:
-            case KIND_PUSH_CONFIG_GET:
-            case KIND_PUSH_CONFIG_LIST:
-            case KIND_PUSH_CONFIG_DELETE:
+            case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
+            case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG:
+            case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS:
+            case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG:
                 newStream = new A2aRejectProxy(binding, A2A_PUSH_NOTIFICATION_NOT_SUPPORTED, "Push notification not supported",
                     sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage;
                 break;
-            case KIND_EXTENDED_AGENT_CARD:
+            case KIND_GET_EXTENDED_AGENT_CARD:
                 newStream = new A2aRejectProxy(binding, A2A_EXTENDED_CARD_NOT_CONFIGURED, "Extended agent card not configured",
                     sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage;
                 break;

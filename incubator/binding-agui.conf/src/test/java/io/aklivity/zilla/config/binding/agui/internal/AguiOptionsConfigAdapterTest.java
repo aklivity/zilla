@@ -93,7 +93,7 @@ public class AguiOptionsConfigAdapterTest
     }
 
     @Test
-    public void shouldReadOptionsWithAuthorizationDefaultCredentials()
+    public void shouldReadOptionsWithAuthorizationWithoutCredentials()
     {
         String text =
                 """
@@ -106,7 +106,7 @@ public class AguiOptionsConfigAdapterTest
         assertThat(options, not(nullValue()));
         assertThat(options.authorization, not(nullValue()));
         assertThat(options.authorization.name, equalTo("oauth"));
-        assertThat(options.authorization.credentials, equalTo("Bearer {credentials}"));
+        assertThat(options.authorization.credentials, nullValue());
     }
 
     @Test

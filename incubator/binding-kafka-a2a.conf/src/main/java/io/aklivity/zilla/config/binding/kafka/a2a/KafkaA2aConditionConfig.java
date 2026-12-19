@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.config.binding.kafka.a2a;
 
+import java.util.List;
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.ConditionConfig;
@@ -22,8 +23,8 @@ public final class KafkaA2aConditionConfig extends ConditionConfig
 {
     public final String topic;
     public final String replyTo;
-    public final String agent;
-    public final String operation;
+    public final List<String> agent;
+    public final List<String> operation;
 
     public static KafkaA2aConditionConfigBuilder<KafkaA2aConditionConfig> builder()
     {
@@ -39,8 +40,8 @@ public final class KafkaA2aConditionConfig extends ConditionConfig
     KafkaA2aConditionConfig(
         String topic,
         String replyTo,
-        String agent,
-        String operation)
+        List<String> agent,
+        List<String> operation)
     {
         this.topic = topic;
         this.replyTo = replyTo;

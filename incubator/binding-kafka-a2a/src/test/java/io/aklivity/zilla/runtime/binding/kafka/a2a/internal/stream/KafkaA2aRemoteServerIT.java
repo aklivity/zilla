@@ -64,7 +64,7 @@ public class KafkaA2aRemoteServerIT
     @Specification({
         "${kafka}/send.message/server",
         "${app}/send.message/server"})
-    public void shouldRecordMessageSendMetric() throws Exception
+    public void shouldRecordSendMessageMetric() throws Exception
     {
         k3po.finish();
     }
@@ -75,6 +75,36 @@ public class KafkaA2aRemoteServerIT
         "${kafka}/send.message/server",
         "${app}/send.message/server"})
     public void shouldSendMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.when.topic.optional.yaml")
+    @Specification({
+        "${kafka}/send.message/server",
+        "${app}/send.message/server"})
+    public void shouldSendMessageWithCorrelationTopics() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.when.optional.yaml")
+    @Specification({
+        "${kafka}/send.message.unfiltered/server",
+        "${app}/send.message/server"})
+    public void shouldSendMessageUnfiltered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.when.lists.yaml")
+    @Specification({
+        "${kafka}/send.message.filters/server",
+        "${app}/send.message/server"})
+    public void shouldSendMessageWithFilters() throws Exception
     {
         k3po.finish();
     }
@@ -254,9 +284,9 @@ public class KafkaA2aRemoteServerIT
     @Test
     @Configuration("remote.server.yaml")
     @Specification({
-        "${kafka}/push.config.get/server",
-        "${app}/push.config.get/server"})
-    public void shouldGetPushConfig() throws Exception
+        "${kafka}/get.task.push.notification.config/server",
+        "${app}/get.task.push.notification.config/server"})
+    public void shouldGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }

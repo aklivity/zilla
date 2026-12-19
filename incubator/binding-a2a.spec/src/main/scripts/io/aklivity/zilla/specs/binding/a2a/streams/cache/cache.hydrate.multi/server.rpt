@@ -26,7 +26,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .agentCard()
+                          .getAgentCard()
                               .agent("weather")
                               .build()
                           .build()}
@@ -46,7 +46,7 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .agentCard()
+                          .getAgentCard()
                               .agent("travel")
                               .build()
                           .build()}

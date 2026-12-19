@@ -37,24 +37,3 @@ write zilla:begin.ext ${http:beginEx()
 write flush
 
 write close
-
-accepted
-
-read zilla:begin.ext ${http:matchBeginEx()
-                           .typeId(zilla:id("http"))
-                           .header(":method", "GET")
-                           .header(":path", "/a2a/unknown/.well-known/agent.json")
-                           .header("accept", "application/json")
-                           .build()}
-
-connected
-
-read closed
-
-write zilla:begin.ext ${http:beginEx()
-                            .typeId(zilla:id("http"))
-                            .header(":status", "404")
-                            .build()}
-write flush
-
-write close

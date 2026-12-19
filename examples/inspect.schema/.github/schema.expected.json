@@ -494,12 +494,12 @@
                 "type": "array",
                 "items": {
                     "enum": [
-                        "a2a.agent.card",
-                        "a2a.agent.card.duration",
-                        "a2a.message.send",
-                        "a2a.message.send.duration",
-                        "a2a.message.stream",
-                        "a2a.message.stream.duration",
+                        "a2a.agent.cards.get",
+                        "a2a.agent.cards.get.duration",
+                        "a2a.messages.send",
+                        "a2a.messages.send.duration",
+                        "a2a.messages.stream",
+                        "a2a.messages.stream.duration",
                         "a2a.tasks.get",
                         "a2a.tasks.get.duration",
                         "a2a.tasks.list",
@@ -508,26 +508,20 @@
                         "a2a.tasks.cancel.duration",
                         "a2a.tasks.subscribe",
                         "a2a.tasks.subscribe.duration",
-                        "a2a.push.config.create",
-                        "a2a.push.config.create.duration",
-                        "a2a.push.config.get",
-                        "a2a.push.config.get.duration",
-                        "a2a.push.config.list",
-                        "a2a.push.config.list.duration",
-                        "a2a.push.config.delete",
-                        "a2a.push.config.delete.duration",
-                        "a2a.extended.agent.card",
-                        "a2a.extended.agent.card.duration",
-                        "a2a.task.submitted",
-                        "a2a.task.working",
-                        "a2a.task.completed",
-                        "a2a.task.failed",
-                        "a2a.task.canceled",
-                        "a2a.task.input.required",
-                        "a2a.task.rejected",
-                        "a2a.task.auth.required",
-                        "a2a.reset.bearer",
-                        "a2a.reset.error",
+                        "a2a.tasks.push.configs.create",
+                        "a2a.tasks.push.configs.create.duration",
+                        "a2a.tasks.push.configs.get",
+                        "a2a.tasks.push.configs.get.duration",
+                        "a2a.tasks.push.configs.list",
+                        "a2a.tasks.push.configs.list.duration",
+                        "a2a.tasks.push.configs.delete",
+                        "a2a.tasks.push.configs.delete.duration",
+                        "a2a.agent.cards.extended.get",
+                        "a2a.agent.cards.extended.get.duration",
+                        "a2a.tasks.state.completed",
+                        "a2a.tasks.state.failed",
+                        "a2a.tasks.state.canceled",
+                        "a2a.tasks.state.rejected",
                         "a2a.active.requests",
                         "grpc.request.size",
                         "grpc.response.size",
@@ -2322,23 +2316,6 @@
                                     "properties": {
                                         "options": {
                                             "properties": {
-                                                "versions": {
-                                                    "title": "Versions",
-                                                    "type": "array",
-                                                    "items": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                            "1.0",
-                                                            "0.3"
-                                                        ]
-                                                    },
-                                                    "minItems": 1,
-                                                    "uniqueItems": true,
-                                                    "default": [
-                                                        "1.0",
-                                                        "0.3"
-                                                    ]
-                                                },
                                                 "push": {
                                                     "title": "Push",
                                                     "type": "object",
@@ -2376,8 +2353,7 @@
                                                                 "credentials": {
                                                                     "title": "Credentials",
                                                                     "type": "string",
-                                                                    "pattern": ".*\\{credentials\\}.*",
-                                                                    "default": "Bearer {credentials}"
+                                                                    "pattern": ".*\\{credentials\\}.*"
                                                                 },
                                                                 "callback": {
                                                                     "title": "Callback Path",
@@ -2394,6 +2370,9 @@
                                                                     "type": "string"
                                                                 }
                                                             },
+                                                            "required": [
+                                                                "credentials"
+                                                            ],
                                                             "if": {
                                                                 "anyOf": [
                                                                     {
@@ -2417,6 +2396,7 @@
                                                         }
                                                     },
                                                     "additionalProperties": false,
+                                                    "minProperties": 1,
                                                     "maxProperties": 1
                                                 }
                                             },
@@ -2474,23 +2454,6 @@
                                                     ],
                                                     "additionalProperties": false
                                                 },
-                                                "versions": {
-                                                    "title": "Versions",
-                                                    "type": "array",
-                                                    "items": {
-                                                        "type": "string",
-                                                        "enum": [
-                                                            "1.0",
-                                                            "0.3"
-                                                        ]
-                                                    },
-                                                    "minItems": 1,
-                                                    "uniqueItems": true,
-                                                    "default": [
-                                                        "1.0",
-                                                        "0.3"
-                                                    ]
-                                                },
                                                 "authorization": {
                                                     "title": "Authorization",
                                                     "type": "object",
@@ -2500,14 +2463,17 @@
                                                             "properties": {
                                                                 "credentials": {
                                                                     "title": "Credentials",
-                                                                    "type": "string",
-                                                                    "default": "Bearer {credentials}"
+                                                                    "type": "string"
                                                                 }
                                                             },
+                                                            "required": [
+                                                                "credentials"
+                                                            ],
                                                             "additionalProperties": false
                                                         }
                                                     },
                                                     "additionalProperties": false,
+                                                    "minProperties": 1,
                                                     "maxProperties": 1
                                                 }
                                             },
@@ -3098,14 +3064,36 @@
                                                     }
                                                 },
                                                 "additionalProperties": false
+                                            },
+                                            "topics": {
+                                                "title": "Correlation Kafka Topics",
+                                                "type": "object",
+                                                "properties": {
+                                                    "requests": {
+                                                        "title": "Requests Topic",
+                                                        "type": "string"
+                                                    },
+                                                    "replies": {
+                                                        "title": "Replies Topic",
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "requests",
+                                                    "replies"
+                                                ],
+                                                "additionalProperties": false
                                             }
                                         },
                                         "required": [
-                                            "headers"
+                                            "topics"
                                         ],
                                         "additionalProperties": false
                                     }
                                 },
+                                "required": [
+                                    "correlation"
+                                ],
                                 "additionalProperties": false
                             },
                             "entry": false,
@@ -3141,16 +3129,16 @@
                                                             {
                                                                 "type": "string",
                                                                 "enum": [
-                                                                    "messageSend",
-                                                                    "messageStream",
-                                                                    "tasksGet",
-                                                                    "tasksList",
-                                                                    "tasksCancel",
-                                                                    "tasksSubscribe",
-                                                                    "pushConfigCreate",
-                                                                    "pushConfigGet",
-                                                                    "pushConfigList",
-                                                                    "pushConfigDelete"
+                                                                    "SendMessage",
+                                                                    "SendStreamingMessage",
+                                                                    "GetTask",
+                                                                    "ListTasks",
+                                                                    "CancelTask",
+                                                                    "SubscribeToTask",
+                                                                    "CreateTaskPushNotificationConfig",
+                                                                    "GetTaskPushNotificationConfig",
+                                                                    "ListTaskPushNotificationConfigs",
+                                                                    "DeleteTaskPushNotificationConfig"
                                                                 ]
                                                             },
                                                             {
@@ -3158,16 +3146,16 @@
                                                                 "items": {
                                                                     "type": "string",
                                                                     "enum": [
-                                                                        "messageSend",
-                                                                        "messageStream",
-                                                                        "tasksGet",
-                                                                        "tasksList",
-                                                                        "tasksCancel",
-                                                                        "tasksSubscribe",
-                                                                        "pushConfigCreate",
-                                                                        "pushConfigGet",
-                                                                        "pushConfigList",
-                                                                        "pushConfigDelete"
+                                                                        "SendMessage",
+                                                                        "SendStreamingMessage",
+                                                                        "GetTask",
+                                                                        "ListTasks",
+                                                                        "CancelTask",
+                                                                        "SubscribeToTask",
+                                                                        "CreateTaskPushNotificationConfig",
+                                                                        "GetTaskPushNotificationConfig",
+                                                                        "ListTaskPushNotificationConfigs",
+                                                                        "DeleteTaskPushNotificationConfig"
                                                                     ]
                                                                 }
                                                             }
@@ -3198,21 +3186,15 @@
                                                     "type": "string"
                                                 }
                                             },
-                                            "additionalProperties": false,
-                                            "required": [
-                                                "topic",
-                                                "reply-to"
-                                            ]
+                                            "additionalProperties": false
                                         }
-                                    },
-                                    "required": [
-                                        "with"
-                                    ]
+                                    }
                                 }
                             },
                             "exit": false
                         },
                         "required": [
+                            "options",
                             "routes"
                         ]
                     }
@@ -3625,14 +3607,17 @@
                                                                 "credentials": {
                                                                     "title": "Credentials",
                                                                     "type": "string",
-                                                                    "pattern": ".*\\{credentials\\}.*",
-                                                                    "default": "Bearer {credentials}"
+                                                                    "pattern": ".*\\{credentials\\}.*"
                                                                 }
                                                             },
+                                                            "required": [
+                                                                "credentials"
+                                                            ],
                                                             "additionalProperties": false
                                                         }
                                                     },
                                                     "additionalProperties": false,
+                                                    "minProperties": 1,
                                                     "maxProperties": 1
                                                 }
                                             },
@@ -3767,14 +3752,17 @@
                                                                 "credentials": {
                                                                     "title": "Credentials",
                                                                     "type": "string",
-                                                                    "pattern": ".*\\{credentials\\}.*",
-                                                                    "default": "Bearer {credentials}"
+                                                                    "pattern": ".*\\{credentials\\}.*"
                                                                 }
                                                             },
+                                                            "required": [
+                                                                "credentials"
+                                                            ],
                                                             "additionalProperties": false
                                                         }
                                                     },
                                                     "additionalProperties": false,
+                                                    "minProperties": 1,
                                                     "maxProperties": 1
                                                 }
                                             },
@@ -5600,16 +5588,6 @@
                             "vault": false,
                             "options": {
                                 "properties": {
-                                    "acks": {
-                                        "title": "Acks",
-                                        "type": "string",
-                                        "enum": [
-                                            "none",
-                                            "leader_only",
-                                            "in_sync_replicas"
-                                        ],
-                                        "default": "in_sync_replicas"
-                                    },
                                     "authorization": {
                                         "title": "Authorization",
                                         "type": "object",
@@ -5638,6 +5616,16 @@
                                         "x-incubating": true,
                                         "type": "object",
                                         "properties": {
+                                            "acks": {
+                                                "title": "Acks",
+                                                "type": "string",
+                                                "enum": [
+                                                    "none",
+                                                    "leader_only",
+                                                    "in_sync_replicas"
+                                                ],
+                                                "default": "in_sync_replicas"
+                                            },
                                             "authorization": {
                                                 "title": "Authorization",
                                                 "type": "object",
@@ -5703,14 +5691,31 @@
                                                     }
                                                 },
                                                 "additionalProperties": false
+                                            },
+                                            "topics": {
+                                                "title": "Correlation Kafka Topics",
+                                                "type": "object",
+                                                "properties": {
+                                                    "requests": {
+                                                        "title": "Requests Topic",
+                                                        "type": "string"
+                                                    }
+                                                },
+                                                "required": [
+                                                    "requests"
+                                                ],
+                                                "additionalProperties": false
                                             }
                                         },
                                         "required": [
-                                            "headers"
+                                            "topics"
                                         ],
                                         "additionalProperties": false
                                     }
                                 },
+                                "required": [
+                                    "correlation"
+                                ],
                                 "additionalProperties": false
                             },
                             "routes": {
@@ -5735,30 +5740,58 @@
                                                     },
                                                     "agent": {
                                                         "title": "Agent",
-                                                        "type": "string"
+                                                        "oneOf": [
+                                                            {
+                                                                "type": "string"
+                                                            },
+                                                            {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string"
+                                                                }
+                                                            }
+                                                        ]
                                                     },
                                                     "operation": {
                                                         "title": "Operation",
-                                                        "type": "string",
-                                                        "enum": [
-                                                            "messageSend",
-                                                            "messageStream",
-                                                            "tasksGet",
-                                                            "tasksList",
-                                                            "tasksCancel",
-                                                            "tasksSubscribe",
-                                                            "pushConfigCreate",
-                                                            "pushConfigGet",
-                                                            "pushConfigList",
-                                                            "pushConfigDelete"
+                                                        "oneOf": [
+                                                            {
+                                                                "type": "string",
+                                                                "enum": [
+                                                                    "SendMessage",
+                                                                    "SendStreamingMessage",
+                                                                    "GetTask",
+                                                                    "ListTasks",
+                                                                    "CancelTask",
+                                                                    "SubscribeToTask",
+                                                                    "CreateTaskPushNotificationConfig",
+                                                                    "GetTaskPushNotificationConfig",
+                                                                    "ListTaskPushNotificationConfigs",
+                                                                    "DeleteTaskPushNotificationConfig"
+                                                                ]
+                                                            },
+                                                            {
+                                                                "type": "array",
+                                                                "items": {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "SendMessage",
+                                                                        "SendStreamingMessage",
+                                                                        "GetTask",
+                                                                        "ListTasks",
+                                                                        "CancelTask",
+                                                                        "SubscribeToTask",
+                                                                        "CreateTaskPushNotificationConfig",
+                                                                        "GetTaskPushNotificationConfig",
+                                                                        "ListTaskPushNotificationConfigs",
+                                                                        "DeleteTaskPushNotificationConfig"
+                                                                    ]
+                                                                }
+                                                            }
                                                         ]
                                                     }
                                                 },
-                                                "additionalProperties": false,
-                                                "required": [
-                                                    "topic",
-                                                    "reply-to"
-                                                ]
+                                                "additionalProperties": false
                                             }
                                         }
                                     }
@@ -5767,6 +5800,7 @@
                             "exit": false
                         },
                         "required": [
+                            "options",
                             "routes"
                         ]
                     }

@@ -32,14 +32,6 @@ public final class A2aAuthorizationConfigAdapter extends ConfigAdapter<A2aAuthor
     private static final String TIMEOUT_NAME = "timeout";
     private static final String STORE_NAME = "store";
 
-    private final String defaultCredentials;
-
-    public A2aAuthorizationConfigAdapter(
-        String defaultCredentials)
-    {
-        this.defaultCredentials = defaultCredentials;
-    }
-
     @Override
     public JsonObject adaptToJson(
         A2aAuthorizationConfig authorization)
@@ -83,7 +75,7 @@ public final class A2aAuthorizationConfigAdapter extends ConfigAdapter<A2aAuthor
             builder.name(name)
                 .credentials(guard.containsKey(CREDENTIALS_NAME)
                     ? ((JsonString) guard.get(CREDENTIALS_NAME)).getString()
-                    : defaultCredentials)
+                    : null)
                 .callback(guard.containsKey(CALLBACK_NAME) ? guard.getString(CALLBACK_NAME) : null)
                 .timeout(guard.containsKey(TIMEOUT_NAME) ? Duration.parse(guard.getString(TIMEOUT_NAME)) : null)
                 .store(guard.containsKey(STORE_NAME) ? guard.getString(STORE_NAME) : null);

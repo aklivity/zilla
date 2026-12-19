@@ -22,7 +22,7 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .messageSend()
+                           .sendMessage()
                                .extensions("https://example.com/ext/v1")
                                .contentLength(104)
                                .build()
@@ -34,7 +34,7 @@ write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What i
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .messageSend()
+                          .sendMessage()
                               .extensions("https://example.com/ext/v1")
                               .build()
                           .build()}

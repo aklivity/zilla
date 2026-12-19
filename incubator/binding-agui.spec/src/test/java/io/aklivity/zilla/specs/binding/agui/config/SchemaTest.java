@@ -56,6 +56,18 @@ public class SchemaTest
         schema.validate("server.authorization.credentials.placeholder.invalid.yaml");
     }
 
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerAuthorizationCredentialsMissing()
+    {
+        schema.validate("server.authorization.credentials.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerAuthorizationEmpty()
+    {
+        schema.validate("server.authorization.empty.invalid.yaml");
+    }
+
     @Test
     public void shouldValidateClient()
     {
@@ -144,6 +156,18 @@ public class SchemaTest
     public void shouldRejectClientAuthorizationCredentialsPlaceholderMissing()
     {
         schema.validate("client.authorization.credentials.placeholder.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientAuthorizationCredentialsMissing()
+    {
+        schema.validate("client.authorization.credentials.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientAuthorizationEmpty()
+    {
+        schema.validate("client.authorization.empty.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

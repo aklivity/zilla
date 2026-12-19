@@ -17,13 +17,13 @@
 name: test
 telemetry:
   metrics:
-    - a2a.message.send
+    - a2a.messages.send
   exporters:
     exporter0:
       type: test
       options:
         metrics:
-          - name: a2a.message.send
+          - name: a2a.messages.send
             binding: app0
             kind: counter
             value: 1
@@ -31,6 +31,11 @@ bindings:
   app0:
     type: a2a-kafka
     kind: proxy
+    options:
+      correlation:
+        topics:
+          requests: a2a-requests
+          replies: a2a-replies
     routes:
       - exit: kafka0
         when:

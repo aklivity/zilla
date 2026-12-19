@@ -23,7 +23,7 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .agentCard()
+                           .getAgentCard()
                                .agent("weather")
                                .build()
                            .build()}
@@ -46,7 +46,7 @@ connect await STREAM_1
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .messageStream()
+                           .sendStreamingMessage()
                                .agent("weather")
                                .extensions("https://a2a.aklivity.io/ext/agui/v1")
                                .contentLength(152)
@@ -59,7 +59,7 @@ write '{"message":{"messageId":"msg-1","role":"ROLE_USER","parts":[{"text":"Hell
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .messageStream()
+                          .sendStreamingMessage()
                               .extensions("https://a2a.aklivity.io/ext/agui/v1")
                               .build()
                           .build()}
@@ -97,7 +97,7 @@ connect await STREAM_2
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .tasksCancel()
+                           .cancelTask()
                                .agent("weather")
                                .extensions("https://a2a.aklivity.io/ext/agui/v1")
                                .taskId("t-1")

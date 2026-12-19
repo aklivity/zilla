@@ -2,32 +2,32 @@
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.agent.card"
+    "value": "a2a.agent.cards.get"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.agent.card.duration"
+    "value": "a2a.agent.cards.get.duration"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.message.send"
+    "value": "a2a.messages.send"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.message.send.duration"
+    "value": "a2a.messages.send.duration"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.message.stream"
+    "value": "a2a.messages.stream"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.message.stream.duration"
+    "value": "a2a.messages.stream.duration"
   },
   {
     "op": "add",
@@ -72,102 +72,72 @@
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.config.create"
+    "value": "a2a.tasks.push.configs.create"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.config.create.duration"
+    "value": "a2a.tasks.push.configs.create.duration"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.config.get"
+    "value": "a2a.tasks.push.configs.get"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.config.get.duration"
+    "value": "a2a.tasks.push.configs.get.duration"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.config.list"
+    "value": "a2a.tasks.push.configs.list"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.config.list.duration"
+    "value": "a2a.tasks.push.configs.list.duration"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.config.delete"
+    "value": "a2a.tasks.push.configs.delete"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.push.config.delete.duration"
+    "value": "a2a.tasks.push.configs.delete.duration"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.extended.agent.card"
+    "value": "a2a.agent.cards.extended.get"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.extended.agent.card.duration"
+    "value": "a2a.agent.cards.extended.get.duration"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.task.submitted"
+    "value": "a2a.tasks.state.completed"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.task.working"
+    "value": "a2a.tasks.state.failed"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.task.completed"
+    "value": "a2a.tasks.state.canceled"
   },
   {
     "op": "add",
     "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.task.failed"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.task.canceled"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.task.input.required"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.task.rejected"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.task.auth.required"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.reset.bearer"
-  },
-  {
-    "op": "add",
-    "path": "/$defs/telemetry/metrics/items/enum/-",
-    "value": "a2a.reset.error"
+    "value": "a2a.tasks.state.rejected"
   },
   {
     "op": "add",

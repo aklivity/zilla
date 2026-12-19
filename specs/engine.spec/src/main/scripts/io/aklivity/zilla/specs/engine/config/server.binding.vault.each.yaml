@@ -20,21 +20,23 @@ vaults:
     vaultA:
         type: test
         options:
-            wrap:
+            secrets:
                 alias: kek
                 entry: |
                     -----BEGIN SECRET KEY-----
                     jOl3tg1ZDuqTrzB7WOVaUOEoezst8sz/ywPPbsGE8bA=
                     -----END SECRET KEY-----
+                iv: AAECAwQFBgcICQoL
     vaultB:
         type: test
         options:
-            wrap:
+            secrets:
                 alias: other
                 entry: |
                     -----BEGIN SECRET KEY-----
                     J5XxCYN3xHEx4qzx6juAdpYPDBhT11KBg2Y/LJz6AIE=
                     -----END SECRET KEY-----
+                iv: AAECAwQFBgcICQoL
 bindings:
     net0:
         type: test

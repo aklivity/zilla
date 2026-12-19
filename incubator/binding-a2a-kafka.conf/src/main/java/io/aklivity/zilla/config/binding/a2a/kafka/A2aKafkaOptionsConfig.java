@@ -14,23 +14,14 @@
  */
 package io.aklivity.zilla.config.binding.a2a.kafka;
 
+import static java.util.Objects.requireNonNull;
+
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class A2aKafkaOptionsConfig extends OptionsConfig
 {
-    public static final A2aKafkaOptionsConfig DEFAULT =
-        new A2aKafkaOptionsConfig(
-            new A2aKafkaCorrelationConfig(
-                A2aKafkaCorrelationConfig.OPERATION_DEFAULT,
-                A2aKafkaCorrelationConfig.AGENT_DEFAULT,
-                A2aKafkaCorrelationConfig.CORRELATION_ID_DEFAULT,
-                A2aKafkaCorrelationConfig.REPLY_TO_DEFAULT,
-                A2aKafkaCorrelationConfig.EXTENSIONS_DEFAULT,
-                A2aKafkaCorrelationConfig.CREDENTIALS_DEFAULT),
-            null);
-
     public final A2aKafkaCorrelationConfig correlation;
     public final A2aKafkaAuthorizationConfig authorization;
 
@@ -50,7 +41,7 @@ public final class A2aKafkaOptionsConfig extends OptionsConfig
         A2aKafkaAuthorizationConfig authorization)
     {
         super(null, null);
-        this.correlation = correlation;
+        this.correlation = requireNonNull(correlation);
         this.authorization = authorization;
     }
 }

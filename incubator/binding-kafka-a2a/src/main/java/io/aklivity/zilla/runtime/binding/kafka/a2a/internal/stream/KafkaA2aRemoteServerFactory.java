@@ -24,10 +24,12 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.NONE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static java.util.stream.Collectors.toList;
 
 import java.time.Clock;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.List;
 import java.util.Locale;
@@ -60,6 +62,7 @@ import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.FlushFW
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaBeginExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaFlushExFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaMergedBeginExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
@@ -77,11 +80,12 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 {
     private static final String A2A_TYPE_NAME = "a2a";
     private static final String KAFKA_TYPE_NAME = "kafka";
-    private static final String OPERATION_MESSAGE_SEND = "messageSend";
-    private static final String OPERATION_TASKS_GET = "tasksGet";
-    private static final String OPERATION_TASKS_CANCEL = "tasksCancel";
-    private static final String OPERATION_TASKS_LIST = "tasksList";
-    private static final String OPERATION_PUSH_CONFIG_GET = "pushConfigGet";
+    private static final List<String> UNFILTERED = Collections.singletonList(null);
+    private static final String OPERATION_SEND_MESSAGE = "SendMessage";
+    private static final String OPERATION_GET_TASK = "GetTask";
+    private static final String OPERATION_CANCEL_TASK = "CancelTask";
+    private static final String OPERATION_LIST_TASKS = "ListTasks";
+    private static final String OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG = "GetTaskPushNotificationConfig";
 
     private static final int SIGNAL_INITIATE_KAFKA_STREAM = 1;
     private static final int SIGNAL_RECONNECT_KAFKA_STREAM = 2;
@@ -203,6 +207,23 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         servers.removeIf(s -> s.originId == bindingId);
     }
 
+    private static List<KafkaA2aRecord> filters(
+        KafkaA2aCorrelationConfig correlation,
+        KafkaA2aConditionConfig condition)
+    {
+        final List<String> agents = condition.agent != null ? condition.agent : UNFILTERED;
+        final List<String> operations = condition.operation != null ? condition.operation : UNFILTERED;
+
+        return agents.stream()
+            .flatMap(agent -> operations.stream()
+                .map(operation -> new KafkaA2aRecord(null)
+                    .header(correlation.replyTo, condition.replyTo)
+                    .header(correlation.agent, agent)
+                    .header(correlation.operation, operation)))
+            .filter(KafkaA2aRecord::hasHeaders)
+            .collect(toList());
+    }
+
     @Override
     public int originTypeId()
     {
@@ -255,7 +276,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final Deque<A2aClient> requests;
         private final KafkaA2aCorrelationConfig correlation;
         private final KafkaA2aFetchHeaderHelper helper;
-        private final KafkaA2aRecord filter;
+        private final List<KafkaA2aRecord> filters;
         private final KafkaAckMode acks;
         private final String topic;
         private final String groupId;
@@ -300,12 +321,9 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.initialId = supplyInitialId.applyAsLong(routedId);
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.correlation = binding.options.correlation;
-            this.acks = KafkaAckMode.valueOf(binding.options.acks.toUpperCase(Locale.ROOT));
+            this.acks = KafkaAckMode.valueOf(binding.entryAcks.toUpperCase(Locale.ROOT));
             this.helper = new KafkaA2aFetchHeaderHelper(correlation);
-            this.filter = new KafkaA2aRecord(null)
-                .header(correlation.replyTo, condition.replyTo)
-                .header(correlation.agent, condition.agent)
-                .header(correlation.operation, condition.operation);
+            this.filters = filters(correlation, condition);
             this.topic = condition.topic;
             this.groupId = groupId;
             this.requests = new ArrayDeque<>();
@@ -330,17 +348,24 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
                 final KafkaBeginExFW beginEx = kafkaBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                     .typeId(kafkaTypeId)
-                    .merged(m -> m
-                        .capabilities(c -> c.set(FETCH_ONLY))
-                        .topic(topic)
-                        .groupId(groupId)
-                        .partitionsItem(p -> p.partitionId(-1).partitionOffset(-2L))
-                        .filtersItem(filter::filterHeaders))
+                    .merged(this::mergedBegin)
                     .build();
 
                 kafka = newStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck, state,
                     initialMax, traceId, authorization, affinity, beginEx);
             }
+        }
+
+        private void mergedBegin(
+            KafkaMergedBeginExFW.Builder merged)
+        {
+            merged
+                .capabilities(c -> c.set(FETCH_ONLY))
+                .topic(topic)
+                .groupId(groupId)
+                .partitionsItem(p -> p.partitionId(-1).partitionOffset(-2L));
+
+            filters.forEach(f -> merged.filtersItem(f::filterHeaders));
         }
 
         private void doKafkaAbort(
@@ -899,13 +924,13 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         private boolean requiresTaskId()
         {
-            return OPERATION_TASKS_GET.equals(operation) || OPERATION_TASKS_CANCEL.equals(operation) ||
-                OPERATION_PUSH_CONFIG_GET.equals(operation);
+            return OPERATION_GET_TASK.equals(operation) || OPERATION_CANCEL_TASK.equals(operation) ||
+                OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation);
         }
 
         private boolean requestable()
         {
-            return OPERATION_MESSAGE_SEND.equals(operation) || OPERATION_TASKS_LIST.equals(operation) ||
+            return OPERATION_SEND_MESSAGE.equals(operation) || OPERATION_LIST_TASKS.equals(operation) ||
                 requiresTaskId() && taskId != null;
         }
 
@@ -928,32 +953,32 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             final A2aBeginExFW.Builder beginExRW = a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(a2aTypeId);
 
-            if (OPERATION_TASKS_GET.equals(operation))
+            if (OPERATION_GET_TASK.equals(operation))
             {
-                beginExRW.tasksGet(t -> t
+                beginExRW.getTask(t -> t
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)
                     .contentLength(contentLength));
             }
-            else if (OPERATION_TASKS_CANCEL.equals(operation))
+            else if (OPERATION_CANCEL_TASK.equals(operation))
             {
-                beginExRW.tasksCancel(t -> t
+                beginExRW.cancelTask(t -> t
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)
                     .contentLength(contentLength));
             }
-            else if (OPERATION_TASKS_LIST.equals(operation))
+            else if (OPERATION_LIST_TASKS.equals(operation))
             {
-                beginExRW.tasksList(t -> t
+                beginExRW.listTasks(t -> t
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength));
             }
-            else if (OPERATION_PUSH_CONFIG_GET.equals(operation))
+            else if (OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation))
             {
-                beginExRW.pushConfigGet(t -> t
+                beginExRW.getTaskPushNotificationConfig(t -> t
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)
@@ -961,7 +986,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             }
             else
             {
-                beginExRW.messageSend(m -> m
+                beginExRW.sendMessage(m -> m
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength));

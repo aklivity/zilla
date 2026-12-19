@@ -14,6 +14,8 @@
  */
 package io.aklivity.zilla.config.binding.kafka.a2a;
 
+import static java.util.Objects.requireNonNull;
+
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.Config;
@@ -33,6 +35,7 @@ public final class KafkaA2aCorrelationConfig extends Config
     public final String replyTo;
     public final String extensions;
     public final String credentials;
+    public final String requestsTopic;
 
     public static KafkaA2aCorrelationConfigBuilder<KafkaA2aCorrelationConfig> builder()
     {
@@ -51,7 +54,8 @@ public final class KafkaA2aCorrelationConfig extends Config
         String correlationId,
         String replyTo,
         String extensions,
-        String credentials)
+        String credentials,
+        String requestsTopic)
     {
         this.operation = operation;
         this.agent = agent;
@@ -59,5 +63,6 @@ public final class KafkaA2aCorrelationConfig extends Config
         this.replyTo = replyTo;
         this.extensions = extensions;
         this.credentials = credentials;
+        this.requestsTopic = requireNonNull(requestsTopic);
     }
 }

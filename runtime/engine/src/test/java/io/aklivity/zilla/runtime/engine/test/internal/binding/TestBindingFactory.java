@@ -384,10 +384,7 @@ final class TestBindingFactory implements BindingHandler
                 authorization != null && authorization.releaseOnEnd,
                 authorization != null ? authorization.session : null,
                 vault,
-                vault != null ? options.vaultAssertion : null,
-                authorization != null && authorization.expectCredentialsEncrypted != null
-                    ? new TestEncryptedCredentials(vault, authorization.expectCredentialsEncrypted)
-                    : null)
+                vault != null ? options.vaultAssertion : null)
             : TestBindingResources.NONE;
     }
 
@@ -1122,12 +1119,6 @@ final class TestBindingFactory implements BindingHandler
 
             if (resources.guard != null && resources.expectCredentials != null &&
                 !resources.expectCredentials.equals(resources.guard.credentials(authorization)))
-            {
-                doInitialReset(traceId);
-            }
-
-            if (resources.guard != null && resources.expectCredentialsEncrypted != null &&
-                !resources.expectCredentialsEncrypted.verify(resources.guard.credentials(authorization)))
             {
                 doInitialReset(traceId);
             }

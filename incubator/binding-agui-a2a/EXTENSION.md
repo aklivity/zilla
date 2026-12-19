@@ -106,14 +106,14 @@ declarations and has no way to call them, which is permitted.
 
 ## 5. Negotiation
 
-The proxy already reads the agent card before it opens the message stream (`capabilities.streaming`, input modes). The same
+The proxy already reads the agent card before it sends `SendStreamingMessage` (`capabilities.streaming`, input modes). The same
 read drives the negotiation, once per run.
 
 | Step | Behavior |
 | --- | --- |
 | 1 | If the card has no `capabilities.extensions[]` entry whose `uri` is an AG-UI URI the proxy implements, the run is **tier 1**: no `A2A-Extensions` is sent, no `metadata.agui` feature member is written and no tag is interpreted |
 | 2 | Otherwise the proxy selects the highest implemented version (section 2, rule 3). The run is **requested tier 2** |
-| 3 | The proxy sets the stream begin extension `extensions` (the `A2A-Extensions` header) to the URI on `messageStream` or `messageSend`, and on `tasksCancel` for the same run. `agentCard` is read before the extension is requested and carries none |
+| 3 | The proxy sets the stream begin extension `extensions` (the `A2A-Extensions` header) to the URI on `sendStreamingMessage` or `sendMessage`, and on `cancelTask` for the same run. `getAgentCard` is read before the extension is requested and carries none |
 | 4 | The set of enabled features is `params.features` intersected with what the proxy implements and what the AG-UI request supplied. A member of `metadata.agui` is written only for an enabled feature |
 | 5 | The agent echoes the activated URIs in the reply begin (the `A2A-Extensions` response header, reported by the stream model as the `extensions` member of the reply begin extension). The run is **active tier 2** only if the echo contains the URI |
 | 6 | Tags are interpreted only in an active tier 2 run. In a requested-only run (no echo) and in a tier 1 run a tagged part is plain data and maps as `CUSTOM agent.data` or `agent.file`, exactly as an untagged one |
@@ -421,7 +421,7 @@ No A2A id, task state, extension URI or tag name is placed on the AG-UI client s
 | --- | --- | --- |
 | Text, errors, outcomes (success, cancelled, error) | yes | yes |
 | Interrupt and resume (`input-required`, `auth-required`) | plain `input` / `authorization` interrupts | `reason`, `responseSchema`, `toolCallId` through the `interrupt` tag |
-| Cancel on abort | yes | yes (`tasksCancel` carries the extension) |
+| Cancel on abort | yes | yes (`cancelTask` carries the extension) |
 | `state` and `context` | one advisory `application/json` data part, when the card accepts it | `metadata.agui.state` / `.context` with defined semantics |
 | `system` / `developer` messages | dropped | dropped (section 12) |
 | `STATE_SNAPSHOT`, `STATE_DELTA` | none; data parts are `agent.data` | `state` tag |

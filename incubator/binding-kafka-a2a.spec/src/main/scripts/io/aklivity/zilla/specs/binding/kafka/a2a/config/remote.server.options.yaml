@@ -21,7 +21,8 @@ bindings:
     kind: remote_server
     entry: kafka0
     options:
-      acks: in_sync_replicas
+      entry:
+        acks: in_sync_replicas
       correlation:
         headers:
           operation: x-operation
@@ -30,10 +31,12 @@ bindings:
           reply-to: x-reply-to
           extensions: x-extensions
           credentials: x-credentials
+        topics:
+          requests: a2a-requests
     routes:
       - exit: a2a0
         when:
           - topic: a2a-requests
             reply-to: a2a-replies
             agent: weather
-            operation: messageSend
+            operation: SendMessage

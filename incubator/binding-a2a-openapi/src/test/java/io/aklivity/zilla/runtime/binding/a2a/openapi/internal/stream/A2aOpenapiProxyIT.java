@@ -64,7 +64,7 @@ public class A2aOpenapiProxyIT
     @Specification({
         "${app}/read.order/client",
         "${http}/read.order/server"})
-    public void shouldRecordMessageSendMetric() throws Exception
+    public void shouldRecordSendMessageMetric() throws Exception
     {
         k3po.finish();
     }

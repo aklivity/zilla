@@ -15,6 +15,8 @@
 package io.aklivity.zilla.config.binding.kafka.a2a.internal;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.containsString;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
@@ -52,7 +54,7 @@ public class KafkaA2aConditionConfigAdapterTest
             topic: a2a-requests
             reply-to: a2a-replies
             agent: weather
-            operation: messageSend
+            operation: SendMessage
             """;
 
         KafkaA2aConditionConfig condition = jsonb.fromJson(yaml, KafkaA2aConditionConfig.class);
@@ -60,12 +62,12 @@ public class KafkaA2aConditionConfigAdapterTest
         assertThat(condition, not(nullValue()));
         assertThat(condition.topic, equalTo("a2a-requests"));
         assertThat(condition.replyTo, equalTo("a2a-replies"));
-        assertThat(condition.agent, equalTo("weather"));
-        assertThat(condition.operation, equalTo("messageSend"));
+        assertThat(condition.agent, contains("weather"));
+        assertThat(condition.operation, contains("SendMessage"));
     }
 
     @Test
-    public void shouldReadConditionWithRequiredOnly()
+    public void shouldReadConditionWithTopicAndReplyTo()
     {
         String yaml =
             """
@@ -79,6 +81,54 @@ public class KafkaA2aConditionConfigAdapterTest
         assertThat(condition.replyTo, equalTo("a2a-replies"));
         assertThat(condition.agent, nullValue());
         assertThat(condition.operation, nullValue());
+    }
+
+    @Test
+    public void shouldReadConditionWithReplyToOnly()
+    {
+        String yaml =
+            """
+            reply-to: a2a-replies
+            """;
+
+        KafkaA2aConditionConfig condition = jsonb.fromJson(yaml, KafkaA2aConditionConfig.class);
+
+        assertThat(condition.topic, nullValue());
+        assertThat(condition.replyTo, equalTo("a2a-replies"));
+    }
+
+    @Test
+    public void shouldReadConditionWithTopicOnly()
+    {
+        String yaml =
+            """
+            topic: a2a-requests
+            """;
+
+        KafkaA2aConditionConfig condition = jsonb.fromJson(yaml, KafkaA2aConditionConfig.class);
+
+        assertThat(condition.topic, equalTo("a2a-requests"));
+        assertThat(condition.replyTo, nullValue());
+    }
+
+    @Test
+    public void shouldReadConditionWithArrays()
+    {
+        String yaml =
+            """
+            reply-to: a2a-replies
+            agent:
+              - weather
+              - finance
+            operation:
+              - SendMessage
+              - GetTask
+            """;
+
+        KafkaA2aConditionConfig condition = jsonb.fromJson(yaml, KafkaA2aConditionConfig.class);
+
+        assertThat(condition.agent, contains("weather", "finance"));
+        assertThat(condition.operation, contains("SendMessage", "GetTask"));
     }
 
     @Test
@@ -99,7 +149,7 @@ public class KafkaA2aConditionConfigAdapterTest
             .topic("a2a-requests")
             .replyTo("a2a-replies")
             .agent("weather")
-            .operation("messageSend")
+            .operation("SendMessage")
             .build();
 
         assertThat(jsonb.toJson(condition), equalTo(
@@ -107,12 +157,32 @@ public class KafkaA2aConditionConfigAdapterTest
             topic: a2a-requests
             reply-to: a2a-replies
             agent: weather
-            operation: messageSend
+            operation: SendMessage
             """));
     }
 
     @Test
-    public void shouldWriteConditionWithRequiredOnly()
+    public void shouldWriteConditionWithMultipleValuesAsArrays()
+    {
+        KafkaA2aConditionConfig condition = KafkaA2aConditionConfig.builder()
+            .replyTo("a2a-replies")
+            .agent("weather")
+            .agent("finance")
+            .operation("SendMessage")
+            .operation("GetTask")
+            .build();
+
+        String yaml = jsonb.toJson(condition);
+
+        assertThat(yaml, containsString("reply-to: a2a-replies"));
+        assertThat(yaml, containsString("- weather"));
+        assertThat(yaml, containsString("- finance"));
+        assertThat(yaml, containsString("- SendMessage"));
+        assertThat(yaml, containsString("- GetTask"));
+    }
+
+    @Test
+    public void shouldWriteConditionWithTopicAndReplyTo()
     {
         KafkaA2aConditionConfig condition = KafkaA2aConditionConfig.builder()
             .topic("a2a-requests")
@@ -122,6 +192,19 @@ public class KafkaA2aConditionConfigAdapterTest
         assertThat(jsonb.toJson(condition), equalTo(
             """
             topic: a2a-requests
+            reply-to: a2a-replies
+            """));
+    }
+
+    @Test
+    public void shouldWriteConditionWithReplyToOnly()
+    {
+        KafkaA2aConditionConfig condition = KafkaA2aConditionConfig.builder()
+            .replyTo("a2a-replies")
+            .build();
+
+        assertThat(jsonb.toJson(condition), equalTo(
+            """
             reply-to: a2a-replies
             """));
     }

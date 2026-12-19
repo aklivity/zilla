@@ -14,18 +14,18 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_AGENT_CARD;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_EXTENDED_AGENT_CARD;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_SEND;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_MESSAGE_STREAM;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_CREATE;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_DELETE;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_CONFIG_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_CANCEL;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_GET;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_LIST;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_TASKS_SUBSCRIBE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_EXTENDED_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
@@ -212,18 +212,18 @@ public final class A2aProxyFactory implements A2aStreamFactory
                 {
                     final A2aProxyResolution resolution = switch (beginEx.kind())
                     {
-                    case KIND_TASKS_SUBSCRIBE,
-                         KIND_PUSH_CONFIG_CREATE,
-                         KIND_PUSH_CONFIG_GET,
-                         KIND_PUSH_CONFIG_LIST,
-                         KIND_PUSH_CONFIG_DELETE -> authorization == 0L
+                    case KIND_SUBSCRIBE_TO_TASK,
+                         KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG,
+                         KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG,
+                         KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS,
+                         KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> authorization == 0L
                         ? binding.resolveByAgent(agent)
                         : binding.resolve(agent, authorization);
                     default -> binding.resolve(agent, authorization);
                     };
                     final A2aAgentCache cache = caches.get(routedId);
                     final A2aAgentEntry entry =
-                        beginEx.kind() == KIND_AGENT_CARD && cache != null ? cache.entryOf(agent) : null;
+                        beginEx.kind() == KIND_GET_AGENT_CARD && cache != null ? cache.entryOf(agent) : null;
 
                     final A2aProxyStream stream = switch (resolution.outcome)
                     {
@@ -246,18 +246,18 @@ public final class A2aProxyFactory implements A2aStreamFactory
     {
         return switch (beginEx.kind())
         {
-        case KIND_AGENT_CARD -> beginEx.agentCard().agent().asString();
-        case KIND_MESSAGE_SEND -> beginEx.messageSend().agent().asString();
-        case KIND_MESSAGE_STREAM -> beginEx.messageStream().agent().asString();
-        case KIND_TASKS_GET -> beginEx.tasksGet().agent().asString();
-        case KIND_TASKS_LIST -> beginEx.tasksList().agent().asString();
-        case KIND_TASKS_CANCEL -> beginEx.tasksCancel().agent().asString();
-        case KIND_TASKS_SUBSCRIBE -> beginEx.tasksSubscribe().agent().asString();
-        case KIND_PUSH_CONFIG_CREATE -> beginEx.pushConfigCreate().agent().asString();
-        case KIND_PUSH_CONFIG_GET -> beginEx.pushConfigGet().agent().asString();
-        case KIND_PUSH_CONFIG_LIST -> beginEx.pushConfigList().agent().asString();
-        case KIND_PUSH_CONFIG_DELETE -> beginEx.pushConfigDelete().agent().asString();
-        case KIND_EXTENDED_AGENT_CARD -> beginEx.extendedAgentCard().agent().asString();
+        case KIND_GET_AGENT_CARD -> beginEx.getAgentCard().agent().asString();
+        case KIND_SEND_MESSAGE -> beginEx.sendMessage().agent().asString();
+        case KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().agent().asString();
+        case KIND_GET_TASK -> beginEx.getTask().agent().asString();
+        case KIND_LIST_TASKS -> beginEx.listTasks().agent().asString();
+        case KIND_CANCEL_TASK -> beginEx.cancelTask().agent().asString();
+        case KIND_SUBSCRIBE_TO_TASK -> beginEx.subscribeToTask().agent().asString();
+        case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.createTaskPushNotificationConfig().agent().asString();
+        case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.getTaskPushNotificationConfig().agent().asString();
+        case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> beginEx.listTaskPushNotificationConfigs().agent().asString();
+        case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.deleteTaskPushNotificationConfig().agent().asString();
+        case KIND_GET_EXTENDED_AGENT_CARD -> beginEx.getExtendedAgentCard().agent().asString();
         default -> null;
         };
     }
@@ -267,16 +267,16 @@ public final class A2aProxyFactory implements A2aStreamFactory
     {
         return switch (beginEx.kind())
         {
-        case KIND_MESSAGE_SEND -> beginEx.messageSend().contentLength();
-        case KIND_MESSAGE_STREAM -> beginEx.messageStream().contentLength();
-        case KIND_TASKS_GET -> beginEx.tasksGet().contentLength();
-        case KIND_TASKS_LIST -> beginEx.tasksList().contentLength();
-        case KIND_TASKS_CANCEL -> beginEx.tasksCancel().contentLength();
-        case KIND_TASKS_SUBSCRIBE -> beginEx.tasksSubscribe().contentLength();
-        case KIND_PUSH_CONFIG_CREATE -> beginEx.pushConfigCreate().contentLength();
-        case KIND_PUSH_CONFIG_GET -> beginEx.pushConfigGet().contentLength();
-        case KIND_PUSH_CONFIG_LIST -> beginEx.pushConfigList().contentLength();
-        case KIND_PUSH_CONFIG_DELETE -> beginEx.pushConfigDelete().contentLength();
+        case KIND_SEND_MESSAGE -> beginEx.sendMessage().contentLength();
+        case KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().contentLength();
+        case KIND_GET_TASK -> beginEx.getTask().contentLength();
+        case KIND_LIST_TASKS -> beginEx.listTasks().contentLength();
+        case KIND_CANCEL_TASK -> beginEx.cancelTask().contentLength();
+        case KIND_SUBSCRIBE_TO_TASK -> beginEx.subscribeToTask().contentLength();
+        case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.createTaskPushNotificationConfig().contentLength();
+        case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.getTaskPushNotificationConfig().contentLength();
+        case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> beginEx.listTaskPushNotificationConfigs().contentLength();
+        case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.deleteTaskPushNotificationConfig().contentLength();
         default -> 0;
         };
     }
@@ -1240,7 +1240,7 @@ public final class A2aProxyFactory implements A2aStreamFactory
             {
                 final A2aBeginExFW beginEx = a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
                     .typeId(a2aTypeId)
-                    .agentCard(c -> c.agent(entry.agent))
+                    .getAgentCard(c -> c.agent(entry.agent))
                     .build();
 
                 state = StreamState.openingInitial(state);

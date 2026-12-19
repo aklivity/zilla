@@ -27,7 +27,6 @@ public final class TestAuthorizationConfig
     public final Map<String, String> attributes;
     public final boolean releaseOnEnd;
     public final TestSessionConfig session;
-    public final TestEncryptedCredentialsConfig expectCredentialsEncrypted;
 
     public TestAuthorizationConfig(
         String name,
@@ -73,22 +72,6 @@ public final class TestAuthorizationConfig
         boolean releaseOnEnd,
         TestSessionConfig session)
     {
-        this(name, credentials, callback, callbackParams, expectIdentity, expectCredentials, attributes, releaseOnEnd, session,
-            null);
-    }
-
-    public TestAuthorizationConfig(
-        String name,
-        String credentials,
-        String callback,
-        Map<String, String> callbackParams,
-        String expectIdentity,
-        String expectCredentials,
-        Map<String, String> attributes,
-        boolean releaseOnEnd,
-        TestSessionConfig session,
-        TestEncryptedCredentialsConfig expectCredentialsEncrypted)
-    {
         this.name = name;
         this.credentials = credentials;
         this.callback = callback;
@@ -98,6 +81,5 @@ public final class TestAuthorizationConfig
         this.attributes = attributes;
         this.releaseOnEnd = releaseOnEnd;
         this.session = session;
-        this.expectCredentialsEncrypted = expectCredentialsEncrypted;
     }
 }

@@ -38,18 +38,18 @@ scope a2a
     {
         union A2aBeginEx switch (uint8) extends core::stream::Extension
         {
-            case 0: a2a::stream::A2aAgentCardBeginEx agentCard;
-            case 1: a2a::stream::A2aMessageSendBeginEx messageSend;
-            case 2: a2a::stream::A2aMessageStreamBeginEx messageStream;
-            case 3: a2a::stream::A2aTasksGetBeginEx tasksGet;
-            case 4: a2a::stream::A2aTasksListBeginEx tasksList;
-            case 5: a2a::stream::A2aTasksCancelBeginEx tasksCancel;
-            case 6: a2a::stream::A2aTasksSubscribeBeginEx tasksSubscribe;
-            case 7: a2a::stream::A2aPushConfigCreateBeginEx pushConfigCreate;
-            case 8: a2a::stream::A2aPushConfigGetBeginEx pushConfigGet;
-            case 9: a2a::stream::A2aPushConfigListBeginEx pushConfigList;
-            case 10: a2a::stream::A2aPushConfigDeleteBeginEx pushConfigDelete;
-            case 11: a2a::stream::A2aExtendedAgentCardBeginEx extendedAgentCard;
+            case 0: a2a::stream::A2aGetAgentCardBeginEx getAgentCard;
+            case 1: a2a::stream::A2aSendMessageBeginEx sendMessage;
+            case 2: a2a::stream::A2aSendStreamingMessageBeginEx sendStreamingMessage;
+            case 3: a2a::stream::A2aGetTaskBeginEx getTask;
+            case 4: a2a::stream::A2aListTasksBeginEx listTasks;
+            case 5: a2a::stream::A2aCancelTaskBeginEx cancelTask;
+            case 6: a2a::stream::A2aSubscribeToTaskBeginEx subscribeToTask;
+            case 7: a2a::stream::A2aCreateTaskPushNotificationConfigBeginEx createTaskPushNotificationConfig;
+            case 8: a2a::stream::A2aGetTaskPushNotificationConfigBeginEx getTaskPushNotificationConfig;
+            case 9: a2a::stream::A2aListTaskPushNotificationConfigsBeginEx listTaskPushNotificationConfigs;
+            case 10: a2a::stream::A2aDeleteTaskPushNotificationConfigBeginEx deleteTaskPushNotificationConfig;
+            case 11: a2a::stream::A2aGetExtendedAgentCardBeginEx getExtendedAgentCard;
         }
 
         union A2aDataEx switch (uint8) extends core::stream::Extension
@@ -87,22 +87,13 @@ scope a2a
             string16 url;
         }
 
-        struct A2aAgentCardBeginEx
+        struct A2aGetAgentCardBeginEx
         {
             string16 agent = null;
             int64 timeout = 0;
         }
 
-        struct A2aMessageSendBeginEx
-        {
-            string16 agent = null;
-            string16 extensions = null;
-            int32 contentLength = -1;
-            int64 timeout = 0;
-            string16 authorizationCallback = null;
-        }
-
-        struct A2aMessageStreamBeginEx
+        struct A2aSendMessageBeginEx
         {
             string16 agent = null;
             string16 extensions = null;
@@ -111,7 +102,16 @@ scope a2a
             string16 authorizationCallback = null;
         }
 
-        struct A2aTasksGetBeginEx
+        struct A2aSendStreamingMessageBeginEx
+        {
+            string16 agent = null;
+            string16 extensions = null;
+            int32 contentLength = -1;
+            int64 timeout = 0;
+            string16 authorizationCallback = null;
+        }
+
+        struct A2aGetTaskBeginEx
         {
             string16 agent = null;
             string16 extensions = null;
@@ -120,7 +120,7 @@ scope a2a
             int64 timeout = 0;
         }
 
-        struct A2aTasksListBeginEx
+        struct A2aListTasksBeginEx
         {
             string16 agent = null;
             string16 extensions = null;
@@ -128,16 +128,7 @@ scope a2a
             int64 timeout = 0;
         }
 
-        struct A2aTasksCancelBeginEx
-        {
-            string16 agent = null;
-            string16 extensions = null;
-            string16 taskId;
-            int32 contentLength = -1;
-            int64 timeout = 0;
-        }
-
-        struct A2aTasksSubscribeBeginEx
+        struct A2aCancelTaskBeginEx
         {
             string16 agent = null;
             string16 extensions = null;
@@ -146,7 +137,7 @@ scope a2a
             int64 timeout = 0;
         }
 
-        struct A2aPushConfigCreateBeginEx
+        struct A2aSubscribeToTaskBeginEx
         {
             string16 agent = null;
             string16 extensions = null;
@@ -155,7 +146,7 @@ scope a2a
             int64 timeout = 0;
         }
 
-        struct A2aPushConfigGetBeginEx
+        struct A2aCreateTaskPushNotificationConfigBeginEx
         {
             string16 agent = null;
             string16 extensions = null;
@@ -164,7 +155,7 @@ scope a2a
             int64 timeout = 0;
         }
 
-        struct A2aPushConfigListBeginEx
+        struct A2aGetTaskPushNotificationConfigBeginEx
         {
             string16 agent = null;
             string16 extensions = null;
@@ -173,7 +164,7 @@ scope a2a
             int64 timeout = 0;
         }
 
-        struct A2aPushConfigDeleteBeginEx
+        struct A2aListTaskPushNotificationConfigsBeginEx
         {
             string16 agent = null;
             string16 extensions = null;
@@ -182,7 +173,16 @@ scope a2a
             int64 timeout = 0;
         }
 
-        struct A2aExtendedAgentCardBeginEx
+        struct A2aDeleteTaskPushNotificationConfigBeginEx
+        {
+            string16 agent = null;
+            string16 extensions = null;
+            string16 taskId;
+            int32 contentLength = -1;
+            int64 timeout = 0;
+        }
+
+        struct A2aGetExtendedAgentCardBeginEx
         {
             string16 agent = null;
             string16 extensions = null;

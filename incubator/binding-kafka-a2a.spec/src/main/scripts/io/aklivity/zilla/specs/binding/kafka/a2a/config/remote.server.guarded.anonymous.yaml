@@ -28,7 +28,11 @@ bindings:
     kind: remote_server
     entry: kafka0
     options:
-      acks: leader_only
+      entry:
+        acks: leader_only
+      correlation:
+        topics:
+          requests: a2a-requests
     routes:
       - exit: a2a0
         guarded:

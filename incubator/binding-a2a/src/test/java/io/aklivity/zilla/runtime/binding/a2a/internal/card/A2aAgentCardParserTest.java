@@ -22,7 +22,6 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
 
-import java.util.List;
 
 import org.junit.Test;
 
@@ -42,12 +41,11 @@ public class A2aAgentCardParserTest
             "\"tenant\":\"acme\"},{\"url\":\"http://localhost:8082/a2a\",\"protocolBinding\":\"jsonrpc\"}]," +
             "\"skills\":[{\"id\":\"weather\",\"tags\":[\"a\"]},{\"id\":\"forecast\"}]}");
 
-        assertThat(card.legacy, is(false));
         assertThat(card.skills, contains("weather", "forecast"));
         assertThat(card.interfaces, hasSize(3));
         assertThat(card.offersJsonRpc(), is(true));
 
-        final A2aAgentInterface selected = card.select(List.of("1.0", "0.3"));
+        final A2aAgentInterface selected = card.select();
 
         assertThat(selected.url, equalTo("http://localhost:8080/a2a"));
         assertThat(selected.tenant, equalTo("acme"));
@@ -73,43 +71,13 @@ public class A2aAgentCardParserTest
     }
 
     @Test
-    public void shouldParseLegacyCard()
-    {
-        final A2aAgentCard card = parse("{\"name\":\"Weather Agent\",\"url\":\"https://weather.example.com\"," +
-            "\"preferredTransport\":\"JSONRPC\",\"protocolVersion\":\"0.3.0\",\"additionalInterfaces\":" +
-            "[{\"url\":\"https://weather.example.com:8443/grpc\",\"transport\":\"GRPC\"}]," +
-            "\"skills\":[{\"id\":\"weather\"}]}");
-
-        assertThat(card.legacy, is(true));
-        assertThat(card.interfaces, hasSize(2));
-
-        final A2aAgentInterface selected = card.select(List.of("1.0", "0.3"));
-
-        assertThat(selected.version, equalTo("0.3.0"));
-        assertThat(selected.authority(), equalTo("weather.example.com:443"));
-        assertThat(selected.path(), equalTo("/"));
-        assertThat(card.select(List.of("1.0")), nullValue());
-    }
-
-    @Test
-    public void shouldDefaultLegacyTransportAndVersion()
-    {
-        final A2aAgentCard card = parse("{\"url\":\"http://localhost:8080/a2a\"}");
-
-        assertThat(card.select(List.of("0.3")).binding, equalTo("JSONRPC"));
-        assertThat(card.select(List.of("0.3")).version, equalTo("0.3"));
-    }
-
-    @Test
-    public void shouldPreferConfiguredVersionOrder()
+    public void shouldSelectCurrentVersion()
     {
         final A2aAgentCard card = parse("{\"supportedInterfaces\":[" +
             "{\"url\":\"http://localhost:8080/v03\",\"protocolBinding\":\"JSONRPC\",\"protocolVersion\":\"0.3\"}," +
             "{\"url\":\"http://localhost:8080/v10\",\"protocolBinding\":\"JSONRPC\",\"protocolVersion\":\"1.0\"}]}");
 
-        assertThat(card.select(List.of("1.0", "0.3")).url, equalTo("http://localhost:8080/v10"));
-        assertThat(card.select(List.of("0.3", "1.0")).url, equalTo("http://localhost:8080/v03"));
-        assertThat(card.select(List.of("2.0")), nullValue());
+        assertThat(card.select().url, equalTo("http://localhost:8080/v10"));
     }
 
     @Test
@@ -119,7 +87,7 @@ public class A2aAgentCardParserTest
             "{\"url\":\"localhost:8081\",\"protocolBinding\":\"GRPC\",\"protocolVersion\":\"1.0\"}]}");
 
         assertThat(card.offersJsonRpc(), is(false));
-        assertThat(card.select(List.of("1.0", "0.3")), nullValue());
+        assertThat(card.select(), nullValue());
         assertThat(A2aAgentCard.versionOf("1"), equalTo("1.0"));
     }
 

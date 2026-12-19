@@ -119,9 +119,9 @@ public class A2aIT
 
     @Test
     @Specification({
-        "${app}/push.config.get/client",
-        "${app}/push.config.get/server"})
-    public void shouldGetPushConfig() throws Exception
+        "${app}/get.task.push.notification.config/client",
+        "${app}/get.task.push.notification.config/server"})
+    public void shouldGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }

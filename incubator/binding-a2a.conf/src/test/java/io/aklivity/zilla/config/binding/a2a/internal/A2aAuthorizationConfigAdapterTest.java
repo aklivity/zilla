@@ -33,13 +33,11 @@ import io.aklivity.zilla.runtime.common.yaml.json.YamlJson;
 public class A2aAuthorizationConfigAdapterTest
 {
     private Jsonb jsonb;
-    private Jsonb jsonbWithDefault;
 
     @Before
     public void initJson()
     {
-        jsonb = jsonb(new A2aAuthorizationConfigAdapter(null));
-        jsonbWithDefault = jsonb(new A2aAuthorizationConfigAdapter("Bearer {credentials}"));
+        jsonb = jsonb(new A2aAuthorizationConfigAdapter());
     }
 
     @Test
@@ -64,15 +62,6 @@ public class A2aAuthorizationConfigAdapterTest
 
         assertThat(authorization.name, equalTo("test0"));
         assertThat(authorization.credentials, nullValue());
-    }
-
-    @Test
-    public void shouldReadAuthorizationWithDefaultCredentials()
-    {
-        A2aAuthorizationConfig authorization = jsonbWithDefault.fromJson("test0: {}", A2aAuthorizationConfig.class);
-
-        assertThat(authorization.name, equalTo("test0"));
-        assertThat(authorization.credentials, equalTo("Bearer {credentials}"));
     }
 
     @Test
