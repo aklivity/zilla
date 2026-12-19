@@ -333,4 +333,14 @@ public class A2aKafkaProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.artifact.chunks/client",
+        "${kafka}/send.streaming.message.artifact.chunks/server"})
+    public void shouldSendStreamingMessageArtifactChunks() throws Exception
+    {
+        k3po.finish();
+    }
 }

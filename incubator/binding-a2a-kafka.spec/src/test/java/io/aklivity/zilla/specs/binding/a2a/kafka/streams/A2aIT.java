@@ -233,4 +233,13 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.artifact.chunks/client",
+        "${app}/send.streaming.message.artifact.chunks/server"})
+    public void shouldSendStreamingMessageArtifactChunks() throws Exception
+    {
+        k3po.finish();
+    }
 }
