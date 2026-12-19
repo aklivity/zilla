@@ -858,15 +858,28 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void abortKafka(
             long traceId)
         {
-            producer.doKafkaAbort(traceId);
+            doKafkaFinish(traceId);
         }
 
         @Override
         protected void cleanupKafka(
             long traceId)
         {
-            producer.doKafkaAbort(traceId);
+            doKafkaFinish(traceId);
             producer.doKafkaReset(traceId);
+        }
+
+        private void doKafkaFinish(
+            long traceId)
+        {
+            if (requestComplete())
+            {
+                producer.doKafkaEnd(traceId);
+            }
+            else
+            {
+                producer.doKafkaAbort(traceId);
+            }
         }
     }
 
@@ -1171,7 +1184,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         private void doKafkaEnd(
             long traceId)
         {
-            if (!StreamState.initialClosed(state))
+            if (kafka != null && !StreamState.initialClosed(state))
             {
                 state = StreamState.closeInitial(state);
 
