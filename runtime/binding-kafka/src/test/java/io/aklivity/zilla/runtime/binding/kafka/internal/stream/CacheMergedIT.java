@@ -582,6 +582,16 @@ public class CacheMergedIT
     @Test
     @Configuration("cache.options.merged.yaml")
     @Specification({
+        "${app}/reject.merged.produce.without.extension/client",
+        "${app}/unmerged.produce.message.value.invalid/server"})
+    public void shouldRejectMergedProduceWithoutExtension() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.options.merged.yaml")
+    @Specification({
         "${app}/merged.fetch.server.sent.close/client",
         "${app}/unmerged.fetch.server.sent.close/server"})
     @Configure(name = KafkaConfigurationTest.KAFKA_CACHE_SERVER_RECONNECT_DELAY_NAME, value = "0")

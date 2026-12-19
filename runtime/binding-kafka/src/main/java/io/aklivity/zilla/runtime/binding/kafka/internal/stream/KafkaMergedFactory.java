@@ -91,6 +91,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaFetchF
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaFlushExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedBeginExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedConsumerFlushExFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedFlushExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedProduceDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedProduceFlushExFW;
@@ -1250,49 +1251,58 @@ public final class KafkaMergedFactory implements BindingHandler
                 final OctetsFW extension = data.extension();
                 MutableReference<String> consumerId = new MutableReference<>();
 
-                if (producer == null)
+                final ExtensionFW dataEx = extension.get(extensionRO::tryWrap);
+                final KafkaDataExFW kafkaDataEx = dataEx != null && dataEx.typeId() == kafkaTypeId ?
+                        extension.get(kafkaDataExRO::tryWrap) : null;
+                final KafkaMergedProduceDataExFW mergedProduceDataEx = kafkaDataEx != null &&
+                        kafkaDataEx.kind() == KafkaDataExFW.KIND_MERGED &&
+                        kafkaDataEx.merged().kind() == KafkaMergedDataExFW.KIND_PRODUCE ?
+                        kafkaDataEx.merged().produce() : null;
+
+                if (producer == null && (!hasInit(flags) || mergedProduceDataEx == null) ||
+                    producer != null && flags != NONE && flags != INCOMPLETE && dataEx != null &&
+                        mergedProduceDataEx == null)
                 {
-                    assert hasInit(flags);
-
-                    final ExtensionFW dataEx = extension.get(extensionRO::tryWrap);
-                    final KafkaDataExFW kafkaDataEx = dataEx != null && dataEx.typeId() == kafkaTypeId ?
-                            extension.get(kafkaDataExRO::tryWrap) : null;
-
-                    assert kafkaDataEx != null;
-                    assert kafkaDataEx.kind() == KafkaDataExFW.KIND_MERGED;
-                    KafkaMergedProduceDataExFW kafkaMergedProduceDataEx = kafkaDataEx.merged().produce();
-                    final KafkaKeyFW key = kafkaMergedProduceDataEx.key();
-                    final KafkaKeyFW hashKey = kafkaMergedProduceDataEx.hashKey();
-                    final KafkaOffsetFW partition = kafkaMergedProduceDataEx.partition();
-                    final int partitionId = partition.partitionId();
-                    final int nextPartitionId = partitionId == DYNAMIC_PARTITION ? nextPartitionData(hashKey, key) : partitionId;
-
-                    final KafkaUnmergedProduceStream newProducer = findProducePartitionLeader(nextPartitionId);
-                    this.producer = newProducer;
-
-                    if (this.producer == null)
-                    {
-                        consumerId.set(consumers.get(nextPartitionId));
-                    }
-                }
-
-                if (this.producer != null)
-                {
-                    producer.doProduceInitialData(traceId, reserved, flags, budgetId, payload, extension);
-
-                    if (hasFin(flags))
-                    {
-                        this.producer = null;
-                    }
+                    doMergedCleanup(traceId);
                 }
                 else
                 {
-                    doMergedInitialResetIfNecessary(traceId, ex -> ex.set((b, o, l) -> kafkaResetExRW.wrap(b, o, l)
-                        .typeId(kafkaTypeId)
-                        .error(0)
-                        .consumerId(consumerId.get())
-                        .build()
-                        .sizeof()));
+                    if (producer == null)
+                    {
+                        final KafkaKeyFW key = mergedProduceDataEx.key();
+                        final KafkaKeyFW hashKey = mergedProduceDataEx.hashKey();
+                        final KafkaOffsetFW partition = mergedProduceDataEx.partition();
+                        final int partitionId = partition.partitionId();
+                        final int nextPartitionId = partitionId == DYNAMIC_PARTITION ?
+                                nextPartitionData(hashKey, key) : partitionId;
+
+                        final KafkaUnmergedProduceStream newProducer = findProducePartitionLeader(nextPartitionId);
+                        this.producer = newProducer;
+
+                        if (this.producer == null)
+                        {
+                            consumerId.set(consumers.get(nextPartitionId));
+                        }
+                    }
+
+                    if (this.producer != null)
+                    {
+                        producer.doProduceInitialData(traceId, reserved, flags, budgetId, payload, mergedProduceDataEx);
+
+                        if (hasFin(flags))
+                        {
+                            this.producer = null;
+                        }
+                    }
+                    else
+                    {
+                        doMergedInitialResetIfNecessary(traceId, ex -> ex.set((b, o, l) -> kafkaResetExRW.wrap(b, o, l)
+                            .typeId(kafkaTypeId)
+                            .error(0)
+                            .consumerId(consumerId.get())
+                            .build()
+                            .sizeof()));
+                    }
                 }
             }
         }
@@ -4011,26 +4021,19 @@ public final class KafkaMergedFactory implements BindingHandler
             int flags,
             long budgetId,
             OctetsFW payload,
-            OctetsFW extension)
+            KafkaMergedProduceDataExFW mergedProduceDataEx)
         {
             Flyweight newKafkaDataEx = EMPTY_OCTETS;
 
-            final ExtensionFW dataEx = extension.get(extensionRO::tryWrap);
-            if (flags != NONE && flags != INCOMPLETE && dataEx != null)
+            if (flags != NONE && flags != INCOMPLETE && mergedProduceDataEx != null)
             {
-                final KafkaDataExFW kafkaDataEx = dataEx.typeId() == kafkaTypeId ?
-                        extension.get(kafkaDataExRO::tryWrap) : null;
-
-                assert kafkaDataEx != null;
-                assert kafkaDataEx.kind() == KafkaFlushExFW.KIND_MERGED;
-                final KafkaMergedProduceDataExFW kafkaMergedProduceDataEx = kafkaDataEx.merged().produce();
-                final int deferred = kafkaMergedProduceDataEx.deferred();
-                final long timestamp = kafkaMergedProduceDataEx.timestamp();
-                final long producerId = kafkaMergedProduceDataEx.producerId();
-                final short producerEpoch = kafkaMergedProduceDataEx.producerEpoch();
-                final KafkaOffsetFW partition = kafkaMergedProduceDataEx.partition();
-                final KafkaKeyFW key = kafkaMergedProduceDataEx.key();
-                final Array32FW<KafkaHeaderFW> headers = kafkaMergedProduceDataEx.headers();
+                final int deferred = mergedProduceDataEx.deferred();
+                final long timestamp = mergedProduceDataEx.timestamp();
+                final long producerId = mergedProduceDataEx.producerId();
+                final short producerEpoch = mergedProduceDataEx.producerEpoch();
+                final KafkaOffsetFW partition = mergedProduceDataEx.partition();
+                final KafkaKeyFW key = mergedProduceDataEx.key();
+                final Array32FW<KafkaHeaderFW> headers = mergedProduceDataEx.headers();
 
                 final int partitionId = partition.partitionId();
                 assert partitionId == DYNAMIC_PARTITION || partitionId == this.partitionId;

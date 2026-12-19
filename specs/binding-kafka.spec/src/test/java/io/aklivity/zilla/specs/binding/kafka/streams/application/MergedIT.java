@@ -411,6 +411,15 @@ public class MergedIT
 
     @Test
     @Specification({
+        "${app}/reject.merged.produce.without.extension/client",
+        "${app}/reject.merged.produce.without.extension/server"})
+    public void shouldRejectMergedProduceWithoutExtension() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/merged.fetch.server.sent.close/client",
         "${app}/merged.fetch.server.sent.close/server"})
     public void shouldMergedFetchServerSentClose() throws Exception
