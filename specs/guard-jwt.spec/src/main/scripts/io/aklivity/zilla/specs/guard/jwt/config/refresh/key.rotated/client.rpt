@@ -24,3 +24,9 @@ connect await KEYS_REFRESHED
         option zilla:authorization 1
         option zilla:window 8192
 connected
+
+connect "zilla://streams/net1"
+        option zilla:transmission "duplex"
+        option zilla:authorization 1
+        option zilla:window 8192
+connected

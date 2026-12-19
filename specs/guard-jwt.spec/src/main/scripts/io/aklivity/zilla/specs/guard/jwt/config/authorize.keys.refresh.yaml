@@ -36,3 +36,16 @@ bindings:
           jwt0:
             - "read"
         exit: app0
+  net1:
+    type: test
+    kind: server
+    options:
+      authorization:
+        jwt0:
+          credentials: "eyJhbGciOiJSUzI1NiIsImtpZCI6InRlc3QiLCJ0eXAiOiJKV1QifQ.eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZS5jb20iLCJhdWQiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbSIsInN1YiI6InRlc3RTdWJqZWN0Iiwic2NvcGUiOiJyZWFkIHdyaXRlIiwiaWF0IjoxNzk5OTk5OTQwLCJleHAiOjE4MDAwMDM2MDB9.Ub4-NkH6o2vjj4ELjCtpi5spKEOv1juSUxd8hiqbU4zoVT54EgRSP6z5rsK-0NGkSjw7GPRVWGh1d-AuXL36iqeS1qX_eWfADDD61Wt8Z6B7qKCULV8DBhSI6wqt49wf1VCM--VrqzLgHHvfgdnEkyM0PawiatyNNu_FxQsny1v3TD3_VGQjy6IZg6X8MoEgDGOP-lV0Xv7o36xPLe72EdgJkT3Voshba_MkgkfGVtL7d6_gAfG3e-0-XHLKueFidntT28ztog5_2i6eeRr0TusTtrxkRg3V5jekgvCfXFwAkjBZ98ib85ErH1t91cRBpQArH4eCfUEiTYTI_xr4ww"
+          expectIdentity: "testSubject"
+    routes:
+      - guarded:
+          jwt0:
+            - "read"
+        exit: app0

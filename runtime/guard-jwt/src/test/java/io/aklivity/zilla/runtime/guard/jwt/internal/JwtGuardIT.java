@@ -83,10 +83,14 @@ public class JwtGuardIT
     @Specification({
         "${keys}/rotated",
         "${refresh}/key.rotated/client",
-        "${app}/handshake.authorized/server"
+        "${refresh}/key.rotated/server"
     })
     public void shouldAuthorizeAfterKeysRefreshed() throws Exception
     {
+        k3po.start();
+        k3po.awaitBarrier("KEYS_SERVED");
+        Thread.sleep(500);
+        k3po.notifyBarrier("KEYS_REFRESHED");
         k3po.finish();
     }
 
