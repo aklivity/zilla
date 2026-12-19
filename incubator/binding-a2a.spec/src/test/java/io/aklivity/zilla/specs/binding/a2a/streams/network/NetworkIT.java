@@ -1376,4 +1376,13 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/push.reopen.caller.deleted/client",
+        "${net}/push.reopen.caller.deleted/server"})
+    public void shouldPushReopenCallerDeleted() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -40,7 +40,7 @@ stores:
           ttl: PT30S
         - op: put
           key: a2a/push/cfg//t-1
-          value: '[{"id":"c-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice"},{"id":"c-2","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob"},{"id":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"bob"}]'
+          value: '[{"id":"c-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice"},{"id":"c-2","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob"},{"id":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"bob","caller":"token-b"}]'
         - op: put
           key: a2a/push/node/node-1/0
           value: '["a2a/push/cfg//t-1"]'

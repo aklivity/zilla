@@ -70,6 +70,7 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 final class A2aServerPushFactory
@@ -210,7 +211,7 @@ final class A2aServerPushFactory
 
         if (known == null)
         {
-            task.targets = targetsOf(arrayOf(value));
+            task.configure(arrayOf(value));
             task.subscribeAuthorization = authorization;
             task.subscribeRoutedId = routedId;
         }
@@ -235,7 +236,7 @@ final class A2aServerPushFactory
                 store.get(rosterKey, (rosterEntry, rosterValue) ->
                     store.put(rosterKey, enrolled(rosterValue, cfgKey).toString(), null, r ->
                     {
-                        task.onPersisted(targetsOf(configs));
+                        task.onPersisted(configs);
                         persisted.run();
                     })));
         });
@@ -346,7 +347,7 @@ final class A2aServerPushFactory
                 {
                     if (task != null)
                     {
-                        task.targets = targetsOf(remaining);
+                        task.configure(remaining);
                     }
 
                     unregistered.run();
@@ -547,8 +548,29 @@ final class A2aServerPushFactory
         final A2aPushTask task = tasks.computeIfAbsent(taskKey(binding, cfgKey),
             k -> new A2aPushTask(binding, agent, taskId, cfgKey));
 
-        task.targets = targetsOf(configs);
+        task.configure(configs);
         task.open(false);
+    }
+
+    private long supplySession(
+        A2aPushTask task,
+        long initialId)
+    {
+        final GuardHandler guard = task.binding.guard;
+        final List<String> callers = task.callers;
+        long session = GuardHandler.NOT_AUTHORIZED;
+
+        for (int index = 0; guard != null && session == GuardHandler.NOT_AUTHORIZED && index < callers.size(); index++)
+        {
+            final long reauthorized = guard.reauthorize(context.supplyTraceId(), task.binding.id, initialId, callers.get(index));
+
+            if ((reauthorized & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                session = reauthorized;
+            }
+        }
+
+        return session;
     }
 
     private static String taskKey(
@@ -611,6 +633,11 @@ final class A2aServerPushFactory
             entry.add("principal", registration.principal());
         }
 
+        if (registration.caller() != null)
+        {
+            entry.add("caller", registration.caller());
+        }
+
         return entry.build();
     }
 
@@ -660,6 +687,22 @@ final class A2aServerPushFactory
         }
 
         return targets;
+    }
+
+    private static List<String> callersOf(
+        JsonArray configs)
+    {
+        final List<String> callers = new ArrayList<>();
+
+        for (JsonValue value : configs)
+        {
+            if (value instanceof JsonObject entry && entry.getString("caller", null) != null)
+            {
+                callers.add(entry.getString("caller"));
+            }
+        }
+
+        return callers;
     }
 
     private static JsonArray enrolled(
@@ -804,6 +847,7 @@ final class A2aServerPushFactory
         private long subscribeRoutedId;
 
         private List<A2aPushTarget> targets = List.of();
+        private List<String> callers = List.of();
         private A2aPushSubscribe subscribe;
         private int attempts;
         private long retryId = Signaler.NO_CANCEL_ID;
@@ -867,10 +911,17 @@ final class A2aServerPushFactory
             refused.forEach(awaiter -> awaiter.failed().accept(failure));
         }
 
-        private void onPersisted(
-            List<A2aPushTarget> persisted)
+        private void configure(
+            JsonArray configs)
         {
-            targets = persisted;
+            targets = targetsOf(configs);
+            callers = callersOf(configs);
+        }
+
+        private void onPersisted(
+            JsonArray configs)
+        {
+            configure(configs);
 
             if (adopters.containsKey(binding.id))
             {
@@ -1194,6 +1245,7 @@ final class A2aServerPushFactory
         private final long originId;
         private final long routedId;
         private final long authorization;
+        private long session;
         private final long initialId;
         private final long replyId;
         private final byte[] body;
@@ -1221,11 +1273,12 @@ final class A2aServerPushFactory
             this.task = task;
             this.originId = task.binding.id;
             this.routedId = task.subscribeRoutedId != 0L ? task.subscribeRoutedId : task.binding.pushRouteId();
-            this.authorization = task.subscribeAuthorization;
-            task.subscribeAuthorization = 0L;
-            task.subscribeRoutedId = 0L;
             this.initialId = context.supplyInitialId(routedId);
             this.replyId = context.supplyReplyId(initialId);
+            this.session = task.subscribeAuthorization == 0L ? supplySession(task, initialId) : 0L;
+            this.authorization = task.subscribeAuthorization != 0L ? task.subscribeAuthorization : session;
+            task.subscribeAuthorization = 0L;
+            task.subscribeRoutedId = 0L;
             this.body = Json.createObjectBuilder().add("id", task.taskId).build().toString().getBytes(UTF_8);
         }
 
@@ -1288,6 +1341,12 @@ final class A2aServerPushFactory
         private void cleanup(
             long traceId)
         {
+            if (session != GuardHandler.NOT_AUTHORIZED)
+            {
+                task.binding.guard.deauthorize(session);
+                session = GuardHandler.NOT_AUTHORIZED;
+            }
+
             if (app != null && !StreamState.initialClosed(state))
             {
                 final boolean graceful = StreamState.replyClosed(state) && !StreamState.replyAborting(state);
