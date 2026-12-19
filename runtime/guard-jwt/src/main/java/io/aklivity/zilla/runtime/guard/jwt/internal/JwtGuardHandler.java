@@ -27,6 +27,7 @@ import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
@@ -80,6 +81,7 @@ public class JwtGuardHandler implements GuardHandler
     private long keysStaleAt;
     private long keysRefetchableAt;
     private CompletableFuture<HttpResponse<String>> keysRefresh;
+    private final List<Runnable> keysWaiters = new ArrayList<>();
     private final Long2ObjectHashMap<JwtSession> sessionsById;
     private final LongSupplier supplyAuthorizedId;
     private final Long2ObjectHashMap<JwtSessionStore> sessionStoresByContextId;
@@ -322,6 +324,56 @@ public class JwtGuardHandler implements GuardHandler
                 // keep the current keys, the next eligible request retries
             }
         }
+
+        runKeysWaiters();
+    }
+
+    private void runKeysWaiters()
+    {
+        final List<Runnable> waiting = List.copyOf(keysWaiters);
+        keysWaiters.clear();
+        waiting.forEach(Runnable::run);
+    }
+
+    private boolean awaitsKeys(
+        String credentials)
+    {
+        boolean awaits = false;
+
+        if (keysUri != null)
+        {
+            final String kid = keyIdOf(credentials);
+
+            if (kid != null && !keys.containsKey(kid) && !previousKeys.containsKey(kid))
+            {
+                final long now = clock.millis();
+                if (keysRefresh == null && now >= keysRefetchableAt)
+                {
+                    refreshKeys(now);
+                }
+                awaits = keysRefresh != null;
+            }
+        }
+
+        return awaits;
+    }
+
+    private String keyIdOf(
+        String credentials)
+    {
+        String kid = null;
+
+        try
+        {
+            final String verifiable = credentials != null ? transform(credentials) : null;
+            kid = verifiable != null ? Jws.parse(verifiable).keyId() : null;
+        }
+        catch (JwtException ex)
+        {
+            // an unparseable token is decided by the authorization path
+        }
+
+        return kid;
     }
 
     private static Duration keysMaxAge(
@@ -345,6 +397,8 @@ public class JwtGuardHandler implements GuardHandler
         {
             keysRefresh.cancel(true);
         }
+
+        runKeysWaiters();
     }
 
     private String transform(
@@ -364,8 +418,9 @@ public class JwtGuardHandler implements GuardHandler
         return transformed;
     }
 
-    // a JWT is self-contained, so the decision above is always available locally; delivery is
-    // still deferred a tick because the async contract promises the caller a later callback
+    // a JWT is self-contained, so the decision above is available locally unless its key id is unknown while
+    // the keys are fetched from a URL; then completion waits for the in-flight refresh to land. Delivery is
+    // always deferred because the async contract promises the caller a later callback
     @Override
     public void reauthorize(
         long traceId,
@@ -378,6 +433,23 @@ public class JwtGuardHandler implements GuardHandler
     }
 
     private void complete(
+        long traceId,
+        long bindingId,
+        long contextId,
+        String credentials,
+        LongCompletionCallback completion)
+    {
+        if (awaitsKeys(credentials))
+        {
+            keysWaiters.add(() -> completeNow(traceId, bindingId, contextId, credentials, completion));
+        }
+        else
+        {
+            completeNow(traceId, bindingId, contextId, credentials, completion);
+        }
+    }
+
+    private void completeNow(
         long traceId,
         long bindingId,
         long contextId,
