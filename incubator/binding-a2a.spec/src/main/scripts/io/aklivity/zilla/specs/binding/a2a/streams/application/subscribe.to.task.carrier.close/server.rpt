@@ -15,25 +15,35 @@
 
 property authorization 0L
 
-connect "zilla://streams/app0"
-        option zilla:window 8192
-        option zilla:transmission "half-duplex"
-        option zilla:authorization ${authorization}
+property serverAddress "zilla://streams/app0"
 
-write zilla:begin.ext ${a2a:beginEx()
-                           .typeId(zilla:id("a2a"))
-                           .createTaskPushNotificationConfig()
-                               .agent("weather")
-                               .taskId("t-1")
-                               .contentLength(163)
-                               .build()
-                           .build()}
+accept ${serverAddress}
+       option zilla:window 8192
+       option zilla:transmission "half-duplex"
+       option zilla:authorization ${authorization}
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .subscribeToTask()
+                              .agent("weather")
+                              .taskId("t-1")
+                              .contentLength(12)
+                              .build()
+                          .build()}
 
 connected
 
-write '{"taskId":"t-1","configId":"c-1","config":{"url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}}'
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .subscribeToTask()
+                               .taskId("t-1")
+                               .build()
+                           .build()}
+write flush
 
-read '{"id":"c-1","taskId":"t-1","url":"https://gateway.example.com/agents/push/c0ffee00c0ffee00c0ffee00c0ffee00","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}'
+read '{"id":"t-1"}'
 
 read closed
 

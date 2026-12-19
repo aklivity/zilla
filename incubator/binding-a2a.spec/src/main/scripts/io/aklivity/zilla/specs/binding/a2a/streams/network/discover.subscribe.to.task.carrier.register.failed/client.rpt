@@ -22,7 +22,7 @@ write zilla:begin.ext ${http:beginEx()
                             .header(":method", "GET")
                             .header(":scheme", "http")
                             .header(":authority", "localhost:8080")
-                            .header(":path", "/.well-known/agent-card.json")
+                            .header(":path", "/a2a/weather/.well-known/agent-card.json")
                             .header("accept", "application/json")
                             .build()}
 
@@ -36,12 +36,12 @@ read zilla:begin.ext ${http:matchBeginEx()
                            .header("content-type", "application/json")
                            .build()}
 
-read '{"name":"Weather Agent","description":"Answers weather questions","supportedInterfaces":[{"url":"http://localhost:8080/a2a","protocolBinding":"JSONRPC","protocolVersion":"1.0"}],"version":"1.0.0","capabilities":{"streaming":true,"pushNotifications":true},"defaultInputModes":["text/plain"],"defaultOutputModes":["text/plain"],"skills":[{"id":"weather","name":"Weather","description":"Current weather","tags":["weather"]}]}'
+read '{"name":"Weather Agent","description":"Answers weather questions","supportedInterfaces":[{"url":"http://localhost:8080/a2a/weather","protocolBinding":"JSONRPC","protocolVersion":"1.0"}],"version":"1.0.0","capabilities":{"streaming":false,"pushNotifications":true},"defaultInputModes":["text/plain"],"defaultOutputModes":["text/plain"],"skills":[{"id":"weather","name":"Weather","description":"Current weather","tags":["weather"]}]}'
 
 read closed
-read notify STEP_1
+read notify STEP_0
 
-connect await STEP_1
+connect await STEP_0
         "zilla://streams/net0"
         option zilla:window 8192
         option zilla:transmission "half-duplex"
@@ -51,24 +51,23 @@ write zilla:begin.ext ${http:beginEx()
                             .header(":method", "POST")
                             .header(":scheme", "http")
                             .header(":authority", "localhost:8080")
-                            .header(":path", "/a2a")
+                            .header(":path", "/a2a/weather")
                             .header("content-type", "application/json")
                             .header("accept", "application/json")
                             .header("a2a-version", "1.0")
-                            .header("content-length", "102")
+                            .header("content-length", "275")
                             .build()}
 
 connected
 
-write '{"jsonrpc":"2.0","id":1,"method":"GetTaskPushNotificationConfig","params":{"taskId":"t-1","id":"c-1"}}'
+write '{"jsonrpc":"2.0","id":1,"method":"CreateTaskPushNotificationConfig","params":{"taskId":"t-1","configId":"c0ffee00c0ffee00c0ffee00c0ffee00","config":{"url":"https://gateway.example.com/agents/push/c0ffee00c0ffee00c0ffee00c0ffee00","token":"7e57c0de7e57c0de7e57c0de7e57c0de"}}}'
 write close
 
 read zilla:begin.ext ${http:matchBeginEx()
                            .typeId(zilla:id("http"))
                            .header(":status", "200")
-                           .header("content-type", "application/json")
                            .build()}
 
-read '{"jsonrpc":"2.0","id":1,"result":{"id":"c-1","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}}'
+read '{"jsonrpc":"2.0","id":1,"error":{"code":-32001,"message":"Task not found"}}'
 
 read closed

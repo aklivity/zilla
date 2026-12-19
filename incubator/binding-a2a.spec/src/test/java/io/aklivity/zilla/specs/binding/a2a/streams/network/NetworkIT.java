@@ -299,42 +299,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.create.task.push.notification.config/client",
-        "${net}/discover.create.task.push.notification.config/server"})
-    public void shouldDiscoverCreateTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.delete.task.push.notification.config/client",
-        "${net}/discover.delete.task.push.notification.config/server"})
-    public void shouldDiscoverDeleteTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.get.task.push.notification.config/client",
-        "${net}/discover.get.task.push.notification.config/server"})
-    public void shouldDiscoverGetTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.list.task.push.notification.configs/client",
-        "${net}/discover.list.task.push.notification.configs/server"})
-    public void shouldDiscoverListTaskPushNotificationConfigs() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.send.message/client",
         "${net}/discover.send.message/server"})
     public void shouldDiscoverSendMessage() throws Exception
@@ -1226,33 +1190,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.create.task.push.notification.config.streaming/client",
-        "${net}/discover.create.task.push.notification.config.streaming/server"})
-    public void shouldDiscoverCreateTaskPushNotificationConfigStreaming() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.create.task.push.notification.config.forwarded/client",
-        "${net}/discover.create.task.push.notification.config.forwarded/server"})
-    public void shouldDiscoverCreateTaskPushNotificationConfigForwarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.create.task.push.notification.config.contended/client",
-        "${net}/discover.create.task.push.notification.config.contended/server"})
-    public void shouldDiscoverCreateTaskPushNotificationConfigContended() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.subscribe.to.task.carrier/client",
         "${net}/discover.subscribe.to.task.carrier/server"})
     public void shouldDiscoverSubscribeToTaskCarrier() throws Exception
@@ -1262,27 +1199,18 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.delete.task.push.notification.config.forwarded/client",
-        "${net}/discover.delete.task.push.notification.config.forwarded/server"})
-    public void shouldDiscoverDeleteTaskPushNotificationConfigForwarded() throws Exception
+        "${net}/discover.subscribe.to.task.carrier.close/client",
+        "${net}/discover.subscribe.to.task.carrier.close/server"})
+    public void shouldDiscoverSubscribeToTaskCarrierClose() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/discover.create.task.push.notification.config.again/client",
-        "${net}/discover.create.task.push.notification.config.again/server"})
-    public void shouldDiscoverCreateTaskPushNotificationConfigAgain() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.create.task.push.notification.config.failed/client",
-        "${net}/discover.create.task.push.notification.config.failed/server"})
-    public void shouldDiscoverCreateTaskPushNotificationConfigFailed() throws Exception
+        "${net}/discover.subscribe.to.task.carrier.register.failed/client",
+        "${net}/discover.subscribe.to.task.carrier.register.failed/server"})
+    public void shouldDiscoverSubscribeToTaskCarrierRegisterFailed() throws Exception
     {
         k3po.finish();
     }
@@ -1292,24 +1220,6 @@ public class NetworkIT
         "${net}/discover.send.message.push.inline/client",
         "${net}/discover.send.message.push.inline/server"})
     public void shouldDiscoverSendMessagePushInline() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.send.message.push.inline.task/client",
-        "${net}/discover.send.message.push.inline.task/server"})
-    public void shouldDiscoverSendMessagePushInlineTask() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.send.message.push.inline.contended/client",
-        "${net}/discover.send.message.push.inline.contended/server"})
-    public void shouldDiscoverSendMessagePushInlineContended() throws Exception
     {
         k3po.finish();
     }

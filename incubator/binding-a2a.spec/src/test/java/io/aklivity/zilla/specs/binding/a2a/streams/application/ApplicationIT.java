@@ -857,9 +857,27 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/create.task.push.notification.config.forwarded/client",
-        "${app}/create.task.push.notification.config.forwarded/server"})
-    public void shouldCreateTaskPushNotificationConfigForwarded() throws Exception
+        "${app}/push.callback.token.invalid/client",
+        "${app}/push.callback.token.invalid/server"})
+    public void shouldRejectCallbackTokenInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task.carrier.close/client",
+        "${app}/subscribe.to.task.carrier.close/server"})
+    public void shouldCloseSubscribeToTaskCarrier() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task.carrier.register.failed/client",
+        "${app}/subscribe.to.task.carrier.register.failed/server"})
+    public void shouldRejectSubscribeToTaskCarrierRegisterFailed() throws Exception
     {
         k3po.finish();
     }
@@ -896,33 +914,6 @@ public class ApplicationIT
         "${app}/push.callback.redirect/client",
         "${app}/push.callback.redirect/server"})
     public void shouldRedirectCallback() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/delete.task.push.notification.config.forwarded/client",
-        "${app}/delete.task.push.notification.config.forwarded/server"})
-    public void shouldDeleteTaskPushNotificationConfigForwarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/create.task.push.notification.config.again/client",
-        "${app}/create.task.push.notification.config.again/server"})
-    public void shouldCreateTaskPushNotificationConfigAgain() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/create.task.push.notification.config.failed/client",
-        "${app}/create.task.push.notification.config.failed/server"})
-    public void shouldFailCreateTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -968,24 +959,6 @@ public class ApplicationIT
         "${app}/send.message.push.inline/client",
         "${app}/send.message.push.inline/server"})
     public void shouldSendMessagePushInline() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.message.push.inline.task/client",
-        "${app}/send.message.push.inline.task/server"})
-    public void shouldSendMessagePushInlineTask() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.message.push.inline.contended/client",
-        "${app}/send.message.push.inline.contended/server"})
-    public void shouldSendMessagePushInlineContended() throws Exception
     {
         k3po.finish();
     }

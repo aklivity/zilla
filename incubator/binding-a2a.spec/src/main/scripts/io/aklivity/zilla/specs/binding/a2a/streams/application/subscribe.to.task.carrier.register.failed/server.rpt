@@ -26,19 +26,23 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .deleteTaskPushNotificationConfig()
+                          .subscribeToTask()
                               .agent("weather")
                               .taskId("t-1")
-                              .contentLength(27)
+                              .contentLength(12)
                               .build()
                           .build()}
 
 connected
 
-read '{"taskId":"t-1","id":"c-1"}'
+read '{"id":"t-1"}'
 
-write flush
+write zilla:reset.ext ${a2a:resetEx()
+                           .typeId(zilla:id("a2a"))
+                           .error()
+                               .code(-32001)
+                               .message("Task not found")
+                               .build()
+                           .build()}
 
-write close
-
-read closed
+read abort
