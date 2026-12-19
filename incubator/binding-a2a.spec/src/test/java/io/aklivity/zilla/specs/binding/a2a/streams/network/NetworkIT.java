@@ -1304,4 +1304,76 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/send.message.inline.push/client",
+        "${net}/send.message.inline.push/server"})
+    public void shouldSendMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/send.message.inline.push.split/client",
+        "${net}/send.message.inline.push.split/server"})
+    public void shouldSendMessageInlinePushSplit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/send.message.inline.push.empty/client",
+        "${net}/send.message.inline.push.empty/server"})
+    public void shouldSendMessageInlinePushEmpty() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/send.message.inline.push.message.only/client",
+        "${net}/send.message.inline.push.message.only/server"})
+    public void shouldSendMessageInlinePushMessageOnly() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/send.message.inline.push.secured/client",
+        "${net}/send.message.inline.push.secured/server"})
+    public void shouldSendMessageInlinePushSecured() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/send.message.inline.push.too.large/client",
+        "${net}/send.message.inline.push.too.large/server"})
+    public void shouldRejectSendMessageInlinePushTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/send.streaming.message.inline.push/client",
+        "${net}/send.streaming.message.inline.push/server"})
+    public void shouldSendStreamingMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/send.message.push.large/client",
+        "${net}/send.message.push.large/server"})
+    public void shouldSendMessagePushLarge() throws Exception
+    {
+        k3po.finish();
+    }
 }

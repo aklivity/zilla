@@ -1119,4 +1119,96 @@ public class A2aServerIT
         k3po.finish();
         awaitDeauthorized(1);
     }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push/client",
+        "${app}/send.message.inline.push/server"})
+    public void shouldSendMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.split/client",
+        "${app}/send.message.inline.push.split/server"})
+    public void shouldSendMessageInlinePushSplit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push/client",
+        "${app}/send.message.inline.push.window/server"})
+    public void shouldSendMessageInlinePushWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.empty/client",
+        "${app}/send.message.inline.push.empty/server"})
+    public void shouldSendMessageInlinePushEmpty() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.message.only/client",
+        "${app}/send.message.inline.push.message.only/server"})
+    public void shouldSendMessageInlinePushMessageOnly() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.streaming.message.inline.push/client",
+        "${app}/send.streaming.message.inline.push/server"})
+    public void shouldSendStreamingMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guard.push.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.secured/client",
+        "${app}/send.message.inline.push.secured/server"})
+    public void shouldSendMessageInlinePushSecured() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.too.large/client",
+        "${app}/send.message.inline.push.too.large/server"})
+    @Configure(name = "zilla.engine.buffer.slot.capacity", value = "1024")
+    public void shouldRejectSendMessageInlinePushTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.push.large/client",
+        "${app}/send.message.push.large/server"})
+    @Configure(name = "zilla.engine.buffer.slot.capacity", value = "1024")
+    public void shouldSendMessagePushLarge() throws Exception
+    {
+        k3po.finish();
+    }
 }
