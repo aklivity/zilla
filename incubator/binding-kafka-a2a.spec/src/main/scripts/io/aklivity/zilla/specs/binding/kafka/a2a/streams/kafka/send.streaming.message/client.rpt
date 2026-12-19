@@ -82,6 +82,10 @@ write zilla:data.ext ${kafka:dataEx()
                                    .partition(-1, -1)
                                    .key("corr-1")
                                    .header("zilla:correlation-id", "corr-1")
+                                   .header("zilla:event", "task")
+                                   .header("zilla:task-id", "t-1")
+                                   .header("zilla:context-id", "c-1")
+                                   .header("zilla:state", "TASK_STATE_SUBMITTED")
                                    .build()
                                .build()}
 write '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_SUBMITTED"}}}'
@@ -95,6 +99,10 @@ write zilla:data.ext ${kafka:dataEx()
                                    .partition(-1, -1)
                                    .key("corr-1")
                                    .header("zilla:correlation-id", "corr-1")
+                                   .header("zilla:event", "statusUpdate")
+                                   .header("zilla:task-id", "t-1")
+                                   .header("zilla:context-id", "c-1")
+                                   .header("zilla:state", "TASK_STATE_WORKING")
                                    .build()
                                .build()}
 write '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}}'
@@ -108,6 +116,10 @@ write zilla:data.ext ${kafka:dataEx()
                                    .partition(-1, -1)
                                    .key("corr-1")
                                    .header("zilla:correlation-id", "corr-1")
+                                   .header("zilla:event", "artifactUpdate")
+                                   .header("zilla:task-id", "t-1")
+                                   .header("zilla:context-id", "c-1")
+                                   .header("zilla:artifact-id", "a-1")
                                    .build()
                                .build()}
 write '{"artifactUpdate":{"taskId":"t-1","contextId":"c-1","artifact":{"artifactId":"a-1","parts":[{"text":"Partly cloudy, 72F"}]}}}'
@@ -121,6 +133,10 @@ write zilla:data.ext ${kafka:dataEx()
                                    .partition(-1, -1)
                                    .key("corr-1")
                                    .header("zilla:correlation-id", "corr-1")
+                                   .header("zilla:event", "statusUpdate")
+                                   .header("zilla:task-id", "t-1")
+                                   .header("zilla:context-id", "c-1")
+                                   .header("zilla:state", "TASK_STATE_COMPLETED")
                                    .build()
                                .build()}
 write '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'

@@ -41,6 +41,8 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .header("zilla:agent","weather")
                                .header("zilla:reply-to","a2a-replies")
                                .header("zilla:correlation-id","corr-1")
+                               .header("zilla:event", "message")
+                               .header("zilla:message-id", "m-1")
                                .build()
                            .build()}
 read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
@@ -80,10 +82,11 @@ write zilla:data.ext ${kafka:dataEx()
                                 .partition(-1, -1)
                                 .key("corr-1")
                                 .header("zilla:correlation-id", "corr-1")
+                                .header("zilla:status", "-32600")
+                                .header("zilla:message", "Invalid Request")
                                 .build()
                             .build()}
-write '{"code":-32600,"message":"Invalid Request"}'
-write flush
+write zilla:data.null
 
 write close
 read closed

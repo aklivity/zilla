@@ -81,6 +81,10 @@ write zilla:data.ext ${kafka:dataEx()
                                 .partition(-1, -1)
                                 .key("corr-1")
                                 .header("zilla:correlation-id", "corr-1")
+                                .header("zilla:event", "task")
+                                .header("zilla:task-id", "t-1")
+                                .header("zilla:context-id", "c-1")
+                                .header("zilla:state", "TASK_STATE_WORKING")
                                 .build()
                             .build()}
 write '{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}'

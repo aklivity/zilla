@@ -368,4 +368,13 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.head.small/client",
+        "${kafka}/send.streaming.message.head.small/server"})
+    public void shouldSendStreamingMessageHeadSmall() throws Exception
+    {
+        k3po.finish();
+    }
 }

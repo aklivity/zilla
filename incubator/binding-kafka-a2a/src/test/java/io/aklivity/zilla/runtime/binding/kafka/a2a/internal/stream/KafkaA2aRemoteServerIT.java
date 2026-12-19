@@ -477,4 +477,14 @@ public class KafkaA2aRemoteServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.head.small/server",
+        "${app}/send.streaming.message.head.small/server"})
+    public void shouldSendStreamingMessageHeadSmall() throws Exception
+    {
+        k3po.finish();
+    }
 }
