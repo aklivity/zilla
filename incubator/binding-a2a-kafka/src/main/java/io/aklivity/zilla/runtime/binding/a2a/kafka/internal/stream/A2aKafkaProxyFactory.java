@@ -1744,6 +1744,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 .taskId(headers.taskId)
                 .contextId(headers.contextId)
                 .artifactId(headers.artifactId)
+                .append(f -> f.set(headers.append))
+                .lastChunk(f -> f.set(headers.lastChunk))
                 .deferred(deferred))
                 .build();
             break;

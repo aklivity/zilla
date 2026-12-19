@@ -21,6 +21,7 @@ import static org.junit.Assert.assertNull;
 
 import org.junit.Test;
 
+import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.A2aFlag;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.A2aTaskState;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.OctetsFW;
 
@@ -59,5 +60,23 @@ public class A2aKafkaFetchHeaderHelperTest
         helper.state = "TASK_STATE_UNKNOWN";
 
         assertEquals(A2aTaskState.UNSPECIFIED, helper.taskState());
+    }
+
+    @Test
+    public void shouldMapFlagHeaders()
+    {
+        assertEquals(A2aFlag.TRUE, A2aKafkaFetchHeaderHelper.flagOf("true"));
+        assertEquals(A2aFlag.FALSE, A2aKafkaFetchHeaderHelper.flagOf("false"));
+        assertEquals(A2aFlag.UNSPECIFIED, A2aKafkaFetchHeaderHelper.flagOf("maybe"));
+        assertEquals(A2aFlag.UNSPECIFIED, A2aKafkaFetchHeaderHelper.flagOf(null));
+    }
+
+    @Test
+    public void shouldDefaultFlagsToUnspecified()
+    {
+        helper.visit(new OctetsFW());
+
+        assertEquals(A2aFlag.UNSPECIFIED, helper.append);
+        assertEquals(A2aFlag.UNSPECIFIED, helper.lastChunk);
     }
 }

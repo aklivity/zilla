@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.a2a.internal.stream;
 
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.A2aFlag;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.A2aTaskState;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aDataExFW;
 
@@ -25,6 +26,8 @@ final class KafkaA2aEventHeaders
     static final String HEADER_STATE = "zilla:state";
     static final String HEADER_MESSAGE_ID = "zilla:message-id";
     static final String HEADER_ARTIFACT_ID = "zilla:artifact-id";
+    static final String HEADER_APPEND = "zilla:append";
+    static final String HEADER_LAST_CHUNK = "zilla:last-chunk";
 
     private static final String EVENT_TASK = "task";
     private static final String EVENT_MESSAGE = "message";
@@ -38,6 +41,8 @@ final class KafkaA2aEventHeaders
     private String state;
     private String messageId;
     private String artifactId;
+    private String append;
+    private String lastChunk;
 
     void wrap(
         A2aDataExFW dataEx)
@@ -48,6 +53,8 @@ final class KafkaA2aEventHeaders
         state = null;
         messageId = null;
         artifactId = null;
+        append = null;
+        lastChunk = null;
 
         if (dataEx != null)
         {
@@ -78,6 +85,8 @@ final class KafkaA2aEventHeaders
                 taskId = value(dataEx.artifactUpdate().taskId().asString());
                 contextId = value(dataEx.artifactUpdate().contextId().asString());
                 artifactId = value(dataEx.artifactUpdate().artifactId().asString());
+                append = value(dataEx.artifactUpdate().append().get());
+                lastChunk = value(dataEx.artifactUpdate().lastChunk().get());
                 break;
             default:
                 break;
@@ -94,13 +103,21 @@ final class KafkaA2aEventHeaders
             .header(HEADER_CONTEXT_ID, contextId)
             .header(HEADER_STATE, state)
             .header(HEADER_MESSAGE_ID, messageId)
-            .header(HEADER_ARTIFACT_ID, artifactId);
+            .header(HEADER_ARTIFACT_ID, artifactId)
+            .header(HEADER_APPEND, append)
+            .header(HEADER_LAST_CHUNK, lastChunk);
     }
 
     private static String value(
         String value)
     {
         return value != null && !value.isEmpty() ? value : null;
+    }
+
+    private static String value(
+        A2aFlag flag)
+    {
+        return flag == A2aFlag.TRUE ? Boolean.TRUE.toString() : flag == A2aFlag.FALSE ? Boolean.FALSE.toString() : null;
     }
 
     private static String value(

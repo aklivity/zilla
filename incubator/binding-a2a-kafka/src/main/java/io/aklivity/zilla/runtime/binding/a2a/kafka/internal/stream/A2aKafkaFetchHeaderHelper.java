@@ -23,6 +23,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Consumer;
 
+import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.A2aFlag;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.A2aTaskState;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.Array32FW;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaHeaderFW;
@@ -52,6 +53,8 @@ final class A2aKafkaFetchHeaderHelper
     String state;
     String messageId;
     String artifactId;
+    A2aFlag append;
+    A2aFlag lastChunk;
     int status;
     String message;
 
@@ -64,6 +67,8 @@ final class A2aKafkaFetchHeaderHelper
         visitors.put(name("zilla:state"), value -> state = string(value));
         visitors.put(name("zilla:message-id"), value -> messageId = string(value));
         visitors.put(name("zilla:artifact-id"), value -> artifactId = string(value));
+        visitors.put(name("zilla:append"), value -> append = flagOf(string(value)));
+        visitors.put(name("zilla:last-chunk"), value -> lastChunk = flagOf(string(value)));
         visitors.put(name("zilla:status"), value -> status = statusOf(string(value)));
         visitors.put(name("zilla:message"), value -> message = string(value));
         this.visitors = visitors;
@@ -81,6 +86,8 @@ final class A2aKafkaFetchHeaderHelper
         state = null;
         messageId = null;
         artifactId = null;
+        append = A2aFlag.UNSPECIFIED;
+        lastChunk = A2aFlag.UNSPECIFIED;
         status = STATUS_OK;
         message = null;
 
@@ -121,6 +128,13 @@ final class A2aKafkaFetchHeaderHelper
         {
             visitor.accept(header.value());
         }
+    }
+
+    static A2aFlag flagOf(
+        String value)
+    {
+        return Boolean.TRUE.toString().equals(value) ? A2aFlag.TRUE :
+            Boolean.FALSE.toString().equals(value) ? A2aFlag.FALSE : A2aFlag.UNSPECIFIED;
     }
 
     private static int kindOf(
