@@ -110,13 +110,17 @@ public class DefaultBudgetCreditor implements BudgetCreditor, AutoCloseable
         for (int i = 0; i < entries; i++)
         {
             final int budgetIdOffset = budgetIdOffset(index);
-            if (storage.compareAndSetLong(budgetIdOffset, 0L, budgetId))
+            if (storage.getLongVolatile(budgetIdOffset) == 0L)
             {
                 storage.putLong(budgetRemainingOffset(index), 0L);
                 storage.putLong(budgetWatchersOffset(index), 0L);
                 storage.putLong(budgetFlagsOffset(index), ordered ? FLAG_BUDGET_ORDERED : 0L);
-                budgetIndex = budgetMask | (long) index;
-                break;
+
+                if (storage.compareAndSetLong(budgetIdOffset, 0L, budgetId))
+                {
+                    budgetIndex = budgetMask | (long) index;
+                    break;
+                }
             }
 
             assert storage.getLongVolatile(budgetIdOffset) != budgetId;
