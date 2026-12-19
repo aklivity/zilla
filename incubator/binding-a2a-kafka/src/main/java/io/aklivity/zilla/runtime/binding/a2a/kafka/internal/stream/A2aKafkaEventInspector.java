@@ -97,6 +97,29 @@ final class A2aKafkaEventInspector
         int offset,
         int limit)
     {
+        final int depth = parse(shape, buffer, offset, limit, false);
+
+        return (kind != NO_KIND || shape == A2aKafkaReplyShape.PLAIN) && depth == 0;
+    }
+
+    boolean inspectHead(
+        A2aKafkaReplyShape shape,
+        DirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        parse(shape, buffer, offset, limit, true);
+
+        return kind != NO_KIND;
+    }
+
+    private int parse(
+        A2aKafkaReplyShape shape,
+        DirectBufferEx buffer,
+        int offset,
+        int limit,
+        boolean head)
+    {
         kind = shape == A2aKafkaReplyShape.DIRECT ? KIND_TASK : NO_KIND;
         taskId = null;
         contextId = null;
@@ -158,7 +181,7 @@ final class A2aKafkaEventInspector
         }
         catch (JsonException ex)
         {
-            kind = NO_KIND;
+            kind = head ? kind : NO_KIND;
             depth = -1;
         }
 
@@ -166,7 +189,7 @@ final class A2aKafkaEventInspector
 
         parser.reset();
 
-        return (kind != NO_KIND || shape == A2aKafkaReplyShape.PLAIN) && depth == 0;
+        return depth;
     }
 
     boolean terminal()

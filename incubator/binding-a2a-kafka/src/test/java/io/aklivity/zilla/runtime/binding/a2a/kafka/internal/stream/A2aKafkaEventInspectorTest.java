@@ -241,6 +241,30 @@ public class A2aKafkaEventInspectorTest
         assertFalse(inspectPlain("{\"tasks\":["));
     }
 
+    @Test
+    public void shouldInspectHeadOfTruncatedArtifactUpdate()
+    {
+        final byte[] bytes = ("{\"artifactUpdate\":{\"taskId\":\"t-1\",\"contextId\":\"c-1\"," +
+            "\"artifact\":{\"artifactId\":\"a-1\",\"parts\":[{\"text\":\"Partly clo").getBytes(UTF_8);
+
+        assertFalse(inspector.inspect(A2aKafkaReplyShape.WRAPPED, new UnsafeBufferEx(bytes), 0, bytes.length));
+        assertTrue(inspector.inspectHead(A2aKafkaReplyShape.WRAPPED, new UnsafeBufferEx(bytes), 0, bytes.length));
+
+        assertEquals(KIND_ARTIFACT_UPDATE, inspector.kind);
+        assertEquals("t-1", inspector.taskId);
+        assertEquals("c-1", inspector.contextId);
+        assertEquals("a-1", inspector.artifactId);
+    }
+
+    @Test
+    public void shouldNotInspectHeadBeforeEventKind()
+    {
+        final byte[] bytes = "{\"artif".getBytes(UTF_8);
+
+        assertFalse(inspector.inspectHead(A2aKafkaReplyShape.WRAPPED, new UnsafeBufferEx(bytes), 0, bytes.length));
+        assertEquals(NO_KIND, inspector.kind);
+    }
+
     private boolean inspect(
         boolean wrapped,
         String json)
