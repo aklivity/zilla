@@ -17,6 +17,7 @@ package io.aklivity.zilla.runtime.engine.internal.budget;
 
 import static org.junit.Assert.assertEquals;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.verifyNoInteractions;
 
@@ -78,6 +79,69 @@ public class FacadeBudgetTest
 
             debit.close();
             credit.close();
+        }
+    }
+
+    @Test
+    public void shouldResumeParkedClaimsOldestFirstWhenCreditIsOrdered() throws Exception
+    {
+        final BudgetsLayout layout = new BudgetsLayout.Builder()
+            .owner(true)
+            .path(Paths.get("target/zilla-itests/budgets-facade-ordered"))
+            .capacity(1024)
+            .build();
+
+        final long budgetId = 1L;
+        final long traceId = 3L;
+        final BudgetFlusher firstResume = mock(BudgetFlusher.class);
+        final BudgetFlusher secondResume = mock(BudgetFlusher.class);
+
+        try (DefaultBudgetDebitor debitor = new DefaultBudgetDebitor(1, 0, layout))
+        {
+            final DefaultBudgetCreditor creditor =
+                new DefaultBudgetCreditor(0, layout, (trace, budget, watchers) -> debitor.flush(trace, budget));
+
+            final BudgetCredit credit = new FacadeBudgetCredit(creditor, budgetId, true);
+            final BudgetDebit first = new FacadeBudgetDebit(debitor, budgetId, 2L, firstResume);
+            final BudgetDebit second = new FacadeBudgetDebit(debitor, budgetId, 3L, secondResume);
+
+            credit.capacity(traceId, 256);
+
+            assertEquals(0, first.claim(traceId, 512, 1024));
+            assertEquals(0, second.claim(traceId, 128, 128));
+
+            credit.capacity(traceId, 1024);
+
+            verify(firstResume).onResume(traceId);
+            verify(secondResume, never()).onResume(traceId);
+        }
+    }
+
+    @Test
+    public void shouldLetSmallerClaimThroughWhenCreditIsNotOrdered() throws Exception
+    {
+        final BudgetsLayout layout = new BudgetsLayout.Builder()
+            .owner(true)
+            .path(Paths.get("target/zilla-itests/budgets-facade-unordered"))
+            .capacity(1024)
+            .build();
+
+        final long budgetId = 1L;
+        final long traceId = 3L;
+
+        try (DefaultBudgetDebitor debitor = new DefaultBudgetDebitor(1, 0, layout))
+        {
+            final DefaultBudgetCreditor creditor =
+                new DefaultBudgetCreditor(0, layout, (trace, budget, watchers) -> debitor.flush(trace, budget));
+
+            final BudgetCredit credit = new FacadeBudgetCredit(creditor, budgetId);
+            final BudgetDebit first = new FacadeBudgetDebit(debitor, budgetId, 2L, mock(BudgetFlusher.class));
+            final BudgetDebit second = new FacadeBudgetDebit(debitor, budgetId, 3L, mock(BudgetFlusher.class));
+
+            credit.capacity(traceId, 256);
+
+            assertEquals(0, first.claim(traceId, 512, 1024));
+            assertEquals(128, second.claim(traceId, 128, 128));
         }
     }
 }

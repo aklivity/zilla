@@ -836,6 +836,21 @@ public class EngineWorker implements EngineContext, Agent
     }
 
     @Override
+    public BudgetCredit supplyCredit(
+        long streamId,
+        long sharedStreamId,
+        boolean ordered)
+    {
+        if (sharedStreamId == NO_BUDGET_ID)
+        {
+            throw new UnsupportedOperationException("unshared per-stream window credit lands in T2");
+        }
+        final FacadeBudgetCredit credit = new FacadeBudgetCredit(creditor, sharedStreamId, ordered);
+        budgetHandles.register(streamId, credit);
+        return credit;
+    }
+
+    @Override
     public MutableDirectBufferEx writeBuffer()
     {
         return writeBuffer;
