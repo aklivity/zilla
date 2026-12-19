@@ -72,9 +72,11 @@ read zilla:data.ext ${kafka:matchDataEx()
                            .merged()
                              .fetch()
                                .key("corr-1")
+                               .header("zilla:status", "-32001")
+                               .header("zilla:message", "Task not found")
                                .build()
                            .build()}
-read '{"code":-32001,"message":"Task not found"}'
+read zilla:data.null
 
 write close
 read closed

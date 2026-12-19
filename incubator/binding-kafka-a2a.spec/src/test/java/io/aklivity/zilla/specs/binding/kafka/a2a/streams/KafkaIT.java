@@ -323,4 +323,103 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message/client",
+        "${kafka}/send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.reply.aborted/client",
+        "${kafka}/send.streaming.message.reply.aborted/server"})
+    public void shouldSendStreamingMessageReplyAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.error/client",
+        "${kafka}/send.streaming.message.error/server"})
+    public void shouldSendStreamingMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.to.task/client",
+        "${kafka}/subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.event.large/client",
+        "${kafka}/send.streaming.message.event.large/server"})
+    public void shouldSendStreamingMessageEventLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.head.small/client",
+        "${kafka}/send.streaming.message.head.small/server"})
+    public void shouldSendStreamingMessageHeadSmall() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.artifact.chunks/client",
+        "${kafka}/send.streaming.message.artifact.chunks/server"})
+    public void shouldSendStreamingMessageArtifactChunks() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.to.task.cancelled/client",
+        "${kafka}/subscribe.to.task.cancelled/server"})
+    public void shouldCancelSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.cancelled/client",
+        "${kafka}/send.streaming.message.cancelled/server"})
+    public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.to.task.terminator.completed/client",
+        "${kafka}/subscribe.to.task.terminator.completed/server"})
+    public void shouldIgnoreTerminatorAfterCompletedStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/terminator.unmatched/client",
+        "${kafka}/terminator.unmatched/server"})
+    public void shouldIgnoreTerminatorWithoutStream() throws Exception
+    {
+        k3po.finish();
+    }
 }

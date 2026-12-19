@@ -205,10 +205,7 @@
                                                             "ListTasks",
                                                             "CancelTask",
                                                             "SubscribeToTask",
-                                                            "CreateTaskPushNotificationConfig",
-                                                            "GetTaskPushNotificationConfig",
-                                                            "ListTaskPushNotificationConfigs",
-                                                            "DeleteTaskPushNotificationConfig"
+                                                            "GetTaskPushNotificationConfig"
                                                         ]
                                                     },
                                                     {
@@ -222,10 +219,7 @@
                                                                 "ListTasks",
                                                                 "CancelTask",
                                                                 "SubscribeToTask",
-                                                                "CreateTaskPushNotificationConfig",
-                                                                "GetTaskPushNotificationConfig",
-                                                                "ListTaskPushNotificationConfigs",
-                                                                "DeleteTaskPushNotificationConfig"
+                                                                "GetTaskPushNotificationConfig"
                                                             ]
                                                         }
                                                     }
