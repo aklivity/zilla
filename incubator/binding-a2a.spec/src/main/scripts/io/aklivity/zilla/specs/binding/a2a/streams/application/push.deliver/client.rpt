@@ -22,17 +22,25 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .createTaskPushNotificationConfig()
+                           .getTask()
                                .taskId("t-1")
-                               .contentLength(163)
+                               .contentLength(12)
                                .build()
                            .build()}
 
 connected
 
-write '{"taskId":"t-1","configId":"c-1","config":{"url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}}'
+write '{"id":"t-1"}'
 
-read '{"id":"c-1","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}'
+read zilla:data.ext ${a2a:matchDataEx()
+                         .typeId(zilla:id("a2a"))
+                         .task()
+                             .taskId("t-1")
+                             .contextId("c-1")
+                             .state("WORKING")
+                             .build()
+                         .build()}
+read '{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}'
 
 read closed
 

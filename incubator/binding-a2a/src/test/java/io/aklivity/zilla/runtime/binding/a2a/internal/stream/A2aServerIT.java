@@ -23,6 +23,7 @@ import org.junit.rules.DisableOnDebug;
 import org.junit.rules.TestRule;
 import org.junit.rules.Timeout;
 
+import io.aklivity.k3po.runtime.junit.annotation.ScriptProperty;
 import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
@@ -593,8 +594,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.delete.yaml")
     @Specification({
-        "${net}/delete.task.push.notification.config/client",
-        "${app}/delete.task.push.notification.config/server"})
+        "${net}/delete.task.push.notification.config/client"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldDeleteTaskPushNotificationConfig() throws Exception
     {
@@ -891,7 +891,7 @@ public class A2aServerIT
     @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/create.task.push.notification.config.get/client",
-        "${app}/create.task.push.notification.config/server"})
+        "${app}/create.task.push.notification.config.subscribe/server"})
     public void shouldGetCreatedTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
@@ -972,8 +972,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.principal.delete.yaml")
     @Specification({
-        "${net}/push.principal.delete.owner/client",
-        "${app}/push.principal.delete.owner/server"})
+        "${net}/push.principal.delete.owner/client"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldPushPrincipalDeleteOwner() throws Exception
     {
@@ -1006,6 +1005,39 @@ public class A2aServerIT
         "${net}/create.task.push.notification.config.secured/client",
         "${app}/create.task.push.notification.config.subscribe.secured/server"})
     public void shouldCreateTaskPushNotificationConfigSecuredWithServerSubscribe() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.failed.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.task.not.found/client",
+        "${app}/create.task.push.notification.config.task.not.found/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigTaskNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.subscribe.unsupported/client",
+        "${app}/create.task.push.notification.config.subscribe.unsupported/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldRejectCreateTaskPushNotificationConfigSubscribeUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.create.denied.yaml")
+    @Specification({
+        "${net}/push.principal.create.denied/client",
+        "${app}/create.task.push.notification.config.task.not.found/server"})
+    @ScriptProperty("authorization 1L")
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldRejectPushPrincipalCreateDenied() throws Exception
     {
         k3po.finish();
     }

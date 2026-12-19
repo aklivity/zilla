@@ -1232,4 +1232,31 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/create.task.push.notification.config.task.not.found/client",
+        "${net}/create.task.push.notification.config.task.not.found/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigTaskNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/create.task.push.notification.config.subscribe.unsupported/client",
+        "${net}/create.task.push.notification.config.subscribe.unsupported/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigSubscribeUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.principal.create.denied/client",
+        "${net}/push.principal.create.denied/server"})
+    public void shouldRejectPushPrincipalCreateDenied() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -42,6 +42,7 @@ import jakarta.json.JsonString;
 import jakarta.json.JsonValue;
 
 import io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration;
+import io.aklivity.zilla.runtime.binding.a2a.internal.A2aError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushDeletion;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistration;
@@ -165,20 +166,60 @@ final class A2aServerPushFactory
         this.rosterKey = NODE_KEY_PREFIX + instanceId + KEY_SEPARATOR + context.index();
     }
 
-    void register(
+    void create(
         A2aBindingConfig binding,
         A2aPushRegistration registration,
-        Runnable registered)
+        Runnable created,
+        Consumer<A2aPushFailure> failed)
+    {
+        final String cfgKey = cfgKey(registration.agent(), registration.taskId());
+        final String taskKey = taskKey(binding, cfgKey);
+
+        binding.pushStore.get(cfgKey, (key, value) ->
+        {
+            final A2aPushTask known = tasks.get(taskKey);
+            final A2aPushTask task = known != null
+                ? known
+                : tasks.computeIfAbsent(taskKey,
+                    k -> new A2aPushTask(binding, registration.agent(), registration.taskId(), cfgKey));
+
+            if (known == null)
+            {
+                task.targets = targetsOf(arrayOf(value));
+            }
+
+            task.establish(new A2aPushAwaiter(() -> persist(binding, registration, task, created), failed));
+        });
+    }
+
+    private void persist(
+        A2aBindingConfig binding,
+        A2aPushRegistration registration,
+        A2aPushTask task,
+        Runnable persisted)
     {
         final StoreHandler store = binding.pushStore;
-        final String cfgKey = cfgKey(registration.agent(), registration.taskId());
+        final String cfgKey = task.cfgKey;
 
         store.get(cfgKey, (key, value) ->
         {
             final JsonArray configs = merge(value, registration);
 
-            store.put(cfgKey, configs.toString(), null, k -> enroll(binding, registration, cfgKey, configs, registered));
+            store.put(cfgKey, configs.toString(), null, k ->
+                store.get(rosterKey, (rosterEntry, rosterValue) ->
+                    store.put(rosterKey, enrolled(rosterValue, cfgKey).toString(), null, r ->
+                    {
+                        task.targets = targetsOf(configs);
+                        task.onTargets();
+                        persisted.run();
+                    })));
         });
+    }
+
+    static JsonObject configOf(
+        A2aPushRegistration registration)
+    {
+        return configOf(registration.taskId(), entryOf(registration));
     }
 
     void read(
@@ -465,31 +506,10 @@ final class A2aServerPushFactory
             {
                 if (value != null)
                 {
-                    open(binding, agent.isEmpty() ? null : agent, taskId, cfgKey, arrayOf(value), false);
+                    open(binding, agent.isEmpty() ? null : agent, taskId, cfgKey, arrayOf(value));
                 }
             });
         }
-    }
-
-    private void enroll(
-        A2aBindingConfig binding,
-        A2aPushRegistration registration,
-        String cfgKey,
-        JsonArray configs,
-        Runnable registered)
-    {
-        final StoreHandler store = binding.pushStore;
-
-        store.get(rosterKey, (key, value) ->
-        {
-            final JsonArray roster = enrolled(value, cfgKey);
-
-            store.put(rosterKey, roster.toString(), null, k ->
-            {
-                open(binding, registration.agent(), registration.taskId(), cfgKey, configs, true);
-                registered.run();
-            });
-        });
     }
 
     private void open(
@@ -497,14 +517,13 @@ final class A2aServerPushFactory
         String agent,
         String taskId,
         String cfgKey,
-        JsonArray configs,
-        boolean takeover)
+        JsonArray configs)
     {
         final A2aPushTask task = tasks.computeIfAbsent(taskKey(binding, cfgKey),
             k -> new A2aPushTask(binding, agent, taskId, cfgKey));
 
         task.targets = targetsOf(configs);
-        task.open(takeover);
+        task.open(false);
     }
 
     private static String taskKey(
@@ -537,6 +556,12 @@ final class A2aServerPushFactory
             }
         }
 
+        return configs.add(entryOf(registration)).build();
+    }
+
+    private static JsonObject entryOf(
+        A2aPushRegistration registration)
+    {
         final JsonObjectBuilder entry = Json.createObjectBuilder()
             .add("id", registration.configId())
             .add("url", registration.webhook());
@@ -561,7 +586,7 @@ final class A2aServerPushFactory
             entry.add("principal", registration.principal());
         }
 
-        return configs.add(entry).build();
+        return entry.build();
     }
 
     private static boolean ownedBy(
@@ -711,6 +736,18 @@ final class A2aServerPushFactory
         return host;
     }
 
+    record A2aPushFailure(
+        int code,
+        String message)
+    {
+    }
+
+    private record A2aPushAwaiter(
+        Runnable established,
+        Consumer<A2aPushFailure> failed)
+    {
+    }
+
     private final class A2aPushTask
     {
         private final A2aBindingConfig binding;
@@ -718,6 +755,8 @@ final class A2aServerPushFactory
         private final String taskId;
         private final String cfgKey;
         private final String ownKey;
+
+        private final List<A2aPushAwaiter> awaiters = new ArrayList<>();
 
         private List<A2aPushTarget> targets = List.of();
         private A2aPushSubscribe subscribe;
@@ -749,6 +788,62 @@ final class A2aServerPushFactory
             {
                 ownership = OWNERSHIP_CLAIMING;
                 claim(takeover);
+            }
+        }
+
+        private void establish(
+            A2aPushAwaiter awaiter)
+        {
+            if (subscribe != null && StreamState.replyOpening(subscribe.state) && !StreamState.replyClosed(subscribe.state))
+            {
+                awaiter.established().run();
+            }
+            else
+            {
+                awaiters.add(awaiter);
+                open(true);
+            }
+        }
+
+        private void onEstablished()
+        {
+            final List<A2aPushAwaiter> established = List.copyOf(awaiters);
+
+            awaiters.clear();
+            established.forEach(awaiter -> awaiter.established().run());
+        }
+
+        private void refuse(
+            A2aPushFailure failure)
+        {
+            final List<A2aPushAwaiter> refused = List.copyOf(awaiters);
+
+            awaiters.clear();
+            refused.forEach(awaiter -> awaiter.failed().accept(failure));
+        }
+
+        private void onTargets()
+        {
+            if (subscribe != null && StreamState.replyOpening(subscribe.state) && !StreamState.replyClosed(subscribe.state))
+            {
+                subscribe.grantWindow(context.supplyTraceId());
+            }
+        }
+
+        private void abandon(
+            long traceId)
+        {
+            tasks.remove(taskKey(binding, cfgKey));
+            stop(traceId);
+
+            final String token = ownerToken;
+
+            ownerToken = null;
+            ownership = OWNERSHIP_IDLE;
+
+            if (token != null)
+            {
+                binding.pushStore.delete(ownKey, deleted -> binding.pushStore.unlock(ownKey, token, unlocked -> {}));
             }
         }
 
@@ -802,10 +897,22 @@ final class A2aServerPushFactory
         private void retryClaim(
             boolean takeover)
         {
-            claimDelay = claimDelay == 0L
-                ? config.pushLeaseRetry().toMillis()
-                : Math.min(claimDelay * 2L, config.pushLeaseTtl().toMillis());
-            claimId = context.signaler().signalAt(context.clock().millis() + claimDelay, 0, id -> claim(takeover));
+            if (takeover)
+            {
+                refuse(new A2aPushFailure(A2aError.INTERNAL_ERROR.code(), A2aError.INTERNAL_ERROR.message()));
+            }
+
+            if (takeover && targets.isEmpty())
+            {
+                abandon(context.supplyTraceId());
+            }
+            else
+            {
+                claimDelay = claimDelay == 0L
+                    ? config.pushLeaseRetry().toMillis()
+                    : Math.min(claimDelay * 2L, config.pushLeaseTtl().toMillis());
+                claimId = context.signaler().signalAt(context.clock().millis() + claimDelay, 0, id -> claim(takeover));
+            }
         }
 
         private void onOwned(
@@ -920,6 +1027,7 @@ final class A2aServerPushFactory
 
             if (closing)
             {
+                refuse(new A2aPushFailure(A2aError.INTERNAL_ERROR.code(), A2aError.INTERNAL_ERROR.message()));
                 stop(context.supplyTraceId());
 
                 if (ownerToken != null)
@@ -935,14 +1043,25 @@ final class A2aServerPushFactory
             return closing;
         }
 
-        private void onSubscribeClosed()
+        private void onSubscribeClosed(
+            long traceId,
+            A2aPushFailure failure)
         {
             subscribe = null;
 
-            final long delay = config.pushDeliveryBackoff().toMillis() << Math.min(attempts, config.pushDeliveryRetries());
+            refuse(failure);
 
-            attempts++;
-            retryId = context.signaler().signalAt(context.clock().millis() + delay, 0, id -> onRetry());
+            if (targets.isEmpty())
+            {
+                abandon(traceId);
+            }
+            else
+            {
+                final long delay = config.pushDeliveryBackoff().toMillis() << Math.min(attempts, config.pushDeliveryRetries());
+
+                attempts++;
+                retryId = context.signaler().signalAt(context.clock().millis() + delay, 0, id -> onRetry());
+            }
         }
 
         private void onRetry()
@@ -1151,11 +1270,27 @@ final class A2aServerPushFactory
         private void onClosed(
             long traceId)
         {
+            onClosed(traceId, new A2aPushFailure(A2aError.TASK_NOT_FOUND.code(), A2aError.TASK_NOT_FOUND.message()));
+        }
+
+        private void onClosed(
+            long traceId,
+            A2aPushFailure failure)
+        {
             cleanup(traceId);
 
             if (task.subscribe == this)
             {
-                task.onSubscribeClosed();
+                task.onSubscribeClosed(traceId, failure);
+            }
+        }
+
+        private void grantWindow(
+            long traceId)
+        {
+            if (!StreamState.replyOpened(state))
+            {
+                doAppWindow(traceId);
             }
         }
 
@@ -1208,7 +1343,15 @@ final class A2aServerPushFactory
             replyAck = begin.acknowledge();
             replyMax = decodeMax;
 
-            doAppWindow(begin.traceId());
+            if (task.subscribe == this)
+            {
+                task.onEstablished();
+            }
+
+            if (!task.targets.isEmpty())
+            {
+                grantWindow(begin.traceId());
+            }
         }
 
         private void onAppData(
@@ -1396,16 +1539,20 @@ final class A2aServerPushFactory
             final long traceId = reset.traceId();
             final OctetsFW extension = reset.extension();
             final A2aResetExFW resetEx = extension.sizeof() > 0 ? extension.get(a2aResetExRO::tryWrap) : null;
-            final boolean stale = resetEx != null && resetEx.kind() == A2aResetExFW.KIND_ERROR &&
-                resetEx.error().code() == ERROR_CODE_TERMINAL;
+            final boolean error = resetEx != null && resetEx.kind() == A2aResetExFW.KIND_ERROR;
+            final boolean stale = error && resetEx.error().code() == ERROR_CODE_TERMINAL;
+            final A2aPushFailure failure = error
+                ? new A2aPushFailure(resetEx.error().code(), resetEx.error().message().asString())
+                : new A2aPushFailure(A2aError.TASK_NOT_FOUND.code(), A2aError.TASK_NOT_FOUND.message());
 
             if (stale)
             {
+                task.refuse(failure);
                 task.onFinished(traceId, () -> {});
             }
             else
             {
-                onClosed(traceId);
+                onClosed(traceId, failure);
             }
         }
     }

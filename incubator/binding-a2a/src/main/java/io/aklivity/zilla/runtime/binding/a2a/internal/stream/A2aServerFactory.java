@@ -227,6 +227,7 @@ public final class A2aServerFactory implements A2aStreamFactory
     private final A2aReplyEnd endReplyJson = this::endReplyJson;
     private final A2aReplyEnd endReplyEvents = this::endReplyEvents;
     private final A2aReplyEnd endReplyTranslated = this::endReplyTranslated;
+    private final A2aReplyEnd endReplyPushRegistered = this::endReplyPushRegistered;
 
     private final A2aServerStart startRpc = this::startRpc;
     private final A2aServerStart startCard = this::startCard;
@@ -1354,7 +1355,11 @@ public final class A2aServerFactory implements A2aStreamFactory
             else
             {
                 byte[] body = null;
-                if (operation.content() && params != null)
+                if (registration != null)
+                {
+                    body = Json.createObjectBuilder().add("id", routed.taskId()).build().toString().getBytes(UTF_8);
+                }
+                else if (operation.content() && params != null)
                 {
                     if (routed.body() != null)
                     {
@@ -1398,7 +1403,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     {
                         if (found)
                         {
-                            forward.run();
+                            push.unregister(binding, pushDeletion, () -> doEncodeResult(traceId, authorization, JsonValue.NULL));
                         }
                         else if (!StreamState.replyClosed(state))
                         {
@@ -1754,7 +1759,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 });
                 break;
             case CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
-                builder.createTaskPushNotificationConfig(b ->
+                builder.getTask(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
@@ -2437,6 +2442,11 @@ public final class A2aServerFactory implements A2aStreamFactory
                 parser = createReplyParser();
                 this.decoder = decodeReplyTranslated;
                 this.replyEnd = endReplyTranslated;
+            }
+            else if (server.pushRegistration != null)
+            {
+                this.decoder = decodeReplyIgnore;
+                this.replyEnd = endReplyPushRegistered;
             }
             else if (server.operation.streaming())
             {
@@ -3200,20 +3210,21 @@ public final class A2aServerFactory implements A2aStreamFactory
         long traceId,
         long authorization)
     {
-        final Runnable respond = () -> server.doEncodeResponseEnd(traceId, authorization);
+        server.doEncodeResponseEnd(traceId, authorization);
+    }
 
-        if (server.pushRegistration != null)
-        {
-            push.register(server.binding, server.pushRegistration, respond);
-        }
-        else if (server.pushDeletion != null)
-        {
-            push.unregister(server.binding, server.pushDeletion, respond);
-        }
-        else
-        {
-            respond.run();
-        }
+    private void endReplyPushRegistered(
+        A2aStream stream,
+        long traceId,
+        long authorization)
+    {
+        final A2aServer server = stream.server;
+        final A2aPushRegistration registration = server.pushRegistration;
+
+        push.create(server.binding, registration,
+            () -> server.doEncodeResult(traceId, authorization, A2aServerPushFactory.configOf(registration)),
+            failure -> server.doEncodeResponseError(traceId, authorization, failure.code(), failure.message(),
+                server.idOrNull()));
     }
 
     private int decodeReplyEventStart(

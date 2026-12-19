@@ -740,15 +740,6 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.principal.delete.owner/client",
-        "${app}/push.principal.delete.owner/server"})
-    public void shouldPushPrincipalDeleteOwner() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/push.principal.create/client",
         "${app}/push.principal.create/server"})
     public void shouldPushPrincipalCreate() throws Exception
@@ -977,6 +968,24 @@ public class ApplicationIT
         "${app}/send.message.push.payload.too.large/client",
         "${app}/send.message.push.payload.too.large/server"})
     public void shouldRejectSendMessagePushPayloadTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.task.not.found/client",
+        "${app}/create.task.push.notification.config.task.not.found/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigTaskNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.subscribe.unsupported/client",
+        "${app}/create.task.push.notification.config.subscribe.unsupported/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigSubscribeUnsupported() throws Exception
     {
         k3po.finish();
     }

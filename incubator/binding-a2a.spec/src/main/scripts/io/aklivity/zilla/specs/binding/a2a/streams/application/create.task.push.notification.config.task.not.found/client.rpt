@@ -13,7 +13,7 @@
 # specific language governing permissions and limitations under the License.
 #
 
-property authorization 1L
+property authorization 0L
 
 connect "zilla://streams/app0"
         option zilla:window 8192
@@ -22,16 +22,22 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .deleteTaskPushNotificationConfig()
+                           .getTask()
                                .taskId("t-1")
-                               .contentLength(27)
+                               .contentLength(12)
                                .build()
                            .build()}
 
 connected
 
-write '{"taskId":"t-1","id":"c-1"}'
+write '{"id":"t-1"}'
 
-read closed
+read zilla:reset.ext ${a2a:matchResetEx()
+                           .typeId(zilla:id("a2a"))
+                           .error()
+                               .code(-32001)
+                               .message("Task not found")
+                               .build()
+                           .build()}
 
-write close
+write aborted

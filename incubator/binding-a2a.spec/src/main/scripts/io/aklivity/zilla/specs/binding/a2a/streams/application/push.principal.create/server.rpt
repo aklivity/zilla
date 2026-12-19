@@ -26,21 +26,50 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .createTaskPushNotificationConfig()
+                          .getTask()
                               .taskId("t-1")
-                              .contentLength(163)
+                              .contentLength(12)
                               .build()
                           .build()}
 
 connected
 
-read '{"taskId":"t-1","configId":"c-1","config":{"url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}}'
+read '{"id":"t-1"}'
 
 write flush
 
-write '{"id":"c-1","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}'
+write zilla:data.ext ${a2a:dataEx()
+                          .typeId(zilla:id("a2a"))
+                          .task()
+                              .taskId("t-1")
+                              .contextId("c-1")
+                              .state("WORKING")
+                              .build()
+                          .build()}
+write '{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}'
 write flush
 
 write close
 
 read closed
+
+accept ${serverAddress}
+       option zilla:window 8192
+       option zilla:transmission "half-duplex"
+       option zilla:authorization 0L
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .subscribeToTask()
+                              .taskId("t-1")
+                              .contentLength(12)
+                              .build()
+                          .build()}
+
+connected
+
+read '{"id":"t-1"}'
+
+write flush
