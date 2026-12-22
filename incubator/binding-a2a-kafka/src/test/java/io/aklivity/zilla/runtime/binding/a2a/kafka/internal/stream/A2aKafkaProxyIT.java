@@ -273,4 +273,94 @@ public class A2aKafkaProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message/client",
+        "${kafka}/send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.error/client",
+        "${kafka}/send.streaming.message.error/server"})
+    public void shouldSendStreamingMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.error.first/client",
+        "${kafka}/send.streaming.message.error.first/server"})
+    public void shouldSendStreamingMessageErrorFirst() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/subscribe.to.task/client",
+        "${kafka}/subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.event.large/client",
+        "${kafka}/send.streaming.message.event.large/server"})
+    public void shouldSendStreamingMessageEventLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.head.small/client",
+        "${kafka}/send.streaming.message.head.small/server"})
+    public void shouldSendStreamingMessageHeadSmall() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.artifact.chunks/client",
+        "${kafka}/send.streaming.message.artifact.chunks/server"})
+    public void shouldSendStreamingMessageArtifactChunks() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.cancelled/client",
+        "${kafka}/subscribe.to.task.cancelled/server"})
+    public void shouldCancelSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.cancelled/client",
+        "${kafka}/send.streaming.message.cancelled/server"})
+    public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
 }

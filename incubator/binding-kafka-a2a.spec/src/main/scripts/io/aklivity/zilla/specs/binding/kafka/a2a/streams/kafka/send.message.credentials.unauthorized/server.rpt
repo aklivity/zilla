@@ -84,9 +84,11 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .partition(-1, -1)
                                .key("corr-1")
                                .header("zilla:correlation-id", "corr-1")
+                               .header("zilla:status", "-32000")
+                               .header("zilla:message", "Unauthorized")
                                .build()
                            .build()}
-read '{"code":-32000,"message":"Unauthorized"}'
+read zilla:data.null
 
 read closed
 write close

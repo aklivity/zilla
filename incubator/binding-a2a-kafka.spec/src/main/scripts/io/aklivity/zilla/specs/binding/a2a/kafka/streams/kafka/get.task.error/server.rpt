@@ -74,10 +74,11 @@ write zilla:data.ext ${kafka:dataEx()
                                 .partition(0, 1, 2)
                                 .progress(0, 2)
                                 .key("corr-1")
+                                .header("zilla:status", "-32001")
+                                .header("zilla:message", "Task not found")
                                 .build()
                             .build()}
-write '{"code":-32001,"message":"Task not found"}'
-write flush
+write zilla:data.null
 
 read closed
 write close

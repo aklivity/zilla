@@ -427,4 +427,114 @@ public class KafkaA2aRemoteServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message/server",
+        "${app}/send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.reply.aborted/server",
+        "${app}/send.streaming.message.reply.aborted/server"})
+    public void shouldSendStreamingMessageReplyAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.error/server",
+        "${app}/send.streaming.message.error/server"})
+    public void shouldSendStreamingMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/subscribe.to.task/server",
+        "${app}/subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.event.large/server",
+        "${app}/send.streaming.message.event.large/server"})
+    public void shouldSendStreamingMessageEventLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.head.small/server",
+        "${app}/send.streaming.message.head.small/server"})
+    public void shouldSendStreamingMessageHeadSmall() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.artifact.chunks/server",
+        "${app}/send.streaming.message.artifact.chunks/server"})
+    public void shouldSendStreamingMessageArtifactChunks() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/subscribe.to.task.cancelled/server",
+        "${app}/subscribe.to.task.cancelled/server"})
+    public void shouldCancelSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.cancelled/server",
+        "${app}/send.streaming.message.cancelled/server"})
+    public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/subscribe.to.task.terminator.completed/server",
+        "${app}/subscribe.to.task/server"})
+    public void shouldIgnoreTerminatorAfterCompletedStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/terminator.unmatched/server",
+        "${app}/subscribe.to.task/server"})
+    public void shouldIgnoreTerminatorWithoutStream() throws Exception
+    {
+        k3po.finish();
+    }
 }

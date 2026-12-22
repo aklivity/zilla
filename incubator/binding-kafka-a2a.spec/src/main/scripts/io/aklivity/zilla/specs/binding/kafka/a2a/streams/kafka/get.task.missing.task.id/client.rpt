@@ -80,10 +80,11 @@ write zilla:data.ext ${kafka:dataEx()
                                 .partition(-1, -1)
                                 .key("corr-1")
                                 .header("zilla:correlation-id", "corr-1")
+                                .header("zilla:status", "-32600")
+                                .header("zilla:message", "Invalid Request")
                                 .build()
                             .build()}
-write '{"code":-32600,"message":"Invalid Request"}'
-write flush
+write zilla:data.null
 
 write close
 read closed
