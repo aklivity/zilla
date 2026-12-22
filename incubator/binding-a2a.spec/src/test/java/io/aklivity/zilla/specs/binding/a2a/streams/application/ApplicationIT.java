@@ -740,15 +740,6 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.principal.delete.owner/client",
-        "${app}/push.principal.delete.owner/server"})
-    public void shouldPushPrincipalDeleteOwner() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/push.principal.create/client",
         "${app}/push.principal.create/server"})
     public void shouldPushPrincipalCreate() throws Exception
@@ -857,9 +848,27 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/create.task.push.notification.config.forwarded/client",
-        "${app}/create.task.push.notification.config.forwarded/server"})
-    public void shouldCreateTaskPushNotificationConfigForwarded() throws Exception
+        "${app}/push.callback.token.invalid/client",
+        "${app}/push.callback.token.invalid/server"})
+    public void shouldRejectCallbackTokenInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task.carrier.close/client",
+        "${app}/subscribe.to.task.carrier.close/server"})
+    public void shouldCloseSubscribeToTaskCarrier() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task.carrier.register.failed/client",
+        "${app}/subscribe.to.task.carrier.register.failed/server"})
+    public void shouldRejectSubscribeToTaskCarrierRegisterFailed() throws Exception
     {
         k3po.finish();
     }
@@ -896,33 +905,6 @@ public class ApplicationIT
         "${app}/push.callback.redirect/client",
         "${app}/push.callback.redirect/server"})
     public void shouldRedirectCallback() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/delete.task.push.notification.config.forwarded/client",
-        "${app}/delete.task.push.notification.config.forwarded/server"})
-    public void shouldDeleteTaskPushNotificationConfigForwarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/create.task.push.notification.config.again/client",
-        "${app}/create.task.push.notification.config.again/server"})
-    public void shouldCreateTaskPushNotificationConfigAgain() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/create.task.push.notification.config.failed/client",
-        "${app}/create.task.push.notification.config.failed/server"})
-    public void shouldFailCreateTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -974,24 +956,6 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/send.message.push.inline.task/client",
-        "${app}/send.message.push.inline.task/server"})
-    public void shouldSendMessagePushInlineTask() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.message.push.inline.contended/client",
-        "${app}/send.message.push.inline.contended/server"})
-    public void shouldSendMessagePushInlineContended() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/send.message.push.inline.streaming/client",
         "${app}/send.message.push.inline.streaming/server"})
     public void shouldSendMessagePushInlineStreaming() throws Exception
@@ -1004,6 +968,249 @@ public class ApplicationIT
         "${app}/send.message.push.payload.too.large/client",
         "${app}/send.message.push.payload.too.large/server"})
     public void shouldRejectSendMessagePushPayloadTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.task.not.found/client",
+        "${app}/create.task.push.notification.config.task.not.found/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigTaskNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.subscribe.unsupported/client",
+        "${app}/create.task.push.notification.config.subscribe.unsupported/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigSubscribeUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.subscribe.aborted/client",
+        "${app}/create.task.push.notification.config.subscribe.aborted/server"})
+    public void shouldCreateTaskPushNotificationConfigSubscribeAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.joined.denied/client",
+        "${app}/create.task.push.notification.config.joined.denied/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigJoinedDenied() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.subscribe.secured.reopened/client",
+        "${app}/create.task.push.notification.config.subscribe.secured.reopened/server"})
+    public void shouldCreateTaskPushNotificationConfigSubscribeSecuredReopened() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.deliver.secured/client",
+        "${app}/push.deliver.secured/server"})
+    public void shouldDeliverPushSecured() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task.carrier.unauthorized/client",
+        "${app}/subscribe.to.task.carrier.unauthorized/server"})
+    public void shouldRejectSubscribeToTaskCarrierUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task.carrier.delete.rejected/client",
+        "${app}/subscribe.to.task.carrier.delete.rejected/server"})
+    public void shouldCloseSubscribeToTaskCarrierWhenDeleteRejected() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push/client",
+        "${app}/send.message.inline.push/server"})
+    public void shouldSendMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.split/client",
+        "${app}/send.message.inline.push.split/server"})
+    public void shouldSendMessageInlinePushSplit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.empty/client",
+        "${app}/send.message.inline.push.empty/server"})
+    public void shouldSendMessageInlinePushEmpty() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.message.only/client",
+        "${app}/send.message.inline.push.message.only/server"})
+    public void shouldSendMessageInlinePushMessageOnly() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.secured/client",
+        "${app}/send.message.inline.push.secured/server"})
+    public void shouldSendMessageInlinePushSecured() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.too.large/client",
+        "${app}/send.message.inline.push.too.large/server"})
+    public void shouldRejectSendMessageInlinePushTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.inline.push/client",
+        "${app}/send.streaming.message.inline.push/server"})
+    public void shouldSendStreamingMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.large/client",
+        "${app}/send.message.push.large/server"})
+    public void shouldSendMessagePushLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.window/client",
+        "${app}/send.message.inline.push.window/server"})
+    public void shouldSendMessageInlinePushWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.reopen.caller/client",
+        "${app}/push.reopen.caller/server"})
+    public void shouldPushReopenCaller() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.reopen.caller.next/client",
+        "${app}/push.reopen.caller.next/server"})
+    public void shouldPushReopenCallerNext() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.reopen.caller.deleted/client",
+        "${app}/push.reopen.caller.deleted/server"})
+    public void shouldPushReopenCallerDeleted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.blocked/client",
+        "${app}/send.message.inline.push.blocked/server"})
+    public void shouldSendMessageInlinePushBlocked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.invalid/client",
+        "${app}/send.message.inline.push.invalid/server"})
+    public void shouldSendMessageInlinePushInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.subscribe.denied/client",
+        "${app}/send.message.inline.push.subscribe.denied/server"})
+    public void shouldSendMessageInlinePushSubscribeDenied() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.terminal/client",
+        "${app}/send.message.inline.push.terminal/server"})
+    public void shouldSendMessageInlinePushTerminal() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.terminal.failed/client",
+        "${app}/send.message.inline.push.terminal.failed/server"})
+    public void shouldSendMessageInlinePushTerminalFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.terminal.working/client",
+        "${app}/send.message.inline.push.terminal.working/server"})
+    public void shouldSendMessageInlinePushTerminalWorking() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.inline.push.terminal/client",
+        "${app}/send.streaming.message.inline.push.terminal/server"})
+    public void shouldSendStreamingMessageInlinePushTerminal() throws Exception
     {
         k3po.finish();
     }

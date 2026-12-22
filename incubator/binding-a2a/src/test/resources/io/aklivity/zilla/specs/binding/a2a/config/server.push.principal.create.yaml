@@ -35,15 +35,15 @@ stores:
         a2a/push/cfg//t-2: '[{"id":"c-1","url":"https://client.example.com/legacy","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}]'
       assertions:
         - op: put
-          key: a2a/push/cfg//t-1
-          value: '[{"id":"c-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice"},{"id":"c-2","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob"},{"id":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"bob"}]'
-        - op: put
-          key: a2a/push/node/node-1/0
-          value: '["a2a/push/cfg//t-1"]'
-        - op: put
           key: a2a/push/own//t-1
           value: 'regex:\{"instanceId":"node-1","worker":0,"affinity":\d+,"token":"[0-9a-f-]+","rosters":\["a2a/push/node/node-1/0"\]\}'
           ttl: PT30S
+        - op: put
+          key: a2a/push/cfg//t-1
+          value: '[{"id":"c-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice"},{"id":"c-2","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob"},{"id":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"bob","caller":"token-b"}]'
+        - op: put
+          key: a2a/push/node/node-1/0
+          value: '["a2a/push/cfg//t-1"]'
         - op: touch
           key: a2a/push/own//t-1
           ttl: PT0.1S

@@ -26,29 +26,6 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .createTaskPushNotificationConfig()
-                              .taskId("t-1")
-                              .contentLength(165)
-                              .build()
-                          .build()}
-
-connected
-
-read '{"taskId":"t-1","configId":"c-1","config":{"url":"https://internal.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}}'
-
-write flush
-
-write '{"id":"c-1","taskId":"t-1","url":"https://internal.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}'
-write flush
-
-write close
-
-read closed
-
-accepted
-
-read zilla:begin.ext ${a2a:matchBeginEx()
-                          .typeId(zilla:id("a2a"))
                           .subscribeToTask()
                               .taskId("t-1")
                               .contentLength(12)

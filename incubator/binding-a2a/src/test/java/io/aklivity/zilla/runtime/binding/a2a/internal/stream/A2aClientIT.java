@@ -57,6 +57,8 @@ public class A2aClientIT
         .external("net0")
         .clean();
 
+    private static final AtomicInteger MINTED = new AtomicInteger();
+
     private final AtomicInteger deauthorized = new AtomicInteger();
 
     @Rule
@@ -65,6 +67,7 @@ public class A2aClientIT
     @Before
     public void trackDeauthorized()
     {
+        MINTED.set(0);
         TestGuardHandler.onDeauthorized = deauthorized::incrementAndGet;
     }
 
@@ -610,29 +613,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/create.task.push.notification.config.slug/client",
-        "${net}/discover.create.task.push.notification.config.streaming/server"})
-    public void shouldCreateTaskPushNotificationConfigStreaming() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.mint.yaml")
-    @Specification({
-        "${app}/create.task.push.notification.config.forwarded/client",
-        "${net}/discover.create.task.push.notification.config.forwarded/server"})
-    public void shouldCreateTaskPushNotificationConfigForwarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.contended.yaml")
-    @Specification({
-        "${app}/create.task.push.notification.config.slug/client",
-        "${net}/discover.create.task.push.notification.config.contended/server"})
-    public void shouldCreateTaskPushNotificationConfigContended() throws Exception
+        "${app}/push.callback/client",
+        "${net}/discover.subscribe.to.task.carrier/server"})
+    public void shouldCallbackPush() throws Exception
     {
         k3po.finish();
     }
@@ -640,9 +623,65 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/push.callback/client",
-        "${net}/discover.subscribe.to.task.carrier/server"})
-    public void shouldCallbackPush() throws Exception
+        "${app}/push.callback.token.invalid/client",
+        "${net}/discover.subscribe.to.task.carrier.close/server"})
+    public void shouldRejectCallbackTokenInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.carrier.close/client",
+        "${net}/discover.subscribe.to.task.carrier.close/server"})
+    public void shouldDeregisterCarrierWhenSubscribeCloses() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.carrier.register.failed/client",
+        "${net}/discover.subscribe.to.task.carrier.register.failed/server"})
+    public void shouldRejectSubscribeToTaskCarrierRegisterFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/create.task.push.notification.config.not.supported/client"})
+    public void shouldRejectCreateTaskPushNotificationConfigNotSupportedWithPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/get.task.push.notification.config.not.supported/client"})
+    public void shouldRejectGetTaskPushNotificationConfigNotSupportedWithPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/list.task.push.notification.configs.not.supported/client"})
+    public void shouldRejectListTaskPushNotificationConfigsNotSupportedWithPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/delete.task.push.notification.config.not.supported/client"})
+    public void shouldRejectDeleteTaskPushNotificationConfigNotSupportedWithPush() throws Exception
     {
         k3po.finish();
     }
@@ -676,91 +715,11 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.again.yaml")
-    @Specification({
-        "${app}/create.task.push.notification.config.again/client",
-        "${net}/discover.create.task.push.notification.config.again/server"})
-    public void shouldCreateTaskPushNotificationConfigAgain() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.failed.yaml")
-    @Specification({
-        "${app}/create.task.push.notification.config.failed/client",
-        "${net}/discover.create.task.push.notification.config.failed/server"})
-    public void shouldReleasePushTaskWhenCreateFails() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
     @Configuration("client.push.yaml")
-    @Specification({
-        "${app}/delete.task.push.notification.config.forwarded/client",
-        "${net}/discover.delete.task.push.notification.config.forwarded/server"})
-    public void shouldDeleteTaskPushNotificationConfigForwarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.yaml")
-    @Specification({
-        "${app}/get.task.push.notification.config/client",
-        "${net}/discover.get.task.push.notification.config/server"})
-    public void shouldForwardGetTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.yaml")
-    @Specification({
-        "${app}/list.task.push.notification.configs/client",
-        "${net}/discover.list.task.push.notification.configs/server"})
-    public void shouldForwardListTaskPushNotificationConfigs() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.yaml")
-    @Specification({
-        "${app}/delete.task.push.notification.config/client",
-        "${net}/discover.delete.task.push.notification.config/server"})
-    public void shouldForwardDeleteTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.inline.yaml")
     @Specification({
         "${app}/send.message.push.inline/client",
         "${net}/discover.send.message.push.inline/server"})
     public void shouldSendMessagePushInline() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.inline.yaml")
-    @Specification({
-        "${app}/send.message.push.inline.task/client",
-        "${net}/discover.send.message.push.inline.task/server"})
-    public void shouldSendMessagePushInlineTask() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.inline.contended.yaml")
-    @Specification({
-        "${app}/send.message.push.inline.contended/client",
-        "${net}/discover.send.message.push.inline.contended/server"})
-    public void shouldSendMessagePushInlineContended() throws Exception
     {
         k3po.finish();
     }
@@ -812,6 +771,49 @@ public class A2aClientIT
 
     public static String pushId()
     {
-        return "c0ffee00c0ffee00c0ffee00c0ffee00";
+        return MINTED.getAndIncrement() % 2 == 0
+            ? "c0ffee00c0ffee00c0ffee00c0ffee00"
+            : "7e57c0de7e57c0de7e57c0de7e57c0de";
+    }
+
+    @Test
+    @Configuration("client.push.credentials.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/subscribe.to.task.carrier.close/client",
+        "${net}/discover.subscribe.to.task.carrier.credentials/server"})
+    public void shouldRegisterCarrierWithCallerCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.static.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.carrier.close/client",
+        "${net}/discover.subscribe.to.task.carrier.credentials/server"})
+    public void shouldRegisterCarrierWithOwnCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.carrier.unauthorized/client",
+        "${net}/discover.subscribe.to.task.carrier.unauthorized/server"})
+    public void shouldRejectCarrierRegistrationUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.delete.rejected.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.carrier.delete.rejected/client",
+        "${net}/discover.subscribe.to.task.carrier.delete.rejected/server"})
+    public void shouldCloseCarrierWhenAgentRejectsDelete() throws Exception
+    {
+        k3po.finish();
     }
 }

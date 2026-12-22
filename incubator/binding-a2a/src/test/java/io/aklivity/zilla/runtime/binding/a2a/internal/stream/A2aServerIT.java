@@ -15,19 +15,26 @@
 package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.Assert.assertEquals;
 import static org.junit.rules.RuleChain.outerRule;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.DisableOnDebug;
 import org.junit.rules.TestRule;
 import org.junit.rules.Timeout;
 
+import io.aklivity.k3po.runtime.junit.annotation.ScriptProperty;
 import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
+import io.aklivity.zilla.runtime.engine.test.internal.guard.TestGuardHandler;
 
 public class A2aServerIT
 {
@@ -50,8 +57,33 @@ public class A2aServerIT
         .aroundStart(k3po::deferStartable)
         .clean();
 
+    private final AtomicInteger deauthorized = new AtomicInteger();
+
     @Rule
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
+
+    @Before
+    public void trackDeauthorized()
+    {
+        TestGuardHandler.onDeauthorized = deauthorized::incrementAndGet;
+    }
+
+    @After
+    public void untrackDeauthorized()
+    {
+        TestGuardHandler.onDeauthorized = null;
+    }
+
+    private void awaitDeauthorized(
+        int expected) throws InterruptedException
+    {
+        for (int attempt = 0; attempt < 50 && deauthorized.get() < expected; attempt++)
+        {
+            Thread.sleep(20L);
+        }
+
+        assertEquals(expected, deauthorized.get());
+    }
 
     @Test
     @Configuration("server.metrics.yaml")
@@ -593,8 +625,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.delete.yaml")
     @Specification({
-        "${net}/delete.task.push.notification.config/client",
-        "${app}/delete.task.push.notification.config/server"})
+        "${net}/delete.task.push.notification.config/client"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldDeleteTaskPushNotificationConfig() throws Exception
     {
@@ -891,7 +922,7 @@ public class A2aServerIT
     @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/create.task.push.notification.config.get/client",
-        "${app}/create.task.push.notification.config/server"})
+        "${app}/create.task.push.notification.config.subscribe/server"})
     public void shouldGetCreatedTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
@@ -972,8 +1003,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.principal.delete.yaml")
     @Specification({
-        "${net}/push.principal.delete.owner/client",
-        "${app}/push.principal.delete.owner/server"})
+        "${net}/push.principal.delete.owner/client"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldPushPrincipalDeleteOwner() throws Exception
     {
@@ -1006,6 +1036,343 @@ public class A2aServerIT
         "${net}/create.task.push.notification.config.secured/client",
         "${app}/create.task.push.notification.config.subscribe.secured/server"})
     public void shouldCreateTaskPushNotificationConfigSecuredWithServerSubscribe() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.failed.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.task.not.found/client",
+        "${app}/create.task.push.notification.config.task.not.found/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldRejectCreateTaskPushNotificationConfigTaskNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.subscribe.unsupported/client",
+        "${app}/create.task.push.notification.config.subscribe.unsupported/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldRejectCreateTaskPushNotificationConfigSubscribeUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.principal.create.denied.yaml")
+    @Specification({
+        "${net}/push.principal.create.denied/client",
+        "${app}/create.task.push.notification.config.task.not.found/server"})
+    @ScriptProperty("authorization 1L")
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldRejectPushPrincipalCreateDenied() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config/client",
+        "${app}/create.task.push.notification.config.subscribe.aborted/server"})
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldCreateTaskPushNotificationConfigSubscribeAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.joined.denied/client",
+        "${app}/create.task.push.notification.config.joined.denied/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigJoinedDenied() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guard.push.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.secured/client",
+        "${app}/create.task.push.notification.config.subscribe.secured.reopened/server"})
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldReopenPushSubscribeWithPersistedCallerCredentials() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(1);
+    }
+
+    @Test
+    @Configuration("server.guard.push.caller.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.secured/client",
+        "${app}/create.task.push.notification.config.subscribe.secured/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldPersistCallerCredentialsWithPushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.caller.replay.yaml")
+    @Specification({
+        "${app}/push.reopen.caller/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldReplayPushSubscribeWithPersistedCaller() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(1);
+    }
+
+    @Test
+    @Configuration("server.push.caller.takeover.yaml")
+    @Specification({
+        "${app}/push.reopen.caller/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
+    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldTakeOverPushSubscribeWithPersistedCaller() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(1);
+    }
+
+    @Test
+    @Configuration("server.push.caller.next.yaml")
+    @Specification({
+        "${app}/push.reopen.caller.next/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldReplayPushSubscribeWithNextCallerWhenOldestExpired() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.caller.none.yaml")
+    @Specification({
+        "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldReplayPushSubscribeWithoutCallerWhenNoneReauthorizes() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.caller.deleted.yaml")
+    @Specification({
+        "${net}/push.reopen.caller.deleted/client",
+        "${app}/push.reopen.caller.deleted/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
+    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
+    public void shouldTakeOverPushSubscribeWithNextCallerAfterDelete() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guard.push.yaml")
+    @Specification({
+        "${net}/push.deliver.secured/client",
+        "${app}/push.deliver.secured/server",
+        "${net}/push.deliver/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPushAfterCallerSessionReleased() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(1);
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push/client",
+        "${app}/send.message.inline.push/server"})
+    public void shouldSendMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.split/client",
+        "${app}/send.message.inline.push.split/server"})
+    public void shouldSendMessageInlinePushSplit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push/client",
+        "${app}/send.message.inline.push.window/server"})
+    public void shouldSendMessageInlinePushWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.empty/client",
+        "${app}/send.message.inline.push.empty/server"})
+    public void shouldSendMessageInlinePushEmpty() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.message.only/client",
+        "${app}/send.message.inline.push.message.only/server"})
+    public void shouldSendMessageInlinePushMessageOnly() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.streaming.message.inline.push/client",
+        "${app}/send.streaming.message.inline.push/server"})
+    public void shouldSendStreamingMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guard.push.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.secured/client",
+        "${app}/send.message.inline.push.secured/server"})
+    public void shouldSendMessageInlinePushSecured() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guard.push.caller.inline.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.secured/client",
+        "${app}/send.message.inline.push.secured/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldPersistCallerCredentialsWithInlinePushConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.too.large/client",
+        "${app}/send.message.inline.push.too.large/server"})
+    @Configure(name = "zilla.engine.buffer.slot.capacity", value = "1024")
+    public void shouldRejectSendMessageInlinePushTooLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.push.large/client",
+        "${app}/send.message.push.large/server"})
+    @Configure(name = "zilla.engine.buffer.slot.capacity", value = "1024")
+    public void shouldSendMessagePushLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.allow.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.blocked/client",
+        "${app}/send.message.inline.push.blocked/server"})
+    public void shouldSendMessageInlinePushBlocked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.invalid/client",
+        "${app}/send.message.inline.push.invalid/server"})
+    public void shouldSendMessageInlinePushInvalid() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.subscribe.denied/client",
+        "${app}/send.message.inline.push.subscribe.denied/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldSendMessageInlinePushSubscribeDenied() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.terminal/client",
+        "${app}/send.message.inline.push.terminal/server",
+        "${net}/push.deliver.snapshot/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldSendMessageInlinePushTerminal() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.terminal.failed/client",
+        "${app}/send.message.inline.push.terminal.failed/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldSendMessageInlinePushTerminalFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/send.message.inline.push.terminal.working/client",
+        "${app}/send.message.inline.push.terminal.working/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldSendMessageInlinePushTerminalWorking() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.create.unsupported.yaml")
+    @Specification({
+        "${net}/send.streaming.message.inline.push.terminal/client",
+        "${app}/send.streaming.message.inline.push.terminal/server",
+        "${net}/push.deliver.snapshot/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldSendStreamingMessageInlinePushTerminal() throws Exception
     {
         k3po.finish();
     }

@@ -26,29 +26,6 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .createTaskPushNotificationConfig()
-                              .taskId("t-1")
-                              .contentLength(163)
-                              .build()
-                          .build()}
-
-connected
-
-read '{"taskId":"t-1","configId":"c-1","config":{"url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}}'
-
-write flush
-
-write '{"id":"c-1","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}'
-write flush
-
-write close
-
-read closed
-
-accepted
-
-read zilla:begin.ext ${a2a:matchBeginEx()
-                          .typeId(zilla:id("a2a"))
                           .subscribeToTask()
                               .taskId("t-1")
                               .contentLength(12)
@@ -59,22 +36,4 @@ connected
 
 read '{"id":"t-1"}'
 
-accepted
-
-read zilla:begin.ext ${a2a:matchBeginEx()
-                          .typeId(zilla:id("a2a"))
-                          .deleteTaskPushNotificationConfig()
-                              .taskId("t-1")
-                              .contentLength(27)
-                              .build()
-                          .build()}
-
-connected
-
-read '{"taskId":"t-1","id":"c-1"}'
-
 write flush
-
-write close
-
-read closed

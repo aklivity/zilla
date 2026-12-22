@@ -26,21 +26,14 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .createTaskPushNotificationConfig()
+                          .subscribeToTask()
                               .taskId("t-1")
-                              .contentLength(163)
+                              .contentLength(12)
                               .build()
                           .build()}
 
 connected
 
-read '{"taskId":"t-1","configId":"c-1","config":{"url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}}'
+read '{"id":"t-1"}'
 
 write flush
-
-write '{"id":"c-1","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}'
-write flush
-
-write close
-
-read closed

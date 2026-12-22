@@ -13,33 +13,12 @@
 # specific language governing permissions and limitations under the License.
 #
 
-connect "zilla://streams/app0"
-        option zilla:window 8192
-        option zilla:transmission "half-duplex"
-        option zilla:authorization 1L
-
-write zilla:begin.ext ${a2a:beginEx()
-                           .typeId(zilla:id("a2a"))
-                           .createTaskPushNotificationConfig()
-                               .taskId("t-1")
-                               .contentLength(163)
-                               .build()
-                           .build()}
-
-connected
-
-write '{"taskId":"t-1","configId":"c-1","config":{"url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}}'
-
-read '{"id":"c-1","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","authentication":{"scheme":"Bearer","credentials":"cred-1"}}'
-
-read closed
-
-write close
+property authorization 1L
 
 connect "zilla://streams/app0"
         option zilla:window 8192
         option zilla:transmission "half-duplex"
-        option zilla:authorization 0L
+        option zilla:authorization ${authorization}
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))

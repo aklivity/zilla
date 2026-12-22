@@ -55,12 +55,12 @@ write zilla:begin.ext ${http:beginEx()
                             .header("content-type", "application/json")
                             .header("accept", "application/json")
                             .header("a2a-version", "1.0")
-                            .header("content-length", "307")
+                            .header("content-length", "180")
                             .build()}
 
 connected
 
-write '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{"taskPushNotificationConfig":{"url":"https://gateway.example.com/agents/push/c0ffee00c0ffee00c0ffee00c0ffee00","token":"tok-1"}}}}'
+write '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{}}}'
 write close
 
 read zilla:begin.ext ${http:matchBeginEx()

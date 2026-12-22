@@ -69,6 +69,7 @@ write zilla:begin.ext ${http:beginEx()
                             .header(":authority", "gateway.example.com")
                             .header(":path", "/agents/push/c0ffee00c0ffee00c0ffee00c0ffee00")
                             .header("content-type", "application/json")
+                            .header("x-a2a-notification-token", "7e57c0de7e57c0de7e57c0de7e57c0de")
                             .header("content-length", "93")
                             .build()}
 
