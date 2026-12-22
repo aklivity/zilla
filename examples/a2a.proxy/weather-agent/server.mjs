@@ -1,7 +1,8 @@
 // Minimal mock A2A agent (JSON-RPC over HTTP, no dependencies). Serves its own agent card and
-// answers SendMessage, SendStreamingMessage, GetTask and CancelTask.
+// answers SendMessage, SendStreamingMessage, GetTask, CancelTask and SubscribeToTask.
 //
 //   "work: ..."  SendMessage returns a task that stays working until it is cancelled
+//   SubscribeToTask streams the task and its later updates until it ends; a task that has ended is refused
 //   anything else is answered with a completed task carrying the reply as an artifact
 
 import { createServer } from "node:http";
@@ -22,6 +23,7 @@ const card = {
 };
 
 const tasks = new Map();
+const subscribers = new Map();
 let taskSeq = 0;
 
 const textOf = message => (message.parts ?? []).map(part => part.text ?? "").join(" ");
@@ -83,6 +85,32 @@ async function stream(res, id, message)
     res.end();
 }
 
+function subscribe(res, id, task)
+{
+    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
+    emit(res, id, { task: view(task) });
+
+    const listeners = subscribers.get(task.id) ?? new Set();
+    const subscriber = { res, id };
+    listeners.add(subscriber);
+    subscribers.set(task.id, listeners);
+    res.on("close", () => listeners.delete(subscriber));
+}
+
+function cancel(task)
+{
+    task.state = "TASK_STATE_CANCELED";
+
+    for (const { res, id } of subscribers.get(task.id) ?? [])
+    {
+        emit(res, id, { statusUpdate: { taskId: task.id, contextId: task.contextId, status: { state: task.state } } });
+        res.end();
+    }
+    subscribers.delete(task.id);
+}
+
+const terminal = task => ["TASK_STATE_COMPLETED", "TASK_STATE_CANCELED", "TASK_STATE_FAILED"].includes(task.state);
+
 function route(req, res, body)
 {
     const path = new URL(req.url, "http://agent").pathname;
@@ -111,10 +139,18 @@ function route(req, res, body)
         }
         else if (method === "CancelTask" && task)
         {
-            task.state = "TASK_STATE_CANCELED";
+            cancel(task);
             json(res, id, view(task));
         }
-        else if (method === "GetTask" || method === "CancelTask")
+        else if (method === "SubscribeToTask" && task && terminal(task))
+        {
+            json(res, id, undefined, { code: -32004, message: "Task is in a terminal state" });
+        }
+        else if (method === "SubscribeToTask" && task)
+        {
+            subscribe(res, id, task);
+        }
+        else if (method === "GetTask" || method === "CancelTask" || method === "SubscribeToTask")
         {
             json(res, id, undefined, { code: -32001, message: "Task not found" });
         }

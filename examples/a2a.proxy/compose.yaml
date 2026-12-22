@@ -23,6 +23,8 @@ services:
         condition: service_healthy
       travel-agent:
         condition: service_healthy
+      webhook-receiver:
+        condition: service_healthy
 
   weather-agent:
     image: node:20-alpine
@@ -48,10 +50,32 @@ services:
     restart: unless-stopped
     working_dir: /app
     command: ["node", "server.mjs"]
+    ports:
+      - 7124:8080
     environment:
       PORT: "8080"
     volumes:
       - ./travel-agent:/app:ro
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+      start_interval: 250ms
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8080"]
+
+  webhook-receiver:
+    image: node:20-alpine
+    hostname: webhook-receiver
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    ports:
+      - 7123:8080
+    environment:
+      PORT: "8080"
+    volumes:
+      - ./webhook-receiver:/app:ro
     healthcheck:
       interval: 5s
       timeout: 3s

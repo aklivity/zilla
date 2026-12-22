@@ -7,6 +7,8 @@ EXIT=0
 
 # GIVEN
 ENDPOINT="http://localhost:7118/a2a"
+WEBHOOKS="http://localhost:7123"
+TRAVEL="http://localhost:7124"
 echo \# Testing a2a.proxy/
 echo ENDPOINT="$ENDPOINT"
 echo

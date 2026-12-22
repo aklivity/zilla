@@ -1,8 +1,13 @@
 // Minimal mock A2A agent (JSON-RPC over HTTP, no dependencies). Serves its own agent card and
-// answers SendMessage, SendStreamingMessage, GetTask and CancelTask.
+// answers SendMessage, GetTask and CancelTask. It does not stream, so it reports task changes by calling the push
+// notification configs registered with it.
 //
 //   "work: ..."  SendMessage returns a task that stays working until it is cancelled
 //   anything else is answered with a completed task carrying the reply as an artifact
+//
+// CreateTaskPushNotificationConfig registers a webhook for a task that has not ended; CancelTask calls it with the
+// state change, adding the x-a2a-notification-token the config carries. GET /configs lists the registered configs and
+// GET /deliveries lists the calls made to them.
 
 import { createServer } from "node:http";
 
@@ -15,13 +20,15 @@ const card = {
     description: "Answers travel questions",
     supportedInterfaces: [{ url: `http://travel-agent:${PORT}/a2a/${SLUG}`, protocolBinding: "JSONRPC", protocolVersion: "1.0" }],
     version: "1.0.0",
-    capabilities: { streaming: true },
+    capabilities: { streaming: false, pushNotifications: true },
     defaultInputModes: ["text/plain"],
     defaultOutputModes: ["text/plain"],
     skills: [{ id: "flights", name: "Flights", description: "Flight schedules", tags: ["travel"] }]
 };
 
 const tasks = new Map();
+const configs = new Map();
+const deliveries = [];
 let taskSeq = 0;
 
 const textOf = message => (message.parts ?? []).map(part => part.text ?? "").join(" ");
@@ -60,27 +67,39 @@ function send(res, id, message)
     json(res, id, { task: view(task) });
 }
 
-async function stream(res, id, message)
+async function notify(task)
 {
-    const task = create(message, "TASK_STATE_WORKING");
-    const { id: taskId, contextId } = task;
-    const reply = `${REPLY} (you asked: ${textOf(message)})`;
-    const chunks = [reply.slice(0, 12), reply.slice(12)];
+    const body = JSON.stringify({ statusUpdate: { taskId: task.id, contextId: task.contextId, status: { state: task.state } } });
 
-    res.writeHead(200, { "content-type": "text/event-stream", "cache-control": "no-cache" });
-    emit(res, id, { task: { id: taskId, contextId, status: { state: "TASK_STATE_SUBMITTED" } } });
-    emit(res, id, { statusUpdate: { taskId, contextId, status: { state: "TASK_STATE_WORKING" } } });
-
-    for (let i = 0; i < chunks.length; i++)
+    for (const [id, config] of configs.get(task.id) ?? new Map())
     {
-        await sleep(100);
-        emit(res, id, { artifactUpdate: { taskId, contextId, append: i > 0, lastChunk: i === chunks.length - 1,
-            artifact: { artifactId: `art-${taskId}`, parts: [{ text: chunks[i] }] } } });
-    }
+        const headers = { "content-type": "application/a2a+json", "a2a-version": "1.0" };
+        if (config.token)
+        {
+            headers["x-a2a-notification-token"] = config.token;
+        }
 
-    task.state = "TASK_STATE_COMPLETED";
-    emit(res, id, { statusUpdate: { taskId, contextId, status: { state: task.state } } });
-    res.end();
+        const status = await fetch(config.url, { method: "POST", headers, body }).then(response => response.status, () => 0);
+        deliveries.push(`${config.url} ${status}`);
+    }
+}
+
+const terminal = task => ["TASK_STATE_COMPLETED", "TASK_STATE_CANCELED", "TASK_STATE_FAILED"].includes(task.state);
+
+function register(res, id, task, params)
+{
+    if (terminal(task))
+    {
+        json(res, id, undefined, { code: -32004, message: "Task is in a terminal state" });
+    }
+    else
+    {
+        const registered = configs.get(task.id) ?? new Map();
+        const config = { id: params.configId, taskId: task.id, url: params.config.url, token: params.config.token };
+        registered.set(config.id, config);
+        configs.set(task.id, registered);
+        json(res, id, config);
+    }
 }
 
 function route(req, res, body)
@@ -92,18 +111,25 @@ function route(req, res, body)
         res.writeHead(200, { "content-type": "application/json" });
         res.end(JSON.stringify(card));
     }
+    else if (req.method === "GET" && path === "/configs")
+    {
+        res.writeHead(200, { "content-type": "text/plain" });
+        res.end([...configs.values()].flatMap(registered => [...registered.values()])
+            .map(config => `${config.taskId} ${config.id} ${config.url} ${config.token ?? "-"}\n`).join(""));
+    }
+    else if (req.method === "GET" && path === "/deliveries")
+    {
+        res.writeHead(200, { "content-type": "text/plain" });
+        res.end(deliveries.map(line => `${line}\n`).join(""));
+    }
     else if (req.method === "POST" && path === `/a2a/${SLUG}`)
     {
         const { id, method, params } = JSON.parse(body);
-        const task = tasks.get(params?.id);
+        const task = tasks.get(method.endsWith("TaskPushNotificationConfig") ? params?.taskId : params?.id);
 
         if (method === "SendMessage")
         {
             send(res, id, params.message);
-        }
-        else if (method === "SendStreamingMessage")
-        {
-            stream(res, id, params.message);
         }
         else if (method === "GetTask" && task)
         {
@@ -113,8 +139,18 @@ function route(req, res, body)
         {
             task.state = "TASK_STATE_CANCELED";
             json(res, id, view(task));
+            notify(task);
         }
-        else if (method === "GetTask" || method === "CancelTask")
+        else if (method === "CreateTaskPushNotificationConfig" && task)
+        {
+            register(res, id, task, params);
+        }
+        else if (method === "DeleteTaskPushNotificationConfig" && task)
+        {
+            configs.get(task.id)?.delete(params.id);
+            json(res, id, null);
+        }
+        else if (method === "GetTask" || method === "CancelTask" || method.endsWith("TaskPushNotificationConfig"))
         {
             json(res, id, undefined, { code: -32001, message: "Task not found" });
         }
