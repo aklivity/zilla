@@ -17,20 +17,28 @@ package io.aklivity.zilla.runtime.guard.jwt.internal;
 import static org.agrona.LangUtil.rethrowUnchecked;
 
 import java.io.IOException;
+import java.net.URI;
+import java.net.http.HttpClient;
+import java.net.http.HttpRequest;
+import java.net.http.HttpResponse;
+import java.net.http.HttpResponse.BodyHandlers;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
 import java.util.function.LongFunction;
 import java.util.function.LongSupplier;
+import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 import jakarta.json.Json;
@@ -55,13 +63,25 @@ import io.aklivity.zilla.runtime.guard.jwt.ext.JwtGuardExtHandler;
 public class JwtGuardHandler implements GuardHandler
 {
     private static final Pattern SPLIT_VALUE_PATTERN = Pattern.compile("\\s+");
+    private static final Pattern MAX_AGE_PATTERN = Pattern.compile("max-age\\s*=\\s*\"?(\\d+)");
+    private static final Duration DEFAULT_KEYS_MAX_AGE = Duration.ofHours(24);
+    private static final Duration MINIMUM_KEYS_REFETCH_INTERVAL = Duration.ofSeconds(30);
+    private static final Duration KEYS_REQUEST_TIMEOUT = Duration.ofSeconds(10);
 
     private final String issuer;
     private final String audience;
     private final String roles;
     private final Duration challenge;
     private final String identity;
-    private final Map<String, Jwk> keys;
+    private final URI keysUri;
+    private final HttpClient keysClient;
+
+    private Map<String, Jwk> keys;
+    private Map<String, Jwk> previousKeys;
+    private long keysStaleAt;
+    private long keysRefetchableAt;
+    private CompletableFuture<HttpResponse<String>> keysRefresh;
+    private final List<Runnable> keysWaiters = new ArrayList<>();
     private final Long2ObjectHashMap<JwtSession> sessionsById;
     private final LongSupplier supplyAuthorizedId;
     private final Long2ObjectHashMap<JwtSessionStore> sessionStoresByContextId;
@@ -87,6 +107,7 @@ public class JwtGuardHandler implements GuardHandler
         this.identity = options.identity;
 
         List<JwtKeyConfig> keysConfig = options.keys;
+        URI keysUri = null;
         if ((keysConfig == null || keysConfig.isEmpty()) && options.keysURL.isPresent())
         {
             JwtKeySetConfigReader reader = new JwtKeySetConfigReader();
@@ -94,25 +115,16 @@ public class JwtGuardHandler implements GuardHandler
             String keysText = readKeys(keysPath);
             JwtKeySetConfig jwks = reader.read(keysText);
             keysConfig = jwks.keys;
+
+            URI location = URI.create(options.keysURL.get());
+            keysUri = "http".equals(location.getScheme()) || "https".equals(location.getScheme()) ? location : null;
         }
 
-        Map<String, Jwk> resolvedKeys = new HashMap<>();
-        if (keysConfig != null)
-        {
-            for (JwtKeyConfig key : keysConfig)
-            {
-                try
-                {
-                    resolvedKeys.put(key.kid, Jwk.parse(asJwk(key)));
-                }
-                catch (JwtException ex)
-                {
-                    rethrowUnchecked(ex);
-                }
-            }
-        }
-
-        this.keys = resolvedKeys;
+        this.keysUri = keysUri;
+        this.keysClient = keysUri != null ? HttpClient.newHttpClient() : null;
+        this.keys = resolveKeys(keysConfig);
+        this.previousKeys = Map.of();
+        this.keysStaleAt = context.clock().millis() + DEFAULT_KEYS_MAX_AGE.toMillis();
         this.supplyAuthorizedId = supplyAuthorizedId;
         this.sessionsById = new Long2ObjectHashMap<>();
         this.sessionStoresByContextId = new Long2ObjectHashMap<>();
@@ -155,7 +167,7 @@ public class JwtGuardHandler implements GuardHandler
 
             String kid = jws.keyId();
             String alg = jws.algorithm();
-            Jwk key = keys.get(kid);
+            Jwk key = resolveKey(kid);
 
             if (alg == null || key == null)
             {
@@ -235,6 +247,160 @@ public class JwtGuardHandler implements GuardHandler
         return session != null ? session.authorized : NOT_AUTHORIZED;
     }
 
+    private Map<String, Jwk> resolveKeys(
+        List<JwtKeyConfig> keysConfig)
+    {
+        Map<String, Jwk> resolvedKeys = new HashMap<>();
+        if (keysConfig != null)
+        {
+            for (JwtKeyConfig key : keysConfig)
+            {
+                try
+                {
+                    resolvedKeys.put(key.kid, Jwk.parse(asJwk(key)));
+                }
+                catch (JwtException ex)
+                {
+                    rethrowUnchecked(ex);
+                }
+            }
+        }
+        return resolvedKeys;
+    }
+
+    private Jwk resolveKey(
+        String kid)
+    {
+        Jwk key = keys.get(kid);
+        if (key == null)
+        {
+            key = previousKeys.get(kid);
+        }
+
+        if (keysUri != null && keysRefresh == null)
+        {
+            final long now = clock.millis();
+            if (now >= keysRefetchableAt && (key == null || now >= keysStaleAt))
+            {
+                refreshKeys(now);
+            }
+        }
+
+        return key;
+    }
+
+    private void refreshKeys(
+        long now)
+    {
+        keysRefetchableAt = now + MINIMUM_KEYS_REFETCH_INTERVAL.toMillis();
+
+        HttpRequest request = HttpRequest.newBuilder(keysUri)
+            .timeout(KEYS_REQUEST_TIMEOUT)
+            .GET()
+            .build();
+
+        final CompletableFuture<HttpResponse<String>> refresh = keysClient.sendAsync(request, BodyHandlers.ofString());
+        keysRefresh = refresh;
+        refresh.whenComplete((response, ex) -> dispatcher.accept(() -> onKeysRefreshed(response, ex)));
+    }
+
+    private void onKeysRefreshed(
+        HttpResponse<String> response,
+        Throwable failure)
+    {
+        keysRefresh = null;
+
+        if (failure == null && response.statusCode() == 200)
+        {
+            try
+            {
+                Map<String, Jwk> refreshed = resolveKeys(new JwtKeySetConfigReader().read(response.body()).keys);
+                previousKeys = keys;
+                keys = refreshed;
+                keysStaleAt = clock.millis() + keysMaxAge(response).toMillis();
+            }
+            catch (RuntimeException ex)
+            {
+                // keep the current keys, the next eligible request retries
+            }
+        }
+
+        runKeysWaiters();
+    }
+
+    private void runKeysWaiters()
+    {
+        final List<Runnable> waiting = List.copyOf(keysWaiters);
+        keysWaiters.clear();
+        waiting.forEach(Runnable::run);
+    }
+
+    private boolean awaitsKeys(
+        String credentials)
+    {
+        boolean awaits = false;
+
+        if (keysUri != null)
+        {
+            final String kid = keyIdOf(credentials);
+
+            if (kid != null && !keys.containsKey(kid) && !previousKeys.containsKey(kid))
+            {
+                final long now = clock.millis();
+                if (keysRefresh == null && now >= keysRefetchableAt)
+                {
+                    refreshKeys(now);
+                }
+                awaits = keysRefresh != null;
+            }
+        }
+
+        return awaits;
+    }
+
+    private String keyIdOf(
+        String credentials)
+    {
+        String kid = null;
+
+        try
+        {
+            final String verifiable = credentials != null ? transform(credentials) : null;
+            kid = verifiable != null ? Jws.parse(verifiable).keyId() : null;
+        }
+        catch (JwtException ex)
+        {
+            // an unparseable token is decided by the authorization path
+        }
+
+        return kid;
+    }
+
+    private static Duration keysMaxAge(
+        HttpResponse<String> response)
+    {
+        Duration maxAge = DEFAULT_KEYS_MAX_AGE;
+
+        Matcher matcher = MAX_AGE_PATTERN.matcher(response.headers().firstValue("Cache-Control").orElse(""));
+        if (matcher.find())
+        {
+            Duration advertised = Duration.ofSeconds(Long.parseLong(matcher.group(1)));
+            maxAge = advertised.compareTo(MINIMUM_KEYS_REFETCH_INTERVAL) > 0 ? advertised : MINIMUM_KEYS_REFETCH_INTERVAL;
+        }
+
+        return maxAge;
+    }
+
+    void detach()
+    {
+        if (keysRefresh != null)
+        {
+            keysRefresh.cancel(true);
+        }
+
+        runKeysWaiters();
+    }
+
     private String transform(
         String credentials)
     {
@@ -252,8 +418,9 @@ public class JwtGuardHandler implements GuardHandler
         return transformed;
     }
 
-    // a JWT is self-contained, so the decision above is always available locally; delivery is
-    // still deferred a tick because the async contract promises the caller a later callback
+    // a JWT is self-contained, so the decision above is available locally unless its key id is unknown while
+    // the keys are fetched from a URL; then completion waits for the in-flight refresh to land. Delivery is
+    // always deferred because the async contract promises the caller a later callback
     @Override
     public void reauthorize(
         long traceId,
@@ -266,6 +433,23 @@ public class JwtGuardHandler implements GuardHandler
     }
 
     private void complete(
+        long traceId,
+        long bindingId,
+        long contextId,
+        String credentials,
+        LongCompletionCallback completion)
+    {
+        if (awaitsKeys(credentials))
+        {
+            keysWaiters.add(() -> completeNow(traceId, bindingId, contextId, credentials, completion));
+        }
+        else
+        {
+            completeNow(traceId, bindingId, contextId, credentials, completion);
+        }
+    }
+
+    private void completeNow(
         long traceId,
         long bindingId,
         long contextId,
