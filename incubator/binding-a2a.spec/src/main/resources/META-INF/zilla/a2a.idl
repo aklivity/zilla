@@ -60,6 +60,7 @@ scope a2a
             case 1: a2a::stream::A2aMessageDataEx message;
             case 2: a2a::stream::A2aStatusUpdateDataEx statusUpdate;
             case 3: a2a::stream::A2aArtifactUpdateDataEx artifactUpdate;
+            case 4: a2a::stream::A2aPushOfferDataEx pushOffer;
         }
 
         union A2aResetEx switch (uint8) extends core::stream::Extension
@@ -222,6 +223,15 @@ scope a2a
             string16 contextId = null;
             string16 messageId = null;
             int32 deferred = 0;
+        }
+
+        struct A2aPushOfferDataEx
+        {
+            string16 pushId;
+            string16 agent = null;
+            string16 taskId;
+            int32 resumeLength;
+            octets[resumeLength] resume = null;
         }
 
         struct A2aStatusUpdateDataEx

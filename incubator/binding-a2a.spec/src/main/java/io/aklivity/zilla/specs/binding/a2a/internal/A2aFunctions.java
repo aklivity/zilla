@@ -54,6 +54,7 @@ import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aListTasksBeg
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aMessageDataExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aOutcome;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushNotificationBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushOfferDataExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aRequestChallengeExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aResetExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aSendMessageBeginExFW;
@@ -2210,6 +2211,11 @@ public final class A2aFunctions
             return new A2aStatusUpdateDataExBuilder();
         }
 
+        public A2aPushOfferDataExBuilder pushOffer()
+        {
+            return new A2aPushOfferDataExBuilder();
+        }
+
         public A2aArtifactUpdateDataExBuilder artifactUpdate()
         {
             return new A2aArtifactUpdateDataExBuilder();
@@ -2366,6 +2372,48 @@ public final class A2aFunctions
             }
         }
 
+        public final class A2aPushOfferDataExBuilder
+        {
+            private String pushId;
+            private String agent;
+            private String taskId;
+            private byte[] resume = new byte[0];
+
+            public A2aPushOfferDataExBuilder pushId(
+                String pushId)
+            {
+                this.pushId = pushId;
+                return this;
+            }
+
+            public A2aPushOfferDataExBuilder agent(
+                String agent)
+            {
+                this.agent = agent;
+                return this;
+            }
+
+            public A2aPushOfferDataExBuilder taskId(
+                String taskId)
+            {
+                this.taskId = taskId;
+                return this;
+            }
+
+            public A2aPushOfferDataExBuilder resume(
+                String resume)
+            {
+                this.resume = resume.getBytes(UTF_8);
+                return this;
+            }
+
+            public A2aDataExBuilder build()
+            {
+                dataExRW.pushOffer(b -> b.pushId(pushId).agent(agent).taskId(taskId).resume(r -> r.set(resume)));
+                return A2aDataExBuilder.this;
+            }
+        }
+
         public final class A2aArtifactUpdateDataExBuilder
         {
             private String taskId;
@@ -2462,6 +2510,14 @@ public final class A2aFunctions
         {
             this.kind = A2aDataExFW.KIND_STATUS_UPDATE;
             final A2aStatusUpdateDataExMatcherBuilder matcher = new A2aStatusUpdateDataExMatcherBuilder();
+            this.caseMatcher = matcher::match;
+            return matcher;
+        }
+
+        public A2aPushOfferDataExMatcherBuilder pushOffer()
+        {
+            this.kind = A2aDataExFW.KIND_PUSH_OFFER;
+            final A2aPushOfferDataExMatcherBuilder matcher = new A2aPushOfferDataExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
@@ -2676,6 +2732,86 @@ public final class A2aFunctions
                 A2aMessageDataExFW message)
             {
                 return deferred == null || deferred == message.deferred();
+            }
+        }
+
+        public final class A2aPushOfferDataExMatcherBuilder
+        {
+            private String16FW pushId;
+            private String16FW agent;
+            private String16FW taskId;
+            private byte[] resume;
+
+            public A2aPushOfferDataExMatcherBuilder pushId(
+                String pushId)
+            {
+                this.pushId = new String16FW(pushId);
+                return this;
+            }
+
+            public A2aPushOfferDataExMatcherBuilder agent(
+                String agent)
+            {
+                this.agent = new String16FW(agent);
+                return this;
+            }
+
+            public A2aPushOfferDataExMatcherBuilder taskId(
+                String taskId)
+            {
+                this.taskId = new String16FW(taskId);
+                return this;
+            }
+
+            public A2aPushOfferDataExMatcherBuilder resume(
+                String resume)
+            {
+                this.resume = resume.getBytes(UTF_8);
+                return this;
+            }
+
+            public A2aDataExMatcherBuilder build()
+            {
+                return A2aDataExMatcherBuilder.this;
+            }
+
+            private boolean match(
+                A2aDataExFW dataEx)
+            {
+                final A2aPushOfferDataExFW pushOffer = dataEx.pushOffer();
+                return matchPushId(pushOffer) && matchAgent(pushOffer) && matchTaskId(pushOffer) && matchResume(pushOffer);
+            }
+
+            private boolean matchPushId(
+                A2aPushOfferDataExFW pushOffer)
+            {
+                return pushId == null || pushId.equals(pushOffer.pushId());
+            }
+
+            private boolean matchAgent(
+                A2aPushOfferDataExFW pushOffer)
+            {
+                return agent == null || agent.equals(pushOffer.agent());
+            }
+
+            private boolean matchTaskId(
+                A2aPushOfferDataExFW pushOffer)
+            {
+                return taskId == null || taskId.equals(pushOffer.taskId());
+            }
+
+            private boolean matchResume(
+                A2aPushOfferDataExFW pushOffer)
+            {
+                final OctetsFW actual = pushOffer.resume();
+                final byte[] actualBytes = actual != null ? new byte[actual.sizeof()] : null;
+
+                if (actualBytes != null)
+                {
+                    actual.buffer().getBytes(actual.offset(), actualBytes);
+                }
+
+                return resume == null || Arrays.equals(resume, actualBytes);
             }
         }
 
