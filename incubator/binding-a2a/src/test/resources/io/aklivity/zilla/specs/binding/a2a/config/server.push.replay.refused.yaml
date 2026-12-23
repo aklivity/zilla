@@ -28,9 +28,16 @@ stores:
           key: a2a/push/own//t-1/-/c-1
           value: 'regex:\{"instanceId":"node-1","worker":0,"affinity":\d+,"token":"[0-9a-f-]+","rosters":\["a2a/push/node/node-1/0"\]\}'
           ttl: PT30S
-        - op: touch
+        - op: delete
+          key: a2a/push/cfg//t-1/-/c-1
+        - op: delete
+          key: a2a/push/idx//t-1/-
+        - op: put
+          key: a2a/push/node/node-1/0
+          value: '[]'
+          ttl: PT2562047788015H12M55.807S
+        - op: delete
           key: a2a/push/own//t-1/-/c-1
-          ttl: PT0.1S
 bindings:
   net0:
     type: a2a

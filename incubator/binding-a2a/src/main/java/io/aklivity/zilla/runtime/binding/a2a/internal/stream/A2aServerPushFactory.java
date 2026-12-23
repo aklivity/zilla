@@ -107,6 +107,7 @@ final class A2aServerPushFactory
     private static final String STATUS_SUCCESSFUL_PREFIX = "2";
 
     private static final int ERROR_CODE_TERMINAL = -32004;
+    private static final int ERROR_CODE_INVALID_PARAMS = -32602;
     private static final int RECORD_HEADER = 4 * Integer.BYTES;
     private static final int RECORD_FLAGS = 0;
     private static final int RECORD_TERMINAL = Integer.BYTES;
@@ -705,6 +706,12 @@ final class A2aServerPushFactory
 
         task.configure(entry);
         task.open(false);
+    }
+
+    private static boolean terminalOf(
+        int code)
+    {
+        return code == ERROR_CODE_TERMINAL || code == ERROR_CODE_INVALID_PARAMS;
     }
 
     private static String ownKeyOf(
@@ -2158,7 +2165,7 @@ final class A2aServerPushFactory
             final OctetsFW extension = reset.extension();
             final A2aResetExFW resetEx = extension.sizeof() > 0 ? extension.get(a2aResetExRO::tryWrap) : null;
             final boolean error = resetEx != null && resetEx.kind() == A2aResetExFW.KIND_ERROR;
-            final boolean stale = error && resetEx.error().code() == ERROR_CODE_TERMINAL;
+            final boolean stale = error && terminalOf(resetEx.error().code());
             final A2aPushFailure failure = resetEx != null
                 ? new A2aPushFailure(error ? resetEx.error().code() : A2aError.TASK_NOT_FOUND.code(),
                     error ? resetEx.error().message().asString() : A2aError.TASK_NOT_FOUND.message(), bytesOf(extension))
