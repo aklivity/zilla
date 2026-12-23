@@ -22,16 +22,14 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .subscribeToTask()
+                           .pushNotification()
                                .agent("weather")
                                .taskId("t-1")
-                               .contentLength(12)
                                .build()
                            .build()}
 
 connected
 
-write '{"id":"t-1"}'
 write flush
 
 read zilla:reset.ext ${a2a:matchResetEx()

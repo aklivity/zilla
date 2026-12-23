@@ -551,6 +551,15 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/push.notification.terminal.unsupported/client",
+        "${app}/push.notification.terminal.unsupported/server"})
+    public void shouldPushNotificationTerminalUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.authorization.required/client",
         "${app}/send.message.authorization.required/server"})
     public void shouldSendMessageAuthorizationRequired() throws Exception
@@ -785,9 +794,9 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/subscribe.to.task.guarded/client",
-        "${app}/subscribe.to.task.guarded/server"})
-    public void shouldSubscribeToTaskGuarded() throws Exception
+        "${app}/push.notification.guarded/client",
+        "${app}/push.notification.guarded/server"})
+    public void shouldPushNotificationGuarded() throws Exception
     {
         k3po.finish();
     }
@@ -839,6 +848,15 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/subscribe.to.task.guarded.anonymous/client",
+        "${app}/subscribe.to.task.guarded.anonymous/server"})
+    public void shouldSubscribeToTaskGuardedAnonymous() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/create.task.push.notification.config.subscribe.secured/client",
         "${app}/create.task.push.notification.config.subscribe.secured/server"})
     public void shouldCreateTaskPushNotificationConfigSubscribeSecured() throws Exception
@@ -857,18 +875,18 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/subscribe.to.task.carrier.close/client",
-        "${app}/subscribe.to.task.carrier.close/server"})
-    public void shouldCloseSubscribeToTaskCarrier() throws Exception
+        "${app}/push.notification.close/client",
+        "${app}/push.notification.close/server"})
+    public void shouldClosePushNotification() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/subscribe.to.task.carrier.register.failed/client",
-        "${app}/subscribe.to.task.carrier.register.failed/server"})
-    public void shouldRejectSubscribeToTaskCarrierRegisterFailed() throws Exception
+        "${app}/push.notification.register.failed/client",
+        "${app}/push.notification.register.failed/server"})
+    public void shouldRejectPushNotificationRegisterFailed() throws Exception
     {
         k3po.finish();
     }
@@ -1028,18 +1046,18 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/subscribe.to.task.carrier.unauthorized/client",
-        "${app}/subscribe.to.task.carrier.unauthorized/server"})
-    public void shouldRejectSubscribeToTaskCarrierUnauthorized() throws Exception
+        "${app}/push.notification.unauthorized/client",
+        "${app}/push.notification.unauthorized/server"})
+    public void shouldRejectPushNotificationUnauthorized() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${app}/subscribe.to.task.carrier.delete.rejected/client",
-        "${app}/subscribe.to.task.carrier.delete.rejected/server"})
-    public void shouldCloseSubscribeToTaskCarrierWhenDeleteRejected() throws Exception
+        "${app}/push.notification.delete.rejected/client",
+        "${app}/push.notification.delete.rejected/server"})
+    public void shouldClosePushNotificationWhenDeleteRejected() throws Exception
     {
         k3po.finish();
     }

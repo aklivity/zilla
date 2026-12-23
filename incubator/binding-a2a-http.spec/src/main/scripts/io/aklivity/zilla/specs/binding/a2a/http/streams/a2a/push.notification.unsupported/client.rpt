@@ -13,34 +13,25 @@
 # specific language governing permissions and limitations under the License.
 #
 
-property authorization 0L
-
 connect "zilla://streams/app0"
         option zilla:window 8192
         option zilla:transmission "half-duplex"
-        option zilla:authorization ${authorization}
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .subscribeToTask()
-                               .agent("weather")
+                           .pushNotification()
                                .taskId("t-1")
-                               .contentLength(12)
                                .build()
                            .build()}
 
 connected
 
-write '{"id":"t-1"}'
-write flush
-
-read zilla:begin.ext ${a2a:matchBeginEx()
+read zilla:reset.ext ${a2a:matchResetEx()
                           .typeId(zilla:id("a2a"))
-                          .subscribeToTask()
-                              .taskId("t-1")
+                          .error()
+                              .code(-32003)
+                              .message("Push notification not supported")
                               .build()
                           .build()}
 
-write close
-
-read closed
+write aborted

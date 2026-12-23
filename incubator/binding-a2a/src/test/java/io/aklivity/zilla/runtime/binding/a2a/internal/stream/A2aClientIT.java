@@ -614,7 +614,7 @@ public class A2aClientIT
     @Configuration("client.push.yaml")
     @Specification({
         "${app}/push.callback/client",
-        "${net}/discover.subscribe.to.task.carrier/server"})
+        "${net}/discover.push.notification/server"})
     public void shouldCallbackPush() throws Exception
     {
         k3po.finish();
@@ -624,7 +624,7 @@ public class A2aClientIT
     @Configuration("client.push.yaml")
     @Specification({
         "${app}/push.callback.token.invalid/client",
-        "${net}/discover.subscribe.to.task.carrier.close/server"})
+        "${net}/discover.push.notification.close/server"})
     public void shouldRejectCallbackTokenInvalid() throws Exception
     {
         k3po.finish();
@@ -633,8 +633,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/subscribe.to.task.carrier.close/client",
-        "${net}/discover.subscribe.to.task.carrier.close/server"})
+        "${app}/push.notification.close/client",
+        "${net}/discover.push.notification.close/server"})
     public void shouldDeregisterCarrierWhenSubscribeCloses() throws Exception
     {
         k3po.finish();
@@ -643,9 +643,9 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/subscribe.to.task.carrier.register.failed/client",
-        "${net}/discover.subscribe.to.task.carrier.register.failed/server"})
-    public void shouldRejectSubscribeToTaskCarrierRegisterFailed() throws Exception
+        "${app}/push.notification.register.failed/client",
+        "${net}/discover.push.notification.register.failed/server"})
+    public void shouldRejectPushNotificationRegisterFailed() throws Exception
     {
         k3po.finish();
     }
@@ -780,8 +780,8 @@ public class A2aClientIT
     @Configuration("client.push.credentials.yaml")
     @ScriptProperty("authorization 1L")
     @Specification({
-        "${app}/subscribe.to.task.carrier.close/client",
-        "${net}/discover.subscribe.to.task.carrier.credentials/server"})
+        "${app}/push.notification.close/client",
+        "${net}/discover.push.notification.credentials/server"})
     public void shouldRegisterCarrierWithCallerCredentials() throws Exception
     {
         k3po.finish();
@@ -790,8 +790,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.static.yaml")
     @Specification({
-        "${app}/subscribe.to.task.carrier.close/client",
-        "${net}/discover.subscribe.to.task.carrier.credentials/server"})
+        "${app}/push.notification.close/client",
+        "${net}/discover.push.notification.credentials/server"})
     public void shouldRegisterCarrierWithOwnCredentials() throws Exception
     {
         k3po.finish();
@@ -800,8 +800,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/subscribe.to.task.carrier.unauthorized/client",
-        "${net}/discover.subscribe.to.task.carrier.unauthorized/server"})
+        "${app}/push.notification.unauthorized/client",
+        "${net}/discover.push.notification.unauthorized/server"})
     public void shouldRejectCarrierRegistrationUnauthorized() throws Exception
     {
         k3po.finish();
@@ -810,8 +810,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.delete.rejected.yaml")
     @Specification({
-        "${app}/subscribe.to.task.carrier.delete.rejected/client",
-        "${net}/discover.subscribe.to.task.carrier.delete.rejected/server"})
+        "${app}/push.notification.delete.rejected/client",
+        "${net}/discover.push.notification.delete.rejected/server"})
     public void shouldCloseCarrierWhenAgentRejectsDelete() throws Exception
     {
         k3po.finish();

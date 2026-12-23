@@ -23,6 +23,7 @@ import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A
 import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
 import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_PUSH_NOTIFICATION;
 import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.http.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
@@ -271,6 +272,7 @@ public final class A2aHttpProxyFactory implements BindingHandler
             case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG:
             case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS:
             case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG:
+            case KIND_PUSH_NOTIFICATION:
                 newStream = new A2aRejectProxy(binding, A2A_PUSH_NOTIFICATION_NOT_SUPPORTED, "Push notification not supported",
                     sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage;
                 break;
