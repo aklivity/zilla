@@ -1405,4 +1405,23 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.replay.resume/client",
+        "${app}/push.replay.resume/server"})
+    public void shouldReplayPushByResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.replay.refused/client",
+        "${app}/push.replay.refused/server"})
+    public void shouldRefusePushReplayWithoutPushIdOrResume() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -1124,6 +1124,7 @@ final class A2aServerPushFactory
         private A2aPushRegistration snapshotOf;
 
         private List<A2aPushTarget> targets = List.of();
+        private JsonObject persisted;
         private String pushId;
         private String resume;
         private A2aPushSubscribe subscribe;
@@ -1251,6 +1252,7 @@ final class A2aServerPushFactory
             configId = entry.getString("id", null);
             principal = entry.getString("principal", null);
             targets = targetsOf(configs);
+            persisted = entry.getBoolean("intent", false) ? null : entry;
             pushId = entry.getString("pushId", null);
             resume = entry.getString("resume", null);
         }
@@ -1685,13 +1687,18 @@ final class A2aServerPushFactory
                     }
                     b.taskId(task.taskId);
 
-                    if (task.pushId != null)
+                    if (task.persisted == null)
                     {
-                        b.pushId(task.pushId).resume(r -> r.set(task.resumeBytes()));
+                        b.configId(task.scopedConfigId).resume(r -> r.set(NO_RESUME));
                     }
                     else
                     {
-                        b.configId(task.scopedConfigId).resume(r -> r.set(NO_RESUME));
+                        if (task.pushId != null)
+                        {
+                            b.pushId(task.pushId);
+                        }
+
+                        b.resume(r -> r.set(task.resumeBytes()));
                     }
                 }).build();
 
