@@ -69,6 +69,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpBeginExFW
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.RedirectFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.WindowFW;
+import io.aklivity.zilla.runtime.binding.a2a.push.A2aPushProtectionHandler;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
@@ -226,8 +227,8 @@ final class A2aServerPushFactory
         Runnable created,
         Consumer<A2aPushFailure> failed)
     {
-        final A2aPushIntent intent = new A2aPushIntent(binding.pushStore, cfgKey(registration), previous,
-            entryOf(registration, false));
+        final A2aPushIntent intent = new A2aPushIntent(binding.pushStore, binding.pushProtection, cfgKey(registration),
+            previous, entryOf(registration, false));
 
         intent.begin(() ->
         {
@@ -242,9 +243,11 @@ final class A2aServerPushFactory
 
             if (known == null)
             {
-                if (previous != null)
+                final JsonObject revealed = revealedOf(binding.pushProtection, objectOf(previous));
+
+                if (revealed != null)
                 {
-                    task.configure(objectOf(previous));
+                    task.configure(revealed);
                 }
 
                 task.subscribeAuthorization = authorization;
@@ -366,7 +369,7 @@ final class A2aServerPushFactory
 
                     values.forEach(entry ->
                     {
-                        final JsonObject config = objectOf(entry);
+                        final JsonObject config = revealedOf(binding.pushProtection, objectOf(entry));
 
                         if (config != null && !intentOf(entry))
                         {
@@ -1003,7 +1006,7 @@ final class A2aServerPushFactory
     {
         binding.pushStore.get(cfgKey, (key, value) ->
         {
-            final JsonObject entry = objectOf(value);
+            final JsonObject entry = revealedOf(binding.pushProtection, objectOf(value));
 
             if (entry != null && !intentOf(value))
             {
@@ -1226,6 +1229,35 @@ final class A2aServerPushFactory
         return entry.build();
     }
 
+    private static JsonObject protectedOf(
+        A2aPushProtectionHandler protection,
+        JsonObject entry)
+    {
+        final String credentials = entry.getString("credentials", null);
+
+        return protection != null && credentials != null
+            ? Json.createObjectBuilder(entry).add("credentials", protection.protect(credentials)).build()
+            : entry;
+    }
+
+    private static JsonObject revealedOf(
+        A2aPushProtectionHandler protection,
+        JsonObject entry)
+    {
+        JsonObject revealed = entry;
+
+        if (protection != null && entry != null && entry.containsKey("credentials"))
+        {
+            final String credentials = protection.reveal(entry.getString("credentials"));
+
+            revealed = credentials != null
+                ? Json.createObjectBuilder(entry).add("credentials", credentials).build()
+                : null;
+        }
+
+        return revealed;
+    }
+
     private static List<A2aPushTarget> targetsOf(
         JsonArray configs)
     {
@@ -1372,6 +1404,7 @@ final class A2aServerPushFactory
     private final class A2aPushIntent
     {
         private final StoreHandler store;
+        private final A2aPushProtectionHandler protection;
         private final String cfgKey;
         private final String previous;
         private final JsonObject entry;
@@ -1381,15 +1414,17 @@ final class A2aServerPushFactory
 
         private A2aPushIntent(
             StoreHandler store,
+            A2aPushProtectionHandler protection,
             String cfgKey,
             String previous,
             JsonObject entry)
         {
             this.store = store;
+            this.protection = protection;
             this.cfgKey = cfgKey;
             this.previous = previous;
             this.entry = entry;
-            this.value = Json.createObjectBuilder(entry).add("intent", true).build().toString();
+            this.value = Json.createObjectBuilder(protectedOf(protection, entry)).add("intent", true).build().toString();
         }
 
         private JsonObject entry()
@@ -1455,7 +1490,7 @@ final class A2aServerPushFactory
             Consumer<Boolean> settled)
         {
             cancelKeepAlive();
-            store.replace(cfgKey, value, settledEntry.toString(), StoreHandler.NO_EXPIRY, settled);
+            store.replace(cfgKey, value, protectedOf(protection, settledEntry).toString(), StoreHandler.NO_EXPIRY, settled);
         }
 
         private void abandon()
