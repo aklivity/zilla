@@ -147,7 +147,8 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/push.notification.missing.config.id/client"})
+        "${app}/push.notification.missing.config.id/client",
+        "${kafka}/push.notification/server"})
     public void shouldRejectPushNotificationWithoutConfigId() throws Exception
     {
         k3po.finish();

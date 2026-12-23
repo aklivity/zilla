@@ -13,10 +13,38 @@
 # specific language governing permissions and limitations under the License.
 #
 
+property authorization 0L
+
 property serverAddress "zilla://streams/app0"
 
 accept ${serverAddress}
        option zilla:window 8192
        option zilla:transmission "half-duplex"
+       option zilla:authorization ${authorization}
 
 rejected
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .pushNotification()
+                              .agent("weather")
+                              .taskId("t-1")
+                              .configId("cfg-1")
+                              .build()
+                          .build()}
+
+connected
+
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .pushNotification()
+                               .taskId("t-1")
+                               .build()
+                           .build()}
+write flush
+
+read closed
+
+write close

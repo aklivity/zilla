@@ -29,3 +29,33 @@ write zilla:begin.ext ${a2a:beginEx()
                            .build()}
 
 connect aborted
+read notify REFUSED
+
+connect await REFUSED "zilla://streams/app0"
+        option zilla:window 8192
+        option zilla:transmission "half-duplex"
+        option zilla:authorization ${authorization}
+
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .pushNotification()
+                               .agent("weather")
+                               .taskId("t-1")
+                               .configId("cfg-1")
+                               .build()
+                           .build()}
+
+connected
+
+write flush
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .pushNotification()
+                              .taskId("t-1")
+                              .build()
+                          .build()}
+
+write close
+
+read closed
