@@ -111,6 +111,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpDataExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.RedirectFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.WindowFW;
+import io.aklivity.zilla.runtime.binding.a2a.push.A2aPushProtectionHandler;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
@@ -1941,9 +1942,13 @@ public final class A2aClientFactory implements A2aStreamFactory
                 final byte[] bytes = entry.getBytes(StandardCharsets.UTF_8);
                 final JsonObject retained = readValue(new UnsafeBufferEx(bytes), 0, bytes.length).asJsonObject();
 
-                if (retained.containsKey("payload"))
+                final String revealed = retained.containsKey("payload")
+                    ? revealedOf(binding.pushProtection, retained.getString("payload"))
+                    : null;
+
+                if (revealed != null)
                 {
-                    final byte[] payload = retained.getString("payload").getBytes(StandardCharsets.UTF_8);
+                    final byte[] payload = revealed.getBytes(StandardCharsets.UTF_8);
 
                     decodedRetainedTimestamp = retained.getJsonNumber("ts").longValue();
                     onPush(traceId, authorization, new UnsafeBufferEx(payload), 0, payload.length, null);
@@ -3278,7 +3283,11 @@ public final class A2aClientFactory implements A2aStreamFactory
 
             binding.pushStore.get(key, (k, existing) ->
             {
-                final String entry = Json.createObjectBuilder().add("ts", timestamp).add("payload", payload).build().toString();
+                final String entry = Json.createObjectBuilder()
+                    .add("ts", timestamp)
+                    .add("payload", protectedOf(binding.pushProtection, payload))
+                    .build()
+                    .toString();
 
                 if (existing == null)
                 {
@@ -3781,6 +3790,20 @@ public final class A2aClientFactory implements A2aStreamFactory
         final String state = status != null ? status.getString("state", null) : null;
 
         return state != null && state.startsWith("TASK_STATE_") ? state.substring("TASK_STATE_".length()) : state;
+    }
+
+    private static String protectedOf(
+        A2aPushProtectionHandler protection,
+        String payload)
+    {
+        return protection != null ? protection.protect(payload) : payload;
+    }
+
+    private static String revealedOf(
+        A2aPushProtectionHandler protection,
+        String payload)
+    {
+        return protection != null ? protection.reveal(payload) : payload;
     }
 
     private static long retainedTimestampOf(
