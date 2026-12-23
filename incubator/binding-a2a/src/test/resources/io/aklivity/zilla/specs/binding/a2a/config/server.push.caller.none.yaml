@@ -34,7 +34,7 @@ stores:
     options:
       entries:
         a2a/push/node/node-1/0: '["a2a/push/cfg//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1"]'
-        a2a/push/cfg//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice","caller":"expired"}'
+        a2a/push/cfg//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice","holder":"expired"}'
         a2a/push/idx//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90: '["c-1"]'
 bindings:
   net0:

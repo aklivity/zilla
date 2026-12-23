@@ -856,9 +856,9 @@ final class A2aServerPushFactory
             entry.add("principal", registration.principal());
         }
 
-        if (registration.caller() != null)
+        if (registration.holder() != null)
         {
-            entry.add("caller", registration.caller());
+            entry.add("holder", registration.holder());
         }
 
         if (intent)
@@ -897,9 +897,9 @@ final class A2aServerPushFactory
 
         for (JsonValue value : configs)
         {
-            if (value instanceof JsonObject entry && entry.getString("caller", null) != null)
+            if (value instanceof JsonObject entry && entry.getString("holder", null) != null)
             {
-                callers.add(entry.getString("caller"));
+                callers.add(entry.getString("holder"));
             }
         }
 
@@ -1213,7 +1213,7 @@ final class A2aServerPushFactory
 
             subscribe.cleanup(traceId);
             targets = targetsOf(Json.createArrayBuilder().add(entryOf(snapshotOf, false)).build());
-            callers = snapshotOf.caller() != null ? List.of(snapshotOf.caller()) : List.of();
+            callers = snapshotOf.holder() != null ? List.of(snapshotOf.holder()) : List.of();
             snapshotOf = null;
             subscribe = new A2aPushSubscribe(this, true);
             subscribe.doAppBegin(traceId);

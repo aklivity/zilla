@@ -40,7 +40,7 @@ stores:
       assertions:
         - op: putIfAbsent
           key: a2a/push/cfg//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-1
-          value: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"bob","caller":"token-b","intent":true}'
+          value: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"bob","holder":"token-b","intent":true}'
           ttl: PT30S
           expiration: untracked
         - op: put
