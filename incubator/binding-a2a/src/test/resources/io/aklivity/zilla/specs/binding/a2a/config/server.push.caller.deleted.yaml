@@ -34,8 +34,8 @@ stores:
     options:
       entries:
         a2a/push/node/node-0/0: '["a2a/push/cfg//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1","a2a/push/cfg//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-2"]'
-        a2a/push/cfg//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice","holder":"token-1"}'
-        a2a/push/cfg//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-2: '{"id":"c-2","agent":"","taskId":"t-1","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob","holder":"token-2"}'
+        a2a/push/cfg//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice","caller":"token-1"}'
+        a2a/push/cfg//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-2: '{"id":"c-2","agent":"","taskId":"t-1","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob","caller":"token-2"}'
         a2a/push/idx//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90: '["c-1"]'
         a2a/push/idx//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9: '["c-2"]'
         a2a/push/own//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1: '{"instanceId":"node-0","worker":0,"affinity":1,"token":"dead-token","rosters":["a2a/push/node/node-0/0"]}'
