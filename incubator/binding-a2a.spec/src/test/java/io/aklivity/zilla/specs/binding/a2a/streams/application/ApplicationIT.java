@@ -1044,14 +1044,6 @@ public class ApplicationIT
         k3po.finish();
     }
 
-    @Test
-    @Specification({
-        "${app}/create.task.push.notification.config.subscribe.secured.reopened/client",
-        "${app}/create.task.push.notification.config.subscribe.secured.reopened/server"})
-    public void shouldCreateTaskPushNotificationConfigSubscribeSecuredReopened() throws Exception
-    {
-        k3po.finish();
-    }
 
     @Test
     @Specification({
@@ -1161,32 +1153,8 @@ public class ApplicationIT
         k3po.finish();
     }
 
-    @Test
-    @Specification({
-        "${app}/push.reopen.caller/client",
-        "${app}/push.reopen.caller/server"})
-    public void shouldPushReopenCaller() throws Exception
-    {
-        k3po.finish();
-    }
 
-    @Test
-    @Specification({
-        "${app}/push.reopen.caller.next/client",
-        "${app}/push.reopen.caller.next/server"})
-    public void shouldPushReopenCallerNext() throws Exception
-    {
-        k3po.finish();
-    }
 
-    @Test
-    @Specification({
-        "${app}/push.reopen.caller.deleted/client",
-        "${app}/push.reopen.caller.deleted/server"})
-    public void shouldPushReopenCallerDeleted() throws Exception
-    {
-        k3po.finish();
-    }
 
     @Test
     @Specification({
@@ -1301,6 +1269,222 @@ public class ApplicationIT
         "${app}/push.notification.config.id.missing/client",
         "${app}/push.notification.config.id.missing/server"})
     public void shouldPushNotificationConfigIdMissing() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.intent.superseded/client",
+        "${app}/push.notification.intent.superseded/server"})
+    public void shouldRejectPushNotificationIntentSuperseded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.callback.retained/client",
+        "${app}/push.callback.retained/server"})
+    public void shouldRetainCallbackWithoutSink() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.callback.retained.stale/client",
+        "${app}/push.callback.retained.stale/server"})
+    public void shouldNotOverwriteNewerRetainedCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.callback.retained.terminal/client",
+        "${app}/push.callback.retained.terminal/server"})
+    public void shouldMarkGoneOnTerminalRetainedCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.callback.consumed/client",
+        "${app}/push.callback.consumed/server"})
+    public void shouldMarkRetainedCallbackConsumedAfterRedirectedDelivery() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.callback.oversized/client",
+        "${app}/push.callback.oversized/server"})
+    public void shouldRejectOversizedCallbackWithoutRetaining() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.gone/client",
+        "${app}/push.notification.attach.gone/server"})
+    public void shouldRejectAttachWhenPushGone() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.redirect/client",
+        "${app}/push.notification.attach.redirect/server"})
+    public void shouldRedirectAttachToOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.retry/client",
+        "${app}/push.notification.attach.retry/server"})
+    public void shouldRetryAttachUntilPushGone() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.replay/client",
+        "${app}/push.notification.attach.replay/server"})
+    public void shouldAttachPushNotificationReplayingRetained() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.takeover/client",
+        "${app}/push.notification.attach.takeover/server"})
+    public void shouldAttachPushNotificationTakingOverSink() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.consumed/client",
+        "${app}/push.notification.attach.consumed/server"})
+    public void shouldAttachPushNotificationSkippingConsumed() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.guarded/client",
+        "${app}/push.notification.attach.guarded/server"})
+    public void shouldAttachPushNotificationWithSessionWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.busy/client",
+        "${app}/push.notification.busy/server"})
+    public void shouldRetainCallbackWhileSinkBusy() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.replay.resume/client",
+        "${app}/push.replay.resume/server"})
+    public void shouldReplayPushByResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.replay.refused/client",
+        "${app}/push.replay.refused/server"})
+    public void shouldRefusePushReplayWithoutPushIdOrResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.delete/client",
+        "${app}/push.notification.delete/server"})
+    public void shouldDeletePushNotificationByStreamWithoutCarrier() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.delete.attached/client",
+        "${app}/push.notification.delete.attached/server"})
+    public void shouldDeletePushNotificationWhileAnotherStreamAttached() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.delete.redirect/client",
+        "${app}/create.task.push.notification.config.delete.redirect/server"})
+    public void shouldCreateTaskPushNotificationConfigDeleteRedirect() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.delete.credentials/client",
+        "${app}/push.notification.delete.credentials/server"})
+    public void shouldDeletePushNotificationByStreamWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.delete.detached/client",
+        "${app}/push.notification.delete.detached/server"})
+    public void shouldDeletePushNotificationAfterSinkAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.card.dropped/client",
+        "${app}/push.notification.card.dropped/server"})
+    public void shouldRejectPushNotificationWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.card.dropped/client",
+        "${app}/send.message.push.inline.card.dropped/server"})
+    public void shouldRejectInlinePushWhenCardLacksPush() throws Exception
     {
         k3po.finish();
     }

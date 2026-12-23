@@ -41,29 +41,42 @@ public final class A2aPushScopedId
         return digest(principal != null ? principal : PRINCIPAL_NONE, scopedConfigId);
     }
 
-    private static String digest(
-        String... fields)
+    public static String tokenHash(
+        String token)
     {
-        String hex = null;
+        return HexFormat.of().formatHex(sha256().digest(token.getBytes(UTF_8)));
+    }
+
+    private static MessageDigest sha256()
+    {
+        MessageDigest sha256 = null;
 
         try
         {
-            final MessageDigest sha256 = MessageDigest.getInstance("SHA-256");
-
-            for (String field : fields)
-            {
-                final byte[] bytes = field.getBytes(UTF_8);
-
-                sha256.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
-                sha256.update(bytes);
-            }
-
-            hex = HexFormat.of().formatHex(sha256.digest());
+            sha256 = MessageDigest.getInstance("SHA-256");
         }
         catch (NoSuchAlgorithmException ex)
         {
             throw new IllegalStateException(ex);
         }
+
+        return sha256;
+    }
+
+    private static String digest(
+        String... fields)
+    {
+        final MessageDigest sha256 = sha256();
+
+        for (String field : fields)
+        {
+            final byte[] bytes = field.getBytes(UTF_8);
+
+            sha256.update(ByteBuffer.allocate(Integer.BYTES).putInt(bytes.length).array());
+            sha256.update(bytes);
+        }
+
+        final String hex = HexFormat.of().formatHex(sha256.digest());
 
         return hex;
     }

@@ -28,6 +28,7 @@ read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
                           .pushNotification()
                               .taskId("t-1")
+                              .pushId("5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e")
                               .build()
                           .build()}
 

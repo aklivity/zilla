@@ -156,12 +156,6 @@ public final class A2aBindingConfig
         return result;
     }
 
-    public String callerCredentials(
-        long authorization)
-    {
-        return guard != null ? guard.credentials(authorization) : null;
-    }
-
     public String identity(
         long authorization)
     {

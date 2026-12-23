@@ -842,6 +842,213 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.superseded.yaml")
+    @Specification({
+        "${app}/push.notification.intent.superseded/client",
+        "${net}/discover.push.notification.intent.superseded/server"})
+    public void shouldResetCarrierWhenIntentSuperseded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.retain.yaml")
+    @Specification({
+        "${app}/push.callback.retained/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldRetainCallbackWithoutSink() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.retain.stale.yaml")
+    @Specification({
+        "${app}/push.callback.retained.stale/client"})
+    public void shouldNotOverwriteNewerRetainedCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.retain.terminal.yaml")
+    @Specification({
+        "${app}/push.callback.retained.terminal/client"})
+    public void shouldMarkGoneOnTerminalRetainedCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.consumed.yaml")
+    @Specification({
+        "${app}/push.callback.consumed/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldMarkRetainedCallbackConsumedAfterRedirectedDelivery() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.oversized.yaml")
+    @Configure(name = "zilla.engine.buffer.slot.capacity", value = "1024")
+    @Specification({
+        "${app}/push.callback.oversized/client"})
+    public void shouldRejectOversizedCallbackWithoutRetaining() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.attach.gone.yaml")
+    @Specification({
+        "${app}/push.notification.attach.gone/client"})
+    public void shouldRejectAttachWhenPushGone() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.attach.redirect.yaml")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    @Specification({
+        "${app}/push.notification.attach.redirect/client"})
+    public void shouldRedirectAttachToOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.attach.retry.yaml")
+    @Specification({
+        "${app}/push.notification.attach.retry/client"})
+    public void shouldRetryAttachUntilPushGone() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.attach.replay.yaml")
+    @Specification({
+        "${app}/push.notification.attach.replay/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldAttachPushNotificationReplayingRetained() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.notification.attach.takeover/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldAttachPushNotificationTakingOverSink() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.attach.consumed.yaml")
+    @Specification({
+        "${app}/push.notification.attach.consumed/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldAttachPushNotificationSkippingConsumed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.busy.yaml")
+    @Specification({
+        "${app}/push.notification.busy/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldRetainCallbackWhileSinkBusy() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.delete.yaml")
+    @Specification({
+        "${app}/push.notification.delete/client",
+        "${net}/discover.push.notification.delete/server"})
+    public void shouldDeletePushNotificationByStreamWithoutCarrier() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.delete.attached.yaml")
+    @Specification({
+        "${app}/push.notification.delete.attached/client",
+        "${net}/discover.push.notification.delete.attached/server"})
+    public void shouldDeletePushNotificationWhileAnotherStreamAttached() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.delete.other.yaml")
+    @Specification({
+        "${app}/push.notification.delete/client",
+        "${net}/discover.push.notification.delete/server"})
+    public void shouldDeletePushNotificationRecordedByOtherWorker() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.credentials.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/push.notification.delete.credentials/client",
+        "${net}/discover.push.notification.delete.credentials/server"})
+    public void shouldDeletePushNotificationWithCallerCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.delete.attached.yaml")
+    @Specification({
+        "${app}/push.notification.delete.detached/client",
+        "${net}/discover.push.notification.delete.attached/server"})
+    public void shouldDeletePushNotificationAfterSinkAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.notification.card.dropped/client",
+        "${net}/discover.push.notification.card.dropped/server"})
+    public void shouldRejectPushNotificationWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.card.dropped/client",
+        "${net}/discover.push.notification.card.dropped/server"})
+    public void shouldRejectInlinePushWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.notification.delete/client",
+        "${net}/discover.push.notification.delete.card.dropped/server"})
+    public void shouldDeletePushNotificationWhenCardDroppedPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.static.yaml")
     @Specification({
         "${app}/push.notification.close/client",

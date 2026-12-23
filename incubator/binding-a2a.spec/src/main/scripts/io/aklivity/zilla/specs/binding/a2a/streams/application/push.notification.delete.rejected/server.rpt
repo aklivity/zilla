@@ -60,7 +60,7 @@ connected
 
 write zilla:begin.ext ${http:beginEx()
                             .typeId(zilla:id("http"))
-                            .header(":status", "404")
+                            .header(":status", "410")
                             .build()}
 write flush
 

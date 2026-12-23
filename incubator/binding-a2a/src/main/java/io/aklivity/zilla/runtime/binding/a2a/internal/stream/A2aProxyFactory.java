@@ -216,8 +216,10 @@ public final class A2aProxyFactory implements A2aStreamFactory
                 {
                     final A2aProxyResolution resolution = switch (beginEx.kind())
                     {
-                    case KIND_PUSH_NOTIFICATION,
-                         KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG,
+                    case KIND_PUSH_NOTIFICATION -> authorization == 0L || beginEx.pushNotification().pushId() != null
+                        ? binding.resolveByAgent(agent)
+                        : binding.resolve(agent, authorization);
+                    case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG,
                          KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG,
                          KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS,
                          KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> authorization == 0L

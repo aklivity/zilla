@@ -47,6 +47,13 @@ public class A2aPushScopedIdTest
     }
 
     @Test
+    public void shouldHashCallbackToken()
+    {
+        assertThat(A2aPushScopedId.tokenHash("7e57c0de7e57c0de7e57c0de7e57c0de"),
+            equalTo("b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877"));
+    }
+
+    @Test
     public void shouldNotConfuseFieldBoundaries()
     {
         assertThat(A2aPushScopedId.configId("ab", "c", "d"), not(equalTo(A2aPushScopedId.configId("a", "bc", "d"))));

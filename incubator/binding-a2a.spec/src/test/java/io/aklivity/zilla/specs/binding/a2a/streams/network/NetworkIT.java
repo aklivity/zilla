@@ -1404,14 +1404,6 @@ public class NetworkIT
         k3po.finish();
     }
 
-    @Test
-    @Specification({
-        "${net}/push.reopen.caller.deleted/client",
-        "${net}/push.reopen.caller.deleted/server"})
-    public void shouldPushReopenCallerDeleted() throws Exception
-    {
-        k3po.finish();
-    }
 
     @Test
     @Specification({
@@ -1544,6 +1536,61 @@ public class NetworkIT
         "${net}/send.message.inline.push.streamed/client",
         "${net}/send.message.inline.push.streamed/server"})
     public void shouldSendMessageInlinePushStreamed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.intent.superseded/client",
+        "${net}/discover.push.notification.intent.superseded/server"})
+    public void shouldDiscoverPushNotificationIntentSuperseded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.delete/client",
+        "${net}/discover.push.notification.delete/server"})
+    public void shouldDiscoverPushNotificationDelete() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.delete.attached/client",
+        "${net}/discover.push.notification.delete.attached/server"})
+    public void shouldDiscoverPushNotificationDeleteAttached() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.delete.credentials/client",
+        "${net}/discover.push.notification.delete.credentials/server"})
+    public void shouldDiscoverPushNotificationDeleteCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.card.dropped/client",
+        "${net}/discover.push.notification.card.dropped/server"})
+    public void shouldDiscoverPushNotificationCardDropped() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.delete.card.dropped/client",
+        "${net}/discover.push.notification.delete.card.dropped/server"})
+    public void shouldDiscoverPushNotificationDeleteCardDropped() throws Exception
     {
         k3po.finish();
     }

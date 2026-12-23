@@ -22,16 +22,22 @@ stores:
       assertions:
         - op: put
           key: a2a/push/id/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
-          value: 'regex:\{"agent":"weather","taskId":"t-1","affinity":\d+\}'
+          value: 'regex:\{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","affinity":\d+\}'
           ttl: PT30S
           expiration: untracked
         - op: replace
           key: a2a/push/id/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
-          expected: '{"agent":"weather","taskId":"t-1","affinity":0}'
-          value: 'regex:\{"agent":"weather","taskId":"t-1","affinity":\d+\}'
+          expected: '{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","affinity":0}'
+          value: 'regex:\{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","affinity":\d+\}'
           ttl: PT30S
         - op: delete
           key: a2a/push/id/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+        - op: delete
+          key: a2a/push/ret/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+        - op: put
+          key: a2a/push/gone/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+          value: 'terminal'
+          ttl: PT5M
 bindings:
   app0:
     type: a2a

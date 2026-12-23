@@ -24,7 +24,6 @@ public record A2aPushRegistration(
     String token,
     String scheme,
     String credentials,
-    String principal,
-    String caller)
+    String principal)
 {
 }
