@@ -948,6 +948,16 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.attach.consumed.yaml")
+    @Specification({
+        "${app}/push.notification.attach.consumed/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldAttachPushNotificationSkippingConsumed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.static.yaml")
     @Specification({
         "${app}/push.notification.close/client",

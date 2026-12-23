@@ -1409,4 +1409,23 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.consumed/client",
+        "${app}/push.notification.attach.consumed/server"})
+    public void shouldAttachPushNotificationSkippingConsumed() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.guarded/client",
+        "${app}/push.notification.attach.guarded/server"})
+    public void shouldAttachPushNotificationWithSessionWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
 }
