@@ -1,7 +1,7 @@
-Frame 1: 261 bytes on wire (2088 bits), 261 bytes captured (2088 bits)
+Frame 1: 269 bytes on wire (2152 bits), 269 bytes captured (2152 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:2, Dst: fe80::3f3f:0:0:3
-Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 1, Ack: 1, Len: 187
+Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 1, Ack: 1, Len: 195
 Zilla Frame
     Frame Type ID: 0x00000001
     Frame Type: BEGIN
@@ -48,18 +48,26 @@ Zilla Frame
         Authorization Callback: 
             Length: -1
             Authorization Callback: 
+        Config ID: 
+            Length: -1
+            Config ID: 
+        Push ID: 
+            Length: -1
+            Push ID: 
+        Resume
+            Length: 0
 
 Frame 2: 231 bytes on wire (1848 bits), 231 bytes captured (1848 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:2, Dst: fe80::3f3f:0:0:3
-Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 188, Len: 157
+Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 196, Len: 157
 Zilla Frame
     Frame Type ID: 0x40000001
     Frame Type: RESET
     Protocol Type ID: 0x00000000
     Protocol Type: 
     Worker: 0
-    Offset: 0x00000090
+    Offset: 0x00000098
     Origin ID: 0x0000000100000002
     Origin Namespace: test
     Origin Binding: app0

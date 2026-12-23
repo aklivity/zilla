@@ -109,6 +109,7 @@ import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 
 public final class A2aServerFactory implements A2aStreamFactory
 {
+    private static final byte[] NO_RESUME = new byte[0];
     private static final Runnable NOOP = () ->
     {
     };
@@ -1918,6 +1919,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ifPresent(extensions, b::extensions);
                     b.contentLength(contentLength);
                     ifPresent(request.callbackUrl(), b::authorizationCallback);
+                    b.resume(r -> r.set(NO_RESUME));
                 });
                 break;
             case SEND_STREAMING_MESSAGE:
@@ -1927,6 +1929,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ifPresent(extensions, b::extensions);
                     b.contentLength(contentLength);
                     ifPresent(request.callbackUrl(), b::authorizationCallback);
+                    b.resume(r -> r.set(NO_RESUME));
                 });
                 break;
             case GET_TASK:

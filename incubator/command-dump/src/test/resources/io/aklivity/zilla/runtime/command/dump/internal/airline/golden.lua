@@ -683,8 +683,14 @@ function handle_a2a_begin_extension(buffer, offset, ext_subtree)
         end
         next_offset = dissect_a2a_int64(buffer, next_offset, ext_subtree, fields.a2a_ext_timeout)
         if kind == 1 or kind == 2 then
-            dissect_a2a_string(buffer, next_offset, ext_subtree, "Authorization Callback: %s",
+            next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Authorization Callback: %s",
                 fields.a2a_ext_authorization_callback_length, fields.a2a_ext_authorization_callback)
+            next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Config ID: %s",
+                fields.a2a_ext_config_id_length, fields.a2a_ext_config_id)
+            next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Push ID: %s",
+                fields.a2a_ext_push_id_length, fields.a2a_ext_push_id)
+            dissect_a2a_octets(buffer, next_offset, ext_subtree, "Resume",
+                fields.a2a_ext_resume_length, fields.a2a_ext_resume)
         end
     end
 end
