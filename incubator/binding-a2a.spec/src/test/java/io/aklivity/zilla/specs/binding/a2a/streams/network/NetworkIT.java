@@ -1594,4 +1594,13 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/get.agent.card.push.withheld/client",
+        "${net}/get.agent.card.push.withheld/server"})
+    public void shouldGetAgentCardPushWithheld() throws Exception
+    {
+        k3po.finish();
+    }
 }

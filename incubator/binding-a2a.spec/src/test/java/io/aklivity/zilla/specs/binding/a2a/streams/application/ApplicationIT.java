@@ -1488,4 +1488,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/get.agent.card.push.withheld/client",
+        "${app}/get.agent.card.push.withheld/server"})
+    public void shouldGetAgentCardPushWithheld() throws Exception
+    {
+        k3po.finish();
+    }
 }
