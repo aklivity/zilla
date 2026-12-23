@@ -1897,8 +1897,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                         ERROR_MESSAGE_UNSUPPORTED_OPERATION);
                 }
             }
-            else if (!card.streaming && operation.streaming() &&
-                (binding.pushStore == null || kind != KIND_SUBSCRIBE_TO_TASK))
+            else if (!card.streaming && operation.streaming())
             {
                 doAppResetError(traceId, authorization, ERROR_CODE_UNSUPPORTED_OPERATION,
                     ERROR_MESSAGE_UNSUPPORTED_OPERATION);

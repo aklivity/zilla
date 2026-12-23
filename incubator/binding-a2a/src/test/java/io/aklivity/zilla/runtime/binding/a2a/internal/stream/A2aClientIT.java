@@ -579,6 +579,16 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.unsupported/client",
+        "${net}/discover.subscribe.to.task.unsupported/server"})
+    public void shouldRejectSubscribeToTaskUnsupportedWithPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.yaml")
     @Specification({
         "${app}/version.unsupported/client",
