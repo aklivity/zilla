@@ -38,6 +38,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.function.LongSupplier;
 import java.util.function.LongUnaryOperator;
+import java.util.regex.Pattern;
 
 import org.agrona.collections.Long2LongHashMap;
 import org.agrona.collections.Long2ObjectHashMap;
@@ -55,6 +56,7 @@ import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aAbor
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aBeginExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aErrorResetExFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aPushOfferDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.A2aResetExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.BeginFW;
@@ -101,6 +103,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
     private static final int SIGNAL_INITIATE_KAFKA_STREAM = 1;
     private static final int SIGNAL_RECONNECT_KAFKA_STREAM = 2;
+    private static final int SIGNAL_RECONNECT_OFFER_FEED = 3;
     private static final int RECONNECT_BACKOFF_MILLIS = 50;
     private static final int RECONNECT_ATTEMPT_MAX = 16;
 
@@ -146,6 +149,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final Long2ObjectHashMap<KafkaA2aBindingConfig> bindings;
     private final Long2LongHashMap reconnects;
     private final List<KafkaRemoteServer> servers;
+    private final List<A2aOfferFeed> feeds;
     private final BufferPool decodePool;
     private final BufferPool encodePool;
     private final MutableDirectBufferEx writeBuffer;
@@ -180,6 +184,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         this.bindings = new Long2ObjectHashMap<>();
         this.reconnects = new Long2LongHashMap(NO_CANCEL_ID);
         this.servers = new ArrayList<>();
+        this.feeds = new ArrayList<>();
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.kafkaTypeId = context.supplyTypeId(KAFKA_TYPE_NAME);
         this.groupIdFormat = config.groupIdFormat();
@@ -195,8 +200,15 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         final String groupId = String.format(groupIdFormat, context.supplyNamespace(binding.id), binding.name);
 
         newBinding.routes.forEach(r ->
-            r.when.forEach(c ->
-                servers.add(new KafkaRemoteServer(newBinding, r, c, groupId))));
+        {
+            final List<KafkaRemoteServer> routed = new ArrayList<>();
+            r.when.forEach(c -> routed.add(new KafkaRemoteServer(newBinding, r, c, groupId)));
+            servers.addAll(routed);
+            if (!routed.isEmpty())
+            {
+                feeds.add(new A2aOfferFeed(routed));
+            }
+        });
 
         reconnects.put(binding.id, signaler.signalAt(
             clock.millis(),
@@ -220,6 +232,11 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             .filter(s -> s.originId == bindingId)
             .forEach(s -> s.close(traceId));
         servers.removeIf(s -> s.originId == bindingId);
+
+        feeds.stream()
+            .filter(f -> f.originId == bindingId)
+            .forEach(f -> f.close(traceId));
+        feeds.removeIf(f -> f.originId == bindingId);
     }
 
     private static List<KafkaA2aRecord> filters(
@@ -298,6 +315,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final String groupId;
         private final KafkaA2aBindingConfig binding;
         private final KafkaA2aRouteConfig route;
+        private final List<String> agents;
+        private final List<String> operations;
         private final long originId;
         private final long routedId;
         private final long exitId;
@@ -341,6 +360,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.helper = new KafkaA2aFetchHeaderHelper(correlation);
             this.filters = filters(correlation, condition);
             this.topic = condition.topic;
+            this.agents = condition.agent;
+            this.operations = condition.operation;
             this.groupId = groupId;
             this.requests = new ArrayDeque<>();
             this.streams = new HashMap<>();
@@ -462,6 +483,36 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         {
             cancelReconnect();
             cleanup(traceId, authorization);
+        }
+
+        private boolean pushable()
+        {
+            return operations != null && operations.contains(OPERATION_PUSH_NOTIFICATION);
+        }
+
+        private boolean offerable(
+            String agent)
+        {
+            return agents == null || agent != null && agents.contains(agent);
+        }
+
+        private void onPushOffer(
+            long traceId,
+            String pushId,
+            String agent,
+            String taskId,
+            String resume)
+        {
+            final String[] parts = resume.split(Pattern.quote(RESUME_SEPARATOR), 3);
+
+            if (parts.length == 3 && !streams.containsKey(parts[1]))
+            {
+                final A2aClient client = new A2aClient(this, OPERATION_PUSH_NOTIFICATION, agent, null, taskId,
+                    parts[0], parts[1], parts[2], null, -1, 0L, 0, pushId);
+
+                streams.put(parts[1], client);
+                client.doA2aBegin(traceId, 0L);
+            }
         }
 
         private void reconnect(
@@ -683,7 +734,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         {
             final A2aClient client = new A2aClient(this, helper.operation, helper.agent, helper.extensions, helper.key,
                 helper.replyTo, helper.correlationId, helper.configId, helper.credentials, helper.partitionId,
-                helper.partitionOffset, size + helper.deferred);
+                helper.partitionOffset, size + helper.deferred, null);
 
             if (client.streaming())
             {
@@ -872,6 +923,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final String replyTo;
         private final String correlationId;
         private final String configId;
+        private final String pushId;
         private final String credentials;
         private final int partitionId;
         private final long partitionOffset;
@@ -919,7 +971,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             String credentials,
             int partitionId,
             long partitionOffset,
-            int contentLength)
+            int contentLength,
+            String pushId)
         {
             this.server = server;
             this.operation = operation;
@@ -929,6 +982,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.replyTo = replyTo;
             this.correlationId = correlationId;
             this.configId = configId;
+            this.pushId = pushId;
             this.credentials = credentials;
             this.partitionId = partitionId;
             this.partitionOffset = partitionOffset;
@@ -989,6 +1043,11 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         {
             return OPERATION_SEND_STREAMING_MESSAGE.equals(operation) || OPERATION_SUBSCRIBE_TO_TASK.equals(operation) ||
                 pushing();
+        }
+
+        private String resume()
+        {
+            return String.join(RESUME_SEPARATOR, replyTo, correlationId, configId);
         }
 
         private boolean pushing()
@@ -1072,6 +1131,15 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     .taskId(taskId)
                     .contentLength(contentLength));
             }
+            else if (pushing() && pushId != null)
+            {
+                beginExRW.pushNotification(t -> t
+                    .agent(agent)
+                    .extensions(extensions)
+                    .taskId(taskId)
+                    .pushId(pushId)
+                    .resume(r -> r.set(resume().getBytes(UTF_8))));
+            }
             else if (pushing())
             {
                 beginExRW.pushNotification(t -> t
@@ -1079,7 +1147,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     .extensions(extensions)
                     .taskId(taskId)
                     .configId(configId)
-                    .resume(r -> r.set(String.join(RESUME_SEPARATOR, replyTo, correlationId, configId).getBytes(UTF_8))));
+                    .resume(r -> r.set(resume().getBytes(UTF_8))));
             }
             else if (OPERATION_SEND_STREAMING_MESSAGE.equals(operation))
             {
@@ -1654,6 +1722,226 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             else
             {
                 cleanup(traceId, authorization);
+            }
+        }
+    }
+
+    private final class A2aOfferFeed
+    {
+        private final List<KafkaRemoteServer> candidates;
+        private final long originId;
+        private final long routedId;
+
+        private long initialId;
+        private long replyId;
+        private MessageConsumer a2a;
+        private int state;
+
+        private long initialSeq;
+        private long initialAck;
+        private int initialMax;
+
+        private long replySeq;
+        private long replyAck;
+        private int replyMax;
+
+        private long reconnectAt = NO_CANCEL_ID;
+        private int reconnectAttempt;
+
+        private A2aOfferFeed(
+            List<KafkaRemoteServer> candidates)
+        {
+            this.candidates = candidates;
+            this.originId = candidates.get(0).originId;
+            this.routedId = candidates.get(0).exitId;
+        }
+
+        private void initiate(
+            long traceId)
+        {
+            if (candidates.stream().anyMatch(KafkaRemoteServer::pushable))
+            {
+                doBegin(traceId);
+            }
+        }
+
+        private void doBegin(
+            long traceId)
+        {
+            state = 0;
+            initialSeq = 0;
+            initialAck = 0;
+            initialMax = 0;
+            replySeq = 0;
+            replyAck = 0;
+            replyMax = 0;
+            initialId = supplyInitialId.applyAsLong(routedId);
+            replyId = supplyReplyId.applyAsLong(initialId);
+            state = StreamState.openingInitial(state);
+
+            final A2aBeginExFW beginEx = a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(a2aTypeId)
+                .listPushNotifications(l -> l.agent((String) null))
+                .build();
+
+            a2a = newStream(this::onA2aMessage, originId, routedId, 0L, initialId, initialSeq, initialAck, state,
+                initialMax, traceId, 0L, 0L, beginEx);
+        }
+
+        private void close(
+            long traceId)
+        {
+            cancelReconnect();
+            cleanup(traceId);
+        }
+
+        private void cleanup(
+            long traceId)
+        {
+            if (a2a != null && !StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(StreamState.abortingInitial(state));
+
+                doAbort(a2a, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L);
+            }
+
+            if (a2a != null && !StreamState.replyClosed(state))
+            {
+                state = StreamState.closeReply(state);
+
+                doReset(a2a, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, 0L, emptyRO);
+            }
+        }
+
+        private void reconnect(
+            long traceId)
+        {
+            cleanup(traceId);
+
+            if (reconnectDelay != 0)
+            {
+                cancelReconnect();
+
+                final long backoff = (long) RECONNECT_BACKOFF_MILLIS << Math.min(reconnectAttempt++, RECONNECT_ATTEMPT_MAX);
+
+                reconnectAt = signaler.signalAt(
+                    clock.millis() + Math.min(backoff, SECONDS.toMillis(reconnectDelay)),
+                    SIGNAL_RECONNECT_OFFER_FEED,
+                    this::onReconnectSignal);
+            }
+        }
+
+        private void cancelReconnect()
+        {
+            if (reconnectAt != NO_CANCEL_ID)
+            {
+                signaler.cancel(reconnectAt);
+                reconnectAt = NO_CANCEL_ID;
+            }
+        }
+
+        private void onReconnectSignal(
+            int signalId)
+        {
+            assert signalId == SIGNAL_RECONNECT_OFFER_FEED;
+
+            reconnectAt = NO_CANCEL_ID;
+
+            doBegin(supplyTraceId.getAsLong());
+        }
+
+        private void onA2aMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            switch (msgTypeId)
+            {
+            case BeginFW.TYPE_ID:
+                final BeginFW begin = beginRO.wrap(buffer, index, index + length);
+                onA2aBegin(begin);
+                break;
+            case DataFW.TYPE_ID:
+                final DataFW data = dataRO.wrap(buffer, index, index + length);
+                onA2aData(data);
+                break;
+            case EndFW.TYPE_ID:
+                final EndFW end = endRO.wrap(buffer, index, index + length);
+                state = StreamState.closeReply(state);
+                reconnect(end.traceId());
+                break;
+            case AbortFW.TYPE_ID:
+                final AbortFW abort = abortRO.wrap(buffer, index, index + length);
+                state = StreamState.closeReply(state);
+                reconnect(abort.traceId());
+                break;
+            case WindowFW.TYPE_ID:
+                final WindowFW window = windowRO.wrap(buffer, index, index + length);
+                initialAck = window.acknowledge();
+                initialMax = window.maximum();
+                state = StreamState.openInitial(state);
+                break;
+            case ResetFW.TYPE_ID:
+                final ResetFW reset = resetRO.wrap(buffer, index, index + length);
+                state = StreamState.closeInitial(state);
+                reconnect(reset.traceId());
+                break;
+            default:
+                break;
+            }
+        }
+
+        private void onA2aBegin(
+            BeginFW begin)
+        {
+            replySeq = begin.sequence();
+            replyAck = begin.acknowledge();
+            replyMax = decodePool.slotCapacity();
+            state = StreamState.openingReply(state);
+            reconnectAttempt = 0;
+
+            doWindow(begin.traceId());
+        }
+
+        private void onA2aData(
+            DataFW data)
+        {
+            final long traceId = data.traceId();
+            final ExtensionFW dataEx = data.extension().get(extensionRO::tryWrap);
+            final A2aDataExFW a2aDataEx = dataEx != null && dataEx.typeId() == a2aTypeId
+                ? data.extension().get(a2aDataExRO::tryWrap)
+                : null;
+
+            replySeq = data.sequence() + data.reserved();
+
+            if (a2aDataEx != null && a2aDataEx.kind() == A2aDataExFW.KIND_PUSH_OFFER)
+            {
+                final A2aPushOfferDataExFW offer = a2aDataEx.pushOffer();
+                final OctetsFW resume = offer.resume();
+
+                final String agent = offer.agent().asString();
+
+                candidates.stream()
+                    .filter(s -> s.pushable() && s.offerable(agent))
+                    .findFirst()
+                    .ifPresent(s -> s.onPushOffer(traceId, offer.pushId().asString(), agent, offer.taskId().asString(),
+                        resume != null ? resume.buffer().getStringWithoutLengthUtf8(resume.offset(), resume.sizeof()) : ""));
+            }
+
+            replyAck = replySeq;
+            doWindow(traceId);
+        }
+
+        private void doWindow(
+            long traceId)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                state = StreamState.openReply(state);
+
+                KafkaA2aRemoteServerFactory.this.doWindow(a2a, originId, routedId, replyId, replySeq, replyAck, state,
+                    replyMax, traceId, 0L, 0L, 0);
             }
         }
     }
@@ -2449,6 +2737,10 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         servers.stream()
             .filter(s -> s.originId == bindingId)
+            .forEach(s -> s.initiate(traceId));
+
+        feeds.stream()
+            .filter(f -> f.originId == bindingId)
             .forEach(s -> s.initiate(traceId));
     }
 

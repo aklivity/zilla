@@ -39,6 +39,8 @@ stores:
         a2a/push/idx//t-2/-: '["c-1"]'
       assertions:
         - op: delete
+          key: a2a/push/pid/test:net0/5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e
+        - op: delete
           key: a2a/push/cfg//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1
         - op: delete
           key: a2a/push/idx//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90

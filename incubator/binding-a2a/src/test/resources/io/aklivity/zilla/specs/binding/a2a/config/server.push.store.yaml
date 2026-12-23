@@ -37,11 +37,17 @@ stores:
           key: a2a/push/node/node-1/0
           value: '["a2a/push/cfg//t-1/-/c-1"]'
           ttl: PT2562047788015H12M55.807S
+        - op: put
+          key: a2a/push/pid/test:net0/5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e
+          value: a2a/push/cfg//t-1/-/c-1
+          ttl: PT2562047788015H12M55.807S
         - op: replace
           key: a2a/push/cfg//t-1/-/c-1
           expected: '{"id":"c-1","agent":"","taskId":"t-1","scopedConfigId":"c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1","intent":true}'
           value: '{"id":"c-1","agent":"","taskId":"t-1","scopedConfigId":"c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
           ttl: PT2562047788015H12M55.807S
+        - op: delete
+          key: a2a/push/pid/test:net0/5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e
         - op: delete
           key: a2a/push/cfg//t-1/-/c-1
         - op: delete

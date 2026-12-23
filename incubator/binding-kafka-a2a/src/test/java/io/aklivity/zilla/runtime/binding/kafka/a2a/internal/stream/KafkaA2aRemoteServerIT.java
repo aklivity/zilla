@@ -616,4 +616,14 @@ public class KafkaA2aRemoteServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("remote.server.push.yaml")
+    @Specification({
+        "${kafka}/push.offer/server",
+        "${app}/push.offer/server"})
+    public void shouldPushOffer() throws Exception
+    {
+        k3po.finish();
+    }
 }

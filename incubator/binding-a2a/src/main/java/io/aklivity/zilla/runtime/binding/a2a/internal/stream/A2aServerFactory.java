@@ -327,6 +327,8 @@ public final class A2aServerFactory implements A2aStreamFactory
             final long traceId = begin.traceId();
             final HttpBeginExFW httpBeginEx = begin.extension().get(httpBeginExRO::wrap);
 
+            push.initiate(binding, traceId);
+
             final String method = header(httpBeginEx, HTTP_HEADER_METHOD);
             final String path = pathOf(header(httpBeginEx, HTTP_HEADER_PATH));
             final String version = header(httpBeginEx, HTTP_HEADER_A2A_VERSION);

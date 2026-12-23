@@ -51,6 +51,7 @@ public class A2aServerIT
     private final EngineRule engine = new EngineRule()
         .directory("target/zilla-itests")
         .countersBufferCapacity(8192)
+        .configure("zilla.binding.a2a.push.reconnect", "PT0S")
         .configure(A2A_PUSH_ID_NAME, "%s::pushId".formatted(A2aServerIT.class.getName()))
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config")
         .external("app0")
@@ -712,7 +713,7 @@ public class A2aServerIT
     @Configuration("server.guard.push.yaml")
     @Specification({
         "${net}/get.extended.agent.card/client",
-        "${app}/get.extended.agent.card/server"})
+        "${app}/get.extended.agent.card.feed/server"})
     public void shouldGetExtendedAgentCard() throws Exception
     {
         k3po.finish();
@@ -1176,7 +1177,7 @@ public class A2aServerIT
     @Configuration("server.push.principal.create.denied.yaml")
     @Specification({
         "${net}/push.principal.create.denied/client",
-        "${app}/create.task.push.notification.config.task.not.found/server"})
+        "${app}/create.task.push.notification.config.task.not.found.guarded/server"})
     @ScriptProperty("authorization 1L")
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldRejectPushPrincipalCreateDenied() throws Exception
@@ -1365,6 +1366,16 @@ public class A2aServerIT
         "${app}/send.message.inline.push.aborted/server"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldSendMessageInlinePushAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.offer.yaml")
+    @Specification({
+        "${app}/push.offer/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldAttachPushOffer() throws Exception
     {
         k3po.finish();
     }
