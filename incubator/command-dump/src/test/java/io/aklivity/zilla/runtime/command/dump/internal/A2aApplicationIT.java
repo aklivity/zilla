@@ -190,4 +190,24 @@ public class A2aApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification/client",
+        "${app}/push.notification/server",
+    })
+    public void shouldDissectPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/list.push.notifications/client",
+        "${app}/list.push.notifications/server",
+    })
+    public void shouldDissectListPushNotifications() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -138,6 +138,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final String HTTP_METHOD_POST = "POST";
     private static final String CONTENT_TYPE_JSON = "application/json";
     private static final String CONTENT_TYPE_EVENT_STREAM = "text/event-stream";
+    private static final byte[] NO_RESUME = new byte[0];
     private static final String STATUS_OK = "200";
     private static final String STATUS_ACCEPTED = "202";
     private static final String STATUS_NOT_FOUND = "404";
@@ -1833,7 +1834,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 builder.subscribeToTask(b -> b.extensions(extensions).taskId(params.taskId()));
                 break;
             case KIND_PUSH_NOTIFICATION:
-                builder.pushNotification(b -> b.extensions(extensions).taskId(params.taskId()));
+                builder.pushNotification(b -> b.extensions(extensions).taskId(params.taskId()).resume(r -> r.set(NO_RESUME)));
                 break;
             case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
                 builder.createTaskPushNotificationConfig(b -> b.extensions(extensions).taskId(params.taskId()));

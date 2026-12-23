@@ -30,6 +30,8 @@ local a2a_ext_begin_kinds = {
     [9] = "LIST_TASK_PUSH_NOTIFICATION_CONFIGS",
     [10] = "DELETE_TASK_PUSH_NOTIFICATION_CONFIG",
     [11] = "GET_EXTENDED_AGENT_CARD",
+    [12] = "PUSH_NOTIFICATION",
+    [13] = "LIST_PUSH_NOTIFICATIONS",
 }
 
 local a2a_ext_data_kinds = {
@@ -115,6 +117,12 @@ add_field("a2a_ext_challenge_id_length", ProtoField.int16("zilla.a2a_ext.challen
 add_field("a2a_ext_challenge_id", ProtoField.string("zilla.a2a_ext.challenge_id", "ID", base.NONE))
 add_field("a2a_ext_url_length", ProtoField.int16("zilla.a2a_ext.url_length", "Length", base.DEC))
 add_field("a2a_ext_url", ProtoField.string("zilla.a2a_ext.url", "URL", base.NONE))
+add_field("a2a_ext_config_id_length", ProtoField.int16("zilla.a2a_ext.config_id_length", "Length", base.DEC))
+add_field("a2a_ext_config_id", ProtoField.string("zilla.a2a_ext.config_id", "Config ID", base.NONE))
+add_field("a2a_ext_push_id_length", ProtoField.int16("zilla.a2a_ext.push_id_length", "Length", base.DEC))
+add_field("a2a_ext_push_id", ProtoField.string("zilla.a2a_ext.push_id", "Push ID", base.NONE))
+add_field("a2a_ext_resume_length", ProtoField.int32("zilla.a2a_ext.resume_length", "Length", base.DEC))
+add_field("a2a_ext_resume", ProtoField.bytes("zilla.a2a_ext.resume", "Resume", base.NONE))
 
 function handle_a2a_extension(buffer, offset, ext_subtree, frame_type_id)
     if frame_type_id == BEGIN_ID then
@@ -134,6 +142,17 @@ function dissect_a2a_string(buffer, offset, ext_subtree, label_format, field_len
     local length, slice_length, slice_text = dissect_length_value(buffer, offset, 2)
     add_string_as_subtree(buffer(offset, length), ext_subtree, label_format, slice_length, slice_text, field_length, field_text)
     return offset + length
+end
+
+function dissect_a2a_octets(buffer, offset, ext_subtree, label, field_length, field_bytes)
+    local slice_length = buffer(offset, 4)
+    local length = math.max(slice_length:le_int(), 0)
+    local subtree = ext_subtree:add(zilla_protocol, buffer(offset, 4 + length), label)
+    subtree:add_le(field_length, slice_length)
+    if length > 0 then
+        subtree:add(field_bytes, buffer(offset + 4, length))
+    end
+    return offset + 4 + length
 end
 
 function dissect_a2a_int32(buffer, offset, ext_subtree, field)
@@ -158,21 +177,30 @@ function handle_a2a_begin_extension(buffer, offset, ext_subtree)
     local next_offset = offset + 1
     next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Agent: %s",
         fields.a2a_ext_agent_length, fields.a2a_ext_agent)
-    if kind ~= 0 then
+    if kind ~= 0 and kind ~= 13 then
         next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Extensions: %s",
             fields.a2a_ext_extensions_length, fields.a2a_ext_extensions)
     end
-    if kind == 3 or (kind >= 5 and kind <= 10) then
+    if kind == 3 or (kind >= 5 and kind <= 10) or kind == 12 then
         next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Task ID: %s",
             fields.a2a_ext_task_id_length, fields.a2a_ext_task_id)
     end
-    if kind >= 1 and kind <= 10 then
-        next_offset = dissect_a2a_int32(buffer, next_offset, ext_subtree, fields.a2a_ext_content_length)
-    end
-    next_offset = dissect_a2a_int64(buffer, next_offset, ext_subtree, fields.a2a_ext_timeout)
-    if kind == 1 or kind == 2 then
-        dissect_a2a_string(buffer, next_offset, ext_subtree, "Authorization Callback: %s",
-            fields.a2a_ext_authorization_callback_length, fields.a2a_ext_authorization_callback)
+    if kind == 12 then
+        next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Config ID: %s",
+            fields.a2a_ext_config_id_length, fields.a2a_ext_config_id)
+        next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Push ID: %s",
+            fields.a2a_ext_push_id_length, fields.a2a_ext_push_id)
+        dissect_a2a_octets(buffer, next_offset, ext_subtree, "Resume",
+            fields.a2a_ext_resume_length, fields.a2a_ext_resume)
+    elseif kind ~= 13 then
+        if kind >= 1 and kind <= 10 then
+            next_offset = dissect_a2a_int32(buffer, next_offset, ext_subtree, fields.a2a_ext_content_length)
+        end
+        next_offset = dissect_a2a_int64(buffer, next_offset, ext_subtree, fields.a2a_ext_timeout)
+        if kind == 1 or kind == 2 then
+            dissect_a2a_string(buffer, next_offset, ext_subtree, "Authorization Callback: %s",
+                fields.a2a_ext_authorization_callback_length, fields.a2a_ext_authorization_callback)
+        end
     end
 end
 
