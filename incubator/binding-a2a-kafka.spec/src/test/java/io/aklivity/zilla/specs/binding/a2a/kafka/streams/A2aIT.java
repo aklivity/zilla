@@ -260,4 +260,31 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification/client",
+        "${app}/push.notification/server"})
+    public void shouldPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.aborted/client",
+        "${app}/push.notification.aborted/server"})
+    public void shouldPushNotificationAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.credentials/client",
+        "${app}/push.notification.credentials/server"})
+    public void shouldPushNotificationCredentials() throws Exception
+    {
+        k3po.finish();
+    }
 }

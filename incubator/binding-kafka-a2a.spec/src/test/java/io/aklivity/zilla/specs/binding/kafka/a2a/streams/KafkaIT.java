@@ -407,6 +407,42 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/push.notification/client",
+        "${kafka}/push.notification/server"})
+    public void shouldPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.cancel.unmatched/client",
+        "${kafka}/push.notification.cancel.unmatched/server"})
+    public void shouldPushNotificationCancelUnmatched() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.credentials/client",
+        "${kafka}/push.notification.credentials/server"})
+    public void shouldPushNotificationCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.credentials.rejected/client",
+        "${kafka}/push.notification.credentials.rejected/server"})
+    public void shouldPushNotificationCredentialsRejected() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/subscribe.to.task.terminator.completed/client",
         "${kafka}/subscribe.to.task.terminator.completed/server"})
     public void shouldIgnoreTerminatorAfterCompletedStream() throws Exception

@@ -25,6 +25,7 @@ public final class A2aKafkaCorrelationConfigBuilder<T> extends ConfigBuilder<T, 
     private String operation = A2aKafkaCorrelationConfig.OPERATION_DEFAULT;
     private String agent = A2aKafkaCorrelationConfig.AGENT_DEFAULT;
     private String correlationId = A2aKafkaCorrelationConfig.CORRELATION_ID_DEFAULT;
+    private String configId = A2aKafkaCorrelationConfig.CONFIG_ID_DEFAULT;
     private String replyTo = A2aKafkaCorrelationConfig.REPLY_TO_DEFAULT;
     private String extensions = A2aKafkaCorrelationConfig.EXTENSIONS_DEFAULT;
     private String credentials = A2aKafkaCorrelationConfig.CREDENTIALS_DEFAULT;
@@ -62,6 +63,13 @@ public final class A2aKafkaCorrelationConfigBuilder<T> extends ConfigBuilder<T, 
         String correlationId)
     {
         this.correlationId = correlationId;
+        return this;
+    }
+
+    public A2aKafkaCorrelationConfigBuilder<T> configId(
+        String configId)
+    {
+        this.configId = configId;
         return this;
     }
 
@@ -104,7 +112,7 @@ public final class A2aKafkaCorrelationConfigBuilder<T> extends ConfigBuilder<T, 
     public T build()
     {
         return mapper.apply(new A2aKafkaCorrelationConfig(
-            operation, agent, correlationId, replyTo, extensions, credentials,
+            operation, agent, correlationId, configId, replyTo, extensions, credentials,
             requestsTopic, repliesTopic));
     }
 }

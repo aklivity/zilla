@@ -363,4 +363,34 @@ public class A2aKafkaProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/push.notification/client",
+        "${kafka}/push.notification/server"})
+    public void shouldPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/push.notification.aborted/client",
+        "${kafka}/push.notification.aborted/server"})
+    public void shouldPushNotificationAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.authorization.yaml")
+    @Specification({
+        "${app}/push.notification.credentials/client",
+        "${kafka}/push.notification.credentials/server"})
+    public void shouldPushNotificationCredentials() throws Exception
+    {
+        k3po.finish();
+    }
 }

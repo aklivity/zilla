@@ -31,6 +31,7 @@ bindings:
           operation: x-operation
           agent: x-agent
           correlation-id: x-correlation-id
+          config-id: x-config-id
           reply-to: x-reply-to
           extensions: x-extensions
           credentials: x-credentials
