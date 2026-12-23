@@ -866,12 +866,23 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.store.yaml")
+    @Configuration("server.push.store.resume.yaml")
     @Specification({
         "${net}/create.task.push.notification.config.delete/client",
         "${app}/create.task.push.notification.config.delete/server"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldDeletePersistedTaskPushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.store.resume.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.delete/client",
+        "${app}/create.task.push.notification.config.delete.redirect/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldRedirectDeleteOfPersistedTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
