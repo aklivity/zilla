@@ -22,8 +22,6 @@ accept ${serverAddress}
        option zilla:transmission "half-duplex"
        option zilla:authorization ${authorization}
 
-rejected
-
 accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()

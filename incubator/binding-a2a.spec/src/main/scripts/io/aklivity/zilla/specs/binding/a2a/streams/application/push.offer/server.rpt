@@ -32,6 +32,8 @@ read zilla:begin.ext ${a2a:matchBeginEx()
 
 connected
 
+write await ATTACHED
+
 write zilla:data.ext ${a2a:dataEx()
                           .typeId(zilla:id("a2a"))
                           .pushOffer()
@@ -55,6 +57,30 @@ write zilla:data.ext ${a2a:dataEx()
                           .build()}
 write zilla:data.empty
 write flush
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .pushNotification()
+                              .taskId("t-1")
+                              .pushId("push-1")
+                              .resume("resume-1")
+                              .build()
+                          .build()}
+
+connected
+
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .pushNotification()
+                               .taskId("t-1")
+                               .pushId("push-1")
+                               .resume("resume-1")
+                               .build()
+                           .build()}
+write flush
+write notify ATTACHED
 
 accepted
 

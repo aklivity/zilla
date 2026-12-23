@@ -57,7 +57,7 @@ stores:
           value: '["a2a/push/cfg//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-1"]'
           ttl: PT2562047788015H12M55.807S
         - op: put
-          key: a2a/push/pid/net4/5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e
+          key: a2a/push/pid/test:net3/5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e
           value: a2a/push/cfg//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-1
           ttl: PT2562047788015H12M55.807S
         - op: replace
