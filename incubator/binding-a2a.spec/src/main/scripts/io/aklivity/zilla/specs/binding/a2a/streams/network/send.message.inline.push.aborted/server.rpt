@@ -24,27 +24,14 @@ read zilla:begin.ext ${http:matchBeginEx()
                            .header(":method", "POST")
                            .header(":path", "/")
                            .header("content-type", "application/json")
-                           .header("accept", "text/event-stream")
+                           .header("accept", "application/json")
                            .header("a2a-version", "1.0")
-                           .header("content-length", "278")
+                           .header("content-length", "269")
                            .build()}
 
 connected
 
-read '{"jsonrpc":"2.0","id":1,"method":"SendStreamingMessage","params":{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{"taskPushNotificationConfig":{"url":"https://client.example.com/webhook","token":"tok-1"}}}}'
+read '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{"taskPushNotificationConfig":{"url":"https://client.example.com/webhook","token":"tok-1"}}}}'
 read closed
 
-write zilla:begin.ext ${http:beginEx()
-                            .typeId(zilla:id("http"))
-                            .header(":status", "200")
-                            .header("content-type", "text/event-stream")
-                            .build()}
-write flush
-
-write '{"jsonrpc":"2.0","id":1,"result":{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_SUBMITTED"}}}}'
-write flush
-
-write '{"jsonrpc":"2.0","id":1,"result":{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}}'
-write flush
-
-write close
+write abort
