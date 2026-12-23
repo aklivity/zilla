@@ -1019,6 +1019,36 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.notification.card.dropped/client",
+        "${net}/discover.push.notification.card.dropped/server"})
+    public void shouldRejectPushNotificationWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.card.dropped/client",
+        "${net}/discover.push.notification.card.dropped/server"})
+    public void shouldRejectInlinePushWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.notification.delete/client",
+        "${net}/discover.push.notification.delete.card.dropped/server"})
+    public void shouldDeletePushNotificationWhenCardDroppedPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.static.yaml")
     @Specification({
         "${app}/push.notification.close/client",
