@@ -1078,7 +1078,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     .extensions(extensions)
                     .taskId(taskId)
                     .configId(configId)
-                    .resume(r -> r.set((replyTo + RESUME_SEPARATOR + correlationId).getBytes(UTF_8))));
+                    .resume(r -> r.set(String.join(RESUME_SEPARATOR, replyTo, correlationId, configId).getBytes(UTF_8))));
             }
             else if (OPERATION_SEND_STREAMING_MESSAGE.equals(operation))
             {
