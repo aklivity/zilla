@@ -1031,9 +1031,28 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/send.message.push.inline.card.dropped/client",
+        "${app}/send.message.config.card.dropped/client",
         "${net}/discover.push.notification.card.dropped/server"})
-    public void shouldRejectInlinePushWhenCardLacksPush() throws Exception
+    public void shouldRejectSendMessageConfigWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/send.streaming.message.config.card.dropped/client",
+        "${net}/discover.push.notification.card.dropped.streaming/server"})
+    public void shouldRejectSendStreamingMessageConfigWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/send.message.config.push.unsupported/client"})
+    public void shouldRejectSendMessageConfigWithoutGatewayPush() throws Exception
     {
         k3po.finish();
     }

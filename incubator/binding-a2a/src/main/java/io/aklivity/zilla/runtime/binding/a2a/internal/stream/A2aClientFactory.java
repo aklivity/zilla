@@ -1714,7 +1714,6 @@ public final class A2aClientFactory implements A2aStreamFactory
         private int contentLength = -1;
         private UnsafeBufferEx beginExBuffer;
         private A2aAgentInterface selected;
-        private A2aAgentCard agentCard;
         private int requestReceived;
         private int requestForwarded;
         private A2aCarrier carrier;
@@ -1774,7 +1773,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 doAppWindow(traceId, authorization);
             }
 
-            if (pushConfigOf(kind) || pushOf(kind) && binding.pushStore == null)
+            if (pushConfigOf(kind) || (pushOf(kind) || messageOf(kind) && configId != null) && binding.pushStore == null)
             {
                 rejectApp(traceId, authorization, ERROR_CODE_PUSH_NOT_SUPPORTED, ERROR_MESSAGE_PUSH_NOT_SUPPORTED);
             }
@@ -1938,10 +1937,10 @@ public final class A2aClientFactory implements A2aStreamFactory
             switch (kind)
             {
             case KIND_SEND_MESSAGE:
-                builder.sendMessage(b -> b.extensions(extensions));
+                builder.sendMessage(b -> b.extensions(extensions).resume(r -> r.set(NO_RESUME)));
                 break;
             case KIND_SEND_STREAMING_MESSAGE:
-                builder.sendStreamingMessage(b -> b.extensions(extensions));
+                builder.sendStreamingMessage(b -> b.extensions(extensions).resume(r -> r.set(NO_RESUME)));
                 break;
             case KIND_GET_TASK:
                 builder.getTask(b -> b.extensions(extensions).taskId(params.taskId()));
@@ -2039,13 +2038,13 @@ public final class A2aClientFactory implements A2aStreamFactory
                 doAppResetError(traceId, authorization, ERROR_CODE_UNSUPPORTED_OPERATION,
                     ERROR_MESSAGE_UNSUPPORTED_OPERATION);
             }
-            else if (!card.pushNotifications && pushOf(kind) && pushId == null && !StreamState.initialClosed(state))
+            else if (!card.pushNotifications &&
+                (pushOf(kind) && pushId == null && !StreamState.initialClosed(state) || messageOf(kind) && configId != null))
             {
                 doAppResetError(traceId, authorization, ERROR_CODE_PUSH_NOT_SUPPORTED, ERROR_MESSAGE_PUSH_NOT_SUPPORTED);
             }
             else
             {
-                this.agentCard = card;
                 onCardAccepted(traceId, authorization, card);
             }
         }
@@ -2088,19 +2087,12 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 final JsonObject body = readValue(decodePool.buffer(decodeSlot), 0, decodeSlotOffset).asJsonObject();
 
-                if (inlinePushOf(body) != null && !agentCard.pushNotifications)
+                if (inlinePushOf(body) != null)
                 {
-                    doAppResetError(traceId, authorization, ERROR_CODE_PUSH_NOT_SUPPORTED, ERROR_MESSAGE_PUSH_NOT_SUPPORTED);
+                    this.pushBody = A2aClientFactory::withoutInlinePush;
                 }
-                else
-                {
-                    if (inlinePushOf(body) != null)
-                    {
-                        this.pushBody = A2aClientFactory::withoutInlinePush;
-                    }
 
-                    onRequestAccepted(traceId, authorization);
-                }
+                onRequestAccepted(traceId, authorization);
             }
             catch (RuntimeException ex)
             {
@@ -3110,7 +3102,13 @@ public final class A2aClientFactory implements A2aStreamFactory
     private String configIdOf(
         A2aBeginExFW beginEx)
     {
-        return beginEx.kind() == KIND_PUSH_NOTIFICATION ? beginEx.pushNotification().configId().asString() : null;
+        return switch (beginEx.kind())
+        {
+        case KIND_PUSH_NOTIFICATION -> beginEx.pushNotification().configId().asString();
+        case KIND_SEND_MESSAGE -> beginEx.sendMessage().configId().asString();
+        case KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().configId().asString();
+        default -> null;
+        };
     }
 
     private static String pushIdOf(
