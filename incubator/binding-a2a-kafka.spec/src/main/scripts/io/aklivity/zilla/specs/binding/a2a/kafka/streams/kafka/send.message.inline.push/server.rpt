@@ -74,6 +74,20 @@ write zilla:data.ext ${kafka:dataEx()
                             .merged()
                               .fetch()
                                 .timestamp(kafka:timestamp())
+                                .partition(0, 0, 1)
+                                .progress(0, 1)
+                                .key("corr-1")
+                                .header("zilla:push-id", "push-1")
+                                .build()
+                            .build()}
+write zilla:data.empty
+write flush
+
+write zilla:data.ext ${kafka:dataEx()
+                            .typeId(zilla:id("kafka"))
+                            .merged()
+                              .fetch()
+                                .timestamp(kafka:timestamp())
                                 .partition(0, 1, 2)
                                 .progress(0, 2)
                                 .key("corr-1")

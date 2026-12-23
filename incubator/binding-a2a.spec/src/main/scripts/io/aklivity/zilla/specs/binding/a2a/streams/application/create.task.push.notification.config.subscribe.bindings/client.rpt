@@ -23,6 +23,21 @@ connect
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
+                           .listPushNotifications()
+                               .build()
+                           .build()}
+
+connect aborted
+read notify FEED_REJECTED
+
+connect await FEED_REJECTED
+        "zilla://streams/app0"
+        option zilla:window 8192
+        option zilla:transmission "half-duplex"
+        option zilla:authorization ${authorization}
+
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
                            .pushNotification()
                                .taskId("t-1")
                                .configId("scoped-config-1")
@@ -31,7 +46,7 @@ write zilla:begin.ext ${a2a:beginEx()
 
 connected
 
-connect
+connect await FEED_REJECTED
         "zilla://streams/app0"
         option zilla:window 8192
         option zilla:transmission "half-duplex"

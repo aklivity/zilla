@@ -38,6 +38,12 @@ connected
 
 read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .sendMessage()
+                               .pushId("push-1")
+                               .build()
+                           .build()}
 write flush
 
 read closed
@@ -54,3 +60,17 @@ write '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPL
 write flush
 
 write close
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .pushNotification()
+                              .agent("weather")
+                              .taskId("t-1")
+                              .pushId("push-1")
+                              .resume("a2a-replies|corr-1|cfg-1")
+                              .build()
+                          .build()}
+
+connected

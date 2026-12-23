@@ -38,6 +38,13 @@ connected
 
 read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .sendMessage()
+                               .pushId("push-1")
+                               .resume("corr-1")
+                               .build()
+                           .build()}
 write flush
 
 write zilla:data.ext ${a2a:dataEx()

@@ -1537,4 +1537,49 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.offer/client",
+        "${app}/push.offer/server"})
+    public void shouldPushOffer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.agent.card.feed/client",
+        "${app}/get.agent.card.feed/server"})
+    public void shouldGetAgentCardFeed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.extended.agent.card.feed/client",
+        "${app}/get.extended.agent.card.feed/server"})
+    public void shouldGetExtendedAgentCardFeed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.task.not.found.guarded/client",
+        "${app}/create.task.push.notification.config.task.not.found.guarded/server"})
+    public void shouldCreateTaskPushNotificationConfigTaskNotFoundGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.agent.card.slug.feed/client",
+        "${app}/get.agent.card.slug.feed/server"})
+    public void shouldGetAgentCardSlugFeed() throws Exception
+    {
+        k3po.finish();
+    }
 }
