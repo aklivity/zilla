@@ -771,7 +771,7 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.yaml")
+    @Configuration("client.push.inline.yaml")
     @Specification({
         "${app}/send.message.push.inline/client",
         "${net}/discover.send.message.push.inline/server"})
@@ -781,7 +781,27 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.yaml")
+    @Configuration("client.push.inline.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.create/client",
+        "${net}/discover.send.message.push.inline.create/server"})
+    public void shouldSendMessagePushInlineCreateFallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.message.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.message/client",
+        "${net}/discover.send.message.push.inline.message/server"})
+    public void shouldSendMessagePushInlineMessageOnly() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.yaml")
     @Specification({
         "${app}/send.message.push.inline.streaming/client",
         "${net}/discover.send.message.push.inline.streaming/server"})

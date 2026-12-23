@@ -1518,4 +1518,23 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.create/client",
+        "${app}/send.message.push.inline.create/server"})
+    public void shouldSendMessagePushInlineCreateFallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.message/client",
+        "${app}/send.message.push.inline.message/server"})
+    public void shouldSendMessagePushInlineMessageOnly() throws Exception
+    {
+        k3po.finish();
+    }
 }
