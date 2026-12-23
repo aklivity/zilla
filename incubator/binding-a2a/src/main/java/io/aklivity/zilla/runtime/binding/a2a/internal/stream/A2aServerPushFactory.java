@@ -472,12 +472,15 @@ final class A2aServerPushFactory
             feed.bindings.add(binding);
             feeds.putIfAbsent(routedId, feed);
 
-            if (known == null)
+            context.signaler().signalAt(context.clock().millis(), 0, id ->
             {
-                feed.doBegin(context.supplyTraceId());
-            }
+                replay(binding);
 
-            context.signaler().signalAt(context.clock().millis(), 0, id -> replay(binding));
+                if (known == null)
+                {
+                    feed.doBegin(context.supplyTraceId());
+                }
+            });
         }
     }
 
@@ -1784,6 +1787,16 @@ final class A2aServerPushFactory
             long traceId)
         {
             reconnectId = Signaler.NO_CANCEL_ID;
+
+            if (!bindings.isEmpty())
+            {
+                begin(traceId);
+            }
+        }
+
+        private void begin(
+            long traceId)
+        {
             originId = bindings.get(0).id;
             initialSeq = 0;
             initialAck = 0;
