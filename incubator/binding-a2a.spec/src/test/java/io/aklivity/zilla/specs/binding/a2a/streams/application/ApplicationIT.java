@@ -1469,4 +1469,32 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.card.dropped/client",
+        "${app}/push.notification.card.dropped/server"})
+    public void shouldRejectPushNotificationWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.card.dropped/client",
+        "${app}/send.message.push.inline.card.dropped/server"})
+    public void shouldRejectInlinePushWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.agent.card.push.withheld/client",
+        "${app}/get.agent.card.push.withheld/server"})
+    public void shouldGetAgentCardPushWithheld() throws Exception
+    {
+        k3po.finish();
+    }
 }
