@@ -359,4 +359,13 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.offer/client",
+        "${app}/push.offer/server"})
+    public void shouldPushOffer() throws Exception
+    {
+        k3po.finish();
+    }
 }

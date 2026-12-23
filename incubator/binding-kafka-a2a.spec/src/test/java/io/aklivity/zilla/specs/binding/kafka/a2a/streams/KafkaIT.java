@@ -476,4 +476,13 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/push.offer/client",
+        "${kafka}/push.offer/server"})
+    public void shouldPushOffer() throws Exception
+    {
+        k3po.finish();
+    }
 }
