@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_NOTIFICATION;
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
@@ -28,6 +29,7 @@ import java.net.URI;
 import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.HexFormat;
 import java.util.List;
@@ -55,6 +57,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.types.HttpHeaderFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aDataExFW;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aPushNotificationBeginExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aResetExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.AbortFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.BeginFW;
@@ -74,7 +77,6 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
-import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 final class A2aServerPushFactory
@@ -135,6 +137,7 @@ final class A2aServerPushFactory
     private final ResetFW resetRO = new ResetFW();
     private final RedirectFW redirectRO = new RedirectFW();
     private final HttpBeginExFW httpBeginExRO = new HttpBeginExFW();
+    private final A2aBeginExFW a2aBeginExRO = new A2aBeginExFW();
     private final A2aDataExFW a2aDataExRO = new A2aDataExFW();
     private final A2aResetExFW a2aResetExRO = new A2aResetExFW();
     private final OctetsFW emptyRO = new OctetsFW().wrap(new UnsafeBufferEx(), 0, 0);
@@ -301,11 +304,11 @@ final class A2aServerPushFactory
 
         store.get(rosterKey, (rosterEntry, rosterValue) ->
             store.put(rosterKey, enrolled(rosterValue, task.cfgKey).toString(), StoreHandler.NO_EXPIRY, r ->
-                intent.settle(settled ->
+                intent.settle(task.settledOf(intent.entry()), settled ->
                 {
                     if (settled)
                     {
-                        task.onPersisted(intent.entry());
+                        task.onPersisted(task.settledOf(intent.entry()));
                         persisted.run();
                     }
                     else
@@ -695,27 +698,6 @@ final class A2aServerPushFactory
         task.open(false);
     }
 
-    private long supplySession(
-        A2aPushTask task,
-        long initialId)
-    {
-        final GuardHandler guard = task.binding.guard;
-        final List<String> callers = task.callers;
-        long session = GuardHandler.NOT_AUTHORIZED;
-
-        for (int index = 0; guard != null && session == GuardHandler.NOT_AUTHORIZED && index < callers.size(); index++)
-        {
-            final long reauthorized = guard.reauthorize(context.supplyTraceId(), task.binding.id, initialId, callers.get(index));
-
-            if ((reauthorized & GuardHandler.MASK_AUTHORIZED) != 0L)
-            {
-                session = reauthorized;
-            }
-        }
-
-        return session;
-    }
-
     private static String ownKeyOf(
         String cfgKey)
     {
@@ -860,11 +842,6 @@ final class A2aServerPushFactory
             entry.add("principal", registration.principal());
         }
 
-        if (registration.caller() != null)
-        {
-            entry.add("caller", registration.caller());
-        }
-
         if (intent)
         {
             entry.add("intent", true);
@@ -892,22 +869,6 @@ final class A2aServerPushFactory
         }
 
         return targets;
-    }
-
-    private static List<String> callersOf(
-        JsonArray configs)
-    {
-        final List<String> callers = new ArrayList<>();
-
-        for (JsonValue value : configs)
-        {
-            if (value instanceof JsonObject entry && entry.getString("caller", null) != null)
-            {
-                callers.add(entry.getString("caller"));
-            }
-        }
-
-        return callers;
     }
 
     private static JsonArray enrolled(
@@ -1114,10 +1075,11 @@ final class A2aServerPushFactory
         }
 
         private void settle(
+            JsonObject settledEntry,
             Consumer<Boolean> settled)
         {
             cancelKeepAlive();
-            store.replace(cfgKey, value, entry.toString(), StoreHandler.NO_EXPIRY, settled);
+            store.replace(cfgKey, value, settledEntry.toString(), StoreHandler.NO_EXPIRY, settled);
         }
 
         private void abandon()
@@ -1162,7 +1124,8 @@ final class A2aServerPushFactory
         private A2aPushRegistration snapshotOf;
 
         private List<A2aPushTarget> targets = List.of();
-        private List<String> callers = List.of();
+        private String pushId;
+        private String resume;
         private A2aPushSubscribe subscribe;
         private int attempts;
         private long retryId = Signaler.NO_CANCEL_ID;
@@ -1220,10 +1183,47 @@ final class A2aServerPushFactory
 
             subscribe.cleanup(traceId);
             targets = targetsOf(Json.createArrayBuilder().add(entryOf(snapshotOf, false)).build());
-            callers = snapshotOf.caller() != null ? List.of(snapshotOf.caller()) : List.of();
             snapshotOf = null;
             subscribe = new A2aPushSubscribe(this, true);
             subscribe.doAppBegin(traceId);
+        }
+
+        private void onPushed(
+            A2aPushNotificationBeginExFW pushNotification)
+        {
+            pushId = pushNotification.pushId().asString();
+            final OctetsFW blob = pushNotification.resume();
+            final byte[] bytes = blob != null ? new byte[blob.sizeof()] : new byte[0];
+
+            if (bytes.length > 0)
+            {
+                blob.buffer().getBytes(blob.offset(), bytes);
+            }
+
+            resume = bytes.length > 0 ? Base64.getEncoder().encodeToString(bytes) : null;
+        }
+
+        private byte[] resumeBytes()
+        {
+            return resume != null ? Base64.getDecoder().decode(resume) : NO_RESUME;
+        }
+
+        private JsonObject settledOf(
+            JsonObject entry)
+        {
+            final JsonObjectBuilder settled = Json.createObjectBuilder(entry);
+
+            if (pushId != null)
+            {
+                settled.add("pushId", pushId);
+
+                if (resume != null)
+                {
+                    settled.add("resume", resume);
+                }
+            }
+
+            return settled.build();
         }
 
         private void onEstablished()
@@ -1251,7 +1251,8 @@ final class A2aServerPushFactory
             configId = entry.getString("id", null);
             principal = entry.getString("principal", null);
             targets = targetsOf(configs);
-            callers = callersOf(configs);
+            pushId = entry.getString("pushId", null);
+            resume = entry.getString("resume", null);
         }
 
         private void onPersisted(
@@ -1610,7 +1611,6 @@ final class A2aServerPushFactory
         private long routedId;
         private long redirectedId;
         private long streamAffinity;
-        private long session;
         private long initialId;
         private long replyId;
 
@@ -1649,12 +1649,9 @@ final class A2aServerPushFactory
                 : task.subscribeRoutedId != 0L ? task.subscribeRoutedId : task.binding.pushRouteId();
             this.initialId = context.supplyInitialId(routedId);
             this.replyId = context.supplyReplyId(initialId);
-            this.session = task.subscribeAuthorization == 0L ? supplySession(task, initialId) : 0L;
             this.authorization = task.subscribeAuthorization != 0L
                 ? task.subscribeAuthorization
-                : session != GuardHandler.NOT_AUTHORIZED || !snapshot || task.binding.guard != null
-                    ? session
-                    : task.callerAuthorization;
+                : snapshot && task.binding.guard == null ? task.callerAuthorization : 0L;
             task.subscribeAuthorization = 0L;
             task.subscribeRoutedId = 0L;
             this.body = snapshot
@@ -1686,7 +1683,16 @@ final class A2aServerPushFactory
                     {
                         b.agent(task.agent);
                     }
-                    b.taskId(task.taskId).configId(task.scopedConfigId).resume(r -> r.set(NO_RESUME));
+                    b.taskId(task.taskId);
+
+                    if (task.pushId != null)
+                    {
+                        b.pushId(task.pushId).resume(r -> r.set(task.resumeBytes()));
+                    }
+                    else
+                    {
+                        b.configId(task.scopedConfigId).resume(r -> r.set(NO_RESUME));
+                    }
                 }).build();
 
             doAppBegin(traceId, beginEx);
@@ -1763,12 +1769,6 @@ final class A2aServerPushFactory
         private void cleanup(
             long traceId)
         {
-            if (session != GuardHandler.NOT_AUTHORIZED)
-            {
-                task.binding.guard.deauthorize(session);
-                session = GuardHandler.NOT_AUTHORIZED;
-            }
-
             if (app != null && !StreamState.initialClosed(state))
             {
                 final boolean graceful = StreamState.replyClosed(state) && !StreamState.replyAborting(state);
@@ -1899,6 +1899,16 @@ final class A2aServerPushFactory
 
             if (task.subscribe == this)
             {
+                final OctetsFW extension = begin.extension();
+                final A2aBeginExFW beginEx = extension.sizeof() > 0
+                    ? a2aBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit())
+                    : null;
+
+                if (!snapshot && beginEx != null && beginEx.kind() == KIND_PUSH_NOTIFICATION)
+                {
+                    task.onPushed(beginEx.pushNotification());
+                }
+
                 task.onEstablished();
             }
 
