@@ -988,6 +988,27 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.delete.other.yaml")
+    @Specification({
+        "${app}/push.notification.delete/client",
+        "${net}/discover.push.notification.delete/server"})
+    public void shouldDeletePushNotificationRecordedByOtherWorker() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.credentials.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/push.notification.delete.credentials/client",
+        "${net}/discover.push.notification.delete.credentials/server"})
+    public void shouldDeletePushNotificationWithCallerCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.static.yaml")
     @Specification({
         "${app}/push.notification.close/client",

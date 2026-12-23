@@ -1451,4 +1451,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.delete.credentials/client",
+        "${app}/push.notification.delete.credentials/server"})
+    public void shouldDeletePushNotificationByStreamWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -1566,4 +1566,13 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.delete.credentials/client",
+        "${net}/discover.push.notification.delete.credentials/server"})
+    public void shouldDiscoverPushNotificationDeleteCredentials() throws Exception
+    {
+        k3po.finish();
+    }
 }
