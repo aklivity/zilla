@@ -96,6 +96,7 @@ import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 
 public final class AguiA2aProxyFactory implements BindingHandler
 {
+    private static final byte[] NO_RESUME = new byte[0];
     private static final String AGUI_TYPE_NAME = "agui";
     private static final String A2A_TYPE_NAME = "a2a";
 
@@ -1815,10 +1816,12 @@ public final class AguiA2aProxyFactory implements BindingHandler
             return operation == AguiA2aOperation.SEND_STREAMING_MESSAGE
                 ? builder.sendStreamingMessage(m -> m.agent(proxy.agent)
                     .extensions(proxy.extensions())
-                    .contentLength(bodyLength)).build()
+                    .contentLength(bodyLength)
+                    .resume(r -> r.set(NO_RESUME))).build()
                 : builder.sendMessage(m -> m.agent(proxy.agent)
                     .extensions(proxy.extensions())
-                    .contentLength(bodyLength)).build();
+                    .contentLength(bodyLength)
+                    .resume(r -> r.set(NO_RESUME))).build();
         }
 
         @Override

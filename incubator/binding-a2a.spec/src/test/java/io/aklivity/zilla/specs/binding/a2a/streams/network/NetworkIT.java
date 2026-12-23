@@ -1603,4 +1603,13 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.card.dropped.streaming/client",
+        "${net}/discover.push.notification.card.dropped.streaming/server"})
+    public void shouldDiscoverPushNotificationCardDroppedStreaming() throws Exception
+    {
+        k3po.finish();
+    }
 }
