@@ -900,6 +900,54 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.attach.gone.yaml")
+    @Specification({
+        "${app}/push.notification.attach.gone/client"})
+    public void shouldRejectAttachWhenPushGone() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.attach.redirect.yaml")
+    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
+    @Specification({
+        "${app}/push.notification.attach.redirect/client"})
+    public void shouldRedirectAttachToOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.attach.retry.yaml")
+    @Specification({
+        "${app}/push.notification.attach.retry/client"})
+    public void shouldRetryAttachUntilPushGone() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.attach.replay.yaml")
+    @Specification({
+        "${app}/push.notification.attach.replay/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldAttachPushNotificationReplayingRetained() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.notification.attach.takeover/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldAttachPushNotificationTakingOverSink() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.static.yaml")
     @Specification({
         "${app}/push.notification.close/client",

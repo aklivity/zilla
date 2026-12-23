@@ -46,6 +46,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongConsumer;
 import java.util.function.LongFunction;
 import java.util.function.LongUnaryOperator;
@@ -139,6 +140,8 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final String CONTENT_TYPE_JSON = "application/json";
     private static final String CONTENT_TYPE_EVENT_STREAM = "text/event-stream";
     private static final byte[] NO_RESUME = new byte[0];
+    private static final long PUSH_REATTACH_BACKOFF_MILLIS = 50L;
+    private static final int PUSH_REATTACH_BACKOFF_SHIFT_MAX = 16;
     private static final String STATUS_OK = "200";
     private static final String STATUS_ACCEPTED = "202";
     private static final String STATUS_NOT_FOUND = "404";
@@ -165,6 +168,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final String MEMBER_CONTEXT_ID = "contextId";
 
     private static final int ERROR_CODE_NOT_FOUND = 404;
+    private static final int ERROR_CODE_TASK_NOT_FOUND = -32001;
     private static final int ERROR_CODE_BAD_GATEWAY = 502;
     private static final int ERROR_CODE_PAYLOAD_TOO_LARGE = 413;
     private static final int ERROR_CODE_INVALID_PARAMS = -32602;
@@ -172,6 +176,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final int ERROR_CODE_UNSUPPORTED_OPERATION = -32004;
     private static final int ERROR_CODE_VERSION_NOT_SUPPORTED = -32009;
     private static final String ERROR_MESSAGE_AGENT_NOT_FOUND = "Agent not found";
+    private static final String ERROR_MESSAGE_TASK_NOT_FOUND = "Task not found";
     private static final String ERROR_MESSAGE_BAD_GATEWAY = "Bad Gateway";
     private static final String ERROR_MESSAGE_PAYLOAD_TOO_LARGE = "Payload Too Large";
     private static final String ERROR_MESSAGE_INVALID_PARAMS = "Invalid params";
@@ -235,6 +240,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     private final LongFunction<String> supplyAuthorizationRequestId;
     private final Duration pushLeaseTtl;
     private final Duration pushGoneTtl;
+    private final Duration pushReconnect;
     private final int httpTypeId;
     private final int a2aTypeId;
     private final int decodeMax;
@@ -269,6 +275,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         this.supplyAuthorizationRequestId = config.authorizationRequestIdSupplier();
         this.pushLeaseTtl = config.pushLeaseTtl();
         this.pushGoneTtl = config.pushGoneTtl();
+        this.pushReconnect = config.pushReconnect();
         this.httpTypeId = context.supplyTypeId(HTTP_TYPE_NAME);
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.decodeMax = decodePool.slotCapacity();
@@ -1700,6 +1707,10 @@ public final class A2aClientFactory implements A2aStreamFactory
         private String agent;
         private String extensions;
         private String configId;
+        private String pushId;
+        private int attempts;
+        private long reattachId = NO_CANCEL_ID;
+        private long decodedRetainedTimestamp;
         private int contentLength = -1;
         private UnsafeBufferEx beginExBuffer;
         private A2aAgentInterface selected;
@@ -1750,6 +1761,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             this.agent = agentOf(beginEx);
             this.extensions = extensionsOf(beginEx);
             this.configId = configIdOf(beginEx);
+            this.pushId = pushIdOf(beginEx);
             this.contentLength = contentLengthOf(beginEx);
 
             final byte[] copy = new byte[beginEx.sizeof()];
@@ -1764,6 +1776,11 @@ public final class A2aClientFactory implements A2aStreamFactory
             if (pushConfigOf(kind) || pushOf(kind) && binding.pushStore == null)
             {
                 rejectApp(traceId, authorization, ERROR_CODE_PUSH_NOT_SUPPORTED, ERROR_MESSAGE_PUSH_NOT_SUPPORTED);
+            }
+            else if (pushOf(kind) && pushId != null)
+            {
+                openApp(traceId, authorization);
+                attach(traceId, authorization);
             }
             else if (pushOf(kind) && configId == null)
             {
@@ -1796,6 +1813,110 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             openApp(traceId, authorization);
             doAppResetError(traceId, authorization, code, message);
+        }
+
+        private void attach(
+            long traceId,
+            long authorization)
+        {
+            reattachId = NO_CANCEL_ID;
+            binding.pushStore.get(pushIdKey(pushId), (key, value) -> onAttachRecord(traceId, authorization, value));
+        }
+
+        private void onAttachRecord(
+            long traceId,
+            long authorization,
+            String value)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                final byte[] bytes = value != null ? value.getBytes(StandardCharsets.UTF_8) : null;
+                final JsonObject record = bytes != null
+                    ? readValue(new UnsafeBufferEx(bytes), 0, bytes.length).asJsonObject()
+                    : null;
+                final long owner = record != null ? record.getJsonNumber("affinity").longValue() : affinity;
+                final A2aCarrier attached = record != null && owner == affinity ? carriers.get(pushId) : null;
+
+                if (owner != affinity)
+                {
+                    final A2aBeginExFW extension = a2aBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity());
+                    doRedirect(sender, originId, routedId, initialId, initialSeq, initialAck,
+                        StreamState.closeInitial(StreamState.openingInitial(0)), traceId, authorization, owner, extension);
+                    state = StreamState.closeInitial(state);
+                }
+                else if (attached != null)
+                {
+                    this.carrier = attached;
+                    attached.attach(this, traceId, authorization);
+                    doAppBegin(traceId, authorization, replyBeginEx(null));
+                    replay(traceId, authorization);
+                }
+                else
+                {
+                    binding.pushStore.get(PUSH_GONE_KEY_PREFIX + pushId,
+                        (key, gone) -> onAttachGone(traceId, authorization, gone != null));
+                }
+            }
+        }
+
+        private void onAttachGone(
+            long traceId,
+            long authorization,
+            boolean gone)
+        {
+            if (gone)
+            {
+                doAppResetError(traceId, authorization, ERROR_CODE_TASK_NOT_FOUND, ERROR_MESSAGE_TASK_NOT_FOUND);
+            }
+            else
+            {
+                reattachLater(traceId, authorization);
+            }
+        }
+
+        private void reattachLater(
+            long traceId,
+            long authorization)
+        {
+            if (pushReconnect.isZero())
+            {
+                doAppResetError(traceId, authorization, ERROR_CODE_BAD_GATEWAY, ERROR_MESSAGE_BAD_GATEWAY);
+            }
+            else
+            {
+                final int shift = Math.min(attempts++, PUSH_REATTACH_BACKOFF_SHIFT_MAX);
+                final long backoff = Math.min(PUSH_REATTACH_BACKOFF_MILLIS << shift, pushReconnect.toMillis());
+                final long jittered = backoff / 2 + ThreadLocalRandom.current().nextLong(backoff / 2 + 1);
+
+                reattachId = signaler.signalAt(context.clock().millis() + jittered, 0, id -> attach(traceId, authorization));
+            }
+        }
+
+        private void replay(
+            long traceId,
+            long authorization)
+        {
+            binding.pushStore.get(PUSH_RET_KEY_PREFIX + pushId, (key, entry) -> onRetained(traceId, authorization, entry));
+        }
+
+        private void onRetained(
+            long traceId,
+            long authorization,
+            String entry)
+        {
+            if (entry != null && !StreamState.replyClosed(state))
+            {
+                final byte[] bytes = entry.getBytes(StandardCharsets.UTF_8);
+                final JsonObject retained = readValue(new UnsafeBufferEx(bytes), 0, bytes.length).asJsonObject();
+
+                if (retained.containsKey("payload"))
+                {
+                    final byte[] payload = retained.getString("payload").getBytes(StandardCharsets.UTF_8);
+
+                    decodedRetainedTimestamp = retained.getJsonNumber("ts").longValue();
+                    onPush(traceId, authorization, new UnsafeBufferEx(payload), 0, payload.length, null);
+                }
+            }
         }
 
         @Override
@@ -1834,7 +1955,8 @@ public final class A2aClientFactory implements A2aStreamFactory
                 builder.subscribeToTask(b -> b.extensions(extensions).taskId(params.taskId()));
                 break;
             case KIND_PUSH_NOTIFICATION:
-                builder.pushNotification(b -> b.extensions(extensions).taskId(params.taskId()).resume(r -> r.set(NO_RESUME)));
+                builder.pushNotification(b -> b.extensions(extensions).taskId(params.taskId()).pushId(pushId)
+                    .resume(r -> r.set(NO_RESUME)));
                 break;
             case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
                 builder.createTaskPushNotificationConfig(b -> b.extensions(extensions).taskId(params.taskId()));
@@ -1980,6 +2102,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             final String taskId = paramsOf(a2aBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity())).taskId();
 
             this.carrier = new A2aCarrier(this, taskId);
+            this.pushId = carrier.pushId;
             carrier.doRegister(traceId, authorization);
         }
 
@@ -2020,7 +2143,10 @@ public final class A2aClientFactory implements A2aStreamFactory
 
             if (pushSlot == NO_SLOT)
             {
-                callback.doReject(traceId, authorization, STATUS_SERVICE_UNAVAILABLE);
+                if (callback != null)
+                {
+                    callback.doReject(traceId, authorization, STATUS_SERVICE_UNAVAILABLE);
+                }
             }
             else
             {
@@ -2062,6 +2188,12 @@ public final class A2aClientFactory implements A2aStreamFactory
                 {
                     pushCallback.doAccepted(traceId, authorization);
                     pushCallback = null;
+                }
+
+                if (decodedRetainedTimestamp != 0L)
+                {
+                    markConsumed(binding, pushId, decodedRetainedTimestamp);
+                    decodedRetainedTimestamp = 0L;
                 }
 
                 if (terminal)
@@ -2328,6 +2460,12 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 http.doNetAbort(traceId, authorization);
                 http.doNetReset(traceId, authorization);
+            }
+
+            if (reattachId != NO_CANCEL_ID)
+            {
+                signaler.cancel(reattachId);
+                reattachId = NO_CANCEL_ID;
             }
 
             detachCarrier();
@@ -2666,21 +2804,6 @@ public final class A2aClientFactory implements A2aStreamFactory
             });
         }
 
-        private void markConsumed()
-        {
-            final String key = PUSH_RET_KEY_PREFIX + id;
-            final long timestamp = decodedTimestamp;
-
-            binding.pushStore.get(key, (k, existing) ->
-            {
-                if (existing != null && retainedTimestampOf(existing) <= timestamp)
-                {
-                    binding.pushStore.replace(key, existing, Json.createObjectBuilder().add("ts", timestamp).build().toString(),
-                        StoreHandler.NO_EXPIRY, ignored -> {});
-                }
-            });
-        }
-
         private void onAbort(
             AbortFW abort)
         {
@@ -2711,7 +2834,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
             if (redirectedId != 0L)
             {
-                markConsumed();
+                markConsumed(binding, id, decodedTimestamp);
             }
         }
 
@@ -2962,6 +3085,12 @@ public final class A2aClientFactory implements A2aStreamFactory
         return beginEx.kind() == KIND_PUSH_NOTIFICATION ? beginEx.pushNotification().configId().asString() : null;
     }
 
+    private static String pushIdOf(
+        A2aBeginExFW beginEx)
+    {
+        return beginEx.kind() == KIND_PUSH_NOTIFICATION ? beginEx.pushNotification().pushId().asString() : null;
+    }
+
     private String extensionsOf(
         A2aBeginExFW beginEx)
     {
@@ -3099,6 +3228,23 @@ public final class A2aClientFactory implements A2aStreamFactory
         String id)
     {
         return PUSH_ID_KEY_PREFIX + id;
+    }
+
+    private static void markConsumed(
+        A2aClientBindingConfig binding,
+        String id,
+        long timestamp)
+    {
+        final String key = PUSH_RET_KEY_PREFIX + id;
+
+        binding.pushStore.get(key, (k, existing) ->
+        {
+            if (existing != null && retainedTimestampOf(existing) <= timestamp)
+            {
+                binding.pushStore.replace(key, existing, Json.createObjectBuilder().add("ts", timestamp).build().toString(),
+                    StoreHandler.NO_EXPIRY, ignored -> {});
+            }
+        });
     }
 
     private static JsonObject statusOf(
@@ -4071,6 +4217,21 @@ public final class A2aClientFactory implements A2aStreamFactory
         boolean attached()
         {
             return sink != null;
+        }
+
+        void attach(
+            A2aCallStream attached,
+            long traceId,
+            long authorization)
+        {
+            final A2aCallStream previous = sink;
+
+            sink = attached;
+
+            if (previous != null && previous != attached)
+            {
+                previous.cleanupApp(traceId, authorization);
+            }
         }
 
         boolean active()
