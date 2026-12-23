@@ -25,6 +25,7 @@ write zilla:begin.ext ${a2a:beginEx()
                            .sendMessage()
                                .agent("weather")
                                .contentLength(100000)
+                               .configId("39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1")
                                .build()
                            .build()}
 

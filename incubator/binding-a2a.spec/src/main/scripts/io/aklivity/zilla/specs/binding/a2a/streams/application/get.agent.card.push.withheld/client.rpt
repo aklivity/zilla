@@ -22,22 +22,14 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .sendMessage()
-                               .agent("weather")
-                               .contentLength(212)
+                           .getAgentCard()
                                .build()
                            .build()}
 
 connected
 
-write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{"taskPushNotificationConfig":{"url":"https://client.example.com/webhook","token":"tok-1"}}}'
+read '{"name":"Weather Agent","description":"Answers weather questions","supportedInterfaces":[{"url":"http://localhost:9090/a2a","protocolBinding":"JSONRPC","protocolVersion":"1.0"}],"version":"1.0.0","capabilities":{"streaming":true,"pushNotifications":false},"defaultInputModes":["text/plain"],"defaultOutputModes":["text/plain"],"skills":[{"id":"weather","name":"Weather","description":"Current weather","tags":["weather"]}]}'
 
-read zilla:reset.ext ${a2a:matchResetEx()
-                          .typeId(zilla:id("a2a"))
-                          .error()
-                              .code(-32003)
-                              .message("Push notification is not supported")
-                              .build()
-                          .build()}
+read closed
 
-write aborted
+write close

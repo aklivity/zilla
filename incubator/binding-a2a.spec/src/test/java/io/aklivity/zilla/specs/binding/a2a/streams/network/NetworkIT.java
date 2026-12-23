@@ -1594,4 +1594,41 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/get.agent.card.push.withheld/client",
+        "${net}/get.agent.card.push.withheld/server"})
+    public void shouldGetAgentCardPushWithheld() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.card.dropped.streaming/client",
+        "${net}/discover.push.notification.card.dropped.streaming/server"})
+    public void shouldDiscoverPushNotificationCardDroppedStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.create/client",
+        "${net}/discover.send.message.push.inline.create/server"})
+    public void shouldDiscoverSendMessagePushInlineCreate() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.message/client",
+        "${net}/discover.send.message.push.inline.message/server"})
+    public void shouldDiscoverSendMessagePushInlineMessage() throws Exception
+    {
+        k3po.finish();
+    }
 }

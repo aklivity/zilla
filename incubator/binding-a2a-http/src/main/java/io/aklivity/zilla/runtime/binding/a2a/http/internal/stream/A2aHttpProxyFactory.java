@@ -254,12 +254,18 @@ public final class A2aHttpProxyFactory implements BindingHandler
                     authorization, affinity)::onA2aMessage;
                 break;
             case KIND_SEND_MESSAGE:
-                newStream = new A2aMessageProxy(binding, false, beginEx.sendMessage().contentLength(),
-                    sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage;
+                newStream = beginEx.sendMessage().configId().asString() != null
+                    ? new A2aRejectProxy(binding, A2A_PUSH_NOTIFICATION_NOT_SUPPORTED, "Push notification not supported",
+                        sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage
+                    : new A2aMessageProxy(binding, false, beginEx.sendMessage().contentLength(),
+                        sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage;
                 break;
             case KIND_SEND_STREAMING_MESSAGE:
-                newStream = new A2aMessageProxy(binding, true, beginEx.sendStreamingMessage().contentLength(),
-                    sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage;
+                newStream = beginEx.sendStreamingMessage().configId().asString() != null
+                    ? new A2aRejectProxy(binding, A2A_PUSH_NOTIFICATION_NOT_SUPPORTED, "Push notification not supported",
+                        sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage
+                    : new A2aMessageProxy(binding, true, beginEx.sendStreamingMessage().contentLength(),
+                        sender, originId, routedId, initialId, authorization, affinity)::onA2aMessage;
                 break;
             case KIND_GET_TASK:
             case KIND_LIST_TASKS:

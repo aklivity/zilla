@@ -84,6 +84,7 @@ import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
 public final class KafkaA2aRemoteServerFactory implements BindingHandler
 {
+    private static final byte[] NO_RESUME = new byte[0];
     private static final String A2A_TYPE_NAME = "a2a";
     private static final String KAFKA_TYPE_NAME = "kafka";
     private static final List<String> UNFILTERED = Collections.singletonList(null);
@@ -1142,14 +1143,16 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 beginExRW.sendStreamingMessage(m -> m
                     .agent(agent)
                     .extensions(extensions)
-                    .contentLength(contentLength));
+                    .contentLength(contentLength)
+                    .resume(r -> r.set(NO_RESUME)));
             }
             else
             {
                 beginExRW.sendMessage(m -> m
                     .agent(agent)
                     .extensions(extensions)
-                    .contentLength(contentLength));
+                    .contentLength(contentLength)
+                    .resume(r -> r.set(NO_RESUME)));
             }
 
             doA2aBegin(traceId, authorization, beginExRW.build());

@@ -2140,4 +2140,67 @@ public class A2aFunctionsTest
         assertNotNull(matcher);
         assertNull(matcher.match(ByteBuffer.allocate(0)));
     }
+
+    @Test
+    public void shouldGenerateSendMessageBeginExWithConfigIdPushIdAndResume()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .sendMessage()
+                .agent("agent-1")
+                .configId("configId-1")
+                .pushId("pushId-1")
+                .resume("resume-1")
+                .build()
+            .build();
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("configId-1", beginEx.sendMessage().configId().asString());
+        assertEquals("pushId-1", beginEx.sendMessage().pushId().asString());
+        assertEquals("resume-1".length(), beginEx.sendMessage().resume().sizeof());
+    }
+
+    @Test
+    public void shouldMatchSendStreamingMessageBeginExWithConfigIdPushIdAndResume() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .sendStreamingMessage()
+                .configId("configId-1")
+                .pushId("pushId-1")
+                .resume("resume-1")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(512);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .sendStreamingMessage(b -> b.configId("configId-1").pushId("pushId-1").resume(r -> r.set("resume-1".getBytes())))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchSendMessageBeginExWithWrongConfigId() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .sendMessage()
+                .configId("other")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(512);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .sendMessage(b -> b.configId("configId-1").resume(r -> r.set(new byte[0])))
+            .build();
+
+        matcher.match(byteBuf);
+    }
 }

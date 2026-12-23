@@ -275,6 +275,9 @@ public final class A2aFunctions
             private int contentLength = -1;
             private long timeout;
             private String authorizationCallback;
+            private String configId;
+            private String pushId;
+            private byte[] resume = new byte[0];
 
             public A2aSendMessageBeginExBuilder agent(
                 String agent)
@@ -311,6 +314,27 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aSendMessageBeginExBuilder configId(
+                String configId)
+            {
+                this.configId = configId;
+                return this;
+            }
+
+            public A2aSendMessageBeginExBuilder pushId(
+                String pushId)
+            {
+                this.pushId = pushId;
+                return this;
+            }
+
+            public A2aSendMessageBeginExBuilder resume(
+                String resume)
+            {
+                this.resume = resume.getBytes(UTF_8);
+                return this;
+            }
+
             public A2aBeginExBuilder build()
             {
                 beginExRW.sendMessage(b -> b
@@ -318,7 +342,10 @@ public final class A2aFunctions
                     .extensions(extensions)
                     .contentLength(contentLength)
                     .timeout(timeout)
-                    .authorizationCallback(authorizationCallback));
+                    .authorizationCallback(authorizationCallback)
+                    .configId(configId)
+                    .pushId(pushId)
+                    .resume(r -> r.set(resume)));
                 return A2aBeginExBuilder.this;
             }
         }
@@ -330,6 +357,9 @@ public final class A2aFunctions
             private int contentLength = -1;
             private long timeout;
             private String authorizationCallback;
+            private String configId;
+            private String pushId;
+            private byte[] resume = new byte[0];
 
             public A2aSendStreamingMessageBeginExBuilder agent(
                 String agent)
@@ -366,6 +396,27 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aSendStreamingMessageBeginExBuilder configId(
+                String configId)
+            {
+                this.configId = configId;
+                return this;
+            }
+
+            public A2aSendStreamingMessageBeginExBuilder pushId(
+                String pushId)
+            {
+                this.pushId = pushId;
+                return this;
+            }
+
+            public A2aSendStreamingMessageBeginExBuilder resume(
+                String resume)
+            {
+                this.resume = resume.getBytes(UTF_8);
+                return this;
+            }
+
             public A2aBeginExBuilder build()
             {
                 beginExRW.sendStreamingMessage(b -> b
@@ -373,7 +424,10 @@ public final class A2aFunctions
                     .extensions(extensions)
                     .contentLength(contentLength)
                     .timeout(timeout)
-                    .authorizationCallback(authorizationCallback));
+                    .authorizationCallback(authorizationCallback)
+                    .configId(configId)
+                    .pushId(pushId)
+                    .resume(r -> r.set(resume)));
                 return A2aBeginExBuilder.this;
             }
         }
@@ -1137,6 +1191,9 @@ public final class A2aFunctions
             private Integer contentLength;
             private Long timeout;
             private String16FW authorizationCallback;
+            private String16FW configId;
+            private String16FW pushId;
+            private byte[] resume;
 
             public A2aSendMessageBeginExMatcherBuilder agent(
                 String agent)
@@ -1173,6 +1230,27 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aSendMessageBeginExMatcherBuilder configId(
+                String configId)
+            {
+                this.configId = new String16FW(configId);
+                return this;
+            }
+
+            public A2aSendMessageBeginExMatcherBuilder pushId(
+                String pushId)
+            {
+                this.pushId = new String16FW(pushId);
+                return this;
+            }
+
+            public A2aSendMessageBeginExMatcherBuilder resume(
+                String resume)
+            {
+                this.resume = resume.getBytes(UTF_8);
+                return this;
+            }
+
             public A2aBeginExMatcherBuilder build()
             {
                 return A2aBeginExMatcherBuilder.this;
@@ -1183,7 +1261,8 @@ public final class A2aFunctions
             {
                 final A2aSendMessageBeginExFW sendMessage = beginEx.sendMessage();
                 return matchAgent(sendMessage) && matchExtensions(sendMessage) && matchContentLength(sendMessage) &&
-                    matchTimeout(sendMessage) && matchAuthorizationCallback(sendMessage);
+                    matchTimeout(sendMessage) && matchAuthorizationCallback(sendMessage) &&
+                    matchConfigId(sendMessage) && matchPushId(sendMessage) && matchResume(sendMessage);
             }
 
             private boolean matchAgent(
@@ -1215,6 +1294,32 @@ public final class A2aFunctions
             {
                 return authorizationCallback == null || authorizationCallback.equals(sendMessage.authorizationCallback());
             }
+
+            private boolean matchConfigId(
+                A2aSendMessageBeginExFW sendMessage)
+            {
+                return configId == null || configId.equals(sendMessage.configId());
+            }
+
+            private boolean matchPushId(
+                A2aSendMessageBeginExFW sendMessage)
+            {
+                return pushId == null || pushId.equals(sendMessage.pushId());
+            }
+
+            private boolean matchResume(
+                A2aSendMessageBeginExFW sendMessage)
+            {
+                final OctetsFW actual = sendMessage.resume();
+                final byte[] actualBytes = actual != null ? new byte[actual.sizeof()] : null;
+
+                if (actualBytes != null)
+                {
+                    actual.buffer().getBytes(actual.offset(), actualBytes);
+                }
+
+                return resume == null || Arrays.equals(resume, actualBytes);
+            }
         }
 
         public final class A2aSendStreamingMessageBeginExMatcherBuilder
@@ -1224,6 +1329,9 @@ public final class A2aFunctions
             private Integer contentLength;
             private Long timeout;
             private String16FW authorizationCallback;
+            private String16FW configId;
+            private String16FW pushId;
+            private byte[] resume;
 
             public A2aSendStreamingMessageBeginExMatcherBuilder agent(
                 String agent)
@@ -1260,6 +1368,27 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aSendStreamingMessageBeginExMatcherBuilder configId(
+                String configId)
+            {
+                this.configId = new String16FW(configId);
+                return this;
+            }
+
+            public A2aSendStreamingMessageBeginExMatcherBuilder pushId(
+                String pushId)
+            {
+                this.pushId = new String16FW(pushId);
+                return this;
+            }
+
+            public A2aSendStreamingMessageBeginExMatcherBuilder resume(
+                String resume)
+            {
+                this.resume = resume.getBytes(UTF_8);
+                return this;
+            }
+
             public A2aBeginExMatcherBuilder build()
             {
                 return A2aBeginExMatcherBuilder.this;
@@ -1271,7 +1400,8 @@ public final class A2aFunctions
                 final A2aSendStreamingMessageBeginExFW streamingMessage = beginEx.sendStreamingMessage();
                 return matchAgent(streamingMessage) && matchExtensions(streamingMessage) &&
                     matchContentLength(streamingMessage) && matchTimeout(streamingMessage) &&
-                    matchAuthorizationCallback(streamingMessage);
+                    matchAuthorizationCallback(streamingMessage) &&
+                    matchConfigId(streamingMessage) && matchPushId(streamingMessage) && matchResume(streamingMessage);
             }
 
             private boolean matchAgent(
@@ -1302,6 +1432,32 @@ public final class A2aFunctions
                 A2aSendStreamingMessageBeginExFW streamingMessage)
             {
                 return authorizationCallback == null || authorizationCallback.equals(streamingMessage.authorizationCallback());
+            }
+
+            private boolean matchConfigId(
+                A2aSendStreamingMessageBeginExFW streamingMessage)
+            {
+                return configId == null || configId.equals(streamingMessage.configId());
+            }
+
+            private boolean matchPushId(
+                A2aSendStreamingMessageBeginExFW streamingMessage)
+            {
+                return pushId == null || pushId.equals(streamingMessage.pushId());
+            }
+
+            private boolean matchResume(
+                A2aSendStreamingMessageBeginExFW streamingMessage)
+            {
+                final OctetsFW actual = streamingMessage.resume();
+                final byte[] actualBytes = actual != null ? new byte[actual.sizeof()] : null;
+
+                if (actualBytes != null)
+                {
+                    actual.buffer().getBytes(actual.offset(), actualBytes);
+                }
+
+                return resume == null || Arrays.equals(resume, actualBytes);
             }
         }
 
