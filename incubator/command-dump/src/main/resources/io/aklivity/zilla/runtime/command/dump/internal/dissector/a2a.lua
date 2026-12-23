@@ -39,6 +39,7 @@ local a2a_ext_data_kinds = {
     [1] = "MESSAGE",
     [2] = "STATUS_UPDATE",
     [3] = "ARTIFACT_UPDATE",
+    [4] = "PUSH_OFFER",
 }
 
 local a2a_ext_reset_kinds = {
@@ -215,7 +216,16 @@ function handle_a2a_data_extension(buffer, offset, ext_subtree)
     local kind = slice_kind:le_uint()
     ext_subtree:add_le(fields.a2a_ext_data_kind, slice_kind)
     local next_offset = offset + 1
-    if kind == 1 then
+    if kind == 4 then
+        next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Push ID: %s",
+            fields.a2a_ext_push_id_length, fields.a2a_ext_push_id)
+        next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Agent: %s",
+            fields.a2a_ext_agent_length, fields.a2a_ext_agent)
+        next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Task ID: %s",
+            fields.a2a_ext_task_id_length, fields.a2a_ext_task_id)
+        dissect_a2a_octets(buffer, next_offset, ext_subtree, "Resume",
+            fields.a2a_ext_resume_length, fields.a2a_ext_resume)
+    elseif kind == 1 then
         next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Task ID: %s",
             fields.a2a_ext_task_id_length, fields.a2a_ext_task_id)
         next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Context ID: %s",
@@ -238,7 +248,9 @@ function handle_a2a_data_extension(buffer, offset, ext_subtree)
                 fields.a2a_ext_message_id_length, fields.a2a_ext_message_id)
         end
     end
-    dissect_a2a_int32(buffer, next_offset, ext_subtree, fields.a2a_ext_deferred)
+    if kind ~= 4 then
+        dissect_a2a_int32(buffer, next_offset, ext_subtree, fields.a2a_ext_deferred)
+    end
 end
 
 function handle_a2a_reset_extension(buffer, offset, ext_subtree)
