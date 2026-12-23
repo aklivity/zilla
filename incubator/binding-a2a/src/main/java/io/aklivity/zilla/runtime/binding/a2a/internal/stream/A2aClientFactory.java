@@ -2131,6 +2131,11 @@ public final class A2aClientFactory implements A2aStreamFactory
             doAppBegin(traceId, authorization, replyBeginEx(null));
         }
 
+        boolean busy()
+        {
+            return pushSlot != NO_SLOT;
+        }
+
         void onPush(
             long traceId,
             long authorization,
@@ -2190,16 +2195,18 @@ public final class A2aClientFactory implements A2aStreamFactory
                     pushCallback = null;
                 }
 
-                if (decodedRetainedTimestamp != 0L)
-                {
-                    markConsumed(binding, pushId, decodedRetainedTimestamp);
-                    decodedRetainedTimestamp = 0L;
-                }
+                final long retainedTimestamp = decodedRetainedTimestamp;
+
+                decodedRetainedTimestamp = 0L;
 
                 if (terminal)
                 {
                     carrier.close(traceId, authorization);
                     doAppEnd(traceId, authorization);
+                }
+                else
+                {
+                    markConsumed(binding, pushId, retainedTimestamp, () -> replay(traceId, authorization));
                 }
             }
         }
@@ -2740,7 +2747,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 retain(traceId, authorization, payload, terminal, () -> onRetainedRedirect(traceId, authorization));
             }
-            else if (carrier != null && carrier.attached())
+            else if (carrier != null && carrier.available())
             {
                 carrier.onPush(traceId, authorization, decodePool.buffer(decodeSlot), 0, requestReceived, this);
             }
@@ -2854,7 +2861,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
             if (redirectedId != 0L)
             {
-                markConsumed(binding, id, decodedTimestamp);
+                markConsumed(binding, id, decodedTimestamp, () -> {});
             }
         }
 
@@ -3253,16 +3260,21 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static void markConsumed(
         A2aClientBindingConfig binding,
         String id,
-        long timestamp)
+        long timestamp,
+        Runnable completion)
     {
         final String key = PUSH_RET_KEY_PREFIX + id;
 
         binding.pushStore.get(key, (k, existing) ->
         {
-            if (existing != null && retainedTimestampOf(existing) <= timestamp)
+            if (existing != null && timestamp != 0L && retainedTimestampOf(existing) <= timestamp)
             {
                 binding.pushStore.replace(key, existing, Json.createObjectBuilder().add("ts", timestamp).build().toString(),
-                    StoreHandler.NO_EXPIRY, ignored -> {});
+                    StoreHandler.NO_EXPIRY, ignored -> completion.run());
+            }
+            else
+            {
+                completion.run();
             }
         });
     }
@@ -4234,9 +4246,9 @@ public final class A2aClientFactory implements A2aStreamFactory
                 this::onRegistration);
         }
 
-        boolean attached()
+        boolean available()
         {
-            return sink != null;
+            return sink != null && !sink.busy();
         }
 
         void attach(
