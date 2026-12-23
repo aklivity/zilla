@@ -79,6 +79,7 @@ import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 final class A2aServerPushFactory
 {
+    private static final byte[] NO_RESUME = new byte[0];
     private static final String A2A_TYPE_NAME = "a2a";
     private static final String HTTP_TYPE_NAME = "http";
     private static final String CFG_KEY_PREFIX = "a2a/push/cfg/";
@@ -1685,7 +1686,7 @@ final class A2aServerPushFactory
                     {
                         b.agent(task.agent);
                     }
-                    b.taskId(task.taskId).configId(task.scopedConfigId);
+                    b.taskId(task.taskId).configId(task.scopedConfigId).resume(r -> r.set(NO_RESUME));
                 }).build();
 
             doAppBegin(traceId, beginEx);
