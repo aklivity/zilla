@@ -18,6 +18,8 @@ package io.aklivity.zilla.runtime.command.internal;
 import static io.aklivity.zilla.runtime.common.feature.FeatureFilter.filter;
 import static java.util.ServiceLoader.load;
 
+import java.time.Duration;
+
 import com.github.rvesse.airline.Cli;
 import com.github.rvesse.airline.builder.CliBuilder;
 import com.github.rvesse.airline.help.Help;
@@ -27,11 +29,29 @@ import io.aklivity.zilla.runtime.command.ZillaCommandSpi;
 public final class ZillaMain
 {
     private static final String EXECUTABLE_NAME = "zilla";
+    private static final String EXIT_DELAY_PROPERTY_NAME = "zilla.exit.delay";
 
     public static void main(
         String[] args)
     {
-        System.exit(invoke(args));
+        int status = invoke(args);
+        delayExit();
+        System.exit(status);
+    }
+
+    static void delayExit()
+    {
+        Duration delay = Duration.parse(System.getProperty(EXIT_DELAY_PROPERTY_NAME, "PT0S"));
+
+        try
+        {
+            // shutdown signals still end the process during the delay
+            Thread.sleep(delay.toMillis());
+        }
+        catch (InterruptedException ex)
+        {
+            Thread.currentThread().interrupt();
+        }
     }
 
     static int invoke(
