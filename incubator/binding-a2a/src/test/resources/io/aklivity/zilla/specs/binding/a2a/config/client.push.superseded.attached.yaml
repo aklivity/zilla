@@ -1,0 +1,67 @@
+#
+# Copyright 2021-2026 Aklivity Inc
+#
+# Licensed under the Aklivity Community License (the "License"); you may not use
+# this file except in compliance with the License.  You may obtain a copy of the
+# License at
+#
+#   https://www.aklivity.io/aklivity-community-license/
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations under the License.
+#
+
+#
+---
+name: test
+stores:
+  push0:
+    type: test
+    options:
+      assertions:
+        - op: put
+          key: a2a/push/id/test:app0/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+          value: 'regex:\{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","resume":"cmVzdW1lLTE=","affinity":\d+\}'
+          ttl: PT1S
+          expiration: untracked
+        - op: replace
+          key: a2a/push/id/test:app0/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+          expected: '{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","resume":"cmVzdW1lLTE=","affinity":0}'
+          value: 'regex:\{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","resume":"cmVzdW1lLTE=","affinity":\d+\}'
+          ttl: PT1S
+        - op: put
+          key: a2a/push/id/test:app0/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+          value: 'regex:\{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","resume":"cmVzdW1lLTI=","affinity":\d+\}'
+          ttl: PT1S
+          expiration: untracked
+        - op: replace
+          key: a2a/push/id/test:app0/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+          expected: '{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","resume":"cmVzdW1lLTI=","affinity":0}'
+          value: 'regex:\{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","resume":"cmVzdW1lLTI=","affinity":\d+\}'
+          ttl: PT1S
+        - op: delete
+          key: a2a/push/id/test:app0/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+        - op: delete
+          key: a2a/push/ret/test:app0/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+        - op: put
+          key: a2a/push/gone/test:app0/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+          value: terminal
+          ttl: PT5M
+        - op: replace
+          key: a2a/push/id/test:app0/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+          expected: '{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","resume":"cmVzdW1lLTE=","affinity":0}'
+          value: '{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","resume":"cmVzdW1lLTE=","affinity":0}'
+          ttl: PT1S
+bindings:
+  app0:
+    type: a2a
+    kind: client
+    options:
+      server: http://localhost:8080/a2a
+      push:
+        url: https://gateway.example.com/agents/push
+        path: /agents/push
+        store: push0
+    exit: net0
