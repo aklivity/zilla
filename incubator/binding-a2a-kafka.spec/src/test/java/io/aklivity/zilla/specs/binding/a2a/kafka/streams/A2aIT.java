@@ -65,6 +65,24 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/push.notification.missing.config.id/client",
+        "${app}/push.notification.missing.config.id/server"})
+    public void shouldRejectPushNotificationMissingConfigId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/list.push.notifications.rejected/client",
+        "${app}/list.push.notifications.rejected/server"})
+    public void shouldRejectListPushNotifications() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.reply.streamed/client",
         "${app}/send.message.reply.streamed/server"})
     public void shouldSendMessageReplyStreamed() throws Exception
@@ -257,6 +275,51 @@ public class A2aIT
         "${app}/send.streaming.message.cancelled/client",
         "${app}/send.streaming.message.cancelled/server"})
     public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification/client",
+        "${app}/push.notification/server"})
+    public void shouldPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.aborted/client",
+        "${app}/push.notification.aborted/server"})
+    public void shouldPushNotificationAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.resume/client",
+        "${app}/push.notification.resume/server"})
+    public void shouldPushNotificationResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.resume.config.id/client",
+        "${app}/push.notification.resume.config.id/server"})
+    public void shouldRejectPushNotificationResumeWithConfigId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.credentials/client",
+        "${app}/push.notification.credentials/server"})
+    public void shouldPushNotificationCredentials() throws Exception
     {
         k3po.finish();
     }

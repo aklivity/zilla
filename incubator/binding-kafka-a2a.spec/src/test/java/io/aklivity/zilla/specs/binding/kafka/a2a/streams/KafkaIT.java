@@ -227,6 +227,24 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/push.notification.missing.config.id/client",
+        "${kafka}/push.notification.missing.config.id/server"})
+    public void shouldPushNotificationMissingConfigId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.event/client",
+        "${kafka}/push.notification.event/server"})
+    public void shouldPushNotificationEvent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.missing.operation/client",
         "${kafka}/send.message.missing.operation/server"})
     public void shouldSendMessageMissingOperation() throws Exception
@@ -401,6 +419,42 @@ public class KafkaIT
         "${kafka}/send.streaming.message.cancelled/client",
         "${kafka}/send.streaming.message.cancelled/server"})
     public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification/client",
+        "${kafka}/push.notification/server"})
+    public void shouldPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.cancel.unmatched/client",
+        "${kafka}/push.notification.cancel.unmatched/server"})
+    public void shouldPushNotificationCancelUnmatched() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.credentials/client",
+        "${kafka}/push.notification.credentials/server"})
+    public void shouldPushNotificationCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.credentials.rejected/client",
+        "${kafka}/push.notification.credentials.rejected/server"})
+    public void shouldPushNotificationCredentialsRejected() throws Exception
     {
         k3po.finish();
     }

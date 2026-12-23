@@ -25,6 +25,7 @@ public final class KafkaA2aCorrelationConfigBuilder<T> extends ConfigBuilder<T, 
     private String operation = KafkaA2aCorrelationConfig.OPERATION_DEFAULT;
     private String agent = KafkaA2aCorrelationConfig.AGENT_DEFAULT;
     private String correlationId = KafkaA2aCorrelationConfig.CORRELATION_ID_DEFAULT;
+    private String configId = KafkaA2aCorrelationConfig.CONFIG_ID_DEFAULT;
     private String replyTo = KafkaA2aCorrelationConfig.REPLY_TO_DEFAULT;
     private String extensions = KafkaA2aCorrelationConfig.EXTENSIONS_DEFAULT;
     private String credentials = KafkaA2aCorrelationConfig.CREDENTIALS_DEFAULT;
@@ -64,6 +65,13 @@ public final class KafkaA2aCorrelationConfigBuilder<T> extends ConfigBuilder<T, 
         return this;
     }
 
+    public KafkaA2aCorrelationConfigBuilder<T> configId(
+        String configId)
+    {
+        this.configId = configId;
+        return this;
+    }
+
     public KafkaA2aCorrelationConfigBuilder<T> replyTo(
         String replyTo)
     {
@@ -96,6 +104,6 @@ public final class KafkaA2aCorrelationConfigBuilder<T> extends ConfigBuilder<T, 
     public T build()
     {
         return mapper.apply(new KafkaA2aCorrelationConfig(
-            operation, agent, correlationId, replyTo, extensions, credentials, requestsTopic));
+            operation, agent, correlationId, configId, replyTo, extensions, credentials, requestsTopic));
     }
 }

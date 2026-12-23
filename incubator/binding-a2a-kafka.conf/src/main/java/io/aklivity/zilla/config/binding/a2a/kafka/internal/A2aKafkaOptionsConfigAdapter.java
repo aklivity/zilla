@@ -34,6 +34,7 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     private static final String CORRELATION_HEADERS_OPERATION_NAME = "operation";
     private static final String CORRELATION_HEADERS_AGENT_NAME = "agent";
     private static final String CORRELATION_HEADERS_CORRELATION_ID_NAME = "correlation-id";
+    private static final String CORRELATION_HEADERS_CONFIG_ID_NAME = "config-id";
     private static final String CORRELATION_HEADERS_REPLY_TO_NAME = "reply-to";
     private static final String CORRELATION_HEADERS_EXTENSIONS_NAME = "extensions";
     private static final String CORRELATION_HEADERS_CREDENTIALS_NAME = "credentials";
@@ -66,6 +67,11 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
         if (!A2aKafkaCorrelationConfig.CORRELATION_ID_DEFAULT.equals(correlation.correlationId))
         {
             newHeaders.add(CORRELATION_HEADERS_CORRELATION_ID_NAME, correlation.correlationId);
+        }
+
+        if (!A2aKafkaCorrelationConfig.CONFIG_ID_DEFAULT.equals(correlation.configId))
+        {
+            newHeaders.add(CORRELATION_HEADERS_CONFIG_ID_NAME, correlation.configId);
         }
 
         if (!A2aKafkaCorrelationConfig.REPLY_TO_DEFAULT.equals(correlation.replyTo))
@@ -123,6 +129,8 @@ public final class A2aKafkaOptionsConfigAdapter extends ConfigAdapter<OptionsCon
             .agent(headers.getString(CORRELATION_HEADERS_AGENT_NAME, A2aKafkaCorrelationConfig.AGENT_DEFAULT))
             .correlationId(headers.getString(CORRELATION_HEADERS_CORRELATION_ID_NAME,
                 A2aKafkaCorrelationConfig.CORRELATION_ID_DEFAULT))
+            .configId(headers.getString(CORRELATION_HEADERS_CONFIG_ID_NAME,
+                A2aKafkaCorrelationConfig.CONFIG_ID_DEFAULT))
             .replyTo(headers.getString(CORRELATION_HEADERS_REPLY_TO_NAME, A2aKafkaCorrelationConfig.REPLY_TO_DEFAULT))
             .extensions(headers.getString(CORRELATION_HEADERS_EXTENSIONS_NAME,
                 A2aKafkaCorrelationConfig.EXTENSIONS_DEFAULT))
