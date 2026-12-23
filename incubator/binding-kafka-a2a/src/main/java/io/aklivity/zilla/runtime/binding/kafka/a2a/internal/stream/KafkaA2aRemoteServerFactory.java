@@ -149,6 +149,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final Long2ObjectHashMap<KafkaA2aBindingConfig> bindings;
     private final Long2LongHashMap reconnects;
     private final List<KafkaRemoteServer> servers;
+    private final List<A2aOfferFeed> feeds;
     private final BufferPool decodePool;
     private final BufferPool encodePool;
     private final MutableDirectBufferEx writeBuffer;
@@ -183,6 +184,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         this.bindings = new Long2ObjectHashMap<>();
         this.reconnects = new Long2LongHashMap(NO_CANCEL_ID);
         this.servers = new ArrayList<>();
+        this.feeds = new ArrayList<>();
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.kafkaTypeId = context.supplyTypeId(KAFKA_TYPE_NAME);
         this.groupIdFormat = config.groupIdFormat();
@@ -198,8 +200,15 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         final String groupId = String.format(groupIdFormat, context.supplyNamespace(binding.id), binding.name);
 
         newBinding.routes.forEach(r ->
-            r.when.forEach(c ->
-                servers.add(new KafkaRemoteServer(newBinding, r, c, groupId))));
+        {
+            final List<KafkaRemoteServer> routed = new ArrayList<>();
+            r.when.forEach(c -> routed.add(new KafkaRemoteServer(newBinding, r, c, groupId)));
+            servers.addAll(routed);
+            if (!routed.isEmpty())
+            {
+                feeds.add(new A2aOfferFeed(routed));
+            }
+        });
 
         reconnects.put(binding.id, signaler.signalAt(
             clock.millis(),
@@ -223,6 +232,11 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             .filter(s -> s.originId == bindingId)
             .forEach(s -> s.close(traceId));
         servers.removeIf(s -> s.originId == bindingId);
+
+        feeds.stream()
+            .filter(f -> f.originId == bindingId)
+            .forEach(f -> f.close(traceId));
+        feeds.removeIf(f -> f.originId == bindingId);
     }
 
     private static List<KafkaA2aRecord> filters(
@@ -301,7 +315,6 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final String groupId;
         private final KafkaA2aBindingConfig binding;
         private final KafkaA2aRouteConfig route;
-        private final A2aOfferFeed offers;
         private final List<String> agents;
         private final List<String> operations;
         private final long originId;
@@ -349,7 +362,6 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.topic = condition.topic;
             this.agents = condition.agent;
             this.operations = condition.operation;
-            this.offers = new A2aOfferFeed(this);
             this.groupId = groupId;
             this.requests = new ArrayDeque<>();
             this.streams = new HashMap<>();
@@ -470,7 +482,6 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             long traceId)
         {
             cancelReconnect();
-            offers.close(traceId);
             cleanup(traceId, authorization);
         }
 
@@ -494,7 +505,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         {
             final String[] parts = resume.split(Pattern.quote(RESUME_SEPARATOR), 3);
 
-            if (parts.length == 3 && offerable(agent) && !streams.containsKey(parts[1]))
+            if (parts.length == 3 && !streams.containsKey(parts[1]))
             {
                 final A2aClient client = new A2aClient(this, OPERATION_PUSH_NOTIFICATION, agent, null, taskId,
                     parts[0], parts[1], parts[2], null, -1, 0L, 0, pushId);
@@ -1717,7 +1728,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
     private final class A2aOfferFeed
     {
-        private final KafkaRemoteServer server;
+        private final List<KafkaRemoteServer> candidates;
         private final long originId;
         private final long routedId;
 
@@ -1738,17 +1749,17 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private int reconnectAttempt;
 
         private A2aOfferFeed(
-            KafkaRemoteServer server)
+            List<KafkaRemoteServer> candidates)
         {
-            this.server = server;
-            this.originId = server.originId;
-            this.routedId = server.exitId;
+            this.candidates = candidates;
+            this.originId = candidates.get(0).originId;
+            this.routedId = candidates.get(0).exitId;
         }
 
         private void initiate(
             long traceId)
         {
-            if (server.pushable())
+            if (candidates.stream().anyMatch(KafkaRemoteServer::pushable))
             {
                 doBegin(traceId);
             }
@@ -1909,8 +1920,13 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 final A2aPushOfferDataExFW offer = a2aDataEx.pushOffer();
                 final OctetsFW resume = offer.resume();
 
-                server.onPushOffer(traceId, offer.pushId().asString(), offer.agent().asString(), offer.taskId().asString(),
-                    resume != null ? resume.buffer().getStringWithoutLengthUtf8(resume.offset(), resume.sizeof()) : "");
+                final String agent = offer.agent().asString();
+
+                candidates.stream()
+                    .filter(s -> s.pushable() && s.offerable(agent))
+                    .findFirst()
+                    .ifPresent(s -> s.onPushOffer(traceId, offer.pushId().asString(), agent, offer.taskId().asString(),
+                        resume != null ? resume.buffer().getStringWithoutLengthUtf8(resume.offset(), resume.sizeof()) : ""));
             }
 
             replyAck = replySeq;
@@ -2723,9 +2739,9 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             .filter(s -> s.originId == bindingId)
             .forEach(s -> s.initiate(traceId));
 
-        servers.stream()
-            .filter(s -> s.originId == bindingId)
-            .forEach(s -> s.offers.initiate(traceId));
+        feeds.stream()
+            .filter(f -> f.originId == bindingId)
+            .forEach(s -> s.initiate(traceId));
     }
 
     private MessageConsumer newStream(
