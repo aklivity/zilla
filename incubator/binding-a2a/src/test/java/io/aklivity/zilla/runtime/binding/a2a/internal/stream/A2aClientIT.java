@@ -801,6 +801,16 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.inline.bindings.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.bindings/client",
+        "${net}/discover.send.message.push.inline.bindings/server"})
+    public void shouldSendMessagePushInlineBindings() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.inline.message.yaml")
     @Specification({
         "${app}/send.message.push.inline.message/client",
