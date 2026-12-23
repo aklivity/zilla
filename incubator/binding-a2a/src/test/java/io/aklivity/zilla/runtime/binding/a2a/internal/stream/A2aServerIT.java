@@ -692,6 +692,16 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.encryption.rotated.yaml")
+    @Specification({
+        "${net}/get.task.push.notification.config/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldGetTaskPushNotificationConfigWithEncryptionRotated() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.push.encryption.read.yaml")
     @Specification({
         "${net}/list.task.push.notification.configs/client"})

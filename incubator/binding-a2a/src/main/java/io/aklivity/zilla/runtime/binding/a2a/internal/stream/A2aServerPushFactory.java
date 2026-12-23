@@ -87,6 +87,7 @@ final class A2aServerPushFactory
     private static final String A2A_TYPE_NAME = "a2a";
     private static final String HTTP_TYPE_NAME = "http";
     private static final String CFG_KEY_PREFIX = "a2a/push/cfg/";
+    private static final List<String> PROTECTED_FIELDS = List.of("credentials", "token");
     private static final String NODE_KEY_PREFIX = "a2a/push/node/";
     private static final String OWN_KEY_PREFIX = "a2a/push/own/";
     private static final String IDX_KEY_PREFIX = "a2a/push/idx/";
@@ -1233,29 +1234,52 @@ final class A2aServerPushFactory
         A2aPushProtectionHandler protection,
         JsonObject entry)
     {
-        final String credentials = entry.getString("credentials", null);
+        JsonObject protectedEntry = entry;
 
-        return protection != null && credentials != null
-            ? Json.createObjectBuilder(entry).add("credentials", protection.protect(credentials)).build()
-            : entry;
+        if (protection != null)
+        {
+            final JsonObjectBuilder builder = Json.createObjectBuilder(entry);
+
+            for (String name : PROTECTED_FIELDS)
+            {
+                if (entry.containsKey(name))
+                {
+                    builder.add(name, protection.protect(entry.getString(name)));
+                }
+            }
+
+            protectedEntry = builder.build();
+        }
+
+        return protectedEntry;
     }
 
     private static JsonObject revealedOf(
         A2aPushProtectionHandler protection,
         JsonObject entry)
     {
-        JsonObject revealed = entry;
+        JsonObject revealedEntry = entry;
 
-        if (protection != null && entry != null && entry.containsKey("credentials"))
+        if (protection != null && entry != null)
         {
-            final String credentials = protection.reveal(entry.getString("credentials"));
+            JsonObjectBuilder builder = Json.createObjectBuilder(entry);
 
-            revealed = credentials != null
-                ? Json.createObjectBuilder(entry).add("credentials", credentials).build()
-                : null;
+            for (int i = 0; builder != null && i < PROTECTED_FIELDS.size(); i++)
+            {
+                final String name = PROTECTED_FIELDS.get(i);
+
+                if (entry.containsKey(name))
+                {
+                    final String revealed = protection.reveal(entry.getString(name));
+
+                    builder = revealed != null ? builder.add(name, revealed) : null;
+                }
+            }
+
+            revealedEntry = builder != null ? builder.build() : null;
         }
 
-        return revealed;
+        return revealedEntry;
     }
 
     private static List<A2aPushTarget> targetsOf(
