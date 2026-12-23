@@ -560,9 +560,23 @@ bitmask (`LlmState`, `HttpState`, and so on) for stream lifecycle.
 
 Some values must also be carried from an earlier decode step to a later one,
 such as the count of a repeated element, a captured identifier, or the type of
-the section being read. Keep these as fields, named for the value they hold.
-They are decoder context: data the next state needs, not a record of which
-phase you are in.
+the section being read. Keep these as fields on the stream class, named
+`decoded<Value>` (`decodedKey`, `decodedMessageId`, `decodedQos`,
+`decodedPacketId`, `decodedParamsProgress`). The `decoded` prefix marks the
+field as decoder context: data the next state needs, set by one decode step and
+read by a later one, not a record of which phase you are in.
+
+- Name the field for the value, not for the phase that consumes it:
+  `decodedMessageId`, not `decodedSendState`.
+- A field with a `decoded` prefix never holds phase. Phase stays in the
+  decoder state and the `XxxState` bitmask.
+- Reset it where the decoder that owns it starts a new item (for example when
+  the next message begins), not in every consumer.
+- Before adding a `decodedXxx` field, check the stream class for one that
+  already carries the value; reuse it instead of adding a second.
+- Names such as `holder`, `pending`, `current`, `last`, or `flag` for a
+  value carried between decode steps are the sign that a decoder state or an
+  existing `decodedXxx` field was missed.
 
 A new `boolean` field that records "which phase are we in", "did this finish",
 "did this fail", or "is something pending" is almost always the wrong
