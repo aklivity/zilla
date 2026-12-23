@@ -68,6 +68,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aRouteConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aTarget;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushDeletion;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushProtectionFactory;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistration;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushScopedId;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
@@ -239,6 +240,7 @@ public final class A2aServerFactory implements A2aStreamFactory
     private final A2aServerStart startCard = this::startCard;
 
     private final A2aConfiguration config;
+    private final A2aPushProtectionFactory protection;
     private final Long2ObjectHashMap<A2aBindingConfig> bindings;
     private final A2aServerPushFactory push;
 
@@ -248,6 +250,7 @@ public final class A2aServerFactory implements A2aStreamFactory
     {
         this.config = config;
         this.context = context;
+        this.protection = new A2aPushProtectionFactory(config, context);
         this.signaler = context.signaler();
         this.supplyTraceId = context::supplyTraceId;
         this.affinity = context.affinity();
@@ -274,7 +277,7 @@ public final class A2aServerFactory implements A2aStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        final A2aBindingConfig attached = new A2aBindingConfig(binding, context);
+        final A2aBindingConfig attached = new A2aBindingConfig(binding, context, protection);
 
         bindings.put(binding.id, attached);
         push.attach(attached);

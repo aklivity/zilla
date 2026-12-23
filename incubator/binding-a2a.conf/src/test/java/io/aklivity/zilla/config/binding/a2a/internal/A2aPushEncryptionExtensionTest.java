@@ -137,7 +137,7 @@ public class A2aPushEncryptionExtensionTest
         String text =
             """
             push:
-              url: https://gateway.example.com/agents/push
+              url: "https://gateway.example.com/agents/push"
               path: /agents/push
               store: push0
               encryption:

@@ -30,6 +30,8 @@ import org.junit.Test;
 import io.aklivity.zilla.config.binding.a2a.A2aBindingConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushProtectionFactory;
+import io.aklivity.zilla.runtime.engine.Configuration;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
@@ -38,12 +40,13 @@ public class A2aClientBindingConfigTest
     private static final long AUTHORIZED = 1L;
 
     private final EngineContext context = mock(EngineContext.class);
+    private final A2aPushProtectionFactory protection = new A2aPushProtectionFactory(new Configuration(), context);
     private final GuardHandler guard = mock(GuardHandler.class);
 
     @Test
     public void shouldDefaultOptions()
     {
-        final A2aClientBindingConfig binding = new A2aClientBindingConfig(bare(), context);
+        final A2aClientBindingConfig binding = new A2aClientBindingConfig(bare(), context, protection);
 
         assertThat(binding.guard, nullValue());
         assertThat(binding.serverScheme, nullValue());
@@ -84,7 +87,7 @@ public class A2aClientBindingConfigTest
         config.resolveId = name -> 7L;
         when(context.supplyGuard(7L)).thenReturn(guard);
 
-        final A2aClientBindingConfig binding = new A2aClientBindingConfig(config, context);
+        final A2aClientBindingConfig binding = new A2aClientBindingConfig(config, context, protection);
 
         assertThat(binding.guard, sameInstance(guard));
         assertThat(binding.authorizationOf(null), equalTo("Bearer static-token"));
@@ -117,7 +120,7 @@ public class A2aClientBindingConfigTest
             .build();
         config.routes.get(0).authorized = (authorization, identity) -> authorization == AUTHORIZED;
 
-        final A2aClientBindingConfig binding = new A2aClientBindingConfig(config, context);
+        final A2aClientBindingConfig binding = new A2aClientBindingConfig(config, context, protection);
 
         assertThat(binding.resolve(0L), nullValue());
         assertThat(binding.resolve(AUTHORIZED), org.hamcrest.Matchers.notNullValue());
@@ -178,7 +181,7 @@ public class A2aClientBindingConfigTest
         config.routes.get(1).id = 12L;
         config.routes.get(1).authorized = (authorization, identity) -> true;
 
-        return new A2aClientBindingConfig(config, context);
+        return new A2aClientBindingConfig(config, context, protection);
     }
 
     private A2aClientBindingConfig server(
@@ -193,7 +196,7 @@ public class A2aClientBindingConfigTest
                 .build()
             .build();
 
-        return new A2aClientBindingConfig(config, context);
+        return new A2aClientBindingConfig(config, context, protection);
     }
 
     private static BindingConfig bare()

@@ -24,8 +24,10 @@ import io.aklivity.zilla.config.binding.a2a.A2aAuthorizationConfig;
 import io.aklivity.zilla.config.binding.a2a.A2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushPolicy;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushProtectionFactory;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpBeginExFW;
+import io.aklivity.zilla.runtime.binding.a2a.push.A2aPushProtectionHandler;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
@@ -49,6 +51,7 @@ public final class A2aBindingConfig
     public final GuardHandler guard;
     public final A2aPushPolicy pushPolicy;
     public final StoreHandler pushStore;
+    public final A2aPushProtectionHandler pushProtection;
     public final long pushExitId;
     public final StoreHandler authorizationStore;
     public final Duration authorizationTimeout;
@@ -59,7 +62,8 @@ public final class A2aBindingConfig
 
     public A2aBindingConfig(
         BindingConfig binding,
-        EngineContext context)
+        EngineContext context,
+        A2aPushProtectionFactory protection)
     {
         this.id = binding.id;
         this.options = (A2aOptionsConfig) binding.options;
@@ -85,6 +89,7 @@ public final class A2aBindingConfig
         this.pushStore = options != null && options.push != null
             ? context.supplyStore(binding.resolveId.applyAsLong(options.push.store))
             : null;
+        this.pushProtection = protection.supplyHandler(options);
         this.pushExitId = options != null && options.push != null ? binding.resolveId.applyAsLong(options.push.exit) : 0L;
 
         final A2aAuthorizationConfig authorization = options != null ? options.authorization : null;

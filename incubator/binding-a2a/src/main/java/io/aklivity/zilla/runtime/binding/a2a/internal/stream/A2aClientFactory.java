@@ -78,6 +78,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aCardConsumer;
 import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aCardRoles;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aClientBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aClientRouteConfig;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushProtectionFactory;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushScopedId;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.A2aTaskState;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
@@ -225,6 +226,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
     private final A2aConfiguration config;
     private final EngineContext context;
+    private final A2aPushProtectionFactory protection;
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
     private final MutableDirectBufferEx codecBuffer;
@@ -260,6 +262,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     {
         this.config = config;
         this.context = context;
+        this.protection = new A2aPushProtectionFactory(config, context);
         this.writeBuffer = context.writeBuffer();
         this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
         this.codecBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
@@ -876,7 +879,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        final A2aClientBindingConfig attached = new A2aClientBindingConfig(binding, context);
+        final A2aClientBindingConfig attached = new A2aClientBindingConfig(binding, context, protection);
         bindings.put(binding.id, attached);
 
         if (attached.pushStore != null && context.index() == 0)
