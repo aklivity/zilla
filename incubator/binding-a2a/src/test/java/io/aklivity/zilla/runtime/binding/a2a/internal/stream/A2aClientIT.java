@@ -1009,6 +1009,16 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.delete.attached.yaml")
+    @Specification({
+        "${app}/push.notification.delete.detached/client",
+        "${net}/discover.push.notification.delete.attached/server"})
+    public void shouldDeletePushNotificationAfterSinkAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.static.yaml")
     @Specification({
         "${app}/push.notification.close/client",

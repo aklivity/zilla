@@ -1460,4 +1460,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.delete.detached/client",
+        "${app}/push.notification.delete.detached/server"})
+    public void shouldDeletePushNotificationAfterSinkAborted() throws Exception
+    {
+        k3po.finish();
+    }
 }
