@@ -290,6 +290,24 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/push.notification.resume/client",
+        "${app}/push.notification.resume/server"})
+    public void shouldPushNotificationResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.resume.config.id/client",
+        "${app}/push.notification.resume.config.id/server"})
+    public void shouldRejectPushNotificationResumeWithConfigId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/push.notification.credentials/client",
         "${app}/push.notification.credentials/server"})
     public void shouldPushNotificationCredentials() throws Exception

@@ -53,6 +53,7 @@ read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
                           .pushNotification()
                               .taskId("t-1")
+                              .resume("corr-1")
                               .build()
                           .build()}
 

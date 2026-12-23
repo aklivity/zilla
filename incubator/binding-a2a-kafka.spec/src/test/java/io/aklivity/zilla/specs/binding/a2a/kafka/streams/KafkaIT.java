@@ -272,6 +272,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/push.notification.resume/client",
+        "${kafka}/push.notification.resume/server"})
+    public void shouldPushNotificationResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/push.notification.credentials/client",
         "${kafka}/push.notification.credentials/server"})
     public void shouldPushNotificationCredentials() throws Exception

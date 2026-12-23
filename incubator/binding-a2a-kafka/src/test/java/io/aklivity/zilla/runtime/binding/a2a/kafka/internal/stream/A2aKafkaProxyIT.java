@@ -395,6 +395,26 @@ public class A2aKafkaProxyIT
     }
 
     @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/push.notification.resume/client",
+        "${kafka}/push.notification.resume/server"})
+    public void shouldPushNotificationResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/push.notification.resume.config.id/client",
+        "${kafka}/push.notification.resume/server"})
+    public void shouldRejectPushNotificationResumeWithConfigId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.authorization.yaml")
     @Specification({
         "${app}/push.notification.credentials/client",
