@@ -65,7 +65,7 @@ connected
 
 read zilla:begin.ext ${http:matchBeginEx()
                            .typeId(zilla:id("http"))
-                           .header(":status", "404")
+                           .header(":status", "410")
                            .build()}
 
 read closed

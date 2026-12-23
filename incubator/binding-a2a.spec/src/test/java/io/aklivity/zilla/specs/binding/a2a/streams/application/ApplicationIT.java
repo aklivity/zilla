@@ -1424,4 +1424,49 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.delete/client",
+        "${app}/push.notification.delete/server"})
+    public void shouldDeletePushNotificationByStreamWithoutCarrier() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.delete.attached/client",
+        "${app}/push.notification.delete.attached/server"})
+    public void shouldDeletePushNotificationWhileAnotherStreamAttached() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.delete.redirect/client",
+        "${app}/create.task.push.notification.config.delete.redirect/server"})
+    public void shouldCreateTaskPushNotificationConfigDeleteRedirect() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.delete.credentials/client",
+        "${app}/push.notification.delete.credentials/server"})
+    public void shouldDeletePushNotificationByStreamWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.delete.detached/client",
+        "${app}/push.notification.delete.detached/server"})
+    public void shouldDeletePushNotificationAfterSinkAborted() throws Exception
+    {
+        k3po.finish();
+    }
 }

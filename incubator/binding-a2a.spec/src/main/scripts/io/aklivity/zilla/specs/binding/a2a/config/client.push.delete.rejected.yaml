@@ -32,6 +32,12 @@ stores:
           ttl: PT30S
         - op: delete
           key: a2a/push/id/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+        - op: delete
+          key: a2a/push/ret/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+        - op: put
+          key: a2a/push/gone/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+          value: 'terminal'
+          ttl: PT5M
 bindings:
   app0:
     type: a2a

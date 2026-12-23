@@ -31,3 +31,21 @@ write zilla:begin.ext ${a2a:beginEx()
 connected
 
 write notify CLIENT_SUBSCRIBED
+
+connect await CLIENT_SUBSCRIBED
+        "zilla://streams/app0"
+        option zilla:window 8192
+        option zilla:transmission "half-duplex"
+        option zilla:authorization ${authorization}
+
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .pushNotification()
+                               .taskId("t-1")
+                               .configId("c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0")
+                               .build()
+                           .build()}
+
+connected
+
+write close
