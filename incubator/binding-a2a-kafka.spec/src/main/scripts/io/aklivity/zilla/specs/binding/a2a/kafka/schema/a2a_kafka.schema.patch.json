@@ -75,6 +75,11 @@
                                                 "type": "string",
                                                 "default": "zilla:correlation-id"
                                             },
+                                            "config-id": {
+                                                "title": "Config-Id Kafka Header",
+                                                "type": "string",
+                                                "default": "zilla:config-id"
+                                            },
                                             "reply-to": {
                                                 "title": "Reply to Topic",
                                                 "type": "string",
@@ -163,7 +168,8 @@
                                                             "ListTasks",
                                                             "CancelTask",
                                                             "SubscribeToTask",
-                                                            "GetTaskPushNotificationConfig"
+                                                            "GetTaskPushNotificationConfig",
+                                                            "PushNotification"
                                                         ]
                                                     },
                                                     {
@@ -177,7 +183,8 @@
                                                                 "ListTasks",
                                                                 "CancelTask",
                                                                 "SubscribeToTask",
-                                                                "GetTaskPushNotificationConfig"
+                                                                "GetTaskPushNotificationConfig",
+                                                                "PushNotification"
                                                             ]
                                                         }
                                                     }

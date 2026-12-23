@@ -43,6 +43,14 @@ public class SchemaTest
     }
 
     @Test
+    public void shouldValidateRemoteServerWhenOperationPush()
+    {
+        JsonObject config = schema.validate("remote.server.when.operation.push.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
     public void shouldValidateRemoteServerAuthorization()
     {
         JsonObject config = schema.validate("remote.server.authorization.yaml");

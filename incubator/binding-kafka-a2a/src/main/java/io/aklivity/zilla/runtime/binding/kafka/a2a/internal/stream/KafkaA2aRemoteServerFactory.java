@@ -23,6 +23,7 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.NONE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
 
@@ -65,6 +66,7 @@ import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaBe
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaFlushExFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.KafkaMergedBeginExFW;
+import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.RedirectFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.kafka.a2a.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
@@ -87,6 +89,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private static final String OPERATION_SEND_MESSAGE = "SendMessage";
     private static final String OPERATION_SEND_STREAMING_MESSAGE = "SendStreamingMessage";
     private static final String OPERATION_SUBSCRIBE_TO_TASK = "SubscribeToTask";
+    private static final String OPERATION_PUSH_NOTIFICATION = "PushNotification";
+    private static final String RESUME_SEPARATOR = "|";
     private static final String HEADER_NAME_ZILLA_STATUS = "zilla:status";
     private static final String HEADER_NAME_ZILLA_MESSAGE = "zilla:message";
     private static final String STATUS_OK = "0";
@@ -107,6 +111,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final EndFW endRO = new EndFW();
     private final AbortFW abortRO = new AbortFW();
     private final WindowFW windowRO = new WindowFW();
+    private final RedirectFW redirectRO = new RedirectFW();
     private final ResetFW resetRO = new ResetFW();
     private final ExtensionFW extensionRO = new ExtensionFW();
     private final A2aAbortExFW a2aAbortExRO = new A2aAbortExFW();
@@ -363,7 +368,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     .merged(this::mergedBegin)
                     .build();
 
-                kafka = newStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck, state,
+                kafka = newStream(this::onKafkaMessage, originId, routedId, 0L, initialId, initialSeq, initialAck, state,
                     initialMax, traceId, authorization, affinity, beginEx);
             }
         }
@@ -677,8 +682,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             int size)
         {
             final A2aClient client = new A2aClient(this, helper.operation, helper.agent, helper.extensions, helper.key,
-                helper.replyTo, helper.correlationId, helper.credentials, helper.partitionId, helper.partitionOffset,
-                size + helper.deferred);
+                helper.replyTo, helper.correlationId, helper.configId, helper.credentials, helper.partitionId,
+                helper.partitionOffset, size + helper.deferred);
 
             if (client.streaming())
             {
@@ -694,7 +699,11 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         {
             final A2aClient stream = streams.remove(helper.correlationId);
 
-            if (stream != null)
+            if (stream != null && stream.pushing())
+            {
+                stream.onPushCancel(traceId, authorization, helper.credentials);
+            }
+            else if (stream != null)
             {
                 stream.cleanup(traceId, authorization);
             }
@@ -862,13 +871,16 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private final String taskId;
         private final String replyTo;
         private final String correlationId;
+        private final String configId;
         private final String credentials;
         private final int partitionId;
         private final long partitionOffset;
         private final int contentLength;
         private final long originId;
-        private final long routedId;
 
+        private long routedId;
+        private long redirectedId;
+        private long a2aAffinity;
         private MessageConsumer a2a;
         private long sessionId = GuardHandler.NOT_AUTHORIZED;
         private KafkaProducer producer;
@@ -903,6 +915,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             String taskId,
             String replyTo,
             String correlationId,
+            String configId,
             String credentials,
             int partitionId,
             long partitionOffset,
@@ -915,6 +928,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             this.taskId = taskId;
             this.replyTo = replyTo;
             this.correlationId = correlationId;
+            this.configId = configId;
             this.credentials = credentials;
             this.partitionId = partitionId;
             this.partitionOffset = partitionOffset;
@@ -973,24 +987,36 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
         private boolean streaming()
         {
-            return OPERATION_SEND_STREAMING_MESSAGE.equals(operation) || OPERATION_SUBSCRIBE_TO_TASK.equals(operation);
+            return OPERATION_SEND_STREAMING_MESSAGE.equals(operation) || OPERATION_SUBSCRIBE_TO_TASK.equals(operation) ||
+                pushing();
+        }
+
+        private boolean pushing()
+        {
+            return OPERATION_PUSH_NOTIFICATION.equals(operation);
         }
 
         private boolean requiresTaskId()
         {
             return OPERATION_GET_TASK.equals(operation) || OPERATION_CANCEL_TASK.equals(operation) ||
-                OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation) || OPERATION_SUBSCRIBE_TO_TASK.equals(operation);
+                OPERATION_GET_TASK_PUSH_NOTIFICATION_CONFIG.equals(operation) || OPERATION_SUBSCRIBE_TO_TASK.equals(operation) ||
+                pushing();
         }
 
         private boolean requestable()
         {
             return OPERATION_SEND_MESSAGE.equals(operation) || OPERATION_SEND_STREAMING_MESSAGE.equals(operation) ||
-                OPERATION_LIST_TASKS.equals(operation) || requiresTaskId() && taskId != null;
+                OPERATION_LIST_TASKS.equals(operation) || requiresTaskId() && taskId != null && !missingConfigId();
+        }
+
+        private boolean missingConfigId()
+        {
+            return pushing() && (configId == null || configId.isEmpty());
         }
 
         private boolean invalid()
         {
-            return operation == null || requiresTaskId() && taskId == null;
+            return operation == null || requiresTaskId() && taskId == null || missingConfigId();
         }
 
         private int initialCredit()
@@ -1046,12 +1072,22 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     .taskId(taskId)
                     .contentLength(contentLength));
             }
+            else if (pushing())
+            {
+                beginExRW.pushNotification(t -> t
+                    .agent(agent)
+                    .extensions(extensions)
+                    .taskId(taskId)
+                    .configId(configId)
+                    .resume(r -> r.set(String.join(RESUME_SEPARATOR, replyTo, correlationId, configId).getBytes(UTF_8))));
+            }
             else if (OPERATION_SEND_STREAMING_MESSAGE.equals(operation))
             {
                 beginExRW.sendStreamingMessage(m -> m
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength)
+                    .configId(configId)
                     .resume(r -> r.set(NO_RESUME)));
             }
             else
@@ -1060,13 +1096,77 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength)
+                    .configId(configId)
                     .resume(r -> r.set(NO_RESUME)));
             }
 
-            final A2aBeginExFW beginEx = beginExRW.build();
+            doA2aBegin(traceId, authorization, beginExRW.build());
+        }
 
-            a2a = newStream(this::onA2aMessage, originId, routedId, initialId, initialSeq, initialAck, state,
-                initialMax, traceId, a2aAuthorization(authorization), 0L, beginEx);
+        private void doA2aBegin(
+            long traceId,
+            long authorization,
+            Flyweight beginEx)
+        {
+            a2a = newStream(this::onA2aMessage, originId, routedId, redirectedId, initialId, initialSeq, initialAck, state,
+                initialMax, traceId, a2aAuthorization(authorization), a2aAffinity, beginEx);
+        }
+
+        private Flyweight pushBeginEx()
+        {
+            return a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(a2aTypeId)
+                .pushNotification(p -> p
+                    .agent(agent)
+                    .extensions(extensions)
+                    .taskId(taskId)
+                    .configId(configId))
+                .build();
+        }
+
+        private void onPushCancel(
+            long traceId,
+            long authorization,
+            String cancelCredentials)
+        {
+            final GuardHandler guard = server.binding.guard;
+            final long cancelSessionId = guard != null && cancelCredentials != null
+                ? server.binding.authorize(traceId, initialId, cancelCredentials)
+                : GuardHandler.NOT_AUTHORIZED;
+
+            if ((cancelSessionId & GuardHandler.MASK_AUTHORIZED) != 0L && server.route.authorized(cancelSessionId))
+            {
+                new A2aDeleteClient(this, cancelSessionId).doBegin(traceId);
+            }
+            else
+            {
+                cleanup(traceId, authorization);
+            }
+        }
+
+        private void onA2aRedirect(
+            RedirectFW redirect)
+        {
+            final long traceId = redirect.traceId();
+            final long authorization = redirect.authorization();
+
+            doA2aReset(traceId, authorization, redirect.extension());
+
+            if (redirectedId != 0L || StreamState.replyOpening(state))
+            {
+                cleanup(traceId, authorization);
+            }
+            else
+            {
+                state = 0;
+                redirectedId = routedId;
+                routedId = context.resolveRoutedId(redirectedId, redirect.affinity());
+                a2aAffinity = redirect.affinity();
+                initialId = context.supplyInitialId(routedId, a2aAffinity);
+                replyId = supplyReplyId.applyAsLong(initialId);
+
+                doA2aBegin(traceId, authorization, redirect.extension());
+            }
         }
 
         private void doA2aData(
@@ -1117,12 +1217,20 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             long traceId,
             long authorization)
         {
+            doA2aReset(traceId, authorization, emptyRO);
+        }
+
+        private void doA2aReset(
+            long traceId,
+            long authorization,
+            Flyweight extension)
+        {
             if (a2a != null && !StreamState.replyClosed(state))
             {
                 state = StreamState.closeReply(state);
 
                 doReset(a2a, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
-                    traceId, a2aAuthorization(authorization), emptyRO);
+                    traceId, a2aAuthorization(authorization), extension);
             }
         }
 
@@ -1202,6 +1310,10 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 final WindowFW window = windowRO.wrap(buffer, index, index + length);
                 onA2aWindow(window);
                 break;
+            case RedirectFW.TYPE_ID:
+                final RedirectFW redirect = redirectRO.wrap(buffer, index, index + length);
+                onA2aRedirect(redirect);
+                break;
             case ResetFW.TYPE_ID:
                 final ResetFW reset = resetRO.wrap(buffer, index, index + length);
                 onA2aReset(reset);
@@ -1234,7 +1346,11 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                 replyDecoder = decodeReplyEvent;
                 producer = new KafkaProducer(this);
                 producer.doKafkaBegin(traceId, authorization);
-                doA2aEnd(traceId, authorization);
+
+                if (!pushing())
+                {
+                    doA2aEnd(traceId, authorization);
+                }
             }
             else
             {
@@ -1424,6 +1540,11 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             server.streams.remove(correlationId, this);
             deauthorizeSession();
 
+            if (pushing())
+            {
+                doA2aEnd(traceId, authorization);
+            }
+
             if (streaming())
             {
                 doKafkaMarker(traceId, authorization, STATUS_OK, null);
@@ -1539,6 +1660,133 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         }
     }
 
+    private final class A2aDeleteClient
+    {
+        private final A2aClient pushed;
+        private final long originId;
+        private final long sessionId;
+
+        private long routedId;
+        private long redirectedId;
+        private long deleteAffinity;
+        private long initialId;
+        private long replyId;
+        private MessageConsumer a2a;
+        private int state;
+
+        private long initialSeq;
+        private long initialAck;
+        private int initialMax;
+
+        private long replySeq;
+        private long replyAck;
+        private int replyMax;
+
+        private A2aDeleteClient(
+            A2aClient pushed,
+            long sessionId)
+        {
+            this.pushed = pushed;
+            this.originId = pushed.originId;
+            this.sessionId = sessionId;
+            this.routedId = pushed.server.exitId;
+            this.initialId = supplyInitialId.applyAsLong(routedId);
+            this.replyId = supplyReplyId.applyAsLong(initialId);
+        }
+
+        private void doBegin(
+            long traceId)
+        {
+            doBegin(traceId, pushed.pushBeginEx());
+        }
+
+        private void doBegin(
+            long traceId,
+            Flyweight beginEx)
+        {
+            state = StreamState.openingInitial(state);
+
+            a2a = newStream(this::onA2aMessage, originId, routedId, redirectedId, initialId, initialSeq, initialAck, state,
+                initialMax, traceId, sessionId, deleteAffinity, beginEx);
+        }
+
+        private void doEnd(
+            long traceId)
+        {
+            state = StreamState.closeInitial(state);
+
+            KafkaA2aRemoteServerFactory.this.doEnd(a2a, originId, routedId, initialId, initialSeq, initialAck, state,
+                initialMax, traceId, sessionId);
+        }
+
+        private void onA2aMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            switch (msgTypeId)
+            {
+            case BeginFW.TYPE_ID:
+                state = StreamState.openingReply(state);
+                break;
+            case WindowFW.TYPE_ID:
+                final WindowFW window = windowRO.wrap(buffer, index, index + length);
+                onA2aWindow(window);
+                break;
+            case EndFW.TYPE_ID:
+            case AbortFW.TYPE_ID:
+                state = StreamState.closeReply(state);
+                pushed.server.binding.deauthorize(sessionId);
+                break;
+            case RedirectFW.TYPE_ID:
+                final RedirectFW redirect = redirectRO.wrap(buffer, index, index + length);
+                onA2aRedirect(redirect);
+                break;
+            case ResetFW.TYPE_ID:
+                state = StreamState.closeInitial(state);
+                pushed.server.binding.deauthorize(sessionId);
+                break;
+            default:
+                break;
+            }
+        }
+
+        private void onA2aWindow(
+            WindowFW window)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                doEnd(window.traceId());
+            }
+        }
+
+        private void onA2aRedirect(
+            RedirectFW redirect)
+        {
+            final long traceId = redirect.traceId();
+
+            doReset(a2a, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                traceId, sessionId, redirect.extension());
+
+            if (redirectedId != 0L || StreamState.replyOpening(state))
+            {
+                pushed.server.binding.deauthorize(sessionId);
+            }
+            else
+            {
+                state = 0;
+                redirectedId = routedId;
+                routedId = context.resolveRoutedId(redirectedId, redirect.affinity());
+                deleteAffinity = redirect.affinity();
+                initialId = context.supplyInitialId(routedId, deleteAffinity);
+                replyId = supplyReplyId.applyAsLong(initialId);
+
+                doBegin(traceId, redirect.extension());
+            }
+        }
+    }
+
     private final class KafkaProducer
     {
         private final A2aClient delegate;
@@ -1589,7 +1837,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     .ackMode(a -> a.set(acks)))
                 .build();
 
-            kafka = newStream(this::onKafkaMessage, originId, routedId, initialId, initialSeq, initialAck, state,
+            kafka = newStream(this::onKafkaMessage, originId, routedId, 0L, initialId, initialSeq, initialAck, state,
                 initialMax, traceId, authorization, 0L, beginEx);
         }
 
@@ -2210,6 +2458,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         MessageConsumer sender,
         long originId,
         long routedId,
+        long redirectedId,
         long streamId,
         long sequence,
         long acknowledge,
@@ -2231,6 +2480,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             .traceId(traceId)
             .authorization(authorization)
             .affinity(affinity)
+            .redirectedId(redirectedId)
             .extension(extension.buffer(), extension.offset(), extension.sizeof())
             .build();
 
