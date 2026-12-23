@@ -20,8 +20,9 @@ stores:
     type: test
     options:
       entries:
-        a2a/push/node/node-1/0: '["a2a/push/cfg//t-1"]'
-        a2a/push/cfg//t-1: '[{"id":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}]'
+        a2a/push/node/node-1/0: '["a2a/push/cfg//t-1/-/c-1"]'
+        a2a/push/cfg//t-1/-/c-1: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}'
+        a2a/push/idx//t-1/-: '["c-1"]'
       locks:
         a2a/push/node/node-1/0: PT30S
       assertions: []

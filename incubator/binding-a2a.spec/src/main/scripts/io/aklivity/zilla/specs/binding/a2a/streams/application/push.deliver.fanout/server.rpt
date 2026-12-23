@@ -56,27 +56,26 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .getTask()
+                          .pushNotification()
                               .taskId("t-1")
-                              .contentLength(12)
                               .build()
                           .build()}
 
 connected
 
-read '{"id":"t-1"}'
-
 write flush
+
+write await FIRST_DELIVERED
 
 write zilla:data.ext ${a2a:dataEx()
                           .typeId(zilla:id("a2a"))
-                          .task()
+                          .statusUpdate()
                               .taskId("t-1")
                               .contextId("c-1")
-                              .state("WORKING")
+                              .state("COMPLETED")
                               .build()
                           .build()}
-write '{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}'
+write '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
 write flush
 
 write close

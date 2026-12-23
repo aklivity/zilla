@@ -31,16 +31,26 @@ stores:
     type: test
     options:
       entries:
-        a2a/push/cfg//t-1: '[{"id":"c-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice"},{"id":"c-2","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob"}]'
-        a2a/push/cfg//t-2: '[{"id":"c-1","url":"https://client.example.com/legacy","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}]'
+        a2a/push/cfg//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice"}'
+        a2a/push/cfg//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-2: '{"id":"c-2","agent":"","taskId":"t-1","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob"}'
+        a2a/push/idx//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90: '["c-1"]'
+        a2a/push/idx//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9: '["c-2"]'
+        a2a/push/cfg//t-2/-/c-1: '{"id":"c-1","agent":"","taskId":"t-2","url":"https://client.example.com/legacy","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}'
+        a2a/push/idx//t-2/-: '["c-1"]'
       assertions:
+        - op: putIfAbsent
+          key: a2a/push/cfg//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-1
+          value: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"bob","caller":"token-b","intent":true}'
+          ttl: PT30S
+          expiration: untracked
         - op: put
-          key: a2a/push/own//t-1
+          key: a2a/push/own//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-1
           value: 'regex:\{"instanceId":"node-1","worker":0,"affinity":\d+,"token":"[0-9a-f-]+","rosters":\["a2a/push/node/node-1/0"\]\}'
           ttl: PT30S
-        - op: touch
-          key: a2a/push/own//t-1
-          ttl: PT0.1S
+        - op: delete
+          key: a2a/push/cfg//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-1
+        - op: delete
+          key: a2a/push/own//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-1
 bindings:
   net0:
     type: a2a

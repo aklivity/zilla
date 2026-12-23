@@ -20,9 +20,14 @@ stores:
     type: test
     options:
       entries:
-        a2a/push/cfg//t-1: '[{"id":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}]'
-        a2a/push/cfg/weather/t-1: '[{"id":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}]'
-        a2a/push/cfg//t-3: '[{"id":"c-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1"},{"id":"c-2","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2"},{"id":"c-3","url":"https://client.example.com/hook-3","token":"tok-3","scheme":"Bearer","credentials":"cred-3"}]'
+        a2a/push/cfg//t-1/-/c-1: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}'
+        a2a/push/idx//t-1/-: '["c-1"]'
+        a2a/push/cfg/weather/t-1/-/c-1: '{"id":"c-1","agent":"weather","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}'
+        a2a/push/idx/weather/t-1/-: '["c-1"]'
+        a2a/push/cfg//t-3/-/c-1: '{"id":"c-1","agent":"","taskId":"t-3","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}'
+        a2a/push/cfg//t-3/-/c-2: '{"id":"c-2","agent":"","taskId":"t-3","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2"}'
+        a2a/push/cfg//t-3/-/c-3: '{"id":"c-3","agent":"","taskId":"t-3","url":"https://client.example.com/hook-3","token":"tok-3","scheme":"Bearer","credentials":"cred-3"}'
+        a2a/push/idx//t-3/-: '["c-1","c-2","c-3"]'
       assertions: []
 bindings:
   net0:
