@@ -862,6 +862,16 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.retain.encryption.yaml")
+    @Specification({
+        "${app}/push.callback.retained/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldRetainCallbackWithoutSinkWithEncryption() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.retain.stale.yaml")
     @Specification({
         "${app}/push.callback.retained.stale/client"})
@@ -938,6 +948,16 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.attach.replay.encryption.yaml")
+    @Specification({
+        "${app}/push.notification.attach.replay/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldAttachPushNotificationReplayingRetainedWithEncryption() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.yaml")
     @Specification({
         "${app}/push.notification.attach.takeover/client",
@@ -953,6 +973,16 @@ public class A2aClientIT
         "${app}/push.notification.attach.consumed/client",
         "${net}/discover.push.notification.detached/server"})
     public void shouldAttachPushNotificationSkippingConsumed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.attach.unrevealable.yaml")
+    @Specification({
+        "${app}/push.notification.attach.consumed/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldAttachPushNotificationSkippingUnrevealable() throws Exception
     {
         k3po.finish();
     }
