@@ -2131,6 +2131,14 @@ public final class A2aClientFactory implements A2aStreamFactory
             doAppBegin(traceId, authorization, replyBeginEx(null));
         }
 
+        void onCarrierDeleted(
+            long traceId,
+            long authorization)
+        {
+            doAppBegin(traceId, authorization, replyBeginEx(null));
+            doAppEnd(traceId, authorization);
+        }
+
         boolean busy()
         {
             return pushSlot != NO_SLOT;
@@ -4203,9 +4211,60 @@ public final class A2aClientFactory implements A2aStreamFactory
             binding.pushStore.put(pushIdKey(pushId), pushRecord(), pushLeaseTtl, StoreHandler.Expiration.UNTRACKED,
                 ignored ->
                 {
-                    scheduleIntentKeepAlive();
-                    doCreate(traceId, authorization);
+                    if (sink != null && StreamState.initialClosed(sink.state))
+                    {
+                        delete(traceId, authorization);
+                    }
+                    else
+                    {
+                        scheduleIntentKeepAlive();
+                        doCreate(traceId, authorization);
+                    }
                 });
+        }
+
+        private void delete(
+            long traceId,
+            long authorization)
+        {
+            final A2aCarrier recovered = carriers.remove(pushId);
+
+            if (recovered != null)
+            {
+                recovered.release(traceId, authorization);
+            }
+
+            releaseRecords();
+            doRequest(traceId, authorization, A2aOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG,
+                Json.createObjectBuilder().add("taskId", taskId).add("id", pushId).build(), null);
+
+            if (sink != null)
+            {
+                sink.onCarrierDeleted(traceId, authorization);
+            }
+        }
+
+        private void release(
+            long traceId,
+            long authorization)
+        {
+            if (leaseId != NO_CANCEL_ID)
+            {
+                signaler.cancel(leaseId);
+                leaseId = NO_CANCEL_ID;
+            }
+
+            if (sink != null)
+            {
+                sink.doAppEnd(traceId, authorization);
+            }
+        }
+
+        private void releaseRecords()
+        {
+            binding.pushStore.delete(pushIdKey(pushId), ignored -> {});
+            binding.pushStore.delete(PUSH_RET_KEY_PREFIX + pushId, ignored -> {});
+            binding.pushStore.put(PUSH_GONE_KEY_PREFIX + pushId, PUSH_GONE_TERMINAL, pushGoneTtl, ignored -> {});
         }
 
         private void doCreate(
@@ -4279,7 +4338,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 signaler.cancel(leaseId);
                 leaseId = NO_CANCEL_ID;
-                binding.pushStore.delete(pushIdKey(pushId), ignored -> {});
+                releaseRecords();
                 doRequest(traceId, authorization, A2aOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG,
                     Json.createObjectBuilder().add("taskId", taskId).add("id", pushId).build(), null);
             }
@@ -4389,6 +4448,12 @@ public final class A2aClientFactory implements A2aStreamFactory
             if (sink != null)
             {
                 sink.onCarrierRegistered(traceId, authorization);
+
+                if (StreamState.initialClosed(sink.state))
+                {
+                    close(traceId, authorization);
+                    sink.doAppEnd(traceId, authorization);
+                }
             }
         }
 

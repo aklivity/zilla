@@ -968,6 +968,26 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.delete.yaml")
+    @Specification({
+        "${app}/push.notification.delete/client",
+        "${net}/discover.push.notification.delete/server"})
+    public void shouldDeletePushNotificationByStreamWithoutCarrier() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.delete.attached.yaml")
+    @Specification({
+        "${app}/push.notification.delete.attached/client",
+        "${net}/discover.push.notification.delete.attached/server"})
+    public void shouldDeletePushNotificationWhileAnotherStreamAttached() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.static.yaml")
     @Specification({
         "${app}/push.notification.close/client",

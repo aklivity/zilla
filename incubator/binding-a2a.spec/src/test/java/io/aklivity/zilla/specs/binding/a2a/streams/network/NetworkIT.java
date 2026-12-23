@@ -1548,4 +1548,22 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.delete/client",
+        "${net}/discover.push.notification.delete/server"})
+    public void shouldDiscoverPushNotificationDelete() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.delete.attached/client",
+        "${net}/discover.push.notification.delete.attached/server"})
+    public void shouldDiscoverPushNotificationDeleteAttached() throws Exception
+    {
+        k3po.finish();
+    }
 }
