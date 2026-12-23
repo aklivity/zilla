@@ -50,7 +50,7 @@ public class A2aServerCardIT
     @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/get.agent.card/client",
-        "${app}/get.agent.card/server"})
+        "${app}/get.agent.card.feed/server"})
     public void shouldGetAgentCard() throws Exception
     {
         k3po.finish();

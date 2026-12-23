@@ -45,6 +45,7 @@ public final class A2aBindingConfig
     };
 
     public final long id;
+    public final String name;
     public final A2aOptionsConfig options;
     public final GuardHandler guard;
     public final A2aPushPolicy pushPolicy;
@@ -62,6 +63,7 @@ public final class A2aBindingConfig
         EngineContext context)
     {
         this.id = binding.id;
+        this.name = binding.name;
         this.options = (A2aOptionsConfig) binding.options;
         this.routes = binding.routes.stream()
             .map(A2aRouteConfig::new)
