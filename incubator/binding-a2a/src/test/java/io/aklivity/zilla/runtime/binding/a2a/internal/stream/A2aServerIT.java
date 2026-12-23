@@ -808,6 +808,29 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.replay.resume.yaml")
+    @Specification({
+        "${app}/push.replay.resume/server",
+        "${net}/push.deliver/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldReplayPushByResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.replay.refused.yaml")
+    @Specification({
+        "${app}/push.replay.refused/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldRefusePushReplayWithoutPushIdOrResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.push.replay.yaml")
     @Specification({
         "${app}/push.notification.terminal.unsupported/server"})
@@ -1171,87 +1194,12 @@ public class A2aServerIT
         k3po.finish();
     }
 
-    @Test
-    @Configuration("server.guard.push.yaml")
-    @Specification({
-        "${net}/create.task.push.notification.config.secured/client",
-        "${app}/create.task.push.notification.config.subscribe.secured.reopened/server"})
-    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
-    public void shouldReopenPushSubscribeWithPersistedCallerCredentials() throws Exception
-    {
-        k3po.finish();
-        awaitDeauthorized(1);
-    }
 
-    @Test
-    @Configuration("server.guard.push.caller.yaml")
-    @Specification({
-        "${net}/create.task.push.notification.config.secured/client",
-        "${app}/create.task.push.notification.config.subscribe.secured/server"})
-    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
-    public void shouldPersistCallerCredentialsWithPushConfig() throws Exception
-    {
-        k3po.finish();
-    }
 
-    @Test
-    @Configuration("server.push.caller.replay.yaml")
-    @Specification({
-        "${app}/push.reopen.caller/server"})
-    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
-    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
-    public void shouldReplayPushSubscribeWithPersistedCaller() throws Exception
-    {
-        k3po.finish();
-        awaitDeauthorized(1);
-    }
 
-    @Test
-    @Configuration("server.push.caller.takeover.yaml")
-    @Specification({
-        "${app}/push.reopen.caller/server"})
-    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
-    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
-    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
-    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
-    public void shouldTakeOverPushSubscribeWithPersistedCaller() throws Exception
-    {
-        k3po.finish();
-        awaitDeauthorized(1);
-    }
 
-    @Test
-    @Configuration("server.push.caller.next.yaml")
-    @Specification({
-        "${app}/push.reopen.caller.next/server"})
-    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
-    public void shouldReplayPushSubscribeWithNextCallerWhenOldestExpired() throws Exception
-    {
-        k3po.finish();
-    }
 
-    @Test
-    @Configuration("server.push.caller.none.yaml")
-    @Specification({
-        "${app}/push.subscribe/server"})
-    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
-    public void shouldReplayPushSubscribeWithoutCallerWhenNoneReauthorizes() throws Exception
-    {
-        k3po.finish();
-    }
 
-    @Test
-    @Configuration("server.push.caller.deleted.yaml")
-    @Specification({
-        "${net}/push.reopen.caller.deleted/client",
-        "${app}/push.reopen.caller.deleted/server"})
-    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
-    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT3S")
-    @Configure(name = "zilla.binding.a2a.push.lease.retry", value = "PT0.05S")
-    public void shouldTakeOverPushSubscribeWithNextCallerAfterDelete() throws Exception
-    {
-        k3po.finish();
-    }
 
     @Test
     @Configuration("server.guard.push.yaml")
@@ -1337,16 +1285,6 @@ public class A2aServerIT
         k3po.finish();
     }
 
-    @Test
-    @Configuration("server.guard.push.caller.inline.yaml")
-    @Specification({
-        "${net}/send.message.inline.push.secured/client",
-        "${app}/send.message.inline.push.secured/server"})
-    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
-    public void shouldPersistCallerCredentialsWithInlinePushConfig() throws Exception
-    {
-        k3po.finish();
-    }
 
     @Test
     @Configuration("server.push.exit.yaml")

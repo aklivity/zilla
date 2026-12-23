@@ -13,35 +13,28 @@
 # specific language governing permissions and limitations under the License.
 #
 
+property authorization 0L
+
 connect "zilla://streams/app0"
         option zilla:window 8192
         option zilla:transmission "half-duplex"
-        option zilla:authorization 1L
+        option zilla:authorization ${authorization}
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
                            .pushNotification()
                                .taskId("t-1")
-                               .configId("scoped-config-1")
                                .build()
                            .build()}
 
 connected
 
-read aborted
+read zilla:reset.ext ${a2a:matchResetEx()
+                          .typeId(zilla:id("a2a"))
+                          .error()
+                              .code(-32602)
+                              .message("Invalid params")
+                              .build()
+                          .build()}
 
-
-connect "zilla://streams/app0"
-        option zilla:window 8192
-        option zilla:transmission "half-duplex"
-        option zilla:authorization 2L
-
-write zilla:begin.ext ${a2a:beginEx()
-                           .typeId(zilla:id("a2a"))
-                           .pushNotification()
-                               .taskId("t-1")
-                               .configId("scoped-config-1")
-                               .build()
-                           .build()}
-
-connected
+write aborted

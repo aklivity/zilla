@@ -33,6 +33,13 @@ read zilla:begin.ext ${a2a:matchBeginEx()
 
 connected
 
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .pushNotification()
+                               .taskId("t-1")
+                               .pushId("5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e")
+                               .build()
+                           .build()}
 write flush
 
 write await SECOND_CREATED
@@ -63,6 +70,13 @@ read zilla:begin.ext ${a2a:matchBeginEx()
 
 connected
 
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .pushNotification()
+                               .taskId("t-1")
+                               .pushId("5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e")
+                               .build()
+                           .build()}
 write flush
 
 write await FIRST_DELIVERED
