@@ -65,6 +65,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/push.notification.missing.config.id/client",
+        "${app}/push.notification.missing.config.id/server"})
+    public void shouldRejectPushNotificationMissingConfigId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.reply.streamed/client",
         "${app}/send.message.reply.streamed/server"})
     public void shouldSendMessageReplyStreamed() throws Exception

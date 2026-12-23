@@ -252,13 +252,16 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
             case KIND_PUSH_NOTIFICATION:
-                newStream = newBodyOperation(binding, A2aKafkaOperation.PUSH_NOTIFICATION,
-                    beginEx.pushNotification().agent().asString(),
-                    beginEx.pushNotification().extensions().asString(),
-                    beginEx.pushNotification().taskId().asString(),
-                    beginEx.pushNotification().configId().asString(),
-                    -1,
-                    sender, originId, routedId, initialId, authorization, affinity);
+                final String configId = beginEx.pushNotification().configId().asString();
+                newStream = configId != null && !configId.isEmpty()
+                    ? newBodyOperation(binding, A2aKafkaOperation.PUSH_NOTIFICATION,
+                        beginEx.pushNotification().agent().asString(),
+                        beginEx.pushNotification().extensions().asString(),
+                        beginEx.pushNotification().taskId().asString(),
+                        configId,
+                        -1,
+                        sender, originId, routedId, initialId, authorization, affinity)
+                    : null;
                 break;
             default:
                 break;
@@ -298,7 +301,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 .header(correlation.extensions, extensions != null && !extensions.isEmpty() ? extensions : null)
                 .header(correlation.replyTo, route.with.replyTo)
                 .header(correlation.correlationId, correlationId)
-                .header(correlation.configId, configId != null && !configId.isEmpty() ? configId : null);
+                .header(correlation.configId, configId);
             final A2aKafkaRecord terminator = new A2aKafkaRecord(taskId != null ? taskId : correlationId)
                 .header(correlation.operation, operation.named)
                 .header(correlation.agent, agent)
