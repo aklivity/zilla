@@ -842,6 +842,16 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.superseded.yaml")
+    @Specification({
+        "${app}/push.notification.intent.superseded/client",
+        "${net}/discover.push.notification.intent.superseded/server"})
+    public void shouldResetCarrierWhenIntentSuperseded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.static.yaml")
     @Specification({
         "${app}/push.notification.close/client",

@@ -1547,4 +1547,13 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.intent.superseded/client",
+        "${net}/discover.push.notification.intent.superseded/server"})
+    public void shouldDiscoverPushNotificationIntentSuperseded() throws Exception
+    {
+        k3po.finish();
+    }
 }
