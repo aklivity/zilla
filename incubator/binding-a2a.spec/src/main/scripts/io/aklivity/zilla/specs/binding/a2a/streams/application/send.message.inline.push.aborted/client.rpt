@@ -22,8 +22,9 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .sendStreamingMessage()
+                           .sendMessage()
                                .contentLength(123)
+                               .configId("39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1")
                                .build()
                            .build()}
 
@@ -31,29 +32,24 @@ connected
 
 write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{}}'
 
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .sendMessage()
+                              .pushId("5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e")
+                              .build()
+                          .build()}
+
 read zilla:data.ext ${a2a:matchDataEx()
                           .typeId(zilla:id("a2a"))
                           .task()
                               .taskId("t-1")
                               .contextId("c-1")
-                              .state("SUBMITTED")
+                              .state("WORKING")
                               .build()
                           .build()}
-read '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_SUBMITTED"}}}'
+read '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}}'
 
-read zilla:data.ext ${a2a:matchDataEx()
-                          .typeId(zilla:id("a2a"))
-                          .statusUpdate()
-                              .taskId("t-1")
-                              .contextId("c-1")
-                              .state("COMPLETED")
-                              .build()
-                          .build()}
-read '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
-
-read closed
-
-write close
+read aborted
 
 connect "zilla://streams/app0"
         option zilla:window 8192
@@ -64,49 +60,38 @@ write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
                            .pushNotification()
                                .taskId("t-1")
-                               .configId("scoped-config-1")
+                               .pushId("5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e")
                                .build()
                            .build()}
 
 connected
 
-read zilla:reset.ext ${a2a:matchResetEx()
-                           .typeId(zilla:id("a2a"))
-                           .error()
-                               .code(-32004)
-                               .message("Task is in a terminal state")
-                               .build()
-                           .build()}
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .pushNotification()
+                              .taskId("t-1")
+                              .pushId("5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e")
+                              .build()
+                          .build()}
 
-write aborted
+write notify ATTACHED
 
-connect "zilla://streams/app0"
+connect await ATTACHED
+        "zilla://streams/app0"
         option zilla:window 8192
         option zilla:transmission "half-duplex"
         option zilla:authorization ${authorization}
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .getTask()
+                           .pushNotification()
                                .taskId("t-1")
-                               .contentLength(12)
+                               .configId("39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1")
                                .build()
                            .build()}
 
 connected
 
-write '{"id":"t-1"}'
-
-read zilla:data.ext ${a2a:matchDataEx()
-                          .typeId(zilla:id("a2a"))
-                          .task()
-                              .taskId("t-1")
-                              .contextId("c-1")
-                              .state("COMPLETED")
-                              .build()
-                          .build()}
-read '{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}'
+write close
 
 read closed
-
-write close
