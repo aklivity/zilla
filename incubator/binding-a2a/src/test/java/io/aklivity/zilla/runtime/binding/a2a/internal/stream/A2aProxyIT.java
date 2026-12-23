@@ -415,6 +415,17 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
+        "${app}/push.notification.attach.guarded/client",
+        "${app}/push.notification.attach.guarded/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
+    public void shouldAttachPushNotificationWithSessionWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
         "${app}/create.task.push.notification.config.guarded.forbidden/client"})
     public void shouldRejectCreateTaskPushNotificationConfigWithSessionWithoutRole() throws Exception
     {
