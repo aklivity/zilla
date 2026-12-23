@@ -20,7 +20,7 @@ stores:
     type: test
     options:
       entries:
-        a2a/push/gone/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f: 'terminal'
+        a2a/push/gone/test:app0/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f: 'terminal'
       assertions: []
 bindings:
   app0:

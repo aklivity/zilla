@@ -21,12 +21,12 @@ stores:
     options:
       assertions:
         - op: put
-          key: a2a/push/id/74af38305778132d800e87a4743a31a901a9002d54d9e29ccb97223d88bfdf6b
+          key: a2a/push/id/test:app0/74af38305778132d800e87a4743a31a901a9002d54d9e29ccb97223d88bfdf6b
           value: 'regex:\{"agent":"weather","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","affinity":\d+\}'
           ttl: PT30S
           expiration: untracked
         - op: delete
-          key: a2a/push/id/74af38305778132d800e87a4743a31a901a9002d54d9e29ccb97223d88bfdf6b
+          key: a2a/push/id/test:app0/74af38305778132d800e87a4743a31a901a9002d54d9e29ccb97223d88bfdf6b
 bindings:
   app0:
     type: a2a
