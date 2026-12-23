@@ -20,6 +20,7 @@ property serverAddress "zilla://streams/app0"
 accept ${serverAddress}
        option zilla:window 8192
        option zilla:transmission "half-duplex"
+       option zilla:authorization ${authorization}
 
 accepted
 
@@ -28,7 +29,13 @@ read zilla:begin.ext ${http:matchBeginEx()
                            .header(":method", "POST")
                            .header(":path", "/agents/push/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f")
                            .header("content-type", "application/json")
-                           .header("content-length", "2")
+                           .header("x-a2a-notification-token", "7e57c0de7e57c0de7e57c0de7e57c0de")
+                           .header("content-length", "126")
                            .build()}
 
-read advise zilla:redirect 0x0000000000000001L
+connected
+
+read '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING","timestamp":"2026-01-01T00:00:00Z"}}}'
+read closed
+
+write advised zilla:redirect 0x0000000000000001L
