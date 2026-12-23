@@ -1287,6 +1287,17 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.encryption.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push/client",
+        "${app}/send.message.inline.push/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldSendMessageInlinePushWithEncryption() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/send.message.inline.push.split/client",
