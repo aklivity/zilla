@@ -23,6 +23,7 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.NONE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static java.util.stream.Collectors.toList;
 
@@ -88,6 +89,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private static final String OPERATION_SEND_STREAMING_MESSAGE = "SendStreamingMessage";
     private static final String OPERATION_SUBSCRIBE_TO_TASK = "SubscribeToTask";
     private static final String OPERATION_PUSH_NOTIFICATION = "PushNotification";
+    private static final String RESUME_SEPARATOR = "|";
     private static final String HEADER_NAME_ZILLA_STATUS = "zilla:status";
     private static final String HEADER_NAME_ZILLA_MESSAGE = "zilla:message";
     private static final String STATUS_OK = "0";
@@ -1075,7 +1077,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     .agent(agent)
                     .extensions(extensions)
                     .taskId(taskId)
-                    .configId(configId));
+                    .configId(configId)
+                    .resume(r -> r.set((replyTo + RESUME_SEPARATOR + correlationId).getBytes(UTF_8))));
             }
             else if (OPERATION_SEND_STREAMING_MESSAGE.equals(operation))
             {

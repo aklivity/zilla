@@ -30,6 +30,7 @@ read zilla:begin.ext ${a2a:matchBeginEx()
                               .agent("weather")
                               .taskId("t-1")
                               .configId("cfg-1")
+                              .resume("a2a-replies|corr-1")
                               .build()
                           .build()}
 
@@ -46,6 +47,7 @@ read zilla:begin.ext ${a2a:matchBeginEx()
                               .agent("weather")
                               .taskId("t-1")
                               .configId("cfg-1")
+                              .resume("a2a-replies|corr-1")
                               .build()
                           .build()}
 

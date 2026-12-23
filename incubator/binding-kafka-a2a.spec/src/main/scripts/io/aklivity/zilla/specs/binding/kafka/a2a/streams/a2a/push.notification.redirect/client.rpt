@@ -26,6 +26,7 @@ write zilla:begin.ext ${a2a:beginEx()
                                .agent("weather")
                                .taskId("t-1")
                                .configId("cfg-1")
+                               .resume("a2a-replies|corr-1")
                                .build()
                            .build()}
 
@@ -45,6 +46,7 @@ write zilla:begin.ext ${a2a:beginEx()
                                .agent("weather")
                                .taskId("t-1")
                                .configId("cfg-1")
+                               .resume("a2a-replies|corr-1")
                                .build()
                            .build()}
 

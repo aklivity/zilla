@@ -350,4 +350,13 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.event/client",
+        "${app}/push.notification.event/server"})
+    public void shouldPushNotificationEvent() throws Exception
+    {
+        k3po.finish();
+    }
 }

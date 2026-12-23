@@ -236,6 +236,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/push.notification.event/client",
+        "${kafka}/push.notification.event/server"})
+    public void shouldPushNotificationEvent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.missing.operation/client",
         "${kafka}/send.message.missing.operation/server"})
     public void shouldSendMessageMissingOperation() throws Exception
