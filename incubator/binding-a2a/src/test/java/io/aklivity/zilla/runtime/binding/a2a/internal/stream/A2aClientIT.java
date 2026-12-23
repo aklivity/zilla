@@ -694,6 +694,17 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.superseded.attached.yaml")
+    @Specification({
+        "${app}/push.notification.superseded.attached/client",
+        "${net}/discover.push.notification.superseded.attached/server"})
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT1S")
+    public void shouldDetachSupersededCarrierWhenLeaseRefreshFails() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.detach.yaml")
     @Specification({
         "${app}/push.notification.abort/client",
