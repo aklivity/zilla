@@ -1044,14 +1044,6 @@ public class ApplicationIT
         k3po.finish();
     }
 
-    @Test
-    @Specification({
-        "${app}/create.task.push.notification.config.subscribe.secured.reopened/client",
-        "${app}/create.task.push.notification.config.subscribe.secured.reopened/server"})
-    public void shouldCreateTaskPushNotificationConfigSubscribeSecuredReopened() throws Exception
-    {
-        k3po.finish();
-    }
 
     @Test
     @Specification({
@@ -1161,32 +1153,8 @@ public class ApplicationIT
         k3po.finish();
     }
 
-    @Test
-    @Specification({
-        "${app}/push.reopen.caller/client",
-        "${app}/push.reopen.caller/server"})
-    public void shouldPushReopenCaller() throws Exception
-    {
-        k3po.finish();
-    }
 
-    @Test
-    @Specification({
-        "${app}/push.reopen.caller.next/client",
-        "${app}/push.reopen.caller.next/server"})
-    public void shouldPushReopenCallerNext() throws Exception
-    {
-        k3po.finish();
-    }
 
-    @Test
-    @Specification({
-        "${app}/push.reopen.caller.deleted/client",
-        "${app}/push.reopen.caller.deleted/server"})
-    public void shouldPushReopenCallerDeleted() throws Exception
-    {
-        k3po.finish();
-    }
 
     @Test
     @Specification({
@@ -1434,6 +1402,25 @@ public class ApplicationIT
         "${app}/push.notification.busy/client",
         "${app}/push.notification.busy/server"})
     public void shouldRetainCallbackWhileSinkBusy() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.replay.resume/client",
+        "${app}/push.replay.resume/server"})
+    public void shouldReplayPushByResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.replay.refused/client",
+        "${app}/push.replay.refused/server"})
+    public void shouldRefusePushReplayWithoutPushIdOrResume() throws Exception
     {
         k3po.finish();
     }

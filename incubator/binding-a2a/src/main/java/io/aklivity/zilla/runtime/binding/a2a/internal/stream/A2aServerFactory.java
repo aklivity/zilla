@@ -1439,8 +1439,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     config.getString("token", null),
                     authentication != null ? authentication.getString("scheme", null) : null,
                     authentication != null ? authentication.getString("credentials", null) : null,
-                    binding.identity(this.authorization),
-                    binding.callerCredentials(this.authorization))
+                    binding.identity(this.authorization))
                 : null;
         }
 
@@ -1465,7 +1464,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 decodedInlinePush = null;
                 push.create(binding, new A2aPushRegistration(inline.agent(), taskId, inline.configId(),
                         inline.scopedConfigId(), inline.webhook(), inline.token(), inline.scheme(), inline.credentials(),
-                        inline.principal(), inline.caller()),
+                        inline.principal()),
                     authorization, resolvedId, Runnable::run, () -> {}, failure -> {}, true);
             }
         }
@@ -1884,8 +1883,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     config.getString("token", null),
                     authentication != null ? authentication.getString("scheme", null) : null,
                     authentication != null ? authentication.getString("credentials", null) : null,
-                    binding.identity(authorization),
-                    binding.callerCredentials(authorization))
+                    binding.identity(authorization))
                 : null;
         }
 
