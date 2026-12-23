@@ -32,7 +32,9 @@ public class SchemaTest
     public final ConfigSchemaRule schema = new ConfigSchemaRule()
         .schemaPatch("io/aklivity/zilla/specs/engine/schema/guard/test.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/engine/schema/store/test.schema.patch.json")
+        .schemaPatch("io/aklivity/zilla/specs/engine/schema/vault/test.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/binding/a2a/schema/a2a.schema.patch.json")
+        .schemaPatch("io/aklivity/zilla/specs/binding/a2a/schema/a2a.push.encryption.ext.test.schema.patch.json")
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config");
 
     @Test
@@ -359,6 +361,70 @@ public class SchemaTest
     public void shouldRejectProxyPushRemoved()
     {
         schema.validate("proxy.push.removed.invalid.yaml");
+    }
+
+    @Test
+    public void shouldValidateServerPushEncryption()
+    {
+        JsonObject config = schema.validate("server.push.encryption.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateClientPushEncryption()
+    {
+        JsonObject config = schema.validate("client.push.encryption.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerPushEncryptionVaults()
+    {
+        schema.validate("server.push.encryption.vaults.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerPushEncryptionKeysEmpty()
+    {
+        schema.validate("server.push.encryption.keys.empty.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerPushEncryptionType()
+    {
+        schema.validate("server.push.encryption.type.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerPushEncryptionVaultMissing()
+    {
+        schema.validate("server.push.encryption.vault.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientPushEncryptionVaults()
+    {
+        schema.validate("client.push.encryption.vaults.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientPushEncryptionKeysEmpty()
+    {
+        schema.validate("client.push.encryption.keys.empty.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientPushEncryptionType()
+    {
+        schema.validate("client.push.encryption.type.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientPushEncryptionVaultMissing()
+    {
+        schema.validate("client.push.encryption.vault.missing.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

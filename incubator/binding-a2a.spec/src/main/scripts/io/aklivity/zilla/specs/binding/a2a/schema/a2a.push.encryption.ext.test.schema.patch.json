@@ -1,0 +1,48 @@
+[
+    {
+        "op": "add",
+        "path": "/$defs/binding-ext/a2a/push/server/properties/encryption",
+        "value":
+        {
+            "$ref": "#/$defs/binding-ext/a2a/push/encryption"
+        }
+    },
+    {
+        "op": "add",
+        "path": "/$defs/binding-ext/a2a/push/client/properties/encryption",
+        "value":
+        {
+            "$ref": "#/$defs/binding-ext/a2a/push/encryption"
+        }
+    },
+    {
+        "op": "add",
+        "path": "/$defs/binding-ext/a2a/push/encryption",
+        "value":
+        {
+            "title": "Encryption",
+            "type": "object",
+            "properties":
+            {
+                "vault":
+                {
+                    "title": "Vault",
+                    "type": "object",
+                    "minProperties": 1,
+                    "maxProperties": 1,
+                    "additionalProperties":
+                    {
+                        "type": "array",
+                        "items":
+                        {
+                            "type": "string"
+                        },
+                        "minItems": 1
+                    }
+                }
+            },
+            "required": [ "vault" ],
+            "additionalProperties": false
+        }
+    }
+]

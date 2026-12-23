@@ -14,8 +14,11 @@
  */
 package io.aklivity.zilla.config.binding.a2a;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
+import io.aklivity.zilla.config.engine.Config;
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class A2aOptionsConfig extends OptionsConfig
@@ -33,12 +36,19 @@ public final class A2aOptionsConfig extends OptionsConfig
         A2aServerPushConfig push,
         A2aClientPushConfig clientPush)
     {
-        super(null, cache != null && cache.discovery != null ? cache.discovery.refs() : null);
+        super(null, refsOf(cache, push, clientPush));
         this.authorization = authorization;
         this.server = server;
         this.cache = cache;
         this.push = push;
         this.clientPush = clientPush;
+    }
+
+    public <T extends Config> T pushExt(
+        String name,
+        Class<T> type)
+    {
+        return push != null ? push.ext(name, type) : clientPush != null ? clientPush.ext(name, type) : null;
     }
 
     public static A2aOptionsConfigBuilder<A2aOptionsConfig> builder()
@@ -50,5 +60,30 @@ public final class A2aOptionsConfig extends OptionsConfig
         Function<OptionsConfig, T> mapper)
     {
         return new A2aOptionsConfigBuilder<>(mapper);
+    }
+
+    private static List<Config.Reference> refsOf(
+        A2aCacheConfig cache,
+        A2aServerPushConfig push,
+        A2aClientPushConfig clientPush)
+    {
+        final List<Config.Reference> refs = new ArrayList<>();
+
+        if (cache != null && cache.discovery != null)
+        {
+            refs.addAll(cache.discovery.refs());
+        }
+
+        if (push != null)
+        {
+            refs.addAll(push.refs());
+        }
+
+        if (clientPush != null)
+        {
+            refs.addAll(clientPush.refs());
+        }
+
+        return refs;
     }
 }
