@@ -669,6 +669,31 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.resume.yaml")
+    @Specification({
+        "${app}/push.notification.resume/client",
+        "${net}/discover.push.notification.close/server"})
+    public void shouldStoreResumeInIdRecord() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.lease.yaml")
+    @Specification({
+        "${app}/push.notification.lease/client",
+        "${net}/discover.push.notification.close/server"})
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT1S")
+    public void shouldRefreshLeaseByCompareAndSet() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("REGISTERED");
+        Thread.sleep(750L);
+        k3po.notifyBarrier("REFRESHED");
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.detach.yaml")
     @Specification({
         "${app}/push.notification.abort/client",
