@@ -1295,4 +1295,22 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.config.id.missing/client",
+        "${app}/push.notification.config.id.missing/server"})
+    public void shouldPushNotificationConfigIdMissing() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.intent.superseded/client",
+        "${app}/push.notification.intent.superseded/server"})
+    public void shouldRejectPushNotificationIntentSuperseded() throws Exception
+    {
+        k3po.finish();
+    }
 }

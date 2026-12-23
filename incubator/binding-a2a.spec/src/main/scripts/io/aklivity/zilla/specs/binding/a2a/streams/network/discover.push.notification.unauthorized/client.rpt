@@ -55,12 +55,12 @@ write zilla:begin.ext ${http:beginEx()
                             .header("content-type", "application/json")
                             .header("accept", "application/json")
                             .header("a2a-version", "1.0")
-                            .header("content-length", "275")
+                            .header("content-length", "339")
                             .build()}
 
 connected
 
-write '{"jsonrpc":"2.0","id":1,"method":"CreateTaskPushNotificationConfig","params":{"taskId":"t-1","configId":"c0ffee00c0ffee00c0ffee00c0ffee00","config":{"url":"https://gateway.example.com/agents/push/c0ffee00c0ffee00c0ffee00c0ffee00","token":"7e57c0de7e57c0de7e57c0de7e57c0de"}}}'
+write '{"jsonrpc":"2.0","id":1,"method":"CreateTaskPushNotificationConfig","params":{"taskId":"t-1","configId":"86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f","config":{"url":"https://gateway.example.com/agents/push/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f","token":"7e57c0de7e57c0de7e57c0de7e57c0de"}}}'
 write close
 
 read zilla:begin.ext ${http:matchBeginEx()

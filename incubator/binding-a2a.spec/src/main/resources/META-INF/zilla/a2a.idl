@@ -196,6 +196,7 @@ scope a2a
             string16 agent = null;
             string16 extensions = null;
             string16 taskId;
+            string16 configId = null;
         }
 
         struct A2aListPushNotificationsBeginEx

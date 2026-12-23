@@ -69,6 +69,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aRouteConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aTarget;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushDeletion;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistration;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushScopedId;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerError;
@@ -1421,17 +1422,19 @@ public final class A2aServerFactory implements A2aStreamFactory
         }
 
         private A2aPushRegistration inlineRegistrationOf(
-            JsonObject config)
+            JsonObject config,
+            String messageId)
         {
             final String webhook = config.getString("url", null);
             final String configId = config.getString("id", supplyPushId.get());
             final JsonObject authentication = config.get("authentication") instanceof JsonObject object ? object : null;
 
-            return pushRegisterable(webhook, configId)
+            return messageId != null && pushRegisterable(webhook, configId)
                 ? new A2aPushRegistration(
                     request.agent(),
                     null,
                     configId,
+                    A2aPushScopedId.configId(request.agent(), messageId, configId),
                     webhook,
                     config.getString("token", null),
                     authentication != null ? authentication.getString("scheme", null) : null,
@@ -1460,8 +1463,9 @@ public final class A2aServerFactory implements A2aStreamFactory
                 final A2aPushRegistration inline = decodedInlinePush;
 
                 decodedInlinePush = null;
-                push.create(binding, new A2aPushRegistration(inline.agent(), taskId, inline.configId(), inline.webhook(),
-                        inline.token(), inline.scheme(), inline.credentials(), inline.principal(), inline.caller()),
+                push.create(binding, new A2aPushRegistration(inline.agent(), taskId, inline.configId(),
+                        inline.scopedConfigId(), inline.webhook(), inline.token(), inline.scheme(), inline.credentials(),
+                        inline.principal(), inline.caller()),
                     authorization, resolvedId, Runnable::run, () -> {}, failure -> {}, true);
             }
         }
@@ -1510,7 +1514,9 @@ public final class A2aServerFactory implements A2aStreamFactory
                 : null;
 
             final JsonObject inlineConfig = operation.message() && binding.pushSupported() ? inlineConfigOf(params) : null;
-            final A2aPushRegistration inline = inlineConfig != null ? inlineRegistrationOf(inlineConfig) : null;
+            final A2aPushRegistration inline = inlineConfig != null
+                ? inlineRegistrationOf(inlineConfig, messageIdOf(params))
+                : null;
 
             if (routed == null || operation == A2aOperation.CREATE_TASK_PUSH_NOTIFICATION_CONFIG &&
                 !(registration != null && pushRegisterable(registration.webhook(), registration.configId())))
@@ -1873,6 +1879,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     request.agent(),
                     routed.taskId(),
                     configId,
+                    A2aPushScopedId.configId(request.agent(), routed.taskId(), configId),
                     webhook,
                     config.getString("token", null),
                     authentication != null ? authentication.getString("scheme", null) : null,
@@ -3720,6 +3727,12 @@ public final class A2aServerFactory implements A2aStreamFactory
         }
 
         return config != null && !config.isEmpty() ? config : null;
+    }
+
+    private static String messageIdOf(
+        JsonObject params)
+    {
+        return params.get("message") instanceof JsonObject message ? message.getString("messageId", null) : null;
     }
 
     private static JsonObject withoutInlinePush(

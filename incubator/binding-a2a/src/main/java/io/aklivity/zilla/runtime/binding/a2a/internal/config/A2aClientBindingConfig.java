@@ -132,6 +132,12 @@ public final class A2aClientBindingConfig
         return denied;
     }
 
+    public String identity(
+        long authorization)
+    {
+        return guard != null ? guard.identity(authorization) : null;
+    }
+
     public String authorizationOf(
         String credentials)
     {

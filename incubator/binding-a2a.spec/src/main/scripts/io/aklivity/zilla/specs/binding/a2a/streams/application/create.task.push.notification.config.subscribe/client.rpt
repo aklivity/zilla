@@ -24,6 +24,7 @@ write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
                            .pushNotification()
                                .taskId("t-1")
+                               .configId("c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0")
                                .build()
                            .build()}
 

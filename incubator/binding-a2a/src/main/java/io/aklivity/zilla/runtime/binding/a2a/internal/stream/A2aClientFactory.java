@@ -75,6 +75,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aCardConsumer;
 import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aCardRoles;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aClientBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aClientRouteConfig;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushScopedId;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.A2aTaskState;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.HttpHeaderFW;
@@ -111,6 +112,7 @@ import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
+import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 public final class A2aClientFactory implements A2aStreamFactory
 {
@@ -1691,6 +1693,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
         private String agent;
         private String extensions;
+        private String configId;
         private int contentLength = -1;
         private UnsafeBufferEx beginExBuffer;
         private A2aAgentInterface selected;
@@ -1740,6 +1743,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             this.agent = agentOf(beginEx);
             this.extensions = extensionsOf(beginEx);
+            this.configId = configIdOf(beginEx);
             this.contentLength = contentLengthOf(beginEx);
 
             final byte[] copy = new byte[beginEx.sizeof()];
@@ -1754,6 +1758,10 @@ public final class A2aClientFactory implements A2aStreamFactory
             if (pushConfigOf(kind) || pushOf(kind) && binding.pushStore == null)
             {
                 rejectApp(traceId, authorization, ERROR_CODE_PUSH_NOT_SUPPORTED, ERROR_MESSAGE_PUSH_NOT_SUPPORTED);
+            }
+            else if (pushOf(kind) && configId == null)
+            {
+                rejectApp(traceId, authorization, ERROR_CODE_INVALID_PARAMS, ERROR_MESSAGE_INVALID_PARAMS);
             }
             else if (binding.pushStore != null && messageOf(kind) && contentLength > decodeMax)
             {
@@ -2849,6 +2857,12 @@ public final class A2aClientFactory implements A2aStreamFactory
         };
     }
 
+    private String configIdOf(
+        A2aBeginExFW beginEx)
+    {
+        return beginEx.kind() == KIND_PUSH_NOTIFICATION ? beginEx.pushNotification().configId().asString() : null;
+    }
+
     private String extensionsOf(
         A2aBeginExFW beginEx)
     {
@@ -3856,6 +3870,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
         private A2aCallStream sink;
         private long leaseId = NO_CANCEL_ID;
+        private long intentId = NO_CANCEL_ID;
 
         A2aCarrier(
             A2aCallStream sink,
@@ -3869,11 +3884,23 @@ public final class A2aClientFactory implements A2aStreamFactory
             this.agent = sink.agent;
             this.taskId = taskId;
             this.pushAuthorization = sink.authorizationHeader();
-            this.pushId = supplyPushId.get();
+            this.pushId = A2aPushScopedId.pushId(binding.identity(sink.authorization), sink.configId);
             this.pushToken = supplyPushId.get();
         }
 
         void doRegister(
+            long traceId,
+            long authorization)
+        {
+            binding.pushStore.put(pushIdKey(pushId), pushRecord(), pushLeaseTtl, StoreHandler.Expiration.UNTRACKED,
+                ignored ->
+                {
+                    scheduleIntentKeepAlive();
+                    doCreate(traceId, authorization);
+                });
+        }
+
+        private void doCreate(
             long traceId,
             long authorization)
         {
@@ -3967,6 +3994,9 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             if (failure != null)
             {
+                cancelIntentKeepAlive();
+                binding.pushStore.delete(pushIdKey(pushId), ignored -> {});
+
                 if (sink != null)
                 {
                     sink.onCarrierFailed(traceId, authorization, failure);
@@ -3974,8 +4004,53 @@ public final class A2aClientFactory implements A2aStreamFactory
             }
             else
             {
-                binding.pushStore.put(pushIdKey(pushId), pushRecord(), pushLeaseTtl,
-                    ignored -> onRegistered(traceId, authorization));
+                cancelIntentKeepAlive();
+                binding.pushStore.replace(pushIdKey(pushId), pushRecord(), pushRecord(), pushLeaseTtl, replaced ->
+                {
+                    if (replaced)
+                    {
+                        onRegistered(traceId, authorization);
+                    }
+                    else
+                    {
+                        onIntentLost(traceId, authorization);
+                    }
+                });
+            }
+        }
+
+        private void onIntentLost(
+            long traceId,
+            long authorization)
+        {
+            if (sink != null)
+            {
+                sink.onCarrierFailed(traceId, authorization, new ErrorDetail(ERROR_CODE_BAD_GATEWAY, ERROR_MESSAGE_BAD_GATEWAY));
+            }
+
+            doRequest(traceId, authorization, A2aOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG,
+                Json.createObjectBuilder().add("taskId", taskId).add("id", pushId).build(), null);
+        }
+
+        private void scheduleIntentKeepAlive()
+        {
+            intentId = signaler.signalAt(context.clock().millis() + pushLeaseTtl.toMillis() / 2, 0,
+                id -> onIntentKeepAlive());
+        }
+
+        private void onIntentKeepAlive()
+        {
+            binding.pushStore.put(pushIdKey(pushId), pushRecord(), pushLeaseTtl, StoreHandler.Expiration.UNTRACKED,
+                ignored -> {});
+            scheduleIntentKeepAlive();
+        }
+
+        private void cancelIntentKeepAlive()
+        {
+            if (intentId != NO_CANCEL_ID)
+            {
+                signaler.cancel(intentId);
+                intentId = NO_CANCEL_ID;
             }
         }
 
