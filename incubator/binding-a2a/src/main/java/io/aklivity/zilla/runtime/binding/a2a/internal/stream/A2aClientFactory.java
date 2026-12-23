@@ -4378,7 +4378,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             doRequest(traceId, authorization, A2aOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG,
                 Json.createObjectBuilder().add("taskId", taskId).add("id", pushId).build(), null);
 
-            if (sink != null)
+            if (pushOf(sink.kind))
             {
                 sink.onCarrierDeleted(traceId, authorization);
             }
@@ -4508,10 +4508,14 @@ public final class A2aClientFactory implements A2aStreamFactory
             if (failure != null)
             {
                 cancelIntentKeepAlive();
-                binding.pushStore.delete(pushIdKey(pushId), ignored -> {});
 
-                if (sink != null)
+                if (messageOf(sink.kind))
                 {
+                    delete(traceId, authorization);
+                }
+                else
+                {
+                    binding.pushStore.delete(pushIdKey(pushId), ignored -> {});
                     sink.onCarrierFailed(traceId, authorization, failure);
                 }
             }

@@ -1167,36 +1167,9 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/send.message.inline.push.terminal/client",
-        "${app}/send.message.inline.push.terminal/server"})
-    public void shouldSendMessageInlinePushTerminal() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.message.inline.push.terminal.failed/client",
-        "${app}/send.message.inline.push.terminal.failed/server"})
-    public void shouldSendMessageInlinePushTerminalFailed() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.message.inline.push.terminal.working/client",
-        "${app}/send.message.inline.push.terminal.working/server"})
-    public void shouldSendMessageInlinePushTerminalWorking() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.streaming.message.inline.push.terminal/client",
-        "${app}/send.streaming.message.inline.push.terminal/server"})
-    public void shouldSendStreamingMessageInlinePushTerminal() throws Exception
+        "${app}/send.message.inline.push.aborted/client",
+        "${app}/send.message.inline.push.aborted/server"})
+    public void shouldSendMessageInlinePushAborted() throws Exception
     {
         k3po.finish();
     }
@@ -1524,6 +1497,15 @@ public class ApplicationIT
         "${app}/send.message.push.inline.create/client",
         "${app}/send.message.push.inline.create/server"})
     public void shouldSendMessagePushInlineCreateFallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.failed/client",
+        "${app}/send.message.push.inline.failed/server"})
+    public void shouldSendMessagePushInlineFailed() throws Exception
     {
         k3po.finish();
     }
