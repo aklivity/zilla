@@ -227,6 +227,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/push.notification.missing.config.id/client",
+        "${kafka}/push.notification.missing.config.id/server"})
+    public void shouldPushNotificationMissingConfigId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.missing.operation/client",
         "${kafka}/send.message.missing.operation/server"})
     public void shouldSendMessageMissingOperation() throws Exception

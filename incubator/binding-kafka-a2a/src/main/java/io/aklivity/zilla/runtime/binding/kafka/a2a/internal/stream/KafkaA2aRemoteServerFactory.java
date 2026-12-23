@@ -1003,12 +1003,17 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private boolean requestable()
         {
             return OPERATION_SEND_MESSAGE.equals(operation) || OPERATION_SEND_STREAMING_MESSAGE.equals(operation) ||
-                OPERATION_LIST_TASKS.equals(operation) || requiresTaskId() && taskId != null;
+                OPERATION_LIST_TASKS.equals(operation) || requiresTaskId() && taskId != null && !missingConfigId();
+        }
+
+        private boolean missingConfigId()
+        {
+            return pushing() && (configId == null || configId.isEmpty());
         }
 
         private boolean invalid()
         {
-            return operation == null || requiresTaskId() && taskId == null;
+            return operation == null || requiresTaskId() && taskId == null || missingConfigId();
         }
 
         private int initialCredit()
