@@ -4641,11 +4641,8 @@ public final class A2aClientFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
-            if (active())
-            {
-                binding.pushStore.replace(binding.idPrefix() + pushId, registeredRecord, registeredRecord, pushLeaseTtl,
-                    refreshed -> onLeaseRefreshed(traceId, authorization, refreshed));
-            }
+            binding.pushStore.replace(binding.idPrefix() + pushId, registeredRecord, registeredRecord, pushLeaseTtl,
+                refreshed -> onLeaseRefreshed(traceId, authorization, refreshed));
         }
 
         private void onLeaseRefreshed(
@@ -4657,8 +4654,9 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 scheduleLeaseRefresh(traceId, authorization);
             }
-            else if (carriers.remove(pushId, this))
+            else
             {
+                carriers.remove(pushId, this);
                 release(traceId, authorization);
             }
         }
