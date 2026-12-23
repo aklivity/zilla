@@ -1313,4 +1313,52 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.callback.retained/client",
+        "${app}/push.callback.retained/server"})
+    public void shouldRetainCallbackWithoutSink() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.callback.retained.stale/client",
+        "${app}/push.callback.retained.stale/server"})
+    public void shouldNotOverwriteNewerRetainedCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.callback.retained.terminal/client",
+        "${app}/push.callback.retained.terminal/server"})
+    public void shouldMarkGoneOnTerminalRetainedCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.callback.consumed/client",
+        "${app}/push.callback.consumed/server"})
+    public void shouldMarkRetainedCallbackConsumedAfterRedirectedDelivery() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.callback.oversized/client",
+        "${app}/push.callback.oversized/server"})
+    public void shouldRejectOversizedCallbackWithoutRetaining() throws Exception
+    {
+        k3po.finish();
+    }
 }
