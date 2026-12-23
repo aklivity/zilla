@@ -28,6 +28,7 @@ write zilla:begin.ext ${a2a:beginEx()
 
 connected
 
+
 read zilla:data.ext ${a2a:matchDataEx()
                           .typeId(zilla:id("a2a"))
                           .pushOffer()
@@ -49,9 +50,35 @@ read zilla:data.ext ${a2a:matchDataEx()
                               .build()
                           .build()}
 read zilla:data.empty
-read notify OFFERED
 
-connect await OFFERED "zilla://streams/app0"
+connect "zilla://streams/app0"
+        option zilla:window 8192
+        option zilla:transmission "half-duplex"
+        option zilla:authorization ${authorization}
+
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .pushNotification()
+                               .taskId("t-1")
+                               .pushId("push-1")
+                               .resume("resume-1")
+                               .build()
+                           .build()}
+
+connected
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .pushNotification()
+                              .taskId("t-1")
+                              .pushId("push-1")
+                              .resume("resume-1")
+                              .build()
+                          .build()}
+
+read notify ATTACHED
+
+connect await ATTACHED "zilla://streams/app0"
         option zilla:window 8192
         option zilla:transmission "half-duplex"
         option zilla:authorization ${authorization}

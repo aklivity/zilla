@@ -20,9 +20,14 @@ property serverAddress "zilla://streams/app0"
 accept ${serverAddress}
        option zilla:window 8192
        option zilla:transmission "half-duplex"
-       option zilla:authorization ${authorization}
+       option zilla:authorization 0L
 
 rejected
+
+accept ${serverAddress}
+       option zilla:window 8192
+       option zilla:transmission "half-duplex"
+       option zilla:authorization ${authorization}
 
 accepted
 

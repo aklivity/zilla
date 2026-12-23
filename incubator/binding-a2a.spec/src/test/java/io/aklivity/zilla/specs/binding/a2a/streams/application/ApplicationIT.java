@@ -1564,4 +1564,22 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.task.not.found.guarded/client",
+        "${app}/create.task.push.notification.config.task.not.found.guarded/server"})
+    public void shouldCreateTaskPushNotificationConfigTaskNotFoundGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.agent.card.slug.feed/client",
+        "${app}/get.agent.card.slug.feed/server"})
+    public void shouldGetAgentCardSlugFeed() throws Exception
+    {
+        k3po.finish();
+    }
 }

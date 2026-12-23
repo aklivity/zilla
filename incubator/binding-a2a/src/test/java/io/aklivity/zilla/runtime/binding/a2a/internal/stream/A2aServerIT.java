@@ -1177,7 +1177,7 @@ public class A2aServerIT
     @Configuration("server.push.principal.create.denied.yaml")
     @Specification({
         "${net}/push.principal.create.denied/client",
-        "${app}/create.task.push.notification.config.task.not.found/server"})
+        "${app}/create.task.push.notification.config.task.not.found.guarded/server"})
     @ScriptProperty("authorization 1L")
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldRejectPushPrincipalCreateDenied() throws Exception

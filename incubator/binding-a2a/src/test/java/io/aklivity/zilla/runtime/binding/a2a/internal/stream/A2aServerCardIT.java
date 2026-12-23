@@ -60,7 +60,7 @@ public class A2aServerCardIT
     @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/get.agent.card.slug/client",
-        "${app}/get.agent.card.slug/server"})
+        "${app}/get.agent.card.slug.feed/server"})
     public void shouldGetAgentCardForAgent() throws Exception
     {
         k3po.finish();

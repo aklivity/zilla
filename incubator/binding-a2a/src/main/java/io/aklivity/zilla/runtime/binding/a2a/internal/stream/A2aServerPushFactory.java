@@ -472,15 +472,19 @@ final class A2aServerPushFactory
             feed.bindings.add(binding);
             feeds.putIfAbsent(routedId, feed);
 
-            context.signaler().signalAt(context.clock().millis(), 0, id ->
-            {
-                replay(binding);
+            context.signaler().signalAt(context.clock().millis(), 0, id -> replay(binding));
+        }
+    }
 
-                if (known == null)
-                {
-                    feed.doBegin(context.supplyTraceId());
-                }
-            });
+    void initiate(
+        A2aBindingConfig binding,
+        long traceId)
+    {
+        final A2aOfferFeed feed = feeds.get(binding.pushRouteId());
+
+        if (feed != null)
+        {
+            feed.initiate(traceId);
         }
     }
 
@@ -863,7 +867,7 @@ final class A2aServerPushFactory
         A2aBindingConfig binding,
         String pushId)
     {
-        return PID_KEY_PREFIX + binding.name + KEY_SEPARATOR + pushId;
+        return PID_KEY_PREFIX + binding.qname + KEY_SEPARATOR + pushId;
     }
 
     private static String idxKey(
@@ -1626,6 +1630,7 @@ final class A2aServerPushFactory
         {
             if (subscribe == null && retryId == Signaler.NO_CANCEL_ID && ownership == OWNERSHIP_OWNED)
             {
+                initiate(binding, context.supplyTraceId());
                 subscribe = new A2aPushSubscribe(this);
                 subscribe.doAppBegin(context.supplyTraceId());
             }
@@ -1781,6 +1786,15 @@ final class A2aServerPushFactory
             }
 
             return empty;
+        }
+
+        private void initiate(
+            long traceId)
+        {
+            if (app == null)
+            {
+                doBegin(traceId);
+            }
         }
 
         private void doBegin(
