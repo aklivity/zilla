@@ -506,6 +506,24 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/discover.send.streaming.message.unsupported/client",
+        "${net}/discover.send.streaming.message.unsupported/server"})
+    public void shouldDiscoverSendStreamingMessageUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.subscribe.to.task.unsupported/client",
+        "${net}/discover.subscribe.to.task.unsupported/server"})
+    public void shouldDiscoverSubscribeToTaskUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/discover.version.unsupported/client",
         "${net}/discover.version.unsupported/server"})
     public void shouldDiscoverVersionUnsupported() throws Exception

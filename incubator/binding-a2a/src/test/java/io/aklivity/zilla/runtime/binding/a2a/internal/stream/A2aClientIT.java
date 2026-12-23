@@ -561,6 +561,26 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
+        "${app}/send.streaming.message.unsupported/client",
+        "${net}/discover.send.streaming.message.unsupported/server"})
+    public void shouldRejectSendStreamingMessageUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.unsupported/client",
+        "${net}/discover.subscribe.to.task.unsupported/server"})
+    public void shouldRejectSubscribeToTaskUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
         "${app}/version.unsupported/client",
         "${net}/discover.version.unsupported/server"})
     public void shouldRejectVersionUnsupported() throws Exception
