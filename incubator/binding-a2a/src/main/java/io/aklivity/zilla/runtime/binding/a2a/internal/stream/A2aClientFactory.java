@@ -43,6 +43,7 @@ import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -1961,7 +1962,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 break;
             case KIND_PUSH_NOTIFICATION:
                 builder.pushNotification(b -> b.extensions(extensions).taskId(params.taskId()).pushId(pushId)
-                    .resume(r -> r.set(NO_RESUME)));
+                    .resume(r -> r.set(carrier != null ? carrier.resume : NO_RESUME)));
                 break;
             case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
                 builder.createTaskPushNotificationConfig(b -> b.extensions(extensions).taskId(params.taskId()));
@@ -2092,7 +2093,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 final JsonObject body = readValue(decodePool.buffer(decodeSlot), 0, decodeSlotOffset).asJsonObject();
 
-                this.carrier = new A2aCarrier(this, null);
+                this.carrier = new A2aCarrier(this, null, NO_RESUME);
                 this.pushId = carrier.pushId;
                 this.pushBody = message -> withInlinePush(message, carrier.callbackConfig());
 
@@ -2108,9 +2109,17 @@ public final class A2aClientFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
-            final String taskId = paramsOf(a2aBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity())).taskId();
+            final A2aBeginExFW beginEx = a2aBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity());
+            final String taskId = paramsOf(beginEx).taskId();
+            final OctetsFW resume = beginEx.pushNotification().resume();
+            final byte[] resumeBytes = new byte[resume != null ? resume.sizeof() : 0];
 
-            this.carrier = new A2aCarrier(this, taskId);
+            if (resumeBytes.length > 0)
+            {
+                resume.buffer().getBytes(resume.offset(), resumeBytes);
+            }
+
+            this.carrier = new A2aCarrier(this, taskId, resumeBytes);
             this.pushId = carrier.pushId;
             carrier.doRegister(traceId, authorization);
         }
@@ -4237,18 +4246,22 @@ public final class A2aClientFactory implements A2aStreamFactory
         private final String pushAuthorization;
         private final String pushId;
         private final String pushToken;
+        private final byte[] resume;
 
         private String taskId;
         private String intentRecord;
+        private String registeredRecord;
         private A2aCallStream sink;
         private long leaseId = NO_CANCEL_ID;
         private long intentId = NO_CANCEL_ID;
 
         A2aCarrier(
             A2aCallStream sink,
-            String taskId)
+            String taskId,
+            byte[] resume)
         {
             this.sink = sink;
+            this.resume = resume;
             this.binding = sink.binding;
             this.resolvedId = sink.resolvedId;
             this.selected = sink.selected;
@@ -4533,7 +4546,8 @@ public final class A2aClientFactory implements A2aStreamFactory
             else
             {
                 cancelIntentKeepAlive();
-                binding.pushStore.replace(binding.idPrefix() + pushId, intentRecord, pushRecord(), pushLeaseTtl, replaced ->
+                registeredRecord = pushRecord();
+                binding.pushStore.replace(binding.idPrefix() + pushId, intentRecord, registeredRecord, pushLeaseTtl, replaced ->
                 {
                     if (replaced)
                     {
@@ -4591,8 +4605,14 @@ public final class A2aClientFactory implements A2aStreamFactory
                 record.add("taskId", taskId);
             }
 
+            record.add("tokenHash", A2aPushScopedId.tokenHash(pushToken));
+
+            if (resume.length > 0)
+            {
+                record.add("resume", Base64.getEncoder().encodeToString(resume));
+            }
+
             return record
-                .add("tokenHash", A2aPushScopedId.tokenHash(pushToken))
                 .add("affinity", affinity)
                 .build()
                 .toString();
@@ -4623,8 +4643,23 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             if (active())
             {
-                binding.pushStore.touch(binding.idPrefix() + pushId, pushLeaseTtl, ignored -> {});
+                binding.pushStore.replace(binding.idPrefix() + pushId, registeredRecord, registeredRecord, pushLeaseTtl,
+                    refreshed -> onLeaseRefreshed(traceId, authorization, refreshed));
+            }
+        }
+
+        private void onLeaseRefreshed(
+            long traceId,
+            long authorization,
+            boolean refreshed)
+        {
+            if (refreshed)
+            {
                 scheduleLeaseRefresh(traceId, authorization);
+            }
+            else if (carriers.remove(pushId, this))
+            {
+                release(traceId, authorization);
             }
         }
 
