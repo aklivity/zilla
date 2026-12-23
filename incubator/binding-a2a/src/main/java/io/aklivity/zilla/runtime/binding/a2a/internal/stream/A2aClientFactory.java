@@ -151,11 +151,8 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final String STATUS_PAYLOAD_TOO_LARGE = "413";
     private static final String STATUS_SERVICE_UNAVAILABLE = "503";
     private static final String STATUS_UNAUTHORIZED = "401";
-    private static final String PUSH_ID_KEY_PREFIX = "a2a/push/id/";
     private static final String INLINE_PUSH_CONFIG_NAME = "taskPushNotificationConfig";
-    private static final String PUSH_GONE_KEY_PREFIX = "a2a/push/gone/";
     private static final String PUSH_GONE_TERMINAL = "terminal";
-    private static final String PUSH_RET_KEY_PREFIX = "a2a/push/ret/";
     private static final String STATUS_FORBIDDEN = "403";
     private static final String STATUS_SUCCESSFUL_PREFIX = "2";
     private static final String CARD_PATH_WELL_KNOWN = "/.well-known/agent-card.json";
@@ -888,8 +885,8 @@ public final class A2aClientFactory implements A2aStreamFactory
 
         if (attached.pushStore != null && context.index() == 0)
         {
-            pushExpirers.put(binding.id, new A2aPushExpirer(attached.pushStore, PUSH_ID_KEY_PREFIX,
-                PUSH_GONE_KEY_PREFIX, pushGoneTtl).attach());
+            pushExpirers.put(binding.id, new A2aPushExpirer(attached.pushStore, attached.idPrefix(),
+                attached.gonePrefix(), pushGoneTtl).attach());
         }
     }
 
@@ -1827,7 +1824,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             long authorization)
         {
             reattachId = NO_CANCEL_ID;
-            binding.pushStore.get(pushIdKey(pushId), (key, value) -> onAttachRecord(traceId, authorization, value));
+            binding.pushStore.get(binding.idPrefix() + pushId, (key, value) -> onAttachRecord(traceId, authorization, value));
         }
 
         private void onAttachRecord(
@@ -1860,7 +1857,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 }
                 else
                 {
-                    binding.pushStore.get(PUSH_GONE_KEY_PREFIX + pushId,
+                    binding.pushStore.get(binding.gonePrefix() + pushId,
                         (key, gone) -> onAttachGone(traceId, authorization, gone != null));
                 }
             }
@@ -1903,7 +1900,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
-            binding.pushStore.get(PUSH_RET_KEY_PREFIX + pushId, (key, entry) -> onRetained(traceId, authorization, entry));
+            binding.pushStore.get(binding.retPrefix() + pushId, (key, entry) -> onRetained(traceId, authorization, entry));
         }
 
         private void onRetained(
@@ -2676,7 +2673,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             }
             else
             {
-                binding.pushStore.get(PUSH_ID_KEY_PREFIX + id,
+                binding.pushStore.get(binding.idPrefix() + id,
                     (key, value) -> onRecord(traceId, authorization, value));
             }
         }
@@ -2690,7 +2687,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 if (value == null)
                 {
-                    binding.pushStore.get(PUSH_GONE_KEY_PREFIX + id,
+                    binding.pushStore.get(binding.gonePrefix() + id,
                         (key, gone) -> onGone(traceId, authorization, gone != null));
                 }
                 else
@@ -2826,7 +2823,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             Runnable completion)
         {
             final Runnable retained = terminal
-                ? () -> binding.pushStore.put(PUSH_GONE_KEY_PREFIX + id, PUSH_GONE_TERMINAL, pushGoneTtl,
+                ? () -> binding.pushStore.put(binding.gonePrefix() + id, PUSH_GONE_TERMINAL, pushGoneTtl,
                     ignored -> completion.run())
                 : completion;
 
@@ -2838,7 +2835,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             Duration ttl,
             Runnable completion)
         {
-            final String key = PUSH_RET_KEY_PREFIX + id;
+            final String key = binding.retPrefix() + id;
             final long timestamp = decodedTimestamp;
 
             binding.pushStore.get(key, (k, existing) ->
@@ -3283,19 +3280,13 @@ public final class A2aClientFactory implements A2aStreamFactory
             kind == KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS || kind == KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
     }
 
-    private static String pushIdKey(
-        String id)
-    {
-        return PUSH_ID_KEY_PREFIX + id;
-    }
-
     private static void markConsumed(
         A2aClientBindingConfig binding,
         String id,
         long timestamp,
         Runnable completion)
     {
-        final String key = PUSH_RET_KEY_PREFIX + id;
+        final String key = binding.retPrefix() + id;
 
         binding.pushStore.get(key, (k, existing) ->
         {
@@ -4255,7 +4246,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             Runnable written)
         {
             intentRecord = pushRecord();
-            binding.pushStore.put(pushIdKey(pushId), intentRecord, pushLeaseTtl, StoreHandler.Expiration.UNTRACKED,
+            binding.pushStore.put(binding.idPrefix() + pushId, intentRecord, pushLeaseTtl, StoreHandler.Expiration.UNTRACKED,
                 ignored ->
                 {
                     scheduleIntentKeepAlive();
@@ -4317,7 +4308,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             if (taskId == null)
             {
                 cancelIntentKeepAlive();
-                binding.pushStore.delete(pushIdKey(pushId), ignored -> {});
+                binding.pushStore.delete(binding.idPrefix() + pushId, ignored -> {});
             }
         }
 
@@ -4348,7 +4339,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             long authorization)
         {
             intentRecord = pushRecord();
-            binding.pushStore.put(pushIdKey(pushId), intentRecord, pushLeaseTtl, StoreHandler.Expiration.UNTRACKED,
+            binding.pushStore.put(binding.idPrefix() + pushId, intentRecord, pushLeaseTtl, StoreHandler.Expiration.UNTRACKED,
                 ignored ->
                 {
                     if (sink != null && StreamState.initialClosed(sink.state))
@@ -4402,9 +4393,9 @@ public final class A2aClientFactory implements A2aStreamFactory
 
         private void releaseRecords()
         {
-            binding.pushStore.delete(pushIdKey(pushId), ignored -> {});
-            binding.pushStore.delete(PUSH_RET_KEY_PREFIX + pushId, ignored -> {});
-            binding.pushStore.put(PUSH_GONE_KEY_PREFIX + pushId, PUSH_GONE_TERMINAL, pushGoneTtl, ignored -> {});
+            binding.pushStore.delete(binding.idPrefix() + pushId, ignored -> {});
+            binding.pushStore.delete(binding.retPrefix() + pushId, ignored -> {});
+            binding.pushStore.put(binding.gonePrefix() + pushId, PUSH_GONE_TERMINAL, pushGoneTtl, ignored -> {});
         }
 
         private void doCreate(
@@ -4515,14 +4506,14 @@ public final class A2aClientFactory implements A2aStreamFactory
                 }
                 else
                 {
-                    binding.pushStore.delete(pushIdKey(pushId), ignored -> {});
+                    binding.pushStore.delete(binding.idPrefix() + pushId, ignored -> {});
                     sink.onCarrierFailed(traceId, authorization, failure);
                 }
             }
             else
             {
                 cancelIntentKeepAlive();
-                binding.pushStore.replace(pushIdKey(pushId), intentRecord, pushRecord(), pushLeaseTtl, replaced ->
+                binding.pushStore.replace(binding.idPrefix() + pushId, intentRecord, pushRecord(), pushLeaseTtl, replaced ->
                 {
                     if (replaced)
                     {
@@ -4557,7 +4548,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
         private void onIntentKeepAlive()
         {
-            binding.pushStore.put(pushIdKey(pushId), pushRecord(), pushLeaseTtl, StoreHandler.Expiration.UNTRACKED,
+            binding.pushStore.put(binding.idPrefix() + pushId, pushRecord(), pushLeaseTtl, StoreHandler.Expiration.UNTRACKED,
                 ignored -> {});
             scheduleIntentKeepAlive();
         }
@@ -4612,7 +4603,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             if (active())
             {
-                binding.pushStore.touch(pushIdKey(pushId), pushLeaseTtl, ignored -> {});
+                binding.pushStore.touch(binding.idPrefix() + pushId, pushLeaseTtl, ignored -> {});
                 scheduleLeaseRefresh(traceId, authorization);
             }
         }

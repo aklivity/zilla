@@ -1510,6 +1510,15 @@ public class ApplicationIT
         k3po.finish();
     }
 
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.bindings/client",
+        "${app}/send.message.push.inline.bindings/server"})
+    public void shouldSendMessagePushInlineBindings() throws Exception
+    {
+        k3po.finish();
+    }
+
 
     @Test
     @Specification({
