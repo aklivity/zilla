@@ -1017,7 +1017,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         private int decodedSkipObjectDepth;
         private String decodedKey;
         private int decodedConfigurationDepth;
-        private A2aPushRegistration inlinePush;
+        private A2aPushRegistration decodedInlinePush;
 
         private A2aStream stream;
         private Runnable forward;
@@ -1457,9 +1457,9 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             if (taskId != null && !taskId.isEmpty())
             {
-                final A2aPushRegistration inline = inlinePush;
+                final A2aPushRegistration inline = decodedInlinePush;
 
-                inlinePush = null;
+                decodedInlinePush = null;
                 push.create(binding, new A2aPushRegistration(inline.agent(), taskId, inline.configId(), inline.webhook(),
                         inline.token(), inline.scheme(), inline.credentials(), inline.principal(), inline.caller()),
                     authorization, resolvedId, Runnable::run, () -> {}, failure -> {}, true);
@@ -1555,7 +1555,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 }
 
                 pushRegistration = registration;
-                inlinePush = inline;
+                decodedInlinePush = inline;
                 pushDeletion = operation == A2aOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG && binding.pushSupported()
                     ? pushDeletionOf(routed, params)
                     : null;
@@ -3041,7 +3041,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             }
             else if (payload != null && !StreamState.replyClosed(state))
             {
-                if (server.inlinePush != null)
+                if (server.decodedInlinePush != null)
                 {
                     server.onInlineReply(traceId, data.extension());
                 }
