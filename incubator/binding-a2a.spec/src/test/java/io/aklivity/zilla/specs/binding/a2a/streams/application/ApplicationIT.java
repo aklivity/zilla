@@ -1361,4 +1361,71 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.gone/client",
+        "${app}/push.notification.attach.gone/server"})
+    public void shouldRejectAttachWhenPushGone() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.redirect/client",
+        "${app}/push.notification.attach.redirect/server"})
+    public void shouldRedirectAttachToOwner() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.retry/client",
+        "${app}/push.notification.attach.retry/server"})
+    public void shouldRetryAttachUntilPushGone() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.replay/client",
+        "${app}/push.notification.attach.replay/server"})
+    public void shouldAttachPushNotificationReplayingRetained() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.takeover/client",
+        "${app}/push.notification.attach.takeover/server"})
+    public void shouldAttachPushNotificationTakingOverSink() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.consumed/client",
+        "${app}/push.notification.attach.consumed/server"})
+    public void shouldAttachPushNotificationSkippingConsumed() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/push.notification.attach.guarded/client",
+        "${app}/push.notification.attach.guarded/server"})
+    public void shouldAttachPushNotificationWithSessionWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
 }
