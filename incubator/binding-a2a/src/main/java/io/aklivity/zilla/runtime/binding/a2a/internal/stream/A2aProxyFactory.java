@@ -56,6 +56,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.BeginFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.DataFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.EndFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.FlushFW;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.RedirectFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
@@ -86,6 +87,7 @@ public final class A2aProxyFactory implements A2aStreamFactory
     private final FlushFW flushRO = new FlushFW();
     private final WindowFW windowRO = new WindowFW();
     private final ResetFW resetRO = new ResetFW();
+    private final RedirectFW redirectRO = new RedirectFW();
     private final A2aBeginExFW a2aBeginExRO = new A2aBeginExFW();
     private final A2aResetExFW a2aResetExRO = new A2aResetExFW();
 
@@ -1017,9 +1019,12 @@ public final class A2aProxyFactory implements A2aStreamFactory
     {
         private final A2aRelayServer server;
         private final long originId;
-        private final long routedId;
-        private final long initialId;
-        private final long replyId;
+
+        private long routedId;
+        private long redirectedId;
+        private long initialId;
+        private long replyId;
+        private long relayAffinity = affinity;
 
         private MessageConsumer net;
         private int state;
@@ -1051,12 +1056,38 @@ public final class A2aProxyFactory implements A2aStreamFactory
         {
             state = StreamState.openingInitial(state);
 
-            net = newStream(this::onNetMessage, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                traceId, authorization, affinity, extension);
+            net = newStream(this::onNetMessage, originId, routedId, redirectedId, initialId, initialSeq, initialAck, state,
+                initialMax, traceId, authorization, relayAffinity, extension);
 
             if (net == null)
             {
                 server.doAppResetError(traceId, authorization, ERROR_CODE_INTERNAL, ERROR_MESSAGE_INTERNAL);
+            }
+        }
+
+        private void onNetRedirect(
+            RedirectFW redirect)
+        {
+            final long traceId = redirect.traceId();
+            final long authorization = redirect.authorization();
+
+            if (redirectedId != 0L || StreamState.replyOpening(state))
+            {
+                doNetReset(traceId, authorization, redirect.extension());
+                server.doAppResetError(traceId, authorization, ERROR_CODE_INTERNAL, ERROR_MESSAGE_INTERNAL);
+            }
+            else
+            {
+                doNetReset(traceId, authorization, redirect.extension());
+
+                state = 0;
+                redirectedId = routedId;
+                routedId = context.resolveRoutedId(redirectedId, redirect.affinity());
+                relayAffinity = redirect.affinity();
+                initialId = context.supplyInitialId(routedId, relayAffinity);
+                replyId = supplyReplyId.applyAsLong(initialId);
+
+                doNetBegin(traceId, authorization, redirect.extension());
             }
         }
 
@@ -1156,6 +1187,9 @@ public final class A2aProxyFactory implements A2aStreamFactory
         {
             switch (msgTypeId)
             {
+            case RedirectFW.TYPE_ID:
+                onNetRedirect(redirectRO.wrap(buffer, index, index + length));
+                break;
             case BeginFW.TYPE_ID:
                 final BeginFW begin = beginRO.wrap(buffer, index, index + length);
                 state = StreamState.openReply(state);
@@ -1426,6 +1460,25 @@ public final class A2aProxyFactory implements A2aStreamFactory
         long affinity,
         Flyweight extension)
     {
+        return newStream(sender, originId, routedId, 0L, streamId, sequence, acknowledge, state, maximum,
+            traceId, authorization, affinity, extension);
+    }
+
+    MessageConsumer newStream(
+        MessageConsumer sender,
+        long originId,
+        long routedId,
+        long redirectedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        long affinity,
+        Flyweight extension)
+    {
         final BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
             .originId(originId)
             .routedId(routedId)
@@ -1437,6 +1490,7 @@ public final class A2aProxyFactory implements A2aStreamFactory
             .traceId(traceId)
             .authorization(authorization)
             .affinity(affinity)
+            .redirectedId(redirectedId)
             .extension(extension.buffer(), extension.offset(), extension.sizeof())
             .build();
 

@@ -4689,6 +4689,25 @@ public final class A2aServerFactory implements A2aStreamFactory
         long affinity,
         Flyweight extension)
     {
+        return newStream(sender, originId, routedId, 0L, streamId, sequence, acknowledge, state, maximum,
+            traceId, authorization, affinity, extension);
+    }
+
+    MessageConsumer newStream(
+        MessageConsumer sender,
+        long originId,
+        long routedId,
+        long redirectedId,
+        long streamId,
+        long sequence,
+        long acknowledge,
+        int state,
+        int maximum,
+        long traceId,
+        long authorization,
+        long affinity,
+        Flyweight extension)
+    {
         final BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
             .originId(originId)
             .routedId(routedId)
@@ -4700,6 +4719,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             .traceId(traceId)
             .authorization(authorization)
             .affinity(affinity)
+            .redirectedId(redirectedId)
             .extension(extension.buffer(), extension.offset(), extension.sizeof())
             .build();
 

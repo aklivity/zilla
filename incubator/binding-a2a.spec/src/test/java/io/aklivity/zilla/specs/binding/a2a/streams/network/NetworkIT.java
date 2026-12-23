@@ -1475,4 +1475,13 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.detached/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldDiscoverPushNotificationDetached() throws Exception
+    {
+        k3po.finish();
+    }
 }
