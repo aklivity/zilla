@@ -157,6 +157,16 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
+        "${app}/list.push.notifications.rejected/client",
+        "${kafka}/push.notification/server"})
+    public void shouldRejectListPushNotifications() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
         "${app}/send.message.reply.streamed/client",
         "${kafka}/send.message.reply.streamed/server"})
     public void shouldSendMessageReplyStreamed() throws Exception

@@ -74,6 +74,15 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/list.push.notifications.rejected/client",
+        "${app}/list.push.notifications.rejected/server"})
+    public void shouldRejectListPushNotifications() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.reply.streamed/client",
         "${app}/send.message.reply.streamed/server"})
     public void shouldSendMessageReplyStreamed() throws Exception
