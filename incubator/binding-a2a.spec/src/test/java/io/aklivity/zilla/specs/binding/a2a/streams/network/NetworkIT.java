@@ -1434,45 +1434,9 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/send.message.inline.push.terminal/client",
-        "${net}/send.message.inline.push.terminal/server"})
-    public void shouldSendMessageInlinePushTerminal() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/send.message.inline.push.terminal.failed/client",
-        "${net}/send.message.inline.push.terminal.failed/server"})
-    public void shouldSendMessageInlinePushTerminalFailed() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/send.message.inline.push.terminal.working/client",
-        "${net}/send.message.inline.push.terminal.working/server"})
-    public void shouldSendMessageInlinePushTerminalWorking() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/send.streaming.message.inline.push.terminal/client",
-        "${net}/send.streaming.message.inline.push.terminal/server"})
-    public void shouldSendStreamingMessageInlinePushTerminal() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.deliver.snapshot/client",
-        "${net}/push.deliver.snapshot/server"})
-    public void shouldPushDeliverSnapshot() throws Exception
+        "${net}/send.message.inline.push.aborted/client",
+        "${net}/send.message.inline.push.aborted/server"})
+    public void shouldSendMessageInlinePushAborted() throws Exception
     {
         k3po.finish();
     }
@@ -1600,6 +1564,52 @@ public class NetworkIT
         "${net}/get.agent.card.push.withheld/client",
         "${net}/get.agent.card.push.withheld/server"})
     public void shouldGetAgentCardPushWithheld() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.card.dropped.streaming/client",
+        "${net}/discover.push.notification.card.dropped.streaming/server"})
+    public void shouldDiscoverPushNotificationCardDroppedStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.create/client",
+        "${net}/discover.send.message.push.inline.create/server"})
+    public void shouldDiscoverSendMessagePushInlineCreate() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.failed/client",
+        "${net}/discover.send.message.push.inline.failed/server"})
+    public void shouldDiscoverSendMessagePushInlineFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.bindings/client",
+        "${net}/discover.send.message.push.inline.bindings/server"})
+    public void shouldDiscoverSendMessagePushInlineBindings() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.message/client",
+        "${net}/discover.send.message.push.inline.message/server"})
+    public void shouldDiscoverSendMessagePushInlineMessage() throws Exception
     {
         k3po.finish();
     }

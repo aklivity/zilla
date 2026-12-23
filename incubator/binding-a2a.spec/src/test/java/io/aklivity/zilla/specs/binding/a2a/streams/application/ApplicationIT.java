@@ -1167,36 +1167,9 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/send.message.inline.push.terminal/client",
-        "${app}/send.message.inline.push.terminal/server"})
-    public void shouldSendMessageInlinePushTerminal() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.message.inline.push.terminal.failed/client",
-        "${app}/send.message.inline.push.terminal.failed/server"})
-    public void shouldSendMessageInlinePushTerminalFailed() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.message.inline.push.terminal.working/client",
-        "${app}/send.message.inline.push.terminal.working/server"})
-    public void shouldSendMessageInlinePushTerminalWorking() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.streaming.message.inline.push.terminal/client",
-        "${app}/send.streaming.message.inline.push.terminal/server"})
-    public void shouldSendStreamingMessageInlinePushTerminal() throws Exception
+        "${app}/send.message.inline.push.aborted/client",
+        "${app}/send.message.inline.push.aborted/server"})
+    public void shouldSendMessageInlinePushAborted() throws Exception
     {
         k3po.finish();
     }
@@ -1480,20 +1453,78 @@ public class ApplicationIT
     }
 
 
-    @Test
-    @Specification({
-        "${app}/send.message.push.inline.card.dropped/client",
-        "${app}/send.message.push.inline.card.dropped/server"})
-    public void shouldRejectInlinePushWhenCardLacksPush() throws Exception
-    {
-        k3po.finish();
-    }
 
     @Test
     @Specification({
         "${app}/get.agent.card.push.withheld/client",
         "${app}/get.agent.card.push.withheld/server"})
     public void shouldGetAgentCardPushWithheld() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.config.card.dropped/client",
+        "${app}/send.message.config.card.dropped/server"})
+    public void shouldRejectSendMessageConfigWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.config.card.dropped/client",
+        "${app}/send.streaming.message.config.card.dropped/server"})
+    public void shouldRejectSendStreamingMessageConfigWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/send.message.config.push.unsupported/client",
+        "${app}/send.message.config.push.unsupported/server"})
+    public void shouldRejectSendMessageConfigWithoutGatewayPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.create/client",
+        "${app}/send.message.push.inline.create/server"})
+    public void shouldSendMessagePushInlineCreateFallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.failed/client",
+        "${app}/send.message.push.inline.failed/server"})
+    public void shouldSendMessagePushInlineFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.bindings/client",
+        "${app}/send.message.push.inline.bindings/server"})
+    public void shouldSendMessagePushInlineBindings() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.inline.message/client",
+        "${app}/send.message.push.inline.message/server"})
+    public void shouldSendMessagePushInlineMessageOnly() throws Exception
     {
         k3po.finish();
     }

@@ -34,6 +34,7 @@ public final class A2aClientBindingConfig
     public static final String CREDENTIALS_PLACEHOLDER = "{credentials}";
 
     public final long id;
+    public final String qname;
     public final GuardHandler guard;
     public final String credentials;
     public final boolean needsCredentials;
@@ -53,6 +54,7 @@ public final class A2aClientBindingConfig
         A2aPushProtectionFactory protection)
     {
         this.id = binding.id;
+        this.qname = binding.qname;
 
         final A2aOptionsConfig options = (A2aOptionsConfig) binding.options;
         final A2aAuthorizationConfig authorization = options != null ? options.authorization : null;
@@ -192,5 +194,20 @@ public final class A2aClientBindingConfig
         String value)
     {
         return value.endsWith("/") ? value.substring(0, value.length() - 1) : value;
+    }
+
+    public String idPrefix()
+    {
+        return "a2a/push/id/" + qname + "/";
+    }
+
+    public String gonePrefix()
+    {
+        return "a2a/push/gone/" + qname + "/";
+    }
+
+    public String retPrefix()
+    {
+        return "a2a/push/ret/" + qname + "/";
     }
 }

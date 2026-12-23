@@ -771,7 +771,7 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.yaml")
+    @Configuration("client.push.inline.yaml")
     @Specification({
         "${app}/send.message.push.inline/client",
         "${net}/discover.send.message.push.inline/server"})
@@ -781,7 +781,47 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.yaml")
+    @Configuration("client.push.inline.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.create/client",
+        "${net}/discover.send.message.push.inline.create/server"})
+    public void shouldSendMessagePushInlineCreateFallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.failed.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.failed/client",
+        "${net}/discover.send.message.push.inline.failed/server"})
+    public void shouldSendMessagePushInlineFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.bindings.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.bindings/client",
+        "${net}/discover.send.message.push.inline.bindings/server"})
+    public void shouldSendMessagePushInlineBindings() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.message.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.message/client",
+        "${net}/discover.send.message.push.inline.message/server"})
+    public void shouldSendMessagePushInlineMessageOnly() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.yaml")
     @Specification({
         "${app}/send.message.push.inline.streaming/client",
         "${net}/discover.send.message.push.inline.streaming/server"})
@@ -1071,9 +1111,28 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/send.message.push.inline.card.dropped/client",
+        "${app}/send.message.config.card.dropped/client",
         "${net}/discover.push.notification.card.dropped/server"})
-    public void shouldRejectInlinePushWhenCardLacksPush() throws Exception
+    public void shouldRejectSendMessageConfigWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/send.streaming.message.config.card.dropped/client",
+        "${net}/discover.push.notification.card.dropped.streaming/server"})
+    public void shouldRejectSendStreamingMessageConfigWhenCardLacksPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/send.message.config.push.unsupported/client"})
+    public void shouldRejectSendMessageConfigWithoutGatewayPush() throws Exception
     {
         k3po.finish();
     }

@@ -115,9 +115,6 @@ final class A2aServerPushFactory
     private static final int RECORD_TERMINAL = Integer.BYTES;
     private static final int RECORD_RESERVED = 2 * Integer.BYTES;
     private static final int RECORD_LENGTH = 3 * Integer.BYTES;
-    private static final byte[] SNAPSHOT_PREFIX = "{\"task\":".getBytes(UTF_8);
-    private static final byte[] SNAPSHOT_SUFFIX = "}".getBytes(UTF_8);
-    private static final int SNAPSHOT_GROWTH = 2 * RECORD_HEADER + SNAPSHOT_PREFIX.length + SNAPSHOT_SUFFIX.length;
 
     private static final int EVENT_SEALED = 1;
 
@@ -187,12 +184,12 @@ final class A2aServerPushFactory
     void create(
         A2aBindingConfig binding,
         A2aPushRegistration registration,
+        String attachedPushId,
         long authorization,
         long routedId,
         Consumer<Runnable> check,
         Runnable created,
-        Consumer<A2aPushFailure> failed,
-        boolean snapshot)
+        Consumer<A2aPushFailure> failed)
     {
         final String cfgKey = cfgKey(registration);
         final String taskKey = taskKey(binding, cfgKey);
@@ -202,15 +199,16 @@ final class A2aServerPushFactory
             if (intentOf(value))
             {
                 context.signaler().signalAt(context.clock().millis() + config.pushLeaseRetry().toMillis(), 0,
-                    id -> create(binding, registration, authorization, routedId, check, created, failed, snapshot));
+                    id -> create(binding, registration, attachedPushId, authorization, routedId, check, created, failed));
             }
             else if (tasks.containsKey(taskKey))
             {
-                check.accept(() -> attach(binding, registration, authorization, routedId, value, created, failed, snapshot));
+                check.accept(() ->
+                    attach(binding, registration, attachedPushId, authorization, routedId, value, created, failed));
             }
             else
             {
-                attach(binding, registration, authorization, routedId, value, created, failed, snapshot);
+                attach(binding, registration, attachedPushId, authorization, routedId, value, created, failed);
             }
         });
     }
@@ -218,12 +216,12 @@ final class A2aServerPushFactory
     private void attach(
         A2aBindingConfig binding,
         A2aPushRegistration registration,
+        String attachedPushId,
         long authorization,
         long routedId,
         String previous,
         Runnable created,
-        Consumer<A2aPushFailure> failed,
-        boolean snapshot)
+        Consumer<A2aPushFailure> failed)
     {
         final A2aPushIntent intent = new A2aPushIntent(binding.pushStore, binding.pushProtection, cfgKey(registration),
             previous, entryOf(registration, false));
@@ -250,9 +248,11 @@ final class A2aServerPushFactory
 
                 task.subscribeAuthorization = authorization;
                 task.subscribeRoutedId = routedId;
-                task.callerAuthorization = authorization;
-                task.callerRoutedId = routedId;
-                task.snapshotOf = snapshot ? registration : null;
+
+                if (attachedPushId != null)
+                {
+                    task.pushId = attachedPushId;
+                }
             }
 
             task.establish(new A2aPushAwaiter(
@@ -1194,9 +1194,6 @@ final class A2aServerPushFactory
 
         private long subscribeAuthorization;
         private long subscribeRoutedId;
-        private long callerAuthorization;
-        private long callerRoutedId;
-        private A2aPushRegistration snapshotOf;
 
         private List<A2aPushTarget> targets = List.of();
         private JsonObject persisted;
@@ -1249,19 +1246,6 @@ final class A2aServerPushFactory
                 awaiters.add(awaiter);
                 open(true);
             }
-        }
-
-        private void deliverSnapshot(
-            long traceId,
-            A2aPushFailure failure)
-        {
-            refuse(failure);
-
-            subscribe.cleanup(traceId);
-            targets = targetsOf(Json.createArrayBuilder().add(entryOf(snapshotOf, false)).build());
-            snapshotOf = null;
-            subscribe = new A2aPushSubscribe(this, true);
-            subscribe.doAppBegin(traceId);
         }
 
         private void onPushed(
@@ -1680,10 +1664,8 @@ final class A2aServerPushFactory
     private final class A2aPushSubscribe
     {
         private final A2aPushTask task;
-        private final boolean snapshot;
         private final long originId;
         private final long authorization;
-        private final byte[] body;
 
         private long routedId;
         private long redirectedId;
@@ -1693,12 +1675,10 @@ final class A2aServerPushFactory
 
         private MessageConsumer app;
         private int state;
-        private int bodyProgress;
 
         private long initialSeq;
         private long initialAck;
         private int initialMax;
-        private int initialPad;
 
         private long replySeq;
         private long replyAck;
@@ -1711,29 +1691,14 @@ final class A2aServerPushFactory
         private A2aPushSubscribe(
             A2aPushTask task)
         {
-            this(task, false);
-        }
-
-        private A2aPushSubscribe(
-            A2aPushTask task,
-            boolean snapshot)
-        {
             this.task = task;
-            this.snapshot = snapshot;
             this.originId = task.binding.id;
-            this.routedId = snapshot && task.callerRoutedId != 0L
-                ? task.callerRoutedId
-                : task.subscribeRoutedId != 0L ? task.subscribeRoutedId : task.binding.pushRouteId();
+            this.routedId = task.subscribeRoutedId != 0L ? task.subscribeRoutedId : task.binding.pushRouteId();
             this.initialId = context.supplyInitialId(routedId);
             this.replyId = context.supplyReplyId(initialId);
-            this.authorization = task.subscribeAuthorization != 0L
-                ? task.subscribeAuthorization
-                : snapshot && task.binding.guard == null ? task.callerAuthorization : 0L;
+            this.authorization = task.subscribeAuthorization;
             task.subscribeAuthorization = 0L;
             task.subscribeRoutedId = 0L;
-            this.body = snapshot
-                ? Json.createObjectBuilder().add("id", task.taskId).build().toString().getBytes(UTF_8)
-                : new byte[0];
         }
 
         private void doAppBegin(
@@ -1745,37 +1710,28 @@ final class A2aServerPushFactory
                 .wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(a2aTypeId);
 
-            final A2aBeginExFW beginEx = snapshot
-                ? builder.getTask(b ->
+            final A2aBeginExFW beginEx = builder.pushNotification(b ->
+            {
+                if (task.agent != null)
                 {
-                    if (task.agent != null)
-                    {
-                        b.agent(task.agent);
-                    }
-                    b.taskId(task.taskId).contentLength(body.length);
-                }).build()
-                : builder.pushNotification(b ->
+                    b.agent(task.agent);
+                }
+                b.taskId(task.taskId);
+
+                if (task.persisted == null && task.pushId == null)
                 {
-                    if (task.agent != null)
+                    b.configId(task.scopedConfigId).resume(r -> r.set(NO_RESUME));
+                }
+                else
+                {
+                    if (task.pushId != null)
                     {
-                        b.agent(task.agent);
+                        b.pushId(task.pushId);
                     }
-                    b.taskId(task.taskId);
 
-                    if (task.persisted == null)
-                    {
-                        b.configId(task.scopedConfigId).resume(r -> r.set(NO_RESUME));
-                    }
-                    else
-                    {
-                        if (task.pushId != null)
-                        {
-                            b.pushId(task.pushId);
-                        }
-
-                        b.resume(r -> r.set(task.resumeBytes()));
-                    }
-                }).build();
+                    b.resume(r -> r.set(task.resumeBytes()));
+                }
+            }).build();
 
             doAppBegin(traceId, beginEx);
         }
@@ -1813,31 +1769,9 @@ final class A2aServerPushFactory
                 initialId = context.supplyInitialId(routedId, streamAffinity);
                 replyId = context.supplyReplyId(initialId);
                 state = StreamState.openingInitial(0);
-                bodyProgress = 0;
 
                 doAppBegin(traceId, redirect.extension());
             }
-        }
-
-        private void doAppData(
-            long traceId)
-        {
-            final int window = Math.max(initialMax - (int) (initialSeq - initialAck) - initialPad, 0);
-            final int length = Math.min(window, body.length - bodyProgress);
-
-            if (length > 0)
-            {
-                final int reserved = length + initialPad;
-
-                server.doData(app, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                    traceId, authorization, COMPLETE, 0L, reserved, new UnsafeBufferEx(body), bodyProgress, length);
-
-                initialSeq += reserved;
-                bodyProgress += length;
-
-                assert initialSeq <= initialAck + initialMax;
-            }
-
         }
 
         private void doAppWindow(
@@ -1908,11 +1842,7 @@ final class A2aServerPushFactory
         {
             cleanup(traceId);
 
-            if (task.subscribe == this && snapshot)
-            {
-                task.abandon(traceId);
-            }
-            else if (task.subscribe == this)
+            if (task.subscribe == this)
             {
                 task.onSubscribeClosed(traceId, failure);
             }
@@ -1977,7 +1907,7 @@ final class A2aServerPushFactory
             state = StreamState.openingReply(state);
             replySeq = begin.sequence();
             replyAck = begin.acknowledge();
-            replyMax = snapshot ? decodeMax - SNAPSHOT_GROWTH : decodeMax;
+            replyMax = decodeMax;
 
             if (task.subscribe == this)
             {
@@ -1986,7 +1916,7 @@ final class A2aServerPushFactory
                     ? a2aBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit())
                     : null;
 
-                if (!snapshot && beginEx != null && beginEx.kind() == KIND_PUSH_NOTIFICATION)
+                if (beginEx != null && beginEx.kind() == KIND_PUSH_NOTIFICATION)
                 {
                     task.onPushed(beginEx.pushNotification());
                 }
@@ -2045,31 +1975,8 @@ final class A2aServerPushFactory
                     ? terminal(dataEx.task().state().get())
                     : dataEx.kind() == A2aDataExFW.KIND_STATUS_UPDATE && terminal(dataEx.statusUpdate().state().get()));
 
-                if (snapshot && (flags & INIT) != 0 && !last)
-                {
-                    task.abandon(traceId);
-                }
-                else if (snapshot)
-                {
-                    if ((flags & INIT) != 0)
-                    {
-                        appendRecord(INIT, true, 0, new UnsafeBufferEx(SNAPSHOT_PREFIX), 0, SNAPSHOT_PREFIX.length);
-                    }
-
-                    appendRecord(flags & ~(INIT | FIN), last, data.reserved(), payload.buffer(), payload.offset(), length);
-
-                    if ((flags & FIN) != 0)
-                    {
-                        appendRecord(FIN, true, 0, new UnsafeBufferEx(SNAPSHOT_SUFFIX), 0, SNAPSHOT_SUFFIX.length);
-                    }
-
-                    drain(traceId);
-                }
-                else
-                {
-                    appendRecord(flags, last, data.reserved(), payload.buffer(), payload.offset(), length);
-                    drain(traceId);
-                }
+                appendRecord(flags, last, data.reserved(), payload.buffer(), payload.offset(), length);
+                drain(traceId);
             }
         }
 
@@ -2157,11 +2064,7 @@ final class A2aServerPushFactory
         {
             event = null;
 
-            if (terminal && snapshot)
-            {
-                task.abandon(traceId);
-            }
-            else if (terminal)
+            if (terminal)
             {
                 task.onCompleted(traceId, () -> {});
             }
@@ -2212,9 +2115,6 @@ final class A2aServerPushFactory
             state = StreamState.openInitial(state);
             initialAck = window.acknowledge();
             initialMax = window.maximum();
-            initialPad = window.padding();
-
-            doAppData(window.traceId());
         }
 
         private void onAppReset(
@@ -2230,11 +2130,7 @@ final class A2aServerPushFactory
                     error ? resetEx.error().message().asString() : A2aError.TASK_NOT_FOUND.message(), bytesOf(extension))
                 : new A2aPushFailure(A2aError.TASK_NOT_FOUND.code(), A2aError.TASK_NOT_FOUND.message());
 
-            if (stale && !snapshot && task.snapshotOf != null && task.targets.isEmpty())
-            {
-                task.deliverSnapshot(traceId, failure);
-            }
-            else if (stale && !snapshot)
+            if (stale)
             {
                 task.refuse(failure);
                 task.onFinished(traceId, () -> {});

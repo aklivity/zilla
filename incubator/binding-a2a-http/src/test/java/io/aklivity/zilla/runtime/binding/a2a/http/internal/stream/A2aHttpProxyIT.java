@@ -324,4 +324,23 @@ public class A2aHttpProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.message.config.unsupported/client"})
+    public void shouldRejectSendMessageConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.config.unsupported/client"})
+    public void shouldRejectSendStreamingMessageConfig() throws Exception
+    {
+        k3po.finish();
+    }
 }
