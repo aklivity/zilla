@@ -1,0 +1,52 @@
+#
+# Copyright 2021-2026 Aklivity Inc
+#
+# Licensed under the Aklivity Community License (the "License"); you may not use
+# this file except in compliance with the License.  You may obtain a copy of the
+# License at
+#
+#   https://www.aklivity.io/aklivity-community-license/
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations under the License.
+#
+
+---
+name: test
+stores:
+  memory0:
+    type: test
+    options:
+      entries:
+        a2a/push/cfg//t-1/-/c-1: '{"id":"c-1","agent":"","taskId":"t-1","scopedConfigId":"c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0","url":"https://client.example.com/webhook","token":"push-kek-previous:dG9rLTE","scheme":"Bearer","credentials":"push-kek-previous:Y3JlZC0x","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
+        a2a/push/idx//t-1/-: '["c-1"]'
+        a2a/push/cfg/weather/t-1/-/c-1: '{"id":"c-1","agent":"weather","taskId":"t-1","scopedConfigId":"ec22dee7995f5f7357e73540fd51022a8faeff8ca9573196e6b77bbb291977ca","url":"https://client.example.com/webhook","token":"push-kek-previous:dG9rLTE","scheme":"Bearer","credentials":"push-kek-previous:Y3JlZC0x","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
+        a2a/push/idx/weather/t-1/-: '["c-1"]'
+        a2a/push/cfg//t-3/-/c-1: '{"id":"c-1","agent":"","taskId":"t-3","scopedConfigId":"2d6eac3306632c40089d7b87fb26497b68a01402ba80cd1eec61b9ef40b14233","url":"https://client.example.com/hook-1","token":"push-kek-previous:dG9rLTE","scheme":"Bearer","credentials":"push-kek-previous:Y3JlZC0x","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
+        a2a/push/cfg//t-3/-/c-2: '{"id":"c-2","agent":"","taskId":"t-3","scopedConfigId":"c67b8f83583635cd96962eb279c824e8fa82e78b5fe22fe82604c29d7cc13ce8","url":"https://client.example.com/hook-2","token":"push-kek-previous:dG9rLTI","scheme":"Bearer","credentials":"push-kek-previous:Y3JlZC0y","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
+        a2a/push/cfg//t-3/-/c-3: '{"id":"c-3","agent":"","taskId":"t-3","scopedConfigId":"5858bc641a6eb8883e260845307a4b4a623b3430f65ff7d689e89c9a8375d177","url":"https://client.example.com/hook-3","token":"push-kek-previous:dG9rLTM","scheme":"Bearer","credentials":"push-kek-previous:Y3JlZC0z","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
+        a2a/push/idx//t-3/-: '["c-1","c-2","c-3"]'
+      assertions:
+        - op: putIfAbsent
+          key: a2a/push/members/test:net0
+          value: '["a2a/push/node/test:net0/node-1/0"]'
+          ttl: PT2562047788015H12M55.807S
+vaults:
+  push_vault:
+    type: test
+bindings:
+  net0:
+    type: a2a
+    kind: server
+    options:
+      push:
+        exit: net1
+        store: memory0
+        encryption:
+          vault:
+            push_vault:
+              - push-kek-current
+              - push-kek-previous
+    exit: app0

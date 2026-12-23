@@ -20,7 +20,7 @@ stores:
     type: test
     options:
       entries:
-        a2a/push/cfg//t-1/-/c-9: '{"id":"c-9","agent":"","taskId":"t-1","scopedConfigId":"c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"push-retired:Y3JlZC0x","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
+        a2a/push/cfg//t-1/-/c-9: '{"id":"c-9","agent":"","taskId":"t-1","scopedConfigId":"c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0","url":"https://client.example.com/webhook","token":"push-retired:dG9rLTE","scheme":"Bearer","credentials":"push-retired:Y3JlZC0x","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
         a2a/push/idx//t-1/-: '["c-9"]'
       assertions:
         - op: putIfAbsent

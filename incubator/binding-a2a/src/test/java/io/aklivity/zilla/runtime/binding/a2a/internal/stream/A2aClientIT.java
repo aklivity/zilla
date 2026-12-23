@@ -1214,6 +1214,16 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.attach.replay.rotated.yaml")
+    @Specification({
+        "${app}/push.notification.attach.replay/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldAttachPushNotificationReplayingRetainedWithEncryptionRotated() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.yaml")
     @Specification({
         "${app}/push.notification.attach.takeover/client",
