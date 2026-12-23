@@ -1277,4 +1277,22 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.subscribe.bindings/client",
+        "${app}/create.task.push.notification.config.subscribe.bindings/server"})
+    public void shouldCreateTaskPushNotificationConfigSubscribeBindings() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/delete.task.push.notification.config.subscribe.bindings/client",
+        "${app}/delete.task.push.notification.config.subscribe.bindings/server"})
+    public void shouldDeleteTaskPushNotificationConfigSubscribeBindings() throws Exception
+    {
+        k3po.finish();
+    }
 }

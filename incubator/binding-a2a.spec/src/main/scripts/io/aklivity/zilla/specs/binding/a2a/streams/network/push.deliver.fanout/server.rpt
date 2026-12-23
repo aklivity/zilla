@@ -44,6 +44,7 @@ write zilla:begin.ext ${http:beginEx()
 write flush
 
 write close
+write notify FIRST_DELIVERED
 
 accepted
 

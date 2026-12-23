@@ -1484,4 +1484,40 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/create.task.push.notification.config.bindings/client",
+        "${net}/create.task.push.notification.config.bindings/server"})
+    public void shouldCreateTaskPushNotificationConfigBindings() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/create.task.push.notification.config.rebound/client",
+        "${net}/create.task.push.notification.config.rebound/server"})
+    public void shouldCreateTaskPushNotificationConfigRebound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/delete.task.push.notification.config.bindings/client",
+        "${net}/delete.task.push.notification.config.bindings/server"})
+    public void shouldDeleteTaskPushNotificationConfigBindings() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.deliver.surviving/client",
+        "${net}/push.deliver.surviving/server"})
+    public void shouldPushDeliverSurviving() throws Exception
+    {
+        k3po.finish();
+    }
 }

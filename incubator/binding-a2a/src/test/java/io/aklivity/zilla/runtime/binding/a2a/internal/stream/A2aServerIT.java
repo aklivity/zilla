@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfigurationTest.A2A_PUSH_ID_NAME;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.Assert.assertEquals;
 import static org.junit.rules.RuleChain.outerRule;
@@ -50,6 +51,7 @@ public class A2aServerIT
     private final EngineRule engine = new EngineRule()
         .directory("target/zilla-itests")
         .countersBufferCapacity(8192)
+        .configure(A2A_PUSH_ID_NAME, "%s::pushId".formatted(A2aServerIT.class.getName()))
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config")
         .external("app0")
         .external("net1")
@@ -61,6 +63,11 @@ public class A2aServerIT
 
     @Rule
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
+
+    public static String pushId()
+    {
+        return "c0ffee00c0ffee00c0ffee00c0ffee00";
+    }
 
     @Before
     public void trackDeauthorized()
@@ -544,6 +551,53 @@ public class A2aServerIT
         "${net}/create.task.push.notification.config/client",
         "${app}/push.notification.redirect/server"})
     public void shouldRedirectPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.bindings.store.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.bindings/client",
+        "${app}/create.task.push.notification.config.subscribe.bindings/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldCreateTaskPushNotificationConfigViaBindings() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.bindings.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.rebound/client",
+        "${app}/create.task.push.notification.config.takeover/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldReplaceTaskPushNotificationConfigViaOtherBinding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.bindings.yaml")
+    @Specification({
+        "${net}/delete.task.push.notification.config.bindings/client",
+        "${app}/delete.task.push.notification.config.subscribe.bindings/server",
+        "${net}/push.deliver.surviving/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeleteTaskPushNotificationConfigViaOtherBinding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.intent.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config/client",
+        "${app}/create.task.push.notification.config.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldCreateTaskPushNotificationConfigAfterIntentLapses() throws Exception
     {
         k3po.finish();
     }
@@ -1325,7 +1379,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.create.unsupported.yaml")
+    @Configuration("server.push.inline.unsupported.yaml")
     @Specification({
         "${net}/send.message.inline.push.subscribe.denied/client",
         "${app}/send.message.inline.push.subscribe.denied/server"})
@@ -1336,7 +1390,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.create.unsupported.yaml")
+    @Configuration("server.push.inline.unsupported.yaml")
     @Specification({
         "${net}/send.message.inline.push.terminal/client",
         "${app}/send.message.inline.push.terminal/server",
@@ -1350,7 +1404,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.create.unsupported.yaml")
+    @Configuration("server.push.inline.unsupported.yaml")
     @Specification({
         "${net}/send.message.inline.push.terminal.failed/client",
         "${app}/send.message.inline.push.terminal.failed/server"})
@@ -1362,7 +1416,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.create.unsupported.yaml")
+    @Configuration("server.push.inline.unsupported.yaml")
     @Specification({
         "${net}/send.message.inline.push.terminal.working/client",
         "${app}/send.message.inline.push.terminal.working/server"})
@@ -1374,7 +1428,7 @@ public class A2aServerIT
     }
 
     @Test
-    @Configuration("server.push.create.unsupported.yaml")
+    @Configuration("server.push.inline.unsupported.yaml")
     @Specification({
         "${net}/send.streaming.message.inline.push.terminal/client",
         "${app}/send.streaming.message.inline.push.terminal/server",
