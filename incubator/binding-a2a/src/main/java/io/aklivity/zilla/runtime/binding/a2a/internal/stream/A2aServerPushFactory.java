@@ -229,7 +229,8 @@ final class A2aServerPushFactory
             final A2aPushTask task = known != null
                 ? known
                 : tasks.computeIfAbsent(taskKey,
-                    k -> new A2aPushTask(binding, registration.agent(), registration.taskId(), cfgKey));
+                    k -> new A2aPushTask(binding, registration.agent(), registration.taskId(),
+                        registration.scopedConfigId(), cfgKey));
 
             if (known == null)
             {
@@ -686,7 +687,8 @@ final class A2aServerPushFactory
         JsonObject entry)
     {
         final A2aPushTask task = tasks.computeIfAbsent(taskKey(binding, cfgKey),
-            k -> new A2aPushTask(binding, agent.isEmpty() ? null : agent, taskId, cfgKey));
+            k -> new A2aPushTask(binding, agent.isEmpty() ? null : agent, taskId,
+                entry.getString("scopedConfigId", null), cfgKey));
 
         task.configure(entry);
         task.open(false);
@@ -834,6 +836,7 @@ final class A2aServerPushFactory
             .add("id", registration.configId())
             .add("agent", registration.agent() != null ? registration.agent() : "")
             .add("taskId", registration.taskId())
+            .add("scopedConfigId", registration.scopedConfigId())
             .add("url", registration.webhook());
 
         if (registration.token() != null)
@@ -1142,6 +1145,7 @@ final class A2aServerPushFactory
         private final A2aBindingConfig binding;
         private final String agent;
         private final String taskId;
+        private final String scopedConfigId;
         private final String cfgKey;
         private final String ownKey;
 
@@ -1172,11 +1176,13 @@ final class A2aServerPushFactory
             A2aBindingConfig binding,
             String agent,
             String taskId,
+            String scopedConfigId,
             String cfgKey)
         {
             this.binding = binding;
             this.agent = agent;
             this.taskId = taskId;
+            this.scopedConfigId = scopedConfigId;
             this.cfgKey = cfgKey;
             this.ownKey = ownKeyOf(cfgKey);
         }
@@ -1679,7 +1685,7 @@ final class A2aServerPushFactory
                     {
                         b.agent(task.agent);
                     }
-                    b.taskId(task.taskId);
+                    b.taskId(task.taskId).configId(task.scopedConfigId);
                 }).build();
 
             doAppBegin(traceId, beginEx);

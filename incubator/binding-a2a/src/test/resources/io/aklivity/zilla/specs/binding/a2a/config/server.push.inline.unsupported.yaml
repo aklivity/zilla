@@ -22,7 +22,7 @@ stores:
       assertions:
         - op: putIfAbsent
           key: a2a/push/cfg//t-1/-/c0ffee00c0ffee00c0ffee00c0ffee00
-          value: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","intent":true}'
+          value: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","scopedConfigId":"39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1","url":"https://client.example.com/webhook","token":"tok-1","intent":true}'
           ttl: PT30S
           expiration: untracked
         - op: put

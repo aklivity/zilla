@@ -1295,4 +1295,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.config.id.missing/client",
+        "${app}/push.notification.config.id.missing/server"})
+    public void shouldPushNotificationConfigIdMissing() throws Exception
+    {
+        k3po.finish();
+    }
 }

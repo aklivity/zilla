@@ -20,6 +20,7 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.Assert.assertEquals;
 import static org.junit.rules.RuleChain.outerRule;
 
+
 import java.util.concurrent.atomic.AtomicInteger;
 
 import org.junit.After;
@@ -57,8 +58,6 @@ public class A2aClientIT
         .external("net0")
         .clean();
 
-    private static final AtomicInteger MINTED = new AtomicInteger();
-
     private final AtomicInteger deauthorized = new AtomicInteger();
 
     @Rule
@@ -67,7 +66,6 @@ public class A2aClientIT
     @Before
     public void trackDeauthorized()
     {
-        MINTED.set(0);
         TestGuardHandler.onDeauthorized = deauthorized::incrementAndGet;
     }
 
@@ -692,6 +690,15 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
+        "${app}/push.notification.config.id.missing/client"})
+    public void shouldRejectPushNotificationWithoutConfigId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.register.failed.yaml")
+    @Specification({
         "${app}/push.notification.register.failed/client",
         "${net}/discover.push.notification.register.failed/server"})
     public void shouldRejectPushNotificationRegisterFailed() throws Exception
@@ -820,9 +827,7 @@ public class A2aClientIT
 
     public static String pushId()
     {
-        return MINTED.getAndIncrement() % 2 == 0
-            ? "c0ffee00c0ffee00c0ffee00c0ffee00"
-            : "7e57c0de7e57c0de7e57c0de7e57c0de";
+        return "7e57c0de7e57c0de7e57c0de7e57c0de";
     }
 
     @Test
@@ -830,7 +835,7 @@ public class A2aClientIT
     @ScriptProperty("authorization 1L")
     @Specification({
         "${app}/push.notification.close/client",
-        "${net}/discover.push.notification.credentials/server"})
+        "${net}/discover.push.notification.credentials.caller/server"})
     public void shouldRegisterCarrierWithCallerCredentials() throws Exception
     {
         k3po.finish();

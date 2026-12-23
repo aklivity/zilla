@@ -1307,6 +1307,15 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/discover.push.notification.credentials.caller/client",
+        "${net}/discover.push.notification.credentials.caller/server"})
+    public void shouldDiscoverPushNotificationCredentialsCaller() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/discover.push.notification.unauthorized/client",
         "${net}/discover.push.notification.unauthorized/server"})
     public void shouldDiscoverPushNotificationUnauthorized() throws Exception

@@ -463,6 +463,7 @@ public class A2aFunctionsTest
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
+                .configId("configId-1")
                 .build()
             .build();
 
@@ -470,6 +471,7 @@ public class A2aFunctionsTest
 
         A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
         assertEquals(A2aBeginExFW.KIND_PUSH_NOTIFICATION, beginEx.kind());
+        assertEquals("configId-1", beginEx.pushNotification().configId().asString());
         assertEquals("agent-1", beginEx.pushNotification().agent().asString());
         assertEquals("extensions-1", beginEx.pushNotification().extensions().asString());
         assertEquals("taskId-1", beginEx.pushNotification().taskId().asString());
@@ -484,6 +486,7 @@ public class A2aFunctionsTest
                 .agent("agent-1")
                 .extensions("extensions-1")
                 .taskId("taskId-1")
+                .configId("configId-1")
                 .build()
             .build();
 
@@ -492,7 +495,7 @@ public class A2aFunctionsTest
         new A2aBeginExFW.Builder()
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
-            .pushNotification(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1"))
+            .pushNotification(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1").configId("configId-1"))
             .build();
 
         assertNotNull(matcher.match(byteBuf));

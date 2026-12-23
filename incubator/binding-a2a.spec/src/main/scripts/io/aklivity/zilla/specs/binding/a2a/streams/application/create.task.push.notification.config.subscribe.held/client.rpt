@@ -25,6 +25,7 @@ write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
                            .pushNotification()
                                .taskId("t-1")
+                               .configId("scoped-config-1")
                                .build()
                            .build()}
 
@@ -43,6 +44,7 @@ write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
                            .pushNotification()
                                .taskId("t-2")
+                               .configId("scoped-config-1")
                                .build()
                            .build()}
 
@@ -60,6 +62,7 @@ write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
                            .pushNotification()
                                .taskId("t-1")
+                               .configId("scoped-config-1")
                                .build()
                            .build()}
 
