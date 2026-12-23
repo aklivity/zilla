@@ -641,6 +641,25 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.detach.yaml")
+    @Specification({
+        "${app}/push.notification.abort/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldDetachPushNotificationOnAbort() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/list.push.notifications.rejected/client"})
+    public void shouldRejectListPushNotifications() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.yaml")
     @Specification({
         "${app}/push.notification.register.failed/client",

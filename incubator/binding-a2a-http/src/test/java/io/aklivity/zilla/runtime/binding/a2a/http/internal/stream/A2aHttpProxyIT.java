@@ -262,6 +262,15 @@ public class A2aHttpProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
+        "${app}/list.push.notifications.rejected/client"})
+    public void shouldRejectListPushNotifications() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
         "${app}/push.notification.unsupported/client"})
     public void shouldRejectPushNotification() throws Exception
     {

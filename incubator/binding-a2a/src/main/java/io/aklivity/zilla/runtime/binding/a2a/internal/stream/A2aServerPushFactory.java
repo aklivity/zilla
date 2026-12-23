@@ -48,6 +48,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushDeletion;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistration;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushTarget;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.A2aTaskState;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.HttpHeaderFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW;
@@ -59,6 +60,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.DataFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.EndFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.FlushFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpBeginExFW;
+import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.RedirectFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.WindowFW;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
@@ -126,6 +128,7 @@ final class A2aServerPushFactory
     private final FlushFW flushRO = new FlushFW();
     private final WindowFW windowRO = new WindowFW();
     private final ResetFW resetRO = new ResetFW();
+    private final RedirectFW redirectRO = new RedirectFW();
     private final HttpBeginExFW httpBeginExRO = new HttpBeginExFW();
     private final A2aDataExFW a2aDataExRO = new A2aDataExFW();
     private final A2aResetExFW a2aResetExRO = new A2aResetExFW();
@@ -1269,12 +1272,15 @@ final class A2aServerPushFactory
         private final A2aPushTask task;
         private final boolean snapshot;
         private final long originId;
-        private final long routedId;
         private final long authorization;
-        private long session;
-        private final long initialId;
-        private final long replyId;
         private final byte[] body;
+
+        private long routedId;
+        private long redirectedId;
+        private long streamAffinity;
+        private long session;
+        private long initialId;
+        private long replyId;
 
         private MessageConsumer app;
         private int state;
@@ -1351,12 +1357,45 @@ final class A2aServerPushFactory
                     b.taskId(task.taskId);
                 }).build();
 
-            app = server.newStream(this::onAppMessage, originId, routedId, initialId, initialSeq, initialAck, state,
-                initialMax, traceId, authorization, 0L, beginEx);
+            doAppBegin(traceId, beginEx);
+        }
+
+        private void doAppBegin(
+            long traceId,
+            Flyweight beginEx)
+        {
+            app = server.newStream(this::onAppMessage, originId, routedId, redirectedId, initialId, initialSeq, initialAck,
+                state, initialMax, traceId, authorization, streamAffinity, beginEx);
 
             if (app == null)
             {
                 onClosed(traceId);
+            }
+        }
+
+        private void onAppRedirect(
+            RedirectFW redirect)
+        {
+            final long traceId = redirect.traceId();
+
+            if (redirectedId != 0L || StreamState.replyOpening(state))
+            {
+                onClosed(traceId);
+            }
+            else
+            {
+                server.doReset(app, originId, routedId, replyId, replySeq, replyAck, StreamState.closeReply(state), replyMax,
+                    traceId, authorization, emptyRO);
+
+                redirectedId = routedId;
+                streamAffinity = redirect.affinity();
+                routedId = context.resolveRoutedId(redirectedId, streamAffinity);
+                initialId = context.supplyInitialId(routedId, streamAffinity);
+                replyId = context.supplyReplyId(initialId);
+                state = StreamState.openingInitial(0);
+                bodyProgress = 0;
+
+                doAppBegin(traceId, redirect.extension());
             }
         }
 
@@ -1482,6 +1521,9 @@ final class A2aServerPushFactory
         {
             switch (msgTypeId)
             {
+            case RedirectFW.TYPE_ID:
+                onAppRedirect(redirectRO.wrap(buffer, index, index + length));
+                break;
             case BeginFW.TYPE_ID:
                 final BeginFW begin = beginRO.wrap(buffer, index, index + length);
                 onAppBegin(begin);

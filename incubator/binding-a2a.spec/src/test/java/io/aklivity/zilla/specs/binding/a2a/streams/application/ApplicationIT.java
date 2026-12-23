@@ -1232,4 +1232,31 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/get.task.redirect/client",
+        "${app}/get.task.redirect/server"})
+    public void shouldGetTaskRedirect() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.redirect/client",
+        "${app}/push.notification.redirect/server"})
+    public void shouldPushNotificationRedirect() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.abort/client",
+        "${app}/push.notification.abort/server"})
+    public void shouldPushNotificationAbort() throws Exception
+    {
+        k3po.finish();
+    }
 }
