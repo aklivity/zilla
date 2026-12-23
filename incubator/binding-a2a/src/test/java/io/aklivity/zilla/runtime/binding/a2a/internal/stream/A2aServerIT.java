@@ -1362,6 +1362,16 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
+        "${net}/send.message.inline.push.streamed/client",
+        "${app}/send.message.inline.push.streamed/server"})
+    public void shouldRejectSendMessageInlinePushStreamed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
         "${net}/send.message.push.large/client",
         "${app}/send.message.push.large/server"})
     @Configure(name = "zilla.engine.buffer.slot.capacity", value = "1024")
@@ -1373,8 +1383,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.allow.yaml")
     @Specification({
-        "${net}/send.message.inline.push.blocked/client",
-        "${app}/send.message.inline.push.blocked/server"})
+        "${net}/send.message.inline.push.blocked/client"})
     public void shouldSendMessageInlinePushBlocked() throws Exception
     {
         k3po.finish();
@@ -1383,8 +1392,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.exit.yaml")
     @Specification({
-        "${net}/send.message.inline.push.invalid/client",
-        "${app}/send.message.inline.push.invalid/server"})
+        "${net}/send.message.inline.push.invalid/client"})
     public void shouldSendMessageInlinePushInvalid() throws Exception
     {
         k3po.finish();

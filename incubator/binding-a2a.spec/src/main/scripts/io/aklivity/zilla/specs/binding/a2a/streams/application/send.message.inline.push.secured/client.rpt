@@ -23,13 +23,13 @@ connect "zilla://streams/app0"
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
                            .sendMessage()
-                               .contentLength(212)
+                               .contentLength(123)
                                .build()
                            .build()}
 
 connected
 
-write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{"taskPushNotificationConfig":null                                                        }}'
+write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{}}'
 
 read zilla:data.ext ${a2a:matchDataEx()
                           .typeId(zilla:id("a2a"))
