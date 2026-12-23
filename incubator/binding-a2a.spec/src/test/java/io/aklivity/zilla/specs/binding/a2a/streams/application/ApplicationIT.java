@@ -1295,4 +1295,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.subscribe.held/client",
+        "${app}/create.task.push.notification.config.subscribe.held/server"})
+    public void shouldCreateTaskPushNotificationConfigSubscribeHeld() throws Exception
+    {
+        k3po.finish();
+    }
 }

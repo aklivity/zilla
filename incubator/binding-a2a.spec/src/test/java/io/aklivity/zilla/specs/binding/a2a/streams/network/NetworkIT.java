@@ -1520,4 +1520,13 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/create.task.push.notification.config.held/client",
+        "${net}/create.task.push.notification.config.held/server"})
+    public void shouldCreateTaskPushNotificationConfigHeld() throws Exception
+    {
+        k3po.finish();
+    }
 }

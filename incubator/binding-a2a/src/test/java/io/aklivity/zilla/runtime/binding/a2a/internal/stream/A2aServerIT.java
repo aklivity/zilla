@@ -567,6 +567,18 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.held.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.held/client",
+        "${app}/create.task.push.notification.config.subscribe.held/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT0.5S")
+    public void shouldKeepIntentAliveWhileEstablishHeld() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.push.bindings.yaml")
     @Specification({
         "${net}/create.task.push.notification.config.rebound/client",
