@@ -26,22 +26,19 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .subscribeToTask()
+                          .pushNotification()
                               .agent("weather")
                               .taskId("t-1")
-                              .contentLength(12)
                               .build()
                           .build()}
 
 connected
 
-read '{"id":"t-1"}'
-
 write zilla:reset.ext ${a2a:resetEx()
                            .typeId(zilla:id("a2a"))
-                           .bearer()
-                               .realm("a2a")
-                               .error("INVALID_TOKEN")
+                           .error()
+                               .code(-32001)
+                               .message("Task not found")
                                .build()
                            .build()}
 

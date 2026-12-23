@@ -20,12 +20,9 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .subscribeToTask()
+                           .pushNotification()
                                .taskId("t-1")
-                               .contentLength(12)
                                .build()
                            .build()}
 
 connected
-
-write '{"id":"t-1"}'

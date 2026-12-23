@@ -262,6 +262,15 @@ public class A2aHttpProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
+        "${app}/push.notification.unsupported/client"})
+    public void shouldRejectPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
         "${app}/get.extended.agent.card.unsupported/client"})
     public void shouldRejectGetExtendedAgentCard() throws Exception
     {

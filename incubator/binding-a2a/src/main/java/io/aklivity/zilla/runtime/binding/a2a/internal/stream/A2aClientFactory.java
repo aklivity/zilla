@@ -23,6 +23,7 @@ import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeg
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_NOTIFICATION;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
@@ -1751,7 +1752,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 doAppWindow(traceId, authorization);
             }
 
-            if (pushConfigOf(kind))
+            if (pushConfigOf(kind) || pushOf(kind) && binding.pushStore == null)
             {
                 rejectApp(traceId, authorization, ERROR_CODE_PUSH_NOT_SUPPORTED, ERROR_MESSAGE_PUSH_NOT_SUPPORTED);
             }
@@ -1818,6 +1819,9 @@ public final class A2aClientFactory implements A2aStreamFactory
                 break;
             case KIND_SUBSCRIBE_TO_TASK:
                 builder.subscribeToTask(b -> b.extensions(extensions).taskId(params.taskId()));
+                break;
+            case KIND_PUSH_NOTIFICATION:
+                builder.pushNotification(b -> b.extensions(extensions).taskId(params.taskId()));
                 break;
             case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
                 builder.createTaskPushNotificationConfig(b -> b.extensions(extensions).taskId(params.taskId()));
@@ -1894,8 +1898,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                         ERROR_MESSAGE_UNSUPPORTED_OPERATION);
                 }
             }
-            else if (!card.streaming && operation.streaming() &&
-                (binding.pushStore == null || kind != KIND_SUBSCRIBE_TO_TASK))
+            else if (!card.streaming && operation.streaming())
             {
                 doAppResetError(traceId, authorization, ERROR_CODE_UNSUPPORTED_OPERATION,
                     ERROR_MESSAGE_UNSUPPORTED_OPERATION);
@@ -1916,7 +1919,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 requestSink = this::onPushMessage;
                 onRequestBuffered(traceId, authorization);
             }
-            else if (binding.pushStore != null && kind == KIND_SUBSCRIBE_TO_TASK && !card.streaming)
+            else if (binding.pushStore != null && pushOf(kind))
             {
                 onCarrierMinted(traceId, authorization);
             }
@@ -1964,7 +1967,6 @@ public final class A2aClientFactory implements A2aStreamFactory
             this.pushId = supplyPushId.get();
             this.pushToken = supplyPushId.get();
             this.pushAuthorization = authorizationHeader();
-            this.requestSink = this::onCarrierRequest;
 
             final String taskId = paramsOf(a2aBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity())).taskId();
             final JsonObject config = Json.createObjectBuilder()
@@ -2065,7 +2067,6 @@ public final class A2aClientFactory implements A2aStreamFactory
                 carriers.put(pushId, this);
                 scheduleCarrierLeaseRefresh(traceId, authorization);
                 doAppBegin(traceId, authorization, replyBeginEx(null));
-                onRequestBuffered(traceId, authorization);
             }
         }
 
@@ -2086,13 +2087,6 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             pushLeaseId = signaler.signalAt(context.clock().millis() + pushLeaseTtl.toMillis() / 2, 0,
                 id -> onCarrierLeaseRefresh(traceId, authorization));
-        }
-
-        private void onCarrierRequest(
-            long traceId,
-            long authorization)
-        {
-            cleanupDecodeSlot();
         }
 
         void onPush(
@@ -2129,7 +2123,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             final boolean init = pushDelivered == 0;
             final int flags = (init ? INIT : 0) | (slice == available ? FIN : 0);
 
-            final A2aDataExFW dataEx = init && kind == KIND_SUBSCRIBE_TO_TASK &&
+            final A2aDataExFW dataEx = init && pushOf(kind) &&
                 resultInspector.inspect(kind, slotBuffer, 0, pushSlotLimit)
                 ? dataExOf(resultInspector, available - slice)
                 : null;
@@ -2138,7 +2132,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
             if (pushDelivered == pushSlotLimit)
             {
-                final boolean terminal = kind == KIND_SUBSCRIBE_TO_TASK && terminalOf(resultInspector.state);
+                final boolean terminal = pushOf(kind) && terminalOf(resultInspector.state);
 
                 encodePool.release(pushSlot);
                 pushSlot = NO_SLOT;
@@ -2945,6 +2939,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         case KIND_LIST_TASKS -> beginEx.listTasks().agent().asString();
         case KIND_CANCEL_TASK -> beginEx.cancelTask().agent().asString();
         case KIND_SUBSCRIBE_TO_TASK -> beginEx.subscribeToTask().agent().asString();
+        case KIND_PUSH_NOTIFICATION -> beginEx.pushNotification().agent().asString();
         case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.createTaskPushNotificationConfig().agent().asString();
         case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.getTaskPushNotificationConfig().agent().asString();
         case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> beginEx.listTaskPushNotificationConfigs().agent().asString();
@@ -2965,6 +2960,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         case KIND_LIST_TASKS -> beginEx.listTasks().extensions().asString();
         case KIND_CANCEL_TASK -> beginEx.cancelTask().extensions().asString();
         case KIND_SUBSCRIBE_TO_TASK -> beginEx.subscribeToTask().extensions().asString();
+        case KIND_PUSH_NOTIFICATION -> beginEx.pushNotification().extensions().asString();
         case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.createTaskPushNotificationConfig().extensions().asString();
         case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.getTaskPushNotificationConfig().extensions().asString();
         case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> beginEx.listTaskPushNotificationConfigs().extensions().asString();
@@ -3020,6 +3016,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         case KIND_GET_TASK -> new A2aRequestParams(beginEx.getTask().taskId().asString(), null);
         case KIND_CANCEL_TASK -> new A2aRequestParams(beginEx.cancelTask().taskId().asString(), null);
         case KIND_SUBSCRIBE_TO_TASK -> new A2aRequestParams(beginEx.subscribeToTask().taskId().asString(), null);
+        case KIND_PUSH_NOTIFICATION -> new A2aRequestParams(beginEx.pushNotification().taskId().asString(), null);
         case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG ->
             new A2aRequestParams(beginEx.getTaskPushNotificationConfig().taskId().asString(), null);
         case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS ->
@@ -3070,6 +3067,12 @@ public final class A2aClientFactory implements A2aStreamFactory
         }
 
         return operation == A2aOperation.GET_EXTENDED_AGENT_CARD && tenant == null ? null : builder.build();
+    }
+
+    private static boolean pushOf(
+        int kind)
+    {
+        return kind == KIND_PUSH_NOTIFICATION;
     }
 
     private static boolean pushConfigOf(

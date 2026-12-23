@@ -44,10 +44,12 @@ import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aGetAgentCard
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aGetExtendedAgentCardBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aGetTaskBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aGetTaskPushNotificationConfigBeginExFW;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aListPushNotificationsBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aListTaskPushNotificationConfigsBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aListTasksBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aMessageDataExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aOutcome;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushNotificationBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aRequestChallengeExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aResetExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aSendMessageBeginExFW;
@@ -217,6 +219,16 @@ public final class A2aFunctions
         public A2aGetExtendedAgentCardBeginExBuilder getExtendedAgentCard()
         {
             return new A2aGetExtendedAgentCardBeginExBuilder();
+        }
+
+        public A2aPushNotificationBeginExBuilder pushNotification()
+        {
+            return new A2aPushNotificationBeginExBuilder();
+        }
+
+        public A2aListPushNotificationsBeginExBuilder listPushNotifications()
+        {
+            return new A2aListPushNotificationsBeginExBuilder();
         }
         public byte[] build()
         {
@@ -564,6 +576,58 @@ public final class A2aFunctions
             }
         }
 
+        public final class A2aPushNotificationBeginExBuilder
+        {
+            private String agent;
+            private String extensions;
+            private String taskId;
+
+            public A2aPushNotificationBeginExBuilder agent(
+                String agent)
+            {
+                this.agent = agent;
+                return this;
+            }
+
+            public A2aPushNotificationBeginExBuilder extensions(
+                String extensions)
+            {
+                this.extensions = extensions;
+                return this;
+            }
+
+            public A2aPushNotificationBeginExBuilder taskId(
+                String taskId)
+            {
+                this.taskId = taskId;
+                return this;
+            }
+
+            public A2aBeginExBuilder build()
+            {
+                beginExRW.pushNotification(b -> b.agent(agent).extensions(extensions).taskId(taskId));
+                return A2aBeginExBuilder.this;
+            }
+        }
+
+        public final class A2aListPushNotificationsBeginExBuilder
+        {
+            private String agent;
+
+            public A2aListPushNotificationsBeginExBuilder agent(
+                String agent)
+            {
+                this.agent = agent;
+                return this;
+            }
+
+            public A2aBeginExBuilder build()
+            {
+                beginExRW.listPushNotifications(b -> b.agent(agent));
+                return A2aBeginExBuilder.this;
+            }
+        }
+
         public final class A2aCreateTaskPushNotificationConfigBeginExBuilder
         {
             private String agent;
@@ -883,6 +947,22 @@ public final class A2aFunctions
         {
             this.kind = A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
             final A2aSubscribeToTaskBeginExMatcherBuilder matcher = new A2aSubscribeToTaskBeginExMatcherBuilder();
+            this.caseMatcher = matcher::match;
+            return matcher;
+        }
+
+        public A2aPushNotificationBeginExMatcherBuilder pushNotification()
+        {
+            this.kind = A2aBeginExFW.KIND_PUSH_NOTIFICATION;
+            final A2aPushNotificationBeginExMatcherBuilder matcher = new A2aPushNotificationBeginExMatcherBuilder();
+            this.caseMatcher = matcher::match;
+            return matcher;
+        }
+
+        public A2aListPushNotificationsBeginExMatcherBuilder listPushNotifications()
+        {
+            this.kind = A2aBeginExFW.KIND_LIST_PUSH_NOTIFICATIONS;
+            final A2aListPushNotificationsBeginExMatcherBuilder matcher = new A2aListPushNotificationsBeginExMatcherBuilder();
             this.caseMatcher = matcher::match;
             return matcher;
         }
@@ -1526,6 +1606,88 @@ public final class A2aFunctions
                 A2aSubscribeToTaskBeginExFW subscribeToTask)
             {
                 return timeout == null || timeout == subscribeToTask.timeout();
+            }
+        }
+
+        public final class A2aPushNotificationBeginExMatcherBuilder
+        {
+            private String16FW agent;
+            private String16FW extensions;
+            private String16FW taskId;
+
+            public A2aPushNotificationBeginExMatcherBuilder agent(
+                String agent)
+            {
+                this.agent = new String16FW(agent);
+                return this;
+            }
+
+            public A2aPushNotificationBeginExMatcherBuilder extensions(
+                String extensions)
+            {
+                this.extensions = new String16FW(extensions);
+                return this;
+            }
+
+            public A2aPushNotificationBeginExMatcherBuilder taskId(
+                String taskId)
+            {
+                this.taskId = new String16FW(taskId);
+                return this;
+            }
+
+            public A2aBeginExMatcherBuilder build()
+            {
+                return A2aBeginExMatcherBuilder.this;
+            }
+
+            private boolean match(
+                A2aBeginExFW beginEx)
+            {
+                final A2aPushNotificationBeginExFW pushNotification = beginEx.pushNotification();
+                return matchAgent(pushNotification) && matchExtensions(pushNotification) && matchTaskId(pushNotification);
+            }
+
+            private boolean matchAgent(
+                A2aPushNotificationBeginExFW pushNotification)
+            {
+                return agent == null || agent.equals(pushNotification.agent());
+            }
+
+            private boolean matchExtensions(
+                A2aPushNotificationBeginExFW pushNotification)
+            {
+                return extensions == null || extensions.equals(pushNotification.extensions());
+            }
+
+            private boolean matchTaskId(
+                A2aPushNotificationBeginExFW pushNotification)
+            {
+                return taskId == null || taskId.equals(pushNotification.taskId());
+            }
+        }
+
+        public final class A2aListPushNotificationsBeginExMatcherBuilder
+        {
+            private String16FW agent;
+
+            public A2aListPushNotificationsBeginExMatcherBuilder agent(
+                String agent)
+            {
+                this.agent = new String16FW(agent);
+                return this;
+            }
+
+            public A2aBeginExMatcherBuilder build()
+            {
+                return A2aBeginExMatcherBuilder.this;
+            }
+
+            private boolean match(
+                A2aBeginExFW beginEx)
+            {
+                final A2aListPushNotificationsBeginExFW listPushNotifications = beginEx.listPushNotifications();
+                return agent == null || agent.equals(listPushNotifications.agent());
             }
         }
 

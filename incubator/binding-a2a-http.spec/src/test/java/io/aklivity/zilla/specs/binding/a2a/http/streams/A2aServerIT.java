@@ -218,6 +218,15 @@ public class A2aServerIT
 
     @Test
     @Specification({
+        "${app}/push.notification.unsupported/client",
+        "${app}/push.notification.unsupported/server"})
+    public void shouldRejectPushNotificationAsUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/get.extended.agent.card.unsupported/client",
         "${app}/get.extended.agent.card.unsupported/server"})
     public void shouldRejectGetExtendedAgentCardAsUnsupported() throws Exception

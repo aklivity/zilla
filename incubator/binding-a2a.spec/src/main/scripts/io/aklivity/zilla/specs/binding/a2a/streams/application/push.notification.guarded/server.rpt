@@ -26,16 +26,13 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .subscribeToTask()
+                          .pushNotification()
                               .agent("travel")
                               .taskId("t-1")
-                              .contentLength(12)
                               .build()
                           .build()}
 
 connected
-
-read '{"id":"t-1"}'
 
 write flush
 

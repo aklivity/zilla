@@ -21,8 +21,10 @@ import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeg
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_EXTENDED_AGENT_CARD;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_PUSH_NOTIFICATIONS;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_NOTIFICATION;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
@@ -212,7 +214,7 @@ public final class A2aProxyFactory implements A2aStreamFactory
                 {
                     final A2aProxyResolution resolution = switch (beginEx.kind())
                     {
-                    case KIND_SUBSCRIBE_TO_TASK,
+                    case KIND_PUSH_NOTIFICATION,
                          KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG,
                          KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG,
                          KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS,
@@ -253,6 +255,8 @@ public final class A2aProxyFactory implements A2aStreamFactory
         case KIND_LIST_TASKS -> beginEx.listTasks().agent().asString();
         case KIND_CANCEL_TASK -> beginEx.cancelTask().agent().asString();
         case KIND_SUBSCRIBE_TO_TASK -> beginEx.subscribeToTask().agent().asString();
+        case KIND_PUSH_NOTIFICATION -> beginEx.pushNotification().agent().asString();
+        case KIND_LIST_PUSH_NOTIFICATIONS -> beginEx.listPushNotifications().agent().asString();
         case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.createTaskPushNotificationConfig().agent().asString();
         case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG -> beginEx.getTaskPushNotificationConfig().agent().asString();
         case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> beginEx.listTaskPushNotificationConfigs().agent().asString();

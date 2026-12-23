@@ -393,10 +393,10 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/subscribe.to.task.guarded/client",
-        "${app}/subscribe.to.task.guarded/server"})
+        "${app}/push.notification.guarded/client",
+        "${app}/push.notification.guarded/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldSubscribeToTaskByAgentWithoutSession() throws Exception
+    public void shouldPushNotificationByAgentWithoutSession() throws Exception
     {
         k3po.finish();
     }
@@ -442,6 +442,15 @@ public class A2aProxyIT
     @Specification({
         "${app}/subscribe.to.task.guarded.forbidden/client"})
     public void shouldRejectSubscribeToTaskWithSessionWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.guarded.anonymous/client"})
+    public void shouldRejectSubscribeToTaskWithoutSession() throws Exception
     {
         k3po.finish();
     }

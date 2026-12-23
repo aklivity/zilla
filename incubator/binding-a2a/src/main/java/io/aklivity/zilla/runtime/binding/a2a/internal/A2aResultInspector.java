@@ -16,6 +16,7 @@ package io.aklivity.zilla.runtime.binding.a2a.internal;
 
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_NOTIFICATION;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
@@ -64,7 +65,8 @@ public final class A2aResultInspector
 
         final boolean wrapped = operation == KIND_SEND_MESSAGE ||
             operation == KIND_SEND_STREAMING_MESSAGE ||
-            operation == KIND_SUBSCRIBE_TO_TASK;
+            operation == KIND_SUBSCRIBE_TO_TASK ||
+            operation == KIND_PUSH_NOTIFICATION;
         final boolean direct = operation == KIND_GET_TASK || operation == KIND_CANCEL_TASK;
 
         if (wrapped || direct)
