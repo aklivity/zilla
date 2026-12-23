@@ -75,4 +75,14 @@ public class A2aServerCardIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/get.agent.card.push.withheld/client",
+        "${app}/get.agent.card.push.withheld/server"})
+    public void shouldGetAgentCardPushWithheld() throws Exception
+    {
+        k3po.finish();
+    }
 }
