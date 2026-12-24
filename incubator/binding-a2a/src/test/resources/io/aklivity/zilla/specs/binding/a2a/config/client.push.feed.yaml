@@ -27,6 +27,10 @@ stores:
         a2a/push/id/test:app0/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1: PT1S
         a2a/push/id/test:app0/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2: PT2.5S
       assertions:
+        - op: putIfAbsent
+          key: a2a/push/id/test:app0/a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1
+          value: '{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","affinity":0}'
+          ttl: PT30S
         - op: put
           key: a2a/push/gone/test:app0/b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2b2
           value: expired

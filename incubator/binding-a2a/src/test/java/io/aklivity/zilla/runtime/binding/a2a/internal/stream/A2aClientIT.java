@@ -719,6 +719,30 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.claim.yaml")
+    @Specification({
+        "${app}/push.offer.claim/client"})
+    public void shouldClaimExpiredPushAndOffer() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("OFFERED");
+        k3po.notifyBarrier("CLOSE_FEED");
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.claim.contended.yaml")
+    @Specification({
+        "${app}/push.offer.claim.contended/client"})
+    public void shouldNotOfferWhenClaimLockHeld() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("OFFERED");
+        k3po.notifyBarrier("CLOSE_FEED");
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.detach.yaml")
     @Specification({
         "${app}/push.notification.abort/client",

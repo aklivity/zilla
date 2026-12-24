@@ -196,6 +196,11 @@ public final class A2aClientBindingConfig
         return "a2a/push/id/" + qname + "/";
     }
 
+    public String claimPrefix()
+    {
+        return "a2a/push/claim/" + qname + "/";
+    }
+
     public String gonePrefix()
     {
         return "a2a/push/gone/" + qname + "/";
