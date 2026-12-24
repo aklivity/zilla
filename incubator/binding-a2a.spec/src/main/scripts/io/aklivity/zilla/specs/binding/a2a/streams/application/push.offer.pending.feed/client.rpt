@@ -44,7 +44,7 @@ read zilla:data.empty
 write close
 
 read closed
-write notify F1_CLOSED
+read notify F1_DONE
 
 connect await F1_CLOSED
         "zilla://streams/app0"

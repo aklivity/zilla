@@ -77,7 +77,7 @@ read await ATTACHED
 write close
 
 read closed
-write notify F1_CLOSED
+read notify F1_DONE
 
 connect await OFFERED1
         "zilla://streams/app0"

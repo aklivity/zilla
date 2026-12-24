@@ -705,9 +705,26 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.superseded.feed.yaml")
+    @Specification({
+        "${app}/push.notification.superseded.feed/client",
+        "${net}/discover.push.notification.superseded.attached/server"})
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT1S")
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldNotOfferCarrierDetachedByFailedRefresh() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("FEED_OPEN");
+        Thread.sleep(300L);
+        k3po.notifyBarrier("CLOSE_FEED");
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.feed.yaml")
     @Specification({
         "${app}/push.offer.feed.attached/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldStandDownGoneMarkerWhileFeedAttached() throws Exception
     {
         k3po.start();
@@ -722,6 +739,7 @@ public class A2aClientIT
     @Configuration("client.push.claim.yaml")
     @Specification({
         "${app}/push.offer.claim/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldClaimExpiredPushAndOffer() throws Exception
     {
         k3po.start();
@@ -734,6 +752,7 @@ public class A2aClientIT
     @Configuration("client.push.claim.contended.yaml")
     @Specification({
         "${app}/push.offer.claim.contended/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldNotOfferWhenClaimLockHeld() throws Exception
     {
         k3po.start();
@@ -743,10 +762,54 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.claim.yaml")
+    @Configuration("client.push.claim.pending.yaml")
     @Specification({
         "${app}/push.offer.pending.feed/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldOfferPendingCarrierOnNextFeed() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("F1_DONE");
+        Thread.sleep(300L);
+        k3po.notifyBarrier("F1_CLOSED");
+        k3po.awaitBarrier("OFFERED");
+        k3po.notifyBarrier("CLOSE_FEED");
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.detach.feeds.yaml")
+    @Specification({
+        "${app}/push.offer.pending.aborted/client",
+        "${net}/discover.push.notification.detached/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldOfferCarrierWhoseSinkWasLostAndClearOnAttach() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("F1_DONE");
+        Thread.sleep(300L);
+        k3po.notifyBarrier("F1_CLOSED");
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.detach.feed.yaml")
+    @Specification({
+        "${app}/push.offer.pending.attached/client",
+        "${net}/discover.push.notification.detached/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldNotOfferCarrierAttachedBeforeFeed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.rebalance.yaml")
+    @Specification({
+        "${app}/push.rebalance.steal/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT0.1S")
+    public void shouldStealFromOverloadedMemberOnePerTick() throws Exception
     {
         k3po.start();
         k3po.awaitBarrier("OFFERED");
@@ -755,22 +818,47 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.detach.yaml")
+    @Configuration("client.push.rebalance.balanced.yaml")
     @Specification({
-        "${app}/push.offer.pending.aborted/client",
-        "${net}/discover.push.notification.detached/server"})
-    public void shouldOfferCarrierWhoseSinkWasLostAndClearOnAttach() throws Exception
+        "${app}/push.rebalance.idle/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT0.1S")
+    public void shouldNotStealWhenBalanced() throws Exception
     {
+        k3po.start();
+        k3po.awaitBarrier("FEED_OPEN");
+        Thread.sleep(600L);
+        k3po.notifyBarrier("CLOSE_FEED");
         k3po.finish();
     }
 
     @Test
-    @Configuration("client.push.detach.yaml")
+    @Configuration("client.push.rebalance.disabled.yaml")
     @Specification({
-        "${app}/push.offer.pending.attached/client",
-        "${net}/discover.push.notification.detached/server"})
-    public void shouldNotOfferCarrierAttachedBeforeFeed() throws Exception
+        "${app}/push.rebalance.idle/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT0S")
+    public void shouldNotRebalanceWhenIntervalDisabled() throws Exception
     {
+        k3po.start();
+        k3po.awaitBarrier("FEED_OPEN");
+        Thread.sleep(600L);
+        k3po.notifyBarrier("CLOSE_FEED");
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.rebalance.prune.yaml")
+    @Specification({
+        "${app}/push.rebalance.idle/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT0.1S")
+    public void shouldPruneDonorRosterEntryWithoutIdRecord() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("FEED_OPEN");
+        Thread.sleep(600L);
+        k3po.notifyBarrier("CLOSE_FEED");
         k3po.finish();
     }
 
