@@ -287,4 +287,13 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.delete/client",
+        "${kafka}/push.notification.delete/server"})
+    public void shouldDeletePushNotification() throws Exception
+    {
+        k3po.finish();
+    }
 }

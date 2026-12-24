@@ -324,15 +324,15 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     {
         final A2aKafkaOperation operation = A2aKafkaOperation.PUSH_NOTIFICATION;
         final A2aKafkaRouteConfig route = binding.resolve(authorization, agent, operation);
-        final boolean establish = configId != null && !configId.isEmpty();
-        final boolean attach = resume != null && !resume.isEmpty();
+        final boolean configured = configId != null && !configId.isEmpty();
+        final boolean resumed = resume != null && !resume.isEmpty();
 
         MessageConsumer newStream = null;
 
-        if (route != null && establish != attach)
+        if (route != null && (configured || resumed))
         {
             final A2aKafkaCorrelationConfig correlation = binding.options.correlation;
-            final String correlationId = attach ? resume : supplyCorrelationId.get();
+            final String correlationId = resumed ? resume : supplyCorrelationId.get();
 
             final A2aKafkaRecord request = new A2aKafkaRecord(taskId)
                 .header(correlation.operation, operation.named)
@@ -350,11 +350,14 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             final A2aKafkaRecord reply = new A2aKafkaRecord(correlationId)
                 .header(correlation.correlationId, correlationId);
 
-            final A2aPushProxy proxy = attach
-                ? new A2aPushAttachProxy(binding, sender, originId, routedId, initialId, route.id, authorization,
+            final A2aPushProxy proxy = configured && resumed
+                ? new A2aPushDeleteProxy(binding, sender, originId, routedId, initialId, route.id, authorization,
                     affinity, taskId, operation, route.with, request, terminator, reply, correlationId)
-                : new A2aPushProxy(binding, sender, originId, routedId, initialId, route.id, authorization,
-                    affinity, taskId, operation, route.with, request, terminator, reply, correlationId);
+                : resumed
+                    ? new A2aPushAttachProxy(binding, sender, originId, routedId, initialId, route.id, authorization,
+                        affinity, taskId, operation, route.with, request, terminator, reply, correlationId)
+                    : new A2aPushProxy(binding, sender, originId, routedId, initialId, route.id, authorization,
+                        affinity, taskId, operation, route.with, request, terminator, reply, correlationId);
 
             newStream = proxy::onA2aMessage;
         }
@@ -1291,6 +1294,50 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void onEstablish(
             long traceId)
         {
+        }
+    }
+
+    private final class A2aPushDeleteProxy extends A2aPushProxy
+    {
+        private A2aPushDeleteProxy(
+            A2aKafkaBindingConfig binding,
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            long resolvedId,
+            long authorization,
+            long affinity,
+            String taskId,
+            A2aKafkaOperation operation,
+            A2aKafkaWithConfig with,
+            A2aKafkaRecord request,
+            A2aKafkaRecord terminator,
+            A2aKafkaRecord reply,
+            String correlationId)
+        {
+            super(binding, sender, originId, routedId, initialId, resolvedId, authorization, affinity,
+                taskId, operation, with, request, terminator, reply, correlationId);
+        }
+
+        @Override
+        protected void onProduceOpened(
+            long traceId)
+        {
+        }
+
+        @Override
+        protected void onEstablish(
+            long traceId)
+        {
+        }
+
+        @Override
+        protected void onKafkaProduceEnd(
+            long traceId)
+        {
+            doA2aBegin(traceId);
+            doA2aEnd(traceId);
         }
     }
 

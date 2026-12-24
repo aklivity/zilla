@@ -13,6 +13,7 @@
 # specific language governing permissions and limitations under the License.
 #
 
+
 property authorization 0L
 
 connect "zilla://streams/app0"
@@ -22,53 +23,27 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .pushNotification()
+                           .sendMessage()
                                .agent("weather")
-                               .taskId("t-1")
                                .configId("cfg-1")
-                               .resume("corr-1")
-                               .build()
-                           .build()}
-
-connect aborted
-read notify REFUSED
-
-connect await REFUSED "zilla://streams/app0"
-        option zilla:window 8192
-        option zilla:transmission "half-duplex"
-        option zilla:authorization ${authorization}
-
-write zilla:begin.ext ${a2a:beginEx()
-                           .typeId(zilla:id("a2a"))
-                           .pushNotification()
-                               .agent("weather")
-                               .taskId("t-1")
-                               .resume("corr-1")
+                               .contentLength(104)
                                .build()
                            .build()}
 
 connected
 
-write flush
-
-read zilla:begin.ext ${a2a:matchBeginEx()
-                          .typeId(zilla:id("a2a"))
-                          .pushNotification()
-                              .taskId("t-1")
-                              .resume("corr-1")
-                              .build()
-                          .build()}
+write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
 read zilla:data.ext ${a2a:matchDataEx()
                          .typeId(zilla:id("a2a"))
-                         .statusUpdate()
+                         .task()
                              .taskId("t-1")
                              .contextId("c-1")
-                             .state("WORKING")
+                             .state("COMPLETED")
                              .build()
                          .build()}
-read '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}}'
-
-write close
+read '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
 
 read closed
+
+write close

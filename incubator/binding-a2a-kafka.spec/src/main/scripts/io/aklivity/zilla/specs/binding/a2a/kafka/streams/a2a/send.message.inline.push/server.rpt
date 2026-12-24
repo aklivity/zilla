@@ -13,6 +13,7 @@
 # specific language governing permissions and limitations under the License.
 #
 
+
 property authorization 0L
 
 property serverAddress "zilla://streams/app0"
@@ -22,41 +23,34 @@ accept ${serverAddress}
        option zilla:transmission "half-duplex"
        option zilla:authorization ${authorization}
 
-rejected
-
 accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .pushNotification()
+                          .sendMessage()
                               .agent("weather")
-                              .taskId("t-1")
-                              .resume("corr-1")
+                              .configId("cfg-1")
+                              .contentLength(104)
                               .build()
                           .build()}
 
 connected
 
-write zilla:begin.ext ${a2a:beginEx()
-                           .typeId(zilla:id("a2a"))
-                           .pushNotification()
-                               .taskId("t-1")
-                               .resume("corr-1")
-                               .build()
-                           .build()}
+read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
+
 write flush
 
 write zilla:data.ext ${a2a:dataEx()
                           .typeId(zilla:id("a2a"))
-                          .statusUpdate()
+                          .task()
                               .taskId("t-1")
                               .contextId("c-1")
-                              .state("WORKING")
+                              .state("COMPLETED")
                               .build()
                           .build()}
-write '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}}'
+write '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
 write flush
 
-read closed
-
 write close
+
+read closed
