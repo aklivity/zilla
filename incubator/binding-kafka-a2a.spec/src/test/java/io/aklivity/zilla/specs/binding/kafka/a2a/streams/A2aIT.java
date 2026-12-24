@@ -386,4 +386,13 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.credentials.rejected.offer/client",
+        "${app}/push.notification.credentials.rejected.offer/server"})
+    public void shouldNotReattachCancelledPushOnOffer() throws Exception
+    {
+        k3po.finish();
+    }
 }

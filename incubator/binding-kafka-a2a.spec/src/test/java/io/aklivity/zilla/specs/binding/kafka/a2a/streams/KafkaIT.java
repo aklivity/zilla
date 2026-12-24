@@ -503,4 +503,13 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.credentials.rejected.offer/client",
+        "${kafka}/push.notification.credentials.rejected.offer/server"})
+    public void shouldNotReattachCancelledPushOnOffer() throws Exception
+    {
+        k3po.finish();
+    }
 }
