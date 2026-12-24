@@ -1092,6 +1092,15 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/send.message.inline.push.resume/client",
+        "${app}/send.message.inline.push.resume/server"})
+    public void shouldSendMessageInlinePushResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.inline.push.split/client",
         "${app}/send.message.inline.push.split/server"})
     public void shouldSendMessageInlinePushSplit() throws Exception

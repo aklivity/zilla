@@ -1333,6 +1333,16 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push/client",
+        "${app}/send.message.inline.push.resume/server"})
+    public void shouldSendMessageInlinePushResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.push.encryption.exit.yaml")
     @Specification({
         "${net}/send.message.inline.push/client",

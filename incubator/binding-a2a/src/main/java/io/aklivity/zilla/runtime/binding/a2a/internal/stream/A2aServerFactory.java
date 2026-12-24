@@ -36,6 +36,7 @@ import java.io.StringReader;
 import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.time.Duration;
+import java.util.Base64;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
@@ -838,6 +839,28 @@ public final class A2aServerFactory implements A2aStreamFactory
         };
     }
 
+    private static String resumeOf(
+        A2aBeginExFW beginEx)
+    {
+        final OctetsFW resume = switch (beginEx.kind())
+        {
+        case KIND_SEND_MESSAGE -> beginEx.sendMessage().resume();
+        case KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().resume();
+        default -> null;
+        };
+
+        String encoded = null;
+
+        if (resume != null && resume.sizeof() > 0)
+        {
+            final byte[] bytes = new byte[resume.sizeof()];
+            resume.buffer().getBytes(resume.offset(), bytes);
+            encoded = Base64.getEncoder().encodeToString(bytes);
+        }
+
+        return encoded;
+    }
+
     private String replyTaskIdOf(
         OctetsFW extension)
     {
@@ -1048,6 +1071,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         private int decodedConfigurationDepth;
         private A2aPushRegistration decodedInlinePush;
         private String decodedInlinePushId;
+        private String decodedInlineResume;
 
         private A2aStream stream;
         private Runnable forward;
@@ -1491,6 +1515,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         {
             final A2aPushRegistration inline = decodedInlinePush;
             final String pushId = decodedInlinePushId;
+            final String resume = decodedInlineResume;
 
             decodedInlinePush = null;
 
@@ -1499,7 +1524,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 push.create(binding, new A2aPushRegistration(inline.agent(), taskId, inline.configId(),
                         inline.scopedConfigId(), inline.webhook(), inline.token(), inline.scheme(), inline.credentials(),
                         inline.principal()),
-                    pushId, authorization, resolvedId, Runnable::run,
+                    pushId, resume, authorization, resolvedId, Runnable::run,
                     () -> reply.onInlineRegistered(inline, taskId),
                     failure -> reply.onInlineFailed(failure));
             }
@@ -1622,7 +1647,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                 if (registration != null)
                 {
                     decoder = decodeIgnore;
-                    push.create(binding, registration, null, authorization, resolvedId,
+                    push.create(binding, registration, null, null, authorization, resolvedId,
                         proceed ->
                         {
                             this.pushProceed = proceed;
@@ -3066,6 +3091,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 server.activatedExtensions = extensionsOf(beginEx);
                 server.decodedInlinePushId = pushIdOf(beginEx);
+                server.decodedInlineResume = resumeOf(beginEx);
             }
 
             flushAppWindow(traceId, authorization, 0L, server.replyPadding(), 0, encodeMax);

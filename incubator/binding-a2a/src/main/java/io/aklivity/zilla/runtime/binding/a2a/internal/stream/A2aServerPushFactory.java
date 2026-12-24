@@ -193,6 +193,7 @@ final class A2aServerPushFactory
         A2aBindingConfig binding,
         A2aPushRegistration registration,
         String attachedPushId,
+        String attachedResume,
         long authorization,
         long routedId,
         Consumer<Runnable> check,
@@ -207,16 +208,19 @@ final class A2aServerPushFactory
             if (intentOf(value))
             {
                 context.signaler().signalAt(context.clock().millis() + config.pushLeaseRetry().toMillis(), 0,
-                    id -> create(binding, registration, attachedPushId, authorization, routedId, check, created, failed));
+                    id -> create(binding, registration, attachedPushId, attachedResume, authorization, routedId, check,
+                        created, failed));
             }
             else if (tasks.containsKey(taskKey))
             {
                 check.accept(() ->
-                    attach(binding, registration, attachedPushId, authorization, routedId, check, value, created, failed));
+                    attach(binding, registration, attachedPushId, attachedResume, authorization, routedId, check, value,
+                        created, failed));
             }
             else
             {
-                attach(binding, registration, attachedPushId, authorization, routedId, check, value, created, failed);
+                attach(binding, registration, attachedPushId, attachedResume, authorization, routedId, check, value,
+                    created, failed);
             }
         });
     }
@@ -225,6 +229,7 @@ final class A2aServerPushFactory
         A2aBindingConfig binding,
         A2aPushRegistration registration,
         String attachedPushId,
+        String attachedResume,
         long authorization,
         long routedId,
         Consumer<Runnable> check,
@@ -261,6 +266,7 @@ final class A2aServerPushFactory
                 if (attachedPushId != null)
                 {
                     task.pushId = attachedPushId;
+                    task.resume = attachedResume;
                 }
             }
 
@@ -271,7 +277,7 @@ final class A2aServerPushFactory
                     intent.abandon();
                     failed.accept(failure);
                 }));
-        }, () -> create(binding, registration, attachedPushId, authorization, routedId, check, created, failed));
+        }, () -> create(binding, registration, attachedPushId, attachedResume, authorization, routedId, check, created, failed));
     }
 
     private void persist(
@@ -3233,7 +3239,6 @@ final class A2aServerPushFactory
             {
                 addresses = null;
             }
-
             if (addresses == null)
             {
                 onFailed(traceId);
