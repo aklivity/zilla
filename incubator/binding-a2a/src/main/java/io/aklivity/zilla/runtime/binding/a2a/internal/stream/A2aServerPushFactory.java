@@ -90,6 +90,7 @@ final class A2aServerPushFactory
     private static final String OWN_KEY_PREFIX = "a2a/push/own/";
     private static final String IDX_KEY_PREFIX = "a2a/push/idx/";
     private static final String PID_KEY_PREFIX = "a2a/push/pid/";
+    private static final String MEMBERS_KEY_PREFIX = "a2a/push/members/";
     private static final long FEED_BACKOFF_MILLIS = 50L;
     private static final int FEED_BACKOFF_SHIFT_MAX = 16;
     private static final String PRINCIPAL_NONE = "-";
@@ -160,7 +161,6 @@ final class A2aServerPushFactory
     private final int httpTypeId;
     private final int decodeMax;
     private final String instanceId;
-    private final String rosterKey;
     private final Map<Long, Closeable> adopters = new HashMap<>();
     private final Map<Long, A2aOfferFeed> feeds = new HashMap<>();
     private final Map<String, A2aPushTask> tasks = new HashMap<>();
@@ -182,7 +182,6 @@ final class A2aServerPushFactory
         this.httpTypeId = context.supplyTypeId(HTTP_TYPE_NAME);
         this.decodeMax = decodePool.slotCapacity();
         this.instanceId = new EngineConfiguration(config).nodeInstanceId();
-        this.rosterKey = NODE_KEY_PREFIX + instanceId + KEY_SEPARATOR + context.index();
     }
 
     void create(
@@ -309,8 +308,8 @@ final class A2aServerPushFactory
     {
         final StoreHandler store = binding.pushStore;
 
-        store.get(rosterKey, (rosterEntry, rosterValue) ->
-            store.put(rosterKey, enrolled(rosterValue, task.cfgKey).toString(), StoreHandler.NO_EXPIRY, r ->
+        store.get(rosterKeyOf(binding), (rosterEntry, rosterValue) ->
+            store.put(rosterKeyOf(binding), enrolled(rosterValue, task.cfgKey).toString(), StoreHandler.NO_EXPIRY, r ->
                 indexPush(binding, task, () ->
                     intent.settle(task.settledOf(intent.entry()), settled ->
                     {
@@ -468,6 +467,7 @@ final class A2aServerPushFactory
         if (binding.pushStore != null)
         {
             adoptOnExpiry(binding);
+            join(binding);
 
             final long routedId = binding.pushRouteId();
             final A2aOfferFeed known = feeds.get(routedId);
@@ -478,6 +478,34 @@ final class A2aServerPushFactory
 
             context.signaler().signalAt(context.clock().millis(), 0, id -> replay(binding));
         }
+    }
+
+    private void join(
+        A2aBindingConfig binding)
+    {
+        final StoreHandler store = binding.pushStore;
+        final String membersKey = MEMBERS_KEY_PREFIX + binding.qname;
+        final String rosterKey = rosterKeyOf(binding);
+
+        store.get(membersKey, (key, value) ->
+        {
+            final JsonArray members = enrolled(value, rosterKey);
+
+            if (value == null)
+            {
+                store.putIfAbsent(membersKey, members.toString(), StoreHandler.NO_EXPIRY, existing -> join(binding));
+            }
+            else if (members.size() != arrayOf(value).size())
+            {
+                store.replace(membersKey, value, members.toString(), StoreHandler.NO_EXPIRY, replaced ->
+                {
+                    if (!replaced)
+                    {
+                        join(binding);
+                    }
+                });
+            }
+        });
     }
 
     void initiate(
@@ -613,8 +641,8 @@ final class A2aServerPushFactory
                 store.delete(cfgKey, k ->
                     store.get(idxKey, (idxEntry, idxValue) ->
                         withdrawIndex(store, idxKey, idxValue, configId, () ->
-                            store.get(rosterKey, (key, value) ->
-                                store.put(rosterKey, withdrawn(value, cfgKey).toString(), StoreHandler.NO_EXPIRY, r ->
+                            store.get(rosterKeyOf(binding), (key, value) ->
+                                store.put(rosterKeyOf(binding), withdrawn(value, cfgKey).toString(), StoreHandler.NO_EXPIRY, r ->
                                     completion.run())))));
 
             if (pushId != null)
@@ -666,11 +694,11 @@ final class A2aServerPushFactory
     {
         final StoreHandler store = binding.pushStore;
 
-        store.lock(rosterKey, config.pushLeaseTtl(), (lockKey, token) ->
+        store.lock(rosterKeyOf(binding), config.pushLeaseTtl(), (lockKey, token) ->
         {
             if (token != null)
             {
-                store.get(rosterKey, (key, value) ->
+                store.get(rosterKeyOf(binding), (key, value) ->
                 {
                     arrayOf(value).forEach(entry ->
                     {
@@ -680,7 +708,7 @@ final class A2aServerPushFactory
                         }
                     });
 
-                    store.unlock(rosterKey, token, unlocked -> {});
+                    store.unlock(rosterKeyOf(binding), token, unlocked -> {});
                 });
             }
         });
@@ -705,7 +733,8 @@ final class A2aServerPushFactory
         {
             for (JsonValue roster : rosters)
             {
-                if (roster instanceof JsonString deadRoster && !rosterKey.equals(deadRoster.getString()))
+                if (roster instanceof JsonString deadRoster && !rosterKeyOf(binding).equals(deadRoster.getString()) &&
+                    deadRoster.getString().startsWith(NODE_KEY_PREFIX + binding.qname + KEY_SEPARATOR))
                 {
                     adopt(binding, deadRoster.getString());
                 }
@@ -748,7 +777,7 @@ final class A2aServerPushFactory
     {
         final StoreHandler store = binding.pushStore;
 
-        store.get(rosterKey, (key, value) ->
+        store.get(rosterKeyOf(binding), (key, value) ->
         {
             JsonArray roster = arrayOf(value);
 
@@ -760,7 +789,7 @@ final class A2aServerPushFactory
                 }
             }
 
-            store.put(rosterKey, roster.toString(), StoreHandler.NO_EXPIRY, put ->
+            store.put(rosterKeyOf(binding), roster.toString(), StoreHandler.NO_EXPIRY, put ->
                 store.delete(deadRosterKey, deleted ->
                 {
                     store.unlock(deadRosterKey, token, unlocked -> {});
@@ -789,13 +818,13 @@ final class A2aServerPushFactory
             }
             else if (value == null)
             {
-                binding.pushStore.get(rosterKey, (rosterEntry, roster) ->
+                binding.pushStore.get(rosterKeyOf(binding), (rosterEntry, roster) ->
                 {
                     final JsonArray withdrawn = withdrawn(roster, cfgKey);
 
                     if (withdrawn.size() != arrayOf(roster).size())
                     {
-                        binding.pushStore.put(rosterKey, withdrawn.toString(), StoreHandler.NO_EXPIRY, put -> {});
+                        binding.pushStore.put(rosterKeyOf(binding), withdrawn.toString(), StoreHandler.NO_EXPIRY, put -> {});
                     }
                 });
             }
@@ -837,6 +866,12 @@ final class A2aServerPushFactory
         int code)
     {
         return code == ERROR_CODE_TERMINAL || code == ERROR_CODE_INVALID_PARAMS;
+    }
+
+    private String rosterKeyOf(
+        A2aBindingConfig binding)
+    {
+        return NODE_KEY_PREFIX + binding.qname + KEY_SEPARATOR + instanceId + KEY_SEPARATOR + context.index();
     }
 
     private static String ownKeyOf(
@@ -1536,7 +1571,7 @@ final class A2aServerPushFactory
                 .add("worker", context.index())
                 .add("affinity", affinity)
                 .add("token", token)
-                .add("rosters", Json.createArrayBuilder().add(rosterKey))
+                .add("rosters", Json.createArrayBuilder().add(rosterKeyOf(binding)))
                 .build()
                 .toString();
         }
@@ -1588,8 +1623,8 @@ final class A2aServerPushFactory
 
             final StoreHandler store = binding.pushStore;
 
-            store.get(rosterKey, (key, value) ->
-                store.put(rosterKey, withdrawn(value, cfgKey).toString(), StoreHandler.NO_EXPIRY, put -> {}));
+            store.get(rosterKeyOf(binding), (key, value) ->
+                store.put(rosterKeyOf(binding), withdrawn(value, cfgKey).toString(), StoreHandler.NO_EXPIRY, put -> {}));
         }
 
         private void stop(
