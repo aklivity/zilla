@@ -1209,6 +1209,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             else
             {
                 cleanup(traceId, authorization);
+                server.streams.put(correlationId, this);
             }
         }
 

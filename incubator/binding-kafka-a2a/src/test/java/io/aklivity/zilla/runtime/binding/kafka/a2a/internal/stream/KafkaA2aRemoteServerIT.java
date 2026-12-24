@@ -636,4 +636,14 @@ public class KafkaA2aRemoteServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("remote.server.push.yaml")
+    @Specification({
+        "${kafka}/push.notification.credentials.rejected.offer/server",
+        "${app}/push.notification.credentials.rejected.offer/server"})
+    public void shouldNotReattachCancelledPushOnOffer() throws Exception
+    {
+        k3po.finish();
+    }
 }
