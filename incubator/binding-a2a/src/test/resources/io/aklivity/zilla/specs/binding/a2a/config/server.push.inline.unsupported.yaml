@@ -21,13 +21,17 @@ stores:
     options:
       assertions:
         - op: putIfAbsent
+          key: a2a/push/members/test:net0
+          value: '["a2a/push/node/test:net0/node-1/0"]'
+          ttl: PT2562047788015H12M55.807S
+        - op: putIfAbsent
           key: a2a/push/cfg//t-1/-/c0ffee00c0ffee00c0ffee00c0ffee00
           value: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","scopedConfigId":"39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1","url":"https://client.example.com/webhook","token":"tok-1","intent":true}'
           ttl: PT30S
           expiration: untracked
         - op: put
           key: a2a/push/own//t-1/-/c0ffee00c0ffee00c0ffee00c0ffee00
-          value: 'regex:\{"instanceId":"node-1","worker":0,"affinity":\d+,"token":"[0-9a-f-]+","rosters":\["a2a/push/node/node-1/0"\]\}'
+          value: 'regex:\{"instanceId":"node-1","worker":0,"affinity":\d+,"token":"[0-9a-f-]+","rosters":\["a2a/push/node/test:net0/node-1/0"\]\}'
           ttl: PT30S
         - op: delete
           key: a2a/push/cfg//t-1/-/c0ffee00c0ffee00c0ffee00c0ffee00

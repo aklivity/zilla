@@ -665,6 +665,7 @@ public class A2aServerIT
     @Configuration("server.push.read.yaml")
     @Specification({
         "${net}/get.task.push.notification.config/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
@@ -674,6 +675,7 @@ public class A2aServerIT
     @Configuration("server.push.read.yaml")
     @Specification({
         "${net}/list.task.push.notification.configs/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldListTaskPushNotificationConfigs() throws Exception
     {
         k3po.finish();
@@ -979,6 +981,7 @@ public class A2aServerIT
     @Configuration("server.push.read.yaml")
     @Specification({
         "${net}/get.task.push.notification.config.slug/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldGetTaskPushNotificationConfigSlug() throws Exception
     {
         k3po.finish();
@@ -988,6 +991,7 @@ public class A2aServerIT
     @Configuration("server.push.read.yaml")
     @Specification({
         "${net}/get.task.push.notification.config.not.found/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldRejectGetTaskPushNotificationConfigNotFound() throws Exception
     {
         k3po.finish();
@@ -997,6 +1001,7 @@ public class A2aServerIT
     @Configuration("server.push.read.yaml")
     @Specification({
         "${net}/list.task.push.notification.configs.empty/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldListTaskPushNotificationConfigsEmpty() throws Exception
     {
         k3po.finish();
@@ -1006,6 +1011,7 @@ public class A2aServerIT
     @Configuration("server.push.read.yaml")
     @Specification({
         "${net}/list.task.push.notification.configs.page.first/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldListTaskPushNotificationConfigsFirstPage() throws Exception
     {
         k3po.finish();
@@ -1015,6 +1021,7 @@ public class A2aServerIT
     @Configuration("server.push.read.yaml")
     @Specification({
         "${net}/list.task.push.notification.configs.page.last/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldListTaskPushNotificationConfigsLastPage() throws Exception
     {
         k3po.finish();
@@ -1024,6 +1031,7 @@ public class A2aServerIT
     @Configuration("server.push.read.yaml")
     @Specification({
         "${net}/list.task.push.notification.configs.invalid.page/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldRejectListTaskPushNotificationConfigsInvalidPage() throws Exception
     {
         k3po.finish();
@@ -1043,6 +1051,7 @@ public class A2aServerIT
     @Configuration("server.push.principal.yaml")
     @Specification({
         "${net}/push.principal.get.owner/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldPushPrincipalGetOwner() throws Exception
     {
         k3po.finish();
@@ -1052,6 +1061,7 @@ public class A2aServerIT
     @Configuration("server.push.principal.yaml")
     @Specification({
         "${net}/push.principal.get.other/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldPushPrincipalGetOther() throws Exception
     {
         k3po.finish();
@@ -1061,6 +1071,7 @@ public class A2aServerIT
     @Configuration("server.push.principal.yaml")
     @Specification({
         "${net}/push.principal.list.owner/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldPushPrincipalListOwner() throws Exception
     {
         k3po.finish();
@@ -1070,6 +1081,7 @@ public class A2aServerIT
     @Configuration("server.push.principal.yaml")
     @Specification({
         "${net}/push.principal.list.other/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldPushPrincipalListOther() throws Exception
     {
         k3po.finish();
@@ -1079,6 +1091,7 @@ public class A2aServerIT
     @Configuration("server.push.principal.yaml")
     @Specification({
         "${net}/push.principal.get.legacy/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldPushPrincipalGetLegacy() throws Exception
     {
         k3po.finish();
@@ -1088,6 +1101,7 @@ public class A2aServerIT
     @Configuration("server.push.principal.yaml")
     @Specification({
         "${net}/push.principal.get.legacy.open/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldPushPrincipalGetLegacyOpen() throws Exception
     {
         k3po.finish();
@@ -1097,6 +1111,7 @@ public class A2aServerIT
     @Configuration("server.push.principal.yaml")
     @Specification({
         "${net}/push.principal.get.unguarded/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldPushPrincipalGetUnguarded() throws Exception
     {
         k3po.finish();
@@ -1106,6 +1121,7 @@ public class A2aServerIT
     @Configuration("server.push.principal.yaml")
     @Specification({
         "${net}/push.principal.delete.other/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldPushPrincipalDeleteOther() throws Exception
     {
         k3po.finish();
@@ -1376,6 +1392,79 @@ public class A2aServerIT
         "${app}/push.offer/server"})
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldAttachPushOffer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.member.yaml")
+    @Specification({})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldRegisterPushMember() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.member.join.yaml")
+    @Specification({})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldJoinPushMembers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.rebalance.yaml")
+    @Specification({
+        "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT60S")
+    public void shouldStealPushRegistration() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.rebalance.balanced.yaml")
+    @Specification({
+        })
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT0.2S")
+    public void shouldKeepPushRegistrationsBalanced() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.rebalance.disabled.yaml")
+    @Specification({
+        })
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT0S")
+    public void shouldNotRebalancePushRegistrationsWhenDisabled() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.rebalance.ticks.yaml")
+    @Specification({
+        "${app}/push.rebalance/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT0.2S")
+    public void shouldStealPushRegistrationsOnEachTick() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.takeover.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.takeover/client",
+        "${app}/create.task.push.notification.config.takeover/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldSurrenderPushOwnershipOnOwnerChange() throws Exception
     {
         k3po.finish();
     }
