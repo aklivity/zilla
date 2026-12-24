@@ -20,6 +20,7 @@ import io.aklivity.zilla.config.binding.a2a.A2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.ConfigException;
 import io.aklivity.zilla.runtime.binding.a2a.internal.search.A2aAgentSearchIndexFactory;
+import io.aklivity.zilla.runtime.binding.a2a.internal.stream.A2aPushFeeds;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.Binding;
 
@@ -28,6 +29,7 @@ public final class A2aBinding implements Binding
     public static final String TYPE = "a2a";
 
     private final A2aConfiguration config;
+    private final A2aPushFeeds feeds = new A2aPushFeeds();
 
     A2aBinding(
         A2aConfiguration config)
@@ -83,6 +85,6 @@ public final class A2aBinding implements Binding
     public A2aBindingContext supply(
         EngineContext context)
     {
-        return new A2aBindingContext(config, context);
+        return new A2aBindingContext(config, context, feeds);
     }
 }

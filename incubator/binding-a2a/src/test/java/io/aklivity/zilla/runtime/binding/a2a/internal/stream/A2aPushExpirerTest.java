@@ -94,7 +94,7 @@ public class A2aPushExpirerTest
     private void attach(
         TestStoreHandler store)
     {
-        attached.add(new A2aPushExpirer(store, ID_PREFIX, GONE_PREFIX, GONE_TTL).attach());
+        attached.add(new A2aPushExpirer(store, ID_PREFIX, GONE_PREFIX, GONE_TTL, () -> false).attach());
     }
 
     private TestStoreHandler newStore()
