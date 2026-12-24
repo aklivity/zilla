@@ -56,7 +56,7 @@ stores:
           key: a2a/push/cfg//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1
         - op: delete
           key: a2a/push/idx//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90
-        - op: put
+        - op: putIfAbsent
           key: a2a/push/node/test:net0/node-1/0
           value: '[]'
           ttl: PT2562047788015H12M55.807S

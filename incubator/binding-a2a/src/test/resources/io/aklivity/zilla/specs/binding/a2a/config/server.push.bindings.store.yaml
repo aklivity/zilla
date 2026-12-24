@@ -41,7 +41,7 @@ stores:
           key: a2a/push/idx//t-1/-
           value: '["c-1"]'
           ttl: PT2562047788015H12M55.807S
-        - op: put
+        - op: putIfAbsent
           key: a2a/push/node/test:net0/node-1/0
           value: '["a2a/push/cfg//t-1/-/c-1"]'
           ttl: PT2562047788015H12M55.807S
@@ -68,7 +68,7 @@ stores:
           expected: '["c-1"]'
           value: '["c-1","c-2"]'
           ttl: PT2562047788015H12M55.807S
-        - op: put
+        - op: putIfAbsent
           key: a2a/push/node/test:net1/node-1/0
           value: '["a2a/push/cfg//t-1/-/c-2"]'
           ttl: PT2562047788015H12M55.807S

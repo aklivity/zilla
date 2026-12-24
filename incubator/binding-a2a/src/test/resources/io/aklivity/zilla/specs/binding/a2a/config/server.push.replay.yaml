@@ -38,8 +38,9 @@ stores:
           key: a2a/push/cfg//t-1/-/c-1
         - op: delete
           key: a2a/push/idx//t-1/-
-        - op: put
+        - op: replace
           key: a2a/push/node/test:net0/node-1/0
+          expected: '["a2a/push/cfg//t-1/-/c-1"]'
           value: '[]'
           ttl: PT2562047788015H12M55.807S
         - op: delete

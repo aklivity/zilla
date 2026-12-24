@@ -36,6 +36,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Consumer;
+import java.util.function.UnaryOperator;
 
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
@@ -51,6 +52,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.A2aError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushDeletion;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistration;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushScopedId;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushTarget;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.A2aTaskState;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
@@ -163,6 +165,7 @@ final class A2aServerPushFactory
     private final String instanceId;
     private final Map<Long, Closeable> adopters = new HashMap<>();
     private final Map<Long, A2aOfferFeed> feeds = new HashMap<>();
+    private final Map<Long, Long> rebalances = new HashMap<>();
     private final Map<String, A2aPushTask> tasks = new HashMap<>();
 
     A2aServerPushFactory(
@@ -207,11 +210,11 @@ final class A2aServerPushFactory
             else if (tasks.containsKey(taskKey))
             {
                 check.accept(() ->
-                    attach(binding, registration, attachedPushId, authorization, routedId, value, created, failed));
+                    attach(binding, registration, attachedPushId, authorization, routedId, check, value, created, failed));
             }
             else
             {
-                attach(binding, registration, attachedPushId, authorization, routedId, value, created, failed);
+                attach(binding, registration, attachedPushId, authorization, routedId, check, value, created, failed);
             }
         });
     }
@@ -222,6 +225,7 @@ final class A2aServerPushFactory
         String attachedPushId,
         long authorization,
         long routedId,
+        Consumer<Runnable> check,
         String previous,
         Runnable created,
         Consumer<A2aPushFailure> failed)
@@ -257,18 +261,20 @@ final class A2aServerPushFactory
             }
 
             task.establish(new A2aPushAwaiter(
-                () -> persist(binding, registration, task, intent, created, failed),
+                () -> persist(binding, registration, authorization, routedId, task, intent, created, failed),
                 failure ->
                 {
                     intent.abandon();
                     failed.accept(failure);
                 }));
-        }, () -> failed.accept(new A2aPushFailure(A2aError.INTERNAL_ERROR.code(), A2aError.INTERNAL_ERROR.message())));
+        }, () -> create(binding, registration, attachedPushId, authorization, routedId, check, created, failed));
     }
 
     private void persist(
         A2aBindingConfig binding,
         A2aPushRegistration registration,
+        long authorization,
+        long routedId,
         A2aPushTask task,
         A2aPushIntent intent,
         Runnable persisted,
@@ -285,22 +291,43 @@ final class A2aServerPushFactory
             if (value == null)
             {
                 store.putIfAbsent(idxKey, indexed.toString(), StoreHandler.NO_EXPIRY, existing ->
-                    enroll(binding, task, intent, persisted, failed));
+                {
+                    if (existing == null)
+                    {
+                        enroll(binding, registration, authorization, routedId, task, intent, persisted, failed);
+                    }
+                    else
+                    {
+                        persist(binding, registration, authorization, routedId, task, intent, persisted, failed);
+                    }
+                });
             }
             else if (ids.size() == indexed.size())
             {
-                enroll(binding, task, intent, persisted, failed);
+                enroll(binding, registration, authorization, routedId, task, intent, persisted, failed);
             }
             else
             {
                 store.replace(idxKey, value, indexed.toString(), StoreHandler.NO_EXPIRY, replaced ->
-                    enroll(binding, task, intent, persisted, failed));
+                {
+                    if (replaced)
+                    {
+                        enroll(binding, registration, authorization, routedId, task, intent, persisted, failed);
+                    }
+                    else
+                    {
+                        persist(binding, registration, authorization, routedId, task, intent, persisted, failed);
+                    }
+                });
             }
         });
     }
 
     private void enroll(
         A2aBindingConfig binding,
+        A2aPushRegistration registration,
+        long authorization,
+        long routedId,
         A2aPushTask task,
         A2aPushIntent intent,
         Runnable persisted,
@@ -308,23 +335,23 @@ final class A2aServerPushFactory
     {
         final StoreHandler store = binding.pushStore;
 
-        store.get(rosterKeyOf(binding), (rosterEntry, rosterValue) ->
-            store.put(rosterKeyOf(binding), enrolled(rosterValue, task.cfgKey).toString(), StoreHandler.NO_EXPIRY, r ->
-                indexPush(binding, task, () ->
-                    intent.settle(task.settledOf(intent.entry()), settled ->
+        updateRoster(store, rosterKeyOf(binding), roster -> enrolled(roster, task.cfgKey).toString(), () ->
+            indexPush(binding, task, () ->
+                intent.settle(task.settledOf(intent.entry()), settled ->
+                {
+                    if (settled)
                     {
-                        if (settled)
-                        {
-                            task.onPersisted(task.settledOf(intent.entry()));
-                            persisted.run();
-                        }
-                        else
-                        {
-                            task.abandon(context.supplyTraceId());
-                            failed.accept(new A2aPushFailure(A2aError.INTERNAL_ERROR.code(),
-                                A2aError.INTERNAL_ERROR.message()));
-                        }
-                    }))));
+                        task.onPersisted(task.settledOf(intent.entry()));
+                        persisted.run();
+                    }
+                    else
+                    {
+                        unregister(binding, new A2aPushDeletion(registration.agent(), registration.taskId(),
+                                registration.configId(), registration.principal()), authorization, routedId,
+                            () -> failed.accept(new A2aPushFailure(A2aError.INTERNAL_ERROR.code(),
+                                A2aError.INTERNAL_ERROR.message())));
+                    }
+                })));
     }
 
     static JsonObject configOf(
@@ -436,7 +463,9 @@ final class A2aServerPushFactory
         binding.pushStore.get(cfgKey, (key, value) ->
         {
             final JsonObject stored = value != null ? objectOf(value) : null;
-            final String scopedConfigId = stored != null ? stored.getString("scopedConfigId", null) : null;
+            final String scopedConfigId = stored != null && stored.getString("scopedConfigId", null) != null
+                ? stored.getString("scopedConfigId")
+                : A2aPushScopedId.configId(deletion.agent(), deletion.taskId(), deletion.configId());
             final String resume = stored != null ? stored.getString("resume", null) : null;
             final Runnable withdrawn = () ->
             {
@@ -447,7 +476,7 @@ final class A2aServerPushFactory
 
             if (value == null)
             {
-                unregistered.run();
+                withdrawn.run();
             }
             else if (task != null)
             {
@@ -467,6 +496,7 @@ final class A2aServerPushFactory
         if (binding.pushStore != null)
         {
             adoptOnExpiry(binding);
+            rebalances.put(binding.id, Signaler.NO_CANCEL_ID);
             join(binding);
 
             final long routedId = binding.pushRouteId();
@@ -499,13 +529,215 @@ final class A2aServerPushFactory
             {
                 store.replace(membersKey, value, members.toString(), StoreHandler.NO_EXPIRY, replaced ->
                 {
-                    if (!replaced)
+                    if (replaced)
+                    {
+                        evaluate(binding);
+                    }
+                    else
                     {
                         join(binding);
                     }
                 });
             }
+            else
+            {
+                evaluate(binding);
+            }
         });
+    }
+
+    private void leave(
+        A2aBindingConfig binding,
+        String deadRosterKey,
+        Runnable left)
+    {
+        final StoreHandler store = binding.pushStore;
+        final String membersKey = MEMBERS_KEY_PREFIX + binding.qname;
+
+        store.get(membersKey, (key, value) ->
+        {
+            final JsonArray members = withdrawn(value, deadRosterKey);
+
+            if (value != null && members.size() != arrayOf(value).size())
+            {
+                store.replace(membersKey, value, members.toString(), StoreHandler.NO_EXPIRY, replaced ->
+                {
+                    if (replaced)
+                    {
+                        left.run();
+                    }
+                    else
+                    {
+                        leave(binding, deadRosterKey, left);
+                    }
+                });
+            }
+            else
+            {
+                left.run();
+            }
+        });
+    }
+
+    private void evaluate(
+        A2aBindingConfig binding)
+    {
+        final StoreHandler store = binding.pushStore;
+
+        if (rebalances.containsKey(binding.id) && !config.pushRebalanceInterval().isZero())
+        {
+            store.get(MEMBERS_KEY_PREFIX + binding.qname, (key, value) ->
+            {
+                final List<String> members = stringsOf(arrayOf(value));
+
+                if (members.size() < 2)
+                {
+                    rearm(binding);
+                }
+                else
+                {
+                    store.get(members, rosters -> balance(binding, members, rosters));
+                }
+            });
+        }
+    }
+
+    private void balance(
+        A2aBindingConfig binding,
+        List<String> members,
+        List<String> rosters)
+    {
+        final String mine = rosterKeyOf(binding);
+        int total = 0;
+        int held = 0;
+        int donorHeld = 0;
+        String donor = null;
+
+        for (int i = 0; i < members.size(); i++)
+        {
+            final int count = arrayOf(rosters.get(i)).size();
+
+            total += count;
+
+            if (mine.equals(members.get(i)))
+            {
+                held = count;
+            }
+            else if (count > donorHeld)
+            {
+                donorHeld = count;
+                donor = members.get(i);
+            }
+        }
+
+        final int floor = total / members.size();
+        final int ceiling = (total + members.size() - 1) / members.size();
+
+        if (donor != null && held < floor && donorHeld > ceiling)
+        {
+            final String donorKey = donor;
+            final JsonArray donated = arrayOf(rosters.get(members.indexOf(donor)));
+
+            steal(binding, donorKey, ((JsonString) donated.get(0)).getString(), () -> rearm(binding));
+        }
+        else
+        {
+            rearm(binding);
+        }
+    }
+
+    private void rearm(
+        A2aBindingConfig binding)
+    {
+        if (rebalances.containsKey(binding.id))
+        {
+            rebalances.put(binding.id, context.signaler().signalAt(
+                context.clock().millis() + config.pushRebalanceInterval().toMillis(), 0, id -> evaluate(binding)));
+        }
+    }
+
+    private void steal(
+        A2aBindingConfig binding,
+        String donorRosterKey,
+        String cfgKey,
+        Runnable settled)
+    {
+        binding.pushStore.get(cfgKey, (key, value) ->
+        {
+            final JsonObject entry = objectOf(value);
+            final String taskKey = taskKey(binding, cfgKey);
+
+            if (entry != null && !intentOf(value) && !tasks.containsKey(taskKey))
+            {
+                final String agent = entry.getString("agent", "");
+                final A2aPushTask task = new A2aPushTask(binding, agent.isEmpty() ? null : agent,
+                    entry.getString("taskId", null), entry.getString("scopedConfigId", null), cfgKey);
+
+                tasks.put(taskKey, task);
+                task.configure(entry);
+                task.steal(() -> moveRoster(binding, donorRosterKey, cfgKey, settled), settled);
+            }
+            else if (entry == null)
+            {
+                prune(binding, donorRosterKey, cfgKey, settled);
+            }
+            else
+            {
+                settled.run();
+            }
+        });
+    }
+
+    private void prune(
+        A2aBindingConfig binding,
+        String donorRosterKey,
+        String cfgKey,
+        Runnable settled)
+    {
+        final StoreHandler store = binding.pushStore;
+
+        store.get(donorRosterKey, (key, value) ->
+        {
+            if (value != null)
+            {
+                store.replace(donorRosterKey, value, withdrawn(value, cfgKey).toString(), StoreHandler.NO_EXPIRY,
+                    replaced -> settled.run());
+            }
+            else
+            {
+                settled.run();
+            }
+        });
+    }
+
+    private void moveRoster(
+        A2aBindingConfig binding,
+        String donorRosterKey,
+        String cfgKey,
+        Runnable settled)
+    {
+        final StoreHandler store = binding.pushStore;
+        final String rosterKey = rosterKeyOf(binding);
+
+        updateRoster(store, rosterKey, roster -> enrolled(roster, cfgKey).toString(), () ->
+            updateRoster(store, donorRosterKey, roster -> roster != null ? withdrawn(roster, cfgKey).toString() : null,
+                settled));
+    }
+
+    private static List<String> stringsOf(
+        JsonArray array)
+    {
+        final List<String> strings = new ArrayList<>();
+
+        array.forEach(item ->
+        {
+            if (item instanceof JsonString string)
+            {
+                strings.add(string.getString());
+            }
+        });
+
+        return strings;
     }
 
     void initiate(
@@ -526,6 +758,13 @@ final class A2aServerPushFactory
         tasks.values().removeIf(task -> task.close(bindingId));
 
         feeds.values().removeIf(feed -> feed.detach(bindingId));
+
+        final Long rebalanceId = rebalances.remove(bindingId);
+
+        if (rebalanceId != null && rebalanceId != Signaler.NO_CANCEL_ID)
+        {
+            context.signaler().cancel(rebalanceId);
+        }
 
         abstainFromExpiry(bindingId);
     }
@@ -641,9 +880,8 @@ final class A2aServerPushFactory
                 store.delete(cfgKey, k ->
                     store.get(idxKey, (idxEntry, idxValue) ->
                         withdrawIndex(store, idxKey, idxValue, configId, () ->
-                            store.get(rosterKeyOf(binding), (key, value) ->
-                                store.put(rosterKeyOf(binding), withdrawn(value, cfgKey).toString(), StoreHandler.NO_EXPIRY, r ->
-                                    completion.run())))));
+                            updateRoster(store, rosterKeyOf(binding), roster -> withdrawn(roster, cfgKey).toString(),
+                                completion))));
 
             if (pushId != null)
             {
@@ -777,7 +1015,7 @@ final class A2aServerPushFactory
     {
         final StoreHandler store = binding.pushStore;
 
-        store.get(rosterKeyOf(binding), (key, value) ->
+        updateRoster(store, rosterKeyOf(binding), value ->
         {
             JsonArray roster = arrayOf(value);
 
@@ -789,8 +1027,10 @@ final class A2aServerPushFactory
                 }
             }
 
-            store.put(rosterKeyOf(binding), roster.toString(), StoreHandler.NO_EXPIRY, put ->
-                store.delete(deadRosterKey, deleted ->
+            return roster.toString();
+        }, () ->
+            store.delete(deadRosterKey, deleted ->
+                leave(binding, deadRosterKey, () ->
                 {
                     store.unlock(deadRosterKey, token, unlocked -> {});
                     adopted.forEach(entry ->
@@ -800,8 +1040,7 @@ final class A2aServerPushFactory
                             replay(binding, cfgKey.getString());
                         }
                     });
-                }));
-        });
+                })));
     }
 
     private void replay(
@@ -818,15 +1057,12 @@ final class A2aServerPushFactory
             }
             else if (value == null)
             {
-                binding.pushStore.get(rosterKeyOf(binding), (rosterEntry, roster) ->
+                updateRoster(binding.pushStore, rosterKeyOf(binding), roster ->
                 {
                     final JsonArray withdrawn = withdrawn(roster, cfgKey);
 
-                    if (withdrawn.size() != arrayOf(roster).size())
-                    {
-                        binding.pushStore.put(rosterKeyOf(binding), withdrawn.toString(), StoreHandler.NO_EXPIRY, put -> {});
-                    }
-                });
+                    return withdrawn.size() != arrayOf(roster).size() ? withdrawn.toString() : null;
+                }, () -> {});
             }
         });
     }
@@ -1054,6 +1290,51 @@ final class A2aServerPushFactory
         return targets;
     }
 
+    private void updateRoster(
+        StoreHandler store,
+        String key,
+        UnaryOperator<String> change,
+        Runnable completed)
+    {
+        store.get(key, (k, value) ->
+        {
+            final String next = change.apply(value);
+
+            if (next == null)
+            {
+                completed.run();
+            }
+            else if (value == null)
+            {
+                store.putIfAbsent(key, next, StoreHandler.NO_EXPIRY, existing ->
+                {
+                    if (existing == null)
+                    {
+                        completed.run();
+                    }
+                    else
+                    {
+                        updateRoster(store, key, change, completed);
+                    }
+                });
+            }
+            else
+            {
+                store.replace(key, value, next, StoreHandler.NO_EXPIRY, replaced ->
+                {
+                    if (replaced)
+                    {
+                        completed.run();
+                    }
+                    else
+                    {
+                        updateRoster(store, key, change, completed);
+                    }
+                });
+            }
+        });
+    }
+
     private static JsonArray enrolled(
         String value,
         String cfgKey)
@@ -1244,8 +1525,13 @@ final class A2aServerPushFactory
 
         private void onKeepAlive()
         {
-            store.put(cfgKey, value, config.pushLeaseTtl(), StoreHandler.Expiration.UNTRACKED, put -> {});
-            scheduleKeepAlive();
+            store.replace(cfgKey, value, value, config.pushLeaseTtl(), StoreHandler.Expiration.UNTRACKED, restated ->
+            {
+                if (restated)
+                {
+                    scheduleKeepAlive();
+                }
+            });
         }
 
         private void cancelKeepAlive()
@@ -1312,6 +1598,8 @@ final class A2aServerPushFactory
         private long retryId = Signaler.NO_CANCEL_ID;
         private int ownership = OWNERSHIP_IDLE;
         private String ownerToken;
+        private Runnable onClaimed;
+        private Runnable onForfeited;
         private Closeable ownerWatch;
         private long renewId = Signaler.NO_CANCEL_ID;
         private long claimId = Signaler.NO_CANCEL_ID;
@@ -1489,7 +1777,7 @@ final class A2aServerPushFactory
                 }
                 else if (takeover)
                 {
-                    binding.pushStore.get(ownKey, (k, value) -> takeOver(value));
+                    binding.pushStore.get(ownKey, (k, value) -> takeOver(value, () -> retryClaim(true)));
                 }
                 else
                 {
@@ -1498,8 +1786,55 @@ final class A2aServerPushFactory
             });
         }
 
+        private void steal(
+            Runnable stolen,
+            Runnable forfeited)
+        {
+            ownership = OWNERSHIP_CLAIMING;
+            onClaimed = stolen;
+            onForfeited = forfeited;
+
+            binding.pushStore.lock(ownKey, config.pushLeaseTtl(), (key, token) ->
+            {
+                if (token != null)
+                {
+                    onOwned(token);
+                }
+                else
+                {
+                    binding.pushStore.get(ownKey, (k, value) -> takeOver(value, this::forfeit));
+                }
+            });
+        }
+
+        private void forfeit()
+        {
+            tasks.remove(taskKey(binding, cfgKey));
+            ownership = OWNERSHIP_IDLE;
+            onClaimed = null;
+
+            final Runnable forfeited = onForfeited;
+
+            onForfeited = null;
+            forfeited.run();
+        }
+
+        private void claimed()
+        {
+            final Runnable stolen = onClaimed;
+
+            onClaimed = null;
+            onForfeited = null;
+
+            if (stolen != null)
+            {
+                stolen.run();
+            }
+        }
+
         private void takeOver(
-            String value)
+            String value,
+            Runnable failed)
         {
             final String published = publishedToken(value);
 
@@ -1514,13 +1849,13 @@ final class A2aServerPushFactory
                         }
                         else
                         {
-                            retryClaim(true);
+                            failed.run();
                         }
                     }));
             }
             else
             {
-                retryClaim(true);
+                failed.run();
             }
         }
 
@@ -1554,7 +1889,11 @@ final class A2aServerPushFactory
                 ownerToken = token;
                 claimDelay = 0L;
                 ownerWatch = binding.pushStore.watch(ownKey, (key, value) -> onOwnerChanged(value));
-                binding.pushStore.put(ownKey, ownerRecord(token), config.pushLeaseTtl(), put -> beginSubscribe());
+                binding.pushStore.put(ownKey, ownerRecord(token), config.pushLeaseTtl(), put ->
+                {
+                    claimed();
+                    beginSubscribe();
+                });
                 scheduleRenew();
             }
             else
@@ -1623,8 +1962,7 @@ final class A2aServerPushFactory
 
             final StoreHandler store = binding.pushStore;
 
-            store.get(rosterKeyOf(binding), (key, value) ->
-                store.put(rosterKeyOf(binding), withdrawn(value, cfgKey).toString(), StoreHandler.NO_EXPIRY, put -> {}));
+            updateRoster(store, rosterKeyOf(binding), roster -> withdrawn(roster, cfgKey).toString(), () -> {});
         }
 
         private void stop(
@@ -1712,10 +2050,12 @@ final class A2aServerPushFactory
             }
             else
             {
-                final long delay = config.pushDeliveryBackoff().toMillis() << Math.min(attempts, config.pushDeliveryRetries());
+                final int shift = Math.min(attempts++, FEED_BACKOFF_SHIFT_MAX);
+                final long cap = config.pushReconnect().isZero() ? Long.MAX_VALUE : config.pushReconnect().toMillis();
+                final long backoff = Math.min(config.pushDeliveryBackoff().toMillis() << shift, cap);
+                final long jittered = backoff / 2 + ThreadLocalRandom.current().nextLong(backoff / 2 + 1);
 
-                attempts++;
-                retryId = context.signaler().signalAt(context.clock().millis() + delay, 0, id -> onRetry());
+                retryId = context.signaler().signalAt(context.clock().millis() + jittered, 0, id -> onRetry());
             }
         }
 

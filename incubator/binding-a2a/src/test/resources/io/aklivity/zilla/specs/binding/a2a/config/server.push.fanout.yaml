@@ -37,7 +37,7 @@ stores:
           key: a2a/push/idx//t-1/-
           value: '["c-1"]'
           ttl: PT2562047788015H12M55.807S
-        - op: put
+        - op: putIfAbsent
           key: a2a/push/node/test:net0/node-1/0
           value: '["a2a/push/cfg//t-1/-/c-1"]'
           ttl: PT2562047788015H12M55.807S
@@ -64,8 +64,9 @@ stores:
           expected: '["c-1"]'
           value: '["c-1","c-2"]'
           ttl: PT2562047788015H12M55.807S
-        - op: put
+        - op: replace
           key: a2a/push/node/test:net0/node-1/0
+          expected: '["a2a/push/cfg//t-1/-/c-1"]'
           value: '["a2a/push/cfg//t-1/-/c-1","a2a/push/cfg//t-1/-/c-2"]'
           ttl: PT2562047788015H12M55.807S
         - op: put
@@ -86,8 +87,9 @@ stores:
           expected: '["c-1","c-2"]'
           value: '["c-2"]'
           ttl: PT2562047788015H12M55.807S
-        - op: put
+        - op: replace
           key: a2a/push/node/test:net0/node-1/0
+          expected: '["a2a/push/cfg//t-1/-/c-1","a2a/push/cfg//t-1/-/c-2"]'
           value: '["a2a/push/cfg//t-1/-/c-2"]'
           ttl: PT2562047788015H12M55.807S
         - op: delete
@@ -98,8 +100,9 @@ stores:
           key: a2a/push/cfg//t-1/-/c-2
         - op: delete
           key: a2a/push/idx//t-1/-
-        - op: put
+        - op: replace
           key: a2a/push/node/test:net0/node-1/0
+          expected: '["a2a/push/cfg//t-1/-/c-2"]'
           value: '[]'
           ttl: PT2562047788015H12M55.807S
         - op: delete
