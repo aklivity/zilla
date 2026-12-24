@@ -743,6 +743,38 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.claim.yaml")
+    @Specification({
+        "${app}/push.offer.pending.feed/client"})
+    public void shouldOfferPendingCarrierOnNextFeed() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("OFFERED");
+        k3po.notifyBarrier("CLOSE_FEED");
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.detach.yaml")
+    @Specification({
+        "${app}/push.offer.pending.aborted/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldOfferCarrierWhoseSinkWasLostAndClearOnAttach() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.detach.yaml")
+    @Specification({
+        "${app}/push.offer.pending.attached/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldNotOfferCarrierAttachedBeforeFeed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.detach.yaml")
     @Specification({
         "${app}/push.notification.abort/client",

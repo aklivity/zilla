@@ -42,12 +42,15 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongConsumer;
 import java.util.function.LongFunction;
@@ -250,6 +253,8 @@ public final class A2aClientFactory implements A2aStreamFactory
 
     private final Long2ObjectHashMap<A2aClientBindingConfig> bindings = new Long2ObjectHashMap<>();
     private final Map<String, A2aCarrier> carriers = new HashMap<>();
+    private final Set<A2aCarrier> pendingOffers = new LinkedHashSet<>();
+    private final List<A2aOfferFeed> offerFeeds = new ArrayList<>();
     private final Long2ObjectHashMap<Closeable> pushExpirers = new Long2ObjectHashMap<>();
     private final A2aRequestEncoder requestEncoder = new A2aRequestEncoder();
     private final A2aAgentCardParser cardParser = new A2aAgentCardParser();
@@ -2580,6 +2585,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         private long replySeq;
         private long replyAck;
         private int replyMax;
+        private final Set<A2aCarrier> offered = new LinkedHashSet<>();
         private Closeable expiry;
 
         A2aOfferFeed(
@@ -2641,12 +2647,14 @@ public final class A2aClientFactory implements A2aStreamFactory
 
             feeds.attach(binding.id);
             expiry = binding.pushStore.expire(binding.idPrefix(), this::onIdExpired);
+            offerFeeds.add(this);
 
             state = StreamState.openingReply(state);
             doBegin(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
                 traceId, begin.authorization(), affinity, null);
             doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state,
                 initialMax = decodeMax, traceId, begin.authorization(), 0L, 0);
+            offerPending();
         }
 
         private void onIdExpired(
@@ -2683,22 +2691,37 @@ public final class A2aClientFactory implements A2aStreamFactory
 
                     carriers.put(pushId, carrier);
                     carrier.scheduleLeaseRefresh(context.supplyTraceId(), 0L);
-                    offer(pushId, record, carrier.resume);
+                    pendingOffers.add(carrier);
+                    offerPending();
                 }
 
                 binding.pushStore.unlock(claimKey, token, unlocked -> {});
             });
         }
 
+        private void offerPending()
+        {
+            if (expiry != null)
+            {
+                for (A2aCarrier carrier : List.copyOf(pendingOffers))
+                {
+                    if (carrier.binding == binding)
+                    {
+                        offer(carrier);
+                        offered.add(carrier);
+                        pendingOffers.remove(carrier);
+                    }
+                }
+            }
+        }
+
         private void offer(
-            String pushId,
-            JsonObject record,
-            byte[] resume)
+            A2aCarrier carrier)
         {
             final A2aDataExFW dataEx = a2aDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(a2aTypeId)
-                .pushOffer(o -> o.pushId(pushId).agent(record.getString("agent", ""))
-                    .taskId(record.getString("taskId", "")).resume(r -> r.set(resume)))
+                .pushOffer(o -> o.pushId(carrier.pushId).agent(carrier.agent)
+                    .taskId(carrier.taskId != null ? carrier.taskId : "").resume(r -> r.set(carrier.resume)))
                 .build();
 
             doData(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
@@ -2754,6 +2777,11 @@ public final class A2aClientFactory implements A2aStreamFactory
                 }
 
                 expiry = null;
+                offerFeeds.remove(this);
+                offered.stream()
+                    .filter(carrier -> carrier.sink == null && carriers.get(carrier.pushId) == carrier)
+                    .forEach(pendingOffers::add);
+                offered.clear();
                 feeds.detach(binding.id);
             }
         }
@@ -4639,6 +4667,8 @@ public final class A2aClientFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
+            retractOffer();
+
             if (leaseId != NO_CANCEL_ID)
             {
                 signaler.cancel(leaseId);
@@ -4689,6 +4719,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             final A2aCallStream previous = sink;
 
             sink = attached;
+            retractOffer();
 
             if (previous != null && previous != attached)
             {
@@ -4707,7 +4738,19 @@ public final class A2aClientFactory implements A2aStreamFactory
             if (sink == detached)
             {
                 sink = null;
+
+                if (pushOf(detached.kind) && active())
+                {
+                    pendingOffers.add(this);
+                    offerFeeds.forEach(feed -> feed.offerPending());
+                }
             }
+        }
+
+        private void retractOffer()
+        {
+            pendingOffers.remove(this);
+            offerFeeds.forEach(feed -> feed.offered.remove(this));
         }
 
         void onPush(
@@ -4727,6 +4770,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             if (carriers.remove(pushId, this))
             {
+                retractOffer();
                 signaler.cancel(leaseId);
                 leaseId = NO_CANCEL_ID;
                 releaseRecords();
