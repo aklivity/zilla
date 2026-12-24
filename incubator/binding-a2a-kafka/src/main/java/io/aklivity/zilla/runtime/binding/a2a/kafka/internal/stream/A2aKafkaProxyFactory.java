@@ -2122,11 +2122,13 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     {
         fetchHeaders.visit(extension);
 
-        proxy.delegate.pushId = fetchHeaders.pushId;
+        final boolean marker = fetchHeaders.pushId != null;
+
+        proxy.delegate.pushId = marker && !fetchHeaders.pushId.isEmpty() ? fetchHeaders.pushId : null;
         proxy.decoder = decodeEventStart;
         proxy.delegate.doA2aBegin(traceId);
 
-        if (proxy.delegate.pushId == null)
+        if (!marker)
         {
             decodeEventStart(proxy, traceId, flags, payload, extension);
         }

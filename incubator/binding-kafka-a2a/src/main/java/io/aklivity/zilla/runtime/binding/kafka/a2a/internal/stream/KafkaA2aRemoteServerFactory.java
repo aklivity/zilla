@@ -36,6 +36,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.LongSupplier;
 import java.util.function.LongUnaryOperator;
 import java.util.regex.Pattern;
@@ -1066,6 +1067,11 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private String resume()
         {
             return String.join(RESUME_SEPARATOR, replyTo, correlationId, configId);
+        }
+
+        private boolean sends()
+        {
+            return configId != null && !pushing();
         }
 
         private boolean pushing()
@@ -2147,7 +2153,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             A2aClient delegate)
         {
             this.delegate = delegate;
-            this.leadingPushId = delegate.registeredPushId;
+            this.leadingPushId = delegate.sends() ? Objects.toString(delegate.registeredPushId, "") : null;
             this.originId = delegate.server.originId;
             this.routedId = delegate.server.routedId;
             this.initialId = supplyInitialId.applyAsLong(routedId);

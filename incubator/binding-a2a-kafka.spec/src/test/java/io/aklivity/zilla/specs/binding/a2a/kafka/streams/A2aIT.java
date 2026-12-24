@@ -332,4 +332,13 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.unregistered/client",
+        "${app}/send.message.inline.push.unregistered/server"})
+    public void shouldSendMessageInlinePushUnregistered() throws Exception
+    {
+        k3po.finish();
+    }
 }

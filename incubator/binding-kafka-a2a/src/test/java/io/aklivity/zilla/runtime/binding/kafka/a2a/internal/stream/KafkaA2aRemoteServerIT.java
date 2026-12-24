@@ -646,4 +646,14 @@ public class KafkaA2aRemoteServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.inline.push.unregistered/server",
+        "${app}/send.message.inline.push.unregistered/server"})
+    public void shouldSendMessageInlinePushUnregistered() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -305,4 +305,13 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.inline.push.unregistered/client",
+        "${kafka}/send.message.inline.push.unregistered/server"})
+    public void shouldSendMessageInlinePushUnregistered() throws Exception
+    {
+        k3po.finish();
+    }
 }
