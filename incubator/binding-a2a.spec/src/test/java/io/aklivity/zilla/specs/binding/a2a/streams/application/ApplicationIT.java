@@ -1558,6 +1558,24 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/push.offer.refused/client",
+        "${app}/push.offer.refused/server"})
+    public void shouldPushOfferRefused() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.offer.lost/client",
+        "${app}/push.offer.lost/server"})
+    public void shouldPushOfferLost() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/get.agent.card.feed/client",
         "${app}/get.agent.card.feed/server"})
     public void shouldGetAgentCardFeed() throws Exception

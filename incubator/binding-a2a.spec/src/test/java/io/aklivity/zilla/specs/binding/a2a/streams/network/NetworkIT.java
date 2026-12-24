@@ -47,6 +47,17 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/push.offer.refused/client",
+        "${net}/push.offer.refused/server"})
+    public void shouldGetTaskAfterPushOfferRefused() throws Exception
+    {
+        k3po.start();
+        k3po.notifyBarrier("REFUSED_3");
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/get.agent.card.guarded/client",
         "${net}/get.agent.card.guarded/server"})
     public void shouldGetAgentCardGuarded() throws Exception

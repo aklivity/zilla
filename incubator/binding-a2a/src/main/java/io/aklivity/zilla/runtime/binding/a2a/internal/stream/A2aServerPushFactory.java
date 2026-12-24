@@ -2339,11 +2339,13 @@ final class A2aServerPushFactory
             case EndFW.TYPE_ID:
                 final EndFW end = endRO.wrap(buffer, index, index + length);
                 state = StreamState.closeReply(state);
+                attempts = 0;
                 onClosed(end.traceId());
                 break;
             case AbortFW.TYPE_ID:
                 final AbortFW abort = abortRO.wrap(buffer, index, index + length);
                 state = StreamState.closeReply(state);
+                attempts = 0;
                 onClosed(abort.traceId());
                 break;
             case WindowFW.TYPE_ID:
@@ -2369,7 +2371,6 @@ final class A2aServerPushFactory
             replyAck = begin.acknowledge();
             replyMax = decodeMax;
             state = StreamState.openingReply(state);
-            attempts = 0;
 
             bindings.forEach(b -> abstainFromExpiry(b.id));
             doWindow(begin.traceId());

@@ -48,7 +48,10 @@ public class A2aServerIT
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(10, SECONDS));
 
+    private final A2aPushClock clock = new A2aPushClock();
+
     private final EngineRule engine = new EngineRule()
+        .clock(clock)
         .directory("target/zilla-itests")
         .countersBufferCapacity(8192)
         .configure("zilla.binding.a2a.push.reconnect", "PT0S")
@@ -1480,6 +1483,50 @@ public class A2aServerIT
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     public void shouldAttachPushOffer() throws Exception
     {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/push.offer.refused/client",
+        "${app}/push.offer.refused/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.engine.timer.wheel.tick.millis", value = "1")
+    @Configure(name = "zilla.binding.a2a.push.reconnect", value = "PT30S")
+    public void shouldBackOffRefusedPushOffer() throws Exception
+    {
+        clock.freeze();
+        k3po.start();
+        k3po.awaitBarrier("REFUSED_1");
+        clock.advanceBy(60L);
+        k3po.awaitBarrier("REFUSED_2");
+        clock.advanceBy(110L);
+        k3po.awaitBarrier("REFUSED_3");
+        clock.advanceBy(75L);
+        k3po.awaitBarrier("TASK_DONE");
+        clock.advanceBy(150L);
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/get.task/client",
+        "${app}/push.offer.lost/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.engine.timer.wheel.tick.millis", value = "1")
+    @Configure(name = "zilla.binding.a2a.push.reconnect", value = "PT30S")
+    public void shouldReconnectLostPushOffer() throws Exception
+    {
+        clock.freeze();
+        k3po.start();
+        k3po.awaitBarrier("REFUSED_1");
+        clock.advanceBy(60L);
+        k3po.awaitBarrier("REFUSED_2");
+        clock.advanceBy(110L);
+        k3po.awaitBarrier("LOST");
+        clock.advanceBy(60L);
         k3po.finish();
     }
 
