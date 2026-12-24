@@ -225,6 +225,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
     private final A2aConfiguration config;
     private final EngineContext context;
+    private final A2aPushFeeds feeds;
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
     private final MutableDirectBufferEx codecBuffer;
@@ -256,9 +257,11 @@ public final class A2aClientFactory implements A2aStreamFactory
 
     public A2aClientFactory(
         A2aConfiguration config,
-        EngineContext context)
+        EngineContext context,
+        A2aPushFeeds feeds)
     {
         this.config = config;
+        this.feeds = feeds;
         this.context = context;
         this.writeBuffer = context.writeBuffer();
         this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
@@ -887,7 +890,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         if (attached.pushStore != null && context.index() == 0)
         {
             pushExpirers.put(binding.id, new A2aPushExpirer(attached.pushStore, attached.idPrefix(),
-                attached.gonePrefix(), pushGoneTtl).attach());
+                attached.gonePrefix(), pushGoneTtl, () -> feeds.attached(attached.id)).attach());
         }
     }
 
@@ -943,16 +946,21 @@ public final class A2aClientFactory implements A2aStreamFactory
             final A2aBeginExFW beginEx = a2aBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
             final A2aClientRouteConfig route = beginEx != null ? binding.resolve(authorization) : null;
 
-            if (route != null)
+            if (route != null && beginEx.kind() == KIND_LIST_PUSH_NOTIFICATIONS)
+            {
+                newStream = binding.pushStore != null
+                    ? new A2aOfferFeed(sender, originId, routedId, initialId, binding)::onMessage
+                    : null;
+            }
+            else if (route != null)
             {
                 final int kind = beginEx.kind();
                 final A2aStream stream = switch (kind)
                 {
                 case KIND_GET_AGENT_CARD -> new A2aCardStream(sender, originId, routedId, initialId, route.id, binding);
-                case KIND_LIST_PUSH_NOTIFICATIONS -> null;
                 default -> new A2aCallStream(sender, originId, routedId, initialId, route.id, binding, kind);
                 };
-                newStream = stream != null ? stream::onAppMessage : null;
+                newStream = stream::onAppMessage;
             }
         }
 
@@ -2551,6 +2559,145 @@ public final class A2aClientFactory implements A2aStreamFactory
                 pushSlot = NO_SLOT;
                 pushSlotLimit = 0;
                 pushDelivered = 0;
+            }
+        }
+    }
+
+    private final class A2aOfferFeed
+    {
+        private final MessageConsumer sender;
+        private final long originId;
+        private final long routedId;
+        private final long initialId;
+        private final long replyId;
+        private final A2aClientBindingConfig binding;
+
+        private int state;
+        private long initialSeq;
+        private long initialAck;
+        private int initialMax;
+        private long replySeq;
+        private long replyAck;
+        private int replyMax;
+        private Closeable expiry;
+
+        A2aOfferFeed(
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            A2aClientBindingConfig binding)
+        {
+            this.sender = sender;
+            this.originId = originId;
+            this.routedId = routedId;
+            this.initialId = initialId;
+            this.replyId = supplyReplyId.applyAsLong(initialId);
+            this.binding = binding;
+        }
+
+        void onMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            switch (msgTypeId)
+            {
+            case BeginFW.TYPE_ID:
+                final BeginFW begin = beginRO.wrap(buffer, index, index + length);
+                onBegin(begin);
+                break;
+            case EndFW.TYPE_ID:
+                final EndFW end = endRO.wrap(buffer, index, index + length);
+                onEnd(end);
+                break;
+            case AbortFW.TYPE_ID:
+                final AbortFW abort = abortRO.wrap(buffer, index, index + length);
+                onAbort(abort);
+                break;
+            case WindowFW.TYPE_ID:
+                final WindowFW window = windowRO.wrap(buffer, index, index + length);
+                onWindow(window);
+                break;
+            case ResetFW.TYPE_ID:
+                final ResetFW reset = resetRO.wrap(buffer, index, index + length);
+                onReset(reset);
+                break;
+            default:
+                break;
+            }
+        }
+
+        private void onBegin(
+            BeginFW begin)
+        {
+            final long traceId = begin.traceId();
+
+            initialSeq = begin.sequence();
+            initialAck = begin.acknowledge();
+            state = StreamState.openingInitial(state);
+
+            feeds.attach(binding.id);
+            expiry = binding.pushStore.expire(binding.idPrefix(), (key, value) -> {});
+
+            state = StreamState.openingReply(state);
+            doBegin(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                traceId, begin.authorization(), affinity, null);
+            doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state,
+                initialMax = decodeMax, traceId, begin.authorization(), 0L, 0);
+        }
+
+        private void onEnd(
+            EndFW end)
+        {
+            state = StreamState.closeInitial(state);
+            doEnd(sender, originId, routedId, replyId, replySeq, replyAck, StreamState.closeReply(state), replyMax,
+                end.traceId(), end.authorization());
+            state = StreamState.closeReply(state);
+            cleanup();
+        }
+
+        private void onAbort(
+            AbortFW abort)
+        {
+            state = StreamState.closeInitial(state);
+            doAbort(sender, originId, routedId, replyId, replySeq, replyAck, StreamState.closeReply(state), replyMax,
+                abort.traceId(), abort.authorization());
+            state = StreamState.closeReply(state);
+            cleanup();
+        }
+
+        private void onWindow(
+            WindowFW window)
+        {
+            replyAck = window.acknowledge();
+            replyMax = window.maximum();
+            state = StreamState.openReply(state);
+        }
+
+        private void onReset(
+            ResetFW reset)
+        {
+            state = StreamState.closeReply(state);
+            cleanup();
+        }
+
+        private void cleanup()
+        {
+            if (expiry != null)
+            {
+                try
+                {
+                    expiry.close();
+                }
+                catch (IOException ex)
+                {
+                    LangUtil.rethrowUnchecked(ex);
+                }
+
+                expiry = null;
+                feeds.detach(binding.id);
             }
         }
     }

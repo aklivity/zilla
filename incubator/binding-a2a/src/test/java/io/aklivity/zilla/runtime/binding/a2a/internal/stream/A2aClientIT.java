@@ -705,6 +705,20 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.feed.yaml")
+    @Specification({
+        "${app}/push.offer.feed.attached/client"})
+    public void shouldStandDownGoneMarkerWhileFeedAttached() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("FEED_OPEN");
+        Thread.sleep(1200L);
+        k3po.notifyBarrier("CLOSE_FEED");
+        Thread.sleep(1500L);
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.detach.yaml")
     @Specification({
         "${app}/push.notification.abort/client",
@@ -715,10 +729,10 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.yaml")
+    @Configuration("client.yaml")
     @Specification({
         "${app}/list.push.notifications.rejected/client"})
-    public void shouldRejectListPushNotifications() throws Exception
+    public void shouldRejectListPushNotificationsWithoutPush() throws Exception
     {
         k3po.finish();
     }
