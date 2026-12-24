@@ -990,6 +990,16 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.inline.yaml")
     @Specification({
+        "${app}/send.message.push.inline.attach/client",
+        "${net}/discover.send.message.push.inline/server"})
+    public void shouldAttachPushInlineWhileSendOpen() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.yaml")
+    @Specification({
         "${app}/send.message.push.inline.create/client",
         "${net}/discover.send.message.push.inline.create/server"})
     public void shouldSendMessagePushInlineCreateFallback() throws Exception

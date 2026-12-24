@@ -992,6 +992,15 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/send.message.push.inline.attach/client",
+        "${app}/send.message.push.inline.attach/server"})
+    public void shouldAttachPushInlineWhileSendOpen() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.push.inline.streaming/client",
         "${app}/send.message.push.inline.streaming/server"})
     public void shouldSendMessagePushInlineStreaming() throws Exception

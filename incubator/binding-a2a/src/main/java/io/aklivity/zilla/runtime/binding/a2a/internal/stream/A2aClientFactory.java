@@ -5051,7 +5051,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             sink = attached;
             retractOffer();
 
-            if (previous != null && previous != attached)
+            if (previous != null && previous != attached && !messageOf(previous.kind))
             {
                 previous.cleanupApp(traceId, authorization);
             }
