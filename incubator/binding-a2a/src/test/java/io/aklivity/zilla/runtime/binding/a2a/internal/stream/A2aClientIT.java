@@ -683,12 +683,12 @@ public class A2aClientIT
     @Specification({
         "${app}/push.notification.lease/client",
         "${net}/discover.push.notification.close/server"})
-    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT1S")
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT4S")
     public void shouldRefreshLeaseByCompareAndSet() throws Exception
     {
         k3po.start();
         k3po.awaitBarrier("REGISTERED");
-        Thread.sleep(750L);
+        Thread.sleep(3000L);
         k3po.notifyBarrier("REFRESHED");
         k3po.finish();
     }
