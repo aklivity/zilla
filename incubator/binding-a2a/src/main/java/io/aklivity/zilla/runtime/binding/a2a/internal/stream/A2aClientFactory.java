@@ -62,9 +62,11 @@ import java.util.regex.Pattern;
 
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
+import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonException;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
+import jakarta.json.JsonString;
 import jakarta.json.JsonValue;
 import jakarta.json.stream.JsonParser;
 
@@ -113,6 +115,7 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.common.json.JsonEx;
 import io.aklivity.zilla.runtime.common.json.JsonParserEx;
+import io.aklivity.zilla.runtime.engine.EngineConfiguration;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
@@ -151,6 +154,9 @@ public final class A2aClientFactory implements A2aStreamFactory
     private static final String STATUS_OK = "200";
     private static final String STATUS_ACCEPTED = "202";
     private static final String STATUS_NOT_FOUND = "404";
+    private static final String CLIENT_NODE_KEY_PREFIX = "a2a/push/cli/node/";
+    private static final String CLIENT_MEMBERS_KEY_PREFIX = "a2a/push/cli/members/";
+    private static final String KEY_SEPARATOR = "/";
     private static final String STATUS_GONE = "410";
     private static final String STATUS_PAYLOAD_TOO_LARGE = "413";
     private static final String STATUS_SERVICE_UNAVAILABLE = "503";
@@ -229,6 +235,8 @@ public final class A2aClientFactory implements A2aStreamFactory
     private final A2aConfiguration config;
     private final EngineContext context;
     private final A2aPushFeeds feeds;
+    private final String instanceId;
+    private final Duration rebalanceInterval;
     private final DirectBufferEx emptyBuffer = new UnsafeBufferEx(new byte[0]);
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
@@ -285,6 +293,8 @@ public final class A2aClientFactory implements A2aStreamFactory
         this.pushLeaseTtl = config.pushLeaseTtl();
         this.pushGoneTtl = config.pushGoneTtl();
         this.pushReconnect = config.pushReconnect();
+        this.instanceId = new EngineConfiguration(config).nodeInstanceId();
+        this.rebalanceInterval = config.pushRebalanceInterval();
         this.httpTypeId = context.supplyTypeId(HTTP_TYPE_NAME);
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.decodeMax = decodePool.slotCapacity();
@@ -2587,6 +2597,8 @@ public final class A2aClientFactory implements A2aStreamFactory
         private int replyMax;
         private final Set<A2aCarrier> offered = new LinkedHashSet<>();
         private Closeable expiry;
+        private long rebalanceId = NO_CANCEL_ID;
+        private Runnable onJoined;
 
         A2aOfferFeed(
             MessageConsumer sender,
@@ -2654,7 +2666,178 @@ public final class A2aClientFactory implements A2aStreamFactory
                 traceId, begin.authorization(), affinity, null);
             doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state,
                 initialMax = decodeMax, traceId, begin.authorization(), 0L, 0);
+            join();
             offerPending();
+        }
+
+        private void join()
+        {
+            final String membersKey = CLIENT_MEMBERS_KEY_PREFIX + binding.qname;
+            final List<String> held = carriers.values().stream()
+                .filter(carrier -> carrier.binding == binding)
+                .map(carrier -> carrier.pushId)
+                .toList();
+
+            onJoined = this::evaluate;
+
+            updateRoster(binding.pushStore, membersKey, enrolling(List.of(rosterKeyOf(binding))), () ->
+                updateRoster(binding.pushStore, rosterKeyOf(binding), enrolling(held), () ->
+                {
+                    final Runnable joined = onJoined;
+
+                    onJoined = null;
+                    joined.run();
+                }));
+        }
+
+        private void leave()
+        {
+            if (offerFeeds.stream().noneMatch(feed -> feed.binding == binding))
+            {
+                updateRoster(binding.pushStore, CLIENT_MEMBERS_KEY_PREFIX + binding.qname,
+                    withdrawing(rosterKeyOf(binding)), () -> binding.pushStore.delete(rosterKeyOf(binding), deleted -> {}));
+            }
+        }
+
+        private void evaluate()
+        {
+            if (expiry != null && !rebalanceInterval.isZero())
+            {
+                binding.pushStore.get(CLIENT_MEMBERS_KEY_PREFIX + binding.qname, (key, value) ->
+                {
+                    final List<String> members = rosterOf(value).stream()
+                        .map(member -> ((JsonString) member).getString())
+                        .toList();
+
+                    if (expiry == null || members.size() < 2)
+                    {
+                        rearm();
+                    }
+                    else
+                    {
+                        binding.pushStore.get(members, rosters -> balance(members, rosters));
+                    }
+                });
+            }
+        }
+
+        private void balance(
+            List<String> members,
+            List<String> rosters)
+        {
+            final String mine = rosterKeyOf(binding);
+            int total = 0;
+            int held = 0;
+            int donorHeld = 0;
+            String donor = null;
+            JsonArray donated = JsonValue.EMPTY_JSON_ARRAY;
+
+            for (int i = 0; i < members.size(); i++)
+            {
+                final JsonArray roster = rosterOf(rosters.get(i));
+
+                total += roster.size();
+
+                if (mine.equals(members.get(i)))
+                {
+                    held = roster.size();
+                }
+                else if (roster.size() > donorHeld)
+                {
+                    donorHeld = roster.size();
+                    donor = members.get(i);
+                    donated = roster;
+                }
+            }
+
+            final int floor = total / members.size();
+            final int ceiling = (total + members.size() - 1) / members.size();
+
+            if (donor != null && held < floor && donorHeld > ceiling)
+            {
+                steal(donor, ((JsonString) donated.get(0)).getString());
+            }
+            else
+            {
+                rearm();
+            }
+        }
+
+        private void steal(
+            String donorRosterKey,
+            String pushId)
+        {
+            final String claimKey = binding.claimPrefix() + pushId;
+            final String idKey = binding.idPrefix() + pushId;
+
+            binding.pushStore.lock(claimKey, pushLeaseTtl, (lockKey, token) ->
+            {
+                if (token == null)
+                {
+                    rearm();
+                }
+                else
+                {
+                    binding.pushStore.get(idKey, (key, value) ->
+                    {
+                        final Runnable settled = () -> binding.pushStore.unlock(claimKey, token, unlocked -> rearm());
+                        final Runnable forfeited = () -> updateRoster(binding.pushStore, donorRosterKey,
+                            withdrawing(pushId), settled);
+                        final byte[] bytes = value != null ? value.getBytes(StandardCharsets.UTF_8) : null;
+                        final JsonObject record = bytes != null
+                            ? readValue(new UnsafeBufferEx(bytes), 0, bytes.length).asJsonObject()
+                            : null;
+
+                        if (record == null || record.getJsonNumber("affinity").longValue() == affinity)
+                        {
+                            forfeited.run();
+                        }
+                        else
+                        {
+                            final String rewritten = Json.createObjectBuilder(record).add("affinity", affinity)
+                                .build().toString();
+
+                            binding.pushStore.replace(idKey, value, rewritten, pushLeaseTtl, replaced ->
+                            {
+                                if (replaced)
+                                {
+                                    adopt(pushId, record, rewritten);
+                                    updateRoster(binding.pushStore, rosterKeyOf(binding), enrolling(List.of(pushId)),
+                                        () -> updateRoster(binding.pushStore, donorRosterKey, withdrawing(pushId), settled));
+                                }
+                                else
+                                {
+                                    forfeited.run();
+                                }
+                            });
+                        }
+                    });
+                }
+            });
+        }
+
+        private A2aCarrier adopt(
+            String pushId,
+            JsonObject record,
+            String rewritten)
+        {
+            final A2aCarrier carrier = new A2aCarrier(binding, pushId, record, rewritten);
+
+            carriers.put(pushId, carrier);
+            carrier.scheduleLeaseRefresh(context.supplyTraceId(), 0L);
+            pendingOffers.add(carrier);
+            offerPending();
+
+            return carrier;
+        }
+
+        private void rearm()
+        {
+            if (expiry != null)
+            {
+                rebalanceId = signaler.signalAt(context.clock().millis() + rebalanceInterval.toMillis(), 0,
+                    id -> evaluate());
+            }
         }
 
         private void onIdExpired(
@@ -2687,12 +2870,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 if (existing == null)
                 {
-                    final A2aCarrier carrier = new A2aCarrier(binding, pushId, record, rewritten);
-
-                    carriers.put(pushId, carrier);
-                    carrier.scheduleLeaseRefresh(context.supplyTraceId(), 0L);
-                    pendingOffers.add(carrier);
-                    offerPending();
+                    adopt(pushId, record, rewritten).enrol();
                 }
 
                 binding.pushStore.unlock(claimKey, token, unlocked -> {});
@@ -2777,7 +2955,23 @@ public final class A2aClientFactory implements A2aStreamFactory
                 }
 
                 expiry = null;
+
+                if (rebalanceId != NO_CANCEL_ID)
+                {
+                    signaler.cancel(rebalanceId);
+                    rebalanceId = NO_CANCEL_ID;
+                }
+
                 offerFeeds.remove(this);
+
+                if (onJoined != null)
+                {
+                    onJoined = this::leave;
+                }
+                else
+                {
+                    leave();
+                }
                 offered.stream()
                     .filter(carrier -> carrier.sink == null && carriers.get(carrier.pushId) == carrier)
                     .forEach(pendingOffers::add);
@@ -4448,6 +4642,105 @@ public final class A2aClientFactory implements A2aStreamFactory
         }
     }
 
+    private String rosterKeyOf(
+        A2aClientBindingConfig binding)
+    {
+        return CLIENT_NODE_KEY_PREFIX + binding.qname + KEY_SEPARATOR + instanceId + KEY_SEPARATOR + context.index();
+    }
+
+    private boolean rosterMaintained(
+        A2aClientBindingConfig binding)
+    {
+        return offerFeeds.stream().anyMatch(feed -> feed.binding == binding);
+    }
+
+    private void updateRoster(
+        StoreHandler store,
+        String key,
+        UnaryOperator<JsonArray> change,
+        Runnable completed)
+    {
+        store.get(key, (k, value) ->
+        {
+            final JsonArray current = rosterOf(value);
+            final JsonArray next = change.apply(current);
+
+            if (next.equals(current))
+            {
+                completed.run();
+            }
+            else if (value == null)
+            {
+                store.putIfAbsent(key, next.toString(), StoreHandler.NO_EXPIRY, existing ->
+                {
+                    if (existing == null)
+                    {
+                        completed.run();
+                    }
+                    else
+                    {
+                        updateRoster(store, key, change, completed);
+                    }
+                });
+            }
+            else
+            {
+                store.replace(key, value, next.toString(), StoreHandler.NO_EXPIRY, replaced ->
+                {
+                    if (replaced)
+                    {
+                        completed.run();
+                    }
+                    else
+                    {
+                        updateRoster(store, key, change, completed);
+                    }
+                });
+            }
+        });
+    }
+
+    private static JsonArray rosterOf(
+        String value)
+    {
+        JsonArray array = JsonValue.EMPTY_JSON_ARRAY;
+
+        if (value != null)
+        {
+            final byte[] bytes = value.getBytes(StandardCharsets.UTF_8);
+
+            array = readValue(new UnsafeBufferEx(bytes), 0, bytes.length).asJsonArray();
+        }
+
+        return array;
+    }
+
+    private static UnaryOperator<JsonArray> enrolling(
+        List<String> ids)
+    {
+        return roster ->
+        {
+            final JsonArrayBuilder next = Json.createArrayBuilder(roster);
+
+            ids.stream().filter(id -> !roster.contains(Json.createValue(id))).forEach(next::add);
+
+            return next.build();
+        };
+    }
+
+    private static UnaryOperator<JsonArray> withdrawing(
+        String id)
+    {
+        return roster ->
+        {
+            final JsonArrayBuilder next = Json.createArrayBuilder();
+
+            roster.stream().filter(item -> !Json.createValue(id).equals(item)).forEach(next::add);
+
+            return next.build();
+        };
+    }
+
     private record A2aAgentRequest(
         long resolvedId,
         A2aAgentInterface selected,
@@ -4648,6 +4941,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             long authorization)
         {
             retractOffer();
+            unenrol();
 
             if (leaseId != NO_CANCEL_ID)
             {
@@ -4727,6 +5021,22 @@ public final class A2aClientFactory implements A2aStreamFactory
             }
         }
 
+        private void enrol()
+        {
+            if (rosterMaintained(binding))
+            {
+                updateRoster(binding.pushStore, rosterKeyOf(binding), enrolling(List.of(pushId)), () -> {});
+            }
+        }
+
+        private void unenrol()
+        {
+            if (rosterMaintained(binding))
+            {
+                updateRoster(binding.pushStore, rosterKeyOf(binding), withdrawing(pushId), () -> {});
+            }
+        }
+
         private void retractOffer()
         {
             pendingOffers.remove(this);
@@ -4751,6 +5061,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             if (carriers.remove(pushId, this))
             {
                 retractOffer();
+                unenrol();
                 signaler.cancel(leaseId);
                 leaseId = NO_CANCEL_ID;
                 releaseRecords();
@@ -4878,6 +5189,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             long authorization)
         {
             carriers.put(pushId, this);
+            enrol();
             scheduleLeaseRefresh(traceId, authorization);
 
             if (sink != null && pushOf(sink.kind))
