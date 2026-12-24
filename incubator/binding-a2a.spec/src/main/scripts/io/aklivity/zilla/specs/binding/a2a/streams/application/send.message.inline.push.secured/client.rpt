@@ -66,8 +66,9 @@ read '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKIN
 read closed
 
 write close
+write notify SEND_CLOSED
 
-connect await FEED_REJECTED "zilla://streams/app0"
+connect await SEND_CLOSED "zilla://streams/app0"
         option zilla:window 8192
         option zilla:transmission "half-duplex"
         option zilla:authorization ${authorization}

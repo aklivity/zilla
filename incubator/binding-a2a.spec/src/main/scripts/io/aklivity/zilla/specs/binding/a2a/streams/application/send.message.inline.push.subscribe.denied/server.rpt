@@ -59,7 +59,8 @@ write flush
 
 write close
 
-read aborted
+read closed
+read notify SEND_CLOSED
 
 accepted
 
@@ -72,6 +73,8 @@ read zilla:begin.ext ${a2a:matchBeginEx()
                           .build()}
 
 connected
+
+write await SEND_CLOSED
 
 write zilla:reset.ext ${a2a:resetEx()
                            .typeId(zilla:id("a2a"))

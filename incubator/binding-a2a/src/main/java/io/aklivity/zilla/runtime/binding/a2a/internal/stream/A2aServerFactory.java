@@ -3242,6 +3242,10 @@ public final class A2aServerFactory implements A2aStreamFactory
                 {
                     completeReply(traceId, authorization, replying);
                 }
+                else
+                {
+                    completeRequest(traceId, authorization);
+                }
             }
         }
 
@@ -3255,6 +3259,13 @@ public final class A2aServerFactory implements A2aStreamFactory
                 replyEnd.end(this, traceId, authorization);
             }
 
+            completeRequest(traceId, authorization);
+        }
+
+        private void completeRequest(
+            long traceId,
+            long authorization)
+        {
             cleanupDecodeSlot();
             server.doDecodeEnd(traceId, authorization);
             doAppEnd(traceId, authorization);

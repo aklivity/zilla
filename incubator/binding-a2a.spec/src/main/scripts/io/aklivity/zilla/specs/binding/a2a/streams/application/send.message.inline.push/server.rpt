@@ -60,6 +60,7 @@ write flush
 write close
 
 read closed
+read notify SEND_CLOSED
 
 accepted
 
@@ -72,6 +73,8 @@ read zilla:begin.ext ${a2a:matchBeginEx()
                           .build()}
 
 connected
+
+write await SEND_CLOSED
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
