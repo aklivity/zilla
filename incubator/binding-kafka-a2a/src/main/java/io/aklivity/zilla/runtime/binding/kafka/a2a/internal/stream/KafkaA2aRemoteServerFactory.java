@@ -1155,6 +1155,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength)
+                    .configId(configId)
                     .resume(r -> r.set(NO_RESUME)));
             }
             else
@@ -1163,6 +1164,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     .agent(agent)
                     .extensions(extensions)
                     .contentLength(contentLength)
+                    .configId(configId)
                     .resume(r -> r.set(NO_RESUME)));
             }
 

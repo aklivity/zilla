@@ -626,4 +626,14 @@ public class KafkaA2aRemoteServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.inline.push/server",
+        "${app}/send.message.inline.push/server"})
+    public void shouldSendMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -323,4 +323,13 @@ public class A2aIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push/client",
+        "${app}/send.message.inline.push/server"})
+    public void shouldSendMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
 }

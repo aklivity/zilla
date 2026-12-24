@@ -194,6 +194,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.sendMessage().agent().asString(),
                     beginEx.sendMessage().extensions().asString(),
                     null,
+                    beginEx.sendMessage().configId().asString(),
                     beginEx.sendMessage().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
@@ -202,6 +203,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.getTask().agent().asString(),
                     beginEx.getTask().extensions().asString(),
                     beginEx.getTask().taskId().asString(),
+                    null,
                     beginEx.getTask().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
@@ -210,6 +212,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.cancelTask().agent().asString(),
                     beginEx.cancelTask().extensions().asString(),
                     beginEx.cancelTask().taskId().asString(),
+                    null,
                     beginEx.cancelTask().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
@@ -217,6 +220,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 newStream = newBodyOperation(binding, A2aKafkaOperation.LIST_TASKS,
                     beginEx.listTasks().agent().asString(),
                     beginEx.listTasks().extensions().asString(),
+                    null,
                     null,
                     beginEx.listTasks().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
@@ -226,6 +230,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.getTaskPushNotificationConfig().agent().asString(),
                     beginEx.getTaskPushNotificationConfig().extensions().asString(),
                     beginEx.getTaskPushNotificationConfig().taskId().asString(),
+                    null,
                     beginEx.getTaskPushNotificationConfig().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
@@ -234,6 +239,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.sendStreamingMessage().agent().asString(),
                     beginEx.sendStreamingMessage().extensions().asString(),
                     null,
+                    beginEx.sendStreamingMessage().configId().asString(),
                     beginEx.sendStreamingMessage().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
@@ -242,6 +248,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.subscribeToTask().agent().asString(),
                     beginEx.subscribeToTask().extensions().asString(),
                     beginEx.subscribeToTask().taskId().asString(),
+                    null,
                     beginEx.subscribeToTask().contentLength(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
@@ -269,6 +276,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         String agent,
         String extensions,
         String taskId,
+        String configId,
         int contentLength,
         MessageConsumer sender,
         long originId,
@@ -291,7 +299,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 .header(correlation.agent, agent)
                 .header(correlation.extensions, extensions != null && !extensions.isEmpty() ? extensions : null)
                 .header(correlation.replyTo, route.with.replyTo)
-                .header(correlation.correlationId, correlationId);
+                .header(correlation.correlationId, correlationId)
+                .header(correlation.configId, configId);
             final A2aKafkaRecord terminator = new A2aKafkaRecord(taskId != null ? taskId : correlationId)
                 .header(correlation.operation, operation.named)
                 .header(correlation.agent, agent)
