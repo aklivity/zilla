@@ -1413,4 +1413,59 @@ public class A2aServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.push.rebalance.yaml")
+    @Specification({
+        "${app}/push.subscribe/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT60S")
+    public void shouldStealPushRegistration() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.rebalance.balanced.yaml")
+    @Specification({
+        })
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT0.2S")
+    public void shouldKeepPushRegistrationsBalanced() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.rebalance.disabled.yaml")
+    @Specification({
+        })
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT0S")
+    public void shouldNotRebalancePushRegistrationsWhenDisabled() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.rebalance.ticks.yaml")
+    @Specification({
+        "${app}/push.rebalance/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.rebalance.interval", value = "PT0.2S")
+    public void shouldStealPushRegistrationsOnEachTick() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.takeover.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.takeover/client",
+        "${app}/create.task.push.notification.config.takeover/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldSurrenderPushOwnershipOnOwnerChange() throws Exception
+    {
+        k3po.finish();
+    }
 }
