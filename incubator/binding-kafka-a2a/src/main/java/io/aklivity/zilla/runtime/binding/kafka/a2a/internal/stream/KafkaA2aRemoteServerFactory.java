@@ -94,6 +94,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private static final String OPERATION_PUSH_NOTIFICATION = "PushNotification";
     private static final String RESUME_SEPARATOR = "|";
     private static final String HEADER_NAME_ZILLA_STATUS = "zilla:status";
+    private static final String HEADER_NAME_ZILLA_PUSH_ID = "zilla:push-id";
     private static final String HEADER_NAME_ZILLA_MESSAGE = "zilla:message";
     private static final String STATUS_OK = "0";
     private static final String OPERATION_GET_TASK = "GetTask";
@@ -118,6 +119,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private final ResetFW resetRO = new ResetFW();
     private final ExtensionFW extensionRO = new ExtensionFW();
     private final A2aAbortExFW a2aAbortExRO = new A2aAbortExFW();
+    private final A2aBeginExFW a2aBeginExRO = new A2aBeginExFW();
     private final A2aDataExFW a2aDataExRO = new A2aDataExFW();
     private final A2aResetExFW a2aResetExRO = new A2aResetExFW();
     private final KafkaDataExFW kafkaDataExRO = new KafkaDataExFW();
@@ -505,12 +507,27 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         {
             final String[] parts = resume.split(Pattern.quote(RESUME_SEPARATOR), 3);
 
-            if (parts.length == 3 && !streams.containsKey(parts[1]))
+            if (parts.length == 3)
+            {
+                attachPush(traceId, pushId, agent, taskId, parts[0], parts[1], parts[2]);
+            }
+        }
+
+        private void attachPush(
+            long traceId,
+            String pushId,
+            String agent,
+            String taskId,
+            String replyTo,
+            String correlationId,
+            String configId)
+        {
+            if (!streams.containsKey(correlationId))
             {
                 final A2aClient client = new A2aClient(this, OPERATION_PUSH_NOTIFICATION, agent, null, taskId,
-                    parts[0], parts[1], parts[2], null, -1, 0L, 0, pushId);
+                    replyTo, correlationId, configId, null, -1, 0L, 0, pushId);
 
-                streams.put(parts[1], client);
+                streams.put(correlationId, client);
                 client.doA2aBegin(traceId, 0L);
             }
         }
@@ -936,6 +953,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private MessageConsumer a2a;
         private long sessionId = GuardHandler.NOT_AUTHORIZED;
         private KafkaProducer producer;
+        private String registeredPushId;
         private long initialId;
         private long replyId;
         private int state;
@@ -1410,6 +1428,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             assert replyAck <= replySeq;
 
+            registeredPushId = pushIdOf(begin.extension());
+
             if (streaming())
             {
                 replyDecoder = decodeReplyEvent;
@@ -1590,6 +1610,23 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             deauthorizeSession();
         }
 
+        private String pushIdOf(
+            OctetsFW extension)
+        {
+            final A2aBeginExFW beginEx = configId != null && extension.sizeof() > 0
+                ? a2aBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit())
+                : null;
+
+            final String id = beginEx == null ? null : switch (beginEx.kind())
+            {
+            case A2aBeginExFW.KIND_SEND_MESSAGE -> beginEx.sendMessage().pushId().asString();
+            case A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE -> beginEx.sendStreamingMessage().pushId().asString();
+            default -> null;
+            };
+
+            return id != null && !id.isEmpty() ? id : null;
+        }
+
         private void onA2aEnd(
             EndFW end)
         {
@@ -1622,6 +1659,11 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             {
                 producer = new KafkaProducer(this);
                 producer.doKafkaBegin(traceId, authorization);
+            }
+
+            if (registeredPushId != null)
+            {
+                server.attachPush(traceId, registeredPushId, agent, replyEvent.taskId(), replyTo, correlationId, configId);
             }
         }
 
@@ -2089,6 +2131,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private int produced;
         private String markerStatus;
         private String markerMessage;
+        private String leadingPushId;
 
         private long initialSeq;
         private long initialAck;
@@ -2104,6 +2147,7 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             A2aClient delegate)
         {
             this.delegate = delegate;
+            this.leadingPushId = delegate.registeredPushId;
             this.originId = delegate.server.originId;
             this.routedId = delegate.server.routedId;
             this.initialId = supplyInitialId.applyAsLong(routedId);
@@ -2178,6 +2222,35 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
             state = StreamState.closingInitial(state);
 
             flushKafkaMarker(traceId, authorization);
+        }
+
+        private void flushKafkaPushMarker(
+            long traceId,
+            long authorization)
+        {
+            if (initialMax - (int) (initialSeq - initialAck) >= initialPad)
+            {
+                final KafkaA2aRecord record = new KafkaA2aRecord(delegate.correlationId)
+                    .header(delegate.server.correlation.correlationId, delegate.correlationId)
+                    .header(HEADER_NAME_ZILLA_PUSH_ID, leadingPushId);
+
+                final Flyweight extension = kafkaDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(kafkaTypeId)
+                    .merged(m -> m.produce(mp -> mp
+                        .deferred(0)
+                        .timestamp(clock.millis())
+                        .partition(p -> p.partitionId(-1).partitionOffset(-1))
+                        .key(record::key)
+                        .headers(record::headers)))
+                    .build();
+
+                leadingPushId = null;
+
+                doData(kafka, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization, INIT | FIN, initialBud, initialPad, emptyRO.buffer(), 0, 0, extension);
+
+                initialSeq += initialPad;
+            }
         }
 
         private void flushKafkaMarker(
@@ -2442,15 +2515,20 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
 
             assert initialAck <= initialSeq;
 
-            if (markerStatus != null)
+            if (leadingPushId != null)
+            {
+                flushKafkaPushMarker(traceId, authorization);
+            }
+
+            if (leadingPushId == null && markerStatus != null)
             {
                 flushKafkaMarker(traceId, authorization);
             }
-            else if (delegate.streaming())
+            else if (leadingPushId == null && delegate.streaming())
             {
                 delegate.onProduceWindow(traceId, authorization);
             }
-            else
+            else if (leadingPushId == null)
             {
                 flushKafkaData(traceId, authorization);
             }

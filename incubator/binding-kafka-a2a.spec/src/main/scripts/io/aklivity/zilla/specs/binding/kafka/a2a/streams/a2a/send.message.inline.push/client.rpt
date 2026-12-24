@@ -34,7 +34,12 @@ connected
 
 write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
-read zilla:begin.ext
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .sendMessage()
+                              .pushId("push-1")
+                              .build()
+                          .build()}
 
 write close
 
@@ -49,3 +54,22 @@ read zilla:data.ext ${a2a:matchDataEx()
 read '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
 
 read closed
+
+read notify REPLIED
+
+connect await REPLIED "zilla://streams/a2a0"
+        option zilla:window 8192
+        option zilla:transmission "half-duplex"
+        option zilla:authorization ${authorization}
+
+write zilla:begin.ext ${a2a:beginEx()
+                          .typeId(zilla:id("a2a"))
+                          .pushNotification()
+                              .agent("weather")
+                              .taskId("t-1")
+                              .pushId("push-1")
+                              .resume("a2a-replies|corr-1|cfg-1")
+                              .build()
+                          .build()}
+
+connected
