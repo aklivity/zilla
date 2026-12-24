@@ -1295,9 +1295,9 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.callback.consumed/client",
-        "${app}/push.callback.consumed/server"})
-    public void shouldMarkRetainedCallbackConsumedAfterRedirectedDelivery() throws Exception
+        "${app}/push.callback.redirected/client",
+        "${app}/push.callback.redirected/server"})
+    public void shouldDeliverRedirectedCallback() throws Exception
     {
         k3po.finish();
     }

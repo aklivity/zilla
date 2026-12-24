@@ -3153,6 +3153,10 @@ public final class A2aClientFactory implements A2aStreamFactory
                     {
                         doReject(traceId, authorization, STATUS_UNAUTHORIZED);
                     }
+                    else if (decodedOwner != affinity && redirectedId == 0L)
+                    {
+                        redirectToOwner(traceId, authorization);
+                    }
                     else if (contentLength < 0 || contentLength > decodeMax)
                     {
                         doReject(traceId, authorization, STATUS_PAYLOAD_TOO_LARGE);
@@ -3242,11 +3246,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             final boolean terminal = terminalOf(stateOf(status));
             final A2aCarrier carrier = carriers.get(id);
 
-            if (decodedOwner != affinity && redirectedId == 0L)
-            {
-                retain(traceId, authorization, payload, terminal, () -> onRetainedRedirect(traceId, authorization));
-            }
-            else if (carrier != null && carrier.available())
+            if (carrier != null && carrier.available())
             {
                 carrier.onPush(traceId, authorization, decodePool.buffer(decodeSlot), 0, requestReceived, this);
             }
@@ -3258,7 +3258,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             cleanupDecodeSlot();
         }
 
-        private void onRetainedRedirect(
+        private void redirectToOwner(
             long traceId,
             long authorization)
         {
@@ -3361,11 +3361,6 @@ public final class A2aClientFactory implements A2aStreamFactory
             long authorization)
         {
             doResponse(traceId, authorization, STATUS_ACCEPTED);
-
-            if (redirectedId != 0L)
-            {
-                markConsumed(binding, id, decodedTimestamp, () -> {});
-            }
         }
 
         private void doResponse(

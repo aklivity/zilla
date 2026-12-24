@@ -1156,11 +1156,11 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.consumed.yaml")
+    @Configuration("client.push.redirected.yaml")
     @Specification({
-        "${app}/push.callback.consumed/client",
+        "${app}/push.callback.redirected/client",
         "${net}/discover.push.notification.detached/server"})
-    public void shouldMarkRetainedCallbackConsumedAfterRedirectedDelivery() throws Exception
+    public void shouldDeliverRedirectedCallback() throws Exception
     {
         k3po.finish();
     }
