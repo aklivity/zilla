@@ -24,6 +24,10 @@ stores:
         a2a/push/idx//t-1/-: '["c-1"]'
         a2a/push/pid/test:net0/5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e: a2a/push/cfg//t-1/-/c-1
       assertions:
+        - op: putIfAbsent
+          key: a2a/push/members/test:net0
+          value: '["a2a/push/node/test:net0/node-1/0"]'
+          ttl: PT2562047788015H12M55.807S
         - op: delete
           key: a2a/push/pid/test:net0/5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e
         - op: delete
@@ -31,7 +35,7 @@ stores:
         - op: delete
           key: a2a/push/idx//t-1/-
         - op: put
-          key: a2a/push/node/node-1/0
+          key: a2a/push/node/test:net0/node-1/0
           value: '[]'
           ttl: PT2562047788015H12M55.807S
 bindings:

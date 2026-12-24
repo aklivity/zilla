@@ -24,6 +24,7 @@ import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_GONE_TTL;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_ID;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_LEASE_TTL;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_REBALANCE_INTERVAL;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 
@@ -86,6 +87,15 @@ public class A2aConfigurationTest
 
         assertThat(configuration.pushDeliveryRetries(), equalTo(2));
         assertThat(configuration.pushDeliveryBackoff(), equalTo(Duration.ofSeconds(1)));
+    }
+
+    @Test
+    public void shouldDefaultPushRebalanceInterval()
+    {
+        final A2aConfiguration configuration = new A2aConfiguration(new Configuration());
+
+        assertThat(A2A_PUSH_REBALANCE_INTERVAL.name(), equalTo("zilla.binding.a2a.push.rebalance.interval"));
+        assertThat(configuration.pushRebalanceInterval(), equalTo(Duration.ofSeconds(60)));
     }
 
     @Test

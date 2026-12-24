@@ -37,7 +37,19 @@ stores:
         a2a/push/idx//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9: '["c-2"]'
         a2a/push/cfg//t-2/-/c-1: '{"id":"c-1","agent":"","taskId":"t-2","scopedConfigId":"e055f6acb7c87e78b513ea6c08779ad3c168269fcc5ef1f9cb5ce95fe403f195","url":"https://client.example.com/legacy","token":"tok-1","scheme":"Bearer","credentials":"cred-1","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
         a2a/push/idx//t-2/-: '["c-1"]'
-      assertions: []
+      assertions:
+        - op: putIfAbsent
+          key: a2a/push/members/test:net0
+          value: '["a2a/push/node/test:net0/node-1/0"]'
+          ttl: PT2562047788015H12M55.807S
+        - op: putIfAbsent
+          key: a2a/push/members/test:net3
+          value: '["a2a/push/node/test:net3/node-1/0"]'
+          ttl: PT2562047788015H12M55.807S
+        - op: putIfAbsent
+          key: a2a/push/members/test:net4
+          value: '["a2a/push/node/test:net4/node-1/0"]'
+          ttl: PT2562047788015H12M55.807S
 bindings:
   net0:
     type: a2a
