@@ -12,7 +12,29 @@ guards:
           e: AQAB
           alg: RS256
           kid: example
+stores:
+  push_store:
+    type: memory
 bindings:
+  west_tcp_server:
+    type: tcp
+    kind: server
+    options:
+      host: 0.0.0.0
+      port:
+        - 7121
+    routes:
+      - when:
+          - port: 7121
+        exit: west_http_server
+  west_http_server:
+    type: http
+    kind: server
+    routes:
+      - when:
+          - headers:
+              :path: /agents/push/*
+        exit: west_weather_client
   west_kafka_a2a_remote_server:
     type: kafka-a2a
     kind: remote_server
@@ -29,6 +51,15 @@ bindings:
     routes:
       - when:
           - reply-to: a2a-replies
+            operation:
+              - SendMessage
+              - SendStreamingMessage
+              - GetTask
+              - ListTasks
+              - CancelTask
+              - SubscribeToTask
+              - GetTaskPushNotificationConfig
+              - PushNotification
         exit: west_weather_client
   west_weather_client:
     type: a2a
@@ -38,6 +69,10 @@ bindings:
       authorization:
         authn_jwt:
           credentials: "Bearer {credentials}"
+      push:
+        url: http://zilla-agent.examples.dev:7121/agents/push
+        path: /agents/push
+        store: push_store
     exit: sys:http_client
   kafka_cache_client:
     type: kafka

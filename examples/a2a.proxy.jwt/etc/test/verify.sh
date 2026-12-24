@@ -8,6 +8,8 @@ FAIL_FAST=${FAIL_FAST:-1}
 
 EXIT=0
 ENDPOINT="http://zilla:7119/a2a"
+WEBHOOK="http://webhook:8080"
+CALLBACK="http://zilla:7119/agents/push"
 WEATHER_AGENT="http://weather-agent:8080"
 TRAVEL_AGENT="http://travel-agent:8080"
 CLIENTS=/work/clients
@@ -24,7 +26,12 @@ check() {
 }
 
 mint() {
-  node "$CLIENTS/mint.mjs" "$1"
+  node "$CLIENTS/mint.mjs" "$1" $2
+}
+
+call() {
+  # call <slug> <token> <method> <params>
+  send "$1" "$2" '{"jsonrpc":"2.0","id":1,"method":"'"$3"'","params":'"$4"'}'
 }
 
 BODY='{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"hello"}]}}}'
@@ -49,6 +56,8 @@ JWT_WEATHER=$(mint "agents:weather")
 JWT_TRAVEL=$(mint "agents:travel")
 JWT_BOTH=$(mint "agents:weather agents:travel")
 JWT_NO_SCOPE=$(mint "profile")
+JWT_ALICE=$(mint "agents:weather" alice)
+JWT_BOB=$(mint "agents:weather" bob)
 
 # WHEN: a caller presents the token scoped to the weather agent
 # THEN: the weather agent answers; wait for the gateway to come up first
@@ -152,6 +161,107 @@ OUTPUT=$(card weather "$JWT_WEATHER")
 echo "$OUTPUT"
 [ "$(status_of "$OUTPUT")" = "200" ] && echo "$OUTPUT" | grep -q '"name":"Weather Agent"'
 check $? "the agent card is served with a scoped token"
+
+# WHEN: a caller with the weather scope reads the agent card
+# THEN: the card advertises push notifications
+OUTPUT=$(card weather "$JWT_WEATHER")
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"pushNotifications":true'
+check $? "the weather agent card advertises push notifications"
+
+# WHEN: alice sends a message with an inline push configuration
+# THEN: the task starts working, and the webhook receives the completed state with the registered token
+OUTPUT=$(call weather "$JWT_ALICE" SendMessage '{"message":{"messageId":"m-5","role":"ROLE_USER","parts":[{"text":"notify: forecast"}]},"configuration":{"taskPushNotificationConfig":{"url":"http://webhook:8080/hook","token":"tok-inline"}}}')
+echo "$OUTPUT"
+INLINE_TASK_ID=$(echo "$OUTPUT" | sed -E 's/.*"task":\{"id":"([^"]*)".*/\1/' | tail -1)
+echo INLINE_TASK_ID="$INLINE_TASK_ID"
+[ "$(status_of "$OUTPUT")" = "200" ] && echo "$OUTPUT" | grep -q "TASK_STATE_WORKING"
+check $? "SendMessage with an inline push configuration and a scoped token starts a working task"
+
+completed_pushed() {
+  RECEIVED=$(curl -sS --max-time 5 "$WEBHOOK/received")
+  echo "$RECEIVED" | grep "^tok-inline " | grep "\"taskId\":\"$INLINE_TASK_ID\"" | grep -q "TASK_STATE_COMPLETED"
+}
+retry_until 10 1 completed_pushed
+echo "$RECEIVED"
+completed_pushed
+check $? "the webhook receives the completed state of the task with the registered token"
+
+# WHEN: alice registers a webhook for a working task
+# THEN: only alice can read, list or delete it
+OUTPUT=$(call weather "$JWT_ALICE" SendMessage '{"message":{"messageId":"m-6","role":"ROLE_USER","parts":[{"text":"work: long running"}]}}')
+echo "$OUTPUT"
+PUSH_TASK_ID=$(echo "$OUTPUT" | sed -E 's/.*"task":\{"id":"([^"]*)".*/\1/' | tail -1)
+echo PUSH_TASK_ID="$PUSH_TASK_ID"
+
+OUTPUT=$(call weather "$JWT_ALICE" CreateTaskPushNotificationConfig '{"taskId":"'"$PUSH_TASK_ID"'","configId":"c-1","config":{"url":"http://webhook:8080/hook","token":"tok-alice"}}')
+echo "$OUTPUT"
+[ "$(status_of "$OUTPUT")" = "200" ] && echo "$OUTPUT" | grep -q '"id":"c-1"' && echo "$OUTPUT" | grep -q "\"taskId\":\"$PUSH_TASK_ID\""
+check $? "CreateTaskPushNotificationConfig registers a webhook for alice"
+
+OUTPUT=$(call weather "$JWT_ALICE" GetTaskPushNotificationConfig '{"taskId":"'"$PUSH_TASK_ID"'","id":"c-1"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"id":"c-1"' && echo "$OUTPUT" | grep -q '"token":"tok-alice"'
+check $? "alice reads her registered webhook"
+
+OUTPUT=$(call weather "$JWT_ALICE" ListTaskPushNotificationConfigs '{"taskId":"'"$PUSH_TASK_ID"'"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"id":"c-1"'
+check $? "alice lists her registered webhook"
+
+OUTPUT=$(call weather "$JWT_BOB" GetTaskPushNotificationConfig '{"taskId":"'"$PUSH_TASK_ID"'","id":"c-1"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"token":"tok-alice"'
+[ $? -ne 0 ]
+check $? "bob cannot read the webhook alice registered"
+
+OUTPUT=$(call weather "$JWT_BOB" ListTaskPushNotificationConfigs '{"taskId":"'"$PUSH_TASK_ID"'"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"id":"c-1"'
+[ $? -ne 0 ]
+check $? "bob does not see the webhook alice registered in his list"
+
+OUTPUT=$(call weather "$JWT_BOB" DeleteTaskPushNotificationConfig '{"taskId":"'"$PUSH_TASK_ID"'","id":"c-1"}')
+echo "$OUTPUT"
+OUTPUT=$(call weather "$JWT_ALICE" GetTaskPushNotificationConfig '{"taskId":"'"$PUSH_TASK_ID"'","id":"c-1"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"token":"tok-alice"'
+check $? "a delete by bob leaves the webhook alice registered in place"
+
+OUTPUT=$(call weather "" CreateTaskPushNotificationConfig '{"taskId":"'"$PUSH_TASK_ID"'","configId":"c-9","config":{"url":"http://webhook:8080/hook","token":"tok-anon"}}')
+echo "$OUTPUT"
+[ "$(status_of "$OUTPUT")" = "401" ]
+check $? "a push configuration request with no token is rejected with 401"
+
+# WHEN: alice cancels the task
+# THEN: the webhook receives the canceled state with the token alice registered
+OUTPUT=$(call weather "$JWT_ALICE" CancelTask '{"id":"'"$PUSH_TASK_ID"'"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q "TASK_STATE_CANCELED"
+check $? "CancelTask cancels the task with a registered webhook"
+
+canceled_pushed() {
+  RECEIVED=$(curl -sS --max-time 5 "$WEBHOOK/received")
+  echo "$RECEIVED" | grep "^tok-alice " | grep "\"taskId\":\"$PUSH_TASK_ID\"" | grep -q "TASK_STATE_CANCELED"
+}
+retry_until 10 1 canceled_pushed
+echo "$RECEIVED"
+canceled_pushed
+check $? "the webhook receives the canceled state of the task with the token alice registered"
+
+# WHEN: the agent calls back without a token
+# THEN: the callback path is not guarded; the gateway answers for the unknown registration instead of challenging
+OUTPUT=$(curl -sS -i --max-time 10 -X POST "$CALLBACK/unknown" -H 'content-type: application/a2a+json' \
+  -d '{"statusUpdate":{"taskId":"t","status":{"state":"TASK_STATE_COMPLETED"}}}')
+echo "$OUTPUT"
+[ "$(status_of "$OUTPUT")" = "404" ]
+check $? "the push callback path is reachable without a token"
+
+# WHEN: a caller sends an inline push configuration to an agent without push notifications
+OUTPUT=$(call travel "$JWT_TRAVEL" SendMessage '{"message":{"messageId":"m-7","role":"ROLE_USER","parts":[{"text":"hello"}]},"configuration":{"taskPushNotificationConfig":{"url":"http://webhook:8080/hook","token":"tok-travel"}}}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"code":-32003'
+check $? "an inline push configuration is refused for an agent without push notifications"
 
 # WHEN: the calls above have reached the agents through the guarded clients
 # THEN: each agent recorded the caller's own JWT as its Authorization header, and
