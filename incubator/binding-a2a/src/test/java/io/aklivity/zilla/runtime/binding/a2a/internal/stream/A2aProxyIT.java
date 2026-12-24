@@ -476,4 +476,111 @@ public class A2aProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.routes.yaml")
+    @Specification({
+        "${app}/list.push.notifications.fanout/client",
+        "${app}/list.push.notifications.fanout/server"})
+    @ScriptProperty({
+        "serverAddress \"zilla://streams/app1\"",
+        "peerAddress \"zilla://streams/app2\""})
+    public void shouldListPushNotificationsFanout() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.yaml")
+    @Specification({
+        "${app}/list.push.notifications.agent/client",
+        "${app}/list.push.notifications.agent/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
+    public void shouldListPushNotificationsAgent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.yaml")
+    @Specification({
+        "${app}/list.push.notifications.route.reset/client",
+        "${app}/list.push.notifications.route.reset/server"})
+    @ScriptProperty({
+        "serverAddress \"zilla://streams/app1\"",
+        "peerAddress \"zilla://streams/app2\""})
+    public void shouldListPushNotificationsRouteReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/list.push.notifications.reset/client",
+        "${app}/list.push.notifications.reset/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldListPushNotificationsReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.yaml")
+    @Specification({
+        "${app}/list.push.notifications.reset.all/client",
+        "${app}/list.push.notifications.reset.all/server"})
+    @ScriptProperty({
+        "serverAddress \"zilla://streams/app1\"",
+        "peerAddress \"zilla://streams/app2\""})
+    public void shouldListPushNotificationsResetAll() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.yaml")
+    @Specification({
+        "${app}/list.push.notifications.agent.not.found/client"})
+    public void shouldListPushNotificationsAgentNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.yaml")
+    @Specification({
+        "${app}/list.push.notifications.ended/client",
+        "${app}/list.push.notifications.ended/server"})
+    @ScriptProperty({
+        "serverAddress \"zilla://streams/app1\"",
+        "peerAddress \"zilla://streams/app2\""})
+    public void shouldListPushNotificationsEnded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.yaml")
+    @Specification({
+        "${app}/list.push.notifications.upstream.reset/client",
+        "${app}/list.push.notifications.upstream.reset/server"})
+    @ScriptProperty({
+        "serverAddress \"zilla://streams/app1\"",
+        "peerAddress \"zilla://streams/app2\""})
+    public void shouldListPushNotificationsUpstreamReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/list.push.notifications.window/client",
+        "${app}/list.push.notifications.window/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldListPushNotificationsWindow() throws Exception
+    {
+        k3po.finish();
+    }
 }

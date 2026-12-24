@@ -1600,4 +1600,40 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/list.push.notifications.agent/client",
+        "${app}/list.push.notifications.agent/server"})
+    public void shouldListPushNotificationsAgent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/list.push.notifications.reset/client",
+        "${app}/list.push.notifications.reset/server"})
+    public void shouldListPushNotificationsReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/list.push.notifications.agent.not.found/client",
+        "${app}/list.push.notifications.agent.not.found/server"})
+    public void shouldListPushNotificationsAgentNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/list.push.notifications.window/client",
+        "${app}/list.push.notifications.window/server"})
+    public void shouldListPushNotificationsWindow() throws Exception
+    {
+        k3po.finish();
+    }
 }
