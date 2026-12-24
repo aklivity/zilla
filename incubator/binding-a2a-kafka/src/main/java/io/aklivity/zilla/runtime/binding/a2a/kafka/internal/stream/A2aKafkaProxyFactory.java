@@ -107,6 +107,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     private final A2aKafkaFetchHeaderHelper fetchHeaders = new A2aKafkaFetchHeaderHelper();
 
     private final KafkaReplyDecoder decodePushMarker = this::decodePushMarker;
+    private final KafkaReplyDecoder decodePushResume = this::decodePushResume;
     private final KafkaReplyDecoder decodeEventStart = this::decodeEventStart;
     private final KafkaReplyDecoder decodeEventFragment = this::decodeEventFragment;
     private final KafkaReplyDecoder decodeEventIgnore = this::decodeEventIgnore;
@@ -766,6 +767,11 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             return false;
         }
 
+        protected boolean replaysPushId()
+        {
+            return false;
+        }
+
         protected void doA2aData(
             long traceId,
             int flags,
@@ -1330,6 +1336,12 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         {
             super(binding, sender, originId, routedId, initialId, resolvedId, authorization, affinity,
                 taskId, operation, with, request, terminator, reply, correlationId);
+        }
+
+        @Override
+        protected boolean replaysPushId()
+        {
+            return true;
         }
 
         @Override
@@ -1981,6 +1993,11 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             }
             else
             {
+                if (delegate.replaysPushId())
+                {
+                    decoder = decodePushResume;
+                }
+
                 flushKafkaWindow(traceId);
                 delegate.doA2aBegin(traceId);
             }
@@ -2129,6 +2146,23 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         proxy.delegate.doA2aBegin(traceId);
 
         if (!marker)
+        {
+            decodeEventStart(proxy, traceId, flags, payload, extension);
+        }
+    }
+
+    private void decodePushResume(
+        KafkaReplyProxy proxy,
+        long traceId,
+        int flags,
+        OctetsFW payload,
+        OctetsFW extension)
+    {
+        fetchHeaders.visit(extension);
+
+        proxy.decoder = decodeEventStart;
+
+        if (fetchHeaders.pushId == null)
         {
             decodeEventStart(proxy, traceId, flags, payload, extension);
         }
