@@ -226,6 +226,7 @@ public final class A2aClientFactory implements A2aStreamFactory
     private final A2aConfiguration config;
     private final EngineContext context;
     private final A2aPushFeeds feeds;
+    private final DirectBufferEx emptyBuffer = new UnsafeBufferEx(new byte[0]);
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
     private final MutableDirectBufferEx codecBuffer;
@@ -2639,13 +2640,69 @@ public final class A2aClientFactory implements A2aStreamFactory
             state = StreamState.openingInitial(state);
 
             feeds.attach(binding.id);
-            expiry = binding.pushStore.expire(binding.idPrefix(), (key, value) -> {});
+            expiry = binding.pushStore.expire(binding.idPrefix(), this::onIdExpired);
 
             state = StreamState.openingReply(state);
             doBegin(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
                 traceId, begin.authorization(), affinity, null);
             doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state,
                 initialMax = decodeMax, traceId, begin.authorization(), 0L, 0);
+        }
+
+        private void onIdExpired(
+            String key,
+            String value)
+        {
+            final String pushId = key.substring(binding.idPrefix().length());
+            final String claimKey = binding.claimPrefix() + pushId;
+
+            binding.pushStore.lock(claimKey, pushLeaseTtl, (lockKey, token) ->
+            {
+                if (token != null)
+                {
+                    claim(pushId, claimKey, token, value);
+                }
+            });
+        }
+
+        private void claim(
+            String pushId,
+            String claimKey,
+            String token,
+            String expired)
+        {
+            final byte[] bytes = expired.getBytes(StandardCharsets.UTF_8);
+            final JsonObject record = readValue(new UnsafeBufferEx(bytes), 0, bytes.length).asJsonObject();
+            final String rewritten = Json.createObjectBuilder(record).add("affinity", affinity).build().toString();
+
+            binding.pushStore.putIfAbsent(binding.idPrefix() + pushId, rewritten, pushLeaseTtl, existing ->
+            {
+                if (existing == null)
+                {
+                    final A2aCarrier carrier = new A2aCarrier(binding, pushId, record, rewritten);
+
+                    carriers.put(pushId, carrier);
+                    carrier.scheduleLeaseRefresh(context.supplyTraceId(), 0L);
+                    offer(pushId, record, carrier.resume);
+                }
+
+                binding.pushStore.unlock(claimKey, token, unlocked -> {});
+            });
+        }
+
+        private void offer(
+            String pushId,
+            JsonObject record,
+            byte[] resume)
+        {
+            final A2aDataExFW dataEx = a2aDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(a2aTypeId)
+                .pushOffer(o -> o.pushId(pushId).agent(record.getString("agent", ""))
+                    .taskId(record.getString("taskId", "")).resume(r -> r.set(resume)))
+                .build();
+
+            doData(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                context.supplyTraceId(), 0L, COMPLETE, 0L, 0, emptyBuffer, 0, 0, dataEx);
         }
 
         private void onEnd(
@@ -4363,16 +4420,22 @@ public final class A2aClientFactory implements A2aStreamFactory
         }
     }
 
+    private record A2aAgentRequest(
+        long resolvedId,
+        A2aAgentInterface selected,
+        String extensions,
+        String authorization)
+    {
+    }
+
     private final class A2aCarrier
     {
         private final A2aClientBindingConfig binding;
-        private final long resolvedId;
-        private final A2aAgentInterface selected;
-        private final String extensions;
+        private final A2aAgentRequest request;
         private final String agent;
-        private final String pushAuthorization;
         private final String pushId;
         private final String pushToken;
+        private final String tokenHash;
         private final byte[] resume;
 
         private String taskId;
@@ -4390,14 +4453,31 @@ public final class A2aClientFactory implements A2aStreamFactory
             this.sink = sink;
             this.resume = resume;
             this.binding = sink.binding;
-            this.resolvedId = sink.resolvedId;
-            this.selected = sink.selected;
-            this.extensions = sink.extensions;
+            this.request = new A2aAgentRequest(sink.resolvedId, sink.selected, sink.extensions, sink.authorizationHeader());
             this.agent = sink.agent;
             this.taskId = taskId;
-            this.pushAuthorization = sink.authorizationHeader();
             this.pushId = A2aPushScopedId.pushId(binding.identity(sink.authorization), sink.configId);
             this.pushToken = supplyPushId.get();
+            this.tokenHash = A2aPushScopedId.tokenHash(pushToken);
+        }
+
+        A2aCarrier(
+            A2aClientBindingConfig binding,
+            String pushId,
+            JsonObject record,
+            String registeredRecord)
+        {
+            this.binding = binding;
+            this.request = null;
+            this.pushId = pushId;
+            this.pushToken = null;
+            this.agent = record.getString("agent", "");
+            this.taskId = record.getString("taskId", null);
+            this.tokenHash = record.getString("tokenHash");
+            this.resume = record.containsKey("resume")
+                ? Base64.getDecoder().decode(record.getString("resume"))
+                : NO_RESUME;
+            this.registeredRecord = registeredRecord;
         }
 
         void doIntent(
@@ -4529,7 +4609,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             doRequest(traceId, authorization, A2aOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG,
                 Json.createObjectBuilder().add("taskId", taskId).add("id", pushId).build(), null);
 
-            if (pushOf(sink.kind))
+            if (sink != null && pushOf(sink.kind))
             {
                 sink.onCarrierDeleted(traceId, authorization);
             }
@@ -4642,13 +4722,17 @@ public final class A2aClientFactory implements A2aStreamFactory
             JsonObject params,
             PushRegistration registration)
         {
-            requestEncoder.wrap(codecBuffer, 0).method(operation.method());
-            requestEncoder.params().raw(requestParamsOf(operation, new A2aRequestParams(null, params),
-                selected.tenant).toString());
-            requestEncoder.end();
+            if (request != null)
+            {
+                requestEncoder.wrap(codecBuffer, 0).method(operation.method());
+                requestEncoder.params().raw(requestParamsOf(operation, new A2aRequestParams(null, params),
+                    request.selected().tenant).toString());
+                requestEncoder.end();
 
-            new HttpPushStream(binding.id, resolvedId, selected, extensions, pushAuthorization, registration)
-                .doEncodeRequest(traceId, authorization, codecBuffer, requestEncoder.limit());
+                new HttpPushStream(binding.id, request.resolvedId(), request.selected(), request.extensions(),
+                    request.authorization(), registration)
+                    .doEncodeRequest(traceId, authorization, codecBuffer, requestEncoder.limit());
+            }
         }
 
         private void onRegistration(
@@ -4732,7 +4816,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 record.add("taskId", taskId);
             }
 
-            record.add("tokenHash", A2aPushScopedId.tokenHash(pushToken));
+            record.add("tokenHash", tokenHash);
 
             if (resume.length > 0)
             {

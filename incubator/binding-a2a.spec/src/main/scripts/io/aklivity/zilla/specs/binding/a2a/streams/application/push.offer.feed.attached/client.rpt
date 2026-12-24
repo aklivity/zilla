@@ -33,6 +33,16 @@ write flush
 
 read notify FEED_OPEN
 
+read zilla:data.ext ${a2a:matchDataEx()
+                         .typeId(zilla:id("a2a"))
+                         .pushOffer()
+                             .pushId("a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1a1")
+                             .agent("weather")
+                             .taskId("t-1")
+                             .build()
+                         .build()}
+read zilla:data.empty
+
 write await CLOSE_FEED
 
 write close
