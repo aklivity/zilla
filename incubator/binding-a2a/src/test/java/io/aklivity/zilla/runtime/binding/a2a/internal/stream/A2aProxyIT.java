@@ -583,4 +583,30 @@ public class A2aProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.routes.yaml")
+    @Specification({
+        "${app}/list.push.notifications.credit/client",
+        "${app}/list.push.notifications.credit/server"})
+    @ScriptProperty({
+        "serverAddress \"zilla://streams/app1\"",
+        "peerAddress \"zilla://streams/app2\""})
+    public void shouldListPushNotificationsShareReplyCredit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.yaml")
+    @Specification({
+        "${app}/list.push.notifications.rotate/client",
+        "${app}/list.push.notifications.rotate/server"})
+    @ScriptProperty({
+        "serverAddress \"zilla://streams/app1\"",
+        "peerAddress \"zilla://streams/app2\""})
+    public void shouldListPushNotificationsRotateReplyCredit() throws Exception
+    {
+        k3po.finish();
+    }
 }

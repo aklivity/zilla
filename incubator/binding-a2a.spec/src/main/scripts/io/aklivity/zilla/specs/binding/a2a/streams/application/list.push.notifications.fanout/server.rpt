@@ -19,6 +19,7 @@ property serverAddress "zilla://streams/app0"
 
 accept ${serverAddress}
        option zilla:window 8192
+       option zilla:throttle "none"
        option zilla:transmission "half-duplex"
        option zilla:authorization ${authorization}
 
@@ -48,6 +49,7 @@ property peerAddress "zilla://streams/app0"
 
 accept ${peerAddress}
        option zilla:window 8192
+       option zilla:throttle "none"
        option zilla:transmission "half-duplex"
        option zilla:authorization ${authorization}
 

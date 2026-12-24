@@ -1260,6 +1260,8 @@ public final class A2aProxyFactory implements A2aStreamFactory
     {
         private final List<A2aFeedClient> clients;
 
+        private int turn;
+
         A2aFeedServer(
             MessageConsumer sender,
             long originId,
@@ -1308,7 +1310,7 @@ public final class A2aProxyFactory implements A2aStreamFactory
             int padding,
             int capabilities)
         {
-            clients.forEach(client -> client.doNetWindow(traceId, authorization, budgetId, padding, capabilities));
+            doNetWindow(traceId, authorization, capabilities);
         }
 
         @Override
@@ -1321,7 +1323,6 @@ public final class A2aProxyFactory implements A2aStreamFactory
         }
 
         void onNetBegin(
-            A2aFeedClient client,
             long traceId,
             long authorization,
             OctetsFW extension)
@@ -1333,7 +1334,33 @@ public final class A2aProxyFactory implements A2aStreamFactory
 
             if (StreamState.replyOpened(state))
             {
-                client.doNetWindow(traceId, authorization, replyBud, replyPad, 0);
+                doNetWindow(traceId, authorization, 0);
+            }
+        }
+
+        private void doNetWindow(
+            long traceId,
+            long authorization,
+            int capabilities)
+        {
+            final int total = clients.size();
+            int unallocated = replyMax - (int)(replySeq - replyAck) - clients.stream().mapToInt(A2aFeedClient::credit).sum();
+
+            for (int offset = 0; offset < total; offset++)
+            {
+                final int index = (turn + offset) % total;
+                final A2aFeedClient client = clients.get(index);
+
+                if (client.replying())
+                {
+                    client.doNetWindow(traceId, authorization, replyBud, replyPad, unallocated, capabilities);
+
+                    if (unallocated > 0)
+                    {
+                        turn = (index + 1) % total;
+                        unallocated = 0;
+                    }
+                }
             }
         }
 
@@ -1435,6 +1462,16 @@ public final class A2aProxyFactory implements A2aStreamFactory
             return StreamState.replyClosed(state);
         }
 
+        boolean replying()
+        {
+            return StreamState.replyOpened(state) && !StreamState.replyClosed(state);
+        }
+
+        int credit()
+        {
+            return replying() ? replyMax - (int)(replySeq - replyAck) : 0;
+        }
+
         void doNetBegin(
             long traceId,
             long authorization,
@@ -1484,16 +1521,14 @@ public final class A2aProxyFactory implements A2aStreamFactory
             long authorization,
             long budgetId,
             int padding,
+            int unallocated,
             int capabilities)
         {
-            if (StreamState.replyOpened(state) && !StreamState.replyClosed(state))
-            {
-                replyAck = replySeq;
-                replyMax = server.replyMax;
+            replyMax = credit() + unallocated;
+            replyAck = replySeq;
 
-                doWindow(net, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
-                    traceId, authorization, budgetId, padding, capabilities);
-            }
+            doWindow(net, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                traceId, authorization, budgetId, padding, capabilities);
         }
 
         void doNetReset(
@@ -1520,7 +1555,7 @@ public final class A2aProxyFactory implements A2aStreamFactory
             case BeginFW.TYPE_ID:
                 final BeginFW begin = beginRO.wrap(buffer, index, index + length);
                 state = StreamState.openReply(state);
-                server.onNetBegin(this, begin.traceId(), begin.authorization(), begin.extension());
+                server.onNetBegin(begin.traceId(), begin.authorization(), begin.extension());
                 break;
             case DataFW.TYPE_ID:
                 final DataFW data = dataRO.wrap(buffer, index, index + length);
