@@ -140,6 +140,17 @@ public class A2aProxyIT
     @Configuration("proxy.yaml")
     @Specification({
         "${app}/get.task/client",
+        "${app}/get.task.redirect/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldRedirectGetTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/get.task/client",
         "${app}/get.task/server"})
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
     public void shouldGetTask() throws Exception

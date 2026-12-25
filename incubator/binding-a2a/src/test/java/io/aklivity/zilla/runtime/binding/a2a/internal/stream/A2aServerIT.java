@@ -542,6 +542,16 @@ public class A2aServerIT
     @Configuration("server.push.exit.yaml")
     @Specification({
         "${net}/create.task.push.notification.config/client",
+        "${app}/push.notification.redirect/server"})
+    public void shouldRedirectPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.exit.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config/client",
         "${app}/create.task.push.notification.config.subscribe/server"})
     public void shouldCreateTaskPushNotificationConfig() throws Exception
     {
