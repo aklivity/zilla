@@ -852,6 +852,63 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.retain.yaml")
+    @Specification({
+        "${app}/push.callback.retained/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldRetainCallbackWithoutSink() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.retain.stale.yaml")
+    @Specification({
+        "${app}/push.callback.retained.stale/client"})
+    public void shouldNotOverwriteNewerRetainedCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.retain.terminal.yaml")
+    @Specification({
+        "${app}/push.callback.retained.terminal/client"})
+    public void shouldMarkGoneOnTerminalRetainedCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.retain.equal.yaml")
+    @Specification({
+        "${app}/push.callback.retained.terminal/client"})
+    public void shouldRetainTerminalCallbackOverEqualTimestamp() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.consumed.yaml")
+    @Specification({
+        "${app}/push.callback.consumed/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldMarkRetainedCallbackConsumedAfterRedirectedDelivery() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.oversized.yaml")
+    @Configure(name = "zilla.engine.buffer.slot.capacity", value = "1024")
+    @Specification({
+        "${app}/push.callback.oversized/client"})
+    public void shouldRejectOversizedCallbackWithoutRetaining() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.static.yaml")
     @Specification({
         "${app}/push.notification.close/client",
