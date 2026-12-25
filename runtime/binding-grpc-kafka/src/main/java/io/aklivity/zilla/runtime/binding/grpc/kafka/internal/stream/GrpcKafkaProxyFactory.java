@@ -480,7 +480,10 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
 
             assert initialAck <= initialSeq;
 
-            fetch.doKafkaEnd(traceId, authorization);
+            if (StreamState.replyOpening(fetch.state))
+            {
+                fetch.doKafkaEnd(traceId, authorization);
+            }
         }
 
         private void onGrpcAbort(
@@ -949,6 +952,11 @@ public final class GrpcKafkaProxyFactory implements GrpcKafkaStreamFactory
             replySeq = sequence;
             replyAck = acknowledge;
             state = StreamState.openingReply(state);
+
+            if (StreamState.initialClosed(delegate.state))
+            {
+                doKafkaEnd(traceId, authorization);
+            }
 
             assert replyAck <= replySeq;
 
