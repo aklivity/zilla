@@ -27,14 +27,22 @@ accepted
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
                           .sendMessage()
-                              .contentLength(123)
+                              .agent("weather")
+                              .contentLength(104)
+                              .configId("39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1")
                               .build()
                           .build()}
 
 connected
 
-read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{}}'
+read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .sendMessage()
+                               .pushId("74af38305778132d800e87a4743a31a901a9002d54d9e29ccb97223d88bfdf6b")
+                               .build()
+                           .build()}
 write flush
 
 write zilla:data.ext ${a2a:dataEx()
@@ -57,7 +65,9 @@ accepted
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
                           .pushNotification()
+                              .agent("weather")
                               .taskId("t-1")
+                              .pushId("74af38305778132d800e87a4743a31a901a9002d54d9e29ccb97223d88bfdf6b")
                               .build()
                           .build()}
 
@@ -66,40 +76,9 @@ connected
 write zilla:reset.ext ${a2a:resetEx()
                            .typeId(zilla:id("a2a"))
                            .error()
-                               .code(-32004)
-                               .message("Task is in a terminal state")
+                               .code(-32001)
+                               .message("Task not found")
                                .build()
                            .build()}
 
 read abort
-
-accepted
-
-read zilla:begin.ext ${a2a:matchBeginEx()
-                          .typeId(zilla:id("a2a"))
-                          .getTask()
-                              .taskId("t-1")
-                              .contentLength(12)
-                              .build()
-                          .build()}
-
-connected
-
-read '{"id":"t-1"}'
-
-write flush
-
-write zilla:data.ext ${a2a:dataEx()
-                          .typeId(zilla:id("a2a"))
-                          .task()
-                              .taskId("t-1")
-                              .contextId("c-1")
-                              .state("COMPLETED")
-                              .build()
-                          .build()}
-write '{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}'
-write flush
-
-write close
-
-read closed

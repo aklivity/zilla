@@ -28,6 +28,7 @@ read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
                           .sendMessage()
                               .contentLength(123)
+                              .configId("39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1")
                               .build()
                           .build()}
 
@@ -35,6 +36,12 @@ connected
 
 read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{}}'
 
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .sendMessage()
+                               .pushId("5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e")
+                               .build()
+                           .build()}
 write flush
 
 write zilla:data.ext ${a2a:dataEx()
@@ -50,7 +57,7 @@ write flush
 
 write close
 
-read closed
+read aborted
 
 accepted
 
@@ -58,6 +65,7 @@ read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
                           .pushNotification()
                               .taskId("t-1")
+                              .pushId("5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e")
                               .build()
                           .build()}
 

@@ -791,6 +791,16 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.inline.failed.yaml")
+    @Specification({
+        "${app}/send.message.push.inline.failed/client",
+        "${net}/discover.send.message.push.inline.failed/server"})
+    public void shouldSendMessagePushInlineFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.inline.message.yaml")
     @Specification({
         "${app}/send.message.push.inline.message/client",
