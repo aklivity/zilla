@@ -48,6 +48,7 @@ public final class A2aAgentCardParser
         String itemTenant = null;
         String capabilityKey = null;
         boolean streaming = false;
+        boolean pushNotifications = false;
         int depth = 0;
 
         while (parser.hasNext())
@@ -94,6 +95,7 @@ public final class A2aAgentCardParser
                 break;
             case VALUE_TRUE:
                 streaming |= depth == 2 && "capabilities".equals(topKey) && "streaming".equals(capabilityKey);
+                pushNotifications |= depth == 2 && "capabilities".equals(topKey) && "pushNotifications".equals(capabilityKey);
                 break;
             case VALUE_STRING:
                 final String value = parser.getString();
@@ -134,6 +136,6 @@ public final class A2aAgentCardParser
         supported.forEach(s -> interfaces.add(new A2aAgentInterface(s.url, s.binding,
             s.version != null ? s.version : DEFAULT_VERSION, s.tenant)));
 
-        return new A2aAgentCard(streaming, interfaces, skills);
+        return new A2aAgentCard(streaming, pushNotifications, interfaces, skills);
     }
 }

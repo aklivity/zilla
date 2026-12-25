@@ -1575,4 +1575,32 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.card.dropped/client",
+        "${net}/discover.push.notification.card.dropped/server"})
+    public void shouldDiscoverPushNotificationCardDropped() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.delete.card.dropped/client",
+        "${net}/discover.push.notification.delete.card.dropped/server"})
+    public void shouldDiscoverPushNotificationDeleteCardDropped() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/get.agent.card.push.withheld/client",
+        "${net}/get.agent.card.push.withheld/server"})
+    public void shouldGetAgentCardPushWithheld() throws Exception
+    {
+        k3po.finish();
+    }
 }
