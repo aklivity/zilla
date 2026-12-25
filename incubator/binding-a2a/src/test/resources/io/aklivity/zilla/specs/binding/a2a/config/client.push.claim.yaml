@@ -26,9 +26,24 @@ stores:
         a2a/push/id/test:app0/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3: PT0.5S
       assertions:
         - op: putIfAbsent
+          key: a2a/push/cli/members/test:app0
+          value: '["a2a/push/cli/node/test:app0/node-1/0"]'
+          ttl: PT2562047788015H12M55.807S
+        - op: putIfAbsent
           key: a2a/push/id/test:app0/c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3
           value: '{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","resume":"cmVzdW1lLTE=","affinity":0}'
           ttl: PT30S
+        - op: putIfAbsent
+          key: a2a/push/cli/node/test:app0/node-1/0
+          value: '["c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3c3"]'
+          ttl: PT2562047788015H12M55.807S
+        - op: replace
+          key: a2a/push/cli/members/test:app0
+          expected: '["a2a/push/cli/node/test:app0/node-1/0"]'
+          value: '[]'
+          ttl: PT2562047788015H12M55.807S
+        - op: delete
+          key: a2a/push/cli/node/test:app0/node-1/0
 bindings:
   app0:
     type: a2a
