@@ -967,6 +967,16 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.busy.yaml")
+    @Specification({
+        "${app}/push.notification.busy/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldRetainCallbackWhileSinkBusy() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.static.yaml")
     @Specification({
         "${app}/push.notification.close/client",

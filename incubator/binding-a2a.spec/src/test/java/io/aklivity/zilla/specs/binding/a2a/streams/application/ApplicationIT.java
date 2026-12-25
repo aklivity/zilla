@@ -1428,4 +1428,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.busy/client",
+        "${app}/push.notification.busy/server"})
+    public void shouldRetainCallbackWhileSinkBusy() throws Exception
+    {
+        k3po.finish();
+    }
 }
