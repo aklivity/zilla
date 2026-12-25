@@ -587,6 +587,24 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/send.streaming.message.unsupported/client",
+        "${app}/send.streaming.message.unsupported/server"})
+    public void shouldSendStreamingMessageUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task.unsupported/client",
+        "${app}/subscribe.to.task.unsupported/server"})
+    public void shouldSubscribeToTaskUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/version.unsupported/client",
         "${app}/version.unsupported/server"})
     public void shouldVersionUnsupported() throws Exception
