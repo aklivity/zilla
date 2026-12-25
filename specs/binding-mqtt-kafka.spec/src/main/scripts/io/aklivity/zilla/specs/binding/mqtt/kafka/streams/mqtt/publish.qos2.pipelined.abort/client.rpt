@@ -81,5 +81,4 @@ write zilla:data.ext ${mqtt:dataEx()
 write "message2"
 write flush
 write abort
-write notify SENT_ABORT
 read aborted

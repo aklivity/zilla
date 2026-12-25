@@ -331,6 +331,8 @@ read zilla:begin.ext ${kafka:matchBeginEx()
 
 connected
 
+# the offsets are committed only after kafka acknowledged the message
+read await ACKNOWLEDGED_MESSAGE_ONE
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -349,6 +351,7 @@ read ${mqtt_kafka:sessionOffsets()
             .build()}
 
 read option zilla:ack 140
+read notify COMMITTED_ONE
 
 
 accepted
@@ -382,6 +385,7 @@ write advise zilla:flush ${kafka:flushEx()
                                   .build()
                               .build()}
 
+read option zilla:flags "init fin"
 read zilla:data.ext ${kafka:matchDataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
@@ -399,3 +403,4 @@ read zilla:data.ext ${kafka:matchDataEx()
                            .build()}
 read "message"
 read option zilla:ack 8192
+read notify ACKNOWLEDGED_MESSAGE_ONE
