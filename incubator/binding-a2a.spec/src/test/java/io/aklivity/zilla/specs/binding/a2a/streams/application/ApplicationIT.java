@@ -992,6 +992,15 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/send.message.push.inline.attach/client",
+        "${app}/send.message.push.inline.attach/server"})
+    public void shouldAttachPushInlineWhileSendOpen() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.push.inline.streaming/client",
         "${app}/send.message.push.inline.streaming/server"})
     public void shouldSendMessagePushInlineStreaming() throws Exception
@@ -1077,6 +1086,15 @@ public class ApplicationIT
         "${app}/send.message.inline.push/client",
         "${app}/send.message.inline.push/server"})
     public void shouldSendMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.resume/client",
+        "${app}/send.message.inline.push.resume/server"})
+    public void shouldSendMessageInlinePushResume() throws Exception
     {
         k3po.finish();
     }
@@ -1286,9 +1304,9 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.callback.consumed/client",
-        "${app}/push.callback.consumed/server"})
-    public void shouldMarkRetainedCallbackConsumedAfterRedirectedDelivery() throws Exception
+        "${app}/push.callback.redirected/client",
+        "${app}/push.callback.redirected/server"})
+    public void shouldDeliverRedirectedCallback() throws Exception
     {
         k3po.finish();
     }
@@ -1549,6 +1567,24 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/push.offer.refused/client",
+        "${app}/push.offer.refused/server"})
+    public void shouldPushOfferRefused() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.offer.lost/client",
+        "${app}/push.offer.lost/server"})
+    public void shouldPushOfferLost() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/get.agent.card.feed/client",
         "${app}/get.agent.card.feed/server"})
     public void shouldGetAgentCardFeed() throws Exception
@@ -1588,6 +1624,42 @@ public class ApplicationIT
         "${app}/push.rebalance/client",
         "${app}/push.rebalance/server"})
     public void shouldPushRebalance() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/list.push.notifications.agent/client",
+        "${app}/list.push.notifications.agent/server"})
+    public void shouldListPushNotificationsAgent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/list.push.notifications.reset/client",
+        "${app}/list.push.notifications.reset/server"})
+    public void shouldListPushNotificationsReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/list.push.notifications.agent.not.found/client",
+        "${app}/list.push.notifications.agent.not.found/server"})
+    public void shouldListPushNotificationsAgentNotFound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/list.push.notifications.window/client",
+        "${app}/list.push.notifications.window/server"})
+    public void shouldListPushNotificationsWindow() throws Exception
     {
         k3po.finish();
     }

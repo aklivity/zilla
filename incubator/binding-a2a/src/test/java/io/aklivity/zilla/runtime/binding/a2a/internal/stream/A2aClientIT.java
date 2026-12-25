@@ -990,6 +990,16 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.inline.yaml")
     @Specification({
+        "${app}/send.message.push.inline.attach/client",
+        "${net}/discover.send.message.push.inline/server"})
+    public void shouldAttachPushInlineWhileSendOpen() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.inline.yaml")
+    @Specification({
         "${app}/send.message.push.inline.create/client",
         "${net}/discover.send.message.push.inline.create/server"})
     public void shouldSendMessagePushInlineCreateFallback() throws Exception
@@ -1146,11 +1156,11 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.consumed.yaml")
+    @Configuration("client.push.redirected.yaml")
     @Specification({
-        "${app}/push.callback.consumed/client",
+        "${app}/push.callback.redirected/client",
         "${net}/discover.push.notification.detached/server"})
-    public void shouldMarkRetainedCallbackConsumedAfterRedirectedDelivery() throws Exception
+    public void shouldDeliverRedirectedCallback() throws Exception
     {
         k3po.finish();
     }

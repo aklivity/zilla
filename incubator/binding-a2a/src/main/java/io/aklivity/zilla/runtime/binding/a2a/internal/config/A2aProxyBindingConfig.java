@@ -14,7 +14,9 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal.config;
 
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
 
 import io.aklivity.zilla.config.binding.a2a.A2aCacheConfig;
@@ -121,5 +123,21 @@ public final class A2aProxyBindingConfig
         }
 
         return resolution;
+    }
+
+    public List<A2aProxyRouteConfig> exitsOf(
+        String agent)
+    {
+        final Map<Long, A2aProxyRouteConfig> exits = new LinkedHashMap<>();
+
+        for (A2aProxyRouteConfig route : routes)
+        {
+            if (agent == null || route.matches(agent))
+            {
+                exits.putIfAbsent(route.id, route);
+            }
+        }
+
+        return List.copyOf(exits.values());
     }
 }

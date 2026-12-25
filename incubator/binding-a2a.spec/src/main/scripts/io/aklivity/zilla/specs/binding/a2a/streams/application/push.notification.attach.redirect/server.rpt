@@ -35,4 +35,4 @@ read zilla:begin.ext ${a2a:matchBeginEx()
 
 connected
 
-write advised zilla:redirect 0x0000000000000001L
+read advise zilla:redirect 0x0000000000000001L

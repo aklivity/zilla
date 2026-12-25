@@ -33,6 +33,7 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
 
 import java.nio.charset.StandardCharsets;
+import java.util.List;
 import java.util.function.LongUnaryOperator;
 
 import org.agrona.collections.Long2ObjectHashMap;
@@ -212,6 +213,10 @@ public final class A2aProxyFactory implements A2aStreamFactory
                 {
                     newStream = discovery.newStream(beginEx, begin, sender);
                 }
+                else if (beginEx.kind() == KIND_LIST_PUSH_NOTIFICATIONS)
+                {
+                    newStream = newFeedStream(binding, agent, sender, originId, routedId, initialId)::onAppMessage;
+                }
                 else
                 {
                     final A2aProxyResolution resolution = switch (beginEx.kind())
@@ -297,6 +302,21 @@ public final class A2aProxyFactory implements A2aStreamFactory
         final A2aCardHydrate hydrate = new A2aCardHydrate(entry, authorization, sink);
         hydrate.doNetBegin(context.supplyTraceId());
         return () -> hydrate.doNetAbort(context.supplyTraceId());
+    }
+
+    private A2aProxyStream newFeedStream(
+        A2aProxyBindingConfig binding,
+        String agent,
+        MessageConsumer sender,
+        long originId,
+        long routedId,
+        long initialId)
+    {
+        final List<A2aProxyRouteConfig> exits = binding.exitsOf(agent);
+
+        return exits.isEmpty()
+            ? new A2aRejectServer(sender, originId, routedId, initialId, binding.resolveByAgent(agent))
+            : new A2aFeedServer(sender, originId, routedId, initialId, exits);
     }
 
     private abstract class A2aProxyStream
@@ -1229,6 +1249,347 @@ public final class A2aProxyFactory implements A2aStreamFactory
                 final ResetFW reset = resetRO.wrap(buffer, index, index + length);
                 state = StreamState.closeInitial(state);
                 server.onNetReset(reset.traceId(), reset.authorization(), reset.extension());
+                break;
+            default:
+                break;
+            }
+        }
+    }
+
+    private final class A2aFeedServer extends A2aProxyStream
+    {
+        private final List<A2aFeedClient> clients;
+
+        private int turn;
+
+        A2aFeedServer(
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            List<A2aProxyRouteConfig> exits)
+        {
+            super(sender, originId, routedId, initialId);
+            this.clients = exits.stream()
+                .map(exit -> new A2aFeedClient(this, routedId, exit.id))
+                .toList();
+        }
+
+        @Override
+        void onAppBegin(
+            long traceId,
+            long authorization,
+            OctetsFW extension)
+        {
+            clients.forEach(client -> client.doNetBegin(traceId, authorization, extension));
+        }
+
+        @Override
+        void onAppEnded(
+            long traceId,
+            long authorization,
+            OctetsFW extension)
+        {
+            clients.forEach(client -> client.doNetEnd(traceId, authorization, extension));
+        }
+
+        @Override
+        void onAppAborted(
+            long traceId,
+            long authorization,
+            OctetsFW extension)
+        {
+            clients.forEach(client -> client.doNetAbort(traceId, authorization, extension));
+        }
+
+        @Override
+        void onAppWindowed(
+            long traceId,
+            long authorization,
+            long budgetId,
+            int padding,
+            int capabilities)
+        {
+            doNetWindow(traceId, authorization, capabilities);
+        }
+
+        @Override
+        void onAppResetted(
+            long traceId,
+            long authorization,
+            OctetsFW extension)
+        {
+            clients.forEach(client -> client.doNetReset(traceId, authorization, extension));
+        }
+
+        void onNetBegin(
+            long traceId,
+            long authorization,
+            OctetsFW extension)
+        {
+            if (!StreamState.replyOpening(state))
+            {
+                doAppBegin(traceId, authorization, extension);
+            }
+
+            if (StreamState.replyOpened(state))
+            {
+                doNetWindow(traceId, authorization, 0);
+            }
+        }
+
+        private void doNetWindow(
+            long traceId,
+            long authorization,
+            int capabilities)
+        {
+            final int total = clients.size();
+            int unallocated = replyMax - (int)(replySeq - replyAck) - clients.stream().mapToInt(A2aFeedClient::credit).sum();
+
+            for (int offset = 0; offset < total; offset++)
+            {
+                final int index = (turn + offset) % total;
+                final A2aFeedClient client = clients.get(index);
+
+                if (client.replying())
+                {
+                    client.doNetWindow(traceId, authorization, replyBud, replyPad, unallocated, capabilities);
+
+                    if (unallocated > 0)
+                    {
+                        turn = (index + 1) % total;
+                        unallocated = 0;
+                    }
+                }
+            }
+        }
+
+        void onNetData(
+            DataFW data)
+        {
+            final OctetsFW payload = data.payload();
+            final long sequence = replySeq;
+            final int reserved = data.reserved();
+
+            doData(sender, originId, routedId, replyId, sequence, replyAck, state, replyMax,
+                data.traceId(), data.authorization(), data.flags(), data.budgetId(), reserved,
+                payload != null ? payload.buffer() : null, payload != null ? payload.offset() : 0,
+                payload != null ? payload.sizeof() : -1, data.extension());
+
+            replySeq = sequence + reserved;
+        }
+
+        void onNetFlush(
+            FlushFW flush)
+        {
+            doFlush(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                flush.traceId(), flush.authorization(), flush.budgetId(), flush.reserved(), flush.extension());
+
+            replySeq += flush.reserved();
+        }
+
+        void onNetWindow(
+            long traceId,
+            long authorization,
+            long acknowledge,
+            int maximum,
+            long budgetId,
+            int padding,
+            int capabilities)
+        {
+            if (!StreamState.initialOpened(state))
+            {
+                initialAck = acknowledge;
+                initialMax = maximum;
+
+                doAppWindow(traceId, authorization, budgetId, padding, capabilities);
+            }
+        }
+
+        void onNetDropped(
+            long traceId,
+            long authorization,
+            OctetsFW extension)
+        {
+            if (!StreamState.replyClosed(state) && clients.stream().allMatch(A2aFeedClient::dropped))
+            {
+                if (StreamState.initialClosed(state))
+                {
+                    doAppEnd(traceId, authorization);
+                }
+                else
+                {
+                    doAppRejected(traceId, authorization, extension);
+                    doAppAbort(traceId, authorization);
+                }
+            }
+        }
+    }
+
+    private final class A2aFeedClient
+    {
+        private final A2aFeedServer server;
+        private final long originId;
+        private final long routedId;
+        private final long initialId;
+        private final long replyId;
+
+        private MessageConsumer net;
+        private int state;
+
+        private long initialSeq;
+        private long initialAck;
+        private int initialMax;
+
+        private long replySeq;
+        private long replyAck;
+        private int replyMax;
+
+        A2aFeedClient(
+            A2aFeedServer server,
+            long originId,
+            long routedId)
+        {
+            this.server = server;
+            this.originId = originId;
+            this.routedId = routedId;
+            this.initialId = supplyInitialId.applyAsLong(routedId);
+            this.replyId = supplyReplyId.applyAsLong(initialId);
+        }
+
+        boolean dropped()
+        {
+            return StreamState.replyClosed(state);
+        }
+
+        boolean replying()
+        {
+            return StreamState.replyOpened(state) && !StreamState.replyClosed(state);
+        }
+
+        int credit()
+        {
+            return replying() ? replyMax - (int)(replySeq - replyAck) : 0;
+        }
+
+        void doNetBegin(
+            long traceId,
+            long authorization,
+            OctetsFW extension)
+        {
+            state = StreamState.openingInitial(state);
+
+            net = newStream(this::onNetMessage, originId, routedId, initialId, initialSeq, initialAck, state,
+                initialMax, traceId, authorization, affinity, extension);
+
+            if (net == null)
+            {
+                state = StreamState.closeReply(StreamState.closeInitial(state));
+                server.onNetDropped(traceId, authorization, null);
+            }
+        }
+
+        void doNetEnd(
+            long traceId,
+            long authorization,
+            OctetsFW extension)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+                doEnd(net, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization, extension);
+            }
+        }
+
+        void doNetAbort(
+            long traceId,
+            long authorization,
+            OctetsFW extension)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+                state = StreamState.abortingInitial(state);
+                doAbort(net, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization, extension);
+            }
+        }
+
+        void doNetWindow(
+            long traceId,
+            long authorization,
+            long budgetId,
+            int padding,
+            int unallocated,
+            int capabilities)
+        {
+            replyMax = credit() + unallocated;
+            replyAck = replySeq;
+
+            doWindow(net, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                traceId, authorization, budgetId, padding, capabilities);
+        }
+
+        void doNetReset(
+            long traceId,
+            long authorization,
+            OctetsFW extension)
+        {
+            if (!StreamState.replyClosed(state))
+            {
+                state = StreamState.closeReply(state);
+                doReset(net, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                    traceId, authorization, extension);
+            }
+        }
+
+        private void onNetMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            switch (msgTypeId)
+            {
+            case BeginFW.TYPE_ID:
+                final BeginFW begin = beginRO.wrap(buffer, index, index + length);
+                state = StreamState.openReply(state);
+                server.onNetBegin(begin.traceId(), begin.authorization(), begin.extension());
+                break;
+            case DataFW.TYPE_ID:
+                final DataFW data = dataRO.wrap(buffer, index, index + length);
+                replySeq = data.sequence() + data.reserved();
+                server.onNetData(data);
+                break;
+            case FlushFW.TYPE_ID:
+                final FlushFW flush = flushRO.wrap(buffer, index, index + length);
+                replySeq = flush.sequence() + flush.reserved();
+                server.onNetFlush(flush);
+                break;
+            case EndFW.TYPE_ID:
+                final EndFW end = endRO.wrap(buffer, index, index + length);
+                state = StreamState.closeReply(state);
+                server.onNetDropped(end.traceId(), end.authorization(), null);
+                break;
+            case AbortFW.TYPE_ID:
+                final AbortFW abort = abortRO.wrap(buffer, index, index + length);
+                state = StreamState.closeReply(state);
+                server.onNetDropped(abort.traceId(), abort.authorization(), null);
+                break;
+            case WindowFW.TYPE_ID:
+                final WindowFW window = windowRO.wrap(buffer, index, index + length);
+                state = StreamState.openInitial(state);
+                initialAck = window.acknowledge();
+                initialMax = window.maximum();
+                server.onNetWindow(window.traceId(), window.authorization(), window.acknowledge(), window.maximum(),
+                    window.budgetId(), window.padding(), window.capabilities());
+                break;
+            case ResetFW.TYPE_ID:
+                final ResetFW reset = resetRO.wrap(buffer, index, index + length);
+                state = StreamState.closeInitial(state);
+                doNetReset(reset.traceId(), reset.authorization(), null);
+                server.onNetDropped(reset.traceId(), reset.authorization(), reset.extension());
                 break;
             default:
                 break;

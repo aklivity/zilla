@@ -20,6 +20,7 @@ import static io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aProxyReso
 import static io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aProxyResolution.Outcome.ROUTED;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 import static org.hamcrest.Matchers.sameInstance;
@@ -149,6 +150,71 @@ public class A2aProxyBindingConfigTest
         config.resolveId = name -> 0L;
 
         assertThat(new A2aProxyBindingConfig(config, context).guard, nullValue());
+    }
+
+    @Test
+    public void shouldListEveryExitForMissingAgent()
+    {
+        assertThat(exitIds(routes(true), null), contains(11L, 12L, 13L));
+    }
+
+    @Test
+    public void shouldListOnlyExitsMatchingAgent()
+    {
+        assertThat(exitIds(routes(false), "weather"), contains(11L));
+        assertThat(exitIds(routes(false), "flights"), contains(12L));
+    }
+
+    @Test
+    public void shouldListDefaultExitForAnyAgent()
+    {
+        assertThat(exitIds(routes(true), "weather"), contains(11L, 13L));
+    }
+
+    @Test
+    public void shouldListNoExitForUnmatchedAgent()
+    {
+        assertThat(exitIds(routes(false), "unknown"), empty());
+    }
+
+    @Test
+    public void shouldListSharedExitOnce()
+    {
+        final BindingConfig config = A2aBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.PROXY)
+            .route()
+                .exit("app1")
+                .when()
+                    .agent(List.of("weather"))
+                    .build()
+                .build()
+            .route()
+                .exit("app1")
+                .when()
+                    .agent(List.of("travel"))
+                    .build()
+                .build()
+            .build();
+
+        config.resolveId = name -> 0L;
+        config.routes.forEach(route -> route.id = 11L);
+        config.routes.forEach(route -> route.authorized = (authorization, identity) -> true);
+
+        final A2aProxyBindingConfig binding = new A2aProxyBindingConfig(config, context);
+
+        assertThat(exitIds(binding, null), contains(11L));
+        assertThat(exitIds(binding, "travel"), contains(11L));
+    }
+
+    private static List<Long> exitIds(
+        A2aProxyBindingConfig binding,
+        String agent)
+    {
+        return binding.exitsOf(agent).stream()
+            .map(route -> route.id)
+            .toList();
     }
 
     private A2aProxyBindingConfig routes(
