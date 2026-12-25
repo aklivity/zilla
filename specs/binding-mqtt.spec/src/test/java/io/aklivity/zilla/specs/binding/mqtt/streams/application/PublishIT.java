@@ -400,6 +400,42 @@ public class PublishIT
 
     @Test
     @Specification({
+        "${app}/publish.fragmented.message.shared.budget/client",
+        "${app}/publish.fragmented.message.shared.budget/server"})
+    public void shouldPublishFragmentedMessageSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/publish.message.shared.budget/client",
+        "${app}/publish.message.shared.budget/server"})
+    public void shouldPublishMessageSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/publish.message.shared.budget.client.sent.abort/client",
+        "${app}/publish.message.shared.budget.client.sent.abort/server"})
+    public void shouldPublishMessageSharedBudgetClientSentAbort() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/publish.retained.message.shared.budget/client",
+        "${app}/publish.retained.message.shared.budget/server"})
+    public void shouldPublishRetainedMessageSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/publish.reject.large.message/client",
         "${app}/publish.reject.large.message/server"})
     public void shouldRejectLargeMessage() throws Exception
