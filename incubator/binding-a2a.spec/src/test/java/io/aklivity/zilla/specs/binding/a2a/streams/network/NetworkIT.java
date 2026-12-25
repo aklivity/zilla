@@ -1612,4 +1612,23 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.create/client",
+        "${net}/discover.send.message.push.inline.create/server"})
+    public void shouldDiscoverSendMessagePushInlineCreate() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.message/client",
+        "${net}/discover.send.message.push.inline.message/server"})
+    public void shouldDiscoverSendMessagePushInlineMessage() throws Exception
+    {
+        k3po.finish();
+    }
 }
