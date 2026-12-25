@@ -18,6 +18,7 @@ import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_PUSH_NOTIFICATION;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
@@ -30,7 +31,8 @@ public enum A2aKafkaOperation
     LIST_TASKS("ListTasks", KIND_LIST_TASKS),
     CANCEL_TASK("CancelTask", KIND_CANCEL_TASK),
     SUBSCRIBE_TO_TASK("SubscribeToTask", KIND_SUBSCRIBE_TO_TASK, true),
-    GET_TASK_PUSH_NOTIFICATION_CONFIG("GetTaskPushNotificationConfig", KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG);
+    GET_TASK_PUSH_NOTIFICATION_CONFIG("GetTaskPushNotificationConfig", KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG),
+    PUSH_NOTIFICATION("PushNotification", KIND_PUSH_NOTIFICATION, true);
 
     public final String named;
     public final int kind;

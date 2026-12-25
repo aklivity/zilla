@@ -43,6 +43,14 @@ public class SchemaTest
     }
 
     @Test
+    public void shouldValidateProxyRouteWhenOperationPush()
+    {
+        JsonObject config = schema.validate("proxy.route.when.operation.push.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
     public void shouldValidateProxyGuarded()
     {
         JsonObject config = schema.validate("proxy.guarded.yaml");

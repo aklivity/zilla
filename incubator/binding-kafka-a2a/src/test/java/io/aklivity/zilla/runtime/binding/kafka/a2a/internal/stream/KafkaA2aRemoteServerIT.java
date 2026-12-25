@@ -323,6 +323,25 @@ public class KafkaA2aRemoteServerIT
     @Test
     @Configuration("remote.server.yaml")
     @Specification({
+        "${kafka}/push.notification.missing.config.id/server"})
+    public void shouldPushNotificationMissingConfigId() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/push.notification.event/server",
+        "${app}/push.notification.event/server"})
+    public void shouldPushNotificationEvent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
         "${kafka}/send.message.missing.operation/server"})
     public void shouldSendMessageMissingOperation() throws Exception
     {
@@ -471,6 +490,66 @@ public class KafkaA2aRemoteServerIT
     @Test
     @Configuration("remote.server.yaml")
     @Specification({
+        "${kafka}/push.notification/server",
+        "${app}/push.notification/server"})
+    public void shouldPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/push.notification/server",
+        "${app}/push.notification.redirect/server"})
+    public void shouldPushNotificationRedirect() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/push.notification.credentials/server",
+        "${app}/push.notification.credentials/server"})
+    public void shouldPushNotificationCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/push.notification.credentials.rejected/server",
+        "${app}/push.notification.credentials.rejected/server"})
+    public void shouldPushNotificationCredentialsRejected() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/push.notification.credentials/server",
+        "${app}/push.notification.credentials.redirect/server"})
+    public void shouldPushNotificationCredentialsRedirect() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/push.notification.cancel.unmatched/server",
+        "${app}/push.notification/server"})
+    public void shouldPushNotificationCancelUnmatched() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
         "${kafka}/send.streaming.message.event.large/server",
         "${app}/send.streaming.message.event.large/server"})
     public void shouldSendStreamingMessageEventLarge() throws Exception
@@ -534,6 +613,16 @@ public class KafkaA2aRemoteServerIT
         "${kafka}/terminator.unmatched/server",
         "${app}/subscribe.to.task/server"})
     public void shouldIgnoreTerminatorWithoutStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.inline.push/server",
+        "${app}/send.message.inline.push/server"})
+    public void shouldSendMessageInlinePush() throws Exception
     {
         k3po.finish();
     }

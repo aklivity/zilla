@@ -56,6 +56,7 @@ public class A2aKafkaOptionsConfigAdapterTest
                 operation: x-operation
                 agent: x-agent
                 correlation-id: x-correlation-id
+                config-id: x-config-id
                 reply-to: x-reply-to
                 extensions: x-extensions
                 credentials: x-credentials
@@ -70,6 +71,7 @@ public class A2aKafkaOptionsConfigAdapterTest
         assertThat(options.correlation.operation, equalTo("x-operation"));
         assertThat(options.correlation.agent, equalTo("x-agent"));
         assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
+        assertThat(options.correlation.configId, equalTo("x-config-id"));
         assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
         assertThat(options.correlation.extensions, equalTo("x-extensions"));
         assertThat(options.correlation.credentials, equalTo("x-credentials"));
@@ -95,6 +97,7 @@ public class A2aKafkaOptionsConfigAdapterTest
         assertThat(options.correlation.operation, equalTo("zilla:operation"));
         assertThat(options.correlation.agent, equalTo("x-agent"));
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
+        assertThat(options.correlation.configId, equalTo("zilla:config-id"));
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
         assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
@@ -120,6 +123,7 @@ public class A2aKafkaOptionsConfigAdapterTest
         assertThat(options.correlation.operation, equalTo("zilla:operation"));
         assertThat(options.correlation.agent, equalTo("zilla:agent"));
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
+        assertThat(options.correlation.configId, equalTo("zilla:config-id"));
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
         assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
@@ -228,6 +232,7 @@ public class A2aKafkaOptionsConfigAdapterTest
                 .operation("x-operation")
                 .agent("x-agent")
                 .correlationId("x-correlation-id")
+                .configId("x-config-id")
                 .replyTo("x-reply-to")
                 .extensions("x-extensions")
                 .credentials("x-credentials")
@@ -245,6 +250,7 @@ public class A2aKafkaOptionsConfigAdapterTest
                 operation: x-operation
                 agent: x-agent
                 correlation-id: x-correlation-id
+                config-id: x-config-id
                 reply-to: x-reply-to
                 extensions: x-extensions
                 credentials: x-credentials

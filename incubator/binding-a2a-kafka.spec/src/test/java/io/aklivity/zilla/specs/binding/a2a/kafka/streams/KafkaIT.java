@@ -251,4 +251,58 @@ public class KafkaIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification/client",
+        "${kafka}/push.notification/server"})
+    public void shouldPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.aborted/client",
+        "${kafka}/push.notification.aborted/server"})
+    public void shouldPushNotificationAborted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.resume/client",
+        "${kafka}/push.notification.resume/server"})
+    public void shouldPushNotificationResume() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.credentials/client",
+        "${kafka}/push.notification.credentials/server"})
+    public void shouldPushNotificationCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.delete/client",
+        "${kafka}/push.notification.delete/server"})
+    public void shouldDeletePushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.inline.push/client",
+        "${kafka}/send.message.inline.push/server"})
+    public void shouldSendMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
 }
