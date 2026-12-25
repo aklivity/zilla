@@ -22,6 +22,20 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
+                           .listPushNotifications()
+                               .build()
+                           .build()}
+
+connect aborted
+read notify FEED_REJECTED
+
+connect await FEED_REJECTED "zilla://streams/app0"
+        option zilla:window 8192
+        option zilla:transmission "half-duplex"
+        option zilla:authorization ${authorization}
+
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
                            .sendMessage()
                                .contentLength(123)
                                .configId("39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1")
@@ -51,7 +65,7 @@ read '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKIN
 
 read aborted
 
-connect "zilla://streams/app0"
+connect await FEED_REJECTED "zilla://streams/app0"
         option zilla:window 8192
         option zilla:transmission "half-duplex"
         option zilla:authorization ${authorization}

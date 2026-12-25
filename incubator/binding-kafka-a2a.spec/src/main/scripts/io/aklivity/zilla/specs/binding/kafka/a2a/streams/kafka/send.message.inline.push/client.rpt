@@ -82,6 +82,20 @@ write zilla:data.ext ${kafka:dataEx()
                                 .partition(-1, -1)
                                 .key("corr-1")
                                 .header("zilla:correlation-id", "corr-1")
+                                .header("zilla:push-id", "push-1")
+                                .build()
+                            .build()}
+write zilla:data.empty
+write flush
+
+write zilla:data.ext ${kafka:dataEx()
+                            .typeId(zilla:id("kafka"))
+                            .merged()
+                              .produce()
+                                .deferred(0)
+                                .partition(-1, -1)
+                                .key("corr-1")
+                                .header("zilla:correlation-id", "corr-1")
                                 .header("zilla:event", "task")
                                 .header("zilla:task-id", "t-1")
                                 .header("zilla:context-id", "c-1")

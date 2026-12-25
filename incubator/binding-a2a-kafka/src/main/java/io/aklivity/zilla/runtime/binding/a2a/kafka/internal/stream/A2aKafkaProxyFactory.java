@@ -106,6 +106,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
     private final A2aKafkaFetchHeaderHelper fetchHeaders = new A2aKafkaFetchHeaderHelper();
 
+    private final KafkaReplyDecoder decodePushMarker = this::decodePushMarker;
     private final KafkaReplyDecoder decodeEventStart = this::decodeEventStart;
     private final KafkaReplyDecoder decodeEventFragment = this::decodeEventFragment;
     private final KafkaReplyDecoder decodeEventIgnore = this::decodeEventIgnore;
@@ -311,7 +312,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 .header(correlation.correlationId, correlationId);
 
             newStream = new A2aProduceReplyProxy(binding, sender, originId, routedId, initialId, route.id, authorization,
-                affinity, taskId, operation, contentLength, route.with, request, terminator, reply)::onA2aMessage;
+                affinity, taskId, operation, contentLength, route.with, request, terminator, reply, configId,
+                correlationId)::onA2aMessage;
         }
 
         return newStream;
@@ -400,6 +402,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected final String taskId;
         protected final A2aKafkaOperation operation;
 
+        protected String pushId;
         protected int state;
 
         protected long initialSeq;
@@ -758,6 +761,11 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             return emptyRO;
         }
 
+        protected boolean awaitsPushId()
+        {
+            return false;
+        }
+
         protected void doA2aData(
             long traceId,
             int flags,
@@ -977,6 +985,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     {
         private final KafkaCorrelateProxy correlater;
         private final A2aKafkaRecord terminator;
+        private final String configId;
+        private final String correlationId;
 
         private A2aProduceReplyProxy(
             A2aKafkaBindingConfig binding,
@@ -993,12 +1003,35 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             A2aKafkaWithConfig with,
             A2aKafkaRecord request,
             A2aKafkaRecord terminator,
-            A2aKafkaRecord reply)
+            A2aKafkaRecord reply,
+            String configId,
+            String correlationId)
         {
             super(binding, sender, originId, routedId, initialId, resolvedId, authorization, affinity,
                 taskId, operation, contentLength, with, request);
             this.terminator = terminator;
+            this.configId = configId;
+            this.correlationId = correlationId;
             this.correlater = new KafkaCorrelateProxy(routedId, resolvedId, this, with.replyTo, reply);
+        }
+
+        @Override
+        protected boolean awaitsPushId()
+        {
+            return configId != null;
+        }
+
+        @Override
+        protected Flyweight replyBeginEx()
+        {
+            final byte[] resume = correlationId.getBytes(UTF_8);
+            final A2aBeginExFW.Builder beginEx = a2aBeginExRW.wrap(extBuffer, 0, extBuffer.capacity()).typeId(a2aTypeId);
+
+            return pushId == null
+                ? emptyRO
+                : (operation == A2aKafkaOperation.SEND_STREAMING_MESSAGE
+                    ? beginEx.sendStreamingMessage(m -> m.pushId(pushId).resume(r -> r.set(resume)))
+                    : beginEx.sendMessage(m -> m.pushId(pushId).resume(r -> r.set(resume)))).build();
         }
 
         @Override
@@ -1941,8 +1974,16 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
             assert replyAck <= replySeq;
 
-            flushKafkaWindow(traceId);
-            delegate.doA2aBegin(traceId);
+            if (delegate.awaitsPushId())
+            {
+                decoder = decodePushMarker;
+                doKafkaWindow(traceId);
+            }
+            else
+            {
+                flushKafkaWindow(traceId);
+                delegate.doA2aBegin(traceId);
+            }
         }
 
         private void onKafkaData(
@@ -2069,6 +2110,27 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     .partitionsItem(p -> p.partitionId(-1).partitionOffset(-2L))
                     .filtersItem(filter::filterHeaders))
                 .build();
+        }
+    }
+
+    private void decodePushMarker(
+        KafkaReplyProxy proxy,
+        long traceId,
+        int flags,
+        OctetsFW payload,
+        OctetsFW extension)
+    {
+        fetchHeaders.visit(extension);
+
+        final boolean marker = fetchHeaders.pushId != null;
+
+        proxy.delegate.pushId = marker && !fetchHeaders.pushId.isEmpty() ? fetchHeaders.pushId : null;
+        proxy.decoder = decodeEventStart;
+        proxy.delegate.doA2aBegin(traceId);
+
+        if (!marker)
+        {
+            decodeEventStart(proxy, traceId, flags, payload, extension);
         }
     }
 

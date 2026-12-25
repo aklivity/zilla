@@ -618,11 +618,41 @@ public class KafkaA2aRemoteServerIT
     }
 
     @Test
+    @Configuration("remote.server.push.yaml")
+    @Specification({
+        "${kafka}/push.offer/server",
+        "${app}/push.offer/server"})
+    public void shouldPushOffer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("remote.server.yaml")
     @Specification({
         "${kafka}/send.message.inline.push/server",
         "${app}/send.message.inline.push/server"})
     public void shouldSendMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.yaml")
+    @Specification({
+        "${kafka}/push.notification.credentials.rejected.offer/server",
+        "${app}/push.notification.credentials.rejected.offer/server"})
+    public void shouldNotReattachCancelledPushOnOffer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/send.message.inline.push.unregistered/server",
+        "${app}/send.message.inline.push.unregistered/server"})
+    public void shouldSendMessageInlinePushUnregistered() throws Exception
     {
         k3po.finish();
     }

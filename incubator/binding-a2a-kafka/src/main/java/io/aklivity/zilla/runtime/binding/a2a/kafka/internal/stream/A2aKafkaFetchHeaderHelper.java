@@ -57,6 +57,7 @@ final class A2aKafkaFetchHeaderHelper
     A2aFlag lastChunk;
     int status;
     String message;
+    String pushId;
 
     A2aKafkaFetchHeaderHelper()
     {
@@ -71,6 +72,7 @@ final class A2aKafkaFetchHeaderHelper
         visitors.put(name("zilla:last-chunk"), value -> lastChunk = flagOf(string(value)));
         visitors.put(name("zilla:status"), value -> status = statusOf(string(value)));
         visitors.put(name("zilla:message"), value -> message = string(value));
+        visitors.put(name("zilla:push-id"), value -> pushId = string(value));
         this.visitors = visitors;
     }
 
@@ -90,6 +92,7 @@ final class A2aKafkaFetchHeaderHelper
         lastChunk = A2aFlag.UNSPECIFIED;
         status = STATUS_OK;
         message = null;
+        pushId = null;
 
         if (dataEx != null)
         {

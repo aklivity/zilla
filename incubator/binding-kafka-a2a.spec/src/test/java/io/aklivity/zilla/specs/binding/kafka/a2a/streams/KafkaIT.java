@@ -479,9 +479,36 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/push.offer/client",
+        "${kafka}/push.offer/server"})
+    public void shouldPushOffer() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.inline.push/client",
         "${kafka}/send.message.inline.push/server"})
     public void shouldSendMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.inline.push.unregistered/client",
+        "${kafka}/send.message.inline.push.unregistered/server"})
+    public void shouldSendMessageInlinePushUnregistered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.credentials.rejected.offer/client",
+        "${kafka}/push.notification.credentials.rejected.offer/server"})
+    public void shouldNotReattachCancelledPushOnOffer() throws Exception
     {
         k3po.finish();
     }

@@ -94,6 +94,11 @@ final class KafkaA2aEventHeaders
         }
     }
 
+    String taskId()
+    {
+        return taskId;
+    }
+
     KafkaA2aRecord headers(
         KafkaA2aRecord record)
     {
