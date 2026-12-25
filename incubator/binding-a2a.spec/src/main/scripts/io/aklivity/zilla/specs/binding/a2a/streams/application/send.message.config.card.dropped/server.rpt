@@ -28,13 +28,14 @@ read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
                           .sendMessage()
                               .agent("weather")
-                              .contentLength(212)
+                              .contentLength(104)
+                              .configId("39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1")
                               .build()
                           .build()}
 
 connected
 
-read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{"taskPushNotificationConfig":{"url":"https://client.example.com/webhook","token":"tok-1"}}}'
+read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
 write zilla:reset.ext ${a2a:resetEx()
                            .typeId(zilla:id("a2a"))

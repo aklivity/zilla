@@ -1,7 +1,7 @@
-Frame 1: 324 bytes on wire (2592 bits), 324 bytes captured (2592 bits)
+Frame 1: 332 bytes on wire (2656 bits), 332 bytes captured (2656 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:2, Dst: fe80::3f3f:0:0:3
-Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 1, Ack: 1, Len: 250
+Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 1, Ack: 1, Len: 258
 Zilla Frame
     Frame Type ID: 0x00000001
     Frame Type: BEGIN
@@ -48,18 +48,26 @@ Zilla Frame
         Authorization Callback: https://gateway.example.com/agents/auth/callback
             Length: 48
             Authorization Callback: https://gateway.example.com/agents/auth/callback
+        Config ID: 
+            Length: -1
+            Config ID: 
+        Push ID: 
+            Length: -1
+            Push ID: 
+        Resume
+            Length: 0
 
 Frame 2: 215 bytes on wire (1720 bits), 215 bytes captured (1720 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:2, Dst: fe80::3f3f:0:0:3
-Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 251, Ack: 1, Len: 141
+Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 259, Ack: 1, Len: 141
 Zilla Frame
     Frame Type ID: 0x40000002
     Frame Type: WINDOW
     Protocol Type ID: 0x00000000
     Protocol Type: 
     Worker: 0
-    Offset: 0x000000d0
+    Offset: 0x000000d8
     Origin ID: 0x0000000100000002
     Origin Namespace: test
     Origin Binding: app0
@@ -91,14 +99,14 @@ Zilla Frame
 Frame 3: 229 bytes on wire (1832 bits), 229 bytes captured (1832 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:2, Dst: fe80::3f3f:0:0:3
-Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 392, Ack: 1, Len: 155
+Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 400, Ack: 1, Len: 155
 Zilla Frame
     Frame Type ID: 0x00000002
     Frame Type: DATA
     Protocol Type ID: 0x00000000
     Protocol Type: 
     Worker: 0
-    Offset: 0x00000138
+    Offset: 0x00000140
     Origin ID: 0x0000000100000002
     Origin Namespace: test
     Origin Binding: app0
@@ -136,14 +144,14 @@ Zilla Frame
 Frame 4: 210 bytes on wire (1680 bits), 210 bytes captured (1680 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:2, Dst: fe80::3f3f:0:0:3
-Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 547, Ack: 1, Len: 136
+Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 555, Ack: 1, Len: 136
 Zilla Frame
     Frame Type ID: 0x00000003
     Frame Type: END
     Protocol Type ID: 0x00000000
     Protocol Type: 
     Worker: 0
-    Offset: 0x000001a8
+    Offset: 0x000001b0
     Origin ID: 0x0000000100000002
     Origin Namespace: test
     Origin Binding: app0
@@ -171,14 +179,14 @@ Zilla Frame
 Frame 5: 215 bytes on wire (1720 bits), 215 bytes captured (1720 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:2, Dst: fe80::3f3f:0:0:3
-Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 683, Ack: 1, Len: 141
+Transmission Control Protocol, Src Port: 37114, Dst Port: 7114, Seq: 691, Ack: 1, Len: 141
 Zilla Frame
     Frame Type ID: 0x40000002
     Frame Type: WINDOW
     Protocol Type ID: 0x00000000
     Protocol Type: 
     Worker: 0
-    Offset: 0x00000208
+    Offset: 0x00000210
     Origin ID: 0x0000000100000002
     Origin Namespace: test
     Origin Binding: app0
@@ -210,14 +218,14 @@ Zilla Frame
 Frame 6: 222 bytes on wire (1776 bits), 222 bytes captured (1776 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:3, Dst: fe80::3f3f:0:0:2
-Transmission Control Protocol, Src Port: 7114, Dst Port: 37114, Seq: 1, Ack: 824, Len: 148
+Transmission Control Protocol, Src Port: 7114, Dst Port: 37114, Seq: 1, Ack: 832, Len: 148
 Zilla Frame
     Frame Type ID: 0x00000001
     Frame Type: BEGIN
     Protocol Type ID: 0x00000000
     Protocol Type: 
     Worker: 0
-    Offset: 0x00000270
+    Offset: 0x00000278
     Origin ID: 0x0000000100000002
     Origin Namespace: test
     Origin Binding: app0
@@ -246,14 +254,14 @@ Zilla Frame
 Frame 7: 215 bytes on wire (1720 bits), 215 bytes captured (1720 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:3, Dst: fe80::3f3f:0:0:2
-Transmission Control Protocol, Src Port: 7114, Dst Port: 37114, Seq: 149, Ack: 824, Len: 141
+Transmission Control Protocol, Src Port: 7114, Dst Port: 37114, Seq: 149, Ack: 832, Len: 141
 Zilla Frame
     Frame Type ID: 0x40000002
     Frame Type: WINDOW
     Protocol Type ID: 0x00000000
     Protocol Type: 
     Worker: 0
-    Offset: 0x000002d8
+    Offset: 0x000002e0
     Origin ID: 0x0000000100000002
     Origin Namespace: test
     Origin Binding: app0
@@ -285,14 +293,14 @@ Zilla Frame
 Frame 8: 261 bytes on wire (2088 bits), 261 bytes captured (2088 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:3, Dst: fe80::3f3f:0:0:2
-Transmission Control Protocol, Src Port: 7114, Dst Port: 37114, Seq: 290, Ack: 824, Len: 187
+Transmission Control Protocol, Src Port: 7114, Dst Port: 37114, Seq: 290, Ack: 832, Len: 187
 Zilla Frame
     Frame Type ID: 0x00000002
     Frame Type: DATA
     Protocol Type ID: 0x00000000
     Protocol Type: 
     Worker: 0
-    Offset: 0x00000340
+    Offset: 0x00000348
     Origin ID: 0x0000000100000002
     Origin Namespace: test
     Origin Binding: app0
@@ -344,14 +352,14 @@ Zilla Frame
 Frame 9: 215 bytes on wire (1720 bits), 215 bytes captured (1720 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:3, Dst: fe80::3f3f:0:0:2
-Transmission Control Protocol, Src Port: 7114, Dst Port: 37114, Seq: 477, Ack: 824, Len: 141
+Transmission Control Protocol, Src Port: 7114, Dst Port: 37114, Seq: 477, Ack: 832, Len: 141
 Zilla Frame
     Frame Type ID: 0x40000002
     Frame Type: WINDOW
     Protocol Type ID: 0x00000000
     Protocol Type: 
     Worker: 0
-    Offset: 0x000003d0
+    Offset: 0x000003d8
     Origin ID: 0x0000000100000002
     Origin Namespace: test
     Origin Binding: app0
@@ -383,14 +391,14 @@ Zilla Frame
 Frame 10: 210 bytes on wire (1680 bits), 210 bytes captured (1680 bits)
 Ethernet II, Src: Send_00 (20:53:45:4e:44:00), Dst: Receive_00 (20:52:45:43:56:00)
 Internet Protocol Version 6, Src: fe80::3f3f:0:0:3, Dst: fe80::3f3f:0:0:2
-Transmission Control Protocol, Src Port: 7114, Dst Port: 37114, Seq: 618, Ack: 824, Len: 136
+Transmission Control Protocol, Src Port: 7114, Dst Port: 37114, Seq: 618, Ack: 832, Len: 136
 Zilla Frame
     Frame Type ID: 0x00000003
     Frame Type: END
     Protocol Type ID: 0x00000000
     Protocol Type: 
     Worker: 0
-    Offset: 0x00000438
+    Offset: 0x00000440
     Origin ID: 0x0000000100000002
     Origin Namespace: test
     Origin Binding: app0

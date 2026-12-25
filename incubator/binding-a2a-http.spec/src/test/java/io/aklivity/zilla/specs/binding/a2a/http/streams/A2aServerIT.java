@@ -269,4 +269,23 @@ public class A2aServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/send.message.config.unsupported/client",
+        "${app}/send.message.config.unsupported/server"})
+    public void shouldRejectSendMessageConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.config.unsupported/client",
+        "${app}/send.streaming.message.config.unsupported/server"})
+    public void shouldRejectSendStreamingMessageConfig() throws Exception
+    {
+        k3po.finish();
+    }
 }

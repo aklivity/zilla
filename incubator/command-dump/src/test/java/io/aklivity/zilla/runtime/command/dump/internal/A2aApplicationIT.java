@@ -63,6 +63,16 @@ public class A2aApplicationIT
 
     @Test
     @Specification({
+        "${app}/send.message.push/client",
+        "${app}/send.message.push/server",
+    })
+    public void shouldDissectSendMessagePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.streaming.message/client",
         "${app}/send.streaming.message/server",
     })
