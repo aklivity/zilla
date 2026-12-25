@@ -21,7 +21,7 @@ stores:
     options:
       entries:
         a2a/push/node/node-0/0: '["a2a/push/cfg//t-2/-/c-1"]'
-        a2a/push/cfg//t-2/-/c-1: '{"id":"c-1","agent":"","taskId":"t-2","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}'
+        a2a/push/cfg//t-2/-/c-1: '{"id":"c-1","agent":"","taskId":"t-2","scopedConfigId":"e055f6acb7c87e78b513ea6c08779ad3c168269fcc5ef1f9cb5ce95fe403f195","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}'
         a2a/push/idx//t-2/-: '["c-1"]'
         a2a/push/own//t-2/-/c-1: '{"instanceId":"node-0","worker":0,"affinity":1,"token":"dead-token","rosters":["a2a/push/node/node-0/0"]}'
       ttls:

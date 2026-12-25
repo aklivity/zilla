@@ -21,7 +21,13 @@ stores:
     options:
       assertions:
         - op: put
-          key: a2a/push/id/c0ffee00c0ffee00c0ffee00c0ffee00
+          key: a2a/push/id/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+          value: 'regex:\{"agent":"weather","taskId":"t-1","affinity":\d+\}'
+          ttl: PT30S
+          expiration: untracked
+        - op: replace
+          key: a2a/push/id/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f
+          expected: '{"agent":"weather","taskId":"t-1","affinity":0}'
           value: 'regex:\{"agent":"weather","taskId":"t-1","affinity":\d+\}'
           ttl: PT30S
 bindings:

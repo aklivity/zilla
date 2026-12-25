@@ -27,7 +27,7 @@ stores:
       assertions:
         - op: putIfAbsent
           key: a2a/push/cfg//t-1/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08/c0ffee00c0ffee00c0ffee00c0ffee00
-          value: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","principal":"test","caller":"token-1","intent":true}'
+          value: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","scopedConfigId":"39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1","url":"https://client.example.com/webhook","token":"tok-1","principal":"test","caller":"token-1","intent":true}'
           ttl: PT30S
           expiration: untracked
         - op: put
@@ -44,8 +44,8 @@ stores:
           ttl: PT2562047788015H12M55.807S
         - op: replace
           key: a2a/push/cfg//t-1/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08/c0ffee00c0ffee00c0ffee00c0ffee00
-          expected: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","principal":"test","caller":"token-1","intent":true}'
-          value: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","principal":"test","caller":"token-1"}'
+          expected: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","scopedConfigId":"39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1","url":"https://client.example.com/webhook","token":"tok-1","principal":"test","caller":"token-1","intent":true}'
+          value: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","scopedConfigId":"39e976d810d155acff822d24e4b913fc0596cc4ba81c6518afb27a7ce888e6c1","url":"https://client.example.com/webhook","token":"tok-1","principal":"test","caller":"token-1"}'
           ttl: PT2562047788015H12M55.807S
         - op: touch
           key: a2a/push/own//t-1/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08/c0ffee00c0ffee00c0ffee00c0ffee00

@@ -581,6 +581,7 @@ public final class A2aFunctions
             private String agent;
             private String extensions;
             private String taskId;
+            private String configId;
 
             public A2aPushNotificationBeginExBuilder agent(
                 String agent)
@@ -603,9 +604,16 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aPushNotificationBeginExBuilder configId(
+                String configId)
+            {
+                this.configId = configId;
+                return this;
+            }
+
             public A2aBeginExBuilder build()
             {
-                beginExRW.pushNotification(b -> b.agent(agent).extensions(extensions).taskId(taskId));
+                beginExRW.pushNotification(b -> b.agent(agent).extensions(extensions).taskId(taskId).configId(configId));
                 return A2aBeginExBuilder.this;
             }
         }
@@ -1614,6 +1622,7 @@ public final class A2aFunctions
             private String16FW agent;
             private String16FW extensions;
             private String16FW taskId;
+            private String16FW configId;
 
             public A2aPushNotificationBeginExMatcherBuilder agent(
                 String agent)
@@ -1636,6 +1645,13 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aPushNotificationBeginExMatcherBuilder configId(
+                String configId)
+            {
+                this.configId = new String16FW(configId);
+                return this;
+            }
+
             public A2aBeginExMatcherBuilder build()
             {
                 return A2aBeginExMatcherBuilder.this;
@@ -1645,7 +1661,14 @@ public final class A2aFunctions
                 A2aBeginExFW beginEx)
             {
                 final A2aPushNotificationBeginExFW pushNotification = beginEx.pushNotification();
-                return matchAgent(pushNotification) && matchExtensions(pushNotification) && matchTaskId(pushNotification);
+                return matchAgent(pushNotification) && matchExtensions(pushNotification) && matchTaskId(pushNotification) &&
+                    matchConfigId(pushNotification);
+            }
+
+            private boolean matchConfigId(
+                A2aPushNotificationBeginExFW pushNotification)
+            {
+                return configId == null || configId.equals(pushNotification.configId());
             }
 
             private boolean matchAgent(

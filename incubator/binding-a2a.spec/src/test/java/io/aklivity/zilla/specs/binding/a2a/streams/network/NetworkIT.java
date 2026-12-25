@@ -1307,6 +1307,15 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/discover.push.notification.credentials.caller/client",
+        "${net}/discover.push.notification.credentials.caller/server"})
+    public void shouldDiscoverPushNotificationCredentialsCaller() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/discover.push.notification.unauthorized/client",
         "${net}/discover.push.notification.unauthorized/server"})
     public void shouldDiscoverPushNotificationUnauthorized() throws Exception
@@ -1535,6 +1544,15 @@ public class NetworkIT
         "${net}/send.message.inline.push.streamed/client",
         "${net}/send.message.inline.push.streamed/server"})
     public void shouldSendMessageInlinePushStreamed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/discover.push.notification.intent.superseded/client",
+        "${net}/discover.push.notification.intent.superseded/server"})
+    public void shouldDiscoverPushNotificationIntentSuperseded() throws Exception
     {
         k3po.finish();
     }
