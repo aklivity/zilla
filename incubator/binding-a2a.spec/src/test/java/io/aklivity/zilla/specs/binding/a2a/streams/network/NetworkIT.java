@@ -1208,27 +1208,27 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.subscribe.to.task.carrier/client",
-        "${net}/discover.subscribe.to.task.carrier/server"})
-    public void shouldDiscoverSubscribeToTaskCarrier() throws Exception
+        "${net}/discover.push.notification/client",
+        "${net}/discover.push.notification/server"})
+    public void shouldDiscoverPushNotification() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/discover.subscribe.to.task.carrier.close/client",
-        "${net}/discover.subscribe.to.task.carrier.close/server"})
-    public void shouldDiscoverSubscribeToTaskCarrierClose() throws Exception
+        "${net}/discover.push.notification.close/client",
+        "${net}/discover.push.notification.close/server"})
+    public void shouldDiscoverPushNotificationClose() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/discover.subscribe.to.task.carrier.register.failed/client",
-        "${net}/discover.subscribe.to.task.carrier.register.failed/server"})
-    public void shouldDiscoverSubscribeToTaskCarrierRegisterFailed() throws Exception
+        "${net}/discover.push.notification.register.failed/client",
+        "${net}/discover.push.notification.register.failed/server"})
+    public void shouldDiscoverPushNotificationRegisterFailed() throws Exception
     {
         k3po.finish();
     }
@@ -1298,27 +1298,27 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.subscribe.to.task.carrier.credentials/client",
-        "${net}/discover.subscribe.to.task.carrier.credentials/server"})
-    public void shouldDiscoverSubscribeToTaskCarrierCredentials() throws Exception
+        "${net}/discover.push.notification.credentials/client",
+        "${net}/discover.push.notification.credentials/server"})
+    public void shouldDiscoverPushNotificationCredentials() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/discover.subscribe.to.task.carrier.unauthorized/client",
-        "${net}/discover.subscribe.to.task.carrier.unauthorized/server"})
-    public void shouldDiscoverSubscribeToTaskCarrierUnauthorized() throws Exception
+        "${net}/discover.push.notification.unauthorized/client",
+        "${net}/discover.push.notification.unauthorized/server"})
+    public void shouldDiscoverPushNotificationUnauthorized() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/discover.subscribe.to.task.carrier.delete.rejected/client",
-        "${net}/discover.subscribe.to.task.carrier.delete.rejected/server"})
-    public void shouldDiscoverSubscribeToTaskCarrierDeleteRejected() throws Exception
+        "${net}/discover.push.notification.delete.rejected/client",
+        "${net}/discover.push.notification.delete.rejected/server"})
+    public void shouldDiscoverPushNotificationDeleteRejected() throws Exception
     {
         k3po.finish();
     }

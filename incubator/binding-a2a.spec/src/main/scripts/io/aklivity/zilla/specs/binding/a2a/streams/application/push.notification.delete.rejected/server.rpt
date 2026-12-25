@@ -26,23 +26,45 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .subscribeToTask()
+                          .pushNotification()
                               .agent("weather")
                               .taskId("t-1")
-                              .contentLength(12)
                               .build()
                           .build()}
 
 connected
 
-read '{"id":"t-1"}'
-
-write zilla:reset.ext ${a2a:resetEx()
+write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .error()
-                               .code(-32001)
-                               .message("Task not found")
+                           .pushNotification()
+                               .taskId("t-1")
                                .build()
                            .build()}
+write flush
+
+read closed
+
+write close
+
+accepted
+
+read zilla:begin.ext ${http:matchBeginEx()
+                           .typeId(zilla:id("http"))
+                           .header(":method", "POST")
+                           .header(":path", "/agents/push/c0ffee00c0ffee00c0ffee00c0ffee00")
+                           .header("x-a2a-notification-token", "7e57c0de7e57c0de7e57c0de7e57c0de")
+                           .header("content-length", "2")
+                           .build()}
+
+connected
+
+write zilla:begin.ext ${http:beginEx()
+                            .typeId(zilla:id("http"))
+                            .header(":status", "404")
+                            .build()}
+write flush
+
+write close
 
 read abort
+

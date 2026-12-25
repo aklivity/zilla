@@ -22,24 +22,19 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .subscribeToTask()
-                               .agent("weather")
+                           .pushNotification()
                                .taskId("t-1")
-                               .contentLength(12)
                                .build()
                            .build()}
 
 connected
 
-write '{"id":"t-1"}'
-write flush
-
 read zilla:reset.ext ${a2a:matchResetEx()
-                           .typeId(zilla:id("a2a"))
-                           .bearer()
-                               .realm("a2a")
-                               .error("INVALID_TOKEN")
-                               .build()
-                           .build()}
+                          .typeId(zilla:id("a2a"))
+                          .error()
+                              .code(-32004)
+                              .message("Task is in a terminal state")
+                              .build()
+                          .build()}
 
 write aborted

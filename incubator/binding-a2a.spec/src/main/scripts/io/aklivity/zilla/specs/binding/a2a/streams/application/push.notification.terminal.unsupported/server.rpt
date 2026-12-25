@@ -26,25 +26,19 @@ accepted
 
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
-                          .subscribeToTask()
-                              .agent("weather")
+                          .pushNotification()
                               .taskId("t-1")
-                              .contentLength(12)
                               .build()
                           .build()}
 
 connected
 
-write zilla:begin.ext ${a2a:beginEx()
+write zilla:reset.ext ${a2a:resetEx()
                            .typeId(zilla:id("a2a"))
-                           .subscribeToTask()
-                               .taskId("t-1")
+                           .error()
+                               .code(-32004)
+                               .message("Task is in a terminal state")
                                .build()
                            .build()}
-write flush
 
-read '{"id":"t-1"}'
-
-read closed
-
-write close
+read abort

@@ -1319,7 +1319,9 @@ final class A2aServerPushFactory
                     : task.callerAuthorization;
             task.subscribeAuthorization = 0L;
             task.subscribeRoutedId = 0L;
-            this.body = Json.createObjectBuilder().add("id", task.taskId).build().toString().getBytes(UTF_8);
+            this.body = snapshot
+                ? Json.createObjectBuilder().add("id", task.taskId).build().toString().getBytes(UTF_8)
+                : new byte[0];
         }
 
         private void doAppBegin(
@@ -1340,13 +1342,13 @@ final class A2aServerPushFactory
                     }
                     b.taskId(task.taskId).contentLength(body.length);
                 }).build()
-                : builder.subscribeToTask(b ->
+                : builder.pushNotification(b ->
                 {
                     if (task.agent != null)
                     {
                         b.agent(task.agent);
                     }
-                    b.taskId(task.taskId).contentLength(body.length);
+                    b.taskId(task.taskId);
                 }).build();
 
             app = server.newStream(this::onAppMessage, originId, routedId, initialId, initialSeq, initialAck, state,

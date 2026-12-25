@@ -455,6 +455,130 @@ public class A2aFunctionsTest
     }
 
     @Test
+    public void shouldGeneratePushNotificationBeginEx()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .pushNotification()
+                .agent("agent-1")
+                .extensions("extensions-1")
+                .taskId("taskId-1")
+                .build()
+            .build();
+
+        assertNotNull(bytes);
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals(A2aBeginExFW.KIND_PUSH_NOTIFICATION, beginEx.kind());
+        assertEquals("agent-1", beginEx.pushNotification().agent().asString());
+        assertEquals("extensions-1", beginEx.pushNotification().extensions().asString());
+        assertEquals("taskId-1", beginEx.pushNotification().taskId().asString());
+    }
+
+    @Test
+    public void shouldMatchPushNotificationBeginEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .pushNotification()
+                .agent("agent-1")
+                .extensions("extensions-1")
+                .taskId("taskId-1")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(512);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .pushNotification(b -> b.agent("agent-1").extensions("extensions-1").taskId("taskId-1"))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchPushNotificationBeginEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .pushNotification()
+                .taskId("wrong")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(512);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .pushNotification(b -> b.agent("agent-1").taskId("taskId-1"))
+            .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldGenerateListPushNotificationsBeginEx()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .listPushNotifications()
+                .agent("agent-1")
+                .build()
+            .build();
+
+        assertNotNull(bytes);
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals(A2aBeginExFW.KIND_LIST_PUSH_NOTIFICATIONS, beginEx.kind());
+        assertEquals("agent-1", beginEx.listPushNotifications().agent().asString());
+    }
+
+    @Test
+    public void shouldMatchListPushNotificationsBeginEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .listPushNotifications()
+                .agent("agent-1")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(512);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .listPushNotifications(b -> b.agent("agent-1"))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchListPushNotificationsBeginEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .listPushNotifications()
+                .agent("wrong")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(512);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .listPushNotifications(b -> b.agent("agent-1"))
+            .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
     public void shouldGenerateSubscribeToTaskBeginEx()
     {
         byte[] bytes = A2aFunctions.beginEx()

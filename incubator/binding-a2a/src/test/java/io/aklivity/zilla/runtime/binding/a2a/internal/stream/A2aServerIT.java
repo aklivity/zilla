@@ -734,7 +734,7 @@ public class A2aServerIT
     @Test
     @Configuration("server.push.replay.yaml")
     @Specification({
-        "${app}/subscribe.to.task.terminal.unsupported/server"})
+        "${app}/push.notification.terminal.unsupported/server"})
     @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
