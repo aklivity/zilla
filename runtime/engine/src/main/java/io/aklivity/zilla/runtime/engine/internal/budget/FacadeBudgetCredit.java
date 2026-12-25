@@ -43,6 +43,15 @@ public final class FacadeBudgetCredit implements BudgetCredit
         this.budgetIndex = creditor.acquire(budgetId);
     }
 
+    public FacadeBudgetCredit(
+        BudgetCreditor creditor,
+        long budgetId,
+        boolean ordered)
+    {
+        this.creditor = creditor;
+        this.budgetIndex = creditor.acquire(budgetId, ordered);
+    }
+
     @Override
     public void capacity(
         long traceId,

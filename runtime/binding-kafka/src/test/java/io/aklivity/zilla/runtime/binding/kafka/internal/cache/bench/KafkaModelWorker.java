@@ -235,6 +235,15 @@ final class KafkaModelWorker implements EngineContext
     }
 
     @Override
+    public BudgetCredit supplyCredit(
+        long streamId,
+        long sharedStreamId,
+        boolean ordered)
+    {
+        return null;
+    }
+
+    @Override
     public MutableDirectBufferEx writeBuffer()
     {
         return writeBuffer;

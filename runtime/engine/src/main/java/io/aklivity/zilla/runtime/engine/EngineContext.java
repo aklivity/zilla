@@ -471,6 +471,28 @@ public interface EngineContext
         long sharedStreamId);
 
     /**
+     * Returns a consumer-side {@link BudgetCredit} handle for granting downstream capacity on
+     * the given stream, declaring whether claims against the shared budget are ordered.
+     * <p>
+     * The declaration applies to the shared budget the handle grants into, as described by
+     * {@link BudgetCreditor#acquire(long, boolean)}: when {@code ordered} is {@code true},
+     * parked claims on a worker are admitted in the order they were first refused.
+     * {@link #supplyCredit(long, long)} supplies a handle for an unordered budget.
+     * </p>
+     *
+     * @param streamId        the stream that will grant capacity using the handle
+     * @param sharedStreamId  the shared stream this consumer attaches to, or {@code 0} for an
+     *                        unshared per-stream window
+     * @param ordered         {@code true} to admit parked claims in the order they were first
+     *                        refused
+     * @return the credit handle for the stream
+     */
+    BudgetCredit supplyCredit(
+        long streamId,
+        long sharedStreamId,
+        boolean ordered);
+
+    /**
      * Returns the per-thread write buffer for staging outbound frames before sending.
      * The buffer is exclusively owned by this thread.
      *
