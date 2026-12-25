@@ -682,6 +682,36 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.encryption.read.yaml")
+    @Specification({
+        "${net}/get.task.push.notification.config/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldGetTaskPushNotificationConfigWithEncryption() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.encryption.rotated.yaml")
+    @Specification({
+        "${net}/get.task.push.notification.config/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldGetTaskPushNotificationConfigWithEncryptionRotated() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.encryption.read.yaml")
+    @Specification({
+        "${net}/list.task.push.notification.configs/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldListTaskPushNotificationConfigsWithEncryption() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.yaml")
     @Specification({
         "${net}/get.task.fragmented/client",
@@ -741,6 +771,20 @@ public class A2aServerIT
     @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
     @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
     public void shouldDeliverPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.encryption.store.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config/client",
+        "${app}/push.deliver/server",
+        "${net}/push.deliver/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    @Configure(name = "zilla.binding.a2a.push.delivery.backoff", value = "PT0.05S")
+    public void shouldDeliverPushWithEncryption() throws Exception
     {
         k3po.finish();
     }
@@ -1020,6 +1064,16 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.encryption.unrevealable.yaml")
+    @Specification({
+        "${net}/get.task.push.notification.config.not.found/client"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldRejectGetTaskPushNotificationConfigUnrevealable() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.push.read.yaml")
     @Specification({
         "${net}/list.task.push.notification.configs.empty/client"})
@@ -1271,6 +1325,17 @@ public class A2aServerIT
         "${net}/send.message.inline.push/client",
         "${app}/send.message.inline.push/server"})
     public void shouldSendMessageInlinePush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.push.encryption.exit.yaml")
+    @Specification({
+        "${net}/send.message.inline.push/client",
+        "${app}/send.message.inline.push/server"})
+    @Configure(name = "zilla.engine.node.instance.id", value = "node-1")
+    public void shouldSendMessageInlinePushWithEncryption() throws Exception
     {
         k3po.finish();
     }

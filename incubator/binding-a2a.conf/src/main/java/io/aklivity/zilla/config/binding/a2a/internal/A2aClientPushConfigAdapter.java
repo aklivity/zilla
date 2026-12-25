@@ -14,18 +14,31 @@
  */
 package io.aklivity.zilla.config.binding.a2a.internal;
 
+import java.util.List;
+
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 
 import io.aklivity.zilla.config.binding.a2a.A2aClientPushConfig;
+import io.aklivity.zilla.config.binding.a2a.A2aClientPushConfigBuilder;
 import io.aklivity.zilla.config.engine.ConfigAdapter;
+import io.aklivity.zilla.config.engine.ConfigExtAdapter;
+import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class A2aClientPushConfigAdapter extends ConfigAdapter<A2aClientPushConfig, JsonObject>
 {
     private static final String URL_NAME = "url";
     private static final String PATH_NAME = "path";
     private static final String STORE_NAME = "store";
+
+    private final List<ConfigExtAdapter<OptionsConfig>> extensions;
+
+    public A2aClientPushConfigAdapter(
+        List<ConfigExtAdapter<OptionsConfig>> extensions)
+    {
+        this.extensions = extensions;
+    }
 
     @Override
     public JsonObject adaptToJson(
@@ -37,6 +50,8 @@ public final class A2aClientPushConfigAdapter extends ConfigAdapter<A2aClientPus
         object.add(PATH_NAME, push.path);
         object.add(STORE_NAME, push.store);
 
+        extensions.forEach(extension -> extension.adaptToJson(push, object));
+
         return object.build();
     }
 
@@ -44,10 +59,16 @@ public final class A2aClientPushConfigAdapter extends ConfigAdapter<A2aClientPus
     public A2aClientPushConfig adaptFromJson(
         JsonObject object)
     {
-        return A2aClientPushConfig.builder()
+        A2aClientPushConfigBuilder<A2aClientPushConfig> builder = A2aClientPushConfig.builder()
             .url(object.getString(URL_NAME))
             .path(object.getString(PATH_NAME))
-            .store(object.getString(STORE_NAME))
-            .build();
+            .store(object.getString(STORE_NAME));
+
+        for (ConfigExtAdapter<OptionsConfig> extension : extensions)
+        {
+            builder = extension.adaptFromJson(object, builder);
+        }
+
+        return builder.build();
     }
 }

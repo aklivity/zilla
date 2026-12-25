@@ -16,11 +16,13 @@ package io.aklivity.zilla.config.binding.a2a;
 
 import static java.util.function.Function.identity;
 
+import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.Config;
 
-public final class A2aClientPushConfig extends Config
+public final class A2aClientPushConfig extends Config.Extensible
 {
     public final String url;
     public final String path;
@@ -40,8 +42,11 @@ public final class A2aClientPushConfig extends Config
     A2aClientPushConfig(
         String url,
         String path,
-        String store)
+        String store,
+        Map<String, Config> extensions,
+        List<Config.Reference> refs)
     {
+        super(extensions, refs);
         this.url = url;
         this.path = path;
         this.store = store;

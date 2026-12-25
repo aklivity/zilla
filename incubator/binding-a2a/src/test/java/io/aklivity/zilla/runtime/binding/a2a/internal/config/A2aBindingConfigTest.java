@@ -28,6 +28,8 @@ import io.aklivity.zilla.config.binding.a2a.A2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushProtectionFactory;
+import io.aklivity.zilla.runtime.engine.Configuration;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
@@ -35,11 +37,12 @@ import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 public class A2aBindingConfigTest
 {
     private final EngineContext context = mock(EngineContext.class);
+    private final A2aPushProtectionFactory protection = new A2aPushProtectionFactory(new Configuration(), context);
 
     @Test
     public void shouldDeriveAgentFromLastPathSegment()
     {
-        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
+        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context, protection);
 
         final A2aTarget target = binding.target("/a2a/weather");
 
@@ -52,7 +55,7 @@ public class A2aBindingConfigTest
     @Test
     public void shouldDeriveAgentIgnoringQueryAndTrailingSlash()
     {
-        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
+        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context, protection);
 
         assertThat(binding.target("/a2a/weather?tenant=acme").agent(), equalTo("weather"));
         assertThat(binding.target("/a2a/weather/").agent(), equalTo("weather"));
@@ -62,7 +65,7 @@ public class A2aBindingConfigTest
     @Test
     public void shouldDeriveAgentIgnoringWellKnownSuffix()
     {
-        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
+        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context, protection);
 
         assertThat(binding.target("/a2a/weather/.well-known/agent-card.json").agent(), equalTo("weather"));
         assertThat(binding.target("/a2a/weather/.well-known/agent-card.json").base(), equalTo("/a2a"));
@@ -74,7 +77,7 @@ public class A2aBindingConfigTest
     @Test
     public void shouldDeriveNoAgentFromRoot()
     {
-        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context);
+        final A2aBindingConfig binding = new A2aBindingConfig(server(null), context, protection);
 
         assertThat(binding.target("/").agent(), nullValue());
         assertThat(binding.target("/").path(), equalTo(""));
@@ -96,7 +99,7 @@ public class A2aBindingConfigTest
                 .credentials("Bearer {credentials}")
                 .store("memory0")
                 .build()
-            .build()), context);
+            .build()), context, protection);
 
         assertThat(binding.consent(), equalTo(true));
         assertThat(binding.callbackUrl("https", "gateway.example.com", binding.target("/agents/weather")),
@@ -121,7 +124,7 @@ public class A2aBindingConfigTest
                 .store("memory0")
                 .callback("oauth/done")
                 .build()
-            .build()), context);
+            .build()), context, protection);
 
         assertThat(binding.callbackUrl("https", "gateway.example.com", binding.target("/agents/weather")),
             equalTo("https://gateway.example.com/agents/oauth/done"));
@@ -139,7 +142,7 @@ public class A2aBindingConfigTest
                 .name("test0")
                 .credentials("Bearer {credentials}")
                 .build()
-            .build()), context);
+            .build()), context, protection);
 
         assertThat(binding.guard, equalTo(guard));
         assertThat(binding.secured(), equalTo(true));
@@ -159,7 +162,7 @@ public class A2aBindingConfigTest
     public void shouldResolveAuthorizedRoute()
     {
         final BindingConfig config = server(null);
-        final A2aBindingConfig binding = new A2aBindingConfig(config, context);
+        final A2aBindingConfig binding = new A2aBindingConfig(config, context, protection);
 
         assertThat(binding.resolve(0L).id, equalTo(1L));
         assertThat(binding.resolve(1L), nullValue());
