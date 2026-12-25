@@ -27,13 +27,13 @@ accepted
 read zilla:begin.ext ${a2a:matchBeginEx()
                           .typeId(zilla:id("a2a"))
                           .sendStreamingMessage()
-                              .contentLength(212)
+                              .contentLength(123)
                               .build()
                           .build()}
 
 connected
 
-read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{"taskPushNotificationConfig":null                                                        }}'
+read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{}}'
 
 write flush
 

@@ -1190,24 +1190,6 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/send.message.inline.push.blocked/client",
-        "${app}/send.message.inline.push.blocked/server"})
-    public void shouldSendMessageInlinePushBlocked() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.message.inline.push.invalid/client",
-        "${app}/send.message.inline.push.invalid/server"})
-    public void shouldSendMessageInlinePushInvalid() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/send.message.inline.push.subscribe.denied/client",
         "${app}/send.message.inline.push.subscribe.denied/server"})
     public void shouldSendMessageInlinePushSubscribeDenied() throws Exception
@@ -1301,6 +1283,15 @@ public class ApplicationIT
         "${app}/create.task.push.notification.config.subscribe.held/client",
         "${app}/create.task.push.notification.config.subscribe.held/server"})
     public void shouldCreateTaskPushNotificationConfigSubscribeHeld() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.inline.push.streamed/client",
+        "${app}/send.message.inline.push.streamed/server"})
+    public void shouldSendMessageInlinePushStreamed() throws Exception
     {
         k3po.finish();
     }

@@ -33,8 +33,6 @@ read zilla:begin.ext ${a2a:matchBeginEx()
 
 connected
 
-read '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]},"configuration":{"taskPushNotificationConfig":null                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                              '
-
 write aborted
 
 read aborted

@@ -1529,4 +1529,13 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/send.message.inline.push.streamed/client",
+        "${net}/send.message.inline.push.streamed/server"})
+    public void shouldSendMessageInlinePushStreamed() throws Exception
+    {
+        k3po.finish();
+    }
 }

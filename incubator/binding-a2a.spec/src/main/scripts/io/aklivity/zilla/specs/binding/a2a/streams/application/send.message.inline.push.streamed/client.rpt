@@ -15,22 +15,19 @@
 
 property authorization 0L
 
-property serverAddress "zilla://streams/app0"
+connect "zilla://streams/app0"
+        option zilla:window 8192
+        option zilla:transmission "half-duplex"
+        option zilla:authorization ${authorization}
 
-accept ${serverAddress}
-       option zilla:window 8192
-       option zilla:transmission "half-duplex"
-       option zilla:authorization ${authorization}
-
-accepted
-
-read zilla:begin.ext ${a2a:matchBeginEx()
-                          .typeId(zilla:id("a2a"))
-                          .sendMessage()
-                              .contentLength(169)
-                              .build()
-                          .build()}
+write zilla:begin.ext ${a2a:beginEx()
+                           .typeId(zilla:id("a2a"))
+                           .sendMessage()
+                               .build()
+                           .build()}
 
 connected
 
-read aborted
+read abort
+
+write abort
