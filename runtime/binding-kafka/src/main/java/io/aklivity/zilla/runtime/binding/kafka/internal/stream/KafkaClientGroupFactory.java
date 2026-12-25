@@ -1129,6 +1129,7 @@ public final class KafkaClientGroupFactory extends KafkaClientSaslHandshaker imp
                 switch (errorCode)
                 {
                 case ERROR_COORDINATOR_LOAD_IN_PROGRESS:
+                case ERROR_COORDINATOR_NOT_AVAILABLE:
                     client.onJoinGroupCoordinatorLoading(traceId, authorization);
                     break;
                 case ERROR_NOT_COORDINATOR_FOR_CONSUMER:
