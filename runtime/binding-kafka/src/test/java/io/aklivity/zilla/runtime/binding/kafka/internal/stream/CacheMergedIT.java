@@ -502,6 +502,16 @@ public class CacheMergedIT
     @Test
     @Configuration("cache.options.merged.yaml")
     @Specification({
+        "${app}/merged.produce.message.value.headers.10k/client",
+        "${app}/unmerged.produce.message.value.headers.10k/server"})
+    public void shouldProduceMergedMessageValueHeaders10k() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("cache.options.merged.yaml")
+    @Specification({
         "${app}/merged.produce.message.value.100k/client",
         "${app}/unmerged.produce.message.value.100k/server"})
     public void shouldProduceMergedMessageValue100k() throws Exception
