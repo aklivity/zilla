@@ -1582,4 +1582,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/push.rebalance/client",
+        "${app}/push.rebalance/server"})
+    public void shouldPushRebalance() throws Exception
+    {
+        k3po.finish();
+    }
 }

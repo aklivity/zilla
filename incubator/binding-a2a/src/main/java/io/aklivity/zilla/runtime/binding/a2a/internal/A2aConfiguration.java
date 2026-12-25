@@ -41,6 +41,7 @@ public class A2aConfiguration extends Configuration
     public static final PropertyDef<Duration> A2A_PUSH_GONE_TTL;
     public static final PropertyDef<Duration> A2A_PUSH_RECONNECT;
     public static final PropertyDef<Duration> A2A_PUSH_DELETE_TIMEOUT;
+    public static final PropertyDef<Duration> A2A_PUSH_REBALANCE_INTERVAL;
     public static final IntPropertyDef A2A_PUSH_DELIVERY_RETRIES;
     public static final PropertyDef<Duration> A2A_PUSH_DELIVERY_BACKOFF;
     public static final PropertyDef<LongFunction<String>> A2A_AUTHORIZATION_REQUEST_ID;
@@ -66,6 +67,8 @@ public class A2aConfiguration extends Configuration
             (c, v) -> Duration.parse(v), "PT30S");
         A2A_PUSH_DELETE_TIMEOUT = config.property(Duration.class, "push.delete.timeout",
             (c, v) -> Duration.parse(v), "PT30S");
+        A2A_PUSH_REBALANCE_INTERVAL = config.property(Duration.class, "push.rebalance.interval",
+            (c, v) -> Duration.parse(v), "PT60S");
         A2A_PUSH_DELIVERY_RETRIES = config.property("push.delivery.retries", 2);
         A2A_PUSH_DELIVERY_BACKOFF = config.property(Duration.class, "push.delivery.backoff",
             (c, v) -> Duration.parse(v), "PT1S");
@@ -127,6 +130,11 @@ public class A2aConfiguration extends Configuration
     public Duration pushReconnect()
     {
         return A2A_PUSH_RECONNECT.get(this);
+    }
+
+    public Duration pushRebalanceInterval()
+    {
+        return A2A_PUSH_REBALANCE_INTERVAL.get(this);
     }
 
     public int pushDeliveryRetries()
