@@ -15,30 +15,34 @@
  */
 package io.aklivity.zilla.runtime.binding.kafka.internal.cache;
 
-import java.nio.ByteBuffer;
 import java.util.zip.CRC32C;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 
 public final class KafkaCacheChecksum
 {
+    private static final int CHUNK_BYTES = 1024;
+
+    private final CRC32C checksum = new CRC32C();
+    private final byte[] chunk = new byte[CHUNK_BYTES];
+
     // a mapped log buffer is read by several workers, so its position and limit must never change:
-    // the checksum is computed over a private view of the requested region instead
-    public static long compute(
-        CRC32C checksum,
+    // the region is read through absolute indexes in fixed-size chunks instead of through a view of the buffer
+    public long compute(
         DirectBufferEx buffer,
         int index,
         int length)
     {
-        final ByteBuffer view = buffer.byteBuffer().duplicate().clear().limit(index + length).position(index);
-
         checksum.reset();
-        checksum.update(view);
+
+        for (int offset = 0; offset < length; offset += CHUNK_BYTES)
+        {
+            final int size = Math.min(CHUNK_BYTES, length - offset);
+
+            buffer.getBytes(index + offset, chunk, 0, size);
+            checksum.update(chunk, 0, size);
+        }
 
         return checksum.getValue();
-    }
-
-    private KafkaCacheChecksum()
-    {
     }
 }
