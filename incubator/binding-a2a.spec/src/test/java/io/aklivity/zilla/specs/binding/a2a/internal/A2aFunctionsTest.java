@@ -501,6 +501,66 @@ public class A2aFunctionsTest
         assertNotNull(matcher.match(byteBuf));
     }
 
+    @Test
+    public void shouldGeneratePushNotificationBeginExWithPushIdAndResume()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .pushNotification()
+                .taskId("taskId-1")
+                .pushId("pushId-1")
+                .resume("resume-1")
+                .build()
+            .build();
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("pushId-1", beginEx.pushNotification().pushId().asString());
+        assertEquals("resume-1".length(), beginEx.pushNotification().resume().sizeof());
+    }
+
+    @Test
+    public void shouldMatchPushNotificationBeginExWithPushIdAndResume() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .pushNotification()
+                .pushId("pushId-1")
+                .resume("resume-1")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(512);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .pushNotification(b -> b.taskId("taskId-1").pushId("pushId-1").resume(r -> r.set("resume-1".getBytes())))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchPushNotificationBeginExWithWrongResume() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .pushNotification()
+                .resume("other")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(512);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .pushNotification(b -> b.taskId("taskId-1").resume(r -> r.set("resume-1".getBytes())))
+            .build();
+
+        matcher.match(byteBuf);
+    }
+
     @Test(expected = Exception.class)
     public void shouldNotMatchPushNotificationBeginEx() throws Exception
     {

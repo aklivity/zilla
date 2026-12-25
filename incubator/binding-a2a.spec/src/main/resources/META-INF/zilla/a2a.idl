@@ -197,6 +197,9 @@ scope a2a
             string16 extensions = null;
             string16 taskId;
             string16 configId = null;
+            string16 pushId = null;
+            int32 resumeLength;
+            octets[resumeLength] resume = null;
         }
 
         struct A2aListPushNotificationsBeginEx

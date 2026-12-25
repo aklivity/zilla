@@ -14,7 +14,10 @@
  */
 package io.aklivity.zilla.specs.binding.a2a.internal;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
+
 import java.nio.ByteBuffer;
+import java.util.Arrays;
 import java.util.function.Predicate;
 
 import io.aklivity.k3po.runtime.lang.el.BytesMatcher;
@@ -25,6 +28,7 @@ import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.A2aFlag;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.A2aTaskState;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.OctetsFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.String16FW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aAbortExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aArtifactUpdateDataExFW;
@@ -582,6 +586,8 @@ public final class A2aFunctions
             private String extensions;
             private String taskId;
             private String configId;
+            private String pushId;
+            private byte[] resume = new byte[0];
 
             public A2aPushNotificationBeginExBuilder agent(
                 String agent)
@@ -611,9 +617,24 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aPushNotificationBeginExBuilder pushId(
+                String pushId)
+            {
+                this.pushId = pushId;
+                return this;
+            }
+
+            public A2aPushNotificationBeginExBuilder resume(
+                String resume)
+            {
+                this.resume = resume.getBytes(UTF_8);
+                return this;
+            }
+
             public A2aBeginExBuilder build()
             {
-                beginExRW.pushNotification(b -> b.agent(agent).extensions(extensions).taskId(taskId).configId(configId));
+                beginExRW.pushNotification(b -> b.agent(agent).extensions(extensions).taskId(taskId).configId(configId)
+                    .pushId(pushId).resume(r -> r.set(resume)));
                 return A2aBeginExBuilder.this;
             }
         }
@@ -1623,6 +1644,8 @@ public final class A2aFunctions
             private String16FW extensions;
             private String16FW taskId;
             private String16FW configId;
+            private String16FW pushId;
+            private byte[] resume;
 
             public A2aPushNotificationBeginExMatcherBuilder agent(
                 String agent)
@@ -1652,6 +1675,20 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aPushNotificationBeginExMatcherBuilder pushId(
+                String pushId)
+            {
+                this.pushId = new String16FW(pushId);
+                return this;
+            }
+
+            public A2aPushNotificationBeginExMatcherBuilder resume(
+                String resume)
+            {
+                this.resume = resume.getBytes(UTF_8);
+                return this;
+            }
+
             public A2aBeginExMatcherBuilder build()
             {
                 return A2aBeginExMatcherBuilder.this;
@@ -1662,7 +1699,27 @@ public final class A2aFunctions
             {
                 final A2aPushNotificationBeginExFW pushNotification = beginEx.pushNotification();
                 return matchAgent(pushNotification) && matchExtensions(pushNotification) && matchTaskId(pushNotification) &&
-                    matchConfigId(pushNotification);
+                    matchConfigId(pushNotification) && matchPushId(pushNotification) && matchResume(pushNotification);
+            }
+
+            private boolean matchPushId(
+                A2aPushNotificationBeginExFW pushNotification)
+            {
+                return pushId == null || pushId.equals(pushNotification.pushId());
+            }
+
+            private boolean matchResume(
+                A2aPushNotificationBeginExFW pushNotification)
+            {
+                final OctetsFW actual = pushNotification.resume();
+                final byte[] actualBytes = actual != null ? new byte[actual.sizeof()] : null;
+
+                if (actualBytes != null)
+                {
+                    actual.buffer().getBytes(actual.offset(), actualBytes);
+                }
+
+                return resume == null || Arrays.equals(resume, actualBytes);
             }
 
             private boolean matchConfigId(
