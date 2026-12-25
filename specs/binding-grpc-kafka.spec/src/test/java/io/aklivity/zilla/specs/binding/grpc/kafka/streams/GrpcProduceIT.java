@@ -146,6 +146,15 @@ public class GrpcProduceIT
 
     @Test
     @Specification({
+        "${grpc}/unary.rpc.reject.key.headers/client",
+        "${grpc}/unary.rpc.reject.key.headers/server"})
+    public void shouldRejectUnaryRpcKeyHeaders() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${grpc}/unary.rpc.sent.write.abort/client",
         "${grpc}/unary.rpc.sent.write.abort/server"})
     public void shouldNotProduceMessageOnUnaryRrcSentWriteAbort() throws Exception
