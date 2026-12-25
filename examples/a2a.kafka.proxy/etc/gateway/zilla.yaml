@@ -12,6 +12,9 @@ guards:
           e: AQAB
           alg: RS256
           kid: example
+stores:
+  push_store:
+    type: memory
 bindings:
   north_tcp_server:
     type: tcp
@@ -43,6 +46,11 @@ bindings:
       authorization:
         authn_jwt:
           credentials: "Bearer {credentials}"
+      push:
+        exit: sys:http_client
+        allow:
+          - http://webhook:8080/*
+        store: push_store
     exit: north_a2a_kafka_proxy
   north_a2a_kafka_proxy:
     type: a2a-kafka

@@ -27,6 +27,8 @@ services:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
+      webhook:
+        condition: service_healthy
 
   # Agent side: reads the requests from Kafka, validates the credentials they carry and calls the agent
   zilla-agent:
@@ -114,6 +116,27 @@ services:
       PORT: "8080"
     volumes:
       - ./weather-agent:/app:ro
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+      start_interval: 250ms
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8080"]
+
+  # Receives the push notifications Zilla delivers to the webhook a caller registers
+  webhook:
+    image: node:20-alpine
+    hostname: webhook
+    restart: unless-stopped
+    ports:
+      - 7120:8080
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      PORT: "8080"
+    volumes:
+      - ./webhook:/app:ro
     healthcheck:
       interval: 5s
       timeout: 3s

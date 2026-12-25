@@ -8,6 +8,7 @@ FAIL_FAST=${FAIL_FAST:-1}
 
 EXIT=0
 ENDPOINT="http://zilla:7119/a2a"
+WEBHOOK="http://webhook:8080"
 WEATHER_AGENT="http://weather-agent:8080"
 CLIENTS=/work/clients
 
@@ -29,6 +30,11 @@ send() {
   curl -sS -i --max-time 30 -X POST "$ENDPOINT/weather" \
     -H 'content-type: application/json' -H 'accept: application/json' -H 'a2a-version: 1.0' \
     ${1:+-H "authorization: Bearer $1"} -d "${2:-$BODY}"
+}
+
+call() {
+  # call <token> <method> <params>
+  send "$1" '{"jsonrpc":"2.0","id":1,"method":"'"$2"'","params":'"$3"'}'
 }
 
 status_of() {
@@ -60,6 +66,79 @@ OUTPUT=$(send "not-a-jwt")
 echo "$OUTPUT"
 [ "$(status_of "$OUTPUT")" = "401" ]
 check $? "a request with a malformed token is rejected with 401"
+
+# WHEN: a caller sends a message with an inline push configuration
+# THEN: the push registration travels through Kafka, the task starts working, and the webhook
+#       receives the completed state of the task with the registered token
+OUTPUT=$(call "$JWT" SendMessage '{"message":{"messageId":"m-5","role":"ROLE_USER","parts":[{"text":"notify: forecast"}]},"configuration":{"taskPushNotificationConfig":{"url":"http://webhook:8080/hook","token":"tok-inline"}}}')
+echo "$OUTPUT"
+INLINE_TASK_ID=$(echo "$OUTPUT" | sed -E 's/.*"task":\{"id":"([^"]*)".*/\1/' | tail -1)
+echo INLINE_TASK_ID="$INLINE_TASK_ID"
+[ "$(status_of "$OUTPUT")" = "200" ] && echo "$OUTPUT" | grep -q "TASK_STATE_WORKING"
+check $? "SendMessage with an inline push configuration starts a working task through Kafka"
+
+completed_pushed() {
+  RECEIVED=$(curl -sS --max-time 5 "$WEBHOOK/received")
+  echo "$RECEIVED" | grep "^tok-inline " | grep "\"taskId\":\"$INLINE_TASK_ID\"" | grep -q "TASK_STATE_COMPLETED"
+}
+retry_until 10 1 completed_pushed
+echo "$RECEIVED"
+completed_pushed
+check $? "the webhook receives the completed state of the task with the registered token"
+
+# WHEN: a push configuration is created, read, listed and deleted for a working task
+# THEN: each operation is carried over Kafka to the agent and answered
+OUTPUT=$(call "$JWT" SendMessage '{"message":{"messageId":"m-6","role":"ROLE_USER","parts":[{"text":"work: long running"}]}}')
+echo "$OUTPUT"
+PUSH_TASK_ID=$(echo "$OUTPUT" | sed -E 's/.*"task":\{"id":"([^"]*)".*/\1/' | tail -1)
+echo PUSH_TASK_ID="$PUSH_TASK_ID"
+
+OUTPUT=$(call "$JWT" CreateTaskPushNotificationConfig '{"taskId":"'"$PUSH_TASK_ID"'","configId":"c-1","config":{"url":"http://webhook:8080/hook","token":"tok-created"}}')
+echo "$OUTPUT"
+[ "$(status_of "$OUTPUT")" = "200" ] && echo "$OUTPUT" | grep -q '"id":"c-1"' && echo "$OUTPUT" | grep -q "\"taskId\":\"$PUSH_TASK_ID\""
+check $? "CreateTaskPushNotificationConfig registers a webhook for the working task through Kafka"
+
+OUTPUT=$(call "$JWT" GetTaskPushNotificationConfig '{"taskId":"'"$PUSH_TASK_ID"'","id":"c-1"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"id":"c-1"' && echo "$OUTPUT" | grep -q '"token":"tok-created"'
+check $? "GetTaskPushNotificationConfig returns the registered webhook through Kafka"
+
+OUTPUT=$(call "$JWT" ListTaskPushNotificationConfigs '{"taskId":"'"$PUSH_TASK_ID"'"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"id":"c-1"'
+check $? "ListTaskPushNotificationConfigs lists the registered webhook through Kafka"
+
+OUTPUT=$(call "$JWT" CreateTaskPushNotificationConfig '{"taskId":"'"$PUSH_TASK_ID"'","configId":"c-2","config":{"url":"http://webhook:8080/hook","token":"tok-deleted"}}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"id":"c-2"'
+check $? "CreateTaskPushNotificationConfig registers a second webhook through Kafka"
+
+OUTPUT=$(call "$JWT" DeleteTaskPushNotificationConfig '{"taskId":"'"$PUSH_TASK_ID"'","id":"c-2"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"result":null'
+check $? "DeleteTaskPushNotificationConfig removes the second webhook through Kafka"
+
+OUTPUT=$(call "$JWT" ListTaskPushNotificationConfigs '{"taskId":"'"$PUSH_TASK_ID"'"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"id":"c-2"'
+[ $? -ne 0 ] && echo "$OUTPUT" | grep -q '"id":"c-1"'
+check $? "the deleted webhook is no longer listed while the first remains"
+
+# WHEN: the task is canceled
+# THEN: the webhook receives the canceled state with the token registered for it
+OUTPUT=$(call "$JWT" CancelTask '{"id":"'"$PUSH_TASK_ID"'"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q "TASK_STATE_CANCELED"
+check $? "CancelTask cancels the task with a registered webhook"
+
+canceled_pushed() {
+  RECEIVED=$(curl -sS --max-time 5 "$WEBHOOK/received")
+  echo "$RECEIVED" | grep "^tok-created " | grep "\"taskId\":\"$PUSH_TASK_ID\"" | grep -q "TASK_STATE_CANCELED"
+}
+retry_until 10 1 canceled_pushed
+echo "$RECEIVED"
+canceled_pushed
+check $? "the webhook receives the canceled state of the task with the registered token"
 
 # THEN: the agent recorded the caller's own JWT, which crossed Kafka in the zilla:credentials header,
 #       and no call reached it without a credential

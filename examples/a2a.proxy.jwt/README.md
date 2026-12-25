@@ -72,6 +72,77 @@ agent-card -
 SendMessage Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4YW1wbGUifQ...
 ```
 
+## Push notifications
+
+The weather agent supports [A2A push notifications](../a2a.proxy#push-notifications): it posts task updates to a
+webhook the caller registers, and a small [`webhook`](webhook/server.mjs) service records what it receives. This
+example adds the authorization that push needs.
+
+- The registration is a JSON-RPC call, so it carries the caller's token like any other. A push configuration is scoped
+  to the caller's identity, the `sub` claim of the token. Another caller, even one with the same scope, cannot read,
+  list or delete it.
+- The agent's callback is made by the agent, not by a caller, so it carries no token. The `http` server binding routes
+  the callback path `/agents/push/*` to the `a2a` `client` binding before the `/a2a/*` route that is guarded, so the
+  agent can reach it without a JWT. Zilla accepts a callback only for a registration it holds.
+
+```yaml
+north_http_server:
+  type: http
+  kind: server
+  options:
+    authorization:
+      authn_jwt:
+        credentials:
+          headers:
+            authorization: Bearer {credentials}
+  routes:
+    - when:
+        - headers:
+            :path: /agents/push/*
+      exit: south_weather_client
+    - when:
+        - headers:
+            :path: /a2a/*
+      exit: north_a2a_server
+```
+
+The `a2a` `server` binding has `options.push` with the webhook client `exit`, the `allow` list and the `store`, and the
+weather `client` binding has `options.push` with its callback `url` and `path` and the same `store`.
+
+Mint tokens for two callers, register a webhook as the first, and the second does not see it:
+
+```bash
+export ALICE=$(docker compose run --rm -T client mint "agents:weather" alice)
+export BOB=$(docker compose run --rm -T client mint "agents:weather" bob)
+
+curl http://localhost:7119/a2a/weather \
+  -H "authorization: Bearer $ALICE" \
+  -H 'content-type: application/json' -H 'accept: application/json' -H 'a2a-version: 1.0' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"m-5","role":"ROLE_USER","parts":[{"text":"work: long running"}]}}}'
+
+curl http://localhost:7119/a2a/weather \
+  -H "authorization: Bearer $ALICE" \
+  -H 'content-type: application/json' -H 'accept: application/json' -H 'a2a-version: 1.0' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"CreateTaskPushNotificationConfig","params":{"taskId":"weather-task-1","configId":"c-1","config":{"url":"http://webhook:8080/hook","token":"tok-alice"}}}'
+
+curl http://localhost:7119/a2a/weather \
+  -H "authorization: Bearer $BOB" \
+  -H 'content-type: application/json' -H 'accept: application/json' -H 'a2a-version: 1.0' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"ListTaskPushNotificationConfigs","params":{"taskId":"weather-task-1"}}'
+```
+
+Cancel the task as the first caller, then read what the webhook received. Each line is the notification token, the
+authorization header and the body:
+
+```bash
+curl http://localhost:7119/a2a/weather \
+  -H "authorization: Bearer $ALICE" \
+  -H 'content-type: application/json' -H 'accept: application/json' -H 'a2a-version: 1.0' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"CancelTask","params":{"id":"weather-task-1"}}'
+
+curl http://localhost:7120/received
+```
+
 ## Requirements
 
 - docker compose
@@ -100,6 +171,13 @@ It starts a one-off `verify` container inside the stack that mints the tokens it
 - a request with no token is answered with `401` and a bare `Bearer realm="a2a"` challenge, and a malformed token with `401`
 - `SendMessage`, `SendStreamingMessage`, `GetTask` and `CancelTask` work with a scoped token
 - the agent card is served with the agent's scope and refused otherwise
+- the weather agent card advertises push notifications, and the webhook receives the completed state for an inline push
+  configuration and the canceled state for one created with `CreateTaskPushNotificationConfig`, each with the token
+  registered
+- a push configuration registered by one caller cannot be read, listed or deleted by another, and a push request with
+  no token is rejected with `401`
+- the callback path answers without a token, and an inline push to the travel agent, which has no push, is refused
+  with `-32003`
 - each agent received the caller's own JWT and no rejected call reached an agent
 
 To drive the gateway by hand, use the on-demand `client` service. Tokens are signed with the RSA key in

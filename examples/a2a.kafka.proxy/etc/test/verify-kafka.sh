@@ -43,6 +43,10 @@ echo "$REQUESTS"
 echo "$REQUESTS" | grep -q "zilla:credentials:Bearer eyJ"
 check $? "the request record carries the caller's token in the zilla:credentials header"
 
+# THEN: the push requests are records with the PushNotification operation and the registration's config id
+echo "$REQUESTS" | grep "zilla:operation:PushNotification" | grep -q "zilla:config-id:"
+check $? "the push request records carry the PushNotification operation and the zilla:config-id header"
+
 # WHEN: records bypass the edge with an invalid token, and with no token
 forge forged-invalid ',zilla:credentials=Bearer not-a-valid-jwt'
 forge forged-absent ''
