@@ -31,11 +31,11 @@ stores:
     type: test
     options:
       entries:
-        a2a/push/cfg//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1: '{"id":"c-1","agent":"","taskId":"t-1","scopedConfigId":"c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice"}'
-        a2a/push/cfg//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-2: '{"id":"c-2","agent":"","taskId":"t-1","scopedConfigId":"ac6530992e25ad407d127f23445cdb3a33d59427b9a4443368ff4a9bb11e572c","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob"}'
+        a2a/push/cfg//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90/c-1: '{"id":"c-1","agent":"","taskId":"t-1","scopedConfigId":"c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
+        a2a/push/cfg//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9/c-2: '{"id":"c-2","agent":"","taskId":"t-1","scopedConfigId":"ac6530992e25ad407d127f23445cdb3a33d59427b9a4443368ff4a9bb11e572c","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
         a2a/push/idx//t-1/2bd806c97f0e00af1a1fc3328fa763a9269723c8db8fac4f93af71db186d6e90: '["c-1"]'
         a2a/push/idx//t-1/81b637d8fcd2c6da6359e6963113a1170de795e4b725b84d1e0b4cfd9ec58ce9: '["c-2"]'
-        a2a/push/cfg//t-2/-/c-1: '{"id":"c-1","agent":"","taskId":"t-2","scopedConfigId":"e055f6acb7c87e78b513ea6c08779ad3c168269fcc5ef1f9cb5ce95fe403f195","url":"https://client.example.com/legacy","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}'
+        a2a/push/cfg//t-2/-/c-1: '{"id":"c-1","agent":"","taskId":"t-2","scopedConfigId":"e055f6acb7c87e78b513ea6c08779ad3c168269fcc5ef1f9cb5ce95fe403f195","url":"https://client.example.com/legacy","token":"tok-1","scheme":"Bearer","credentials":"cred-1","pushId":"5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e"}'
         a2a/push/idx//t-2/-: '["c-1"]'
       assertions: []
 bindings:

@@ -13,10 +13,16 @@
 # specific language governing permissions and limitations under the License.
 #
 
-accept "zilla://streams/app0"
+property authorization 0L
+
+property serverAddress "zilla://streams/app0"
+
+accept ${serverAddress}
        option zilla:window 8192
        option zilla:transmission "half-duplex"
-       option zilla:authorization 1L
+       option zilla:authorization ${authorization}
+
+rejected
 
 accepted
 
@@ -29,25 +35,12 @@ read zilla:begin.ext ${a2a:matchBeginEx()
 
 connected
 
-write flush
+write zilla:reset.ext ${a2a:resetEx()
+                           .typeId(zilla:id("a2a"))
+                           .error()
+                               .code(-32001)
+                               .message("Task not found")
+                               .build()
+                           .build()}
 
-write abort
-
-
-accept "zilla://streams/app0"
-       option zilla:window 8192
-       option zilla:transmission "half-duplex"
-       option zilla:authorization 2L
-
-accepted
-
-read zilla:begin.ext ${a2a:matchBeginEx()
-                          .typeId(zilla:id("a2a"))
-                          .pushNotification()
-                              .taskId("t-1")
-                              .build()
-                          .build()}
-
-connected
-
-write flush
+read abort
