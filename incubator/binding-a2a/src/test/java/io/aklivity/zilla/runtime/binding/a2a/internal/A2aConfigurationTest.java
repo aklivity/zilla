@@ -19,6 +19,7 @@ import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_AUTHORIZATION_TIMEOUT;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_CACHE_LEASE_RETRY;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_CACHE_LEASE_TTL;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_DELETE_TIMEOUT;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_DELIVERY_BACKOFF;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_DELIVERY_RETRIES;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_GONE_TTL;
@@ -86,6 +87,15 @@ public class A2aConfigurationTest
 
         assertThat(configuration.pushDeliveryRetries(), equalTo(2));
         assertThat(configuration.pushDeliveryBackoff(), equalTo(Duration.ofSeconds(1)));
+    }
+
+    @Test
+    public void shouldDefaultPushDeleteTimeout()
+    {
+        final A2aConfiguration configuration = new A2aConfiguration(new Configuration());
+
+        assertThat(A2A_PUSH_DELETE_TIMEOUT.name(), equalTo("zilla.binding.a2a.push.delete.timeout"));
+        assertThat(configuration.pushDeleteTimeout(), equalTo(Duration.ofSeconds(30)));
     }
 
     @Test

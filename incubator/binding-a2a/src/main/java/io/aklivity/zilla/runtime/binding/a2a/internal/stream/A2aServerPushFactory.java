@@ -420,6 +420,8 @@ final class A2aServerPushFactory
     void unregister(
         A2aBindingConfig binding,
         A2aPushDeletion deletion,
+        long authorization,
+        long routedId,
         Runnable unregistered)
     {
         final String cfgKey = cfgKey(deletion.agent(), deletion.taskId(), deletion.principal(), deletion.configId());
@@ -427,18 +429,28 @@ final class A2aServerPushFactory
 
         binding.pushStore.get(cfgKey, (key, value) ->
         {
+            final JsonObject stored = value != null ? objectOf(value) : null;
+            final String scopedConfigId = stored != null ? stored.getString("scopedConfigId", null) : null;
+            final String resume = stored != null ? stored.getString("resume", null) : null;
+            final Runnable withdrawn = () ->
+            {
+                new A2aPushDelete(binding, deletion, scopedConfigId, resume, authorization, routedId)
+                    .doAppBegin(context.supplyTraceId());
+                unregistered.run();
+            };
+
             if (value == null)
             {
                 unregistered.run();
             }
             else if (task != null)
             {
-                task.onFinished(context.supplyTraceId(), unregistered);
+                task.onFinished(context.supplyTraceId(), withdrawn);
             }
             else
             {
                 withdraw(binding, cfgKey, idxKey(deletion.agent(), deletion.taskId(), deletion.principal()),
-                    deletion.configId(), () -> releaseOwner(binding, cfgKey, unregistered));
+                    deletion.configId(), () -> releaseOwner(binding, cfgKey, withdrawn));
             }
         });
     }
@@ -2176,6 +2188,186 @@ final class A2aServerPushFactory
             else
             {
                 onClosed(traceId, failure);
+            }
+        }
+    }
+
+    private final class A2aPushDelete
+    {
+        private final A2aBindingConfig binding;
+        private final A2aPushDeletion deletion;
+        private final String scopedConfigId;
+        private final byte[] resume;
+        private final long originId;
+        private final long authorization;
+
+        private long routedId;
+        private long redirectedId;
+        private long streamAffinity;
+        private long initialId;
+        private long replyId;
+
+        private MessageConsumer app;
+        private int state;
+
+        private long initialSeq;
+        private long initialAck;
+        private int initialMax;
+
+        private long replySeq;
+        private long replyAck;
+        private int replyMax;
+        private long timeoutId = Signaler.NO_CANCEL_ID;
+
+        private A2aPushDelete(
+            A2aBindingConfig binding,
+            A2aPushDeletion deletion,
+            String scopedConfigId,
+            String resume,
+            long authorization,
+            long routedId)
+        {
+            this.binding = binding;
+            this.deletion = deletion;
+            this.scopedConfigId = scopedConfigId;
+            this.resume = resume != null ? Base64.getDecoder().decode(resume) : NO_RESUME;
+            this.originId = binding.id;
+            this.authorization = authorization;
+            this.routedId = routedId != 0L ? routedId : binding.pushRouteId();
+            this.initialId = context.supplyInitialId(this.routedId);
+            this.replyId = context.supplyReplyId(initialId);
+        }
+
+        private void doAppBegin(
+            long traceId)
+        {
+            state = StreamState.openingInitial(state);
+
+            final A2aBeginExFW beginEx = a2aBeginExRW
+                .wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(a2aTypeId)
+                .pushNotification(b ->
+                {
+                    if (deletion.agent() != null)
+                    {
+                        b.agent(deletion.agent());
+                    }
+
+                    b.taskId(deletion.taskId()).configId(scopedConfigId).resume(r -> r.set(resume));
+                })
+                .build();
+
+            timeoutId = context.signaler().signalAt(
+                context.clock().millis() + config.pushDeleteTimeout().toMillis(), 0, id -> onTimeout());
+
+            doAppBegin(traceId, beginEx);
+        }
+
+        private void onTimeout()
+        {
+            timeoutId = Signaler.NO_CANCEL_ID;
+
+            if (app != null && !StreamState.initialClosed(state))
+            {
+                final long traceId = context.supplyTraceId();
+
+                state = StreamState.closeInitial(StreamState.abortingInitial(state));
+                server.doAbort(app, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization);
+
+                if (!StreamState.replyClosed(state))
+                {
+                    state = StreamState.closeReply(state);
+                    server.doReset(app, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                        traceId, authorization, emptyRO);
+                }
+            }
+        }
+
+        private void cancelTimeout()
+        {
+            if (timeoutId != Signaler.NO_CANCEL_ID)
+            {
+                context.signaler().cancel(timeoutId);
+                timeoutId = Signaler.NO_CANCEL_ID;
+            }
+        }
+
+        private void doAppBegin(
+            long traceId,
+            Flyweight beginEx)
+        {
+            app = server.newStream(this::onAppMessage, originId, routedId, redirectedId, initialId, initialSeq, initialAck,
+                state, initialMax, traceId, authorization, streamAffinity, beginEx);
+        }
+
+        private void onAppMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            switch (msgTypeId)
+            {
+            case RedirectFW.TYPE_ID:
+                onAppRedirect(redirectRO.wrap(buffer, index, index + length));
+                break;
+            case WindowFW.TYPE_ID:
+                onAppWindow(windowRO.wrap(buffer, index, index + length));
+                break;
+            case BeginFW.TYPE_ID:
+                final BeginFW begin = beginRO.wrap(buffer, index, index + length);
+                state = StreamState.openingReply(state);
+                replySeq = begin.sequence();
+                replyAck = begin.acknowledge();
+                break;
+            case EndFW.TYPE_ID:
+            case AbortFW.TYPE_ID:
+                state = StreamState.closeReply(state);
+                break;
+            case ResetFW.TYPE_ID:
+                cancelTimeout();
+                state = StreamState.closeInitial(state);
+                break;
+            default:
+                break;
+            }
+        }
+
+        private void onAppWindow(
+            WindowFW window)
+        {
+            state = StreamState.openInitial(state);
+            initialAck = window.acknowledge();
+            initialMax = window.maximum();
+
+            if (initialMax > 0 && !StreamState.initialClosed(state))
+            {
+                cancelTimeout();
+                state = StreamState.closeInitial(state);
+                server.doEnd(app, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    window.traceId(), authorization);
+            }
+        }
+
+        private void onAppRedirect(
+            RedirectFW redirect)
+        {
+            final long traceId = redirect.traceId();
+
+            if (redirectedId == 0L && !StreamState.initialClosed(state))
+            {
+                server.doReset(app, originId, routedId, replyId, replySeq, replyAck, StreamState.closeReply(state), replyMax,
+                    traceId, authorization, emptyRO);
+
+                redirectedId = routedId;
+                streamAffinity = redirect.affinity();
+                routedId = context.resolveRoutedId(redirectedId, streamAffinity);
+                initialId = context.supplyInitialId(routedId, streamAffinity);
+                replyId = context.supplyReplyId(initialId);
+                state = StreamState.openingInitial(0);
+
+                doAppBegin(traceId, redirect.extension());
             }
         }
     }

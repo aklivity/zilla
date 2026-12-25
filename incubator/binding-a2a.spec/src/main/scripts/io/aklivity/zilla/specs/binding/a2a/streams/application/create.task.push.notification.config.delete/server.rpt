@@ -38,6 +38,22 @@ write zilla:begin.ext ${a2a:beginEx()
                            .pushNotification()
                                .taskId("t-1")
                                .pushId("5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e")
+                               .resume("resume-1")
                                .build()
                            .build()}
 write flush
+
+accepted
+
+read zilla:begin.ext ${a2a:matchBeginEx()
+                          .typeId(zilla:id("a2a"))
+                          .pushNotification()
+                              .taskId("t-1")
+                              .configId("c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0")
+                              .resume("resume-1")
+                              .build()
+                          .build()}
+
+connected
+
+read closed

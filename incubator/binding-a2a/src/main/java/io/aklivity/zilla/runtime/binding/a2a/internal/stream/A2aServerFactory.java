@@ -1604,7 +1604,8 @@ public final class A2aServerFactory implements A2aStreamFactory
                     {
                         if (found)
                         {
-                            push.unregister(binding, pushDeletion, () -> doEncodeResult(traceId, authorization, JsonValue.NULL));
+                            push.unregister(binding, pushDeletion, authorization, resolvedId,
+                                () -> doEncodeResult(traceId, authorization, JsonValue.NULL));
                         }
                         else if (!StreamState.replyClosed(state))
                         {
