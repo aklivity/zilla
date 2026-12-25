@@ -25,11 +25,13 @@ import java.io.IOException;
 import java.io.StringReader;
 import java.net.InetAddress;
 import java.net.URI;
+import java.security.MessageDigest;
+import java.security.NoSuchAlgorithmException;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.HexFormat;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.function.Consumer;
 
 import jakarta.json.Json;
@@ -82,6 +84,8 @@ final class A2aServerPushFactory
     private static final String CFG_KEY_PREFIX = "a2a/push/cfg/";
     private static final String NODE_KEY_PREFIX = "a2a/push/node/";
     private static final String OWN_KEY_PREFIX = "a2a/push/own/";
+    private static final String IDX_KEY_PREFIX = "a2a/push/idx/";
+    private static final String PRINCIPAL_NONE = "-";
     private static final String KEY_SEPARATOR = "/";
 
     private static final String HTTP_HEADER_METHOD = ":method";
@@ -183,12 +187,17 @@ final class A2aServerPushFactory
         Consumer<A2aPushFailure> failed,
         boolean snapshot)
     {
-        final String cfgKey = cfgKey(registration.agent(), registration.taskId());
+        final String cfgKey = cfgKey(registration);
         final String taskKey = taskKey(binding, cfgKey);
 
         binding.pushStore.get(cfgKey, (key, value) ->
         {
-            if (tasks.containsKey(taskKey))
+            if (intentOf(value))
+            {
+                context.signaler().signalAt(context.clock().millis() + config.pushLeaseRetry().toMillis(), 0,
+                    id -> create(binding, registration, authorization, routedId, check, created, failed, snapshot));
+            }
+            else if (tasks.containsKey(taskKey))
             {
                 check.accept(() -> attach(binding, registration, authorization, routedId, value, created, failed, snapshot));
             }
@@ -204,59 +213,111 @@ final class A2aServerPushFactory
         A2aPushRegistration registration,
         long authorization,
         long routedId,
-        String value,
+        String previous,
         Runnable created,
         Consumer<A2aPushFailure> failed,
         boolean snapshot)
     {
-        final String cfgKey = cfgKey(registration.agent(), registration.taskId());
-        final String taskKey = taskKey(binding, cfgKey);
-        final A2aPushTask known = tasks.get(taskKey);
-        final A2aPushTask task = known != null
-            ? known
-            : tasks.computeIfAbsent(taskKey,
-                k -> new A2aPushTask(binding, registration.agent(), registration.taskId(), cfgKey));
+        final A2aPushIntent intent = new A2aPushIntent(binding.pushStore, cfgKey(registration), previous,
+            entryOf(registration, false));
 
-        if (known == null)
+        intent.begin(() ->
         {
-            task.configure(arrayOf(value));
-            task.subscribeAuthorization = authorization;
-            task.subscribeRoutedId = routedId;
-            task.callerAuthorization = authorization;
-            task.callerRoutedId = routedId;
-            task.snapshotOf = snapshot ? registration : null;
-        }
+            final String cfgKey = intent.cfgKey;
+            final String taskKey = taskKey(binding, cfgKey);
+            final A2aPushTask known = tasks.get(taskKey);
+            final A2aPushTask task = known != null
+                ? known
+                : tasks.computeIfAbsent(taskKey,
+                    k -> new A2aPushTask(binding, registration.agent(), registration.taskId(), cfgKey));
 
-        task.establish(new A2aPushAwaiter(() -> persist(binding, registration, task, created), failed));
+            if (known == null)
+            {
+                if (previous != null)
+                {
+                    task.configure(objectOf(previous));
+                }
+
+                task.subscribeAuthorization = authorization;
+                task.subscribeRoutedId = routedId;
+                task.callerAuthorization = authorization;
+                task.callerRoutedId = routedId;
+                task.snapshotOf = snapshot ? registration : null;
+            }
+
+            task.establish(new A2aPushAwaiter(
+                () -> persist(binding, registration, task, intent, created, failed),
+                failure ->
+                {
+                    intent.abandon();
+                    failed.accept(failure);
+                }));
+        }, () -> failed.accept(new A2aPushFailure(A2aError.INTERNAL_ERROR.code(), A2aError.INTERNAL_ERROR.message())));
     }
 
     private void persist(
         A2aBindingConfig binding,
         A2aPushRegistration registration,
         A2aPushTask task,
-        Runnable persisted)
+        A2aPushIntent intent,
+        Runnable persisted,
+        Consumer<A2aPushFailure> failed)
     {
         final StoreHandler store = binding.pushStore;
-        final String cfgKey = task.cfgKey;
+        final String idxKey = idxKey(registration.agent(), registration.taskId(), registration.principal());
 
-        store.get(cfgKey, (key, value) ->
+        store.get(idxKey, (key, value) ->
         {
-            final JsonArray configs = merge(value, registration);
+            final JsonArray ids = arrayOf(value);
+            final JsonArray indexed = indexed(value, registration.configId());
 
-            store.put(cfgKey, configs.toString(), null, k ->
-                store.get(rosterKey, (rosterEntry, rosterValue) ->
-                    store.put(rosterKey, enrolled(rosterValue, cfgKey).toString(), null, r ->
-                    {
-                        task.onPersisted(configs);
-                        persisted.run();
-                    })));
+            if (value == null)
+            {
+                store.putIfAbsent(idxKey, indexed.toString(), StoreHandler.NO_EXPIRY, existing ->
+                    enroll(binding, task, intent, persisted, failed));
+            }
+            else if (ids.size() == indexed.size())
+            {
+                enroll(binding, task, intent, persisted, failed);
+            }
+            else
+            {
+                store.replace(idxKey, value, indexed.toString(), StoreHandler.NO_EXPIRY, replaced ->
+                    enroll(binding, task, intent, persisted, failed));
+            }
         });
+    }
+
+    private void enroll(
+        A2aBindingConfig binding,
+        A2aPushTask task,
+        A2aPushIntent intent,
+        Runnable persisted,
+        Consumer<A2aPushFailure> failed)
+    {
+        final StoreHandler store = binding.pushStore;
+
+        store.get(rosterKey, (rosterEntry, rosterValue) ->
+            store.put(rosterKey, enrolled(rosterValue, task.cfgKey).toString(), StoreHandler.NO_EXPIRY, r ->
+                intent.settle(settled ->
+                {
+                    if (settled)
+                    {
+                        task.onPersisted(intent.entry());
+                        persisted.run();
+                    }
+                    else
+                    {
+                        task.abandon(context.supplyTraceId());
+                        failed.accept(new A2aPushFailure(A2aError.INTERNAL_ERROR.code(), A2aError.INTERNAL_ERROR.message()));
+                    }
+                })));
     }
 
     static JsonObject configOf(
         A2aPushRegistration registration)
     {
-        return configOf(registration.taskId(), entryOf(registration));
+        return configOf(registration.taskId(), entryOf(registration, false));
     }
 
     void read(
@@ -266,19 +327,43 @@ final class A2aServerPushFactory
         String principal,
         Consumer<JsonArray> completed)
     {
-        binding.pushStore.get(cfgKey(agent, taskId), (key, value) ->
-        {
-            final JsonArrayBuilder configs = Json.createArrayBuilder();
+        final StoreHandler store = binding.pushStore;
 
-            arrayOf(value).forEach(entry ->
+        store.get(idxKey(agent, taskId, principal), (key, value) ->
+        {
+            final List<String> keys = new ArrayList<>();
+
+            arrayOf(value).forEach(id ->
             {
-                if (entry instanceof JsonObject config && ownedBy(config, principal))
+                if (id instanceof JsonString configId)
                 {
-                    configs.add(configOf(taskId, config));
+                    keys.add(cfgKey(agent, taskId, principal, configId.getString()));
                 }
             });
 
-            completed.accept(configs.build());
+            if (keys.isEmpty())
+            {
+                completed.accept(JsonValue.EMPTY_JSON_ARRAY);
+            }
+            else
+            {
+                store.get(keys, values ->
+                {
+                    final JsonArrayBuilder configs = Json.createArrayBuilder();
+
+                    values.forEach(entry ->
+                    {
+                        final JsonObject config = objectOf(entry);
+
+                        if (config != null && !intentOf(entry))
+                        {
+                            configs.add(configOf(taskId, config));
+                        }
+                    });
+
+                    completed.accept(configs.build());
+                });
+            }
         });
     }
 
@@ -287,11 +372,8 @@ final class A2aServerPushFactory
         A2aPushDeletion deletion,
         Consumer<Boolean> completed)
     {
-        binding.pushStore.get(cfgKey(deletion.agent(), deletion.taskId()), (key, value) ->
-            completed.accept(arrayOf(value).stream().anyMatch(entry ->
-                entry instanceof JsonObject config &&
-                deletion.configId().equals(config.getString("id", null)) &&
-                ownedBy(config, deletion.principal()))));
+        binding.pushStore.get(cfgKey(deletion.agent(), deletion.taskId(), deletion.principal(), deletion.configId()),
+            (key, value) -> completed.accept(value != null && !intentOf(value)));
     }
 
     private static JsonObject configOf(
@@ -333,40 +415,23 @@ final class A2aServerPushFactory
         A2aPushDeletion deletion,
         Runnable unregistered)
     {
-        final StoreHandler store = binding.pushStore;
-        final String cfgKey = cfgKey(deletion.agent(), deletion.taskId());
+        final String cfgKey = cfgKey(deletion.agent(), deletion.taskId(), deletion.principal(), deletion.configId());
+        final A2aPushTask task = tasks.get(taskKey(binding, cfgKey));
 
-        store.get(cfgKey, (key, value) ->
+        binding.pushStore.get(cfgKey, (key, value) ->
         {
-            final JsonArray remaining = remove(value, deletion.configId(), deletion.principal());
-            final A2aPushTask task = tasks.get(taskKey(binding, cfgKey));
-
-            if (value != null && remaining.isEmpty())
+            if (value == null)
             {
-                if (task != null)
-                {
-                    task.onFinished(context.supplyTraceId(), unregistered);
-                }
-                else
-                {
-                    withdraw(binding, cfgKey, unregistered);
-                }
+                unregistered.run();
             }
-            else if (value != null)
+            else if (task != null)
             {
-                store.put(cfgKey, remaining.toString(), null, k ->
-                {
-                    if (task != null)
-                    {
-                        task.configure(remaining);
-                    }
-
-                    unregistered.run();
-                });
+                task.onFinished(context.supplyTraceId(), unregistered);
             }
             else
             {
-                unregistered.run();
+                withdraw(binding, cfgKey, idxKey(deletion.agent(), deletion.taskId(), deletion.principal()),
+                    deletion.configId(), () -> releaseOwner(binding, cfgKey, unregistered));
             }
         });
     }
@@ -401,16 +466,75 @@ final class A2aServerPushFactory
         }
     }
 
+    private void releaseOwner(
+        A2aBindingConfig binding,
+        String cfgKey,
+        Runnable released)
+    {
+        final StoreHandler store = binding.pushStore;
+        final String ownKey = ownKeyOf(cfgKey);
+
+        store.get(ownKey, (key, value) ->
+        {
+            if (value != null)
+            {
+                store.delete(ownKey, deleted -> released.run());
+            }
+            else
+            {
+                released.run();
+            }
+        });
+    }
+
     private void withdraw(
         A2aBindingConfig binding,
         String cfgKey,
+        String idxKey,
+        String configId,
         Runnable completion)
     {
         final StoreHandler store = binding.pushStore;
 
         store.delete(cfgKey, k ->
-            store.get(rosterKey, (key, value) ->
-                store.put(rosterKey, withdrawn(value, cfgKey).toString(), null, r -> completion.run())));
+            store.get(idxKey, (idxEntry, idxValue) ->
+                withdrawIndex(store, idxKey, idxValue, configId, () ->
+                    store.get(rosterKey, (key, value) ->
+                        store.put(rosterKey, withdrawn(value, cfgKey).toString(), StoreHandler.NO_EXPIRY, r ->
+                            completion.run())))));
+    }
+
+    private void withdrawIndex(
+        StoreHandler store,
+        String idxKey,
+        String value,
+        String configId,
+        Runnable completion)
+    {
+        final JsonArrayBuilder remaining = Json.createArrayBuilder();
+
+        arrayOf(value).forEach(id ->
+        {
+            if (!(id instanceof JsonString existing) || !configId.equals(existing.getString()))
+            {
+                remaining.add(id);
+            }
+        });
+
+        final JsonArray ids = remaining.build();
+
+        if (value == null)
+        {
+            completion.run();
+        }
+        else if (ids.isEmpty())
+        {
+            store.delete(idxKey, deleted -> completion.run());
+        }
+        else
+        {
+            store.replace(idxKey, value, ids.toString(), StoreHandler.NO_EXPIRY, replaced -> completion.run());
+        }
     }
 
     private void replay(
@@ -512,7 +636,7 @@ final class A2aServerPushFactory
                 }
             }
 
-            store.put(rosterKey, roster.toString(), null, put ->
+            store.put(rosterKey, roster.toString(), StoreHandler.NO_EXPIRY, put ->
                 store.delete(deadRosterKey, deleted ->
                 {
                     store.unlock(deadRosterKey, token, unlocked -> {});
@@ -531,22 +655,27 @@ final class A2aServerPushFactory
         A2aBindingConfig binding,
         String cfgKey)
     {
-        final String task = cfgKey.startsWith(CFG_KEY_PREFIX) ? cfgKey.substring(CFG_KEY_PREFIX.length()) : cfgKey;
-        final int separator = task.indexOf(KEY_SEPARATOR);
-
-        if (separator >= 0)
+        binding.pushStore.get(cfgKey, (key, value) ->
         {
-            final String agent = task.substring(0, separator);
-            final String taskId = task.substring(separator + 1);
+            final JsonObject entry = objectOf(value);
 
-            binding.pushStore.get(cfgKey, (key, value) ->
+            if (entry != null && !intentOf(value))
             {
-                if (value != null)
+                open(binding, entry.getString("agent", ""), entry.getString("taskId", null), cfgKey, entry);
+            }
+            else if (value == null)
+            {
+                binding.pushStore.get(rosterKey, (rosterEntry, roster) ->
                 {
-                    open(binding, agent.isEmpty() ? null : agent, taskId, cfgKey, arrayOf(value));
-                }
-            });
-        }
+                    final JsonArray withdrawn = withdrawn(roster, cfgKey);
+
+                    if (withdrawn.size() != arrayOf(roster).size())
+                    {
+                        binding.pushStore.put(rosterKey, withdrawn.toString(), StoreHandler.NO_EXPIRY, put -> {});
+                    }
+                });
+            }
+        });
     }
 
     private void open(
@@ -554,12 +683,12 @@ final class A2aServerPushFactory
         String agent,
         String taskId,
         String cfgKey,
-        JsonArray configs)
+        JsonObject entry)
     {
         final A2aPushTask task = tasks.computeIfAbsent(taskKey(binding, cfgKey),
-            k -> new A2aPushTask(binding, agent, taskId, cfgKey));
+            k -> new A2aPushTask(binding, agent.isEmpty() ? null : agent, taskId, cfgKey));
 
-        task.configure(configs);
+        task.configure(entry);
         task.open(false);
     }
 
@@ -584,6 +713,12 @@ final class A2aServerPushFactory
         return session;
     }
 
+    private static String ownKeyOf(
+        String cfgKey)
+    {
+        return OWN_KEY_PREFIX + cfgKey.substring(CFG_KEY_PREFIX.length());
+    }
+
     private static String taskKey(
         A2aBindingConfig binding,
         String cfgKey)
@@ -592,36 +727,113 @@ final class A2aServerPushFactory
     }
 
     private static String cfgKey(
-        String agent,
-        String taskId)
-    {
-        return CFG_KEY_PREFIX + (agent != null ? agent : "") + KEY_SEPARATOR + taskId;
-    }
-
-    private static JsonArray merge(
-        String value,
         A2aPushRegistration registration)
     {
-        final JsonArrayBuilder configs = Json.createArrayBuilder();
+        return cfgKey(registration.agent(), registration.taskId(), registration.principal(), registration.configId());
+    }
 
-        for (JsonValue existing : arrayOf(value))
+    private static String cfgKey(
+        String agent,
+        String taskId,
+        String principal,
+        String configId)
+    {
+        return CFG_KEY_PREFIX + scopeOf(agent, taskId, principal) + KEY_SEPARATOR + configId;
+    }
+
+    private static String idxKey(
+        String agent,
+        String taskId,
+        String principal)
+    {
+        return IDX_KEY_PREFIX + scopeOf(agent, taskId, principal);
+    }
+
+    private static String scopeOf(
+        String agent,
+        String taskId,
+        String principal)
+    {
+        return (agent != null ? agent : "") + KEY_SEPARATOR + taskId + KEY_SEPARATOR + principalKey(principal);
+    }
+
+    private static String principalKey(
+        String principal)
+    {
+        String key = PRINCIPAL_NONE;
+
+        if (principal != null)
         {
-            if (!(existing instanceof JsonObject config) ||
-                !registration.configId().equals(config.getString("id", null)) ||
-                !ownedBy(config, registration.principal()))
+            try
             {
-                configs.add(existing);
+                key = HexFormat.of().formatHex(MessageDigest.getInstance("SHA-256").digest(principal.getBytes(UTF_8)));
+            }
+            catch (NoSuchAlgorithmException ex)
+            {
+                throw new IllegalStateException(ex);
             }
         }
 
-        return configs.add(entryOf(registration)).build();
+        return key;
+    }
+
+    private static JsonArray indexed(
+        String value,
+        String configId)
+    {
+        final JsonArrayBuilder ids = Json.createArrayBuilder();
+        boolean present = false;
+
+        for (JsonValue existing : arrayOf(value))
+        {
+            present |= existing instanceof JsonString id && configId.equals(id.getString());
+            ids.add(existing);
+        }
+
+        if (!present)
+        {
+            ids.add(configId);
+        }
+
+        return ids.build();
+    }
+
+    private static boolean intentOf(
+        String value)
+    {
+        final JsonObject entry = objectOf(value);
+
+        return entry != null && entry.getBoolean("intent", false);
+    }
+
+    private static JsonObject objectOf(
+        String value)
+    {
+        JsonObject entry = null;
+
+        if (value != null)
+        {
+            try
+            {
+                entry = Json.createReader(new StringReader(value)).readObject();
+            }
+            catch (JsonException | IllegalStateException ex)
+            {
+                entry = null;
+            }
+        }
+
+        return entry;
     }
 
     private static JsonObject entryOf(
-        A2aPushRegistration registration)
+        A2aPushRegistration registration,
+        boolean intent)
     {
         final JsonObjectBuilder entry = Json.createObjectBuilder()
             .add("id", registration.configId())
+            .add("agent", registration.agent() != null ? registration.agent() : "")
+            .add("taskId", registration.taskId())
             .add("url", registration.webhook());
 
         if (registration.token() != null)
@@ -649,34 +861,12 @@ final class A2aServerPushFactory
             entry.add("caller", registration.caller());
         }
 
-        return entry.build();
-    }
-
-    private static boolean ownedBy(
-        JsonObject config,
-        String principal)
-    {
-        return Objects.equals(config.getString("principal", null), principal);
-    }
-
-    private static JsonArray remove(
-        String value,
-        String configId,
-        String principal)
-    {
-        final JsonArrayBuilder configs = Json.createArrayBuilder();
-
-        for (JsonValue existing : arrayOf(value))
+        if (intent)
         {
-            if (!(existing instanceof JsonObject config) ||
-                !configId.equals(config.getString("id", null)) ||
-                !ownedBy(config, principal))
-            {
-                configs.add(existing);
-            }
+            entry.add("intent", true);
         }
 
-        return configs.build();
+        return entry.build();
     }
 
     private static List<A2aPushTarget> targetsOf(
@@ -838,6 +1028,109 @@ final class A2aServerPushFactory
         }
     }
 
+    private final class A2aPushIntent
+    {
+        private final StoreHandler store;
+        private final String cfgKey;
+        private final String previous;
+        private final JsonObject entry;
+        private final String value;
+
+        private long keepAliveId = Signaler.NO_CANCEL_ID;
+
+        private A2aPushIntent(
+            StoreHandler store,
+            String cfgKey,
+            String previous,
+            JsonObject entry)
+        {
+            this.store = store;
+            this.cfgKey = cfgKey;
+            this.previous = previous;
+            this.entry = entry;
+            this.value = Json.createObjectBuilder(entry).add("intent", true).build().toString();
+        }
+
+        private JsonObject entry()
+        {
+            return entry;
+        }
+
+        private void begin(
+            Runnable begun,
+            Runnable refused)
+        {
+            if (previous == null)
+            {
+                store.putIfAbsent(cfgKey, value, config.pushLeaseTtl(), StoreHandler.Expiration.UNTRACKED, existing ->
+                    onBegun(existing == null, begun, refused));
+            }
+            else
+            {
+                store.replace(cfgKey, previous, value, config.pushLeaseTtl(), StoreHandler.Expiration.UNTRACKED, replaced ->
+                    onBegun(replaced, begun, refused));
+            }
+        }
+
+        private void onBegun(
+            boolean written,
+            Runnable begun,
+            Runnable refused)
+        {
+            if (written)
+            {
+                scheduleKeepAlive();
+                begun.run();
+            }
+            else
+            {
+                refused.run();
+            }
+        }
+
+        private void scheduleKeepAlive()
+        {
+            keepAliveId = context.signaler().signalAt(
+                context.clock().millis() + config.pushLeaseTtl().dividedBy(2).toMillis(), 0, id -> onKeepAlive());
+        }
+
+        private void onKeepAlive()
+        {
+            store.put(cfgKey, value, config.pushLeaseTtl(), StoreHandler.Expiration.UNTRACKED, put -> {});
+            scheduleKeepAlive();
+        }
+
+        private void cancelKeepAlive()
+        {
+            if (keepAliveId != Signaler.NO_CANCEL_ID)
+            {
+                context.signaler().cancel(keepAliveId);
+                keepAliveId = Signaler.NO_CANCEL_ID;
+            }
+        }
+
+        private void settle(
+            Consumer<Boolean> settled)
+        {
+            cancelKeepAlive();
+            store.replace(cfgKey, value, entry.toString(), StoreHandler.NO_EXPIRY, settled);
+        }
+
+        private void abandon()
+        {
+            cancelKeepAlive();
+
+            if (previous == null)
+            {
+                store.delete(cfgKey, deleted -> {});
+            }
+            else
+            {
+                store.replace(cfgKey, value, previous, StoreHandler.NO_EXPIRY, restored -> {});
+            }
+        }
+    }
+
     private record A2aPushAwaiter(
         Runnable established,
         Consumer<A2aPushFailure> failed)
@@ -851,6 +1144,9 @@ final class A2aServerPushFactory
         private final String taskId;
         private final String cfgKey;
         private final String ownKey;
+
+        private String configId;
+        private String principal;
 
         private final List<A2aPushAwaiter> awaiters = new ArrayList<>();
 
@@ -867,6 +1163,7 @@ final class A2aServerPushFactory
         private long retryId = Signaler.NO_CANCEL_ID;
         private int ownership = OWNERSHIP_IDLE;
         private String ownerToken;
+        private Closeable ownerWatch;
         private long renewId = Signaler.NO_CANCEL_ID;
         private long claimId = Signaler.NO_CANCEL_ID;
         private long claimDelay;
@@ -881,7 +1178,7 @@ final class A2aServerPushFactory
             this.agent = agent;
             this.taskId = taskId;
             this.cfgKey = cfgKey;
-            this.ownKey = OWN_KEY_PREFIX + cfgKey.substring(CFG_KEY_PREFIX.length());
+            this.ownKey = ownKeyOf(cfgKey);
         }
 
         private void open(
@@ -915,7 +1212,7 @@ final class A2aServerPushFactory
             refuse(failure);
 
             subscribe.cleanup(traceId);
-            targets = targetsOf(Json.createArrayBuilder().add(entryOf(snapshotOf)).build());
+            targets = targetsOf(Json.createArrayBuilder().add(entryOf(snapshotOf, false)).build());
             callers = snapshotOf.caller() != null ? List.of(snapshotOf.caller()) : List.of();
             snapshotOf = null;
             subscribe = new A2aPushSubscribe(this, true);
@@ -940,16 +1237,20 @@ final class A2aServerPushFactory
         }
 
         private void configure(
-            JsonArray configs)
+            JsonObject entry)
         {
+            final JsonArray configs = Json.createArrayBuilder().add(entry).build();
+
+            configId = entry.getString("id", null);
+            principal = entry.getString("principal", null);
             targets = targetsOf(configs);
             callers = callersOf(configs);
         }
 
         private void onPersisted(
-            JsonArray configs)
+            JsonObject entry)
         {
-            configure(configs);
+            configure(entry);
 
             if (adopters.containsKey(binding.id))
             {
@@ -1061,6 +1362,7 @@ final class A2aServerPushFactory
                 ownership = OWNERSHIP_OWNED;
                 ownerToken = token;
                 claimDelay = 0L;
+                ownerWatch = binding.pushStore.watch(ownKey, (key, value) -> onOwnerChanged(value));
                 binding.pushStore.put(ownKey, ownerRecord(token), config.pushLeaseTtl(), put -> beginSubscribe());
                 scheduleRenew();
             }
@@ -1110,6 +1412,15 @@ final class A2aServerPushFactory
             }
         }
 
+        private void onOwnerChanged(
+            String value)
+        {
+            if (ownerToken != null && !ownerToken.equals(publishedToken(value)))
+            {
+                onOwnershipLost();
+            }
+        }
+
         private void onOwnershipLost()
         {
             final long traceId = context.supplyTraceId();
@@ -1122,13 +1433,27 @@ final class A2aServerPushFactory
             final StoreHandler store = binding.pushStore;
 
             store.get(rosterKey, (key, value) ->
-                store.put(rosterKey, withdrawn(value, cfgKey).toString(), null, put -> {}));
+                store.put(rosterKey, withdrawn(value, cfgKey).toString(), StoreHandler.NO_EXPIRY, put -> {}));
         }
 
         private void stop(
             long traceId)
         {
             cancelRetry();
+
+            if (ownerWatch != null)
+            {
+                try
+                {
+                    ownerWatch.close();
+                }
+                catch (IOException ex)
+                {
+                    ownerWatch = null;
+                }
+
+                ownerWatch = null;
+            }
 
             if (renewId != Signaler.NO_CANCEL_ID)
             {
@@ -1254,7 +1579,7 @@ final class A2aServerPushFactory
             ownerToken = null;
             ownership = OWNERSHIP_IDLE;
 
-            withdraw(binding, cfgKey, () ->
+            withdraw(binding, cfgKey, idxKey(agent, taskId, principal), configId, () ->
             {
                 if (token != null)
                 {

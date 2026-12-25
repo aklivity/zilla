@@ -25,18 +25,30 @@ stores:
     type: test
     options:
       assertions:
-        - op: put
-          key: a2a/push/own//t-1
-          value: 'regex:.*'
+        - op: putIfAbsent
+          key: a2a/push/cfg//t-1/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08/c0ffee00c0ffee00c0ffee00c0ffee00
+          value: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","principal":"test","caller":"token-1","intent":true}'
           ttl: PT30S
+          expiration: untracked
         - op: put
-          key: a2a/push/cfg//t-1
-          value: 'regex:\[\{"id":"[^"]+","url":"[^"]+".*"caller":"token-1"\}\]'
+          key: a2a/push/own//t-1/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08/c0ffee00c0ffee00c0ffee00c0ffee00
+          value: 'regex:\{"instanceId":"node-1","worker":0,"affinity":\d+,"token":"[0-9a-f-]+","rosters":\["a2a/push/node/node-1/0"\]\}'
+          ttl: PT30S
+        - op: putIfAbsent
+          key: a2a/push/idx//t-1/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08
+          value: '["c0ffee00c0ffee00c0ffee00c0ffee00"]'
+          ttl: PT2562047788015H12M55.807S
         - op: put
           key: a2a/push/node/node-1/0
-          value: '["a2a/push/cfg//t-1"]'
+          value: '["a2a/push/cfg//t-1/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08/c0ffee00c0ffee00c0ffee00c0ffee00"]'
+          ttl: PT2562047788015H12M55.807S
+        - op: replace
+          key: a2a/push/cfg//t-1/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08/c0ffee00c0ffee00c0ffee00c0ffee00
+          expected: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","principal":"test","caller":"token-1","intent":true}'
+          value: '{"id":"c0ffee00c0ffee00c0ffee00c0ffee00","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","principal":"test","caller":"token-1"}'
+          ttl: PT2562047788015H12M55.807S
         - op: touch
-          key: a2a/push/own//t-1
+          key: a2a/push/own//t-1/9f86d081884c7d659a2feaa0c55ad015a3bf4f1b2b0b822cd15d6c15b0f00a08/c0ffee00c0ffee00c0ffee00c0ffee00
           ttl: PT0.1S
 bindings:
   net0:

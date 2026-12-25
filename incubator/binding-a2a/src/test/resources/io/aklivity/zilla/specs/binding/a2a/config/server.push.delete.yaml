@@ -20,13 +20,17 @@ stores:
     type: test
     options:
       entries:
-        a2a/push/cfg//t-1: '[{"id":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}]'
+        a2a/push/cfg//t-1/-/c-1: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}'
+        a2a/push/idx//t-1/-: '["c-1"]'
       assertions:
         - op: delete
-          key: a2a/push/cfg//t-1
+          key: a2a/push/cfg//t-1/-/c-1
+        - op: delete
+          key: a2a/push/idx//t-1/-
         - op: put
           key: a2a/push/node/node-1/0
           value: '[]'
+          ttl: PT2562047788015H12M55.807S
 bindings:
   net0:
     type: a2a

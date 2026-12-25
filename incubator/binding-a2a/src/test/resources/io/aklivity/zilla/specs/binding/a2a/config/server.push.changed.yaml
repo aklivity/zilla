@@ -20,23 +20,25 @@ stores:
     type: test
     options:
       entries:
-        a2a/push/node/node-1/0: '["a2a/push/cfg//t-1"]'
-        a2a/push/cfg//t-1: '[{"id":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}]'
-        a2a/push/own//t-1: '{"instanceId":"node-1","worker":0,"affinity":1,"token":"dead-token","rosters":["a2a/push/node/node-1/0"]}'
+        a2a/push/node/node-1/0: '["a2a/push/cfg//t-1/-/c-1"]'
+        a2a/push/cfg//t-1/-/c-1: '{"id":"c-1","agent":"","taskId":"t-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}'
+        a2a/push/idx//t-1/-: '["c-1"]'
+        a2a/push/own//t-1/-/c-1: '{"instanceId":"node-1","worker":0,"affinity":1,"token":"dead-token","rosters":["a2a/push/node/node-1/0"]}'
       ttls:
-        a2a/push/own//t-1: PT0.5S
+        a2a/push/own//t-1/-/c-1: PT0.5S
       assertions:
         - op: put
           key: a2a/push/node/node-2/0
-          value: '["a2a/push/cfg//t-1"]'
+          value: '["a2a/push/cfg//t-1/-/c-1"]'
+          ttl: PT2562047788015H12M55.807S
         - op: delete
           key: a2a/push/node/node-1/0
         - op: put
-          key: a2a/push/own//t-1
+          key: a2a/push/own//t-1/-/c-1
           value: 'regex:\{"instanceId":"node-2","worker":0,"affinity":\d+,"token":"[0-9a-f-]+","rosters":\["a2a/push/node/node-2/0"\]\}'
           ttl: PT3S
         - op: touch
-          key: a2a/push/own//t-1
+          key: a2a/push/own//t-1/-/c-1
           ttl: PT0.05S
 bindings:
   net0:
