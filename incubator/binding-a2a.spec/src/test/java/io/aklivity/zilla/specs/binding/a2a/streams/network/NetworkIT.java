@@ -1595,6 +1595,15 @@ public class NetworkIT
         k3po.finish();
     }
 
+    @Test
+    @Specification({
+        "${net}/discover.send.message.push.inline.bindings/client",
+        "${net}/discover.send.message.push.inline.bindings/server"})
+    public void shouldDiscoverSendMessagePushInlineBindings() throws Exception
+    {
+        k3po.finish();
+    }
+
 
     @Test
     @Specification({

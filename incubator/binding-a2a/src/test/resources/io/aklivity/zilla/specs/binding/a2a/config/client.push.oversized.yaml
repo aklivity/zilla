@@ -20,7 +20,7 @@ stores:
     type: test
     options:
       entries:
-        a2a/push/id/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f: '{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","affinity":0}'
+        a2a/push/id/test:app0/86dabb0f861b86a0084e2004f346d3d7c861332213e6bf392244c3c06f457d5f: '{"agent":"weather","taskId":"t-1","tokenHash":"b8bc5832e4ac41069050cc9f5614e2b85e65b001e74c0271c02bfd48cea9c877","affinity":0}'
       assertions: []
 bindings:
   app0:
