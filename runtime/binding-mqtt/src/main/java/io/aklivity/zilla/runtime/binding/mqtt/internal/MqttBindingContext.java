@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.internal;
 
+import static io.aklivity.zilla.config.engine.KindConfig.CACHE;
 import static io.aklivity.zilla.config.engine.KindConfig.CLIENT;
 import static io.aklivity.zilla.config.engine.KindConfig.SERVER;
 
@@ -23,6 +24,7 @@ import java.util.Map;
 
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.runtime.binding.mqtt.internal.stream.MqttCacheFactory;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.stream.MqttClientFactory;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.stream.MqttServerFactory;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.stream.MqttStreamFactory;
@@ -43,6 +45,7 @@ final class MqttBindingContext implements BindingContext
         final EnumMap<KindConfig, MqttStreamFactory> factories = new EnumMap<>(KindConfig.class);
         factories.put(SERVER, new MqttServerFactory(config, context, instanceId));
         factories.put(CLIENT, new MqttClientFactory(config, context));
+        factories.put(CACHE, new MqttCacheFactory(config, context));
         this.factories = factories;
     }
 
