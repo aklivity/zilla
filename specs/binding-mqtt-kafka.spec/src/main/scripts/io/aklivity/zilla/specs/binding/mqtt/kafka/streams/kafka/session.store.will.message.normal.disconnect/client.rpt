@@ -28,6 +28,7 @@ write zilla:begin.ext ${kafka:beginEx()
                                 .filter()
                                     .header("type", "expiry-signal")
                                     .build()
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
@@ -124,6 +125,7 @@ write zilla:begin.ext ${kafka:beginEx()
                                 .filter()
                                     .key("client-1#will")
                                     .build()
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
@@ -170,6 +172,7 @@ write zilla:begin.ext ${kafka:beginEx()
                                 .filter()
                                     .key("client-1")
                                     .build()
+                                .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
 
