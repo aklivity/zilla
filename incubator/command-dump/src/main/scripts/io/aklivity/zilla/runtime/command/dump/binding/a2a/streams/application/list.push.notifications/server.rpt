@@ -27,5 +27,17 @@ read zilla:begin.ext ${a2a:matchBeginEx()
         .build()}
 connected
 
+write zilla:data.ext ${a2a:dataEx()
+        .typeId(zilla:id("a2a"))
+        .pushOffer()
+            .pushId("push-1")
+            .agent("forecast")
+            .taskId("t-1")
+            .resume("resume-1")
+            .build()
+        .build()}
+write zilla:data.empty
+write flush
+
 read closed
 write close

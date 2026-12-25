@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.specs.binding.a2a.internal;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -1230,6 +1231,75 @@ public class A2aFunctionsTest
             .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
             .typeId(0)
             .message(b -> b.taskId("taskId-1").contextId("contextId-1"))
+            .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldGeneratePushOfferDataEx()
+    {
+        byte[] bytes = A2aFunctions.dataEx()
+            .typeId(0)
+            .pushOffer()
+                .pushId("push-1")
+                .agent("weather")
+                .taskId("taskId-1")
+                .resume("replyTo|corr-1|cfg-1")
+                .build()
+            .build();
+
+        assertNotNull(bytes);
+
+        A2aDataExFW dataEx = new A2aDataExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("push-1", dataEx.pushOffer().pushId().asString());
+        assertEquals("weather", dataEx.pushOffer().agent().asString());
+        assertEquals("taskId-1", dataEx.pushOffer().taskId().asString());
+        assertEquals("replyTo|corr-1|cfg-1".length(), dataEx.pushOffer().resume().sizeof());
+    }
+
+    @Test
+    public void shouldMatchPushOfferDataEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchDataEx()
+            .typeId(0)
+            .pushOffer()
+                .pushId("push-1")
+                .agent("weather")
+                .taskId("taskId-1")
+                .resume("replyTo|corr-1|cfg-1")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aDataExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .pushOffer(b -> b.pushId("push-1").agent("weather").taskId("taskId-1")
+                .resume(r -> r.set("replyTo|corr-1|cfg-1".getBytes(UTF_8))))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchPushOfferDataEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchDataEx()
+            .typeId(0)
+            .pushOffer()
+                .pushId("wrong")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aDataExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .pushOffer(b -> b.pushId("push-1").agent("weather").taskId("taskId-1")
+                .resume(r -> r.set("replyTo|corr-1|cfg-1".getBytes(UTF_8))))
             .build();
 
         matcher.match(byteBuf);

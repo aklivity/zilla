@@ -16,6 +16,7 @@ package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
 import java.io.Closeable;
 import java.time.Duration;
+import java.util.function.BooleanSupplier;
 
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
@@ -25,17 +26,20 @@ final class A2aPushExpirer
     private final String idPrefix;
     private final String gonePrefix;
     private final Duration goneTtl;
+    private final BooleanSupplier standingDown;
 
     A2aPushExpirer(
         StoreHandler store,
         String idPrefix,
         String gonePrefix,
-        Duration goneTtl)
+        Duration goneTtl,
+        BooleanSupplier standingDown)
     {
         this.store = store;
         this.idPrefix = idPrefix;
         this.gonePrefix = gonePrefix;
         this.goneTtl = goneTtl;
+        this.standingDown = standingDown;
     }
 
     Closeable attach()
@@ -47,6 +51,9 @@ final class A2aPushExpirer
         String key,
         String value)
     {
-        store.put(gonePrefix + key.substring(idPrefix.length()), "expired", goneTtl, ignored -> {});
+        if (!standingDown.getAsBoolean())
+        {
+            store.put(gonePrefix + key.substring(idPrefix.length()), "expired", goneTtl, ignored -> {});
+        }
     }
 }

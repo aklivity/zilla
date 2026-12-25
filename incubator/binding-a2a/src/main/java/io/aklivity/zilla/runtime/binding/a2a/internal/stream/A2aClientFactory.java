@@ -42,11 +42,15 @@ import java.nio.charset.StandardCharsets;
 import java.security.MessageDigest;
 import java.time.Duration;
 import java.time.Instant;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Base64;
 import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.LongConsumer;
 import java.util.function.LongFunction;
@@ -224,6 +228,8 @@ public final class A2aClientFactory implements A2aStreamFactory
 
     private final A2aConfiguration config;
     private final EngineContext context;
+    private final A2aPushFeeds feeds;
+    private final DirectBufferEx emptyBuffer = new UnsafeBufferEx(new byte[0]);
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
     private final MutableDirectBufferEx codecBuffer;
@@ -247,6 +253,8 @@ public final class A2aClientFactory implements A2aStreamFactory
 
     private final Long2ObjectHashMap<A2aClientBindingConfig> bindings = new Long2ObjectHashMap<>();
     private final Map<String, A2aCarrier> carriers = new HashMap<>();
+    private final Set<A2aCarrier> pendingOffers = new LinkedHashSet<>();
+    private final List<A2aOfferFeed> offerFeeds = new ArrayList<>();
     private final Long2ObjectHashMap<Closeable> pushExpirers = new Long2ObjectHashMap<>();
     private final A2aRequestEncoder requestEncoder = new A2aRequestEncoder();
     private final A2aAgentCardParser cardParser = new A2aAgentCardParser();
@@ -255,9 +263,11 @@ public final class A2aClientFactory implements A2aStreamFactory
 
     public A2aClientFactory(
         A2aConfiguration config,
-        EngineContext context)
+        EngineContext context,
+        A2aPushFeeds feeds)
     {
         this.config = config;
+        this.feeds = feeds;
         this.context = context;
         this.writeBuffer = context.writeBuffer();
         this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
@@ -886,7 +896,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         if (attached.pushStore != null && context.index() == 0)
         {
             pushExpirers.put(binding.id, new A2aPushExpirer(attached.pushStore, attached.idPrefix(),
-                attached.gonePrefix(), pushGoneTtl).attach());
+                attached.gonePrefix(), pushGoneTtl, () -> feeds.attached(attached.id)).attach());
         }
     }
 
@@ -942,16 +952,21 @@ public final class A2aClientFactory implements A2aStreamFactory
             final A2aBeginExFW beginEx = a2aBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
             final A2aClientRouteConfig route = beginEx != null ? binding.resolve(authorization) : null;
 
-            if (route != null)
+            if (route != null && beginEx.kind() == KIND_LIST_PUSH_NOTIFICATIONS)
+            {
+                newStream = binding.pushStore != null
+                    ? new A2aOfferFeed(sender, originId, routedId, initialId, binding)::onMessage
+                    : null;
+            }
+            else if (route != null)
             {
                 final int kind = beginEx.kind();
                 final A2aStream stream = switch (kind)
                 {
                 case KIND_GET_AGENT_CARD -> new A2aCardStream(sender, originId, routedId, initialId, route.id, binding);
-                case KIND_LIST_PUSH_NOTIFICATIONS -> null;
                 default -> new A2aCallStream(sender, originId, routedId, initialId, route.id, binding, kind);
                 };
-                newStream = stream != null ? stream::onAppMessage : null;
+                newStream = stream::onAppMessage;
             }
         }
 
@@ -1961,7 +1976,7 @@ public final class A2aClientFactory implements A2aStreamFactory
                 break;
             case KIND_PUSH_NOTIFICATION:
                 builder.pushNotification(b -> b.extensions(extensions).taskId(params.taskId()).pushId(pushId)
-                    .resume(r -> r.set(NO_RESUME)));
+                    .resume(r -> r.set(carrier != null ? carrier.resume : NO_RESUME)));
                 break;
             case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
                 builder.createTaskPushNotificationConfig(b -> b.extensions(extensions).taskId(params.taskId()));
@@ -2092,7 +2107,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 final JsonObject body = readValue(decodePool.buffer(decodeSlot), 0, decodeSlotOffset).asJsonObject();
 
-                this.carrier = new A2aCarrier(this, null);
+                this.carrier = new A2aCarrier(this, null, NO_RESUME);
                 this.pushId = carrier.pushId;
                 this.pushBody = message -> withInlinePush(message, carrier.callbackConfig());
 
@@ -2108,9 +2123,17 @@ public final class A2aClientFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
-            final String taskId = paramsOf(a2aBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity())).taskId();
+            final A2aBeginExFW beginEx = a2aBeginExRO.wrap(beginExBuffer, 0, beginExBuffer.capacity());
+            final String taskId = paramsOf(beginEx).taskId();
+            final OctetsFW resume = beginEx.pushNotification().resume();
+            final byte[] resumeBytes = new byte[resume != null ? resume.sizeof() : 0];
 
-            this.carrier = new A2aCarrier(this, taskId);
+            if (resumeBytes.length > 0)
+            {
+                resume.buffer().getBytes(resume.offset(), resumeBytes);
+            }
+
+            this.carrier = new A2aCarrier(this, taskId, resumeBytes);
             this.pushId = carrier.pushId;
             carrier.doRegister(traceId, authorization);
         }
@@ -2542,6 +2565,224 @@ public final class A2aClientFactory implements A2aStreamFactory
                 pushSlot = NO_SLOT;
                 pushSlotLimit = 0;
                 pushDelivered = 0;
+            }
+        }
+    }
+
+    private final class A2aOfferFeed
+    {
+        private final MessageConsumer sender;
+        private final long originId;
+        private final long routedId;
+        private final long initialId;
+        private final long replyId;
+        private final A2aClientBindingConfig binding;
+
+        private int state;
+        private long initialSeq;
+        private long initialAck;
+        private int initialMax;
+        private long replySeq;
+        private long replyAck;
+        private int replyMax;
+        private final Set<A2aCarrier> offered = new LinkedHashSet<>();
+        private Closeable expiry;
+
+        A2aOfferFeed(
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            A2aClientBindingConfig binding)
+        {
+            this.sender = sender;
+            this.originId = originId;
+            this.routedId = routedId;
+            this.initialId = initialId;
+            this.replyId = supplyReplyId.applyAsLong(initialId);
+            this.binding = binding;
+        }
+
+        void onMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            switch (msgTypeId)
+            {
+            case BeginFW.TYPE_ID:
+                final BeginFW begin = beginRO.wrap(buffer, index, index + length);
+                onBegin(begin);
+                break;
+            case EndFW.TYPE_ID:
+                final EndFW end = endRO.wrap(buffer, index, index + length);
+                onEnd(end);
+                break;
+            case AbortFW.TYPE_ID:
+                final AbortFW abort = abortRO.wrap(buffer, index, index + length);
+                onAbort(abort);
+                break;
+            case WindowFW.TYPE_ID:
+                final WindowFW window = windowRO.wrap(buffer, index, index + length);
+                onWindow(window);
+                break;
+            case ResetFW.TYPE_ID:
+                final ResetFW reset = resetRO.wrap(buffer, index, index + length);
+                onReset(reset);
+                break;
+            default:
+                break;
+            }
+        }
+
+        private void onBegin(
+            BeginFW begin)
+        {
+            final long traceId = begin.traceId();
+
+            initialSeq = begin.sequence();
+            initialAck = begin.acknowledge();
+            state = StreamState.openingInitial(state);
+
+            feeds.attach(binding.id);
+            expiry = binding.pushStore.expire(binding.idPrefix(), this::onIdExpired);
+            offerFeeds.add(this);
+
+            state = StreamState.openingReply(state);
+            doBegin(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                traceId, begin.authorization(), affinity, null);
+            doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state,
+                initialMax = decodeMax, traceId, begin.authorization(), 0L, 0);
+            offerPending();
+        }
+
+        private void onIdExpired(
+            String key,
+            String value)
+        {
+            final String pushId = key.substring(binding.idPrefix().length());
+            final String claimKey = binding.claimPrefix() + pushId;
+
+            binding.pushStore.lock(claimKey, pushLeaseTtl, (lockKey, token) ->
+            {
+                if (token != null)
+                {
+                    claim(pushId, claimKey, token, value);
+                }
+            });
+        }
+
+        private void claim(
+            String pushId,
+            String claimKey,
+            String token,
+            String expired)
+        {
+            final byte[] bytes = expired.getBytes(StandardCharsets.UTF_8);
+            final JsonObject record = readValue(new UnsafeBufferEx(bytes), 0, bytes.length).asJsonObject();
+            final String rewritten = Json.createObjectBuilder(record).add("affinity", affinity).build().toString();
+
+            binding.pushStore.putIfAbsent(binding.idPrefix() + pushId, rewritten, pushLeaseTtl, existing ->
+            {
+                if (existing == null)
+                {
+                    final A2aCarrier carrier = new A2aCarrier(binding, pushId, record, rewritten);
+
+                    carriers.put(pushId, carrier);
+                    carrier.scheduleLeaseRefresh(context.supplyTraceId(), 0L);
+                    pendingOffers.add(carrier);
+                    offerPending();
+                }
+
+                binding.pushStore.unlock(claimKey, token, unlocked -> {});
+            });
+        }
+
+        private void offerPending()
+        {
+            if (expiry != null)
+            {
+                for (A2aCarrier carrier : List.copyOf(pendingOffers))
+                {
+                    if (carrier.binding == binding)
+                    {
+                        offer(carrier);
+                        offered.add(carrier);
+                        pendingOffers.remove(carrier);
+                    }
+                }
+            }
+        }
+
+        private void offer(
+            A2aCarrier carrier)
+        {
+            final A2aDataExFW dataEx = a2aDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                .typeId(a2aTypeId)
+                .pushOffer(o -> o.pushId(carrier.pushId).agent(carrier.agent)
+                    .taskId(carrier.taskId != null ? carrier.taskId : "").resume(r -> r.set(carrier.resume)))
+                .build();
+
+            doData(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                context.supplyTraceId(), 0L, COMPLETE, 0L, 0, emptyBuffer, 0, 0, dataEx);
+        }
+
+        private void onEnd(
+            EndFW end)
+        {
+            state = StreamState.closeInitial(state);
+            doEnd(sender, originId, routedId, replyId, replySeq, replyAck, StreamState.closeReply(state), replyMax,
+                end.traceId(), end.authorization());
+            state = StreamState.closeReply(state);
+            cleanup();
+        }
+
+        private void onAbort(
+            AbortFW abort)
+        {
+            state = StreamState.closeInitial(state);
+            doAbort(sender, originId, routedId, replyId, replySeq, replyAck, StreamState.closeReply(state), replyMax,
+                abort.traceId(), abort.authorization());
+            state = StreamState.closeReply(state);
+            cleanup();
+        }
+
+        private void onWindow(
+            WindowFW window)
+        {
+            replyAck = window.acknowledge();
+            replyMax = window.maximum();
+            state = StreamState.openReply(state);
+        }
+
+        private void onReset(
+            ResetFW reset)
+        {
+            state = StreamState.closeReply(state);
+            cleanup();
+        }
+
+        private void cleanup()
+        {
+            if (expiry != null)
+            {
+                try
+                {
+                    expiry.close();
+                }
+                catch (IOException ex)
+                {
+                    LangUtil.rethrowUnchecked(ex);
+                }
+
+                expiry = null;
+                offerFeeds.remove(this);
+                offered.stream()
+                    .filter(carrier -> carrier.sink == null && carriers.get(carrier.pushId) == carrier)
+                    .forEach(pendingOffers::add);
+                offered.clear();
+                feeds.detach(binding.id);
             }
         }
     }
@@ -4227,37 +4468,64 @@ public final class A2aClientFactory implements A2aStreamFactory
         }
     }
 
+    private record A2aAgentRequest(
+        long resolvedId,
+        A2aAgentInterface selected,
+        String extensions,
+        String authorization)
+    {
+    }
+
     private final class A2aCarrier
     {
         private final A2aClientBindingConfig binding;
-        private final long resolvedId;
-        private final A2aAgentInterface selected;
-        private final String extensions;
+        private final A2aAgentRequest request;
         private final String agent;
-        private final String pushAuthorization;
         private final String pushId;
         private final String pushToken;
+        private final String tokenHash;
+        private final byte[] resume;
 
         private String taskId;
         private String intentRecord;
+        private String registeredRecord;
         private A2aCallStream sink;
         private long leaseId = NO_CANCEL_ID;
         private long intentId = NO_CANCEL_ID;
 
         A2aCarrier(
             A2aCallStream sink,
-            String taskId)
+            String taskId,
+            byte[] resume)
         {
             this.sink = sink;
+            this.resume = resume;
             this.binding = sink.binding;
-            this.resolvedId = sink.resolvedId;
-            this.selected = sink.selected;
-            this.extensions = sink.extensions;
+            this.request = new A2aAgentRequest(sink.resolvedId, sink.selected, sink.extensions, sink.authorizationHeader());
             this.agent = sink.agent;
             this.taskId = taskId;
-            this.pushAuthorization = sink.authorizationHeader();
             this.pushId = A2aPushScopedId.pushId(binding.identity(sink.authorization), sink.configId);
             this.pushToken = supplyPushId.get();
+            this.tokenHash = A2aPushScopedId.tokenHash(pushToken);
+        }
+
+        A2aCarrier(
+            A2aClientBindingConfig binding,
+            String pushId,
+            JsonObject record,
+            String registeredRecord)
+        {
+            this.binding = binding;
+            this.request = null;
+            this.pushId = pushId;
+            this.pushToken = null;
+            this.agent = record.getString("agent", "");
+            this.taskId = record.getString("taskId", null);
+            this.tokenHash = record.getString("tokenHash");
+            this.resume = record.containsKey("resume")
+                ? Base64.getDecoder().decode(record.getString("resume"))
+                : NO_RESUME;
+            this.registeredRecord = registeredRecord;
         }
 
         void doIntent(
@@ -4389,7 +4657,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             doRequest(traceId, authorization, A2aOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG,
                 Json.createObjectBuilder().add("taskId", taskId).add("id", pushId).build(), null);
 
-            if (pushOf(sink.kind))
+            if (sink != null && pushOf(sink.kind))
             {
                 sink.onCarrierDeleted(traceId, authorization);
             }
@@ -4399,6 +4667,8 @@ public final class A2aClientFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
+            retractOffer();
+
             if (leaseId != NO_CANCEL_ID)
             {
                 signaler.cancel(leaseId);
@@ -4449,6 +4719,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             final A2aCallStream previous = sink;
 
             sink = attached;
+            retractOffer();
 
             if (previous != null && previous != attached)
             {
@@ -4467,7 +4738,19 @@ public final class A2aClientFactory implements A2aStreamFactory
             if (sink == detached)
             {
                 sink = null;
+
+                if (pushOf(detached.kind) && active())
+                {
+                    pendingOffers.add(this);
+                    offerFeeds.forEach(feed -> feed.offerPending());
+                }
             }
+        }
+
+        private void retractOffer()
+        {
+            pendingOffers.remove(this);
+            offerFeeds.forEach(feed -> feed.offered.remove(this));
         }
 
         void onPush(
@@ -4487,6 +4770,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             if (carriers.remove(pushId, this))
             {
+                retractOffer();
                 signaler.cancel(leaseId);
                 leaseId = NO_CANCEL_ID;
                 releaseRecords();
@@ -4502,13 +4786,17 @@ public final class A2aClientFactory implements A2aStreamFactory
             JsonObject params,
             PushRegistration registration)
         {
-            requestEncoder.wrap(codecBuffer, 0).method(operation.method());
-            requestEncoder.params().raw(requestParamsOf(operation, new A2aRequestParams(null, params),
-                selected.tenant).toString());
-            requestEncoder.end();
+            if (request != null)
+            {
+                requestEncoder.wrap(codecBuffer, 0).method(operation.method());
+                requestEncoder.params().raw(requestParamsOf(operation, new A2aRequestParams(null, params),
+                    request.selected().tenant).toString());
+                requestEncoder.end();
 
-            new HttpPushStream(binding.id, resolvedId, selected, extensions, pushAuthorization, registration)
-                .doEncodeRequest(traceId, authorization, codecBuffer, requestEncoder.limit());
+                new HttpPushStream(binding.id, request.resolvedId(), request.selected(), request.extensions(),
+                    request.authorization(), registration)
+                    .doEncodeRequest(traceId, authorization, codecBuffer, requestEncoder.limit());
+            }
         }
 
         private void onRegistration(
@@ -4533,7 +4821,8 @@ public final class A2aClientFactory implements A2aStreamFactory
             else
             {
                 cancelIntentKeepAlive();
-                binding.pushStore.replace(binding.idPrefix() + pushId, intentRecord, pushRecord(), pushLeaseTtl, replaced ->
+                registeredRecord = pushRecord();
+                binding.pushStore.replace(binding.idPrefix() + pushId, intentRecord, registeredRecord, pushLeaseTtl, replaced ->
                 {
                     if (replaced)
                     {
@@ -4591,8 +4880,14 @@ public final class A2aClientFactory implements A2aStreamFactory
                 record.add("taskId", taskId);
             }
 
+            record.add("tokenHash", tokenHash);
+
+            if (resume.length > 0)
+            {
+                record.add("resume", Base64.getEncoder().encodeToString(resume));
+            }
+
             return record
-                .add("tokenHash", A2aPushScopedId.tokenHash(pushToken))
                 .add("affinity", affinity)
                 .build()
                 .toString();
@@ -4621,10 +4916,23 @@ public final class A2aClientFactory implements A2aStreamFactory
             long traceId,
             long authorization)
         {
-            if (active())
+            binding.pushStore.replace(binding.idPrefix() + pushId, registeredRecord, registeredRecord, pushLeaseTtl,
+                refreshed -> onLeaseRefreshed(traceId, authorization, refreshed));
+        }
+
+        private void onLeaseRefreshed(
+            long traceId,
+            long authorization,
+            boolean refreshed)
+        {
+            if (refreshed)
             {
-                binding.pushStore.touch(binding.idPrefix() + pushId, pushLeaseTtl, ignored -> {});
                 scheduleLeaseRefresh(traceId, authorization);
+            }
+            else
+            {
+                carriers.remove(pushId, this);
+                release(traceId, authorization);
             }
         }
 

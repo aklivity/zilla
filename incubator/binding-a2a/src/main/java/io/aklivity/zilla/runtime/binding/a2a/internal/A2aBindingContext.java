@@ -25,6 +25,7 @@ import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.stream.A2aClientFactory;
 import io.aklivity.zilla.runtime.binding.a2a.internal.stream.A2aProxyFactory;
+import io.aklivity.zilla.runtime.binding.a2a.internal.stream.A2aPushFeeds;
 import io.aklivity.zilla.runtime.binding.a2a.internal.stream.A2aServerFactory;
 import io.aklivity.zilla.runtime.binding.a2a.internal.stream.A2aStreamFactory;
 import io.aklivity.zilla.runtime.engine.EngineContext;
@@ -37,11 +38,12 @@ final class A2aBindingContext implements BindingContext
 
     A2aBindingContext(
         A2aConfiguration config,
-        EngineContext context)
+        EngineContext context,
+        A2aPushFeeds feeds)
     {
         final Map<KindConfig, A2aStreamFactory> factories = new EnumMap<>(KindConfig.class);
         factories.put(SERVER, new A2aServerFactory(config, context));
-        factories.put(CLIENT, new A2aClientFactory(config, context));
+        factories.put(CLIENT, new A2aClientFactory(config, context, feeds));
         factories.put(PROXY, new A2aProxyFactory(config, context));
         this.factories = factories;
     }

@@ -669,6 +669,112 @@ public class A2aClientIT
     }
 
     @Test
+    @Configuration("client.push.resume.yaml")
+    @Specification({
+        "${app}/push.notification.resume/client",
+        "${net}/discover.push.notification.close/server"})
+    public void shouldStoreResumeInIdRecord() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.lease.yaml")
+    @Specification({
+        "${app}/push.notification.lease/client",
+        "${net}/discover.push.notification.close/server"})
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT4S")
+    public void shouldRefreshLeaseByCompareAndSet() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("REGISTERED");
+        Thread.sleep(3000L);
+        k3po.notifyBarrier("REFRESHED");
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.superseded.attached.yaml")
+    @Specification({
+        "${app}/push.notification.superseded.attached/client",
+        "${net}/discover.push.notification.superseded.attached/server"})
+    @Configure(name = "zilla.binding.a2a.push.lease.ttl", value = "PT1S")
+    public void shouldDetachSupersededCarrierWhenLeaseRefreshFails() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.feed.yaml")
+    @Specification({
+        "${app}/push.offer.feed.attached/client"})
+    public void shouldStandDownGoneMarkerWhileFeedAttached() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("FEED_OPEN");
+        Thread.sleep(1200L);
+        k3po.notifyBarrier("CLOSE_FEED");
+        Thread.sleep(1500L);
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.claim.yaml")
+    @Specification({
+        "${app}/push.offer.claim/client"})
+    public void shouldClaimExpiredPushAndOffer() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("OFFERED");
+        k3po.notifyBarrier("CLOSE_FEED");
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.claim.contended.yaml")
+    @Specification({
+        "${app}/push.offer.claim.contended/client"})
+    public void shouldNotOfferWhenClaimLockHeld() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("OFFERED");
+        k3po.notifyBarrier("CLOSE_FEED");
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.claim.yaml")
+    @Specification({
+        "${app}/push.offer.pending.feed/client"})
+    public void shouldOfferPendingCarrierOnNextFeed() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("OFFERED");
+        k3po.notifyBarrier("CLOSE_FEED");
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.detach.yaml")
+    @Specification({
+        "${app}/push.offer.pending.aborted/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldOfferCarrierWhoseSinkWasLostAndClearOnAttach() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.detach.yaml")
+    @Specification({
+        "${app}/push.offer.pending.attached/client",
+        "${net}/discover.push.notification.detached/server"})
+    public void shouldNotOfferCarrierAttachedBeforeFeed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("client.push.detach.yaml")
     @Specification({
         "${app}/push.notification.abort/client",
@@ -679,10 +785,10 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.push.yaml")
+    @Configuration("client.yaml")
     @Specification({
         "${app}/list.push.notifications.rejected/client"})
-    public void shouldRejectListPushNotifications() throws Exception
+    public void shouldRejectListPushNotificationsWithoutPush() throws Exception
     {
         k3po.finish();
     }
