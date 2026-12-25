@@ -25,6 +25,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.event.KafkaEventEx
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.event.KafkaGroupAuthorizationFailedExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.event.KafkaOffsetCommitFailedExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.event.KafkaProduceErrorExFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.event.KafkaProduceStagingUndersizedExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.event.KafkaSaslAuthenticationFailedExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.event.KafkaTopicAuthorizationFailedExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.event.KafkaTransactionalIdAuthorizationFailedExFW;
@@ -102,6 +103,33 @@ public final class KafkaEventFormatter implements EventFormatterSpi
             KafkaApiKey apiKey = KafkaApiKey.of(ex.apiKey());
             result = String.format("%s (Version: %d) Produce error (%d) for topic (%s).",
                 apiKey.title(), ex.apiVersion(), ex.errorCode(), asString(ex.topic()));
+            break;
+        }
+        case PRODUCE_STAGING_UNDERSIZED:
+        {
+            final KafkaProduceStagingUndersizedExFW ex = extension.produceStagingUndersized();
+            final long segments = ex.workerBudget() / Math.max(ex.segmentBytes(), 1);
+            if (ex.workerBudget() < ex.segmentBytes())
+            {
+                result = String.format(
+                    "Produce staging budget (%d bytes per worker) cannot hold one segment (%d bytes) for topic (%s), " +
+                        "it holds %d segment(s).",
+                    ex.workerBudget(), ex.segmentBytes(), asString(ex.topic()), segments);
+            }
+            else if (ex.workerBudget() < 2L * ex.segmentBytes())
+            {
+                result = String.format(
+                    "Produce staging budget (%d bytes per worker) cannot hold two segments (%d bytes each) for topic (%s), " +
+                        "it holds %d segment(s).",
+                    ex.workerBudget(), ex.segmentBytes(), asString(ex.topic()), segments);
+            }
+            else
+            {
+                result = String.format(
+                    "Produce staging segment for topic (%s) raised to %d bytes from a budget of %d bytes per worker, " +
+                        "it holds %d segment(s).",
+                    asString(ex.topic()), ex.segmentBytes(), ex.workerBudget(), segments);
+            }
             break;
         }
         case GROUP_AUTHORIZATION_FAILED:

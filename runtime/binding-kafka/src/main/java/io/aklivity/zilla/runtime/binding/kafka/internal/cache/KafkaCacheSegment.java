@@ -21,6 +21,7 @@ import static io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaTimest
 import java.io.UncheckedIOException;
 import java.nio.file.Path;
 import java.time.Clock;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.IntFunction;
 
 import org.agrona.IoUtil;
@@ -38,6 +39,7 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
     private final String name;
     private final int id;
     private final long baseOffset;
+    private final AtomicReference<Runnable> closedHook = new AtomicReference<>();
     private long timestamp;
 
     private final KafkaCacheFile logFile;
@@ -123,6 +125,96 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
         this.nullsFile = nulls;
     }
 
+    public static KafkaCacheSegment produce(
+        Clock clock,
+        Path location,
+        KafkaCacheTopicConfig config,
+        String name,
+        int id,
+        long baseOffset,
+        MutableDirectBufferEx appendBuf)
+    {
+        return new KafkaCacheSegment(clock, location, config, name, id, baseOffset, appendBuf);
+    }
+
+    private KafkaCacheSegment(
+        Clock clock,
+        Path location,
+        KafkaCacheTopicConfig config,
+        String name,
+        int id,
+        long baseOffset,
+        MutableDirectBufferEx appendBuf)
+    {
+        this.clock = clock;
+        this.location = location;
+        this.name = name;
+        this.id = id;
+        this.baseOffset = baseOffset;
+        this.lastOffset = OFFSET_LIVE;
+        this.timestamp = clock.millis();
+
+        KafkaCacheFile log = null;
+        KafkaCacheIndexFile index = null;
+
+        try
+        {
+            log = new KafkaCacheFile.Log(location, baseOffset, config.effectiveSegmentBytes(), appendBuf);
+            index = new KafkaCacheFile.Index(location, baseOffset, config.segmentIndexBytes, appendBuf);
+        }
+        catch (UncheckedIOException ex)
+        {
+            discard(log, index);
+            throw ex;
+        }
+
+        this.logFile = log;
+        this.deltaFile = KafkaCacheFile.noFile();
+        this.indexFile = index;
+        this.hashFile = KafkaCacheIndexFile.noIndexFile();
+        this.keysFile = KafkaCacheIndexFile.noIndexFile();
+        this.nullsFile = KafkaCacheIndexFile.noIndexFile();
+    }
+
+    private static KafkaCacheSegment frozenProduce(
+        Clock clock,
+        Path location,
+        String name,
+        int id,
+        long baseOffset,
+        long lastOffset,
+        long timestamp)
+    {
+        return new KafkaCacheSegment(clock, location, name, id, baseOffset, lastOffset, timestamp,
+            new KafkaCacheFile.Log(location, baseOffset), new KafkaCacheFile.Index(location, baseOffset));
+    }
+
+    private KafkaCacheSegment(
+        Clock clock,
+        Path location,
+        String name,
+        int id,
+        long baseOffset,
+        long lastOffset,
+        long timestamp,
+        KafkaCacheFile log,
+        KafkaCacheIndexFile index)
+    {
+        this.clock = clock;
+        this.location = location;
+        this.name = name;
+        this.id = id;
+        this.baseOffset = baseOffset;
+        this.lastOffset = lastOffset;
+        this.timestamp = timestamp;
+        this.logFile = log;
+        this.deltaFile = KafkaCacheFile.noFile();
+        this.indexFile = index;
+        this.hashFile = KafkaCacheIndexFile.noIndexFile();
+        this.keysFile = KafkaCacheIndexFile.noIndexFile();
+        this.nullsFile = KafkaCacheIndexFile.noIndexFile();
+    }
+
     private static void discard(
         KafkaCacheFile... files)
     {
@@ -158,6 +250,43 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
         this.hashFile = new KafkaCacheFile.HashIndex(location, baseOffset);
         this.keysFile = new KafkaCacheFile.KeysIndex(location, baseOffset);
         this.nullsFile = new KafkaCacheFile.NullsIndex(location, baseOffset);
+    }
+
+    private KafkaCacheSegment(
+        Clock clock,
+        Path location,
+        String name,
+        int id,
+        long baseOffset)
+    {
+        this.clock = clock;
+        this.location = location;
+        this.name = name;
+        this.id = id;
+        this.baseOffset = baseOffset;
+        this.lastOffset = OFFSET_LIVE;
+        this.timestamp = clock.millis();
+        this.logFile = KafkaCacheFile.noFile();
+        this.deltaFile = KafkaCacheFile.noFile();
+        this.indexFile = KafkaCacheIndexFile.noIndexFile();
+        this.hashFile = KafkaCacheIndexFile.noIndexFile();
+        this.keysFile = KafkaCacheIndexFile.noIndexFile();
+        this.nullsFile = KafkaCacheIndexFile.noIndexFile();
+    }
+
+    public static KafkaCacheSegment fileless(
+        Clock clock,
+        Path location,
+        String name,
+        int id,
+        long baseOffset)
+    {
+        return new KafkaCacheSegment(clock, location, name, id, baseOffset);
+    }
+
+    public boolean fileless()
+    {
+        return logFile.fileless();
     }
 
     public Path location()
@@ -246,6 +375,13 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
 
     public KafkaCacheSegment freeze()
     {
+        return fileless() ? this : freezeFiles();
+    }
+
+    private KafkaCacheSegment freezeFiles()
+    {
+        final boolean produce = hashFile.fileless();
+
         logFile.freeze();
         deltaFile.freeze();
         indexFile.freeze();
@@ -254,7 +390,9 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
         keysFile.freeze();
 
         final long frozenAt = modifiedType == AUTHORITATIVE ? modifiedAt : clock.millis();
-        final KafkaCacheSegment frozen = new KafkaCacheSegment(clock, location, name, id, baseOffset, lastOffset, frozenAt);
+        final KafkaCacheSegment frozen = produce
+            ? frozenProduce(clock, location, name, id, baseOffset, lastOffset, frozenAt)
+            : new KafkaCacheSegment(clock, location, name, id, baseOffset, lastOffset, frozenAt);
 
         frozen.dirtySince = dirtySince;
         frozen.dirtyBytes = dirtyBytes;
@@ -318,6 +456,17 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
         return this;
     }
 
+    public void whenClosed(
+        Runnable hook)
+    {
+        closedHook.set(hook);
+
+        if (closed())
+        {
+            runClosedHook();
+        }
+    }
+
     @Override
     protected void onClosed()
     {
@@ -327,5 +476,17 @@ public final class KafkaCacheSegment extends KafkaCacheObject<KafkaCacheSegment>
         nullsFile.close();
         deltaFile.close();
         keysFile.close();
+
+        runClosedHook();
+    }
+
+    private void runClosedHook()
+    {
+        final Runnable hook = closedHook.getAndSet(null);
+
+        if (hook != null)
+        {
+            hook.run();
+        }
     }
 }

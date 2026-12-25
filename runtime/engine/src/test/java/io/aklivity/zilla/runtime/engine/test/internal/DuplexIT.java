@@ -70,6 +70,46 @@ public class DuplexIT
 
     @Test
     @Specification({
+        "server.sent.data.shared.budget/client",
+        "server.sent.data.shared.budget/server"
+    })
+    public void shouldServerSentDataSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "server.sent.data.deferred.on.shared.budget/client",
+        "server.sent.data.deferred.on.shared.budget/server"
+    })
+    public void shouldChargeDeferredMessageOnceWithFirstFragment() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "client.sent.data.shared.budget/client",
+        "client.sent.data.shared.budget/server"
+    })
+    public void shouldClientSentDataSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "client.sent.option.padding/client",
+        "client.sent.option.padding/server"
+    })
+    public void shouldReadOptionPadding() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "handshake.budget.id/client",
         "handshake.budget.id/server"
     })

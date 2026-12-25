@@ -817,7 +817,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         private void doServerFanInitialEndIfNecessary(
             long traceId)
         {
-            if (!StreamState.initialClosed(state))
+            if (StreamState.initialOpening(state) && !StreamState.initialClosed(state))
             {
                 doServerFanInitialEnd(traceId);
             }
@@ -832,32 +832,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                 onServerFanoutSignal(SIGNAL_RECONNECT);
             }
 
-            final int membersCount = members.size();
-
-            for (int membersNotProgressing = 0; membersNotProgressing < membersCount; membersNotProgressing++)
-            {
-                memberIndex = memberIndex >= membersCount ? 0 : memberIndex;
-
-                final KafkaCacheServerProduceStream member = members.get(memberIndex);
-                final long cursorOffset = member.cursor.offset;
-                if (cursorOffset <= member.partitionOffset && member.isProgressing)
-                {
-                    member.doProduceInitialData(traceId);
-                }
-
-                if (member.messageOffset != 0)
-                {
-                    break;
-                }
-
-                memberIndex++;
-
-                if (member.cursor.offset > cursorOffset)
-                {
-                    membersNotProgressing = -1;
-                    continue;
-                }
-            }
+            memberIndex = KafkaProduceMemberRotation.drain(members, memberIndex, traceId);
         }
 
         private void doServerFanInitialData(
@@ -1058,27 +1033,45 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             {
             case BeginFW.TYPE_ID:
                 final BeginFW begin = beginRO.wrap(buffer, index, index + length);
-                onServerFanReplyBegin(begin);
+                if (begin.streamId() == replyId)
+                {
+                    onServerFanReplyBegin(begin);
+                }
                 break;
             case EndFW.TYPE_ID:
                 final EndFW end = endRO.wrap(buffer, index, index + length);
-                onServerFanReplyEnd(end);
+                if (end.streamId() == replyId)
+                {
+                    onServerFanReplyEnd(end);
+                }
                 break;
             case AbortFW.TYPE_ID:
                 final AbortFW abort = abortRO.wrap(buffer, index, index + length);
-                onServerFanReplyAbort(abort);
+                if (abort.streamId() == replyId)
+                {
+                    onServerFanReplyAbort(abort);
+                }
                 break;
             case FlushFW.TYPE_ID:
                 final FlushFW flush = flushRO.wrap(buffer, index, index + length);
-                onServerFanReplyFlush(flush);
+                if (flush.streamId() == replyId)
+                {
+                    onServerFanReplyFlush(flush);
+                }
                 break;
             case ResetFW.TYPE_ID:
                 final ResetFW reset = resetRO.wrap(buffer, index, index + length);
-                onServerFanInitialReset(reset);
+                if (reset.streamId() == initialId)
+                {
+                    onServerFanInitialReset(reset);
+                }
                 break;
             case WindowFW.TYPE_ID:
                 final WindowFW window = windowRO.wrap(buffer, index, index + length);
-                onServerFanInitialWindow(window);
+                if (window.streamId() == initialId)
+                {
+                    onServerFanInitialWindow(window);
+                }
                 break;
             case SignalFW.TYPE_ID:
                 final SignalFW signal = signalRO.wrap(buffer, index, index + length);
@@ -1253,7 +1246,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
         }
     }
 
-    private final class KafkaCacheServerProduceStream
+    private final class KafkaCacheServerProduceStream implements KafkaProduceMemberRotation.Member
     {
         private final KafkaCachePartition partition;
         private final KafkaCacheDoorbell initialDoorbell;
@@ -1440,6 +1433,34 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             }
         }
 
+        @Override
+        public long offset()
+        {
+            return cursor.offset;
+        }
+
+        @Override
+        public void drain(
+            long traceId)
+        {
+            if (cursor.offset <= partitionOffset && isProgressing)
+            {
+                doProduceInitialData(traceId);
+            }
+            else
+            {
+                cursor.next(entryRO);
+            }
+
+            partition.consume(cursor.offset - 1);
+        }
+
+        @Override
+        public boolean draining()
+        {
+            return messageOffset != 0;
+        }
+
         private void doProduceInitialData(
             long traceId)
         {
@@ -1474,7 +1495,9 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                         if ((entryFlags & CACHE_ENTRY_FLAGS_ABORTED) != 0)
                         {
                             cursor.advance(partitionOffset + 1);
+                            partition.consume(cursor.offset - 1);
                             doFlushServerReply(NO_ERROR, traceId);
+                            doFlushServerReplyConsumed(traceId);
                             break produce;
                         }
 
@@ -1550,6 +1573,12 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
                             else
                             {
                                 cursor.advance(partitionOffset + 1);
+
+                                if (ackMode == KafkaAckMode.NONE)
+                                {
+                                    partition.consume(cursor.offset - 1);
+                                    doFlushServerReplyConsumed(traceId);
+                                }
                             }
                         }
                     }
@@ -1709,12 +1738,42 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
             }
         }
 
+        private void doFlushServerReplyWithOffset(
+            int error,
+            long traceId,
+            long flushOffset,
+            long ackOffset,
+            long ackTimestamp)
+        {
+            doFlush(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
+                    traceId, authorization, 0L, SIZE_OF_FLUSH_WITH_EXTENSION,
+                ex -> ex.set((b, o, l) -> kafkaFlushExRW.wrap(b, o, l)
+                                                        .typeId(kafkaTypeId)
+                                                        .produce(f -> f.partition(p -> p.partitionId(partition.id())
+                                                                                        .partitionOffset(flushOffset))
+                                                                       .error(error)
+                                                                       .timestamp(ackTimestamp)
+                                                                       .ackOffset(ackOffset))
+                                                        .build()
+                                                        .sizeof()));
+        }
+
+        private void doFlushServerReplyConsumed(
+            long traceId)
+        {
+            if (StreamState.replyOpening(state) && !StreamState.replyClosed(state) && partition.replyDoorbell().ring(replyId))
+            {
+                doFlushServerReplyWithOffset(NO_ERROR, traceId, flushedPartitionOffset, fan.ackPartitionOffset, fan.ackTimestamp);
+            }
+        }
+
         private void doFlushServerReply(
             int error,
             long traceId)
         {
+            final long ackedOffset = error == NO_ERROR ? Math.min(partitionOffset, cursor.offset - 1) : partitionOffset;
             final boolean unacknowledged = error == NO_ERROR &&
-                (fan.ackPartitionOffset < 0 || fan.initialAck != fan.initialSeq);
+                (fan.ackPartitionOffset < Math.max(ackedOffset, 0L) || fan.initialAck != fan.initialSeq);
             final boolean alreadyFlushed = error == NO_ERROR &&
                 fan.ackPartitionOffset >= 0 &&
                 fan.ackPartitionOffset == flushedAckPartitionOffset;
@@ -1735,17 +1794,7 @@ public final class KafkaCacheServerProduceFactory implements BindingHandler
 
                     if (error != NO_ERROR || partition.replyDoorbell().ring(replyId))
                     {
-                        doFlush(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
-                                traceId, authorization, 0L, SIZE_OF_FLUSH_WITH_EXTENSION,
-                            ex -> ex.set((b, o, l) -> kafkaFlushExRW.wrap(b, o, l)
-                                                                    .typeId(kafkaTypeId)
-                                                                    .produce(f -> f.partition(p -> p.partitionId(partition.id())
-                                                                                                    .partitionOffset(flushOffset))
-                                                                                   .error(error)
-                                                                                   .timestamp(ackTimestamp)
-                                                                                   .ackOffset(ackOffset))
-                                                                    .build()
-                                                                    .sizeof()));
+                        doFlushServerReplyWithOffset(error, traceId, flushOffset, ackOffset, ackTimestamp);
                     }
                     flushedPartitionOffset = flushOffset;
                 }
