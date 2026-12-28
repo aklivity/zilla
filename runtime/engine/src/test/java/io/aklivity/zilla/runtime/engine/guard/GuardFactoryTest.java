@@ -20,8 +20,10 @@ import static org.hamcrest.CoreMatchers.instanceOf;
 import static org.hamcrest.CoreMatchers.nullValue;
 import static org.hamcrest.MatcherAssert.assertThat;
 
+import java.time.Duration;
 import java.util.ArrayDeque;
 import java.util.Deque;
+import java.util.List;
 
 import jakarta.json.Json;
 
@@ -57,6 +59,26 @@ public final class GuardFactoryTest
         GuardHandler handler = new TestGuardHandler(new TestGuardConfig(config), Runnable::run);
 
         assertThat(handler.preauthorize(0L, 0L, 0L, 0L, null), nullValue());
+    }
+
+    @Test
+    public void shouldExpireSessionsByLifetimesInCreationOrder()
+    {
+        GuardConfig config = GenericGuardConfig.builder().namespace("test").name("test")
+            .type("test")
+            .options(TestGuardOptionsConfig::builder)
+                .credentials("token")
+                .lifetimes(List.of(Duration.ofSeconds(10), Duration.ofHours(2)))
+                .build()
+            .build();
+        GuardHandler handler = new TestGuardHandler(new TestGuardConfig(config), Runnable::run);
+
+        long first = handler.reauthorize(0L, 0L, 0L, "token");
+        long second = handler.reauthorize(0L, 0L, 0L, "token");
+        long third = handler.reauthorize(0L, 0L, 0L, "token");
+
+        assertThat(handler.expiresAt(first) < handler.expiresAt(second), equalTo(true));
+        assertThat(handler.expiresAt(third) - handler.expiresAt(second) < 1000L, equalTo(true));
     }
 
     @Test

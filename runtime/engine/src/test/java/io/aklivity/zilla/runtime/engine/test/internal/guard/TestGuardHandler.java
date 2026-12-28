@@ -55,6 +55,7 @@ public final class TestGuardHandler implements GuardHandler
     private final List<TestGuardSubjectConfig> subjects;
     private final Duration challenge;
     private final Duration lifetime;
+    private final List<Duration> lifetimes;
     private final String preauthorize;
     private final boolean deferAcquire;
     private final int maxSessions;
@@ -73,6 +74,7 @@ public final class TestGuardHandler implements GuardHandler
         this.dispatcher = dispatcher;
         this.subjects = supplySubjects(config);
         this.lifetime = config.options != null ? config.options.lifetime : DEFAULT_LIFETIME_FOREVER;
+        this.lifetimes = config.options != null ? config.options.lifetimes : null;
         this.challenge = config.options != null ? config.options.challenge : DEFAULT_CHALLENGE_NEVER;
         this.preauthorize = config.options != null ? config.options.preauthorize : null;
         this.deferAcquire = config.options != null && config.options.deferAcquire;
@@ -217,9 +219,12 @@ public final class TestGuardHandler implements GuardHandler
 
         if (sessions.size() < maxSessions)
         {
-            long expiresAt = DEFAULT_LIFETIME_FOREVER.equals(lifetime)
+            final Duration sessionLifetime = lifetimes != null
+                ? lifetimes.get((int) Math.min(nextSessionId.value - 1L, lifetimes.size() - 1L))
+                : lifetime;
+            long expiresAt = DEFAULT_LIFETIME_FOREVER.equals(sessionLifetime)
                     ? EXPIRES_NEVER
-                    : TestClock.supply().millis() + lifetime.toMillis();
+                    : TestClock.supply().millis() + sessionLifetime.toMillis();
 
             sessionId = nextSessionId.value++;
             sessions.put(sessionId, expiresAt);

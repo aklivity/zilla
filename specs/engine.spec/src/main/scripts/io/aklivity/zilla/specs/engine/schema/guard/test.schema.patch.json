@@ -40,6 +40,16 @@
                                 "type": "string",
                                 "pattern": "PT\\d+S"
                             },
+                            "lifetimes":
+                            {
+                                "type": "array",
+                                "items":
+                                {
+                                    "type": "string",
+                                    "pattern": "PT\\d+S"
+                                },
+                                "minItems": 1
+                            },
                             "challenge":
                             {
                                 "type": "string",

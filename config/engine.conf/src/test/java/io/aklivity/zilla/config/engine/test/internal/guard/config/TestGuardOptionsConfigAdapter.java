@@ -34,6 +34,7 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
 {
     private static final String CREDENTIALS_NAME = "credentials";
     private static final String LIFETIME_NAME = "lifetime";
+    private static final String LIFETIMES_NAME = "lifetimes";
     private static final String CHALLENGE_NAME = "challenge";
     private static final String ROLES_NAME = "roles";
     private static final String IDENTITY_NAME = "identity";
@@ -64,6 +65,14 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
         if (testOptions.lifetime != DEFAULT_LIFETIME_FOREVER)
         {
             object.add(LIFETIME_NAME, testOptions.lifetime.toString());
+        }
+
+        if (testOptions.lifetimes != null)
+        {
+            JsonArrayBuilder entries = Json.createArrayBuilder();
+            testOptions.lifetimes.forEach(l -> entries.add(l.toString()));
+
+            object.add(LIFETIMES_NAME, entries);
         }
 
         if (testOptions.challenge != DEFAULT_CHALLENGE_NEVER)
@@ -159,6 +168,15 @@ public final class TestGuardOptionsConfigAdapter extends ConfigAdapter<OptionsCo
             if (object.containsKey(LIFETIME_NAME))
             {
                 testOptions.lifetime(Duration.parse(object.getString(LIFETIME_NAME)));
+            }
+
+            if (object.containsKey(LIFETIMES_NAME))
+            {
+                testOptions.lifetimes(object.getJsonArray(LIFETIMES_NAME).stream()
+                    .map(JsonString.class::cast)
+                    .map(JsonString::getString)
+                    .map(Duration::parse)
+                    .toList());
             }
 
             if (object.containsKey(CHALLENGE_NAME))
