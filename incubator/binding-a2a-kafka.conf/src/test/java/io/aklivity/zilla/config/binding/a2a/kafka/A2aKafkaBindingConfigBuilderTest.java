@@ -36,13 +36,15 @@ public class A2aKafkaBindingConfigBuilderTest
             .name("app0")
             .kind(KindConfig.PROXY)
             .options()
+                .topics()
+                    .requests().name("x-requests").build()
+                    .replies().name("x-replies").build()
+                    .build()
                 .correlation()
                     .operation("x-operation")
                     .agent("x-agent")
                     .correlationId("x-correlation-id")
                     .replyTo("x-reply-to")
-                    .requestsTopic("x-requests")
-                    .repliesTopic("x-replies")
                     .build()
                 .build()
             .route()
@@ -68,8 +70,8 @@ public class A2aKafkaBindingConfigBuilderTest
         assertThat(options.correlation.agent, equalTo("x-agent"));
         assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
-        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
-        assertThat(options.correlation.repliesTopic, equalTo("x-replies"));
+        assertThat(options.topics.requests.name, equalTo("x-requests"));
+        assertThat(options.topics.replies.name, equalTo("x-replies"));
 
         assertThat(binding.routes, hasSize(1));
         assertThat(binding.routes.get(0).exit, equalTo("kafka0"));
@@ -93,9 +95,9 @@ public class A2aKafkaBindingConfigBuilderTest
             .name("app0")
             .kind(KindConfig.PROXY)
             .options()
-                .correlation()
-                    .requestsTopic("a2a-requests")
-                    .repliesTopic("a2a-replies")
+                .topics()
+                    .requests().name("a2a-requests").build()
+                    .replies().name("a2a-replies").build()
                     .build()
                 .build()
             .route()
@@ -114,8 +116,8 @@ public class A2aKafkaBindingConfigBuilderTest
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
         assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
-        assertThat(options.correlation.requestsTopic, equalTo("a2a-requests"));
-        assertThat(options.correlation.repliesTopic, equalTo("a2a-replies"));
+        assertThat(options.topics.requests.name, equalTo("a2a-requests"));
+        assertThat(options.topics.replies.name, equalTo("a2a-replies"));
 
         A2aKafkaWithConfig with = (A2aKafkaWithConfig) binding.routes.get(0).with;
         assertThat(with.acks, equalTo("in_sync_replicas"));
@@ -129,9 +131,9 @@ public class A2aKafkaBindingConfigBuilderTest
             .name("app0")
             .kind(KindConfig.PROXY)
             .options()
-                .correlation()
-                    .requestsTopic("a2a-requests")
-                    .repliesTopic("a2a-replies")
+                .topics()
+                    .requests().name("a2a-requests").build()
+                    .replies().name("a2a-replies").build()
                     .build()
                 .build()
             .route()
@@ -142,26 +144,58 @@ public class A2aKafkaBindingConfigBuilderTest
         assertThat(binding.routes.get(0).with, nullValue());
     }
 
+    @Test
+    public void shouldBuildProxyBindingWithNotificationsAndPush()
+    {
+        A2aKafkaBindingConfig binding = A2aKafkaBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.PROXY)
+            .options()
+                .topics()
+                    .requests().name("a2a-requests").build()
+                    .replies().name("a2a-replies").build()
+                    .notifications().name("a2a-notifications").build()
+                    .build()
+                .correlation()
+                    .pushId("x-push-id")
+                    .build()
+                .push()
+                    .authorization()
+                        .name("test1")
+                        .credentials("Bearer {credentials}")
+                        .build()
+                    .build()
+                .build()
+            .build();
+
+        A2aKafkaOptionsConfig options = (A2aKafkaOptionsConfig) binding.options;
+        assertThat(options.topics.notifications.name, equalTo("a2a-notifications"));
+        assertThat(options.correlation.pushId, equalTo("x-push-id"));
+        assertThat(options.push.authorization.name, equalTo("test1"));
+        assertThat(options.push.authorization.credentials, equalTo("Bearer {credentials}"));
+    }
+
     @Test(expected = NullPointerException.class)
-    public void shouldNotBuildOptionsWithoutCorrelation()
+    public void shouldNotBuildOptionsWithoutTopics()
     {
         A2aKafkaOptionsConfig.builder()
             .build();
     }
 
     @Test(expected = NullPointerException.class)
-    public void shouldNotBuildCorrelationWithoutRequestsTopic()
+    public void shouldNotBuildTopicsWithoutRequestsTopic()
     {
-        A2aKafkaCorrelationConfig.builder()
-            .repliesTopic("a2a-replies")
+        A2aKafkaTopicsConfig.builder()
+            .replies().name("a2a-replies").build()
             .build();
     }
 
     @Test(expected = NullPointerException.class)
-    public void shouldNotBuildCorrelationWithoutRepliesTopic()
+    public void shouldNotBuildTopicsWithoutRepliesTopic()
     {
-        A2aKafkaCorrelationConfig.builder()
-            .requestsTopic("a2a-requests")
+        A2aKafkaTopicsConfig.builder()
+            .requests().name("a2a-requests").build()
             .build();
     }
 }

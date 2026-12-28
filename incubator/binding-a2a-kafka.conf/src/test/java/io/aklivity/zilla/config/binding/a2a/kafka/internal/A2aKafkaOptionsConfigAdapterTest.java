@@ -19,6 +19,8 @@ import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
 
+import java.util.List;
+
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbBuilder;
 import jakarta.json.bind.JsonbConfig;
@@ -27,8 +29,8 @@ import jakarta.json.bind.JsonbException;
 import org.junit.Before;
 import org.junit.Test;
 
-import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaCorrelationConfig;
 import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaOptionsConfig;
+import io.aklivity.zilla.config.engine.test.internal.model.config.TestModelConfig;
 import io.aklivity.zilla.runtime.common.yaml.json.YamlJson;
 
 public class A2aKafkaOptionsConfigAdapterTest
@@ -39,7 +41,7 @@ public class A2aKafkaOptionsConfigAdapterTest
     public void initJson()
     {
         JsonbConfig config = new JsonbConfig()
-            .withAdapters(new A2aKafkaOptionsConfigAdapter());
+            .withAdapters(new A2aKafkaOptionsConfigAdapter(List.of()));
         jsonb = JsonbBuilder.newBuilder()
             .withProvider(YamlJson.provider())
             .withConfig(config)
@@ -51,6 +53,9 @@ public class A2aKafkaOptionsConfigAdapterTest
     {
         String yaml =
             """
+            topics:
+              requests: x-requests
+              replies: x-replies
             correlation:
               headers:
                 operation: x-operation
@@ -59,9 +64,7 @@ public class A2aKafkaOptionsConfigAdapterTest
                 reply-to: x-reply-to
                 extensions: x-extensions
                 credentials: x-credentials
-              topics:
-                requests: x-requests
-                replies: x-replies
+                push-id: x-push-id
             """;
 
         A2aKafkaOptionsConfig options = jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
@@ -73,8 +76,9 @@ public class A2aKafkaOptionsConfigAdapterTest
         assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
         assertThat(options.correlation.extensions, equalTo("x-extensions"));
         assertThat(options.correlation.credentials, equalTo("x-credentials"));
-        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
-        assertThat(options.correlation.repliesTopic, equalTo("x-replies"));
+        assertThat(options.correlation.pushId, equalTo("x-push-id"));
+        assertThat(options.topics.requests.name, equalTo("x-requests"));
+        assertThat(options.topics.replies.name, equalTo("x-replies"));
     }
 
     @Test
@@ -82,12 +86,12 @@ public class A2aKafkaOptionsConfigAdapterTest
     {
         String yaml =
             """
+            topics:
+              requests: x-requests
+              replies: x-replies
             correlation:
               headers:
                 agent: x-agent
-              topics:
-                requests: x-requests
-                replies: x-replies
             """;
 
         A2aKafkaOptionsConfig options = jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
@@ -98,8 +102,7 @@ public class A2aKafkaOptionsConfigAdapterTest
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
         assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
-        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
-        assertThat(options.correlation.repliesTopic, equalTo("x-replies"));
+        assertThat(options.correlation.pushId, equalTo("zilla:push-id"));
     }
 
     @Test
@@ -107,22 +110,24 @@ public class A2aKafkaOptionsConfigAdapterTest
     {
         String yaml =
             """
-            correlation:
-              topics:
-                requests: x-requests
-                replies: x-replies
+            topics:
+              requests: x-requests
+              replies: x-replies
             """;
 
         A2aKafkaOptionsConfig options = jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
 
-        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
-        assertThat(options.correlation.repliesTopic, equalTo("x-replies"));
+        assertThat(options.topics.requests.name, equalTo("x-requests"));
+        assertThat(options.topics.replies.name, equalTo("x-replies"));
+        assertThat(options.topics.notifications, nullValue());
+        assertThat(options.push, nullValue());
         assertThat(options.correlation.operation, equalTo("zilla:operation"));
         assertThat(options.correlation.agent, equalTo("zilla:agent"));
         assertThat(options.correlation.correlationId, equalTo("zilla:correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
         assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
+        assertThat(options.correlation.pushId, equalTo("zilla:push-id"));
     }
 
     @Test
@@ -133,10 +138,9 @@ public class A2aKafkaOptionsConfigAdapterTest
             authorization:
               test0:
                 credentials: "Bearer {credentials}"
-            correlation:
-              topics:
-                requests: x-requests
-                replies: x-replies
+            topics:
+              requests: x-requests
+              replies: x-replies
             """;
 
         A2aKafkaOptionsConfig options = jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
@@ -144,8 +148,8 @@ public class A2aKafkaOptionsConfigAdapterTest
         assertThat(options.authorization, not(nullValue()));
         assertThat(options.authorization.name, equalTo("test0"));
         assertThat(options.authorization.credentials, equalTo("Bearer {credentials}"));
-        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
-        assertThat(options.correlation.repliesTopic, equalTo("x-replies"));
+        assertThat(options.topics.requests.name, equalTo("x-requests"));
+        assertThat(options.topics.replies.name, equalTo("x-replies"));
     }
 
     @Test
@@ -153,10 +157,9 @@ public class A2aKafkaOptionsConfigAdapterTest
     {
         String yaml =
             """
-            correlation:
-              topics:
-                requests: x-requests
-                replies: x-replies
+            topics:
+              requests: x-requests
+              replies: x-replies
             """;
 
         A2aKafkaOptionsConfig options = jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
@@ -165,30 +168,17 @@ public class A2aKafkaOptionsConfigAdapterTest
     }
 
     @Test(expected = JsonbException.class)
-    public void shouldNotReadOptionsWithoutCorrelation()
+    public void shouldNotReadOptionsWithoutTopics()
     {
         jsonb.fromJson("{}", A2aKafkaOptionsConfig.class);
     }
 
     @Test(expected = JsonbException.class)
-    public void shouldNotReadOptionsWithEmptyCorrelation()
+    public void shouldNotReadOptionsWithEmptyTopics()
     {
         String yaml =
             """
-            correlation: {}
-            """;
-
-        jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
-    }
-
-    @Test(expected = JsonbException.class)
-    public void shouldNotReadOptionsWithHeadersOnly()
-    {
-        String yaml =
-            """
-            correlation:
-              headers:
-                agent: x-agent
+            topics: {}
             """;
 
         jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
@@ -199,9 +189,8 @@ public class A2aKafkaOptionsConfigAdapterTest
     {
         String yaml =
             """
-            correlation:
-              topics:
-                replies: x-replies
+            topics:
+              replies: x-replies
             """;
 
         jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
@@ -212,34 +201,137 @@ public class A2aKafkaOptionsConfigAdapterTest
     {
         String yaml =
             """
-            correlation:
-              topics:
-                requests: x-requests
+            topics:
+              requests: x-requests
             """;
 
         jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
     }
 
     @Test
+    public void shouldReadOptionsWithTopicStrings()
+    {
+        String yaml =
+            """
+            topics:
+              requests: x-requests
+              replies: x-replies
+              notifications: x-notifications
+            """;
+
+        A2aKafkaOptionsConfig options = jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
+
+        assertThat(options.topics.requests.name, equalTo("x-requests"));
+        assertThat(options.topics.requests.value, nullValue());
+        assertThat(options.topics.replies.name, equalTo("x-replies"));
+        assertThat(options.topics.replies.value, nullValue());
+        assertThat(options.topics.notifications.name, equalTo("x-notifications"));
+        assertThat(options.topics.notifications.value, nullValue());
+    }
+
+    @Test
+    public void shouldReadOptionsWithTopicObjects()
+    {
+        String yaml =
+            """
+            topics:
+              requests:
+                name: x-requests
+              replies:
+                name: x-replies
+              notifications:
+                name: x-notifications
+            """;
+
+        A2aKafkaOptionsConfig options = jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
+
+        assertThat(options.topics.requests.name, equalTo("x-requests"));
+        assertThat(options.topics.requests.value, nullValue());
+        assertThat(options.topics.replies.name, equalTo("x-replies"));
+        assertThat(options.topics.notifications.name, equalTo("x-notifications"));
+    }
+
+    @Test
+    public void shouldReadOptionsWithTopicModels()
+    {
+        String yaml =
+            """
+            topics:
+              requests:
+                name: x-requests
+                value:
+                  model: test
+              replies:
+                name: x-replies
+                value:
+                  model: test
+              notifications:
+                name: x-notifications
+                value:
+                  model: test
+            """;
+
+        A2aKafkaOptionsConfig options = jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
+
+        assertThat(options.topics.requests.value.model, equalTo("test"));
+        assertThat(options.topics.replies.value.model, equalTo("test"));
+        assertThat(options.topics.notifications.name, equalTo("x-notifications"));
+        assertThat(options.topics.notifications.value.model, equalTo("test"));
+    }
+
+    @Test
+    public void shouldReadOptionsWithPushAuthorization()
+    {
+        String yaml =
+            """
+            authorization:
+              test0:
+                credentials: "Basic {credentials}"
+            topics:
+              requests: x-requests
+              replies: x-replies
+              notifications: x-notifications
+            push:
+              authorization:
+                test1:
+                  credentials: "Bearer {credentials}"
+            """;
+
+        A2aKafkaOptionsConfig options = jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
+
+        assertThat(options.authorization.name, equalTo("test0"));
+        assertThat(options.authorization.credentials, equalTo("Basic {credentials}"));
+        assertThat(options.topics.notifications.name, equalTo("x-notifications"));
+        assertThat(options.push.authorization.name, equalTo("test1"));
+        assertThat(options.push.authorization.credentials, equalTo("Bearer {credentials}"));
+    }
+
+    @Test
     public void shouldWriteOptions()
     {
         A2aKafkaOptionsConfig options = A2aKafkaOptionsConfig.builder()
-            .correlation(A2aKafkaCorrelationConfig.builder()
+            .topics()
+                .requests().name("x-requests").build()
+                .replies().name("x-replies").build()
+                .build()
+            .correlation()
                 .operation("x-operation")
                 .agent("x-agent")
                 .correlationId("x-correlation-id")
                 .replyTo("x-reply-to")
                 .extensions("x-extensions")
                 .credentials("x-credentials")
-                .requestsTopic("x-requests")
-                .repliesTopic("x-replies")
-                .build())
+                .pushId("x-push-id")
+                .build()
             .build();
 
         String yaml = jsonb.toJson(options);
 
         assertThat(yaml, equalTo(
             """
+            topics:
+              requests: x-requests
+              replies: x-replies
             correlation:
               headers:
                 operation: x-operation
@@ -248,19 +340,17 @@ public class A2aKafkaOptionsConfigAdapterTest
                 reply-to: x-reply-to
                 extensions: x-extensions
                 credentials: x-credentials
-              topics:
-                requests: x-requests
-                replies: x-replies
+                push-id: x-push-id
             """));
     }
 
     @Test
-    public void shouldWriteOptionsWithTopics()
+    public void shouldWriteOptionsWithTopicsOnly()
     {
         A2aKafkaOptionsConfig options = A2aKafkaOptionsConfig.builder()
-            .correlation()
-                .requestsTopic("x-requests")
-                .repliesTopic("x-replies")
+            .topics()
+                .requests().name("x-requests").build()
+                .replies().name("x-replies").build()
                 .build()
             .build();
 
@@ -268,10 +358,9 @@ public class A2aKafkaOptionsConfigAdapterTest
 
         assertThat(yaml, equalTo(
             """
-            correlation:
-              topics:
-                requests: x-requests
-                replies: x-replies
+            topics:
+              requests: x-requests
+              replies: x-replies
             """));
     }
 
@@ -279,9 +368,9 @@ public class A2aKafkaOptionsConfigAdapterTest
     public void shouldWriteOptionsWithAuthorization()
     {
         A2aKafkaOptionsConfig options = A2aKafkaOptionsConfig.builder()
-            .correlation()
-                .requestsTopic("x-requests")
-                .repliesTopic("x-replies")
+            .topics()
+                .requests().name("x-requests").build()
+                .replies().name("x-replies").build()
                 .build()
             .authorization()
                 .name("test0")
@@ -293,13 +382,12 @@ public class A2aKafkaOptionsConfigAdapterTest
 
         assertThat(yaml, equalTo(
             """
-            correlation:
-              topics:
-                requests: x-requests
-                replies: x-replies
             authorization:
               test0:
                 credentials: "Bearer {credentials}"
+            topics:
+              requests: x-requests
+              replies: x-replies
             """));
     }
 
@@ -307,10 +395,12 @@ public class A2aKafkaOptionsConfigAdapterTest
     public void shouldWriteOptionsOmittingDefaultHeaders()
     {
         A2aKafkaOptionsConfig options = A2aKafkaOptionsConfig.builder()
+            .topics()
+                .requests().name("x-requests").build()
+                .replies().name("x-replies").build()
+                .build()
             .correlation()
                 .agent("x-agent")
-                .requestsTopic("x-requests")
-                .repliesTopic("x-replies")
                 .build()
             .build();
 
@@ -318,12 +408,108 @@ public class A2aKafkaOptionsConfigAdapterTest
 
         assertThat(yaml, equalTo(
             """
+            topics:
+              requests: x-requests
+              replies: x-replies
             correlation:
               headers:
                 agent: x-agent
-              topics:
-                requests: x-requests
-                replies: x-replies
             """));
+    }
+
+    @Test
+    public void shouldWriteOptionsWithTopicStrings()
+    {
+        A2aKafkaOptionsConfig options = A2aKafkaOptionsConfig.builder()
+            .topics()
+                .requests().name("x-requests").build()
+                .replies().name("x-replies").build()
+                .notifications().name("x-notifications").build()
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+            """
+            topics:
+              requests: x-requests
+              replies: x-replies
+              notifications: x-notifications
+            """));
+    }
+
+    @Test
+    public void shouldWriteOptionsWithTopicModels()
+    {
+        A2aKafkaOptionsConfig options = A2aKafkaOptionsConfig.builder()
+            .topics()
+                .requests().name("x-requests").value(TestModelConfig.builder().build()).build()
+                .replies().name("x-replies").build()
+                .notifications().name("x-notifications").value(TestModelConfig.builder().build()).build()
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+            """
+            topics:
+              requests:
+                name: x-requests
+                value: test
+              replies: x-replies
+              notifications:
+                name: x-notifications
+                value: test
+            """));
+    }
+
+    @Test
+    public void shouldWriteOptionsWithPushAuthorization()
+    {
+        A2aKafkaOptionsConfig options = A2aKafkaOptionsConfig.builder()
+            .topics()
+                .requests().name("x-requests").build()
+                .replies().name("x-replies").build()
+                .notifications().name("x-notifications").build()
+                .build()
+            .push()
+                .authorization()
+                    .name("test1")
+                    .credentials("Bearer {credentials}")
+                    .build()
+                .build()
+            .build();
+
+        String yaml = jsonb.toJson(options);
+
+        assertThat(yaml, equalTo(
+            """
+            topics:
+              requests: x-requests
+              replies: x-replies
+              notifications: x-notifications
+            push:
+              authorization:
+                test1:
+                  credentials: "Bearer {credentials}"
+            """));
+    }
+
+    @Test
+    public void shouldRoundTripTopicStrings()
+    {
+        String yaml =
+            """
+            topics:
+              requests: x-requests
+              replies: x-replies
+              notifications: x-notifications
+            """;
+
+        A2aKafkaOptionsConfig options = jsonb.fromJson(yaml, A2aKafkaOptionsConfig.class);
+
+        assertThat(jsonb.toJson(options), equalTo(yaml));
     }
 }
