@@ -221,7 +221,7 @@ final class MemoryStoreHandler implements StoreHandler
         BiConsumer<String, String> completion)
     {
         final long now = clock.millis();
-        final long expiresAt = ttl == null ? Long.MAX_VALUE : now + ttl.toMillis();
+        final long expiresAt = unbounded(ttl) ? Long.MAX_VALUE : now + ttl.toMillis();
         final String token = UUID.randomUUID().toString();
         final LockEntry candidate = new LockEntry(token, expiresAt);
         LockEntry existing = locks.putIfAbsent(key, candidate);
@@ -338,7 +338,7 @@ final class MemoryStoreHandler implements StoreHandler
             live = existing != null && !existing.expired(clock.millis());
             counter = (live ? Long.parseLong(existing.value()) : 0L) + delta;
             final MemoryEntry next = new MemoryEntry(Long.toString(counter), live ? existing.expiresAt() : expiresAt(ttl),
-                !live && ttl == null);
+                !live && unbounded(ttl));
             updated = existing == null ? entries.putIfAbsent(key, next) == null : entries.replace(key, existing, next);
         }
         while (!updated);
@@ -384,7 +384,7 @@ final class MemoryStoreHandler implements StoreHandler
             existing = entries.get(key);
             live = existing != null && !existing.expired(clock.millis());
             touched = live && entries.replace(key, existing, new MemoryEntry(existing.value(), expiresAt(ttl),
-                ttl == null || existing.tracked() || existing.expiresAt() == Long.MAX_VALUE));
+                unbounded(ttl) || existing.tracked() || existing.expiresAt() == Long.MAX_VALUE));
             contended = live && !touched;
         }
         while (contended);
@@ -427,17 +427,23 @@ final class MemoryStoreHandler implements StoreHandler
         dispatcher.accept(task);
     }
 
+    private static boolean unbounded(
+        Duration ttl)
+    {
+        return ttl == null || NO_EXPIRY.equals(ttl);
+    }
+
     private static boolean tracked(
         Duration ttl,
         Expiration expiration)
     {
-        return Objects.requireNonNull(expiration) == Expiration.TRACKED || ttl == null;
+        return Objects.requireNonNull(expiration) == Expiration.TRACKED || unbounded(ttl);
     }
 
     private long expiresAt(
         Duration ttl)
     {
-        return ttl == null ? Long.MAX_VALUE : clock.millis() + ttl.toMillis();
+        return unbounded(ttl) ? Long.MAX_VALUE : clock.millis() + ttl.toMillis();
     }
 
     private final class Watch implements Closeable

@@ -32,6 +32,7 @@ import java.util.concurrent.atomic.AtomicLong;
 
 import org.junit.Test;
 
+import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler.Expiration;
 import io.aklivity.zilla.runtime.store.memory.internal.MemoryStoreHandler.LockEntry;
 import io.aklivity.zilla.runtime.store.memory.internal.MemoryStoreHandler.Watcher;
@@ -85,6 +86,83 @@ public class MemoryStoreHandlerTest
         MemoryStoreHandler handler = newHandler(tasks);
         handler.expire("", (key, value) -> expired.add(key));
         handler.put("key", "value", null, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepPutWithNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.put("key", "value", StoreHandler.NO_EXPIRY, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepUntrackedPutWithNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.put("key", "value", StoreHandler.NO_EXPIRY, Expiration.UNTRACKED, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepPutIfAbsentWithNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.putIfAbsent("key", "value", StoreHandler.NO_EXPIRY, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepReplaceWithNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.put("key", "seed", Duration.ofSeconds(1), v -> {});
+        handler.replace("key", "seed", "value", StoreHandler.NO_EXPIRY, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepTouchWithNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+        handler.touch("key", StoreHandler.NO_EXPIRY, v -> {});
 
         clock.now += 1_000_000L;
         newSweeper().sweep();

@@ -27,6 +27,7 @@ public final class TestGuardOptionsConfig extends OptionsConfig
 {
     public final String credentials;
     public final Duration lifetime;
+    public final List<Duration> lifetimes;
     public final Duration challenge;
     public final String identity;
     public final List<String> roles;
@@ -52,6 +53,7 @@ public final class TestGuardOptionsConfig extends OptionsConfig
     TestGuardOptionsConfig(
         String credentials,
         Duration lifetime,
+        List<Duration> lifetimes,
         Duration challenge,
         String identity,
         List<String> roles,
@@ -66,6 +68,7 @@ public final class TestGuardOptionsConfig extends OptionsConfig
         super(null, vault != null ? List.of(vault) : null);
         this.credentials = credentials;
         this.lifetime = Objects.requireNonNull(lifetime);
+        this.lifetimes = lifetimes;
         this.challenge = Objects.requireNonNull(challenge);
         this.identity = identity;
         this.roles = roles;
