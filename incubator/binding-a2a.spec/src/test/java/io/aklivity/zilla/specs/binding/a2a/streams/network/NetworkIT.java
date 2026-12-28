@@ -1208,6 +1208,15 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/push.event.slug/client",
+        "${net}/push.event.slug/server"})
+    public void shouldPushEventSlug() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/push.event.delivered/client",
         "${net}/push.event.delivered/server"})
     public void shouldPushEventDelivered() throws Exception

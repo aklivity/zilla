@@ -938,6 +938,17 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.event.slug.yaml")
+    @Specification({
+        "${net}/push.event.slug/client",
+        "${net}/push.webhook.delivered/server"})
+    @Configure(name = "zilla.engine.host.resolver", value = HOST_RESOLVER)
+    public void shouldDeliverPushEventSlug() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.push.event.delivered.yaml")
     @Specification({
         "${net}/push.event.fragmented/client",
