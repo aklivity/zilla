@@ -107,6 +107,16 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.read.yaml")
+    @Specification({
+        "${net}/send.message/client",
+        "${app}/send.message/server"})
+    public void shouldSendMessageWithPushSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.yaml")
     @Specification({
         "${net}/send.message.100k/client",
