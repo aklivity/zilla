@@ -1199,6 +1199,15 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/create.task.push.notification.config.slug/client",
+        "${net}/create.task.push.notification.config.slug/server"})
+    public void shouldCreateTaskPushNotificationConfigSlug() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/push.event.delivered/client",
         "${net}/push.event.delivered/server"})
     public void shouldPushEventDelivered() throws Exception

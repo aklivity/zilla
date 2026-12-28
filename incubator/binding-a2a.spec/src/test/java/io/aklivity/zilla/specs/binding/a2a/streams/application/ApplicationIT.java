@@ -866,6 +866,15 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/push.create.explicit.slug/client",
+        "${app}/push.create.explicit.slug/server"})
+    public void shouldPushCreateExplicitSlug() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/push.create.explicit/client",
         "${app}/push.create.explicit/server"})
     public void shouldPushCreateExplicit() throws Exception

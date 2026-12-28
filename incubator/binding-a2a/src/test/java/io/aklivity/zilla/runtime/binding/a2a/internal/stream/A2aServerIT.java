@@ -838,6 +838,16 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.create.slug.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.slug/client",
+        "${app}/push.create.explicit.slug/server"})
+    public void shouldCreateTaskPushNotificationConfigSlug() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.push.create.inline.yaml")
     @Specification({
         "${net}/push.create.inline.send/client",
