@@ -48,6 +48,7 @@ import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aListTaskPush
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aListTasksBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aMessageDataExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aOutcome;
+import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aPushNotificationBeginExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aRequestChallengeExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aResetExFW;
 import io.aklivity.zilla.specs.binding.a2a.internal.types.stream.A2aSendMessageBeginExFW;
@@ -218,6 +219,11 @@ public final class A2aFunctions
         {
             return new A2aGetExtendedAgentCardBeginExBuilder();
         }
+
+        public A2aPushNotificationBeginExBuilder pushNotification()
+        {
+            return new A2aPushNotificationBeginExBuilder();
+        }
         public byte[] build()
         {
             final byte[] array = new byte[beginExRW.limit()];
@@ -253,6 +259,8 @@ public final class A2aFunctions
 
         public final class A2aSendMessageBeginExBuilder
         {
+            private String replyTo;
+            private String correlationId;
             private String agent;
             private String extensions;
             private int contentLength = -1;
@@ -294,6 +302,20 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aSendMessageBeginExBuilder replyTo(
+                String replyTo)
+            {
+                this.replyTo = replyTo;
+                return this;
+            }
+
+            public A2aSendMessageBeginExBuilder correlationId(
+                String correlationId)
+            {
+                this.correlationId = correlationId;
+                return this;
+            }
+
             public A2aBeginExBuilder build()
             {
                 beginExRW.sendMessage(b -> b
@@ -301,13 +323,17 @@ public final class A2aFunctions
                     .extensions(extensions)
                     .contentLength(contentLength)
                     .timeout(timeout)
-                    .authorizationCallback(authorizationCallback));
+                    .authorizationCallback(authorizationCallback)
+                    .replyTo(replyTo)
+                    .correlationId(correlationId));
                 return A2aBeginExBuilder.this;
             }
         }
 
         public final class A2aSendStreamingMessageBeginExBuilder
         {
+            private String replyTo;
+            private String correlationId;
             private String agent;
             private String extensions;
             private int contentLength = -1;
@@ -349,6 +375,20 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aSendStreamingMessageBeginExBuilder replyTo(
+                String replyTo)
+            {
+                this.replyTo = replyTo;
+                return this;
+            }
+
+            public A2aSendStreamingMessageBeginExBuilder correlationId(
+                String correlationId)
+            {
+                this.correlationId = correlationId;
+                return this;
+            }
+
             public A2aBeginExBuilder build()
             {
                 beginExRW.sendStreamingMessage(b -> b
@@ -356,7 +396,9 @@ public final class A2aFunctions
                     .extensions(extensions)
                     .contentLength(contentLength)
                     .timeout(timeout)
-                    .authorizationCallback(authorizationCallback));
+                    .authorizationCallback(authorizationCallback)
+                    .replyTo(replyTo)
+                    .correlationId(correlationId));
                 return A2aBeginExBuilder.this;
             }
         }
@@ -566,6 +608,8 @@ public final class A2aFunctions
 
         public final class A2aCreateTaskPushNotificationConfigBeginExBuilder
         {
+            private String replyTo;
+            private String correlationId;
             private String agent;
             private String extensions;
             private String taskId;
@@ -607,6 +651,20 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aCreateTaskPushNotificationConfigBeginExBuilder replyTo(
+                String replyTo)
+            {
+                this.replyTo = replyTo;
+                return this;
+            }
+
+            public A2aCreateTaskPushNotificationConfigBeginExBuilder correlationId(
+                String correlationId)
+            {
+                this.correlationId = correlationId;
+                return this;
+            }
+
             public A2aBeginExBuilder build()
             {
                 beginExRW.createTaskPushNotificationConfig(b -> b
@@ -614,7 +672,9 @@ public final class A2aFunctions
                     .extensions(extensions)
                     .taskId(taskId)
                     .contentLength(contentLength)
-                    .timeout(timeout));
+                    .timeout(timeout)
+                    .replyTo(replyTo)
+                    .correlationId(correlationId));
                 return A2aBeginExBuilder.this;
             }
         }
@@ -727,6 +787,8 @@ public final class A2aFunctions
 
         public final class A2aDeleteTaskPushNotificationConfigBeginExBuilder
         {
+            private String replyTo;
+            private String correlationId;
             private String agent;
             private String extensions;
             private String taskId;
@@ -768,6 +830,20 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aDeleteTaskPushNotificationConfigBeginExBuilder replyTo(
+                String replyTo)
+            {
+                this.replyTo = replyTo;
+                return this;
+            }
+
+            public A2aDeleteTaskPushNotificationConfigBeginExBuilder correlationId(
+                String correlationId)
+            {
+                this.correlationId = correlationId;
+                return this;
+            }
+
             public A2aBeginExBuilder build()
             {
                 beginExRW.deleteTaskPushNotificationConfig(b -> b
@@ -775,7 +851,46 @@ public final class A2aFunctions
                     .extensions(extensions)
                     .taskId(taskId)
                     .contentLength(contentLength)
-                    .timeout(timeout));
+                    .timeout(timeout)
+                    .replyTo(replyTo)
+                    .correlationId(correlationId));
+                return A2aBeginExBuilder.this;
+            }
+        }
+
+        public final class A2aPushNotificationBeginExBuilder
+        {
+            private String agent;
+            private String taskId;
+            private String correlationId;
+
+            public A2aPushNotificationBeginExBuilder agent(
+                String agent)
+            {
+                this.agent = agent;
+                return this;
+            }
+
+            public A2aPushNotificationBeginExBuilder taskId(
+                String taskId)
+            {
+                this.taskId = taskId;
+                return this;
+            }
+
+            public A2aPushNotificationBeginExBuilder correlationId(
+                String correlationId)
+            {
+                this.correlationId = correlationId;
+                return this;
+            }
+
+            public A2aBeginExBuilder build()
+            {
+                beginExRW.pushNotification(b -> b
+                    .agent(agent)
+                    .taskId(taskId)
+                    .correlationId(correlationId));
                 return A2aBeginExBuilder.this;
             }
         }
@@ -930,6 +1045,14 @@ public final class A2aFunctions
             this.caseMatcher = matcher::match;
             return matcher;
         }
+
+        public A2aPushNotificationBeginExMatcherBuilder pushNotification()
+        {
+            this.kind = A2aBeginExFW.KIND_PUSH_NOTIFICATION;
+            final A2aPushNotificationBeginExMatcherBuilder matcher = new A2aPushNotificationBeginExMatcherBuilder();
+            this.caseMatcher = matcher::match;
+            return matcher;
+        }
         public BytesMatcher build()
         {
             return typeId != null || kind != null ? this::match : buf -> null;
@@ -1022,6 +1145,8 @@ public final class A2aFunctions
 
         public final class A2aSendMessageBeginExMatcherBuilder
         {
+            private String16FW replyTo;
+            private String16FW correlationId;
             private String16FW agent;
             private String16FW extensions;
             private Integer contentLength;
@@ -1063,6 +1188,20 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aSendMessageBeginExMatcherBuilder replyTo(
+                String replyTo)
+            {
+                this.replyTo = new String16FW(replyTo);
+                return this;
+            }
+
+            public A2aSendMessageBeginExMatcherBuilder correlationId(
+                String correlationId)
+            {
+                this.correlationId = new String16FW(correlationId);
+                return this;
+            }
+
             public A2aBeginExMatcherBuilder build()
             {
                 return A2aBeginExMatcherBuilder.this;
@@ -1073,7 +1212,8 @@ public final class A2aFunctions
             {
                 final A2aSendMessageBeginExFW sendMessage = beginEx.sendMessage();
                 return matchAgent(sendMessage) && matchExtensions(sendMessage) && matchContentLength(sendMessage) &&
-                    matchTimeout(sendMessage) && matchAuthorizationCallback(sendMessage);
+                    matchTimeout(sendMessage) && matchAuthorizationCallback(sendMessage) &&
+                    matchReplyTo(sendMessage) && matchCorrelationId(sendMessage);
             }
 
             private boolean matchAgent(
@@ -1105,10 +1245,24 @@ public final class A2aFunctions
             {
                 return authorizationCallback == null || authorizationCallback.equals(sendMessage.authorizationCallback());
             }
+
+            private boolean matchReplyTo(
+                A2aSendMessageBeginExFW sendMessage)
+            {
+                return replyTo == null || replyTo.equals(sendMessage.replyTo());
+            }
+
+            private boolean matchCorrelationId(
+                A2aSendMessageBeginExFW sendMessage)
+            {
+                return correlationId == null || correlationId.equals(sendMessage.correlationId());
+            }
         }
 
         public final class A2aSendStreamingMessageBeginExMatcherBuilder
         {
+            private String16FW replyTo;
+            private String16FW correlationId;
             private String16FW agent;
             private String16FW extensions;
             private Integer contentLength;
@@ -1150,6 +1304,20 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aSendStreamingMessageBeginExMatcherBuilder replyTo(
+                String replyTo)
+            {
+                this.replyTo = new String16FW(replyTo);
+                return this;
+            }
+
+            public A2aSendStreamingMessageBeginExMatcherBuilder correlationId(
+                String correlationId)
+            {
+                this.correlationId = new String16FW(correlationId);
+                return this;
+            }
+
             public A2aBeginExMatcherBuilder build()
             {
                 return A2aBeginExMatcherBuilder.this;
@@ -1161,7 +1329,8 @@ public final class A2aFunctions
                 final A2aSendStreamingMessageBeginExFW streamingMessage = beginEx.sendStreamingMessage();
                 return matchAgent(streamingMessage) && matchExtensions(streamingMessage) &&
                     matchContentLength(streamingMessage) && matchTimeout(streamingMessage) &&
-                    matchAuthorizationCallback(streamingMessage);
+                    matchAuthorizationCallback(streamingMessage) &&
+                    matchReplyTo(streamingMessage) && matchCorrelationId(streamingMessage);
             }
 
             private boolean matchAgent(
@@ -1192,6 +1361,18 @@ public final class A2aFunctions
                 A2aSendStreamingMessageBeginExFW streamingMessage)
             {
                 return authorizationCallback == null || authorizationCallback.equals(streamingMessage.authorizationCallback());
+            }
+
+            private boolean matchReplyTo(
+                A2aSendStreamingMessageBeginExFW streamingMessage)
+            {
+                return replyTo == null || replyTo.equals(streamingMessage.replyTo());
+            }
+
+            private boolean matchCorrelationId(
+                A2aSendStreamingMessageBeginExFW streamingMessage)
+            {
+                return correlationId == null || correlationId.equals(streamingMessage.correlationId());
             }
         }
 
@@ -1531,6 +1712,8 @@ public final class A2aFunctions
 
         public final class A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder
         {
+            private String16FW replyTo;
+            private String16FW correlationId;
             private String16FW agent;
             private String16FW extensions;
             private String16FW taskId;
@@ -1572,6 +1755,20 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder replyTo(
+                String replyTo)
+            {
+                this.replyTo = new String16FW(replyTo);
+                return this;
+            }
+
+            public A2aCreateTaskPushNotificationConfigBeginExMatcherBuilder correlationId(
+                String correlationId)
+            {
+                this.correlationId = new String16FW(correlationId);
+                return this;
+            }
+
             public A2aBeginExMatcherBuilder build()
             {
                 return A2aBeginExMatcherBuilder.this;
@@ -1582,7 +1779,8 @@ public final class A2aFunctions
             {
                 final A2aCreateTaskPushNotificationConfigBeginExFW createConfig = beginEx.createTaskPushNotificationConfig();
                 return matchAgent(createConfig) && matchExtensions(createConfig) && matchTaskId(createConfig) &&
-                    matchContentLength(createConfig) && matchTimeout(createConfig);
+                    matchContentLength(createConfig) && matchTimeout(createConfig) &&
+                    matchReplyTo(createConfig) && matchCorrelationId(createConfig);
             }
 
             private boolean matchAgent(
@@ -1613,6 +1811,18 @@ public final class A2aFunctions
                 A2aCreateTaskPushNotificationConfigBeginExFW createConfig)
             {
                 return timeout == null || timeout == createConfig.timeout();
+            }
+
+            private boolean matchReplyTo(
+                A2aCreateTaskPushNotificationConfigBeginExFW createConfig)
+            {
+                return replyTo == null || replyTo.equals(createConfig.replyTo());
+            }
+
+            private boolean matchCorrelationId(
+                A2aCreateTaskPushNotificationConfigBeginExFW createConfig)
+            {
+                return correlationId == null || correlationId.equals(createConfig.correlationId());
             }
         }
 
@@ -1792,6 +2002,8 @@ public final class A2aFunctions
 
         public final class A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder
         {
+            private String16FW replyTo;
+            private String16FW correlationId;
             private String16FW agent;
             private String16FW extensions;
             private String16FW taskId;
@@ -1833,6 +2045,20 @@ public final class A2aFunctions
                 return this;
             }
 
+            public A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder replyTo(
+                String replyTo)
+            {
+                this.replyTo = new String16FW(replyTo);
+                return this;
+            }
+
+            public A2aDeleteTaskPushNotificationConfigBeginExMatcherBuilder correlationId(
+                String correlationId)
+            {
+                this.correlationId = new String16FW(correlationId);
+                return this;
+            }
+
             public A2aBeginExMatcherBuilder build()
             {
                 return A2aBeginExMatcherBuilder.this;
@@ -1843,7 +2069,8 @@ public final class A2aFunctions
             {
                 final A2aDeleteTaskPushNotificationConfigBeginExFW deleteConfig = beginEx.deleteTaskPushNotificationConfig();
                 return matchAgent(deleteConfig) && matchExtensions(deleteConfig) && matchTaskId(deleteConfig) &&
-                    matchContentLength(deleteConfig) && matchTimeout(deleteConfig);
+                    matchContentLength(deleteConfig) && matchTimeout(deleteConfig) &&
+                    matchReplyTo(deleteConfig) && matchCorrelationId(deleteConfig);
             }
 
             private boolean matchAgent(
@@ -1874,6 +2101,77 @@ public final class A2aFunctions
                 A2aDeleteTaskPushNotificationConfigBeginExFW deleteConfig)
             {
                 return timeout == null || timeout == deleteConfig.timeout();
+            }
+
+            private boolean matchReplyTo(
+                A2aDeleteTaskPushNotificationConfigBeginExFW deleteConfig)
+            {
+                return replyTo == null || replyTo.equals(deleteConfig.replyTo());
+            }
+
+            private boolean matchCorrelationId(
+                A2aDeleteTaskPushNotificationConfigBeginExFW deleteConfig)
+            {
+                return correlationId == null || correlationId.equals(deleteConfig.correlationId());
+            }
+        }
+
+        public final class A2aPushNotificationBeginExMatcherBuilder
+        {
+            private String16FW agent;
+            private String16FW taskId;
+            private String16FW correlationId;
+
+            public A2aPushNotificationBeginExMatcherBuilder agent(
+                String agent)
+            {
+                this.agent = new String16FW(agent);
+                return this;
+            }
+
+            public A2aPushNotificationBeginExMatcherBuilder taskId(
+                String taskId)
+            {
+                this.taskId = new String16FW(taskId);
+                return this;
+            }
+
+            public A2aPushNotificationBeginExMatcherBuilder correlationId(
+                String correlationId)
+            {
+                this.correlationId = new String16FW(correlationId);
+                return this;
+            }
+
+            public A2aBeginExMatcherBuilder build()
+            {
+                return A2aBeginExMatcherBuilder.this;
+            }
+
+            private boolean match(
+                A2aBeginExFW beginEx)
+            {
+                final A2aPushNotificationBeginExFW pushNotification = beginEx.pushNotification();
+                return matchAgent(pushNotification) && matchTaskId(pushNotification) &&
+                    matchCorrelationId(pushNotification);
+            }
+
+            private boolean matchAgent(
+                A2aPushNotificationBeginExFW pushNotification)
+            {
+                return agent == null || agent.equals(pushNotification.agent());
+            }
+
+            private boolean matchTaskId(
+                A2aPushNotificationBeginExFW pushNotification)
+            {
+                return taskId == null || taskId.equals(pushNotification.taskId());
+            }
+
+            private boolean matchCorrelationId(
+                A2aPushNotificationBeginExFW pushNotification)
+            {
+                return correlationId == null || correlationId.equals(pushNotification.correlationId());
             }
         }
 

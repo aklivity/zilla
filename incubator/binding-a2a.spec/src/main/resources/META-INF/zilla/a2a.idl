@@ -50,6 +50,7 @@ scope a2a
             case 9: a2a::stream::A2aListTaskPushNotificationConfigsBeginEx listTaskPushNotificationConfigs;
             case 10: a2a::stream::A2aDeleteTaskPushNotificationConfigBeginEx deleteTaskPushNotificationConfig;
             case 11: a2a::stream::A2aGetExtendedAgentCardBeginEx getExtendedAgentCard;
+            case 12: a2a::stream::A2aPushNotificationBeginEx pushNotification;
         }
 
         union A2aDataEx switch (uint8) extends core::stream::Extension
@@ -100,6 +101,8 @@ scope a2a
             int32 contentLength = -1;
             int64 timeout = 0;
             string16 authorizationCallback = null;
+            string16 replyTo = null;
+            string16 correlationId = null;
         }
 
         struct A2aSendStreamingMessageBeginEx
@@ -109,6 +112,8 @@ scope a2a
             int32 contentLength = -1;
             int64 timeout = 0;
             string16 authorizationCallback = null;
+            string16 replyTo = null;
+            string16 correlationId = null;
         }
 
         struct A2aGetTaskBeginEx
@@ -153,6 +158,8 @@ scope a2a
             string16 taskId;
             int32 contentLength = -1;
             int64 timeout = 0;
+            string16 replyTo = null;
+            string16 correlationId = null;
         }
 
         struct A2aGetTaskPushNotificationConfigBeginEx
@@ -180,6 +187,15 @@ scope a2a
             string16 taskId;
             int32 contentLength = -1;
             int64 timeout = 0;
+            string16 replyTo = null;
+            string16 correlationId = null;
+        }
+
+        struct A2aPushNotificationBeginEx
+        {
+            string16 agent = null;
+            string16 taskId;
+            string16 correlationId;
         }
 
         struct A2aGetExtendedAgentCardBeginEx
