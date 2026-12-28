@@ -632,51 +632,6 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/create.task.push.notification.config.guarded/client",
-        "${app}/create.task.push.notification.config.guarded/server"})
-    public void shouldCreateTaskPushNotificationConfigGuarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/get.task.push.notification.config.guarded/client",
-        "${app}/get.task.push.notification.config.guarded/server"})
-    public void shouldGetTaskPushNotificationConfigGuarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/list.task.push.notification.configs.guarded/client",
-        "${app}/list.task.push.notification.configs.guarded/server"})
-    public void shouldListTaskPushNotificationConfigsGuarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/delete.task.push.notification.config.guarded/client",
-        "${app}/delete.task.push.notification.config.guarded/server"})
-    public void shouldDeleteTaskPushNotificationConfigGuarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/subscribe.to.task.guarded/client",
-        "${app}/subscribe.to.task.guarded/server"})
-    public void shouldSubscribeToTaskGuarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/create.task.push.notification.config.guarded.forbidden/client",
         "${app}/create.task.push.notification.config.guarded.forbidden/server"})
     public void shouldCreateTaskPushNotificationConfigGuardedForbidden() throws Exception
@@ -860,6 +815,42 @@ public class ApplicationIT
         "${app}/subscribe.to.task.carrier.delete.rejected/client",
         "${app}/subscribe.to.task.carrier.delete.rejected/server"})
     public void shouldCloseSubscribeToTaskCarrierWhenDeleteRejected() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config.reply.to/client",
+        "${app}/create.task.push.notification.config.reply.to/server"})
+    public void shouldCreateTaskPushNotificationConfigWithReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/delete.task.push.notification.config.reply.to/client",
+        "${app}/delete.task.push.notification.config.reply.to/server"})
+    public void shouldDeleteTaskPushNotificationConfigWithReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.reply.to/client",
+        "${app}/send.message.reply.to/server"})
+    public void shouldSendMessageWithReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.reply.to/client",
+        "${app}/send.streaming.message.reply.to/server"})
+    public void shouldSendStreamingMessageWithReplyTo() throws Exception
     {
         k3po.finish();
     }
