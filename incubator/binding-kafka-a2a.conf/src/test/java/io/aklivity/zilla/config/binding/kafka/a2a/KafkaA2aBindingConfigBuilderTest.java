@@ -39,13 +39,23 @@ public class KafkaA2aBindingConfigBuilderTest
                 .entry()
                     .acks("leader_only")
                     .build()
+                .topics()
+                    .requests().name("x-requests").build()
+                    .notifications().name("x-notifications").build()
+                    .build()
                 .correlation()
                     .operation("x-operation")
                     .agent("x-agent")
                     .correlationId("x-correlation-id")
                     .replyTo("x-reply-to")
                     .extensions("x-extensions")
-                    .requestsTopic("x-requests")
+                    .pushId("x-push-id")
+                    .build()
+                .push()
+                    .authorization()
+                        .name("test1")
+                        .credentials("Bearer {credentials}")
+                        .build()
                     .build()
                 .build()
             .route()
@@ -70,7 +80,11 @@ public class KafkaA2aBindingConfigBuilderTest
         assertThat(options.correlation.correlationId, equalTo("x-correlation-id"));
         assertThat(options.correlation.replyTo, equalTo("x-reply-to"));
         assertThat(options.correlation.extensions, equalTo("x-extensions"));
-        assertThat(options.correlation.requestsTopic, equalTo("x-requests"));
+        assertThat(options.correlation.pushId, equalTo("x-push-id"));
+        assertThat(options.topics.requests.name, equalTo("x-requests"));
+        assertThat(options.topics.notifications.name, equalTo("x-notifications"));
+        assertThat(options.push.authorization.name, equalTo("test1"));
+        assertThat(options.push.authorization.credentials, equalTo("Bearer {credentials}"));
 
         assertThat(binding.routes, hasSize(1));
         assertThat(binding.routes.get(0).exit, equalTo("a2a0"));
@@ -91,8 +105,8 @@ public class KafkaA2aBindingConfigBuilderTest
             .name("app0")
             .kind(KindConfig.REMOTE_SERVER)
             .options()
-                .correlation()
-                    .requestsTopic("a2a-requests")
+                .topics()
+                    .requests().name("a2a-requests").build()
                     .build()
                 .build()
             .route()
@@ -108,20 +122,20 @@ public class KafkaA2aBindingConfigBuilderTest
         assertThat(options.correlation.replyTo, equalTo("zilla:reply-to"));
         assertThat(options.correlation.extensions, equalTo("zilla:extensions"));
         assertThat(options.correlation.credentials, equalTo("zilla:credentials"));
-        assertThat(options.correlation.requestsTopic, equalTo("a2a-requests"));
+        assertThat(options.topics.requests.name, equalTo("a2a-requests"));
     }
 
     @Test(expected = NullPointerException.class)
-    public void shouldNotBuildOptionsWithoutCorrelation()
+    public void shouldNotBuildOptionsWithoutTopics()
     {
         KafkaA2aOptionsConfig.builder()
             .build();
     }
 
     @Test(expected = NullPointerException.class)
-    public void shouldNotBuildCorrelationWithoutRequestsTopic()
+    public void shouldNotBuildTopicsWithoutRequestsTopic()
     {
-        KafkaA2aCorrelationConfig.builder()
+        KafkaA2aTopicsConfig.builder()
             .build();
     }
 
@@ -133,8 +147,8 @@ public class KafkaA2aBindingConfigBuilderTest
             .name("app0")
             .kind(KindConfig.REMOTE_SERVER)
             .options()
-                .correlation()
-                    .requestsTopic("a2a-requests")
+                .topics()
+                    .requests().name("a2a-requests").build()
                     .build()
                 .build()
             .route()

@@ -23,6 +23,8 @@ bindings:
     options:
       entry:
         acks: in_sync_replicas
+      topics:
+        requests: a2a-requests
       correlation:
         headers:
           operation: x-operation
@@ -31,8 +33,6 @@ bindings:
           reply-to: x-reply-to
           extensions: x-extensions
           credentials: x-credentials
-        topics:
-          requests: a2a-requests
     routes:
       - exit: a2a0
         when:

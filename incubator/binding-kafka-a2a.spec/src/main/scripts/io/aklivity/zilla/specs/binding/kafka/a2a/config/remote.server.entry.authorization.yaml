@@ -31,9 +31,8 @@ bindings:
         authorization:
           test0:
             credentials: token-1
-      correlation:
-        topics:
-          requests: a2a-requests
+      topics:
+        requests: a2a-requests
     routes:
       - exit: a2a0
         when:

@@ -14,18 +14,25 @@
  */
 package io.aklivity.zilla.config.binding.kafka.a2a;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
+import io.aklivity.zilla.config.engine.Config;
 import io.aklivity.zilla.config.engine.ConfigBuilder;
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
-public final class KafkaA2aOptionsConfigBuilder<T> extends ConfigBuilder<T, KafkaA2aOptionsConfigBuilder<T>>
+public final class KafkaA2aOptionsConfigBuilder<T> extends ConfigBuilder.Extensible<T, KafkaA2aOptionsConfigBuilder<T>>
 {
     private final Function<OptionsConfig, T> mapper;
 
+    private KafkaA2aTopicsConfig topics;
     private KafkaA2aCorrelationConfig correlation;
     private KafkaA2aAuthorizationConfig authorization;
     private KafkaA2aEntryConfig entry;
+    private KafkaA2aPushConfig push;
 
     KafkaA2aOptionsConfigBuilder(
         Function<OptionsConfig, T> mapper)
@@ -38,6 +45,18 @@ public final class KafkaA2aOptionsConfigBuilder<T> extends ConfigBuilder<T, Kafk
     protected Class<KafkaA2aOptionsConfigBuilder<T>> thisType()
     {
         return (Class<KafkaA2aOptionsConfigBuilder<T>>) getClass();
+    }
+
+    public KafkaA2aOptionsConfigBuilder<T> topics(
+        KafkaA2aTopicsConfig topics)
+    {
+        this.topics = topics;
+        return this;
+    }
+
+    public KafkaA2aTopicsConfigBuilder<KafkaA2aOptionsConfigBuilder<T>> topics()
+    {
+        return KafkaA2aTopicsConfig.builder(this::topics);
     }
 
     public KafkaA2aOptionsConfigBuilder<T> correlation(
@@ -76,9 +95,33 @@ public final class KafkaA2aOptionsConfigBuilder<T> extends ConfigBuilder<T, Kafk
         return KafkaA2aEntryConfig.builder(this::entry);
     }
 
+    public KafkaA2aOptionsConfigBuilder<T> push(
+        KafkaA2aPushConfig push)
+    {
+        this.push = push;
+        return this;
+    }
+
+    public KafkaA2aPushConfigBuilder<KafkaA2aOptionsConfigBuilder<T>> push()
+    {
+        return KafkaA2aPushConfig.builder(this::push);
+    }
+
     @Override
     public T build()
     {
-        return mapper.apply(new KafkaA2aOptionsConfig(correlation, authorization, entry));
+        final List<Config.Reference> refs = new ArrayList<>(refs());
+        if (topics != null)
+        {
+            Stream.of(topics.requests, topics.replies, topics.notifications)
+                .filter(Objects::nonNull)
+                .forEach(t -> refs.addAll(t.refs()));
+        }
+
+        final KafkaA2aCorrelationConfig newCorrelation = correlation != null
+            ? correlation
+            : KafkaA2aCorrelationConfig.builder().build();
+
+        return mapper.apply(new KafkaA2aOptionsConfig(topics, newCorrelation, authorization, entry, push, extensions(), refs));
     }
 }

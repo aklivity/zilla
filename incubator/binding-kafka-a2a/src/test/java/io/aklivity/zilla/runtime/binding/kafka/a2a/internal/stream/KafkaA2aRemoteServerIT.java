@@ -284,16 +284,6 @@ public class KafkaA2aRemoteServerIT
     @Test
     @Configuration("remote.server.yaml")
     @Specification({
-        "${kafka}/get.task.push.notification.config/server",
-        "${app}/get.task.push.notification.config/server"})
-    public void shouldGetTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("remote.server.yaml")
-    @Specification({
         "${kafka}/send.message.extensions/server",
         "${app}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception
@@ -534,6 +524,242 @@ public class KafkaA2aRemoteServerIT
         "${kafka}/terminator.unmatched/server",
         "${app}/subscribe.to.task/server"})
     public void shouldIgnoreTerminatorWithoutStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.yaml")
+    @Specification({
+        "${kafka}/create.push.notification.config/server",
+        "${app}/create.push.notification.config/server"})
+    public void shouldConsumeCreatePushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.yaml")
+    @Specification({
+        "${kafka}/delete.push.notification.config/server",
+        "${app}/delete.push.notification.config/server"})
+    public void shouldConsumeDeletePushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.yaml")
+    @Specification({
+        "${kafka}/send.message.push/server",
+        "${app}/send.message.push/server"})
+    public void shouldConsumeSendMessageWithPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/create.push.notification.config.not.supported/server"})
+    public void shouldRefuseCreatePushNotificationConfigNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/delete.push.notification.config.not.supported/server"})
+    public void shouldRefuseDeletePushNotificationConfigNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.yaml")
+    @Specification({
+        "${kafka}/push.notification/server",
+        "${app}/push.notification/client"})
+    public void shouldPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.requests.guarded.yaml")
+    @Specification({
+        "${kafka}/push.notification/server",
+        "${app}/push.notification/client"})
+    public void shouldPushNotificationWhenOnlyRequestsGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.requests.guarded.yaml")
+    @Specification({
+        "${kafka}/push.notification/server",
+        "${app}/push.notification.session/client"})
+    public void shouldPushNotificationUnderSessionWithoutPushAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.guarded.yaml")
+    @Specification({
+        "${kafka}/push.notification.credentials/server",
+        "${app}/push.notification.credentials/client"})
+    public void shouldPushNotificationWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.yaml")
+    @Specification({
+        "${kafka}/push.notification.produce.failed/server",
+        "${app}/push.notification.produce.failed/client"})
+    public void shouldPushNotificationProduceFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.guarded.yaml")
+    @Specification({
+        "${kafka}/consumer.idle/server",
+        "${app}/push.notification.unauthorized/client"})
+    public void shouldRefusePushNotificationUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/consumer.idle/server",
+        "${app}/push.notification.not.supported/client"})
+    public void shouldRefusePushNotificationNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.models.requests.yaml")
+    @Specification({
+        "${kafka}/send.message.requests.model/server",
+        "${app}/send.message.requests.model/server"})
+    public void shouldDecodeRequestsUnderHeaderSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.models.replies.yaml")
+    @Specification({
+        "${kafka}/send.message.replies.model/server",
+        "${app}/send.message.replies.model/server"})
+    public void shouldEncodeRepliesUnderRequestSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.guarded.models.yaml")
+    @Specification({
+        "${kafka}/push.notification.model/server",
+        "${app}/push.notification.model/client"})
+    public void shouldEncodeNotificationsUnderCallbackSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.models.requests.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.unauthorized/server"})
+    public void shouldRefuseRequestsWhenHeaderSessionNotDerivable() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.models.suspend.yaml")
+    @Specification({
+        "${kafka}/send.message/server",
+        "${app}/send.message/server"})
+    public void shouldResumeSuspendedRequestTransform() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.models.replies.streaming.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.replies.model/server",
+        "${app}/send.streaming.message.replies.model/server"})
+    public void shouldEncodeStreamingRepliesUnderRequestSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.models.replies.suspended.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.replies.suspended/server",
+        "${app}/send.streaming.message.replies.model/server"})
+    public void shouldResumeSuspendedStreamingReplyTransform() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.models.replies.rejected.yaml")
+    @Specification({
+        "${kafka}/send.streaming.message.replies.rejected/server",
+        "${app}/send.streaming.message.replies.rejected/server"})
+    public void shouldRejectStreamingReply() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.credentials.protected.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.protected/server",
+        "${app}/send.message.credentials/server"})
+    public void shouldRelayRequestWithProtectedCredentials() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
+    @Test
+    @Configuration("remote.server.credentials.protected.yaml")
+    @Specification({
+        "${kafka}/send.message.credentials.unprotect.refused/server"})
+    public void shouldRejectRequestWhenCredentialsUnprotectRefused() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.credentials.protected.yaml")
+    @Specification({
+        "${kafka}/push.notification.credentials.protected/server",
+        "${app}/push.notification.credentials/client"})
+    public void shouldProduceNotificationWithProtectedCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.push.credentials.protect.refused.yaml")
+    @Specification({
+        "${kafka}/push.notification.credentials.protect.refused/server",
+        "${app}/push.notification.credentials.protect.refused/client"})
+    public void shouldRefuseNotificationWhenCredentialsProtectRefused() throws Exception
     {
         k3po.finish();
     }
