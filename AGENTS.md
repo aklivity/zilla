@@ -209,6 +209,18 @@ spec-level peer-to-peer ITs are split per protocol side (`NetworkIT`,
 [specs/AGENTS.md](specs/AGENTS.md). If you believe a new IT class is justified,
 say why in the PR description.
 
+Each IT scenario exercises exactly one component. The IT drives the component
+under test over the wire with k3po and gives every neighbour a test stand-in:
+`type: test` bindings, guards, stores, vaults and catalogs, or a k3po peer
+script for the adjacent protocol side. Never wire two or more real bindings (for
+example server, proxy and client) into one engine to run a pipeline scenario:
+that tests several components at once, and a failure cannot be attributed to
+one. Behavior at the seam between two components is verified by each side's own
+IT against a shared scripted contract (the `.rpt` family in the spec module),
+and the spec-level peer ITs keep the two sides consistent. When a behavior only
+appears to be reachable through a chain, add the missing single-component
+scenario instead, with the peer's extension and routing supplied by the script.
+
 ---
 
 ## Adding a new binding

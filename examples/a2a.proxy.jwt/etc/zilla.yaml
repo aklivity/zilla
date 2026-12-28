@@ -15,6 +15,12 @@ guards:
 stores:
   card_store:
     type: memory
+  push_store:
+    type: memory
+  weather_push_store:
+    type: memory
+  travel_push_store:
+    type: memory
 bindings:
   north_tcp_server:
     type: tcp
@@ -46,6 +52,11 @@ bindings:
       authorization:
         authn_jwt:
           credentials: "Bearer {credentials}"
+      push:
+        exit: sys:http_client
+        store: push_store
+        allow:
+          - http://webhook:8080/*
     exit: north_a2a_proxy
   north_a2a_proxy:
     type: a2a
@@ -77,6 +88,9 @@ bindings:
       authorization:
         authn_jwt:
           credentials: "Bearer {credentials}"
+      push:
+        url: http://zilla:7129/push/weather
+        store: weather_push_store
     exit: sys:http_client
   south_travel_client:
     type: a2a
@@ -86,4 +100,32 @@ bindings:
       authorization:
         authn_jwt:
           credentials: "Bearer {credentials}"
+      push:
+        url: http://zilla:7129/push/travel
+        store: travel_push_store
     exit: sys:http_client
+  south_tcp_server:
+    type: tcp
+    kind: server
+    options:
+      host: 0.0.0.0
+      port:
+        - 7129
+    routes:
+      - when:
+          - port: 7129
+        exit: south_http_server
+  south_http_server:
+    type: http
+    kind: server
+    routes:
+      - when:
+          - headers:
+              :authority: zilla:7129
+              :path: /push/weather/*
+        exit: south_weather_client
+      - when:
+          - headers:
+              :authority: zilla:7129
+              :path: /push/travel/*
+        exit: south_travel_client

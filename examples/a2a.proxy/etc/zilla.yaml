@@ -3,6 +3,12 @@ name: example
 stores:
   card_store:
     type: memory
+  push_store:
+    type: memory
+  weather_push_store:
+    type: memory
+  travel_push_store:
+    type: memory
 bindings:
   north_tcp_server:
     type: tcp
@@ -25,6 +31,12 @@ bindings:
   north_a2a_server:
     type: a2a
     kind: server
+    options:
+      push:
+        exit: sys:http_client
+        store: push_store
+        allow:
+          - http://webhook:8080/*
     exit: north_a2a_proxy
   north_a2a_proxy:
     type: a2a
@@ -44,10 +56,41 @@ bindings:
     kind: client
     options:
       server: http://weather-agent:8080/a2a
+      push:
+        url: http://zilla:7128/push/weather
+        store: weather_push_store
     exit: sys:http_client
   south_travel_client:
     type: a2a
     kind: client
     options:
       server: http://travel-agent:8080/a2a
+      push:
+        url: http://zilla:7128/push/travel
+        store: travel_push_store
     exit: sys:http_client
+  south_tcp_server:
+    type: tcp
+    kind: server
+    options:
+      host: 0.0.0.0
+      port:
+        - 7128
+    routes:
+      - when:
+          - port: 7128
+        exit: south_http_server
+  south_http_server:
+    type: http
+    kind: server
+    routes:
+      - when:
+          - headers:
+              :authority: zilla:7128
+              :path: /push/weather/*
+        exit: south_weather_client
+      - when:
+          - headers:
+              :authority: zilla:7128
+              :path: /push/travel/*
+        exit: south_travel_client
