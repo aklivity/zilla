@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aConditionConfig;
-import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aCorrelationConfig;
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aTopicsConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 
@@ -34,14 +34,14 @@ public final class KafkaA2aRouteConfig
 
     public KafkaA2aRouteConfig(
         RouteConfig route,
-        KafkaA2aCorrelationConfig correlation)
+        KafkaA2aTopicsConfig topics)
     {
         this.id = route.id;
         this.when = route.when.isEmpty()
-            ? List.of(resolve(KafkaA2aConditionConfig.builder().build(), correlation))
+            ? List.of(resolve(KafkaA2aConditionConfig.builder().build(), topics))
             : route.when.stream()
                 .map(KafkaA2aConditionConfig.class::cast)
-                .map(c -> resolve(c, correlation))
+                .map(c -> resolve(c, topics))
                 .collect(toList());
         this.authorized = route.authorized;
     }
@@ -54,10 +54,10 @@ public final class KafkaA2aRouteConfig
 
     private static KafkaA2aConditionConfig resolve(
         KafkaA2aConditionConfig condition,
-        KafkaA2aCorrelationConfig correlation)
+        KafkaA2aTopicsConfig topics)
     {
         return KafkaA2aConditionConfig.builder()
-            .topic(condition.topic != null ? condition.topic : correlation.requestsTopic)
+            .topic(condition.topic != null ? condition.topic : topics.requests.name)
             .replyTo(condition.replyTo)
             .agents(condition.agent)
             .operations(condition.operation)

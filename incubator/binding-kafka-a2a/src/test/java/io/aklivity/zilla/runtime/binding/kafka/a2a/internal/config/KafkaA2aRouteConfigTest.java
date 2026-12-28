@@ -25,7 +25,7 @@ import java.util.function.UnaryOperator;
 import org.junit.Test;
 
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aConditionConfig;
-import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aCorrelationConfig;
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aTopicsConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 
@@ -33,8 +33,10 @@ public class KafkaA2aRouteConfigTest
 {
     private static final long AUTHORIZED = 1L;
     private static final long UNAUTHORIZED = 2L;
-    private static final KafkaA2aCorrelationConfig CORRELATION = KafkaA2aCorrelationConfig.builder()
-        .requestsTopic("a2a-requests")
+    private static final KafkaA2aTopicsConfig TOPICS = KafkaA2aTopicsConfig.builder()
+        .requests()
+            .name("a2a-requests")
+            .build()
         .build();
 
     @Test
@@ -62,13 +64,13 @@ public class KafkaA2aRouteConfigTest
     }
 
     @Test
-    public void shouldConsumeCorrelationRequestsTopicWhenWhenOmitted()
+    public void shouldConsumeTopicsRequestsTopicWhenWhenOmitted()
     {
         final RouteConfig config = RouteConfig.builder()
             .exit("a2a0")
             .build();
 
-        final KafkaA2aRouteConfig route = new KafkaA2aRouteConfig(config, CORRELATION);
+        final KafkaA2aRouteConfig route = new KafkaA2aRouteConfig(config, TOPICS);
 
         assertThat(route.when, hasSize(1));
         assertThat(route.when.get(0).topic, equalTo("a2a-requests"));
@@ -84,7 +86,7 @@ public class KafkaA2aRouteConfigTest
             .replyTo("a2a-replies")
             .agent("weather")
             .operation("SendMessage")
-            .build(), CORRELATION);
+            .build(), TOPICS);
 
         assertThat(route.when, hasSize(1));
         assertThat(route.when.get(0).topic, equalTo("a2a-requests"));
@@ -102,7 +104,7 @@ public class KafkaA2aRouteConfigTest
             .agent("finance")
             .operation("SendMessage")
             .operation("GetTask")
-            .build(), CORRELATION);
+            .build(), TOPICS);
 
         assertThat(route.when, hasSize(1));
         assertThat(route.when.get(0).agent, contains("weather", "finance"));
@@ -110,15 +112,17 @@ public class KafkaA2aRouteConfigTest
     }
 
     @Test
-    public void shouldConsumeCorrelationRequestsTopicWhenTopicOmitted()
+    public void shouldConsumeTopicsRequestsTopicWhenTopicOmitted()
     {
-        final KafkaA2aCorrelationConfig correlation = KafkaA2aCorrelationConfig.builder()
-            .requestsTopic("x-requests")
+        final KafkaA2aTopicsConfig topics = KafkaA2aTopicsConfig.builder()
+            .requests()
+                .name("x-requests")
+                .build()
             .build();
 
         final KafkaA2aRouteConfig route = route(KafkaA2aConditionConfig.builder()
             .replyTo("a2a-replies")
-            .build(), correlation);
+            .build(), topics);
 
         assertThat(route.when.get(0).topic, equalTo("x-requests"));
     }
@@ -126,14 +130,16 @@ public class KafkaA2aRouteConfigTest
     @Test
     public void shouldConsumeConditionTopicOverridingCorrelationRequestsTopic()
     {
-        final KafkaA2aCorrelationConfig correlation = KafkaA2aCorrelationConfig.builder()
-            .requestsTopic("x-requests")
+        final KafkaA2aTopicsConfig topics = KafkaA2aTopicsConfig.builder()
+            .requests()
+                .name("x-requests")
+                .build()
             .build();
 
         final KafkaA2aRouteConfig route = route(KafkaA2aConditionConfig.builder()
             .topic("weather-requests")
             .replyTo("a2a-replies")
-            .build(), correlation);
+            .build(), topics);
 
         assertThat(route.when.get(0).topic, equalTo("weather-requests"));
     }
@@ -146,18 +152,18 @@ public class KafkaA2aRouteConfigTest
             .build();
         config.authorized = authorized;
 
-        return new KafkaA2aRouteConfig(config, CORRELATION);
+        return new KafkaA2aRouteConfig(config, TOPICS);
     }
 
     private static KafkaA2aRouteConfig route(
         KafkaA2aConditionConfig condition,
-        KafkaA2aCorrelationConfig correlation)
+        KafkaA2aTopicsConfig topics)
     {
         final RouteConfig config = RouteConfig.builder()
             .exit("a2a0")
             .when(condition)
             .build();
 
-        return new KafkaA2aRouteConfig(config, correlation);
+        return new KafkaA2aRouteConfig(config, topics);
     }
 }
