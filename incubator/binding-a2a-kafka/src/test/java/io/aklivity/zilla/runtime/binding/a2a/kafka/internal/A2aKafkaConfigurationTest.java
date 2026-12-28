@@ -15,10 +15,12 @@
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal;
 
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.A2aKafkaConfiguration.A2A_KAFKA_CORRELATION_ID;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.A2aKafkaConfiguration.A2A_KAFKA_PUSH_DELIVERY_BACKOFF;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
 import static org.junit.Assert.assertNotNull;
 
+import java.time.Duration;
 import java.util.Properties;
 
 import org.junit.Test;
@@ -28,11 +30,24 @@ import io.aklivity.zilla.runtime.engine.Configuration;
 public class A2aKafkaConfigurationTest
 {
     public static final String A2A_KAFKA_CORRELATION_ID_NAME = "zilla.binding.a2a.kafka.correlation.id";
+    public static final String A2A_KAFKA_PUSH_DELIVERY_BACKOFF_NAME = "zilla.binding.a2a.kafka.push.delivery.backoff";
 
     @Test
     public void shouldVerifyConstants() throws Exception
     {
         assertEquals(A2A_KAFKA_CORRELATION_ID.name(), A2A_KAFKA_CORRELATION_ID_NAME);
+        assertEquals(A2A_KAFKA_PUSH_DELIVERY_BACKOFF.name(), A2A_KAFKA_PUSH_DELIVERY_BACKOFF_NAME);
+    }
+
+    @Test
+    public void shouldDefaultPushDelivery() throws Exception
+    {
+        final A2aKafkaConfiguration config = new A2aKafkaConfiguration();
+
+        assertEquals(2, config.pushDeliveryRetries());
+        assertEquals(Duration.ofSeconds(1L), config.pushDeliveryBackoff());
+        assertEquals("zilla:%s-%s", config.groupIdFormat());
+        assertEquals(2, config.streamReconnectDelay());
     }
 
     public static String correlationId()

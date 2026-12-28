@@ -121,7 +121,7 @@
         <artifactId>flyweight-maven-plugin</artifactId>
         <version>${project.version}</version>
         <configuration>
-          <scopeNames>core kafka a2a</scopeNames>
+          <scopeNames>core kafka a2a a2a_kafka</scopeNames>
           <packageName>io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types</packageName>
         </configuration>
         <executions>
