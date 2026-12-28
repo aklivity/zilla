@@ -1190,6 +1190,15 @@ public class NetworkIT
 
     @Test
     @Specification({
+        "${net}/create.task.push.notification.config.token.only/client",
+        "${net}/create.task.push.notification.config.token.only/server"})
+    public void shouldCreateTaskPushNotificationConfigTokenOnly() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/push.event.delivered/client",
         "${net}/push.event.delivered/server"})
     public void shouldPushEventDelivered() throws Exception

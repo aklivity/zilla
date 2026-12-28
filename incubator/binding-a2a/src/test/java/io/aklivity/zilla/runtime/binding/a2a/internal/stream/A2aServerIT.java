@@ -828,6 +828,16 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.push.create.token.only.yaml")
+    @Specification({
+        "${net}/create.task.push.notification.config.token.only/client",
+        "${app}/push.create.explicit/server"})
+    public void shouldCreateTaskPushNotificationConfigTokenOnly() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.push.create.inline.yaml")
     @Specification({
         "${net}/push.create.inline.send/client",
