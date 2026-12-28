@@ -14,19 +14,27 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config;
 
+import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
+import static org.hamcrest.Matchers.is;
 import static org.hamcrest.Matchers.nullValue;
+import static org.mockito.ArgumentMatchers.any;
 import static org.mockito.ArgumentMatchers.anyLong;
+import static org.mockito.ArgumentMatchers.eq;
 import static org.mockito.Mockito.mock;
+import static org.mockito.Mockito.never;
+import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
 import org.junit.Test;
 
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.credentials.A2aKafkaCredentialsProtectionFactory;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
 
 public class A2aKafkaBindingConfigTest
 {
@@ -68,7 +76,7 @@ public class A2aKafkaBindingConfigTest
     {
         final A2aKafkaBindingConfig binding = authorized("Bearer {credentials}");
 
-        assertThat(binding.credentials(AUTHORIZED), equalTo("Bearer token-1"));
+        assertThat(binding.credentials(AUTHORIZED), equalTo("Bearer token-1".getBytes(UTF_8)));
     }
 
     @Test
@@ -76,7 +84,7 @@ public class A2aKafkaBindingConfigTest
     {
         final A2aKafkaBindingConfig binding = authorized("{credentials}");
 
-        assertThat(binding.credentials(AUTHORIZED), equalTo("token-1"));
+        assertThat(binding.credentials(AUTHORIZED), equalTo("token-1".getBytes(UTF_8)));
     }
 
     @Test
@@ -96,6 +104,54 @@ public class A2aKafkaBindingConfigTest
     }
 
     @Test
+    public void shouldAuthorizeNotificationCredentialsWithPushAuthorization()
+    {
+        final GuardHandler guard = mock(GuardHandler.class);
+        final A2aKafkaBindingConfig binding = pushed("Bearer {credentials}", guard);
+        final LongCompletionCallback completion = mock(LongCompletionCallback.class);
+
+        assertThat(binding.authorize(3L, 4L, "Bearer token-2".getBytes(UTF_8), completion), is(true));
+
+        verify(guard).reauthorize(eq(3L), anyLong(), eq(4L), eq("token-2"), eq(completion));
+    }
+
+    @Test
+    public void shouldNotAuthorizeNotificationCredentialsNotMatchingPushAuthorization()
+    {
+        final GuardHandler guard = mock(GuardHandler.class);
+        final A2aKafkaBindingConfig binding = pushed("Bearer {credentials}", guard);
+
+        assertThat(binding.authorize(3L, 4L, "Basic token-2".getBytes(UTF_8), mock(LongCompletionCallback.class)), is(false));
+        assertThat(binding.authorize(3L, 4L, null, mock(LongCompletionCallback.class)), is(false));
+
+        verify(guard, never()).reauthorize(anyLong(), anyLong(), anyLong(), any(), any());
+    }
+
+    @Test
+    public void shouldNotAuthorizeNotificationCredentialsWithoutPushAuthorization()
+    {
+        final A2aKafkaBindingConfig binding = guarded();
+
+        assertThat(binding.authorize(3L, 4L, "Bearer token-2".getBytes(UTF_8), mock(LongCompletionCallback.class)), is(false));
+    }
+
+    @Test
+    public void shouldEnablePushWhenNotificationsTopicPresent()
+    {
+        final A2aKafkaBindingConfig binding = pushed("Bearer {credentials}", mock(GuardHandler.class));
+
+        assertThat(binding.pushed(), is(true));
+    }
+
+    @Test
+    public void shouldNotEnablePushWhenNotificationsTopicAbsent()
+    {
+        final A2aKafkaBindingConfig binding = guarded();
+
+        assertThat(binding.pushed(), is(false));
+    }
+
+    @Test
     public void shouldResolveCorrelationTopicsWhenWithOmitted()
     {
         final BindingConfig config = io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaBindingConfig.builder()
@@ -103,9 +159,9 @@ public class A2aKafkaBindingConfigTest
             .name("app0")
             .kind(KindConfig.PROXY)
             .options()
-                .correlation()
-                    .requestsTopic("x-requests")
-                    .repliesTopic("x-replies")
+                .topics()
+                    .requests().name("x-requests").build()
+                    .replies().name("x-replies").build()
                     .build()
                 .build()
             .route()
@@ -128,9 +184,9 @@ public class A2aKafkaBindingConfigTest
             .name("app0")
             .kind(KindConfig.PROXY)
             .options()
-                .correlation()
-                    .requestsTopic("x-requests")
-                    .repliesTopic("x-replies")
+                .topics()
+                    .requests().name("x-requests").build()
+                    .replies().name("x-replies").build()
                     .build()
                 .build()
             .route()
@@ -156,9 +212,9 @@ public class A2aKafkaBindingConfigTest
             .name("app0")
             .kind(KindConfig.PROXY)
             .options()
-                .correlation()
-                    .requestsTopic("x-requests")
-                    .repliesTopic("x-replies")
+                .topics()
+                    .requests().name("x-requests").build()
+                    .replies().name("x-replies").build()
                     .build()
                 .build()
             .route()
@@ -183,9 +239,9 @@ public class A2aKafkaBindingConfigTest
             .name("app0")
             .kind(KindConfig.PROXY)
             .options()
-                .correlation()
-                    .requestsTopic("x-requests")
-                    .repliesTopic("x-replies")
+                .topics()
+                    .requests().name("x-requests").build()
+                    .replies().name("x-replies").build()
                     .build()
                 .build()
             .route()
@@ -210,9 +266,9 @@ public class A2aKafkaBindingConfigTest
             .name("app0")
             .kind(KindConfig.PROXY)
             .options()
-                .correlation()
-                    .requestsTopic("x-requests")
-                    .repliesTopic("x-replies")
+                .topics()
+                    .requests().name("x-requests").build()
+                    .replies().name("x-replies").build()
                     .build()
                 .build()
             .route()
@@ -235,7 +291,8 @@ public class A2aKafkaBindingConfigTest
     {
         config.resolveId = name -> 0L;
 
-        return new A2aKafkaBindingConfig(config, mock(EngineContext.class)).routes.get(0);
+        return new A2aKafkaBindingConfig(config, mock(EngineContext.class), new A2aKafkaCredentialsProtectionFactory())
+            .routes.get(0);
     }
 
     private static A2aKafkaBindingConfig authorized(
@@ -255,9 +312,9 @@ public class A2aKafkaBindingConfigTest
                     .name("test0")
                     .credentials(credentials)
                     .build()
-                .correlation()
-                    .requestsTopic("a2a-requests")
-                    .repliesTopic("a2a-replies")
+                .topics()
+                    .requests().name("a2a-requests").build()
+                    .replies().name("a2a-replies").build()
                     .build()
                 .build()
             .route()
@@ -273,7 +330,41 @@ public class A2aKafkaBindingConfigTest
         config.routes.get(0).id = 11L;
         config.routes.get(0).authorized = (authorization, identity) -> true;
 
-        return new A2aKafkaBindingConfig(config, context);
+        return new A2aKafkaBindingConfig(config, context, new A2aKafkaCredentialsProtectionFactory());
+    }
+
+    private static A2aKafkaBindingConfig pushed(
+        String credentials,
+        GuardHandler guard)
+    {
+        final EngineContext context = mock(EngineContext.class);
+        when(context.supplyGuard(anyLong())).thenReturn(guard);
+
+        final BindingConfig config = io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.PROXY)
+            .options()
+                .topics()
+                    .requests().name("a2a-requests").build()
+                    .replies().name("a2a-replies").build()
+                    .notifications().name("a2a-notifications").build()
+                    .build()
+                .push()
+                    .authorization()
+                        .name("test1")
+                        .credentials(credentials)
+                        .build()
+                    .build()
+                .build()
+            .route()
+                .exit("kafka0")
+                .build()
+            .build();
+
+        config.resolveId = name -> 0L;
+
+        return new A2aKafkaBindingConfig(config, context, new A2aKafkaCredentialsProtectionFactory());
     }
 
     private static A2aKafkaBindingConfig guarded()
@@ -283,9 +374,9 @@ public class A2aKafkaBindingConfigTest
             .name("app0")
             .kind(KindConfig.PROXY)
             .options()
-                .correlation()
-                    .requestsTopic("a2a-requests")
-                    .repliesTopic("a2a-replies")
+                .topics()
+                    .requests().name("a2a-requests").build()
+                    .replies().name("a2a-replies").build()
                     .build()
                 .build()
             .route()
@@ -316,6 +407,6 @@ public class A2aKafkaBindingConfigTest
         config.routes.get(1).id = 12L;
         config.routes.get(1).authorized = (authorization, identity) -> authorization == AUTHORIZED;
 
-        return new A2aKafkaBindingConfig(config, mock(EngineContext.class));
+        return new A2aKafkaBindingConfig(config, mock(EngineContext.class), new A2aKafkaCredentialsProtectionFactory());
     }
 }

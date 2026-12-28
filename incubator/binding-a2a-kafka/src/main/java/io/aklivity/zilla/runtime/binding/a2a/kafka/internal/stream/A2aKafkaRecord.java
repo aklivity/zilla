@@ -51,6 +51,19 @@ final class A2aKafkaRecord
         return this;
     }
 
+    A2aKafkaRecord header(
+        String name,
+        byte[] value)
+    {
+        if (value != null)
+        {
+            names.add(encode(name));
+            values.add(new UnsafeBufferEx(value));
+        }
+
+        return this;
+    }
+
     void key(
         KafkaKeyFW.Builder builder)
     {

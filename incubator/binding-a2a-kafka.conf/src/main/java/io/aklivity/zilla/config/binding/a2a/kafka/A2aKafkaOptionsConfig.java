@@ -16,14 +16,19 @@ package io.aklivity.zilla.config.binding.a2a.kafka;
 
 import static java.util.Objects.requireNonNull;
 
+import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
+import io.aklivity.zilla.config.engine.Config;
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class A2aKafkaOptionsConfig extends OptionsConfig
 {
+    public final A2aKafkaTopicsConfig topics;
     public final A2aKafkaCorrelationConfig correlation;
     public final A2aKafkaAuthorizationConfig authorization;
+    public final A2aKafkaPushConfig push;
 
     public static A2aKafkaOptionsConfigBuilder<A2aKafkaOptionsConfig> builder()
     {
@@ -37,11 +42,17 @@ public final class A2aKafkaOptionsConfig extends OptionsConfig
     }
 
     A2aKafkaOptionsConfig(
+        A2aKafkaTopicsConfig topics,
         A2aKafkaCorrelationConfig correlation,
-        A2aKafkaAuthorizationConfig authorization)
+        A2aKafkaAuthorizationConfig authorization,
+        A2aKafkaPushConfig push,
+        Map<String, Config> extensions,
+        List<Config.Reference> refs)
     {
-        super(null, null);
+        super(extensions, refs);
+        this.topics = requireNonNull(topics);
         this.correlation = requireNonNull(correlation);
         this.authorization = authorization;
+        this.push = push;
     }
 }

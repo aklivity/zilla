@@ -119,15 +119,6 @@ public class A2aIT
 
     @Test
     @Specification({
-        "${app}/get.task.push.notification.config/client",
-        "${app}/get.task.push.notification.config/server"})
-    public void shouldGetTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/send.message.extensions/client",
         "${app}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception
@@ -257,6 +248,168 @@ public class A2aIT
         "${app}/send.streaming.message.cancelled/client",
         "${app}/send.streaming.message.cancelled/server"})
     public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.reply.to/client",
+        "${app}/send.message.reply.to/server"})
+    public void shouldSendMessageWithReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.task.push.notification.config/client",
+        "${app}/create.task.push.notification.config/server"})
+    public void shouldCreateTaskPushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/delete.task.push.notification.config/client",
+        "${app}/delete.task.push.notification.config/server"})
+    public void shouldDeleteTaskPushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.not.supported/client",
+        "${app}/push.not.supported/server"})
+    public void shouldRejectPushWhenNotificationsTopicAbsent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/notifications.consume.delivered.commit/client",
+        "${app}/notifications.consume.delivered.commit/server"})
+    public void shouldConsumeNotificationDeliveredCommit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/notifications.no.registration.skip.commit.count/client",
+        "${app}/notifications.no.registration.skip.commit.count/server"})
+    public void shouldSkipNotificationWithoutRegistration() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/notifications.transient.no.commit.retry/client",
+        "${app}/notifications.transient.no.commit.retry/server"})
+    public void shouldRetryNotificationOnTransientFailure() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/notifications.transient.retries.exhausted.skip.commit.count/client",
+        "${app}/notifications.transient.retries.exhausted.skip.commit.count/server"})
+    public void shouldSkipNotificationWhenRetriesExhausted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/notifications.in.order.per.partition/client",
+        "${app}/notifications.in.order.per.partition/server"})
+    public void shouldDeliverNotificationsInOrderPerPartition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/notifications.credentials.ignored.without.guard/client",
+        "${app}/notifications.credentials.ignored.without.guard/server"})
+    public void shouldIgnoreNotificationCredentialsWithoutNotificationsGuard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/notifications.stalled.partition.does.not.block.others/client",
+        "${app}/notifications.stalled.partition.does.not.block.others/server"})
+    public void shouldNotBlockOtherPartitionsWhenOneIsStalled() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/notifications.decoded.under.header.session/client",
+        "${app}/notifications.decoded.under.header.session/server"})
+    public void shouldDeliverNotificationUnderHeaderSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/requests.encoded.under.caller.session/client",
+        "${app}/requests.encoded.under.caller.session/server"})
+    public void shouldEncodeRequestsUnderCallerSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/replies.decoded.under.caller.session/client",
+        "${app}/replies.decoded.under.caller.session/server"})
+    public void shouldDecodeRepliesUnderCallerSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.replies.model/client",
+        "${app}/send.streaming.message.replies.model/server"})
+    public void shouldDecodeStreamingRepliesUnderCallerSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/replies.redacted.for.unentitled.session/client",
+        "${app}/replies.redacted.for.unentitled.session/server"})
+    public void shouldRedactRepliesForUnentitledSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/replies.guard.rejects.unauthorized/client",
+        "${app}/replies.guard.rejects.unauthorized/server"})
+    public void shouldRejectRepliesWhenGuardRejectsUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/transform.suspended.resumes/client",
+        "${app}/transform.suspended.resumes/server"})
+    public void shouldResumeSuspendedTransform() throws Exception
     {
         k3po.finish();
     }

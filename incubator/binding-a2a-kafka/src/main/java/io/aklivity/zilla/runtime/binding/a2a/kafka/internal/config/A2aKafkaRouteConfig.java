@@ -21,7 +21,7 @@ import java.util.List;
 import java.util.function.UnaryOperator;
 
 import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaConditionConfig;
-import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaCorrelationConfig;
+import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaTopicsConfig;
 import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaWithConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
@@ -36,10 +36,10 @@ public final class A2aKafkaRouteConfig
 
     public A2aKafkaRouteConfig(
         RouteConfig route,
-        A2aKafkaCorrelationConfig correlation)
+        A2aKafkaTopicsConfig topics)
     {
         this.id = route.id;
-        this.with = resolve((A2aKafkaWithConfig) route.with, correlation);
+        this.with = resolve((A2aKafkaWithConfig) route.with, topics);
         this.when = route.when.stream()
             .map(A2aKafkaConditionConfig.class::cast)
             .map(A2aKafkaConditionMatcher::new)
@@ -62,12 +62,12 @@ public final class A2aKafkaRouteConfig
 
     private static A2aKafkaWithConfig resolve(
         A2aKafkaWithConfig with,
-        A2aKafkaCorrelationConfig correlation)
+        A2aKafkaTopicsConfig topics)
     {
         return A2aKafkaWithConfig.builder()
-            .topic(with != null && with.topic != null ? with.topic : correlation.requestsTopic)
+            .topic(with != null && with.topic != null ? with.topic : topics.requests.name)
             .acks(with != null ? with.acks : A2aKafkaWithConfig.ACKS_DEFAULT)
-            .replyTo(with != null && with.replyTo != null ? with.replyTo : correlation.repliesTopic)
+            .replyTo(with != null && with.replyTo != null ? with.replyTo : topics.replies.name)
             .build();
     }
 }

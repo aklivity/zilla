@@ -32,10 +32,9 @@ bindings:
     type: a2a-kafka
     kind: proxy
     options:
-      correlation:
-        topics:
-          requests: a2a-requests
-          replies: a2a-replies
+      topics:
+        requests: a2a-requests
+        replies: a2a-replies
     routes:
       - exit: kafka0
         when:

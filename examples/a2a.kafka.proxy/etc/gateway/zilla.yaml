@@ -51,10 +51,9 @@ bindings:
       authorization:
         authn_jwt:
           credentials: "Bearer {credentials}"
-      correlation:
-        topics:
-          requests: a2a-requests
-          replies: a2a-replies
+      topics:
+        requests: a2a-requests
+        replies: a2a-replies
     routes:
       - when:
           - agent: weather

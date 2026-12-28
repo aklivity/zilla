@@ -31,6 +31,7 @@ public class SchemaTest
     @Rule
     public final ConfigSchemaRule schema = new ConfigSchemaRule()
         .schemaPatch("io/aklivity/zilla/specs/engine/schema/guard/test.schema.patch.json")
+        .schemaPatch("io/aklivity/zilla/specs/engine/schema/model/test.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/binding/a2a/kafka/schema/a2a_kafka.schema.patch.json")
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/kafka/config");
 
@@ -40,6 +41,36 @@ public class SchemaTest
         JsonObject config = schema.validate("proxy.yaml");
 
         assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyNotifications()
+    {
+        JsonObject config = schema.validate("proxy.notifications.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyNotificationsAuthorization()
+    {
+        JsonObject config = schema.validate("proxy.notifications.authorization.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyNotificationsModels()
+    {
+        JsonObject config = schema.validate("proxy.notifications.models.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyTopicsNotificationsNameRequired()
+    {
+        schema.validate("proxy.topics.notifications.name.required.invalid.yaml");
     }
 
     @Test
@@ -83,9 +114,9 @@ public class SchemaTest
     }
 
     @Test
-    public void shouldValidateProxyCorrelationTopics()
+    public void shouldValidateProxyTopics()
     {
-        JsonObject config = schema.validate("proxy.correlation.topics.yaml");
+        JsonObject config = schema.validate("proxy.topics.yaml");
 
         assertThat(config, not(nullValue()));
     }
@@ -129,12 +160,6 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectProxyWithCapabilityRemoved()
-    {
-        schema.validate("proxy.with.capability.removed.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
     public void shouldRejectProxyAuthorizationCredentialsMissing()
     {
         schema.validate("proxy.authorization.credentials.missing.invalid.yaml");
@@ -152,34 +177,42 @@ public class SchemaTest
         schema.validate("proxy.options.required.invalid.yaml");
     }
 
-    @Test(expected = JsonException.class)
-    public void shouldRejectProxyCorrelationRequired()
+    @Test
+    public void shouldValidateProxyTopicsObject()
     {
-        schema.validate("proxy.correlation.required.invalid.yaml");
+        JsonObject config = schema.validate("proxy.topics.object.yaml");
+
+        assertThat(config, not(nullValue()));
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectProxyCorrelationTopicsRequired()
+    public void shouldRejectProxyPushNotificationsRequired()
     {
-        schema.validate("proxy.correlation.topics.required.invalid.yaml");
+        schema.validate("proxy.push.notifications.required.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectProxyCorrelationTopicsRequestsRequired()
+    public void shouldRejectProxyTopicsRequired()
     {
-        schema.validate("proxy.correlation.topics.requests.required.invalid.yaml");
+        schema.validate("proxy.topics.required.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectProxyCorrelationTopicsRepliesRequired()
+    public void shouldRejectProxyTopicsRequestsRequired()
     {
-        schema.validate("proxy.correlation.topics.replies.required.invalid.yaml");
+        schema.validate("proxy.topics.requests.required.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectProxyCorrelationTopicsUnknown()
+    public void shouldRejectProxyTopicsRepliesRequired()
     {
-        schema.validate("proxy.correlation.topics.unknown.invalid.yaml");
+        schema.validate("proxy.topics.replies.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectProxyTopicsUnknown()
+    {
+        schema.validate("proxy.topics.unknown.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
@@ -192,5 +225,53 @@ public class SchemaTest
     public void shouldRejectProxyOptionsUnknown()
     {
         schema.validate("proxy.options.unknown.invalid.yaml");
+    }
+
+    @Test
+    public void shouldValidateProxyRequestsModel()
+    {
+        JsonObject config = schema.validate("proxy.requests.model.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRepliesModel()
+    {
+        JsonObject config = schema.validate("proxy.replies.model.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRepliesStreaming()
+    {
+        JsonObject config = schema.validate("proxy.replies.streaming.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRepliesRedacted()
+    {
+        JsonObject config = schema.validate("proxy.replies.redacted.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRepliesRejected()
+    {
+        JsonObject config = schema.validate("proxy.replies.rejected.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyModelsSuspended()
+    {
+        JsonObject config = schema.validate("proxy.models.suspended.yaml");
+
+        assertThat(config, not(nullValue()));
     }
 }
