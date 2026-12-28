@@ -15,9 +15,7 @@
 
 property authorization 0L
 
-property serverAddress "zilla://streams/app0"
-
-connect ${serverAddress}
+connect "zilla://streams/app0"
         option zilla:window 8192
         option zilla:transmission "half-duplex"
 
@@ -26,12 +24,16 @@ write zilla:begin.ext ${http:beginEx()
                             .header(":method", "POST")
                             .header(":scheme", "https")
                             .header(":authority", "gateway.example.com")
-                            .header(":path", "/agents/push/5ca1ab1e5ca1ab1e5ca1ab1e5ca1ab1e")
+                            .header(":path", "/agents/push/deadbeefdeadbeefdeadbeefdeadbeef")
                             .header("content-type", "application/json")
-                            .header("content-length", "2")
+                            .header("x-a2a-notification-token", "0badc0de0badc0de0badc0de0badc0de")
+                            .header("content-length", "91")
                             .build()}
 
 connected
+
+write '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}}'
+write close
 
 read zilla:begin.ext ${http:matchBeginEx()
                            .typeId(zilla:id("http"))
@@ -39,5 +41,3 @@ read zilla:begin.ext ${http:matchBeginEx()
                            .build()}
 
 read closed
-
-write aborted
