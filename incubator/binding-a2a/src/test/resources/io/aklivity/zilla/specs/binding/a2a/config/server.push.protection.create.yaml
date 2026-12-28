@@ -15,38 +15,27 @@
 
 ---
 name: test
-guards:
-  test0:
-    type: test
-    options:
-      credentials: token-1
 stores:
   memory0:
     type: test
     options:
       assertions:
         - op: put
-          key: a2a/push/own//t-1
-          value: 'regex:.*'
-          ttl: PT30S
+          key: a2a/push/cfg/c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0
+          value: '{"agent":"","taskId":"t-1","configId":"c-1","url":"https://client.example.com/webhook","token":"azE6MS1rb3Q","scheme":"Bearer","credentials":"azE6MS1kZXJj"}'
+          ttl: PT2562047788015H12M55.807S
         - op: put
-          key: a2a/push/cfg//t-1
-          value: 'regex:\[\{"id":"[^"]+","url":"[^"]+".*"caller":"token-1"\}\]'
-        - op: put
-          key: a2a/push/node/node-1/0
-          value: '["a2a/push/cfg//t-1"]'
-        - op: touch
-          key: a2a/push/own//t-1
-          ttl: PT0.1S
+          key: a2a/push/idx//t-1
+          value: '["c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0"]'
+          ttl: PT2562047788015H12M55.807S
 bindings:
   net0:
     type: a2a
     kind: server
     options:
-      authorization:
-        test0:
-          credentials: "Bearer {credentials}"
       push:
         exit: net1
         store: memory0
+        mask:
+          key: k1
     exit: app0

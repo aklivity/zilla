@@ -15,35 +15,20 @@
 
 ---
 name: test
-guards:
-  test0:
-    type: test
-    options:
-      subjects:
-        - identity: alice
-          credentials: token-1
-          roles:
-            - r1
-        - identity: bob
-          credentials: token-2
-          roles:
-            - r2
 stores:
   memory0:
     type: test
     options:
-      entries:
-        a2a/push/node/node-1/0: '["a2a/push/cfg//t-1"]'
-        a2a/push/cfg//t-1: '[{"id":"c-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice","caller":"expired"}]'
+      assertions: []
 bindings:
   net0:
     type: a2a
     kind: server
     options:
-      authorization:
-        test0:
-          credentials: "Bearer {credentials}"
       push:
         exit: net1
         store: memory0
+        mask:
+          key: k1
+          refuse: cred-1
     exit: app0

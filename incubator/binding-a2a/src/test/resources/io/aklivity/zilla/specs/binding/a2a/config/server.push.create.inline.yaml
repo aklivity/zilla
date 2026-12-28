@@ -19,12 +19,19 @@ stores:
   memory0:
     type: test
     options:
-      entries:
-        a2a/push/node/node-1/0: '["a2a/push/cfg//t-1"]'
-        a2a/push/cfg//t-1: '[{"id":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}]'
-      locks:
-        a2a/push/node/node-1/0: PT30S
-      assertions: []
+      assertions:
+        - op: put
+          key: a2a/push/cfg/eed8eb0fafb1d818cf8aaab36953c83a1f1eb229ce4b26a3671f4d28ef740f47
+          value: '{"agent":"","configId":"c-1","url":"https://client.example.com/webhook","token":"tok-1"}'
+          ttl: PT2562047788015H12M55.807S
+        - op: put
+          key: a2a/push/cfg/eed8eb0fafb1d818cf8aaab36953c83a1f1eb229ce4b26a3671f4d28ef740f47
+          value: '{"agent":"","taskId":"t-1","configId":"c-1","url":"https://client.example.com/webhook","token":"tok-1"}'
+          ttl: PT2562047788015H12M55.807S
+        - op: put
+          key: a2a/push/idx//t-1
+          value: '["eed8eb0fafb1d818cf8aaab36953c83a1f1eb229ce4b26a3671f4d28ef740f47"]'
+          ttl: PT2562047788015H12M55.807S
 bindings:
   net0:
     type: a2a

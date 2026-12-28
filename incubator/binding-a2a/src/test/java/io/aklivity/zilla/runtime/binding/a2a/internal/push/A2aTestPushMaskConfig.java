@@ -12,13 +12,22 @@
  * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations under the License.
  */
-
 package io.aklivity.zilla.runtime.binding.a2a.internal.push;
 
-public record A2aPushDeletion(
-    String agent,
-    String taskId,
-    String configId,
-    String principal)
+import io.aklivity.zilla.config.engine.Config;
+
+public final class A2aTestPushMaskConfig extends Config.Extensible
 {
+    public static final String NAME = "mask";
+
+    public final String key;
+    public final String refuse;
+
+    public A2aTestPushMaskConfig(
+        String key,
+        String refuse)
+    {
+        this.key = key;
+        this.refuse = refuse;
+    }
 }

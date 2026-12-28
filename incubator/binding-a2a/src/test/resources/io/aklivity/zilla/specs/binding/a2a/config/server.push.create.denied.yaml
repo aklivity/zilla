@@ -16,32 +16,31 @@
 ---
 name: test
 guards:
-  test0:
+  guard0:
     type: test
     options:
-      subjects:
-        - identity: alice
-          credentials: token-1
-          roles:
-            - r1
-        - identity: bob
-          credentials: token-2
-          roles:
-            - r2
+      credentials: token-a
+      identity: alice
+  guard1:
+    type: test
+    options:
+      credentials: token-b
+      identity: bob
 stores:
   memory0:
     type: test
     options:
       entries:
-        a2a/push/node/node-1/0: '["a2a/push/cfg//t-1"]'
-        a2a/push/cfg//t-1: '[{"id":"c-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice","caller":"expired"},{"id":"c-2","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob","caller":"token-2"}]'
+        a2a/push/cfg/c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0: '{"agent":"","taskId":"t-1","configId":"c-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice"}'
+        a2a/push/idx//t-1: '["c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0"]'
+      assertions: []
 bindings:
-  net0:
+  net3:
     type: a2a
     kind: server
     options:
       authorization:
-        test0:
+        guard1:
           credentials: "Bearer {credentials}"
       push:
         exit: net1

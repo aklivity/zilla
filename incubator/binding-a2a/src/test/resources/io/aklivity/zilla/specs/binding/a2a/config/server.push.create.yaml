@@ -15,34 +15,24 @@
 
 ---
 name: test
-guards:
-  test0:
-    type: test
-    options:
-      subjects:
-        - identity: alice
-          credentials: token-1
-          roles:
-            - r1
-        - identity: bob
-          credentials: token-2
-          roles:
-            - r2
 stores:
   memory0:
     type: test
     options:
-      entries:
-        a2a/push/node/node-1/0: '["a2a/push/cfg//t-1"]'
-        a2a/push/cfg//t-1: '[{"id":"c-1","url":"https://client.example.com/hook-1","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice","caller":"token-1"},{"id":"c-2","url":"https://client.example.com/hook-2","token":"tok-2","scheme":"Bearer","credentials":"cred-2","principal":"bob","caller":"token-2"}]'
+      assertions:
+        - op: put
+          key: a2a/push/cfg/c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0
+          value: '{"agent":"","taskId":"t-1","configId":"c-1","url":"https://client.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1"}'
+          ttl: PT2562047788015H12M55.807S
+        - op: put
+          key: a2a/push/idx//t-1
+          value: '["c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0"]'
+          ttl: PT2562047788015H12M55.807S
 bindings:
   net0:
     type: a2a
     kind: server
     options:
-      authorization:
-        test0:
-          credentials: "Bearer {credentials}"
       push:
         exit: net1
         store: memory0

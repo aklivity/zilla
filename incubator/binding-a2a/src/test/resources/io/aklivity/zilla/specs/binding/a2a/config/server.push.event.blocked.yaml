@@ -18,16 +18,12 @@ name: test
 stores:
   memory0:
     type: test
+    options:
+      entries:
+        a2a/push/cfg/c3dc9a7bc5e0f557dc12f73f507a555cc25b2dd10ef450a0e5156a2f3c9c57e0: '{"agent":"","taskId":"t-1","configId":"c-1","url":"https://internal.example.com/webhook","token":"tok-1","scheme":"Bearer","credentials":"cred-1","principal":"alice"}'
+      assertions: []
 bindings:
   net0:
-    type: a2a
-    kind: server
-    options:
-      push:
-        exit: net1
-        store: memory0
-    exit: app0
-  net2:
     type: a2a
     kind: server
     options:
