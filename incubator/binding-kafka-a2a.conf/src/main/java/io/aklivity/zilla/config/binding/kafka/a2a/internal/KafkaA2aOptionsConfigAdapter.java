@@ -14,6 +14,8 @@
  */
 package io.aklivity.zilla.config.binding.kafka.a2a.internal;
 
+import java.util.List;
+
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
@@ -23,15 +25,18 @@ import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aAuthorizationConfig;
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aCorrelationConfig;
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aEntryConfig;
 import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aOptionsConfig;
+import io.aklivity.zilla.config.binding.kafka.a2a.KafkaA2aPushConfig;
 import io.aklivity.zilla.config.engine.ConfigAdapter;
+import io.aklivity.zilla.config.engine.ConfigExtAdapter;
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
-public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, JsonObject>
+public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter.Extensible<OptionsConfig, JsonObject>
 {
-    private static final String AUTHORIZATION_NAME = "authorization";
-    private static final String AUTHORIZATION_CREDENTIALS_NAME = "credentials";
     private static final String ENTRY_NAME = "entry";
     private static final String ENTRY_ACKS_NAME = "acks";
+    private static final String TOPICS_NAME = "topics";
+    private static final String AUTHORIZATION_NAME = "authorization";
+    private static final String PUSH_NAME = "push";
     private static final String CORRELATION_NAME = "correlation";
     private static final String CORRELATION_HEADERS_NAME = "headers";
     private static final String CORRELATION_HEADERS_OPERATION_NAME = "operation";
@@ -40,10 +45,19 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     private static final String CORRELATION_HEADERS_REPLY_TO_NAME = "reply-to";
     private static final String CORRELATION_HEADERS_EXTENSIONS_NAME = "extensions";
     private static final String CORRELATION_HEADERS_CREDENTIALS_NAME = "credentials";
-    private static final String CORRELATION_TOPICS_NAME = "topics";
-    private static final String CORRELATION_TOPICS_REQUESTS_NAME = "requests";
+    private static final String CORRELATION_HEADERS_PUSH_ID_NAME = "push-id";
 
     private static final String ACKS_DEFAULT = KafkaA2aEntryConfig.ACKS_DEFAULT;
+
+    private final KafkaA2aTopicsConfigAdapter topics = new KafkaA2aTopicsConfigAdapter();
+    private final KafkaA2aAuthorizationConfigAdapter authorization = new KafkaA2aAuthorizationConfigAdapter();
+    private final KafkaA2aPushConfigAdapter push = new KafkaA2aPushConfigAdapter();
+
+    public KafkaA2aOptionsConfigAdapter(
+        List<ConfigExtAdapter<OptionsConfig>> extensions)
+    {
+        super(extensions);
+    }
 
     @Override
     public JsonObject adaptToJson(
@@ -52,6 +66,31 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
         KafkaA2aOptionsConfig kafkaA2aOptions = (KafkaA2aOptionsConfig) options;
 
         JsonObjectBuilder object = Json.createObjectBuilder();
+
+        if (kafkaA2aOptions.authorization != null)
+        {
+            object.add(AUTHORIZATION_NAME, authorization.adaptToJson(kafkaA2aOptions.authorization));
+        }
+
+        KafkaA2aEntryConfig entry = kafkaA2aOptions.entry;
+        if (entry != null)
+        {
+            JsonObjectBuilder newEntry = Json.createObjectBuilder();
+
+            if (!ACKS_DEFAULT.equals(entry.acks))
+            {
+                newEntry.add(ENTRY_ACKS_NAME, entry.acks);
+            }
+
+            if (entry.authorization != null)
+            {
+                newEntry.add(AUTHORIZATION_NAME, authorization.adaptToJson(entry.authorization));
+            }
+
+            object.add(ENTRY_NAME, newEntry);
+        }
+
+        object.add(TOPICS_NAME, topics.adaptToJson(kafkaA2aOptions.topics));
 
         KafkaA2aCorrelationConfig correlation = kafkaA2aOptions.correlation;
 
@@ -87,46 +126,24 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
             newHeaders.add(CORRELATION_HEADERS_CREDENTIALS_NAME, correlation.credentials);
         }
 
-        JsonObjectBuilder newCorrelation = Json.createObjectBuilder();
+        if (!KafkaA2aCorrelationConfig.PUSH_ID_DEFAULT.equals(correlation.pushId))
+        {
+            newHeaders.add(CORRELATION_HEADERS_PUSH_ID_NAME, correlation.pushId);
+        }
 
         final JsonObject headersObject = newHeaders.build();
         if (!headersObject.isEmpty())
         {
-            newCorrelation.add(CORRELATION_HEADERS_NAME, headersObject);
+            object.add(CORRELATION_NAME, Json.createObjectBuilder()
+                .add(CORRELATION_HEADERS_NAME, headersObject));
         }
 
-        newCorrelation.add(CORRELATION_TOPICS_NAME, Json.createObjectBuilder()
-            .add(CORRELATION_TOPICS_REQUESTS_NAME, correlation.requestsTopic));
-
-        object.add(CORRELATION_NAME, newCorrelation);
-
-        KafkaA2aAuthorizationConfig authorization = kafkaA2aOptions.authorization;
-        if (authorization != null)
+        if (kafkaA2aOptions.push != null)
         {
-            object.add(AUTHORIZATION_NAME, Json.createObjectBuilder()
-                .add(authorization.name, Json.createObjectBuilder()
-                    .add(AUTHORIZATION_CREDENTIALS_NAME, authorization.credentials)));
+            object.add(PUSH_NAME, push.adaptToJson(kafkaA2aOptions.push));
         }
 
-        KafkaA2aEntryConfig entry = kafkaA2aOptions.entry;
-        if (entry != null)
-        {
-            JsonObjectBuilder newEntry = Json.createObjectBuilder();
-
-            if (!ACKS_DEFAULT.equals(entry.acks))
-            {
-                newEntry.add(ENTRY_ACKS_NAME, entry.acks);
-            }
-
-            if (entry.authorization != null)
-            {
-                newEntry.add(AUTHORIZATION_NAME, Json.createObjectBuilder()
-                    .add(entry.authorization.name, Json.createObjectBuilder()
-                        .add(AUTHORIZATION_CREDENTIALS_NAME, entry.authorization.credentials)));
-            }
-
-            object.add(ENTRY_NAME, newEntry);
-        }
+        injectExtensions(kafkaA2aOptions, object);
 
         return object.build();
     }
@@ -135,11 +152,12 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
     public OptionsConfig adaptFromJson(
         JsonObject object)
     {
-        JsonObject correlation = object.getJsonObject(CORRELATION_NAME);
+        JsonObject correlation = object.containsKey(CORRELATION_NAME)
+            ? object.getJsonObject(CORRELATION_NAME)
+            : JsonValue.EMPTY_JSON_OBJECT;
         JsonObject headers = correlation.containsKey(CORRELATION_HEADERS_NAME)
             ? correlation.getJsonObject(CORRELATION_HEADERS_NAME)
             : JsonValue.EMPTY_JSON_OBJECT;
-        JsonObject topics = correlation.getJsonObject(CORRELATION_TOPICS_NAME);
 
         KafkaA2aCorrelationConfig newCorrelation = KafkaA2aCorrelationConfig.builder()
             .operation(headers.getString(CORRELATION_HEADERS_OPERATION_NAME, KafkaA2aCorrelationConfig.OPERATION_DEFAULT))
@@ -151,21 +169,12 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
                 KafkaA2aCorrelationConfig.EXTENSIONS_DEFAULT))
             .credentials(headers.getString(CORRELATION_HEADERS_CREDENTIALS_NAME,
                 KafkaA2aCorrelationConfig.CREDENTIALS_DEFAULT))
-            .requestsTopic(topics.getString(CORRELATION_TOPICS_REQUESTS_NAME))
+            .pushId(headers.getString(CORRELATION_HEADERS_PUSH_ID_NAME, KafkaA2aCorrelationConfig.PUSH_ID_DEFAULT))
             .build();
 
-        KafkaA2aAuthorizationConfig newAuthorization = null;
-
-        if (object.containsKey(AUTHORIZATION_NAME))
-        {
-            final JsonObject guards = object.getJsonObject(AUTHORIZATION_NAME);
-            final String guard = guards.keySet().iterator().next();
-
-            newAuthorization = KafkaA2aAuthorizationConfig.builder()
-                .name(guard)
-                .credentials(guards.getJsonObject(guard).getString(AUTHORIZATION_CREDENTIALS_NAME))
-                .build();
-        }
+        final KafkaA2aAuthorizationConfig newAuthorization = object.containsKey(AUTHORIZATION_NAME)
+            ? authorization.adaptFromJson(object.getJsonObject(AUTHORIZATION_NAME))
+            : null;
 
         KafkaA2aEntryConfig newEntry = null;
 
@@ -173,29 +182,24 @@ public final class KafkaA2aOptionsConfigAdapter extends ConfigAdapter<OptionsCon
         {
             final JsonObject entry = object.getJsonObject(ENTRY_NAME);
 
-            KafkaA2aAuthorizationConfig entryAuthorization = null;
-
-            if (entry.containsKey(AUTHORIZATION_NAME))
-            {
-                final JsonObject entryGuards = entry.getJsonObject(AUTHORIZATION_NAME);
-                final String entryGuard = entryGuards.keySet().iterator().next();
-
-                entryAuthorization = KafkaA2aAuthorizationConfig.builder()
-                    .name(entryGuard)
-                    .credentials(entryGuards.getJsonObject(entryGuard).getString(AUTHORIZATION_CREDENTIALS_NAME))
-                    .build();
-            }
-
             newEntry = KafkaA2aEntryConfig.builder()
                 .acks(entry.getString(ENTRY_ACKS_NAME, ACKS_DEFAULT))
-                .authorization(entryAuthorization)
+                .authorization(entry.containsKey(AUTHORIZATION_NAME)
+                    ? authorization.adaptFromJson(entry.getJsonObject(AUTHORIZATION_NAME))
+                    : null)
                 .build();
         }
 
-        return KafkaA2aOptionsConfig.builder()
+        final KafkaA2aPushConfig newPush = object.containsKey(PUSH_NAME)
+            ? push.adaptFromJson(object.getJsonObject(PUSH_NAME))
+            : null;
+
+        return injectExtensions(object, KafkaA2aOptionsConfig.builder()
+            .topics(topics.adaptFromJson(object.getJsonObject(TOPICS_NAME)))
+            .correlation(newCorrelation)
             .authorization(newAuthorization)
             .entry(newEntry)
-            .correlation(newCorrelation)
+            .push(newPush))
             .build();
     }
 }
