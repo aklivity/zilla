@@ -4569,6 +4569,36 @@ public class KafkaFunctionsTest
     }
 
     @Test(expected = Exception.class)
+    public void shouldNotMatchProduceDataExtensionHeaderWithAdditionalHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .produce()
+                                                 .header("name", "value")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .produce(p -> p.timestamp(12345678L)
+                        .sequence(0)
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(5)
+                                           .name(n -> n.set("other".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8)))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test(expected = Exception.class)
     public void shouldNotMatchProduceDataExtensionSequence() throws Exception
     {
         BytesMatcher matcher = KafkaFunctions.matchDataEx()
@@ -6788,6 +6818,923 @@ public class KafkaFunctionsTest
             .typeId(0x01)
             .shareAcquired(f -> f.partitionId(0).lockTimeoutMillis(30000))
             .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldMatchFetchDataExtensionHeaderNoneWithoutHeaders() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .fetch()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .fetch(f -> f.timestamp(12345678L)
+                        .partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchFetchDataExtensionHeaderNoneWithOtherHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .fetch()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .fetch(f -> f.timestamp(12345678L)
+                        .partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))
+                        .headersItem(h -> h.nameLen(5)
+                                           .name(n -> n.set("other".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8)))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchFetchDataExtensionHeaderNoneWithListedHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .fetch()
+                                                 .header("other", "value")
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .fetch(f -> f.timestamp(12345678L)
+                        .partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))
+                        .headersItem(h -> h.nameLen(5)
+                                           .name(n -> n.set("other".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8)))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchFetchDataExtensionHeaderNoneWithNullValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .fetch()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .fetch(f -> f.timestamp(12345678L)
+                        .partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(-1)
+                                           .value((OctetsFW) null)))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchFetchDataExtensionHeaderNoneWithValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .fetch()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .fetch(f -> f.timestamp(12345678L)
+                        .partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8)))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldMatchFetchDataExtensionHeaderNullWithNullValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .fetch()
+                                                 .header("name", null)
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .fetch(f -> f.timestamp(12345678L)
+                        .partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(-1)
+                                           .value((OctetsFW) null)))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchFetchDataExtensionHeaderNullWithoutHeaders() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .fetch()
+                                                 .header("name", null)
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .fetch(f -> f.timestamp(12345678L)
+                        .partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldMatchProduceDataExtensionHeaderNoneWithoutHeaders() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .produce()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .produce(p -> p.timestamp(12345678L)
+                        .sequence(0)
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8)))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchProduceDataExtensionHeaderNoneWithOtherHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .produce()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .produce(p -> p.timestamp(12345678L)
+                        .sequence(0)
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(5)
+                                           .name(n -> n.set("other".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8)))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchProduceDataExtensionHeaderNoneWithListedHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .produce()
+                                                 .header("other", "value")
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .produce(p -> p.timestamp(12345678L)
+                        .sequence(0)
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(5)
+                                           .name(n -> n.set("other".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8)))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchProduceDataExtensionHeaderNoneWithNullValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .produce()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .produce(p -> p.timestamp(12345678L)
+                        .sequence(0)
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(-1)
+                                           .value((OctetsFW) null)))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchProduceDataExtensionHeaderNoneWithValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .produce()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .produce(p -> p.timestamp(12345678L)
+                        .sequence(0)
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8)))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldMatchProduceDataExtensionHeaderNullWithNullValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .produce()
+                                                 .header("name", null)
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .produce(p -> p.timestamp(12345678L)
+                        .sequence(0)
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(-1)
+                                           .value((OctetsFW) null)))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchProduceDataExtensionHeaderNullWithoutHeaders() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .produce()
+                                                 .header("name", null)
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .produce(p -> p.timestamp(12345678L)
+                        .sequence(0)
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8)))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldMatchShareDataExtensionHeaderNoneWithoutHeaders() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .share()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .share(f -> f.partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8)))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchShareDataExtensionHeaderNoneWithOtherHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .share()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .share(f -> f.partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(5)
+                                           .name(n -> n.set("other".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8)))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchShareDataExtensionHeaderNoneWithListedHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .share()
+                                                 .header("other", "value")
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .share(f -> f.partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(5)
+                                           .name(n -> n.set("other".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8)))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchShareDataExtensionHeaderNoneWithNullValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .share()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .share(f -> f.partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(-1)
+                                           .value((OctetsFW) null)))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchShareDataExtensionHeaderNoneWithValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .share()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .share(f -> f.partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8)))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldMatchShareDataExtensionHeaderNullWithNullValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .share()
+                                                 .header("name", null)
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .share(f -> f.partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(-1)
+                                           .value((OctetsFW) null)))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchShareDataExtensionHeaderNullWithoutHeaders() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .share()
+                                                 .header("name", null)
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .share(f -> f.partition(p -> p.partitionId(0).partitionOffset(0L))
+                        .key(k -> k.length(5)
+                                   .value(v -> v.set("match".getBytes(UTF_8)))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldMatchMergedFetchDataExtensionHeaderNoneWithoutHeaders() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .fetch()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(f -> f.fetch(mf -> mf
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .progressItem(p -> p.partitionId(0).partitionOffset(1L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                    .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchMergedFetchDataExtensionHeaderNoneWithOtherHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .fetch()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(f -> f.fetch(mf -> mf
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .progressItem(p -> p.partitionId(0).partitionOffset(1L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                    .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))
+                        .headersItem(h -> h.nameLen(5)
+                                           .name(n -> n.set("other".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8))))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchMergedFetchDataExtensionHeaderNoneWithListedHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .fetch()
+                                                 .header("other", "value")
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(f -> f.fetch(mf -> mf
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .progressItem(p -> p.partitionId(0).partitionOffset(1L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                    .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))
+                        .headersItem(h -> h.nameLen(5)
+                                           .name(n -> n.set("other".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8))))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchMergedFetchDataExtensionHeaderNoneWithNullValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .fetch()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(f -> f.fetch(mf -> mf
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .progressItem(p -> p.partitionId(0).partitionOffset(1L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                    .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(-1)
+                                           .value((OctetsFW) null))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchMergedFetchDataExtensionHeaderNoneWithValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .fetch()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(f -> f.fetch(mf -> mf
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .progressItem(p -> p.partitionId(0).partitionOffset(1L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                    .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8))))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldMatchMergedFetchDataExtensionHeaderNullWithNullValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .fetch()
+                                                 .header("name", null)
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(f -> f.fetch(mf -> mf
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .progressItem(p -> p.partitionId(0).partitionOffset(1L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                    .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(-1)
+                                           .value((OctetsFW) null))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchMergedFetchDataExtensionHeaderNullWithoutHeaders() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .fetch()
+                                                 .header("name", null)
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(f -> f.fetch(mf -> mf
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .progressItem(p -> p.partitionId(0).partitionOffset(1L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                    .delta(d -> d.type(t -> t.set(KafkaDeltaType.NONE)))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldMatchMergedProduceDataExtensionHeaderNoneWithoutHeaders() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .produce()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(m -> m.produce(mp -> mp
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchMergedProduceDataExtensionHeaderNoneWithOtherHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .produce()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(m -> m.produce(mp -> mp
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(5)
+                                           .name(n -> n.set("other".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8))))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldMatchMergedProduceDataExtensionHeaderNoneWithListedHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .produce()
+                                                 .header("other", "value")
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(m -> m.produce(mp -> mp
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(5)
+                                           .name(n -> n.set("other".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8))))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchMergedProduceDataExtensionHeaderNoneWithNullValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .produce()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(m -> m.produce(mp -> mp
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(-1)
+                                           .value((OctetsFW) null))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchMergedProduceDataExtensionHeaderNoneWithValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .produce()
+                                                 .headerNone("name")
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(m -> m.produce(mp -> mp
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(5)
+                                           .value(v -> v.set("value".getBytes(UTF_8))))))
+                .build();
+
+        matcher.match(byteBuf);
+    }
+
+    @Test
+    public void shouldMatchMergedProduceDataExtensionHeaderNullWithNullValueHeader() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .produce()
+                                                 .header("name", null)
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(m -> m.produce(mp -> mp
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))
+                        .headersItem(h -> h.nameLen(4)
+                                           .name(n -> n.set("name".getBytes(UTF_8)))
+                                           .valueLen(-1)
+                                           .value((OctetsFW) null))))
+                .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test(expected = Exception.class)
+    public void shouldNotMatchMergedProduceDataExtensionHeaderNullWithoutHeaders() throws Exception
+    {
+        BytesMatcher matcher = KafkaFunctions.matchDataEx()
+                                             .merged()
+                                                .produce()
+                                                 .header("name", null)
+                                                 .build()
+                                             .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(1024);
+
+        new KafkaDataExFW.Builder().wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+                .typeId(0x01)
+                .merged(m -> m.produce(mp -> mp
+                    .timestamp(12345678L)
+                    .partition(p -> p.partitionId(0).partitionOffset(0L))
+                    .key(k -> k.length(5)
+                        .value(v -> v.set("match".getBytes(UTF_8))))))
+                .build();
 
         matcher.match(byteBuf);
     }

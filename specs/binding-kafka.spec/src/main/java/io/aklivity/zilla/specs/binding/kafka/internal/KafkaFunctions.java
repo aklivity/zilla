@@ -22,6 +22,8 @@ import static java.lang.System.currentTimeMillis;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
 import java.nio.ByteBuffer;
+import java.util.ArrayList;
+import java.util.List;
 import java.util.concurrent.ThreadLocalRandom;
 import java.util.function.Predicate;
 
@@ -156,6 +158,13 @@ public final class KafkaFunctions
     public static KafkaDataExMatcherBuilder matchDataEx()
     {
         return new KafkaDataExMatcherBuilder();
+    }
+
+    private static boolean headerPresent(
+        Array32FW<KafkaHeaderFW> headers,
+        String name)
+    {
+        return headers.matchFirst(h -> name.equals(h.name().get((b, o, m) -> b.getStringWithoutLengthUtf8(o, m - o)))) != null;
     }
 
     @Function
@@ -5096,6 +5105,7 @@ public final class KafkaFunctions
             private KafkaKeyFW.Builder keyRW;
             private KafkaDeltaFW.Builder deltaRW;
             private Array32FW.Builder<KafkaHeaderFW.Builder, KafkaHeaderFW> headersRW;
+            private List<String> absentHeaderNames;
 
             private KafkaFetchDataExMatcherBuilder()
             {
@@ -5204,6 +5214,19 @@ public final class KafkaFunctions
                 return this;
             }
 
+            public KafkaFetchDataExMatcherBuilder headerNone(
+                String name)
+            {
+                if (absentHeaderNames == null)
+                {
+                    absentHeaderNames = new ArrayList<>();
+                }
+
+                absentHeaderNames.add(name);
+
+                return this;
+            }
+
             public KafkaFetchDataExMatcherBuilder header(
                 String name,
                 String value)
@@ -5306,7 +5329,14 @@ public final class KafkaFunctions
             private boolean matchHeaders(
                 final KafkaFetchDataExFW fetchDataEx)
             {
-                return headersRW == null || headersRW.build().equals(fetchDataEx.headers());
+                return (headersRW == null || headersRW.build().equals(fetchDataEx.headers())) &&
+                    matchHeaderNone(fetchDataEx.headers());
+            }
+
+            private boolean matchHeaderNone(
+                final Array32FW<KafkaHeaderFW> headers)
+            {
+                return absentHeaderNames == null || absentHeaderNames.stream().noneMatch(name -> headerPresent(headers, name));
             }
         }
 
@@ -5319,6 +5349,7 @@ public final class KafkaFunctions
             private Long partitionOffset;
             private KafkaKeyFW.Builder keyRW;
             private Array32FW.Builder<KafkaHeaderFW.Builder, KafkaHeaderFW> headersRW;
+            private List<String> absentHeaderNames;
 
             private KafkaShareDataExMatcherBuilder()
             {
@@ -5371,6 +5402,19 @@ public final class KafkaFunctions
                     keyRW.length(keyRO.capacity())
                          .value(keyRO, 0, keyRO.capacity());
                 }
+
+                return this;
+            }
+
+            public KafkaShareDataExMatcherBuilder headerNone(
+                String name)
+            {
+                if (absentHeaderNames == null)
+                {
+                    absentHeaderNames = new ArrayList<>();
+                }
+
+                absentHeaderNames.add(name);
 
                 return this;
             }
@@ -5458,7 +5502,14 @@ public final class KafkaFunctions
             private boolean matchHeaders(
                 final KafkaShareDataExFW shareDataEx)
             {
-                return headersRW == null || headersRW.build().equals(shareDataEx.headers());
+                return (headersRW == null || headersRW.build().equals(shareDataEx.headers())) &&
+                    matchHeaderNone(shareDataEx.headers());
+            }
+
+            private boolean matchHeaderNone(
+                final Array32FW<KafkaHeaderFW> headers)
+            {
+                return absentHeaderNames == null || absentHeaderNames.stream().noneMatch(name -> headerPresent(headers, name));
             }
         }
 
@@ -5473,6 +5524,7 @@ public final class KafkaFunctions
             private KafkaAckMode ackMode;
             private KafkaKeyFW.Builder keyRW;
             private Array32FW.Builder<KafkaHeaderFW.Builder, KafkaHeaderFW> headersRW;
+            private List<String> absentHeaderNames;
 
             private KafkaProduceDataExMatcherBuilder()
             {
@@ -5545,6 +5597,19 @@ public final class KafkaFunctions
                     keyRW.length(keyRO.capacity())
                          .value(keyRO, 0, keyRO.capacity());
                 }
+
+                return this;
+            }
+
+            public KafkaProduceDataExMatcherBuilder headerNone(
+                String name)
+            {
+                if (absentHeaderNames == null)
+                {
+                    absentHeaderNames = new ArrayList<>();
+                }
+
+                absentHeaderNames.add(name);
 
                 return this;
             }
@@ -5651,7 +5716,14 @@ public final class KafkaFunctions
             private boolean matchHeaders(
                 final KafkaProduceDataExFW produceDataEx)
             {
-                return headersRW == null || headersRW.build().equals(produceDataEx.headers());
+                return (headersRW == null || headersRW.build().equals(produceDataEx.headers())) &&
+                    matchHeaderNone(produceDataEx.headers());
+            }
+
+            private boolean matchHeaderNone(
+                final Array32FW<KafkaHeaderFW> headers)
+            {
+                return absentHeaderNames == null || absentHeaderNames.stream().noneMatch(name -> headerPresent(headers, name));
             }
         }
 
@@ -5690,6 +5762,7 @@ public final class KafkaFunctions
                 private KafkaDeltaFW.Builder deltaRW;
                 private KafkaKeyFW.Builder keyRW;
                 private Array32FW.Builder<KafkaHeaderFW.Builder, KafkaHeaderFW> headersRW;
+                private List<String> absentHeaderNames;
 
                 private KafkaMergedFetchDataExMatcherBuilder()
                 {
@@ -5788,6 +5861,19 @@ public final class KafkaFunctions
                     deltaRW = new KafkaDeltaFW.Builder().wrap(new UnsafeBufferEx(new byte[1024]), 0, 1024);
 
                     deltaRW.type(t -> t.set(KafkaDeltaType.valueOf(delta))).ancestorOffset(ancestorOffset);
+
+                    return this;
+                }
+
+                public KafkaMergedFetchDataExMatcherBuilder headerNone(
+                    String name)
+                {
+                    if (absentHeaderNames == null)
+                    {
+                        absentHeaderNames = new ArrayList<>();
+                    }
+
+                    absentHeaderNames.add(name);
 
                     return this;
                 }
@@ -6000,7 +6086,15 @@ public final class KafkaFunctions
                 private boolean matchHeaders(
                     final KafkaMergedFetchDataExFW mergedFetchDataEx)
                 {
-                    return headersRW == null || headersRW.build().equals(mergedFetchDataEx.headers());
+                    return (headersRW == null || headersRW.build().equals(mergedFetchDataEx.headers())) &&
+                        matchHeaderNone(mergedFetchDataEx.headers());
+                }
+
+                private boolean matchHeaderNone(
+                    final Array32FW<KafkaHeaderFW> headers)
+                {
+                    return absentHeaderNames == null ||
+                        absentHeaderNames.stream().noneMatch(name -> headerPresent(headers, name));
                 }
 
                 private boolean matchFilters(
@@ -6022,6 +6116,7 @@ public final class KafkaFunctions
                 private KafkaKeyFW.Builder keyRW;
                 private KafkaKeyFW.Builder hashKeyRW;
                 private Array32FW.Builder<KafkaHeaderFW.Builder, KafkaHeaderFW> headersRW;
+                private List<String> absentHeaderNames;
 
                 private KafkaMergedProduceDataExMatcherBuilder()
                 {
@@ -6148,6 +6243,19 @@ public final class KafkaFunctions
                     deltaRW = new KafkaDeltaFW.Builder().wrap(new UnsafeBufferEx(new byte[1024]), 0, 1024);
 
                     deltaRW.type(t -> t.set(KafkaDeltaType.valueOf(delta))).ancestorOffset(ancestorOffset);
+
+                    return this;
+                }
+
+                public KafkaMergedProduceDataExMatcherBuilder headerNone(
+                    String name)
+                {
+                    if (absentHeaderNames == null)
+                    {
+                        absentHeaderNames = new ArrayList<>();
+                    }
+
+                    absentHeaderNames.add(name);
 
                     return this;
                 }
@@ -6366,7 +6474,15 @@ public final class KafkaFunctions
                 private boolean matchHeaders(
                     final KafkaMergedProduceDataExFW mergedProduceDataEx)
                 {
-                    return headersRW == null || headersRW.build().equals(mergedProduceDataEx.headers());
+                    return (headersRW == null || headersRW.build().equals(mergedProduceDataEx.headers())) &&
+                        matchHeaderNone(mergedProduceDataEx.headers());
+                }
+
+                private boolean matchHeaderNone(
+                    final Array32FW<KafkaHeaderFW> headers)
+                {
+                    return absentHeaderNames == null ||
+                        absentHeaderNames.stream().noneMatch(name -> headerPresent(headers, name));
                 }
             }
         }
