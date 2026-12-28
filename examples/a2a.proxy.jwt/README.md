@@ -16,9 +16,11 @@ client ─ Bearer ─►│ tcp(7119) → http(jwt) → a2a(server, jwt) → a2a
 | Binding | Kind | Role in this example |
 | --- | --- | --- |
 | `http` | `server` | Authenticates the `Authorization` header with the `authn_jwt` guard, so agent card requests carry the caller's identity |
-| `a2a` | `server` | Authenticates JSON-RPC requests with `options.authorization` and answers `401` for an invalid token |
+| `a2a` | `server` | Authenticates JSON-RPC requests with `options.authorization` and answers `401` for an invalid token; `options.push` delivers push notifications to the caller's webhook |
 | `a2a` | `proxy` | `routes[].guarded` requires `agents:<slug>` for each agent; `options.cache.authorization` is the credential used to fetch the agent cards |
-| `a2a` | `client` | `options.authorization` forwards the caller's own token to the agent as `Authorization: Bearer <token>` |
+| `a2a` | `client` | `options.authorization` forwards the caller's own token to the agent as `Authorization: Bearer <token>`; `options.push` is the callback URL the agent posts task events to |
+| `tcp` | `server` | Listens on port `7129` for the agents' push callbacks |
+| `http` | `server` | Routes each callback by path to the `a2a` client of that agent, without a guard |
 
 ## Authorization model
 
@@ -72,6 +74,27 @@ agent-card -
 SendMessage Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4YW1wbGUifQ...
 ```
 
+## Push notifications
+
+A caller registers a webhook for a task with `CreateTaskPushNotificationConfig`, or inline with `SendMessage`, and
+receives the task events as `POST` requests to that URL. `DeleteTaskPushNotificationConfig` stops them.
+
+Registering and deleting a webhook are calls to the agent like any other, so they follow the same rules: the caller
+needs the agent's scope, a token scoped to the other agent is answered with `403`, and the agent receives the
+caller's own token.
+
+The agent never sees the caller's webhook. The `a2a` client registers its own callback URL with the agent,
+`options.push.url` followed by an id for the registration, and a notification token that only that registration knows.
+The callback arrives on a separate listener that the agents reach, `tcp(7129)`, which has no guard: the agent is not
+a caller and holds no JWT, so the notification token is the only credential on the callback. A callback is accepted
+only if its `:scheme`, `:authority` and `:path` match `options.push.url` and it carries the notification token of an
+existing registration. Anything else is answered with `404`. Zilla forwards each event to the caller's webhook
+with the `x-a2a-notification-token` header set to the token the caller registered.
+
+`options.push.store` keeps the registrations. The `a2a` server delivers to the webhooks through `options.push.exit`
+and `options.push.allow` lists the webhook URLs a caller may register. The `webhook` service lives on a private
+address, so it is listed explicitly.
+
 ## Requirements
 
 - docker compose
@@ -98,9 +121,13 @@ It starts a one-off `verify` container inside the stack that mints the tokens it
 
 - a token scoped to one agent reaches only that agent, and is rejected on the other with `403`
 - a request with no token is answered with `401` and a bare `Bearer realm="a2a"` challenge, and a malformed token with `401`
-- `SendMessage`, `SendStreamingMessage`, `GetTask` and `CancelTask` work with a scoped token
+- `SendMessage`, `SendStreamingMessage`, `GetTask`, `SubscribeToTask` and `CancelTask` work with a scoped token, and the
+  agent sees a subscription close when the caller disconnects
+- a webhook registered with a scoped token receives the task events, and the terminal state, with the registration
+  token, and nothing after the config is deleted; a token scoped to the other agent cannot register one
 - the agent card is served with the agent's scope and refused otherwise
 - each agent received the caller's own JWT and no rejected call reached an agent
+- a callback for an unknown registration is rejected with `404`
 
 To drive the gateway by hand, use the on-demand `client` service. Tokens are signed with the RSA key in
 [private.pem](private.pem), whose public half is in `guards.authn_jwt.options.keys` of
@@ -136,6 +163,23 @@ Read an agent card:
 
 ```bash
 curl -H "authorization: Bearer $JWT_TOKEN" http://localhost:7119/a2a/weather/.well-known/agent-card.json
+```
+
+Start a long-running task, register the `webhook` service for it and read what it received. The agent reports
+progress on a long-running task every second. Use the task `id` from the first reply:
+
+```bash
+curl http://localhost:7119/a2a/weather \
+  -H "authorization: Bearer $JWT_TOKEN" \
+  -H 'content-type: application/json' -H 'accept: application/json' -H 'a2a-version: 1.0' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"m-3","role":"ROLE_USER","parts":[{"text":"work: long running"}]}}}'
+
+curl http://localhost:7119/a2a/weather \
+  -H "authorization: Bearer $JWT_TOKEN" \
+  -H 'content-type: application/json' -H 'accept: application/json' -H 'a2a-version: 1.0' \
+  -d '{"jsonrpc":"2.0","id":1,"method":"CreateTaskPushNotificationConfig","params":{"taskId":"weather-task-1","configId":"hook-1","config":{"url":"http://webhook:8080/hooks/weather","token":"my-secret"}}}'
+
+docker compose exec webhook wget -qO- http://127.0.0.1:8080/received
 ```
 
 [clients/client.mjs](clients/client.mjs) reads the card and calls `SendMessage` and `SendStreamingMessage` for both

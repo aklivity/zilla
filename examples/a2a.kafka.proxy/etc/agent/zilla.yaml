@@ -12,6 +12,9 @@ guards:
           e: AQAB
           alg: RS256
           kid: example
+stores:
+  weather_push_store:
+    type: memory
 bindings:
   west_kafka_a2a_remote_server:
     type: kafka-a2a
@@ -25,6 +28,11 @@ bindings:
           credentials: "Bearer {credentials}"
       topics:
         requests: a2a-requests
+        notifications: a2a-notifications
+      push:
+        authorization:
+          authn_jwt:
+            credentials: "Bearer {credentials}"
     routes:
       - when:
           - reply-to: a2a-replies
@@ -37,7 +45,42 @@ bindings:
       authorization:
         authn_jwt:
           credentials: "Bearer {credentials}"
+      push:
+        url: http://zilla-agent:7129/push/weather
+        store: weather_push_store
+        authorization:
+          authn_jwt:
+            credentials: "Bearer eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4YW1wbGUifQ.eyJzY29wZSI6ImEyYTpwdXNoIiwiaXNzIjoiaHR0cHM6Ly9hdXRoLmV4YW1wbGUuY29tIiwiYXVkIjoiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iLCJleHAiOjQ5NTQxODk4NjF9.YPx2Unk2JL7SRV57b-y1eG_f_yvRKDTUgJ1CORM9CFEvR9oODZeSO7o5k9rNwgXC2Gi49l1FvQMyDG19BG4BqvMGyjglCKRCrgXxVMe_doC9ZYDxRU6zjHdvUtaiMxVLzvs_n_PkXtGwJUT0ShdS_MtfYsEUUjUS2f1DpAvYdJyUbtfQUesBW4jjFE4LfKOY5Mo1dZg1-6YgYwrlI_vUnu6nYAK34Gu-GoyvkNsJd3UKKFasfDGKK5QCjLB6areqiozdRHhh4vFRywMAG0hgOkUdFax9wbLdBNhxWbOHAHUwAYr3BwDBf_BUqmlsnvzmATOzqmAVWOGggriWbTdHJA"
     exit: sys:http_client
+  west_tcp_server:
+    type: tcp
+    kind: server
+    options:
+      host: 0.0.0.0
+      port:
+        - 7129
+    routes:
+      - when:
+          - port: 7129
+        exit: west_http_server
+  west_http_server:
+    type: http
+    kind: server
+    options:
+      authorization:
+        authn_jwt:
+          credentials:
+            headers:
+              authorization: Bearer {credentials}
+    routes:
+      - when:
+          - headers:
+              :authority: zilla-agent:7129
+              :path: /push/weather/*
+        guarded:
+          authn_jwt:
+            - a2a:push
+        exit: west_weather_client
   kafka_cache_client:
     type: kafka
     kind: cache_client

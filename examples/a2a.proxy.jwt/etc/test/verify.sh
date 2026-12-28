@@ -10,6 +10,7 @@ EXIT=0
 ENDPOINT="http://zilla:7119/a2a"
 WEATHER_AGENT="http://weather-agent:8080"
 TRAVEL_AGENT="http://travel-agent:8080"
+WEBHOOK_RECEIVER="http://webhook:8080"
 CLIENTS=/work/clients
 
 echo "# Testing a2a.proxy.jwt"
@@ -43,6 +44,43 @@ card() {
 
 status_of() {
   echo "$1" | head -1 | cut -d' ' -f2
+}
+
+rpc() {
+  # rpc <slug> <token> <method> <params>
+  send "$1" "$2" '{"jsonrpc":"2.0","id":1,"method":"'"$3"'","params":'"$4"'}'
+}
+
+task_of() {
+  echo "$1" | sed -E 's/.*"task":\{"id":"([^"]*)".*/\1/' | tail -1
+}
+
+subscribe() {
+  # subscribe <slug> <token> <task> <seconds> -- streams the subscription and then disconnects
+  curl -sS -i --no-buffer --max-time "$4" -X POST "$ENDPOINT/$1" \
+    -H 'content-type: application/json' -H 'accept: text/event-stream' -H 'a2a-version: 1.0' \
+    -H "authorization: Bearer $2" \
+    -d '{"jsonrpc":"2.0","id":1,"method":"SubscribeToTask","params":{"id":"'"$3"'"}}'
+}
+
+subscription_closed() {
+  # subscription_closed <slug> <task>
+  curl -sS --max-time 10 "http://$1-agent:8080/subscriptions" | grep -q "^closed $2$"
+}
+
+received() {
+  curl -sS --max-time 10 "$WEBHOOK_RECEIVER/received"
+}
+
+deliveries() {
+  # deliveries <task> -- number of notifications the webhook holds for the task
+  received | grep -o "\"taskId\":\"$1\"" | wc -l
+}
+
+delivered() {
+  # delivered <slug> <task> <state> <token> -- a notification for the task in that state arrived with the token
+  OUTPUT=$(received)
+  echo "$OUTPUT" | grep -q "\"path\":\"/hooks/$1\",\"token\":\"$4\",\"body\":{\"statusUpdate\":{\"taskId\":\"$2\",[^}]*\"state\":\"TASK_STATE_$3\""
 }
 
 JWT_WEATHER=$(mint "agents:weather")
@@ -137,6 +175,97 @@ echo "$OUTPUT"
 echo "$OUTPUT" | grep -q "TASK_STATE_CANCELED"
 check $? "CancelTask with a scoped token cancels the task"
 
+# WHEN: a caller subscribes to a working task and disconnects
+# THEN: the agent sees the subscription close and the task keeps working
+OUTPUT=$(send weather "$JWT_WEATHER" '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"m-7","role":"ROLE_USER","parts":[{"text":"work: subscribe"}]}}}')
+SUBSCRIBED_ID=$(task_of "$OUTPUT")
+echo SUBSCRIBED_ID="$SUBSCRIBED_ID"
+
+OUTPUT=$(subscribe weather "$JWT_WEATHER" "$SUBSCRIBED_ID" 3)
+echo "$OUTPUT"
+[ "$(status_of "$OUTPUT")" = "200" ] && echo "$OUTPUT" | grep -q "\"task\":{\"id\":\"$SUBSCRIBED_ID\"" &&
+  echo "$OUTPUT" | grep -q "\"statusUpdate\".*progress"
+check $? "SubscribeToTask with a scoped token streams the task and its progress"
+
+retry_until 10 1 subscription_closed weather "$SUBSCRIBED_ID"
+check $? "the weather agent sees the subscription closed when the caller disconnects"
+
+OUTPUT=$(rpc weather "$JWT_WEATHER" GetTask '{"id":"'"$SUBSCRIBED_ID"'"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q "TASK_STATE_WORKING"
+check $? "the task is still working after the subscriber disconnected"
+
+OUTPUT=$(subscribe weather "$JWT_TRAVEL" "$SUBSCRIBED_ID" 3)
+echo "$OUTPUT"
+[ "$(status_of "$OUTPUT")" = "403" ]
+check $? "a token scoped to agents:travel cannot subscribe to a weather task"
+
+rpc weather "$JWT_WEATHER" CancelTask '{"id":"'"$SUBSCRIBED_ID"'"}' > /dev/null
+
+# WHEN: a caller registers a webhook for a working task
+# THEN: the webhook receives the task events with the registration token until the config is deleted,
+#       and the callback from the agent needs no bearer token of its own
+verify_push() {
+  SLUG=$1
+  TOKEN=$2
+  OTHER=$3
+  WEBHOOK="http://webhook:8080/hooks/$SLUG"
+
+  OUTPUT=$(send "$SLUG" "$TOKEN" '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"m-8","role":"ROLE_USER","parts":[{"text":"work: push"}]}}}')
+  PUSH_TASK=$(task_of "$OUTPUT")
+  echo PUSH_TASK="$PUSH_TASK"
+
+  PARAMS='{"taskId":"'"$PUSH_TASK"'","configId":"hook-1","config":{"url":"'"$WEBHOOK"'","token":"'"$SLUG"'-secret"}}'
+  OUTPUT=$(rpc "$SLUG" "$OTHER" CreateTaskPushNotificationConfig "$PARAMS")
+  echo "$OUTPUT"
+  [ "$(status_of "$OUTPUT")" = "403" ]
+  check $? "a token scoped to the other agent cannot register a push config on a $SLUG task"
+
+  OUTPUT=$(rpc "$SLUG" "$TOKEN" CreateTaskPushNotificationConfig "$PARAMS")
+  echo "$OUTPUT"
+  [ "$(status_of "$OUTPUT")" = "200" ] && echo "$OUTPUT" | grep -q "\"url\":\"$WEBHOOK\"" && ! echo "$OUTPUT" | grep -q '"error"'
+  check $? "CreateTaskPushNotificationConfig with a scoped token registers the $SLUG webhook"
+
+  retry_until 15 1 delivered "$SLUG" "$PUSH_TASK" WORKING "$SLUG-secret"
+  echo "$OUTPUT"
+  check $? "the webhook receives the $SLUG task progress with the registration token"
+
+  OUTPUT=$(rpc "$SLUG" "$TOKEN" DeleteTaskPushNotificationConfig '{"taskId":"'"$PUSH_TASK"'","id":"hook-1"}')
+  echo "$OUTPUT"
+  [ "$(status_of "$OUTPUT")" = "200" ] && ! echo "$OUTPUT" | grep -q '"error"'
+  check $? "DeleteTaskPushNotificationConfig removes the $SLUG webhook"
+
+  sleep 1
+  BEFORE=$(deliveries "$PUSH_TASK")
+  sleep 3
+  AFTER=$(deliveries "$PUSH_TASK")
+  echo BEFORE="$BEFORE" AFTER="$AFTER"
+  [ "$BEFORE" -gt 0 ] && [ "$BEFORE" -eq "$AFTER" ]
+  check $? "the webhook receives nothing more for the $SLUG task after the delete"
+
+  rpc "$SLUG" "$TOKEN" CancelTask '{"id":"'"$PUSH_TASK"'"}' > /dev/null
+
+  OUTPUT=$(send "$SLUG" "$TOKEN" '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"m-9","role":"ROLE_USER","parts":[{"text":"work: inline push"}]},"configuration":{"taskPushNotificationConfig":{"id":"hook-2","url":"'"$WEBHOOK"'","token":"'"$SLUG"'-inline"}}}}')
+  PUSH_TASK=$(task_of "$OUTPUT")
+  echo PUSH_TASK="$PUSH_TASK"
+
+  retry_until 15 1 delivered "$SLUG" "$PUSH_TASK" WORKING "$SLUG-inline"
+  check $? "a push config sent inline with SendMessage delivers the $SLUG task progress"
+
+  rpc "$SLUG" "$TOKEN" CancelTask '{"id":"'"$PUSH_TASK"'"}' > /dev/null
+  retry_until 15 1 delivered "$SLUG" "$PUSH_TASK" CANCELED "$SLUG-inline"
+  check $? "the webhook receives the terminal $SLUG task state"
+}
+
+verify_push weather "$JWT_WEATHER" "$JWT_TRAVEL"
+verify_push travel "$JWT_TRAVEL" "$JWT_WEATHER"
+
+STATUS=$(curl -sS -o /dev/null -w '%{http_code}' -X POST "http://zilla:7129/push/weather/unknown" \
+  -H 'content-type: application/json' -H 'x-a2a-notification-token: unknown' -d '{}')
+echo STATUS="$STATUS"
+[ "$STATUS" = "404" ]
+check $? "a push callback for an unregistered id is rejected with 404"
+
 # WHEN: the agent card is read without a token and with the wrong scope
 OUTPUT=$(card weather "")
 echo "$OUTPUT"
@@ -164,8 +293,11 @@ echo "TRAVEL_REQUESTS=$TRAVEL_REQUESTS"
 echo "$WEATHER_REQUESTS" | grep -q "^SendMessage Bearer $JWT_WEATHER$" &&
   echo "$WEATHER_REQUESTS" | grep -q "^SendStreamingMessage Bearer $JWT_WEATHER$" &&
   echo "$WEATHER_REQUESTS" | grep -q "^GetTask Bearer $JWT_WEATHER$" &&
-  echo "$WEATHER_REQUESTS" | grep -q "^CancelTask Bearer $JWT_WEATHER$"
-check $? "the weather agent received the caller's own JWT on SendMessage, SendStreamingMessage, GetTask and CancelTask"
+  echo "$WEATHER_REQUESTS" | grep -q "^CancelTask Bearer $JWT_WEATHER$" &&
+  echo "$WEATHER_REQUESTS" | grep -q "^SubscribeToTask Bearer $JWT_WEATHER$" &&
+  echo "$WEATHER_REQUESTS" | grep -q "^CreateTaskPushNotificationConfig Bearer $JWT_WEATHER$" &&
+  echo "$WEATHER_REQUESTS" | grep -q "^DeleteTaskPushNotificationConfig Bearer $JWT_WEATHER$"
+check $? "the weather agent received the caller's own JWT on every method, including subscribe and push config"
 
 echo "$TRAVEL_REQUESTS" | grep -q "^SendMessage Bearer $JWT_TRAVEL$"
 check $? "the travel agent received the caller's own JWT"

@@ -1,6 +1,7 @@
 name: ${NAMESPACE:-zilla-a2a-kafka-proxy}
 services:
-  # Edge: authenticates callers and writes each A2A request to Kafka with the caller's credentials
+  # Edge: authenticates callers, writes each A2A request to Kafka with the caller's credentials and delivers
+  # the push notifications the agent side produces to Kafka to the callers' webhooks
   zilla:
     image: ghcr.io/aklivity/zilla:${ZILLA_VERSION:-latest}
     restart: unless-stopped
@@ -27,8 +28,11 @@ services:
         condition: service_healthy
       kafka-init:
         condition: service_completed_successfully
+      webhook:
+        condition: service_healthy
 
-  # Agent side: reads the requests from Kafka, validates the credentials they carry and calls the agent
+  # Agent side: reads the requests from Kafka, validates the credentials they carry and calls the agent; receives
+  # the agent's push notification callbacks on port 7129 and writes them to Kafka
   zilla-agent:
     image: ghcr.io/aklivity/zilla:${ZILLA_VERSION:-latest}
     restart: unless-stopped
@@ -101,6 +105,7 @@ services:
         echo "Creating kafka topic";
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server $${KAFKA_BOOTSTRAP_SERVER} --create --if-not-exists --partitions 4 --topic a2a-requests
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server $${KAFKA_BOOTSTRAP_SERVER} --create --if-not-exists --partitions 4 --topic a2a-replies
+        /opt/kafka/bin/kafka-topics.sh --bootstrap-server $${KAFKA_BOOTSTRAP_SERVER} --create --if-not-exists --partitions 4 --topic a2a-notifications
         echo "Successfully created the following topics:";
         /opt/kafka/bin/kafka-topics.sh --bootstrap-server $${KAFKA_BOOTSTRAP_SERVER} --list --exclude-internal;
 
@@ -114,6 +119,24 @@ services:
       PORT: "8080"
     volumes:
       - ./weather-agent:/app:ro
+    healthcheck:
+      interval: 5s
+      timeout: 3s
+      retries: 15
+      start_period: 5s
+      start_interval: 250ms
+      test: ["CMD", "nc", "-z", "127.0.0.1", "8080"]
+
+  webhook:
+    image: node:20-alpine
+    hostname: webhook
+    restart: unless-stopped
+    working_dir: /app
+    command: ["node", "server.mjs"]
+    environment:
+      PORT: "8080"
+    volumes:
+      - ./webhook:/app:ro
     healthcheck:
       interval: 5s
       timeout: 3s
@@ -151,6 +174,7 @@ services:
       - ../.github/test-lib.sh:/test-lib.sh:ro
       - ./clients:/work/clients
       - ./private.pem:/private.pem:ro
+      - verify-state:/state
     environment:
       FAIL_FAST: "${FAIL_FAST:-1}"
     entrypoint: ["/bin/sh", "-c"]
@@ -173,10 +197,14 @@ services:
     volumes:
       - ./etc/test:/test:ro
       - ../.github/test-lib.sh:/test-lib.sh:ro
+      - verify-state:/state
     environment:
       FAIL_FAST: "${FAIL_FAST:-1}"
       KAFKA_BOOTSTRAP_SERVER: kafka.examples.dev:29092
     entrypoint: ["/bin/sh", "/test/verify-kafka.sh"]
+
+volumes:
+  verify-state:
 
 networks:
   default:
