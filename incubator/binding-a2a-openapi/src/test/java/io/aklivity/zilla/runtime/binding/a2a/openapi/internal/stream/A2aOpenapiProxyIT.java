@@ -224,4 +224,58 @@ public class A2aOpenapiProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.message.config.unsupported/client"})
+    public void shouldRejectSendMessageConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.config.unsupported/client"})
+    public void shouldRejectSendStreamingMessageConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/create.task.push.notification.config.unsupported/client"})
+    public void shouldRejectCreateTaskPushNotificationConfigAsUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/get.task.push.notification.config.unsupported/client"})
+    public void shouldRejectGetTaskPushNotificationConfigAsUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/list.task.push.notification.configs.unsupported/client"})
+    public void shouldRejectListTaskPushNotificationConfigsAsUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/delete.task.push.notification.config.unsupported/client"})
+    public void shouldRejectDeleteTaskPushNotificationConfigAsUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
 }
