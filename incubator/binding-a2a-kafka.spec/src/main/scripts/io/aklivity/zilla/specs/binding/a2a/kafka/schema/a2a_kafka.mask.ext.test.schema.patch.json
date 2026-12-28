@@ -1,0 +1,24 @@
+[
+    {
+        "op": "add",
+        "path": "/$defs/binding-ext/a2a-kafka/options/properties/mask",
+        "value": {
+            "title": "Mask",
+            "type": "object",
+            "properties": {
+                "key": {
+                    "title": "Key",
+                    "type": "string"
+                },
+                "refuse": {
+                    "title": "Refuse",
+                    "type": "string"
+                }
+            },
+            "required": [
+                "key"
+            ],
+            "additionalProperties": false
+        }
+    }
+]

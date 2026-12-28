@@ -26,6 +26,9 @@ bindings:
       authorization:
         test0:
           credentials: "Bearer {credentials}"
+      topics:
+        requests: a2a-requests
+        replies: a2a-replies
       correlation:
         headers:
           operation: x-operation
@@ -34,9 +37,6 @@ bindings:
           reply-to: x-reply-to
           extensions: x-extensions
           credentials: x-credentials
-        topics:
-          requests: a2a-requests
-          replies: a2a-replies
     routes:
       - exit: kafka0
         when:
