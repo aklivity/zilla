@@ -17,11 +17,12 @@ package io.aklivity.zilla.config.binding.a2a;
 import static java.util.function.Function.identity;
 
 import java.util.List;
+import java.util.Map;
 import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.Config;
 
-public final class A2aServerPushConfig extends Config
+public final class A2aServerPushConfig extends Config.Extensible
 {
     public final String exit;
     public final List<String> allow;
@@ -41,8 +42,11 @@ public final class A2aServerPushConfig extends Config
     A2aServerPushConfig(
         String exit,
         List<String> allow,
-        String store)
+        String store,
+        Map<String, Config> extensions,
+        List<Config.Reference> refs)
     {
+        super(extensions, refs);
         this.exit = exit;
         this.allow = allow;
         this.store = store;

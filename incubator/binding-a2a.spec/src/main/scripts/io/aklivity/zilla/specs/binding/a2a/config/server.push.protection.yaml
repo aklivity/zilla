@@ -15,12 +15,19 @@
 
 ---
 name: test
+stores:
+  memory0:
+    type: test
 bindings:
   net0:
     type: a2a
     kind: server
     options:
       push:
-        url: https://gateway.example.com/agents/push
-        path: /agents/push
+        exit: http0
+        allow:
+          - https://*.example.com/hooks/*
+        store: memory0
+        mask:
+          key: k1
     exit: app0

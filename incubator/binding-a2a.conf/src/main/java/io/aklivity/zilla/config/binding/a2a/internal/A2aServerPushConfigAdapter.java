@@ -14,6 +14,8 @@
  */
 package io.aklivity.zilla.config.binding.a2a.internal;
 
+import java.util.List;
+
 import jakarta.json.Json;
 import jakarta.json.JsonArrayBuilder;
 import jakarta.json.JsonObject;
@@ -23,12 +25,22 @@ import jakarta.json.JsonString;
 import io.aklivity.zilla.config.binding.a2a.A2aServerPushConfig;
 import io.aklivity.zilla.config.binding.a2a.A2aServerPushConfigBuilder;
 import io.aklivity.zilla.config.engine.ConfigAdapter;
+import io.aklivity.zilla.config.engine.ConfigExtAdapter;
+import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class A2aServerPushConfigAdapter extends ConfigAdapter<A2aServerPushConfig, JsonObject>
 {
     private static final String EXIT_NAME = "exit";
     private static final String ALLOW_NAME = "allow";
     private static final String STORE_NAME = "store";
+
+    private final List<ConfigExtAdapter<OptionsConfig>> extensions;
+
+    public A2aServerPushConfigAdapter(
+        List<ConfigExtAdapter<OptionsConfig>> extensions)
+    {
+        this.extensions = extensions;
+    }
 
     @Override
     public JsonObject adaptToJson(
@@ -47,6 +59,8 @@ public final class A2aServerPushConfigAdapter extends ConfigAdapter<A2aServerPus
 
         object.add(STORE_NAME, push.store);
 
+        extensions.forEach(extension -> extension.adaptToJson(push, object));
+
         return object.build();
     }
 
@@ -63,6 +77,11 @@ public final class A2aServerPushConfigAdapter extends ConfigAdapter<A2aServerPus
             builder.allow(object.getJsonArray(ALLOW_NAME).getValuesAs(JsonString.class).stream()
                 .map(JsonString::getString)
                 .toList());
+        }
+
+        for (ConfigExtAdapter<OptionsConfig> extension : extensions)
+        {
+            builder = extension.adaptFromJson(object, builder);
         }
 
         return builder.build();

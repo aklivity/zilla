@@ -19,7 +19,7 @@ import java.util.function.Function;
 
 import io.aklivity.zilla.config.engine.ConfigBuilder;
 
-public final class A2aServerPushConfigBuilder<T> extends ConfigBuilder<T, A2aServerPushConfigBuilder<T>>
+public final class A2aServerPushConfigBuilder<T> extends ConfigBuilder.Extensible<T, A2aServerPushConfigBuilder<T>>
 {
     private final Function<A2aServerPushConfig, T> mapper;
 
@@ -64,6 +64,6 @@ public final class A2aServerPushConfigBuilder<T> extends ConfigBuilder<T, A2aSer
     @Override
     public T build()
     {
-        return mapper.apply(new A2aServerPushConfig(exit, allow, store));
+        return mapper.apply(new A2aServerPushConfig(exit, allow, store, extensions(), refs()));
     }
 }
