@@ -262,6 +262,33 @@ public class A2aHttpProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
+        "${app}/get.task.push.notification.config.unsupported/client"})
+    public void shouldRejectGetTaskPushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/list.task.push.notification.configs.unsupported/client"})
+    public void shouldRejectListTaskPushNotificationConfigs() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/delete.task.push.notification.config.unsupported/client"})
+    public void shouldRejectDeleteTaskPushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
         "${app}/get.extended.agent.card.unsupported/client"})
     public void shouldRejectGetExtendedAgentCard() throws Exception
     {
@@ -294,6 +321,24 @@ public class A2aHttpProxyIT
         "${app}/get.item.empty/client",
         "${http}/get.item.empty/server"})
     public void shouldGetEmptyItem() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.message.config.unsupported/client"})
+    public void shouldRejectSendMessageConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.config.unsupported/client"})
+    public void shouldRejectSendStreamingMessageConfig() throws Exception
     {
         k3po.finish();
     }
