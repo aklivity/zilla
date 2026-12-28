@@ -14,8 +14,11 @@
  */
 package io.aklivity.zilla.config.binding.a2a;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Function;
 
+import io.aklivity.zilla.config.engine.Config;
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
 public final class A2aOptionsConfig extends OptionsConfig
@@ -33,12 +36,31 @@ public final class A2aOptionsConfig extends OptionsConfig
         A2aServerPushConfig push,
         A2aClientPushConfig clientPush)
     {
-        super(null, cache != null && cache.discovery != null ? cache.discovery.refs() : null);
+        super(null, refsOf(cache, push));
         this.authorization = authorization;
         this.server = server;
         this.cache = cache;
         this.push = push;
         this.clientPush = clientPush;
+    }
+
+    private static List<Config.Reference> refsOf(
+        A2aCacheConfig cache,
+        A2aServerPushConfig push)
+    {
+        final List<Config.Reference> refs = new ArrayList<>();
+
+        if (cache != null && cache.discovery != null)
+        {
+            refs.addAll(cache.discovery.refs());
+        }
+
+        if (push != null)
+        {
+            refs.addAll(push.refs());
+        }
+
+        return refs;
     }
 
     public static A2aOptionsConfigBuilder<A2aOptionsConfig> builder()

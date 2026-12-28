@@ -659,96 +659,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/push.deliver/client",
-        "${net}/push.deliver/server"})
-    public void shouldPushDeliver() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.deliver.retry/client",
-        "${net}/push.deliver.retry/server"})
-    public void shouldPushDeliverRetry() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.deliver.unreachable/client",
-        "${net}/push.deliver.unreachable/server"})
-    public void shouldPushDeliverUnreachable() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.deliver.ordered/client",
-        "${net}/push.deliver.ordered/server"})
-    public void shouldPushDeliverOrdered() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.deliver.100k/client",
-        "${net}/push.deliver.100k/server"})
-    public void shouldPushDeliver100k() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/create.task.push.notification.config.fanout/client",
-        "${net}/create.task.push.notification.config.fanout/server"})
-    public void shouldCreateTaskPushNotificationConfigFanout() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.deliver.fanout/client",
-        "${net}/push.deliver.fanout/server"})
-    public void shouldPushDeliverFanout() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/create.task.push.notification.config.internal/client",
-        "${net}/create.task.push.notification.config.internal/server"})
-    public void shouldCreateTaskPushNotificationConfigInternal() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/create.task.push.notification.config.delete/client",
-        "${net}/create.task.push.notification.config.delete/server"})
-    public void shouldCreateTaskPushNotificationConfigDelete() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/create.task.push.notification.config.takeover/client",
-        "${net}/create.task.push.notification.config.takeover/server"})
-    public void shouldCreateTaskPushNotificationConfigTakeover() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/create.task.push.notification.config.not.supported/client",
         "${net}/create.task.push.notification.config.not.supported/server"})
     public void shouldCreateTaskPushNotificationConfigNotSupported() throws Exception
@@ -758,18 +668,45 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/get.agent.card.push.unsupported/client",
-        "${net}/get.agent.card.push.unsupported/server"})
-    public void shouldGetAgentCardPushUnsupported() throws Exception
+        "${net}/get.task.push.notification.config.not.supported/client",
+        "${net}/get.task.push.notification.config.not.supported/server"})
+    public void shouldRejectGetTaskPushNotificationConfigNotSupported() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/create.task.push.notification.config.slug/client",
-        "${net}/create.task.push.notification.config.slug/server"})
-    public void shouldCreateTaskPushNotificationConfigSlug() throws Exception
+        "${net}/list.task.push.notification.configs.not.supported/client",
+        "${net}/list.task.push.notification.configs.not.supported/server"})
+    public void shouldRejectListTaskPushNotificationConfigsNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/delete.task.push.notification.config.not.supported/client",
+        "${net}/delete.task.push.notification.config.not.supported/server"})
+    public void shouldRejectDeleteTaskPushNotificationConfigNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/create.task.push.notification.config.protection.refused/client",
+        "${net}/create.task.push.notification.config.protection.refused/server"})
+    public void shouldRejectCreateTaskPushNotificationConfigProtectionRefused() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/get.agent.card.push.unsupported/client",
+        "${net}/get.agent.card.push.unsupported/server"})
+    public void shouldGetAgentCardPushUnsupported() throws Exception
     {
         k3po.finish();
     }
@@ -851,15 +788,6 @@ public class NetworkIT
         "${net}/list.task.push.notification.configs.invalid.page/client",
         "${net}/list.task.push.notification.configs.invalid.page/server"})
     public void shouldListTaskPushNotificationConfigsInvalidPage() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/create.task.push.notification.config.get/client",
-        "${net}/create.task.push.notification.config.get/server"})
-    public void shouldCreateTaskPushNotificationConfigGet() throws Exception
     {
         k3po.finish();
     }
@@ -1118,18 +1046,9 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/push.principal.get.legacy/client",
-        "${net}/push.principal.get.legacy/server"})
-    public void shouldPushPrincipalGetLegacy() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.principal.get.legacy.open/client",
-        "${net}/push.principal.get.legacy.open/server"})
-    public void shouldPushPrincipalGetLegacyOpen() throws Exception
+        "${net}/push.principal.get.unowned/client",
+        "${net}/push.principal.get.unowned/server"})
+    public void shouldPushPrincipalGetUnowned() throws Exception
     {
         k3po.finish();
     }
@@ -1163,9 +1082,9 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/push.principal.create.other/client",
-        "${net}/push.principal.create.other/server"})
-    public void shouldPushPrincipalCreateOther() throws Exception
+        "${net}/push.principal.create.owner/client",
+        "${net}/push.principal.create.owner/server"})
+    public void shouldPushPrincipalCreateOwner() throws Exception
     {
         k3po.finish();
     }
@@ -1175,15 +1094,6 @@ public class NetworkIT
         "${net}/reject.bearer.missing/client",
         "${net}/reject.bearer.missing/server"})
     public void shouldRejectBearerMissing() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/create.task.push.notification.config.secured/client",
-        "${net}/create.task.push.notification.config.secured/server"})
-    public void shouldCreateTaskPushNotificationConfigSecured() throws Exception
     {
         k3po.finish();
     }
@@ -1235,18 +1145,117 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/create.task.push.notification.config.task.not.found/client",
-        "${net}/create.task.push.notification.config.task.not.found/server"})
-    public void shouldRejectCreateTaskPushNotificationConfigTaskNotFound() throws Exception
+        "${net}/push.create.inline.send/client",
+        "${net}/push.create.inline.send/server"})
+    public void shouldPushCreateInlineSend() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/create.task.push.notification.config.subscribe.unsupported/client",
-        "${net}/create.task.push.notification.config.subscribe.unsupported/server"})
-    public void shouldRejectCreateTaskPushNotificationConfigSubscribeUnsupported() throws Exception
+        "${net}/push.create.inline.blocked/client",
+        "${net}/push.create.inline.blocked/server"})
+    public void shouldRejectPushCreateInlineBlocked() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.create.inline.unbuffered/client",
+        "${net}/push.create.inline.unbuffered/server"})
+    public void shouldRejectPushCreateInlineUnbuffered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.create.inline.streaming/client",
+        "${net}/push.create.inline.streaming/server"})
+    public void shouldPushCreateInlineStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.delete.downstream.fails/client",
+        "${net}/push.delete.downstream.fails/server"})
+    public void shouldRejectPushDeleteWhenDownstreamFails() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/create.task.push.notification.config.token.only/client",
+        "${net}/create.task.push.notification.config.token.only/server"})
+    public void shouldCreateTaskPushNotificationConfigTokenOnly() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/create.task.push.notification.config.slug/client",
+        "${net}/create.task.push.notification.config.slug/server"})
+    public void shouldCreateTaskPushNotificationConfigSlug() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.event.slug/client",
+        "${net}/push.event.slug/server"})
+    public void shouldPushEventSlug() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.event.delivered/client",
+        "${net}/push.event.delivered/server"})
+    public void shouldPushEventDelivered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.event.fragmented/client",
+        "${net}/push.event.fragmented/server"})
+    public void shouldPushEventFragmented() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.event.unprotected/client",
+        "${net}/push.event.unprotected/server"})
+    public void shouldRejectPushEventUnprotected() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.event.unregistered/client",
+        "${net}/push.event.unregistered/server"})
+    public void shouldRejectPushEventUnregistered() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/push.event.oversized/client",
+        "${net}/push.event.oversized/server"})
+    public void shouldRejectPushEventOversized() throws Exception
     {
         k3po.finish();
     }
@@ -1256,24 +1265,6 @@ public class NetworkIT
         "${net}/push.principal.create.denied/client",
         "${net}/push.principal.create.denied/server"})
     public void shouldRejectPushPrincipalCreateDenied() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/create.task.push.notification.config.joined.denied/client",
-        "${net}/create.task.push.notification.config.joined.denied/server"})
-    public void shouldRejectCreateTaskPushNotificationConfigJoinedDenied() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.deliver.secured/client",
-        "${net}/push.deliver.secured/server"})
-    public void shouldDeliverPushSecured() throws Exception
     {
         k3po.finish();
     }
@@ -1307,153 +1298,63 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/send.message.inline.push/client",
-        "${net}/send.message.inline.push/server"})
-    public void shouldSendMessageInlinePush() throws Exception
+        "${net}/push.webhook.delivered/client",
+        "${net}/push.webhook.delivered/server"})
+    public void shouldPushWebhookDelivered() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/send.message.inline.push.split/client",
-        "${net}/send.message.inline.push.split/server"})
-    public void shouldSendMessageInlinePushSplit() throws Exception
+        "${net}/push.webhook.fragmented/client",
+        "${net}/push.webhook.fragmented/server"})
+    public void shouldPushWebhookFragmented() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/send.message.inline.push.empty/client",
-        "${net}/send.message.inline.push.empty/server"})
-    public void shouldSendMessageInlinePushEmpty() throws Exception
+        "${net}/push.webhook.token/client",
+        "${net}/push.webhook.token/server"})
+    public void shouldPushWebhookToken() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/send.message.inline.push.message.only/client",
-        "${net}/send.message.inline.push.message.only/server"})
-    public void shouldSendMessageInlinePushMessageOnly() throws Exception
+        "${net}/push.webhook.retry/client",
+        "${net}/push.webhook.retry/server"})
+    public void shouldPushWebhookRetry() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/send.message.inline.push.secured/client",
-        "${net}/send.message.inline.push.secured/server"})
-    public void shouldSendMessageInlinePushSecured() throws Exception
+        "${net}/push.webhook.exhausted/client",
+        "${net}/push.webhook.exhausted/server"})
+    public void shouldPushWebhookExhausted() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/send.message.inline.push.too.large/client",
-        "${net}/send.message.inline.push.too.large/server"})
-    public void shouldRejectSendMessageInlinePushTooLarge() throws Exception
+        "${net}/push.event.terminal/client",
+        "${net}/push.event.terminal/server"})
+    public void shouldPushEventTerminal() throws Exception
     {
         k3po.finish();
     }
 
     @Test
     @Specification({
-        "${net}/send.streaming.message.inline.push/client",
-        "${net}/send.streaming.message.inline.push/server"})
-    public void shouldSendStreamingMessageInlinePush() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/send.message.push.large/client",
-        "${net}/send.message.push.large/server"})
-    public void shouldSendMessagePushLarge() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.reopen.caller.deleted/client",
-        "${net}/push.reopen.caller.deleted/server"})
-    public void shouldPushReopenCallerDeleted() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/send.message.inline.push.blocked/client",
-        "${net}/send.message.inline.push.blocked/server"})
-    public void shouldSendMessageInlinePushBlocked() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/send.message.inline.push.invalid/client",
-        "${net}/send.message.inline.push.invalid/server"})
-    public void shouldSendMessageInlinePushInvalid() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/send.message.inline.push.subscribe.denied/client",
-        "${net}/send.message.inline.push.subscribe.denied/server"})
-    public void shouldSendMessageInlinePushSubscribeDenied() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/send.message.inline.push.terminal/client",
-        "${net}/send.message.inline.push.terminal/server"})
-    public void shouldSendMessageInlinePushTerminal() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/send.message.inline.push.terminal.failed/client",
-        "${net}/send.message.inline.push.terminal.failed/server"})
-    public void shouldSendMessageInlinePushTerminalFailed() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/send.message.inline.push.terminal.working/client",
-        "${net}/send.message.inline.push.terminal.working/server"})
-    public void shouldSendMessageInlinePushTerminalWorking() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/send.streaming.message.inline.push.terminal/client",
-        "${net}/send.streaming.message.inline.push.terminal/server"})
-    public void shouldSendStreamingMessageInlinePushTerminal() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/push.deliver.snapshot/client",
-        "${net}/push.deliver.snapshot/server"})
-    public void shouldPushDeliverSnapshot() throws Exception
+        "${net}/push.webhook.terminal/client",
+        "${net}/push.webhook.terminal/server"})
+    public void shouldPushWebhookTerminal() throws Exception
     {
         k3po.finish();
     }

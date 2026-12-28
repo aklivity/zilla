@@ -33,6 +33,7 @@ public class SchemaTest
         .schemaPatch("io/aklivity/zilla/specs/engine/schema/guard/test.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/engine/schema/store/test.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/binding/a2a/schema/a2a.schema.patch.json")
+        .schemaPatch("io/aklivity/zilla/specs/binding/a2a/schema/a2a.push.protection.ext.test.schema.patch.json")
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config");
 
     @Test
@@ -344,12 +345,6 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectServerPushRemoved()
-    {
-        schema.validate("server.push.removed.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
     public void shouldRejectClientPushRemoved()
     {
         schema.validate("client.push.removed.invalid.yaml");
@@ -365,12 +360,6 @@ public class SchemaTest
     public void shouldRejectServerRoutes()
     {
         schema.validate("server.routes.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
-    public void shouldRejectServerUrlRemoved()
-    {
-        schema.validate("server.url.removed.invalid.yaml");
     }
 
     @Test
@@ -451,5 +440,19 @@ public class SchemaTest
         JsonObject config = schema.validate("proxy.discovery.limit.yaml");
 
         assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateServerPushProtection()
+    {
+        JsonObject config = schema.validate("server.push.protection.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerPushProtectionKeyMissing()
+    {
+        schema.validate("server.push.protection.key.missing.invalid.yaml");
     }
 }

@@ -37,7 +37,7 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
 
     private final A2aAuthorizationConfigAdapter authorization = new A2aAuthorizationConfigAdapter();
     private final A2aCacheConfigAdapter cache;
-    private final A2aServerPushConfigAdapter push = new A2aServerPushConfigAdapter();
+    private final A2aServerPushConfigAdapter push;
     private final A2aClientPushConfigAdapter clientPush = new A2aClientPushConfigAdapter();
 
     public A2aOptionsConfigAdapter()
@@ -49,6 +49,7 @@ public final class A2aOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, 
         List<ConfigExtAdapter<OptionsConfig>> extensions)
     {
         this.cache = new A2aCacheConfigAdapter(extensions);
+        this.push = new A2aServerPushConfigAdapter(extensions);
     }
 
     @Override

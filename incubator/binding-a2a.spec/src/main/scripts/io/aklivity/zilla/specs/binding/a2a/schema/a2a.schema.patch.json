@@ -58,33 +58,7 @@
                                     {
                                         "push":
                                         {
-                                            "title": "Push",
-                                            "type": "object",
-                                            "properties":
-                                            {
-                                                "exit":
-                                                {
-                                                    "title": "Exit",
-                                                    "type": "string"
-                                                },
-                                                "allow":
-                                                {
-                                                    "title": "Allow",
-                                                    "type": "array",
-                                                    "items":
-                                                    {
-                                                        "type": "string"
-                                                    },
-                                                    "minItems": 1
-                                                },
-                                                "store":
-                                                {
-                                                    "title": "Store",
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "required": [ "exit", "store" ],
-                                            "additionalProperties": false
+                                            "$ref": "#/$defs/binding-ext/a2a/push/server"
                                         },
                                         "authorization":
                                         {
@@ -495,6 +469,39 @@
         "path": "/$defs/binding-ext/a2a",
         "value":
         {
+            "push":
+            {
+                "server":
+                {
+                    "title": "Push",
+                    "type": "object",
+                    "properties":
+                    {
+                        "exit":
+                        {
+                            "title": "Exit",
+                            "type": "string"
+                        },
+                        "allow":
+                        {
+                            "title": "Allow",
+                            "type": "array",
+                            "items":
+                            {
+                                "type": "string"
+                            },
+                            "minItems": 1
+                        },
+                        "store":
+                        {
+                            "title": "Store",
+                            "type": "string"
+                        }
+                    },
+                    "required": [ "exit", "store" ],
+                    "additionalProperties": false
+                }
+            },
             "indexes":
             {
                 "type": "object",

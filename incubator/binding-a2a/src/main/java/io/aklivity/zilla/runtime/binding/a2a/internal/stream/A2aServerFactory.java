@@ -37,6 +37,7 @@ import java.net.URLDecoder;
 import java.net.URLEncoder;
 import java.time.Duration;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.Consumer;
@@ -67,8 +68,9 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aAuthorizationRes
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aRouteConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aTarget;
-import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushDeletion;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushProtectionFactory;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistration;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushScopedId;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.OctetsFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBearerError;
@@ -147,8 +149,6 @@ public final class A2aServerFactory implements A2aStreamFactory
     private static final String STATUS_405 = "405";
     private static final String STATUS_502 = "502";
     private static final String STATUS_413 = "413";
-    private static final byte[] INLINE_PUSH_NEUTRAL = "null".getBytes(UTF_8);
-    private static final byte INLINE_PUSH_BLANK = ' ';
 
     private static final String JSON_RPC_VERSION = "2.0";
     private static final String JSON_RPC_RESULT_PREFIX = "{\"jsonrpc\":\"2.0\",\"id\":";
@@ -218,8 +218,6 @@ public final class A2aServerFactory implements A2aStreamFactory
     private final A2aServerDecoder decodeJsonRpcMethod = this::decodeJsonRpcMethod;
     private final A2aServerDecoder decodeJsonRpcParamsStart = this::decodeJsonRpcParamsStart;
     private final A2aServerDecoder decodeJsonRpcParamsStream = this::decodeJsonRpcParamsStream;
-    private final A2aServerDecoder decodeJsonRpcParamsInlineStart = this::decodeJsonRpcParamsInlineStart;
-    private final A2aServerDecoder decodeJsonRpcParamsInline = this::decodeJsonRpcParamsInline;
     private final A2aServerDecoder decodeJsonRpcParamsBuffer = this::decodeJsonRpcParamsBuffer;
     private final A2aServerDecoder decodeJsonRpcParamsEnd = this::decodeJsonRpcParamsEnd;
     private final A2aServerDecoder decodeJsonRpcEnd = this::decodeJsonRpcEnd;
@@ -237,6 +235,7 @@ public final class A2aServerFactory implements A2aStreamFactory
     private final A2aReplyEnd endReplyEvents = this::endReplyEvents;
     private final A2aReplyEnd endReplyTranslated = this::endReplyTranslated;
     private final A2aReplyEnd endReplyPushRegistered = this::endReplyPushRegistered;
+    private final A2aReplyEnd endReplyPushDeleted = this::endReplyPushDeleted;
 
     private final A2aServerStart startRpc = this::startRpc;
     private final A2aServerStart startCard = this::startCard;
@@ -244,6 +243,7 @@ public final class A2aServerFactory implements A2aStreamFactory
     private final A2aConfiguration config;
     private final Long2ObjectHashMap<A2aBindingConfig> bindings;
     private final A2aServerPushFactory push;
+    private final A2aPushProtectionFactory protection;
 
     public A2aServerFactory(
         A2aConfiguration config,
@@ -270,6 +270,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         this.decodeMax = decodePool.slotCapacity();
         this.encodeMax = encodePool.slotCapacity();
         this.bindings = new Long2ObjectHashMap<>();
+        this.protection = new A2aPushProtectionFactory();
         this.push = new A2aServerPushFactory(this, config, context);
     }
 
@@ -277,10 +278,9 @@ public final class A2aServerFactory implements A2aStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        final A2aBindingConfig attached = new A2aBindingConfig(binding, context);
+        final A2aBindingConfig attached = new A2aBindingConfig(binding, context, protection);
 
         bindings.put(binding.id, attached);
-        push.attach(attached);
     }
 
     @Override
@@ -288,7 +288,6 @@ public final class A2aServerFactory implements A2aStreamFactory
         long bindingId)
     {
         bindings.remove(bindingId);
-        push.detach(bindingId);
     }
 
     @Override
@@ -320,9 +319,14 @@ public final class A2aServerFactory implements A2aStreamFactory
         MessageConsumer newStream = null;
 
         final A2aBindingConfig binding = bindings.get(routedId);
-        final A2aRouteConfig route = binding != null ? binding.resolve(authorization) : null;
+        final A2aBeginExFW a2aBeginEx = pushNotificationOf(begin);
+        final A2aRouteConfig route = binding != null && a2aBeginEx == null ? binding.resolve(authorization) : null;
 
-        if (route != null)
+        if (binding != null && a2aBeginEx != null)
+        {
+            newStream = push.newStream(binding, sender, begin, a2aBeginEx);
+        }
+        else if (route != null)
         {
             final long traceId = begin.traceId();
             final HttpBeginExFW httpBeginEx = begin.extension().get(httpBeginExRO::wrap);
@@ -390,6 +394,19 @@ public final class A2aServerFactory implements A2aStreamFactory
         }
 
         return newStream;
+    }
+
+    private A2aBeginExFW pushNotificationOf(
+        BeginFW begin)
+    {
+        final OctetsFW extension = begin.extension();
+        final A2aBeginExFW beginEx = extension.sizeof() > 0
+            ? a2aBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit())
+            : null;
+
+        return beginEx != null && beginEx.typeId() == a2aTypeId && beginEx.kind() == A2aBeginExFW.KIND_PUSH_NOTIFICATION
+            ? beginEx
+            : null;
     }
 
     private static String header(
@@ -735,8 +752,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             server.decodedSkipObjectDepth = 1;
 
             if (server.operation.message() && !server.binding.consent() &&
-                (server.binding.pushSupported() || server.request.contentLength() < 0 ||
-                    server.request.contentLength() > decodeMax))
+                (server.request.contentLength() < 0 || server.request.contentLength() > decodeMax))
             {
                 server.onDecodeMessageParams(traceId, authorization);
                 server.decoder = decodeJsonRpcParamsStream;
@@ -781,9 +797,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     server.decodedSkipObjectDepth == server.decodedConfigurationDepth + 1 &&
                     inlinePushKey(server.decodedKey))
                 {
-                    server.decodedInlineFrom = (int) parser.getLocation().getStreamOffset() - 1;
-                    server.decodedInlineCaptured = server.decodedInlineFrom;
-                    server.decoder = decodeJsonRpcParamsInlineStart;
+                    server.onDecodeInlinePushUnbuffered(traceId, authorization);
                 }
             }
             else if (event == JsonParser.Event.END_OBJECT)
@@ -809,104 +823,9 @@ public final class A2aServerFactory implements A2aStreamFactory
             }
         }
 
-        server.decodeParams(traceId, authorization, buffer, offset, server.decodedInlineFrom != 0 &&
-            server.decoder == decodeJsonRpcParamsInlineStart
-            ? server.decodedInlineFrom
-            : (int) parser.getLocation().getStreamOffset());
-
-        return offset + server.decodedParamsProgress - server.decodedParserProgress;
-    }
-
-    private int decodeJsonRpcParamsInlineStart(
-        A2aServer server,
-        long traceId,
-        long authorization,
-        long budgetId,
-        int reserved,
-        DirectBufferEx buffer,
-        int offset,
-        int progress,
-        int limit)
-    {
-        final JsonParser parser = server.decodableJson;
-        int forwardLimit = server.decodedInlineFrom;
-
-        if (parser.hasNext())
-        {
-            final JsonParser.Event event = parser.next();
-
-            if (event == JsonParser.Event.END_OBJECT)
-            {
-                server.decodedSkipObjectDepth--;
-                forwardLimit = (int) parser.getLocation().getStreamOffset();
-                server.decodedInlineFrom = 0;
-                server.decodedInlineCaptured = 0;
-                server.decoder = decodeJsonRpcParamsStream;
-            }
-            else
-            {
-                server.decodedKey = parser.getString();
-                server.decoder = decodeJsonRpcParamsInline;
-                forwardLimit = (int) parser.getLocation().getStreamOffset();
-                server.captureInline(traceId, authorization, buffer, offset, forwardLimit);
-                buffer = server.rebindDecodeSlot(buffer);
-            }
-        }
-
         if (server.decoder != decodeIgnore)
         {
-            server.decodeParams(traceId, authorization, buffer, offset, forwardLimit);
-        }
-
-        return offset + server.decodedParamsProgress - server.decodedParserProgress;
-    }
-
-    private int decodeJsonRpcParamsInline(
-        A2aServer server,
-        long traceId,
-        long authorization,
-        long budgetId,
-        int reserved,
-        DirectBufferEx buffer,
-        int offset,
-        int progress,
-        int limit)
-    {
-        final JsonParser parser = server.decodableJson;
-        final int configurationDepth = server.decodedConfigurationDepth;
-
-        while (parser.hasNext() && server.decoder == decodeJsonRpcParamsInline)
-        {
-            final JsonParser.Event event = parser.next();
-            if (event == JsonParser.Event.START_OBJECT)
-            {
-                server.decodedSkipObjectDepth++;
-            }
-            else if (event == JsonParser.Event.END_OBJECT)
-            {
-                server.decodedSkipObjectDepth--;
-                if (server.decodedSkipObjectDepth == configurationDepth)
-                {
-                    server.decodedInlineTo = (int) parser.getLocation().getStreamOffset();
-                    server.decoder = decodeJsonRpcParamsStream;
-                }
-            }
-        }
-
-        final int parsed = (int) parser.getLocation().getStreamOffset();
-
-        server.captureInline(traceId, authorization, buffer, offset, parsed);
-        buffer = server.rebindDecodeSlot(buffer);
-
-        if (server.decoder != decodeIgnore && server.decodedInlineTo != 0)
-        {
-            server.onDecodeInlineConfig(traceId, authorization);
-            buffer = server.rebindDecodeSlot(buffer);
-        }
-
-        if (server.decoder != decodeIgnore)
-        {
-            server.decodeParams(traceId, authorization, buffer, offset, parsed);
+            server.decodeParams(traceId, authorization, buffer, offset, (int) parser.getLocation().getStreamOffset());
         }
 
         return offset + server.decodedParamsProgress - server.decodedParserProgress;
@@ -928,7 +847,7 @@ public final class A2aServerFactory implements A2aStreamFactory
     private static boolean inlinePushKey(
         String key)
     {
-        return "taskPushNotificationConfig".equals(key) || "pushNotificationConfig".equals(key);
+        return "taskPushNotificationConfig".equals(key);
     }
 
     private int decodeJsonRpcParamsEnd(
@@ -1077,8 +996,10 @@ public final class A2aServerFactory implements A2aStreamFactory
 
         private A2aOperation operation;
         private A2aPushRegistration pushRegistration;
-        private Runnable pushProceed;
-        private A2aPushDeletion pushDeletion;
+        private A2aPushRegistration pushDeletion;
+        private A2aPushRegistration pushIntent;
+        private String pushReplaced;
+        private String pushCorrelation;
 
         private long initialSeq;
         private long initialAck;
@@ -1111,11 +1032,6 @@ public final class A2aServerFactory implements A2aStreamFactory
         private int decodedSkipObjectDepth;
         private String decodedKey;
         private int decodedConfigurationDepth;
-        private int decodedInlineFrom;
-        private int decodedInlineTo;
-        private int decodedInlineCaptured;
-        private int inlineSlot = NO_SLOT;
-        private int inlineSlotOffset;
         private A2aPushRegistration inlinePush;
 
         private A2aStream stream;
@@ -1286,7 +1202,6 @@ public final class A2aServerFactory implements A2aStreamFactory
                 }
 
                 cleanupDecodeSlot();
-                cleanupInline();
                 state = StreamState.closeInitial(state);
 
                 if (stream != null)
@@ -1457,25 +1372,6 @@ public final class A2aServerFactory implements A2aStreamFactory
             }
         }
 
-        private void onPushFailed(
-            long traceId,
-            long authorization,
-            A2aServerPushFactory.A2aPushFailure failure)
-        {
-            if (!StreamState.replyClosed(state))
-            {
-                if (failure.resetEx() != null)
-                {
-                    doEncodeReset(traceId, authorization,
-                        a2aResetExRO.tryWrap(new UnsafeBufferEx(failure.resetEx()), 0, failure.resetEx().length));
-                }
-                else
-                {
-                    doEncodeResponseError(traceId, authorization, failure.code(), failure.message(), idOrNull());
-                }
-            }
-        }
-
         private String idOrNull()
         {
             return decodedId != null ? decodedId : JSON_RPC_ID_NULL;
@@ -1493,6 +1389,16 @@ public final class A2aServerFactory implements A2aStreamFactory
             stream.doAppBegin(traceId, authorization, beginEx(null, contentLength));
         }
 
+        private void onDecodeInlinePushUnbuffered(
+            long traceId,
+            long authorization)
+        {
+            decoder = decodeIgnore;
+            doEncodeResponseStatus(traceId, authorization, STATUS_413);
+            stream.doAppReset(traceId, authorization);
+            stream.doAppAbort(traceId, authorization);
+        }
+
         private void decodeParams(
             long traceId,
             long authorization,
@@ -1500,150 +1406,13 @@ public final class A2aServerFactory implements A2aStreamFactory
             int offset,
             int parsed)
         {
-            if (parsed > decodedParamsProgress && decodedInlineFrom != 0 && parsed > decodedInlineFrom)
-            {
-                decodeNeutralizedParams(traceId, authorization, buffer, offset, parsed);
-            }
-            else if (parsed > decodedParamsProgress)
+            if (parsed > decodedParamsProgress)
             {
                 final int decodedOffset = offset + decodedParamsProgress - decodedParserProgress;
                 final int decodedLimit = offset + parsed - decodedParserProgress;
                 final int decodedProgress = stream.doAppData(traceId, authorization, buffer, decodedOffset, decodedLimit);
 
                 decodedParamsProgress = decodedProgress - offset + decodedParserProgress;
-            }
-        }
-
-        private void decodeNeutralizedParams(
-            long traceId,
-            long authorization,
-            DirectBufferEx buffer,
-            int offset,
-            int parsed)
-        {
-            int forwarded = 1;
-
-            while (decodedParamsProgress < parsed && forwarded > 0)
-            {
-                final int from = decodedParamsProgress;
-                final int length = Math.min(parsed - from, codecBuffer.capacity());
-                final int blankTo = Math.min(from + length, decodedInlineTo != 0 ? decodedInlineTo : Integer.MAX_VALUE);
-
-                codecBuffer.putBytes(0, buffer, offset + from - decodedParserProgress, length);
-
-                for (int at = Math.max(from, decodedInlineFrom); at < blankTo; at++)
-                {
-                    final int index = at - decodedInlineFrom;
-                    codecBuffer.putByte(at - from,
-                        index < INLINE_PUSH_NEUTRAL.length ? INLINE_PUSH_NEUTRAL[index] : INLINE_PUSH_BLANK);
-                }
-
-                forwarded = stream.doAppData(traceId, authorization, codecBuffer, 0, length);
-                decodedParamsProgress += forwarded;
-
-                if (forwarded < length)
-                {
-                    forwarded = 0;
-                }
-            }
-
-            if (decodedInlineTo != 0 && decodedParamsProgress >= decodedInlineTo)
-            {
-                decodedInlineFrom = 0;
-                decodedInlineTo = 0;
-                decodedInlineCaptured = 0;
-            }
-        }
-
-        private DirectBufferEx rebindDecodeSlot(
-            DirectBufferEx buffer)
-        {
-            return decodeSlot != NO_SLOT ? decodePool.buffer(decodeSlot) : buffer;
-        }
-
-        private void captureInline(
-            long traceId,
-            long authorization,
-            DirectBufferEx buffer,
-            int offset,
-            int upto)
-        {
-            final int length = upto - decodedInlineCaptured;
-
-            if (length > 0)
-            {
-                if (inlineSlot == NO_SLOT)
-                {
-                    inlineSlot = decodePool.acquire(initialId);
-                }
-
-                if (inlineSlot == NO_SLOT || inlineSlotOffset + length > decodeMax)
-                {
-                    cleanupInline();
-                    decoder = decodeIgnore;
-                    doEncodeResponseStatus(traceId, authorization, STATUS_413);
-                    stream.doAppReset(traceId, authorization);
-                    stream.doAppAbort(traceId, authorization);
-                }
-                else
-                {
-                    codecBuffer.putBytes(0, buffer, offset + decodedInlineCaptured - decodedParserProgress, length);
-                    decodePool.buffer(inlineSlot).putBytes(inlineSlotOffset, codecBuffer, 0, length);
-                    inlineSlotOffset += length;
-                    decodedInlineCaptured = upto;
-                }
-            }
-        }
-
-        private void onDecodeInlineConfig(
-            long traceId,
-            long authorization)
-        {
-            JsonObject config = null;
-
-            if (inlineSlot != NO_SLOT)
-            {
-                try
-                {
-                    final DirectBufferInputStreamEx input = new DirectBufferInputStreamEx();
-                    input.wrap(decodePool.buffer(inlineSlot), 0, inlineSlotOffset);
-                    config = Json.createReader(input).readObject();
-                }
-                catch (JsonException | IllegalStateException ex)
-                {
-                    config = null;
-                }
-            }
-
-            cleanupInline();
-
-            final String webhook = config != null ? config.getString("url", null) : null;
-            final String configId = config != null ? config.getString("id", supplyPushId.get()) : null;
-
-            if (decoder == decodeIgnore)
-            {
-                inlinePush = null;
-            }
-            else if (pushRegisterable(webhook, configId))
-            {
-                final JsonObject authentication = config.get("authentication") instanceof JsonObject object ? object : null;
-
-                inlinePush = new A2aPushRegistration(
-                    request.agent(),
-                    null,
-                    configId,
-                    webhook,
-                    config.getString("token", null),
-                    authentication != null ? authentication.getString("scheme", null) : null,
-                    authentication != null ? authentication.getString("credentials", null) : null,
-                    binding.identity(this.authorization),
-                    binding.callerCredentials(this.authorization));
-            }
-            else
-            {
-                onDecodeInvalidParams(traceId, authorization);
-                stream.doAppReset(traceId, authorization);
-                stream.doAppAbort(traceId, authorization);
             }
         }
 
@@ -1666,21 +1435,23 @@ public final class A2aServerFactory implements A2aStreamFactory
                 final A2aPushRegistration inline = inlinePush;
 
                 inlinePush = null;
-                push.create(binding, new A2aPushRegistration(inline.agent(), taskId, inline.configId(), inline.webhook(),
-                        inline.token(), inline.scheme(), inline.credentials(), inline.principal(), inline.caller()),
-                    authorization, resolvedId, Runnable::run, () -> {}, failure -> {}, true);
+                pushIntent = null;
+                push.learn(binding, new A2aPushRegistration(inline.agent(), taskId, inline.configId(), inline.scopedConfigId(),
+                    inline.webhook(), inline.token(), inline.scheme(), inline.credentials(), inline.principal()),
+                    ignored -> {});
             }
         }
 
-        private void cleanupInline()
+        private void discardPushIntent()
         {
-            if (inlineSlot != NO_SLOT)
+            if (pushIntent != null)
             {
-                decodePool.release(inlineSlot);
-                inlineSlot = NO_SLOT;
-            }
+                final A2aPushRegistration intent = pushIntent;
 
-            inlineSlotOffset = 0;
+                pushIntent = null;
+                inlinePush = null;
+                push.discard(binding, intent, pushReplaced, ignored -> {});
+            }
         }
 
         private void onDecodeParams(
@@ -1726,8 +1497,15 @@ public final class A2aServerFactory implements A2aStreamFactory
                 ? pushRegistrationOf(routed, params)
                 : null;
 
+            final JsonObject inline = routed != null && operation.message() && binding.pushSupported()
+                ? inlinePushConfigOf(params)
+                : null;
+
+            final boolean inlineInvalid = inline != null && (messageIdOf(params) == null ||
+                !pushRegisterable(inline.getString("url", null), inline.getString("id", supplyPushId.get())));
+
             if (routed == null || operation == A2aOperation.CREATE_TASK_PUSH_NOTIFICATION_CONFIG &&
-                !(registration != null && pushRegisterable(registration.webhook(), registration.configId())))
+                !(registration != null && pushRegisterable(registration.webhook(), registration.configId())) || inlineInvalid)
             {
                 onDecodeInvalidParams(traceId, authorization);
             }
@@ -1737,33 +1515,34 @@ public final class A2aServerFactory implements A2aStreamFactory
             }
             else if (operation.pushConfigRead() && binding.pushSupported())
             {
-                onDecodePushRead(traceId, authorization, routed.taskId(),
-                    routed.body() instanceof JsonObject body ? body : params);
+                onDecodePushRead(traceId, authorization, routed.taskId(), params);
             }
             else
             {
                 byte[] body = null;
+                final A2aPushRegistration inlineRegistration = inline != null ? inlinePushRegistrationOf(params, inline) : null;
+
                 if (registration != null)
                 {
-                    body = Json.createObjectBuilder().add("id", routed.taskId()).build().toString().getBytes(UTF_8);
+                    body = Json.createObjectBuilder(params)
+                        .add("configId", registration.scopedConfigId())
+                        .add("config", JsonValue.EMPTY_JSON_OBJECT)
+                        .build()
+                        .toString()
+                        .getBytes(UTF_8);
+                }
+                else if (inlineRegistration != null)
+                {
+                    body = withoutInlinePush(params, inlineRegistration.scopedConfigId()).toString().getBytes(UTF_8);
                 }
                 else if (operation.content() && params != null)
                 {
-                    if (routed.body() != null)
-                    {
-                        body = routed.body().toString().getBytes(UTF_8);
-                    }
-                    else
-                    {
-                        body = new byte[end - start];
-                        buffer.getBytes(start, body);
-                    }
+                    body = new byte[end - start];
+                    buffer.getBytes(start, body);
                 }
 
                 pushRegistration = registration;
-                pushDeletion = operation == A2aOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG && binding.pushSupported()
-                    ? pushDeletionOf(routed, params)
-                    : null;
+                inlinePush = inlineRegistration;
 
                 final byte[] content = body;
                 final Runnable forward = () ->
@@ -1774,22 +1553,65 @@ public final class A2aServerFactory implements A2aStreamFactory
                 };
                 this.forward = forward;
 
-                final String taskId = binding.consent() && pushDeletion == null
+                final String taskId = binding.consent() && !operation.pushConfig()
                     ? syntheticCandidateOf(routed, params)
                     : null;
 
-                if (registration != null)
+                if (registration != null || inlinePush != null)
                 {
                     decoder = decodeIgnore;
-                    push.create(binding, registration, authorization, resolvedId,
-                        proceed ->
+                    pushIntent = registration != null ? registration : inlinePush;
+                    pushCorrelation = pushIntent.scopedConfigId();
+                    push.register(binding, pushIntent,
+                        () ->
                         {
-                            this.pushProceed = proceed;
-                            forward.run();
+                            pushIntent = null;
+                            inlinePush = null;
+                            doEncodeResponseError(traceId, authorization, A2aError.TASK_NOT_FOUND.code(), null, idOrNull());
                         },
-                        () -> doEncodeResult(traceId, authorization, A2aServerPushFactory.configOf(registration)),
-                        failure -> onPushFailed(traceId, authorization, failure),
-                        false);
+                        replaced -> pushReplaced = replaced,
+                        error ->
+                        {
+                            if (error == null)
+                            {
+                                forward.run();
+                            }
+                            else
+                            {
+                                pushIntent = null;
+                                inlinePush = null;
+                                doEncodeResponseError(traceId, authorization, A2aError.INTERNAL_ERROR.code(), null, idOrNull());
+                            }
+                        });
+                }
+                else if (operation == A2aOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG && binding.pushSupported())
+                {
+                    decoder = decodeIgnore;
+                    push.find(binding, request.agent(), routed.taskId(), params.getString("id", null),
+                        binding.identity(authorization), found ->
+                        {
+                            if (found != null)
+                            {
+                                pushDeletion = found;
+                                pushCorrelation = found.scopedConfigId();
+
+                                final byte[] deletion = Json.createObjectBuilder()
+                                    .add("taskId", routed.taskId())
+                                    .add("id", found.scopedConfigId())
+                                    .build()
+                                    .toString()
+                                    .getBytes(UTF_8);
+
+                                stream = new A2aStream(this);
+                                stream.pending = new UnsafeBufferEx(deletion);
+                                stream.doAppBegin(traceId, authorization, beginEx(routed, deletion.length));
+                            }
+                            else if (!StreamState.replyClosed(state))
+                            {
+                                doEncodeResponseError(traceId, authorization, A2aError.TASK_NOT_FOUND.code(), null,
+                                    idOrNull());
+                            }
+                        });
                 }
                 else if (taskId != null)
                 {
@@ -1797,26 +1619,65 @@ public final class A2aServerFactory implements A2aStreamFactory
                     binding.authorizationStore.get(authorizationTaskKey(taskId), (key, record) ->
                         onSyntheticTask(traceId, authorization, taskId, record, routed, params, forward));
                 }
-                else if (pushDeletion != null)
-                {
-                    decoder = decodeIgnore;
-                    push.exists(binding, pushDeletion, found ->
-                    {
-                        if (found)
-                        {
-                            push.unregister(binding, pushDeletion, () -> doEncodeResult(traceId, authorization, JsonValue.NULL));
-                        }
-                        else if (!StreamState.replyClosed(state))
-                        {
-                            doEncodeResponseError(traceId, authorization, A2aError.TASK_NOT_FOUND.code(), null, idOrNull());
-                        }
-                    });
-                }
                 else
                 {
                     forward.run();
                 }
             }
+        }
+
+        private JsonObject inlinePushConfigOf(
+            JsonObject params)
+        {
+            final JsonObject configuration = params != null && params.get("configuration") instanceof JsonObject object
+                ? object
+                : null;
+
+            return configuration != null && configuration.get("taskPushNotificationConfig") instanceof JsonObject config
+                ? config
+                : null;
+        }
+
+        private String messageIdOf(
+            JsonObject params)
+        {
+            return params != null && params.get("message") instanceof JsonObject message
+                ? message.getString("messageId", null)
+                : null;
+        }
+
+        private JsonObject withoutInlinePush(
+            JsonObject params,
+            String scopedConfigId)
+        {
+            final JsonObjectBuilder configuration = Json.createObjectBuilder();
+            final JsonObject blanked = Json.createObjectBuilder().add("id", scopedConfigId).build();
+
+            params.getJsonObject("configuration").forEach((name, value) ->
+            {
+                configuration.add(name, inlinePushKey(name) ? blanked : value);
+            });
+
+            return Json.createObjectBuilder(params).add("configuration", configuration).build();
+        }
+
+        private A2aPushRegistration inlinePushRegistrationOf(
+            JsonObject params,
+            JsonObject config)
+        {
+            final JsonObject authentication = config.get("authentication") instanceof JsonObject object ? object : null;
+            final String configId = config.getString("id", supplyPushId.get());
+
+            return new A2aPushRegistration(
+                request.agent(),
+                null,
+                configId,
+                A2aPushScopedId.configId(request.agent(), messageIdOf(params), configId),
+                config.getString("url", null),
+                config.getString("token", null),
+                authentication != null ? authentication.getString("scheme", null) : null,
+                authentication != null ? authentication.getString("credentials", null) : null,
+                binding.identity(authorization));
         }
 
         private String authorizationTaskKey(
@@ -1996,15 +1857,15 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 decoder = decodeIgnore;
 
-                push.read(binding, request.agent(), taskId, binding.identity(authorization), configs ->
-                    onPushRead(traceId, authorization, configs, members.getString("id", null), pageOffset, pageSize));
+                push.read(binding, request.agent(), taskId, binding.identity(authorization), registrations ->
+                    onPushRead(traceId, authorization, registrations, members.getString("id", null), pageOffset, pageSize));
             }
         }
 
         private void onPushRead(
             long traceId,
             long authorization,
-            JsonArray configs,
+            List<A2aPushRegistration> registrations,
             String configId,
             int pageOffset,
             int pageSize)
@@ -2013,14 +1874,14 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 if (operation == A2aOperation.GET_TASK_PUSH_NOTIFICATION_CONFIG)
                 {
-                    final JsonValue config = configs.stream()
-                        .filter(c -> c instanceof JsonObject object && configId.equals(object.getString("id", null)))
+                    final A2aPushRegistration found = registrations.stream()
+                        .filter(r -> configId.equals(r.configId()))
                         .findFirst()
                         .orElse(null);
 
-                    if (config != null)
+                    if (found != null)
                     {
-                        doEncodeResult(traceId, authorization, config);
+                        doEncodeResult(traceId, authorization, A2aServerPushFactory.configOf(found));
                     }
                     else
                     {
@@ -2029,15 +1890,17 @@ public final class A2aServerFactory implements A2aStreamFactory
                 }
                 else
                 {
-                    final int pageLimit = pageSize > 0 ? Math.min(pageOffset + pageSize, configs.size()) : configs.size();
+                    final int pageLimit = pageSize > 0
+                        ? Math.min(pageOffset + pageSize, registrations.size())
+                        : registrations.size();
                     final JsonArrayBuilder page = Json.createArrayBuilder();
-                    for (int index = Math.min(pageOffset, configs.size()); index < pageLimit; index++)
+                    for (int index = Math.min(pageOffset, registrations.size()); index < pageLimit; index++)
                     {
-                        page.add(configs.get(index));
+                        page.add(A2aServerPushFactory.configOf(registrations.get(index)));
                     }
 
                     final JsonObjectBuilder list = Json.createObjectBuilder().add("configs", page);
-                    if (pageLimit < configs.size())
+                    if (pageLimit < registrations.size())
                     {
                         list.add("nextPageToken", Integer.toString(pageLimit));
                     }
@@ -2063,39 +1926,24 @@ public final class A2aServerFactory implements A2aStreamFactory
             A2aRequestParams routed,
             JsonObject params)
         {
-            final JsonObject registration = routed.body() instanceof JsonObject body ? body : params;
-            final JsonObject config = registration != null && registration.get("config") instanceof JsonObject object
-                ? object
-                : null;
+            final JsonObject config = params != null && params.get("config") instanceof JsonObject object ? object : null;
             final JsonObject authentication = config != null && config.get("authentication") instanceof JsonObject object
                 ? object
                 : null;
             final String webhook = config != null ? config.getString("url", null) : null;
-            final String configId = registration != null ? registration.getString("configId", null) : null;
+            final String configId = params != null ? params.getString("configId", null) : null;
 
             return webhook != null && configId != null
                 ? new A2aPushRegistration(
                     request.agent(),
                     routed.taskId(),
                     configId,
+                    A2aPushScopedId.configId(request.agent(), routed.taskId(), configId),
                     webhook,
                     config.getString("token", null),
                     authentication != null ? authentication.getString("scheme", null) : null,
                     authentication != null ? authentication.getString("credentials", null) : null,
-                    binding.identity(authorization),
-                    binding.callerCredentials(authorization))
-                : null;
-        }
-
-        private A2aPushDeletion pushDeletionOf(
-            A2aRequestParams routed,
-            JsonObject params)
-        {
-            final JsonObject deletion = routed.body() instanceof JsonObject body ? body : params;
-            final String configId = deletion != null ? deletion.getString("id", null) : null;
-
-            return configId != null
-                ? new A2aPushDeletion(request.agent(), routed.taskId(), configId, binding.identity(authorization))
+                    binding.identity(authorization))
                 : null;
         }
 
@@ -2105,6 +1953,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         {
             final String agent = request.agent();
             final String extensions = request.extensions();
+            final String replyTo = pushCorrelation != null ? binding.qname : null;
 
             final A2aBeginExFW.Builder builder = a2aBeginExRW.wrap(codecBuffer, 0, codecBuffer.capacity()).typeId(a2aTypeId);
 
@@ -2117,6 +1966,8 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ifPresent(extensions, b::extensions);
                     b.contentLength(contentLength);
                     ifPresent(request.callbackUrl(), b::authorizationCallback);
+                    ifPresent(replyTo, b::replyTo);
+                    ifPresent(pushCorrelation, b::correlationId);
                 });
                 break;
             case SEND_STREAMING_MESSAGE:
@@ -2126,6 +1977,8 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ifPresent(extensions, b::extensions);
                     b.contentLength(contentLength);
                     ifPresent(request.callbackUrl(), b::authorizationCallback);
+                    ifPresent(replyTo, b::replyTo);
+                    ifPresent(pushCorrelation, b::correlationId);
                 });
                 break;
             case GET_TASK:
@@ -2161,11 +2014,13 @@ public final class A2aServerFactory implements A2aStreamFactory
                 });
                 break;
             case CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
-                builder.getTask(b ->
+                builder.createTaskPushNotificationConfig(b ->
                 {
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.taskId(routed.taskId()).contentLength(contentLength);
+                    ifPresent(replyTo, b::replyTo);
+                    ifPresent(pushCorrelation, b::correlationId);
                 });
                 break;
             case GET_TASK_PUSH_NOTIFICATION_CONFIG:
@@ -2190,6 +2045,8 @@ public final class A2aServerFactory implements A2aStreamFactory
                     ifPresent(agent, b::agent);
                     ifPresent(extensions, b::extensions);
                     b.taskId(routed.taskId()).contentLength(contentLength);
+                    ifPresent(replyTo, b::replyTo);
+                    ifPresent(pushCorrelation, b::correlationId);
                 });
                 break;
             default:
@@ -2745,7 +2602,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         {
             decoder = decodeIgnore;
             cleanupDecodeSlot();
-            cleanupInline();
+            discardPushIntent();
             doNetReset(traceId, authorization);
             doNetAbort(traceId, authorization);
 
@@ -2850,6 +2707,11 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 this.decoder = decodeReplyIgnore;
                 this.replyEnd = endReplyPushRegistered;
+            }
+            else if (server.pushDeletion != null)
+            {
+                this.decoder = decodeReplyIgnore;
+                this.replyEnd = endReplyPushDeleted;
             }
             else if (server.operation.streaming())
             {
@@ -3297,6 +3159,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                     replyEnd.end(this, traceId, authorization);
                 }
 
+                server.discardPushIntent();
                 cleanupDecodeSlot();
                 server.doDecodeEnd(traceId, authorization);
                 doAppEnd(traceId, authorization);
@@ -3314,6 +3177,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             state = StreamState.closeReply(state);
 
             releaseConsent();
+            server.discardPushIntent();
             cleanupDecodeSlot();
 
             if (replying)
@@ -3361,6 +3225,7 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             final boolean consenting = consentId != null;
             releaseConsent();
+            server.discardPushIntent();
 
             if (StreamState.replyOpening(server.state) && !consenting)
             {
@@ -3604,7 +3469,42 @@ public final class A2aServerFactory implements A2aStreamFactory
         long traceId,
         long authorization)
     {
-        stream.server.pushProceed.run();
+        final A2aServer server = stream.server;
+        final A2aPushRegistration registration = server.pushRegistration;
+
+        server.pushIntent = null;
+        push.index(server.binding, registration, error ->
+        {
+            if (error == null)
+            {
+                server.doEncodeResult(traceId, authorization, A2aServerPushFactory.configOf(registration));
+            }
+            else
+            {
+                push.discard(server.binding, registration, server.pushReplaced, ignored -> {});
+                server.doEncodeResponseError(traceId, authorization, A2aError.INTERNAL_ERROR.code(), null, server.idOrNull());
+            }
+        });
+    }
+
+    private void endReplyPushDeleted(
+        A2aStream stream,
+        long traceId,
+        long authorization)
+    {
+        final A2aServer server = stream.server;
+
+        push.unregister(server.binding, server.pushDeletion, error ->
+        {
+            if (error == null)
+            {
+                server.doEncodeResult(traceId, authorization, JsonValue.NULL);
+            }
+            else
+            {
+                server.doEncodeResponseError(traceId, authorization, A2aError.INTERNAL_ERROR.code(), null, server.idOrNull());
+            }
+        });
     }
 
     private int decodeReplyEventStart(
@@ -3912,8 +3812,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         JsonObject params)
     {
         return params != null && params.get("configuration") instanceof JsonObject configuration &&
-            (configuration.containsKey("taskPushNotificationConfig") ||
-                configuration.containsKey("pushNotificationConfig"));
+            configuration.containsKey("taskPushNotificationConfig");
     }
 
     private static JsonValue aliased(
@@ -4714,7 +4613,7 @@ public final class A2aServerFactory implements A2aStreamFactory
         return receiver;
     }
 
-    private void doBegin(
+    void doBegin(
         MessageConsumer receiver,
         long originId,
         long routedId,
