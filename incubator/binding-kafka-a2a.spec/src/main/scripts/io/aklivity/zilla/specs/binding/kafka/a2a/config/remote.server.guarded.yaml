@@ -33,9 +33,8 @@ bindings:
       authorization:
         test0:
           credentials: "Bearer {credentials}"
-      correlation:
-        topics:
-          requests: a2a-requests
+      topics:
+        requests: a2a-requests
     routes:
       - exit: a2a0
         guarded:

@@ -38,6 +38,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/consumer.idle/client",
+        "${kafka}/consumer.idle/server"})
+    public void shouldConsumeIdle() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message/client",
         "${kafka}/send.message/server"})
     public void shouldSendMessage() throws Exception
@@ -185,15 +194,6 @@ public class KafkaIT
         "${kafka}/list.tasks/client",
         "${kafka}/list.tasks/server"})
     public void shouldListTasks() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${kafka}/get.task.push.notification.config/client",
-        "${kafka}/get.task.push.notification.config/server"})
-    public void shouldGetTaskPushNotificationConfig() throws Exception
     {
         k3po.finish();
     }
@@ -419,6 +419,168 @@ public class KafkaIT
         "${kafka}/terminator.unmatched/client",
         "${kafka}/terminator.unmatched/server"})
     public void shouldIgnoreTerminatorWithoutStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/create.push.notification.config/client",
+        "${kafka}/create.push.notification.config/server"})
+    public void shouldCreatePushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/delete.push.notification.config/client",
+        "${kafka}/delete.push.notification.config/server"})
+    public void shouldDeletePushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.push/client",
+        "${kafka}/send.message.push/server"})
+    public void shouldSendMessageWithPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/create.push.notification.config.not.supported/client",
+        "${kafka}/create.push.notification.config.not.supported/server"})
+    public void shouldRefuseCreatePushNotificationConfigNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/delete.push.notification.config.not.supported/client",
+        "${kafka}/delete.push.notification.config.not.supported/server"})
+    public void shouldRefuseDeletePushNotificationConfigNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification/client",
+        "${kafka}/push.notification/server"})
+    public void shouldPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.credentials/client",
+        "${kafka}/push.notification.credentials/server"})
+    public void shouldPushNotificationWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.produce.failed/client",
+        "${kafka}/push.notification.produce.failed/server"})
+    public void shouldPushNotificationProduceFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.requests.model/client",
+        "${kafka}/send.message.requests.model/server"})
+    public void shouldSendMessageWithRequestsModel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.replies.model/client",
+        "${kafka}/send.message.replies.model/server"})
+    public void shouldSendMessageWithRepliesModel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.model/client",
+        "${kafka}/push.notification.model/server"})
+    public void shouldPushNotificationWithNotificationsModel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.replies.model/client",
+        "${kafka}/send.streaming.message.replies.model/server"})
+    public void shouldSendStreamingMessageWithRepliesModel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.replies.suspended/client",
+        "${kafka}/send.streaming.message.replies.suspended/server"})
+    public void shouldSendStreamingMessageWithRepliesSuspended() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.replies.rejected/client",
+        "${kafka}/send.streaming.message.replies.rejected/server"})
+    public void shouldSendStreamingMessageWithRepliesRejected() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.protected/client",
+        "${kafka}/send.message.credentials.protected/server"})
+    public void shouldSendMessageWithProtectedCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.unprotect.refused/client",
+        "${kafka}/send.message.credentials.unprotect.refused/server"})
+    public void shouldRejectMessageWhenCredentialsUnprotectRefused() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.credentials.protected/client",
+        "${kafka}/push.notification.credentials.protected/server"})
+    public void shouldProduceNotificationWithProtectedCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/push.notification.credentials.protect.refused/client",
+        "${kafka}/push.notification.credentials.protect.refused/server"})
+    public void shouldRefuseNotificationWhenCredentialsProtectRefused() throws Exception
     {
         k3po.finish();
     }

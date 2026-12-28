@@ -119,15 +119,6 @@ public class A2aIT
 
     @Test
     @Specification({
-        "${app}/get.task.push.notification.config/client",
-        "${app}/get.task.push.notification.config/server"})
-    public void shouldGetTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/send.message.extensions/client",
         "${app}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception
@@ -302,6 +293,141 @@ public class A2aIT
         "${app}/send.streaming.message.cancelled/client",
         "${app}/send.streaming.message.cancelled/server"})
     public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/create.push.notification.config/client",
+        "${app}/create.push.notification.config/server"})
+    public void shouldCreatePushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/delete.push.notification.config/client",
+        "${app}/delete.push.notification.config/server"})
+    public void shouldDeletePushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push/client",
+        "${app}/send.message.push/server"})
+    public void shouldSendMessageWithPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.not.supported/client",
+        "${app}/push.notification.not.supported/server"})
+    public void shouldRefusePushNotificationNotSupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.unauthorized/client",
+        "${app}/push.notification.unauthorized/server"})
+    public void shouldRefusePushNotificationUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification/client",
+        "${app}/push.notification/server"})
+    public void shouldPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.credentials/client",
+        "${app}/push.notification.credentials/server"})
+    public void shouldPushNotificationWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.session/client",
+        "${app}/push.notification.session/server"})
+    public void shouldPushNotificationUnderSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.model/client",
+        "${app}/push.notification.model/server"})
+    public void shouldPushNotificationWithNotificationsModel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.produce.failed/client",
+        "${app}/push.notification.produce.failed/server"})
+    public void shouldPushNotificationProduceFailed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.credentials.protect.refused/client",
+        "${app}/push.notification.credentials.protect.refused/server"})
+    public void shouldRefuseNotificationWhenCredentialsProtectRefused() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.requests.model/client",
+        "${app}/send.message.requests.model/server"})
+    public void shouldSendMessageWithRequestsModel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.replies.model/client",
+        "${app}/send.message.replies.model/server"})
+    public void shouldSendMessageWithRepliesModel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.replies.model/client",
+        "${app}/send.streaming.message.replies.model/server"})
+    public void shouldSendStreamingMessageWithRepliesModel() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.replies.rejected/client",
+        "${app}/send.streaming.message.replies.rejected/server"})
+    public void shouldSendStreamingMessageWithRepliesRejected() throws Exception
     {
         k3po.finish();
     }
