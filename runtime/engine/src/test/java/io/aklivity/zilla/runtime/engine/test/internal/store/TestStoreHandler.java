@@ -191,7 +191,7 @@ public final class TestStoreHandler implements StoreHandler
             alive = existing != null && !existing.expired(clock.getAsLong());
             counter = (alive ? Long.parseLong(existing.value()) : 0L) + delta;
             next = new TestEntry(Long.toString(counter), alive ? existing.expiresAt() : expiresAt(ttl),
-                !alive && ttl == null);
+                !alive && unbounded(ttl));
             updated = existing == null ? entries.putIfAbsent(key, next) == null : entries.replace(key, existing, next);
         }
         while (!updated);
@@ -312,7 +312,7 @@ public final class TestStoreHandler implements StoreHandler
             existing = entries.get(key);
             live = existing != null && !existing.expired(clock.getAsLong());
             next = live ? new TestEntry(existing.value(), expiresAt(ttl),
-                ttl == null || existing.tracked() || existing.expiresAt() == Long.MAX_VALUE) : null;
+                unbounded(ttl) || existing.tracked() || existing.expiresAt() == Long.MAX_VALUE) : null;
             touched = live && entries.replace(key, existing, next);
             contended = live && !touched;
         }
@@ -336,7 +336,7 @@ public final class TestStoreHandler implements StoreHandler
         BiConsumer<String, String> completion)
     {
         final long now = System.currentTimeMillis();
-        final long expiresAt = ttl == null ? Long.MAX_VALUE : now + ttl.toMillis();
+        final long expiresAt = unbounded(ttl) ? Long.MAX_VALUE : now + ttl.toMillis();
         final String token = UUID.randomUUID().toString();
         final TestLockEntry candidate = new TestLockEntry(token, expiresAt);
         TestLockEntry existing = locks.putIfAbsent(key, candidate);
@@ -385,7 +385,7 @@ public final class TestStoreHandler implements StoreHandler
         String result = null;
         if (current != null && current.expiresAt() > now && current.token().equals(token))
         {
-            final long expiresAt = ttl == null ? Long.MAX_VALUE : now + ttl.toMillis();
+            final long expiresAt = unbounded(ttl) ? Long.MAX_VALUE : now + ttl.toMillis();
             final TestLockEntry renewed = new TestLockEntry(token, expiresAt);
             if (locks.replace(key, current, renewed))
             {
@@ -609,17 +609,23 @@ public final class TestStoreHandler implements StoreHandler
         return entry != null && !entry.expired(clock.getAsLong()) ? entry.value() : null;
     }
 
+    private static boolean unbounded(
+        Duration ttl)
+    {
+        return ttl == null || NO_EXPIRY.equals(ttl);
+    }
+
     private static boolean tracked(
         Duration ttl,
         Expiration expiration)
     {
-        return ttl == null || expiration == Expiration.TRACKED;
+        return unbounded(ttl) || expiration == Expiration.TRACKED;
     }
 
     private long expiresAt(
         Duration ttl)
     {
-        return ttl == null ? Long.MAX_VALUE : clock.getAsLong() + ttl.toMillis();
+        return unbounded(ttl) ? Long.MAX_VALUE : clock.getAsLong() + ttl.toMillis();
     }
 
     private void defer(
