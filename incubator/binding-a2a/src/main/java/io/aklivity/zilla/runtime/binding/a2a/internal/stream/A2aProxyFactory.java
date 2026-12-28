@@ -23,6 +23,7 @@ import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeg
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_PUSH_NOTIFICATION;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
@@ -200,7 +201,7 @@ public final class A2aProxyFactory implements A2aStreamFactory
         {
             final A2aBeginExFW beginEx = a2aBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
 
-            if (beginEx != null)
+            if (beginEx != null && beginEx.kind() != KIND_PUSH_NOTIFICATION)
             {
                 final String agent = agentOf(beginEx);
 
@@ -210,17 +211,7 @@ public final class A2aProxyFactory implements A2aStreamFactory
                 }
                 else
                 {
-                    final A2aProxyResolution resolution = switch (beginEx.kind())
-                    {
-                    case KIND_SUBSCRIBE_TO_TASK,
-                         KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG,
-                         KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG,
-                         KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS,
-                         KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> authorization == 0L
-                        ? binding.resolveByAgent(agent)
-                        : binding.resolve(agent, authorization);
-                    default -> binding.resolve(agent, authorization);
-                    };
+                    final A2aProxyResolution resolution = binding.resolve(agent, authorization);
                     final A2aAgentCache cache = caches.get(routedId);
                     final A2aAgentEntry entry =
                         beginEx.kind() == KIND_GET_AGENT_CARD && cache != null ? cache.entryOf(agent) : null;

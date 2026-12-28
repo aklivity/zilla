@@ -349,61 +349,6 @@ public class A2aProxyIT
     @Test
     @Configuration("proxy.routes.guarded.yaml")
     @Specification({
-        "${app}/create.task.push.notification.config.guarded/client",
-        "${app}/create.task.push.notification.config.guarded/server"})
-    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldCreateTaskPushNotificationConfigByAgentWithoutSession() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.routes.guarded.yaml")
-    @Specification({
-        "${app}/get.task.push.notification.config.guarded/client",
-        "${app}/get.task.push.notification.config.guarded/server"})
-    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldGetTaskPushNotificationConfigByAgentWithoutSession() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.routes.guarded.yaml")
-    @Specification({
-        "${app}/list.task.push.notification.configs.guarded/client",
-        "${app}/list.task.push.notification.configs.guarded/server"})
-    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldListTaskPushNotificationConfigsByAgentWithoutSession() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.routes.guarded.yaml")
-    @Specification({
-        "${app}/delete.task.push.notification.config.guarded/client",
-        "${app}/delete.task.push.notification.config.guarded/server"})
-    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldDeleteTaskPushNotificationConfigByAgentWithoutSession() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.routes.guarded.yaml")
-    @Specification({
-        "${app}/subscribe.to.task.guarded/client",
-        "${app}/subscribe.to.task.guarded/server"})
-    @ScriptProperty("serverAddress \"zilla://streams/app2\"")
-    public void shouldSubscribeToTaskByAgentWithoutSession() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.routes.guarded.yaml")
-    @Specification({
         "${app}/create.task.push.notification.config.guarded.forbidden/client"})
     public void shouldRejectCreateTaskPushNotificationConfigWithSessionWithoutRole() throws Exception
     {
@@ -442,6 +387,109 @@ public class A2aProxyIT
     @Specification({
         "${app}/subscribe.to.task.guarded.forbidden/client"})
     public void shouldRejectSubscribeToTaskWithSessionWithoutRole() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/create.task.push.notification.config.guarded.forbidden/client"})
+    @ScriptProperty("authorization 0L")
+    public void shouldRejectCreateTaskPushNotificationConfigWithoutSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/get.task.push.notification.config.guarded.forbidden/client"})
+    @ScriptProperty("authorization 0L")
+    public void shouldRejectGetTaskPushNotificationConfigWithoutSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/list.task.push.notification.configs.guarded.forbidden/client"})
+    @ScriptProperty("authorization 0L")
+    public void shouldRejectListTaskPushNotificationConfigsWithoutSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/delete.task.push.notification.config.guarded.forbidden/client"})
+    @ScriptProperty("authorization 0L")
+    public void shouldRejectDeleteTaskPushNotificationConfigWithoutSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.guarded.forbidden/client"})
+    @ScriptProperty("authorization 0L")
+    public void shouldRejectSubscribeToTaskWithoutSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.message.reply.to/client",
+        "${app}/send.message.reply.to/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldSendMessageWithReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.reply.to/client",
+        "${app}/send.streaming.message.reply.to/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldSendStreamingMessageWithReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/create.task.push.notification.config.reply.to/client",
+        "${app}/create.task.push.notification.config.reply.to/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldCreateTaskPushNotificationConfigWithReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/delete.task.push.notification.config.reply.to/client",
+        "${app}/delete.task.push.notification.config.reply.to/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldDeleteTaskPushNotificationConfigWithReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.routes.guarded.yaml")
+    @Specification({
+        "${app}/push.notification.not.proxied/client"})
+    public void shouldRejectPushNotification() throws Exception
     {
         k3po.finish();
     }
