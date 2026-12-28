@@ -36,9 +36,7 @@ public class A2aConfiguration extends Configuration
     public static final PropertyDef<Duration> A2A_CACHE_LEASE_TTL;
     public static final PropertyDef<Duration> A2A_CACHE_LEASE_RETRY;
     public static final PropertyDef<PushIdSupplier> A2A_PUSH_ID;
-    public static final PropertyDef<Duration> A2A_PUSH_LEASE_TTL;
-    public static final PropertyDef<Duration> A2A_PUSH_LEASE_RETRY;
-    public static final PropertyDef<Duration> A2A_PUSH_GONE_TTL;
+    public static final PropertyDef<Duration> A2A_PUSH_CALLBACK_GRACE;
     public static final IntPropertyDef A2A_PUSH_DELIVERY_RETRIES;
     public static final PropertyDef<Duration> A2A_PUSH_DELIVERY_BACKOFF;
     public static final PropertyDef<LongFunction<String>> A2A_AUTHORIZATION_REQUEST_ID;
@@ -52,14 +50,10 @@ public class A2aConfiguration extends Configuration
             (c, v) -> Duration.parse(v), "PT30S");
         A2A_CACHE_LEASE_RETRY = config.property(Duration.class, "cache.lease.retry",
             (c, v) -> Duration.parse(v), "PT0.1S");
-        A2A_PUSH_LEASE_TTL = config.property(Duration.class, "push.lease.ttl",
-            (c, v) -> Duration.parse(v), "PT30S");
-        A2A_PUSH_LEASE_RETRY = config.property(Duration.class, "push.lease.retry",
-            (c, v) -> Duration.parse(v), "PT0.1S");
         A2A_PUSH_ID = config.property(PushIdSupplier.class, "push.id",
             A2aConfiguration::decodePushIdSupplier, A2aConfiguration::newPushId);
-        A2A_PUSH_GONE_TTL = config.property(Duration.class, "push.gone.ttl",
-            (c, v) -> Duration.parse(v), "PT5M");
+        A2A_PUSH_CALLBACK_GRACE = config.property(Duration.class, "push.callback.grace",
+            (c, v) -> Duration.parse(v), "PT1H");
         A2A_PUSH_DELIVERY_RETRIES = config.property("push.delivery.retries", 2);
         A2A_PUSH_DELIVERY_BACKOFF = config.property(Duration.class, "push.delivery.backoff",
             (c, v) -> Duration.parse(v), "PT1S");
@@ -98,19 +92,9 @@ public class A2aConfiguration extends Configuration
         return A2A_PUSH_ID.get(this)::get;
     }
 
-    public Duration pushLeaseTtl()
+    public Duration pushCallbackGrace()
     {
-        return A2A_PUSH_LEASE_TTL.get(this);
-    }
-
-    public Duration pushLeaseRetry()
-    {
-        return A2A_PUSH_LEASE_RETRY.get(this);
-    }
-
-    public Duration pushGoneTtl()
-    {
-        return A2A_PUSH_GONE_TTL.get(this);
+        return A2A_PUSH_CALLBACK_GRACE.get(this);
     }
 
     public int pushDeliveryRetries()

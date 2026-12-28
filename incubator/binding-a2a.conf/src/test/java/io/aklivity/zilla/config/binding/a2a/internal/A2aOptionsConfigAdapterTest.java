@@ -28,6 +28,7 @@ import java.util.List;
 import jakarta.json.bind.Jsonb;
 import jakarta.json.bind.JsonbBuilder;
 import jakarta.json.bind.JsonbConfig;
+import jakarta.json.bind.JsonbException;
 
 import org.junit.Before;
 import org.junit.Test;
@@ -362,7 +363,6 @@ public class A2aOptionsConfigAdapterTest
             server: "https://weather.example.com"
             push:
               url: "https://gateway.example.com/agents/push"
-              path: "/agents/push"
               store: push_store
             """;
 
@@ -370,7 +370,6 @@ public class A2aOptionsConfigAdapterTest
 
         assertThat(options, not(nullValue()));
         assertThat(options.clientPush.url, equalTo("https://gateway.example.com/agents/push"));
-        assertThat(options.clientPush.path, equalTo("/agents/push"));
         assertThat(options.clientPush.store, equalTo("push_store"));
     }
 
@@ -381,7 +380,6 @@ public class A2aOptionsConfigAdapterTest
             .server("https://weather.example.com")
             .clientPush()
                 .url("https://gateway.example.com/agents/push")
-                .path("/agents/push")
                 .store("push_store")
                 .build()
             .build();
@@ -393,8 +391,110 @@ public class A2aOptionsConfigAdapterTest
             server: "https://weather.example.com"
             push:
               url: "https://gateway.example.com/agents/push"
-              path: /agents/push
               store: push_store
             """));
+    }
+
+    @Test
+    public void shouldReadClientPushAuthorization()
+    {
+        String text =
+            """
+            server: "https://weather.example.com"
+            push:
+              url: "https://gateway.example.com/agents/push"
+              store: push_store
+              authorization:
+                oauth0:
+                  credentials: "Bearer {credentials}"
+            """;
+
+        A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
+
+        assertThat(options.clientPush.authorization, not(nullValue()));
+        assertThat(options.clientPush.authorization.name, equalTo("oauth0"));
+        assertThat(options.clientPush.authorization.credentials, equalTo("Bearer {credentials}"));
+    }
+
+    @Test
+    public void shouldWriteClientPushAuthorization()
+    {
+        A2aOptionsConfig options = A2aOptionsConfig.builder()
+            .server("https://weather.example.com")
+            .clientPush()
+                .url("https://gateway.example.com/agents/push")
+                .store("push_store")
+                .authorization()
+                    .name("oauth0")
+                    .credentials("Bearer {credentials}")
+                    .build()
+                .build()
+            .build();
+
+        String text = jsonb.toJson(options);
+
+        assertThat(text, equalTo(
+            """
+            server: "https://weather.example.com"
+            push:
+              url: "https://gateway.example.com/agents/push"
+              store: push_store
+              authorization:
+                oauth0:
+                  credentials: "Bearer {credentials}"
+            """));
+    }
+
+    @Test(expected = JsonbException.class)
+    public void shouldRejectClientPushAuthorizationSchemeMissing()
+    {
+        String text =
+            """
+            server: "https://weather.example.com"
+            push:
+              url: "https://gateway.example.com/agents/push"
+              store: push_store
+              authorization:
+                oauth0:
+                  credentials: "{credentials}"
+            """;
+
+        jsonb.fromJson(text, OptionsConfig.class);
+    }
+
+    @Test(expected = JsonbException.class)
+    public void shouldRejectClientPushAuthorizationValueMissing()
+    {
+        String text =
+            """
+            server: "https://weather.example.com"
+            push:
+              url: "https://gateway.example.com/agents/push"
+              store: push_store
+              authorization:
+                oauth0:
+                  credentials: "Bearer"
+            """;
+
+        jsonb.fromJson(text, OptionsConfig.class);
+    }
+
+    @Test
+    public void shouldReadClientPushAuthorizationLiteral()
+    {
+        String text =
+            """
+            server: "https://weather.example.com"
+            push:
+              url: "https://gateway.example.com/agents/push"
+              store: push_store
+              authorization:
+                oauth0:
+                  credentials: "ApiKey fixed-token"
+            """;
+
+        A2aOptionsConfig options = (A2aOptionsConfig) jsonb.fromJson(text, OptionsConfig.class);
+
+        assertThat(options.clientPush.authorization.credentials, equalTo("ApiKey fixed-token"));
     }
 }

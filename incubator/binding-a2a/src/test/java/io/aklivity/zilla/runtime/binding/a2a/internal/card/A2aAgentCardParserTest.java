@@ -71,6 +71,21 @@ public class A2aAgentCardParserTest
     }
 
     @Test
+    public void shouldParsePushNotificationsCapability()
+    {
+        final A2aAgentCard offered = parse("{\"capabilities\":{\"streaming\":false,\"pushNotifications\":true}," +
+            "\"supportedInterfaces\":[{\"url\":\"http://localhost:8080/a2a\",\"protocolBinding\":\"JSONRPC\"}]}");
+        final A2aAgentCard withheld = parse("{\"capabilities\":{\"pushNotifications\":false}," +
+            "\"supportedInterfaces\":[{\"url\":\"http://localhost:8080/a2a\",\"protocolBinding\":\"JSONRPC\"}]}");
+        final A2aAgentCard unspecified = parse("{\"supportedInterfaces\":" +
+            "[{\"url\":\"http://localhost:8080/a2a\",\"protocolBinding\":\"JSONRPC\"}]}");
+
+        assertThat(offered.pushNotifications, is(true));
+        assertThat(withheld.pushNotifications, is(false));
+        assertThat(unspecified.pushNotifications, is(false));
+    }
+
+    @Test
     public void shouldSelectCurrentVersion()
     {
         final A2aAgentCard card = parse("{\"supportedInterfaces\":[" +

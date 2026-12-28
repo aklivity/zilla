@@ -18,14 +18,15 @@ import static java.util.stream.Collectors.toList;
 
 import java.net.URI;
 import java.util.List;
+import java.util.function.ToLongFunction;
 
 import io.aklivity.zilla.config.binding.a2a.A2aAuthorizationConfig;
 import io.aklivity.zilla.config.binding.a2a.A2aClientPushConfig;
 import io.aklivity.zilla.config.binding.a2a.A2aOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistry;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
-import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 public final class A2aClientBindingConfig
 {
@@ -39,8 +40,14 @@ public final class A2aClientBindingConfig
     public final String serverAuthority;
     public final String serverPath;
     public final String pushUrl;
+    public final String pushScheme;
+    public final String pushAuthority;
     public final String pushPath;
-    public final StoreHandler pushStore;
+    public final A2aPushRegistry pushRegistry;
+    public final GuardHandler pushGuard;
+    public final String pushCredentials;
+    public final boolean pushNeedsCredentials;
+    public final ToLongFunction<String> resolveId;
 
     private final List<A2aClientRouteConfig> routes;
 
@@ -66,8 +73,20 @@ public final class A2aClientBindingConfig
 
         final A2aClientPushConfig push = options != null ? options.clientPush : null;
         this.pushUrl = push != null ? trimTrailingSlash(push.url) : null;
-        this.pushPath = push != null ? trimTrailingSlash(push.path) : null;
-        this.pushStore = push != null ? context.supplyStore(binding.resolveId.applyAsLong(push.store)) : null;
+        final URI pushUri = push != null ? URI.create(pushUrl) : null;
+        this.pushScheme = pushUri != null ? pushUri.getScheme() : null;
+        this.pushAuthority = pushUri != null ? normalizedAuthorityOf(pushScheme, pushUri.getRawAuthority()) : null;
+        this.pushPath = pushUri != null ? pathOf(pushUri) : null;
+        this.pushRegistry = push != null
+            ? new A2aPushRegistry(context.supplyStore(binding.resolveId.applyAsLong(push.store)))
+            : null;
+        final A2aAuthorizationConfig pushAuthorization = push != null ? push.authorization : null;
+        this.pushGuard = pushAuthorization != null
+            ? context.supplyGuard(binding.resolveId.applyAsLong(pushAuthorization.name))
+            : null;
+        this.pushCredentials = pushAuthorization != null ? pushAuthorization.credentials : null;
+        this.pushNeedsCredentials = pushCredentials != null && pushCredentials.contains(CREDENTIALS_PLACEHOLDER);
+        this.resolveId = binding.resolveId;
 
         this.routes = binding.routes.stream()
             .map(A2aClientRouteConfig::new)
@@ -132,6 +151,14 @@ public final class A2aClientBindingConfig
         return denied;
     }
 
+    public String identityOf(
+        long authorization)
+    {
+        return guard != null && (authorization & GuardHandler.MASK_AUTHORIZED) != 0L
+            ? guard.identity(authorization)
+            : null;
+    }
+
     public String authorizationOf(
         String credentials)
     {
@@ -156,6 +183,34 @@ public final class A2aClientBindingConfig
         return String.format("%s:%d", uri.getHost(), port);
     }
 
+    private static String normalizedAuthorityOf(
+        String scheme,
+        String authority)
+    {
+        String normalized = null;
+
+        if (authority != null)
+        {
+            try
+            {
+                final URI uri = URI.create(scheme + "://" + authority);
+                final String host = uri.getHost();
+
+                if (host != null)
+                {
+                    final int port = uri.getPort() != -1 ? uri.getPort() : "https".equalsIgnoreCase(scheme) ? 443 : 80;
+                    normalized = String.format("%s:%d", host.toLowerCase(), port);
+                }
+            }
+            catch (IllegalArgumentException ex)
+            {
+                normalized = null;
+            }
+        }
+
+        return normalized;
+    }
+
     private static String pathOf(
         URI uri)
     {
@@ -164,11 +219,16 @@ public final class A2aClientBindingConfig
     }
 
     public String pushIdOf(
+        String scheme,
+        String authority,
         String path)
     {
         String id = null;
 
-        if (pushPath != null && path != null && path.startsWith(pushPath + "/"))
+        if (pushPath != null &&
+            pushScheme.equalsIgnoreCase(scheme) &&
+            pushAuthority.equals(normalizedAuthorityOf(pushScheme, authority)) &&
+            path != null && path.startsWith(pushPath + "/"))
         {
             final int start = pushPath.length() + 1;
             id = path.indexOf('/', start) < 0 ? path.substring(start) : null;

@@ -479,6 +479,24 @@ public class ApplicationIT
 
     @Test
     @Specification({
+        "${app}/send.streaming.message.unsupported/client",
+        "${app}/send.streaming.message.unsupported/server"})
+    public void shouldSendStreamingMessageUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/subscribe.to.task.unsupported/client",
+        "${app}/subscribe.to.task.unsupported/server"})
+    public void shouldSubscribeToTaskUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/version.unsupported/client",
         "${app}/version.unsupported/server"})
     public void shouldVersionUnsupported() throws Exception
@@ -677,69 +695,6 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/push.callback.token.invalid/client",
-        "${app}/push.callback.token.invalid/server"})
-    public void shouldRejectCallbackTokenInvalid() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/subscribe.to.task.carrier.close/client",
-        "${app}/subscribe.to.task.carrier.close/server"})
-    public void shouldCloseSubscribeToTaskCarrier() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/subscribe.to.task.carrier.register.failed/client",
-        "${app}/subscribe.to.task.carrier.register.failed/server"})
-    public void shouldRejectSubscribeToTaskCarrierRegisterFailed() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/push.callback/client",
-        "${app}/push.callback/server"})
-    public void shouldCallbackPush() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/push.callback.unknown/client",
-        "${app}/push.callback.unknown/server"})
-    public void shouldRejectCallbackUnknown() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/push.callback.expired/client",
-        "${app}/push.callback.expired/server"})
-    public void shouldRejectCallbackExpired() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/push.callback.redirect/client",
-        "${app}/push.callback.redirect/server"})
-    public void shouldRedirectCallback() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/create.task.push.notification.config.not.supported/client",
         "${app}/create.task.push.notification.config.not.supported/server"})
     public void shouldRejectCreateTaskPushNotificationConfigNotSupported() throws Exception
@@ -776,51 +731,6 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/send.message.push.inline/client",
-        "${app}/send.message.push.inline/server"})
-    public void shouldSendMessagePushInline() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.message.push.inline.streaming/client",
-        "${app}/send.message.push.inline.streaming/server"})
-    public void shouldSendMessagePushInlineStreaming() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/send.message.push.payload.too.large/client",
-        "${app}/send.message.push.payload.too.large/server"})
-    public void shouldRejectSendMessagePushPayloadTooLarge() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/subscribe.to.task.carrier.unauthorized/client",
-        "${app}/subscribe.to.task.carrier.unauthorized/server"})
-    public void shouldRejectSubscribeToTaskCarrierUnauthorized() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${app}/subscribe.to.task.carrier.delete.rejected/client",
-        "${app}/subscribe.to.task.carrier.delete.rejected/server"})
-    public void shouldCloseSubscribeToTaskCarrierWhenDeleteRejected() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/create.task.push.notification.config.reply.to/client",
         "${app}/create.task.push.notification.config.reply.to/server"})
     public void shouldCreateTaskPushNotificationConfigWithReplyTo() throws Exception
@@ -851,6 +761,24 @@ public class ApplicationIT
         "${app}/send.streaming.message.reply.to/client",
         "${app}/send.streaming.message.reply.to/server"})
     public void shouldSendStreamingMessageWithReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification/client",
+        "${app}/push.notification/server"})
+    public void shouldPushNotification() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification.unregistered/client",
+        "${app}/push.notification.unregistered/server"})
+    public void shouldRejectPushNotificationUnregistered() throws Exception
     {
         k3po.finish();
     }
@@ -896,6 +824,33 @@ public class ApplicationIT
         "${app}/push.create.inline.streaming/client",
         "${app}/push.create.inline.streaming/server"})
     public void shouldPushCreateInlineStreaming() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.push.unsupported/client",
+        "${app}/send.message.push.unsupported/server"})
+    public void shouldRejectSendMessagePushUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.push.unsupported/client",
+        "${app}/send.streaming.message.push.unsupported/server"})
+    public void shouldRejectSendStreamingMessagePushUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.create.inline.send.refused/client",
+        "${app}/push.create.inline.send.refused/server"})
+    public void shouldRejectPushCreateInlineSendUnsupported() throws Exception
     {
         k3po.finish();
     }

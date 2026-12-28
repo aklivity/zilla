@@ -19,11 +19,10 @@ import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_AUTHORIZATION_TIMEOUT;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_CACHE_LEASE_RETRY;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_CACHE_LEASE_TTL;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_CALLBACK_GRACE;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_DELIVERY_BACKOFF;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_DELIVERY_RETRIES;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_GONE_TTL;
 import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_ID;
-import static io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration.A2A_PUSH_LEASE_TTL;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.equalTo;
 
@@ -51,20 +50,6 @@ public class A2aConfigurationTest
     public void shouldVerifyPushConstants()
     {
         assertThat(A2A_PUSH_ID.name(), equalTo(A2A_PUSH_ID_NAME));
-        assertThat(A2A_PUSH_LEASE_TTL.name(), equalTo("zilla.binding.a2a.push.lease.ttl"));
-        assertThat(A2A_PUSH_GONE_TTL.name(), equalTo("zilla.binding.a2a.push.gone.ttl"));
-    }
-
-    @Test
-    public void shouldDefaultPushLeaseTtl()
-    {
-        assertThat(new A2aConfiguration(new Configuration()).pushLeaseTtl(), equalTo(Duration.ofSeconds(30)));
-    }
-
-    @Test
-    public void shouldDefaultPushGoneTtl()
-    {
-        assertThat(new A2aConfiguration(new Configuration()).pushGoneTtl(), equalTo(Duration.ofMinutes(5)));
     }
 
     @Test
@@ -139,5 +124,17 @@ public class A2aConfigurationTest
         final String second = configuration.authorizationRequestIdSupplier().apply(1L);
 
         assertThat(first.equals(second), equalTo(false));
+    }
+
+    @Test
+    public void shouldVerifyPushCallbackGraceConstant()
+    {
+        assertThat(A2A_PUSH_CALLBACK_GRACE.name(), equalTo("zilla.binding.a2a.push.callback.grace"));
+    }
+
+    @Test
+    public void shouldDefaultPushCallbackGrace()
+    {
+        assertThat(new A2aConfiguration(new Configuration()).pushCallbackGrace(), equalTo(Duration.ofHours(1)));
     }
 }
