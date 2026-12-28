@@ -30,6 +30,7 @@ local a2a_ext_begin_kinds = {
     [9] = "LIST_TASK_PUSH_NOTIFICATION_CONFIGS",
     [10] = "DELETE_TASK_PUSH_NOTIFICATION_CONFIG",
     [11] = "GET_EXTENDED_AGENT_CARD",
+    [12] = "PUSH_NOTIFICATION",
 }
 
 local a2a_ext_data_kinds = {
@@ -99,6 +100,10 @@ add_field("a2a_ext_authorization_callback_length", ProtoField.int16("zilla.a2a_e
         base.DEC))
 add_field("a2a_ext_authorization_callback", ProtoField.string("zilla.a2a_ext.authorization_callback", "Authorization Callback",
         base.NONE))
+add_field("a2a_ext_reply_to_length", ProtoField.int16("zilla.a2a_ext.reply_to_length", "Length", base.DEC))
+add_field("a2a_ext_reply_to", ProtoField.string("zilla.a2a_ext.reply_to", "Reply To", base.NONE))
+add_field("a2a_ext_correlation_id_length", ProtoField.int16("zilla.a2a_ext.correlation_id_length", "Length", base.DEC))
+add_field("a2a_ext_correlation_id", ProtoField.string("zilla.a2a_ext.correlation_id", "Correlation ID", base.NONE))
 add_field("a2a_ext_state", ProtoField.uint8("zilla.a2a_ext.state", "State", base.DEC, a2a_ext_task_states))
 add_field("a2a_ext_deferred", ProtoField.int32("zilla.a2a_ext.deferred", "Deferred", base.DEC))
 add_field("a2a_ext_append", ProtoField.uint8("zilla.a2a_ext.append", "Append", base.DEC, a2a_ext_flags))
@@ -158,21 +163,34 @@ function handle_a2a_begin_extension(buffer, offset, ext_subtree)
     local next_offset = offset + 1
     next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Agent: %s",
         fields.a2a_ext_agent_length, fields.a2a_ext_agent)
-    if kind ~= 0 then
-        next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Extensions: %s",
-            fields.a2a_ext_extensions_length, fields.a2a_ext_extensions)
-    end
-    if kind == 3 or (kind >= 5 and kind <= 10) then
+    if kind == 12 then
         next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Task ID: %s",
             fields.a2a_ext_task_id_length, fields.a2a_ext_task_id)
-    end
-    if kind >= 1 and kind <= 10 then
-        next_offset = dissect_a2a_int32(buffer, next_offset, ext_subtree, fields.a2a_ext_content_length)
-    end
-    next_offset = dissect_a2a_int64(buffer, next_offset, ext_subtree, fields.a2a_ext_timeout)
-    if kind == 1 or kind == 2 then
-        dissect_a2a_string(buffer, next_offset, ext_subtree, "Authorization Callback: %s",
-            fields.a2a_ext_authorization_callback_length, fields.a2a_ext_authorization_callback)
+        dissect_a2a_string(buffer, next_offset, ext_subtree, "Correlation ID: %s",
+            fields.a2a_ext_correlation_id_length, fields.a2a_ext_correlation_id)
+    else
+        if kind ~= 0 then
+            next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Extensions: %s",
+                fields.a2a_ext_extensions_length, fields.a2a_ext_extensions)
+        end
+        if kind == 3 or (kind >= 5 and kind <= 10) then
+            next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Task ID: %s",
+                fields.a2a_ext_task_id_length, fields.a2a_ext_task_id)
+        end
+        if kind >= 1 and kind <= 10 then
+            next_offset = dissect_a2a_int32(buffer, next_offset, ext_subtree, fields.a2a_ext_content_length)
+        end
+        next_offset = dissect_a2a_int64(buffer, next_offset, ext_subtree, fields.a2a_ext_timeout)
+        if kind == 1 or kind == 2 then
+            next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Authorization Callback: %s",
+                fields.a2a_ext_authorization_callback_length, fields.a2a_ext_authorization_callback)
+        end
+        if kind == 1 or kind == 2 or kind == 7 or kind == 10 then
+            next_offset = dissect_a2a_string(buffer, next_offset, ext_subtree, "Reply To: %s",
+                fields.a2a_ext_reply_to_length, fields.a2a_ext_reply_to)
+            dissect_a2a_string(buffer, next_offset, ext_subtree, "Correlation ID: %s",
+                fields.a2a_ext_correlation_id_length, fields.a2a_ext_correlation_id)
+        end
     end
 end
 
