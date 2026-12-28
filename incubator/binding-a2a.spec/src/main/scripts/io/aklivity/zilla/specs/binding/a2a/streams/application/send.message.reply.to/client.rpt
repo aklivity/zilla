@@ -22,36 +22,24 @@ connect "zilla://streams/app0"
 
 write zilla:begin.ext ${a2a:beginEx()
                            .typeId(zilla:id("a2a"))
-                           .subscribeToTask()
-                               .agent("travel")
-                               .taskId("t-1")
-                               .contentLength(12)
+                           .sendMessage()
+                               .contentLength(104)
+                               .replyTo("example:north_a2a_server")
+                               .correlationId("scoped-1")
                                .build()
                            .build()}
 
 connected
 
-write '{"id":"t-1"}'
+write '{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"text":"What is the weather in New York?"}]}}'
 
 read zilla:data.ext ${a2a:matchDataEx()
                          .typeId(zilla:id("a2a"))
-                         .task()
-                             .taskId("t-1")
-                             .contextId("c-1")
-                             .state("WORKING")
+                         .message()
+                             .messageId("m-2")
                              .build()
                          .build()}
-read '{"task":{"id":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_WORKING"}}}'
-
-read zilla:data.ext ${a2a:matchDataEx()
-                         .typeId(zilla:id("a2a"))
-                         .statusUpdate()
-                             .taskId("t-1")
-                             .contextId("c-1")
-                             .state("COMPLETED")
-                             .build()
-                         .build()}
-read '{"statusUpdate":{"taskId":"t-1","contextId":"c-1","status":{"state":"TASK_STATE_COMPLETED"}}}'
+read '{"message":{"messageId":"m-2","role":"ROLE_AGENT","parts":[{"text":"Partly cloudy, 72F"}]}}'
 
 read closed
 
