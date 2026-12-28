@@ -15,13 +15,35 @@
 
 ---
 name: test
+guards:
+  test0:
+    type: test
+    options:
+      credentials: token-1
+  oauth0:
+    type: test
+    options:
+      credentials: token-1
+      lifetimes:
+        - PT10S
+        - PT7200S
+      max-sessions: 1
+stores:
+  push0:
+    type: test
 bindings:
   app0:
     type: a2a
     kind: client
     options:
+      server: http://localhost:8080/a2a
+      authorization:
+        test0:
+          credentials: "Bearer {credentials}"
       push:
-        allow:
-          - https://*.example.com/hooks/*
-        maxLength: 65536
+        url: https://gateway.example.com/agents/push
+        store: push0
+        authorization:
+          oauth0:
+            credentials: "Bearer {credentials}"
     exit: net0

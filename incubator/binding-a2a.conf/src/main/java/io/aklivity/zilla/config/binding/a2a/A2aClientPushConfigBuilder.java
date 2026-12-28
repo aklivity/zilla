@@ -23,8 +23,8 @@ public final class A2aClientPushConfigBuilder<T> extends ConfigBuilder<T, A2aCli
     private final Function<A2aClientPushConfig, T> mapper;
 
     private String url;
-    private String path;
     private String store;
+    private A2aAuthorizationConfig authorization;
 
     A2aClientPushConfigBuilder(
         Function<A2aClientPushConfig, T> mapper)
@@ -46,13 +46,6 @@ public final class A2aClientPushConfigBuilder<T> extends ConfigBuilder<T, A2aCli
         return this;
     }
 
-    public A2aClientPushConfigBuilder<T> path(
-        String path)
-    {
-        this.path = path;
-        return this;
-    }
-
     public A2aClientPushConfigBuilder<T> store(
         String store)
     {
@@ -60,9 +53,21 @@ public final class A2aClientPushConfigBuilder<T> extends ConfigBuilder<T, A2aCli
         return this;
     }
 
+    public A2aClientPushConfigBuilder<T> authorization(
+        A2aAuthorizationConfig authorization)
+    {
+        this.authorization = authorization;
+        return this;
+    }
+
+    public A2aAuthorizationConfigBuilder<A2aClientPushConfigBuilder<T>> authorization()
+    {
+        return A2aAuthorizationConfig.builder(this::authorization);
+    }
+
     @Override
     public T build()
     {
-        return mapper.apply(new A2aClientPushConfig(url, path, store));
+        return mapper.apply(new A2aClientPushConfig(url, store, authorization));
     }
 }

@@ -23,5 +23,4 @@ bindings:
       server: http://localhost:8080/a2a
       push:
         url: https://gateway.example.com/agents/push
-        path: /agents/push
     exit: net0

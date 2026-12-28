@@ -20,6 +20,10 @@ guards:
     type: test
     options:
       credentials: token-1
+  oauth0:
+    type: test
+    options:
+      credentials: token-1
 stores:
   push0:
     type: test
@@ -31,9 +35,11 @@ bindings:
       server: http://localhost:8080/a2a
       authorization:
         test0:
-          credentials: "Bearer token-1"
+          credentials: "Bearer {credentials}"
       push:
-        url: https://gateway.example.com/agents/push
-        path: /agents/push
+        url: https://gateway.example.com
         store: push0
+        authorization:
+          oauth0:
+            credentials: "Bearer {credentials}"
     exit: net0

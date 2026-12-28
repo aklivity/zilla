@@ -14,18 +14,25 @@
  */
 package io.aklivity.zilla.config.binding.a2a.internal;
 
+import java.util.regex.Pattern;
+
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 
+import io.aklivity.zilla.config.binding.a2a.A2aAuthorizationConfig;
 import io.aklivity.zilla.config.binding.a2a.A2aClientPushConfig;
+import io.aklivity.zilla.config.binding.a2a.A2aClientPushConfigBuilder;
 import io.aklivity.zilla.config.engine.ConfigAdapter;
 
 public final class A2aClientPushConfigAdapter extends ConfigAdapter<A2aClientPushConfig, JsonObject>
 {
     private static final String URL_NAME = "url";
-    private static final String PATH_NAME = "path";
     private static final String STORE_NAME = "store";
+    private static final String AUTHORIZATION_NAME = "authorization";
+    private static final Pattern CREDENTIALS_FORM = Pattern.compile("^\\S+ \\S.*$");
+
+    private final A2aAuthorizationConfigAdapter authorization = new A2aAuthorizationConfigAdapter();
 
     @Override
     public JsonObject adaptToJson(
@@ -34,8 +41,12 @@ public final class A2aClientPushConfigAdapter extends ConfigAdapter<A2aClientPus
         JsonObjectBuilder object = Json.createObjectBuilder();
 
         object.add(URL_NAME, push.url);
-        object.add(PATH_NAME, push.path);
         object.add(STORE_NAME, push.store);
+
+        if (push.authorization != null)
+        {
+            object.add(AUTHORIZATION_NAME, authorization.adaptToJson(push.authorization));
+        }
 
         return object.build();
     }
@@ -44,10 +55,23 @@ public final class A2aClientPushConfigAdapter extends ConfigAdapter<A2aClientPus
     public A2aClientPushConfig adaptFromJson(
         JsonObject object)
     {
-        return A2aClientPushConfig.builder()
+        A2aClientPushConfigBuilder<A2aClientPushConfig> builder = A2aClientPushConfig.builder()
             .url(object.getString(URL_NAME))
-            .path(object.getString(PATH_NAME))
-            .store(object.getString(STORE_NAME))
-            .build();
+            .store(object.getString(STORE_NAME));
+
+        if (object.containsKey(AUTHORIZATION_NAME))
+        {
+            final A2aAuthorizationConfig adapted = authorization.adaptFromJson(object.getJsonObject(AUTHORIZATION_NAME));
+
+            if (!CREDENTIALS_FORM.matcher(adapted.credentials).matches())
+            {
+                throw new IllegalArgumentException("push authorization credentials must be '<scheme> <value>': " +
+                    adapted.credentials);
+            }
+
+            builder.authorization(adapted);
+        }
+
+        return builder.build();
     }
 }
