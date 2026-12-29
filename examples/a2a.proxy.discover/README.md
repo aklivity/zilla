@@ -56,7 +56,7 @@ A discovered agent is then called through the same endpoint with its slug.
 
 - docker compose
 - curl
-- Zilla image with the `a2a` binding (this example needs `ZILLA_INCUBATOR_ENABLED`, which `compose.yaml` sets)
+- Zilla `2.9.0-rc12` or later image with the `a2a` binding
 
 ## Setup
 
