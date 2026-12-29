@@ -141,6 +141,9 @@
 - feat\(binding-kafka-a2a\): produce push notifications, extensible options and a credentials protection SPI [\#3930](https://github.com/aklivity/zilla/pull/3930) ([jfallows](https://github.com/jfallows))
 - feat\(binding-a2a-kafka\): consume push notifications, extensible options and a credentials protection SPI [\#3931](https://github.com/aklivity/zilla/pull/3931) ([jfallows](https://github.com/jfallows))
 - feat\(examples\): demonstrate push notifications in a2a.proxy, a2a.proxy.jwt and a2a.kafka.proxy [\#3932](https://github.com/aklivity/zilla/pull/3932) ([jfallows](https://github.com/jfallows))
+- refactor\(a2a,agui\): require exit or routes, and exit on every route, in the binding schemas [\#3934](https://github.com/aklivity/zilla/pull/3934) ([jfallows](https://github.com/jfallows))
+- build: drop the global segment build and check segment addressing statically [\#3935](https://github.com/aklivity/zilla/pull/3935) ([jfallows](https://github.com/jfallows))
+- refactor\(a2a,agui\): move the a2a and agui bindings and the a2a metrics out of incubator [\#3936](https://github.com/aklivity/zilla/pull/3936) ([jfallows](https://github.com/jfallows))
 
 ## [2.8.5](https://github.com/aklivity/zilla/tree/2.8.5) (2026-12-16)
 
