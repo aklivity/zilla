@@ -109,8 +109,7 @@ register. The `webhook` service lives on a private address, so it is listed expl
 ## Requirements
 
 - docker compose
-- Zilla image with the `a2a-kafka` and `kafka-a2a` bindings (this example needs `ZILLA_INCUBATOR_ENABLED`, which
-  `compose.yaml` sets)
+- Zilla `2.9.0-rc12` or later image with the `a2a-kafka` and `kafka-a2a` bindings
 
 ## Setup
 

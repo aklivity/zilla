@@ -48,8 +48,7 @@ The embeddings come from a local
 
 - docker compose
 - curl
-- Zilla image with the `a2a-openapi` binding and the `openai` embedding. These are incubator features, so
-  `compose.yaml` sets `ZILLA_INCUBATOR_ENABLED`; without it the binding type is not recognized.
+- Zilla `2.9.0-rc12` or later image with the `a2a-openapi` binding and the `openai` embedding
 
 ## Setup
 

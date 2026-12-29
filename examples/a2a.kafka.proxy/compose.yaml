@@ -3,7 +3,7 @@ services:
   # Edge: authenticates callers, writes each A2A request to Kafka with the caller's credentials and delivers
   # the push notifications the agent side produces to Kafka to the callers' webhooks
   zilla:
-    image: ghcr.io/aklivity/zilla:${ZILLA_VERSION:-latest}
+    image: ghcr.io/aklivity/zilla:${ZILLA_VERSION:-2.9.0-rc12}
     restart: unless-stopped
     hostname: zilla.examples.dev
     ports:
@@ -19,7 +19,6 @@ services:
       test: ["CMD", "sh", "-c", "test -f /var/run/zilla/ready"]
     environment:
       KAFKA_BOOTSTRAP_SERVER: kafka.examples.dev:29092
-      ZILLA_INCUBATOR_ENABLED: "true"
     volumes:
       - ./etc/gateway:/etc/zilla
     command: start -v -e
@@ -34,7 +33,7 @@ services:
   # Agent side: reads the requests from Kafka, validates the credentials they carry and calls the agent; receives
   # the agent's push notification callbacks on port 7129 and writes them to Kafka
   zilla-agent:
-    image: ghcr.io/aklivity/zilla:${ZILLA_VERSION:-latest}
+    image: ghcr.io/aklivity/zilla:${ZILLA_VERSION:-2.9.0-rc12}
     restart: unless-stopped
     hostname: zilla-agent.examples.dev
     healthcheck:
@@ -46,7 +45,6 @@ services:
       test: ["CMD", "sh", "-c", "test -f /var/run/zilla/ready"]
     environment:
       KAFKA_BOOTSTRAP_SERVER: kafka.examples.dev:29092
-      ZILLA_INCUBATOR_ENABLED: "true"
     volumes:
       - ./etc/agent:/etc/zilla
     command: start -v -e
