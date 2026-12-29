@@ -2505,8 +2505,12 @@
                                                             "additionalProperties": false
                                                         }
                                                     }
-                                                }
-                                            }
+                                                },
+                                                "required": [
+                                                    "exit"
+                                                ]
+                                            },
+                                            "minItems": 1
                                         }
                                     },
                                     "anyOf": [
@@ -2518,16 +2522,7 @@
                                         {
                                             "required": [
                                                 "routes"
-                                            ],
-                                            "properties": {
-                                                "routes": {
-                                                    "contains": {
-                                                        "required": [
-                                                            "exit"
-                                                        ]
-                                                    }
-                                                }
-                                            }
+                                            ]
                                         }
                                     ]
                                 }
@@ -2686,10 +2681,26 @@
                                                             "additionalProperties": false
                                                         }
                                                     }
-                                                }
-                                            }
+                                                },
+                                                "required": [
+                                                    "exit"
+                                                ]
+                                            },
+                                            "minItems": 1
                                         }
-                                    }
+                                    },
+                                    "anyOf": [
+                                        {
+                                            "required": [
+                                                "exit"
+                                            ]
+                                        },
+                                        {
+                                            "required": [
+                                                "routes"
+                                            ]
+                                        }
+                                    ]
                                 }
                             }
                         ]
@@ -2940,34 +2951,27 @@
                                                 "minItems": 1
                                             }
                                         }
-                                    }
-                                }
+                                    },
+                                    "required": [
+                                        "exit"
+                                    ]
+                                },
+                                "minItems": 1
                             }
                         },
                         "required": [
                             "options"
                         ],
-                        "oneOf": [
+                        "anyOf": [
                             {
-                                "properties": {
-                                    "kind": {
-                                        "const": "proxy"
-                                    },
-                                    "routes": {
-                                        "items": {
-                                            "if": {
-                                                "required": [
-                                                    "with"
-                                                ]
-                                            },
-                                            "then": {
-                                                "required": [
-                                                    "exit"
-                                                ]
-                                            }
-                                        }
-                                    }
-                                }
+                                "required": [
+                                    "exit"
+                                ]
+                            },
+                            {
+                                "required": [
+                                    "routes"
+                                ]
                             }
                         ]
                     }
@@ -3083,8 +3087,12 @@
                                             },
                                             "additionalProperties": false
                                         }
-                                    }
-                                }
+                                    },
+                                    "required": [
+                                        "exit"
+                                    ]
+                                },
+                                "minItems": 1
                             },
                             "exit": false
                         },
@@ -3424,34 +3432,22 @@
                             "options",
                             "routes"
                         ],
-                        "oneOf": [
+                        "anyOf": [
+                            {
+                                "required": [
+                                    "exit"
+                                ]
+                            },
                             {
                                 "properties": {
-                                    "kind": {
-                                        "const": "proxy"
+                                    "routes": {
+                                        "items": {
+                                            "required": [
+                                                "exit"
+                                            ]
+                                        }
                                     }
-                                },
-                                "anyOf": [
-                                    {
-                                        "required": [
-                                            "exit"
-                                        ]
-                                    },
-                                    {
-                                        "properties": {
-                                            "routes": {
-                                                "items": {
-                                                    "required": [
-                                                        "exit"
-                                                    ]
-                                                }
-                                            }
-                                        },
-                                        "required": [
-                                            "routes"
-                                        ]
-                                    }
-                                ]
+                                }
                             }
                         ]
                     }
@@ -3555,11 +3551,25 @@
                                                     }
                                                 },
                                                 "required": [
-                                                    "with"
+                                                    "with",
+                                                    "exit"
                                                 ]
-                                            }
+                                            },
+                                            "minItems": 1
                                         }
-                                    }
+                                    },
+                                    "anyOf": [
+                                        {
+                                            "required": [
+                                                "exit"
+                                            ]
+                                        },
+                                        {
+                                            "required": [
+                                                "routes"
+                                            ]
+                                        }
+                                    ]
                                 }
                             },
                             {
@@ -3618,7 +3628,6 @@
                                                 },
                                                 "then": {
                                                     "required": [
-                                                        "exit",
                                                         "when"
                                                     ],
                                                     "properties": {
@@ -3626,8 +3635,12 @@
                                                             "minItems": 1
                                                         }
                                                     }
-                                                }
-                                            }
+                                                },
+                                                "required": [
+                                                    "exit"
+                                                ]
+                                            },
+                                            "minItems": 1
                                         },
                                         "options": {
                                             "properties": {
@@ -3668,8 +3681,19 @@
                                         }
                                     },
                                     "required": [
-                                        "exit",
                                         "options"
+                                    ],
+                                    "anyOf": [
+                                        {
+                                            "required": [
+                                                "exit"
+                                            ]
+                                        },
+                                        {
+                                            "required": [
+                                                "routes"
+                                            ]
+                                        }
                                     ]
                                 }
                             }
@@ -3753,9 +3777,22 @@
                                     "required": [
                                         "exit"
                                     ]
-                                }
+                                },
+                                "minItems": 1
                             }
-                        }
+                        },
+                        "anyOf": [
+                            {
+                                "required": [
+                                    "exit"
+                                ]
+                            },
+                            {
+                                "required": [
+                                    "routes"
+                                ]
+                            }
+                        ]
                     }
                 },
                 {
@@ -5556,8 +5593,12 @@
                                                 "additionalProperties": false
                                             }
                                         }
-                                    }
-                                }
+                                    },
+                                    "required": [
+                                        "exit"
+                                    ]
+                                },
+                                "minItems": 1
                             },
                             "exit": false
                         },

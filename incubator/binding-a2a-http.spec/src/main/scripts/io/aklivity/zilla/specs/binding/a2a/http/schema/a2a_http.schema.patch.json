@@ -252,34 +252,27 @@
                                         "minItems": 1
                                     }
                                 }
-                            }
-                        }
+                            },
+                            "required": [
+                                "exit"
+                            ]
+                        },
+                        "minItems": 1
                     }
                 },
                 "required": [
                     "options"
                 ],
-                "oneOf": [
+                "anyOf": [
                     {
-                        "properties": {
-                            "kind": {
-                                "const": "proxy"
-                            },
-                            "routes": {
-                                "items": {
-                                    "if": {
-                                        "required": [
-                                            "with"
-                                        ]
-                                    },
-                                    "then": {
-                                        "required": [
-                                            "exit"
-                                        ]
-                                    }
-                                }
-                            }
-                        }
+                        "required": [
+                            "exit"
+                        ]
+                    },
+                    {
+                        "required": [
+                            "routes"
+                        ]
                     }
                 ]
             }

@@ -84,9 +84,22 @@
                             "required": [
                                 "exit"
                             ]
-                        }
+                        },
+                        "minItems": 1
                     }
-                }
+                },
+                "anyOf": [
+                    {
+                        "required": [
+                            "exit"
+                        ]
+                    },
+                    {
+                        "required": [
+                            "routes"
+                        ]
+                    }
+                ]
             }
         }
     }
