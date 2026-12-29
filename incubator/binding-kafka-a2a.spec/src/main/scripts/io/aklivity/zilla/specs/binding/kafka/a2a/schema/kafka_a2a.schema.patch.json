@@ -102,8 +102,12 @@
                                         "additionalProperties": false
                                     }
                                 }
-                            }
-                        }
+                            },
+                            "required": [
+                                "exit"
+                            ]
+                        },
+                        "minItems": 1
                     },
                     "exit": false
                 },

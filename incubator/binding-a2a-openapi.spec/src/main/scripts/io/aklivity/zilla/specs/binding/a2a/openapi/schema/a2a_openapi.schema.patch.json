@@ -330,41 +330,30 @@
                                     }
                                 }
                             }
-                        }
+                        },
+                        "minItems": 1
                     }
                 },
                 "required": [
                     "options",
                     "routes"
                 ],
-                "oneOf": [
+                "anyOf": [
+                    {
+                        "required": [
+                            "exit"
+                        ]
+                    },
                     {
                         "properties": {
-                            "kind": {
-                                "const": "proxy"
+                            "routes": {
+                                "items": {
+                                    "required": [
+                                        "exit"
+                                    ]
+                                }
                             }
-                        },
-                        "anyOf": [
-                            {
-                                "required": [
-                                    "exit"
-                                ]
-                            },
-                            {
-                                "properties": {
-                                    "routes": {
-                                        "items": {
-                                            "required": [
-                                                "exit"
-                                            ]
-                                        }
-                                    }
-                                },
-                                "required": [
-                                    "routes"
-                                ]
-                            }
-                        ]
+                        }
                     }
                 ]
             }

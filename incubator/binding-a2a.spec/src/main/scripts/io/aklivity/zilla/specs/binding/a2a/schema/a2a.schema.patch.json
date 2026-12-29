@@ -269,8 +269,10 @@
                                                     "additionalProperties": false
                                                 }
                                             }
-                                        }
-                                    }
+                                        },
+                                        "required": [ "exit" ]
+                                    },
+                                    "minItems": 1
                                 }
                             },
                             "anyOf":
@@ -279,17 +281,7 @@
                                     "required": [ "exit" ]
                                 },
                                 {
-                                    "required": [ "routes" ],
-                                    "properties":
-                                    {
-                                        "routes":
-                                        {
-                                            "contains":
-                                            {
-                                                "required": [ "exit" ]
-                                            }
-                                        }
-                                    }
+                                    "required": [ "routes" ]
                                 }
                             ]
                         }
@@ -473,10 +465,21 @@
                                                     "additionalProperties": false
                                                 }
                                             }
-                                        }
-                                    }
+                                        },
+                                        "required": [ "exit" ]
+                                    },
+                                    "minItems": 1
                                 }
-                            }
+                            },
+                            "anyOf":
+                            [
+                                {
+                                    "required": [ "exit" ]
+                                },
+                                {
+                                    "required": [ "routes" ]
+                                }
+                            ]
                         }
                     }
                 ]
