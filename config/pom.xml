@@ -18,6 +18,12 @@
 
   <modules>
     <module>engine.conf</module>
+    <module>binding-a2a.conf</module>
+    <module>binding-a2a-http.conf</module>
+    <module>binding-a2a-kafka.conf</module>
+    <module>binding-a2a-openapi.conf</module>
+    <module>binding-agui.conf</module>
+    <module>binding-agui-a2a.conf</module>
     <module>binding-asyncapi.conf</module>
     <module>binding-echo.conf</module>
     <module>binding-fan.conf</module>
@@ -28,6 +34,7 @@
     <module>binding-http-filesystem.conf</module>
     <module>binding-http-kafka.conf</module>
     <module>binding-kafka.conf</module>
+    <module>binding-kafka-a2a.conf</module>
     <module>binding-kafka-grpc.conf</module>
     <module>binding-llm.conf</module>
     <module>binding-tcp.conf</module>
@@ -62,6 +69,7 @@
     <module>guard-inline.conf</module>
     <module>guard-jwt.conf</module>
     <module>guard-x509.conf</module>
+    <module>metrics-a2a.conf</module>
     <module>metrics-grpc.conf</module>
     <module>metrics-http.conf</module>
     <module>metrics-llm.conf</module>
