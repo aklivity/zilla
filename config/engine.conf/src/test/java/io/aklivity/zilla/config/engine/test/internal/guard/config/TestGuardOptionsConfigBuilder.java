@@ -38,6 +38,7 @@ public final class TestGuardOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
 
     private String credentials;
     private Duration lifetime;
+    private List<Duration> lifetimes;
     private Duration challenge;
     private String identity;
     private List<String> roles;
@@ -73,6 +74,13 @@ public final class TestGuardOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
         Duration lifetime)
     {
         this.lifetime = lifetime;
+        return this;
+    }
+
+    public TestGuardOptionsConfigBuilder<T> lifetimes(
+        List<Duration> lifetimes)
+    {
+        this.lifetimes = lifetimes;
         return this;
     }
 
@@ -175,6 +183,7 @@ public final class TestGuardOptionsConfigBuilder<T> extends ConfigBuilder<T, Tes
         return mapper.apply(new TestGuardOptionsConfig(
             credentials,
             Optional.ofNullable(lifetime).orElse(DEFAULT_LIFETIME_FOREVER),
+            lifetimes,
             Optional.ofNullable(challenge).orElse(DEFAULT_CHALLENGE_NEVER),
             this.identity != null ? this.identity : DEFAULT_IDENTITY,
             roles,

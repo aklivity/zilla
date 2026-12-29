@@ -18,6 +18,12 @@ module io.aklivity.zilla.runtime.binding.a2a.kafka
     requires io.aklivity.zilla.runtime.common.json;
     requires io.aklivity.zilla.runtime.engine;
 
+    exports io.aklivity.zilla.runtime.binding.a2a.kafka.credentials;
+
+    uses io.aklivity.zilla.runtime.binding.a2a.kafka.credentials.A2aKafkaCredentialsProtectionFactorySpi;
+
     provides io.aklivity.zilla.runtime.engine.binding.BindingFactorySpi
         with io.aklivity.zilla.runtime.binding.a2a.kafka.internal.A2aKafkaBindingFactorySpi;
+    provides io.aklivity.zilla.runtime.engine.event.EventFormatterFactorySpi
+        with io.aklivity.zilla.runtime.binding.a2a.kafka.internal.event.A2aKafkaEventFormatterFactory;
 }

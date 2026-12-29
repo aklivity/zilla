@@ -31,6 +31,8 @@ public class SchemaTest
     @Rule
     public final ConfigSchemaRule schema = new ConfigSchemaRule()
         .schemaPatch("io/aklivity/zilla/specs/engine/schema/guard/test.schema.patch.json")
+        .schemaPatch("io/aklivity/zilla/specs/engine/schema/model/test.schema.patch.json")
+        .schemaPatch("io/aklivity/zilla/specs/engine/schema/vault/test.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/binding/kafka/a2a/schema/kafka_a2a.schema.patch.json")
         .configurationRoot("io/aklivity/zilla/specs/binding/kafka/a2a/config");
 
@@ -59,6 +61,22 @@ public class SchemaTest
     }
 
     @Test
+    public void shouldValidateRemoteServerPush()
+    {
+        JsonObject config = schema.validate("remote.server.push.models.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateRemoteServerPushNotificationsAuthorization()
+    {
+        JsonObject config = schema.validate("remote.server.push.guarded.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
     public void shouldValidateRemoteServerGuarded()
     {
         JsonObject config = schema.validate("remote.server.guarded.yaml");
@@ -75,9 +93,9 @@ public class SchemaTest
     }
 
     @Test
-    public void shouldValidateRemoteServerCorrelationTopics()
+    public void shouldValidateRemoteServerTopics()
     {
-        JsonObject config = schema.validate("remote.server.correlation.topics.yaml");
+        JsonObject config = schema.validate("remote.server.topics.yaml");
 
         assertThat(config, not(nullValue()));
     }
@@ -127,6 +145,12 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
+    public void shouldRejectRemoteServerTopicsNotificationsNameRequired()
+    {
+        schema.validate("remote.server.topics.notifications.name.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
     public void shouldRejectRemoteServerAuthorizationCredentialsMissing()
     {
         schema.validate("remote.server.authorization.credentials.missing.invalid.yaml");
@@ -144,28 +168,36 @@ public class SchemaTest
         schema.validate("remote.server.options.required.invalid.yaml");
     }
 
-    @Test(expected = JsonException.class)
-    public void shouldRejectRemoteServerCorrelationRequired()
+    @Test
+    public void shouldValidateRemoteServerTopicsObject()
     {
-        schema.validate("remote.server.correlation.required.invalid.yaml");
+        JsonObject config = schema.validate("remote.server.topics.object.yaml");
+
+        assertThat(config, not(nullValue()));
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectRemoteServerCorrelationTopicsRequired()
+    public void shouldRejectRemoteServerPushNotificationsRequired()
     {
-        schema.validate("remote.server.correlation.topics.required.invalid.yaml");
+        schema.validate("remote.server.push.notifications.required.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectRemoteServerCorrelationTopicsRequestsRequired()
+    public void shouldRejectRemoteServerTopicsRequired()
     {
-        schema.validate("remote.server.correlation.topics.requests.required.invalid.yaml");
+        schema.validate("remote.server.topics.required.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectRemoteServerCorrelationTopicsReplies()
+    public void shouldRejectRemoteServerTopicsRequestsRequired()
     {
-        schema.validate("remote.server.correlation.topics.replies.invalid.yaml");
+        schema.validate("remote.server.topics.requests.required.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectRemoteServerTopicsRepliesString()
+    {
+        schema.validate("remote.server.topics.replies.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)

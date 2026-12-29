@@ -18,8 +18,10 @@ module io.aklivity.zilla.runtime.binding.a2a
     requires io.aklivity.zilla.runtime.common.json;
     requires io.aklivity.zilla.runtime.engine;
 
+    exports io.aklivity.zilla.runtime.binding.a2a.push;
     exports io.aklivity.zilla.runtime.binding.a2a.search;
 
+    uses io.aklivity.zilla.runtime.binding.a2a.push.A2aPushProtectionFactorySpi;
     uses io.aklivity.zilla.runtime.binding.a2a.search.A2aAgentSearchIndexFactorySpi;
 
     provides io.aklivity.zilla.runtime.engine.binding.BindingFactorySpi

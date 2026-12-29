@@ -66,7 +66,11 @@ final class JwtGuardContext implements GuardContext
     public void detach(
         GuardConfig guard)
     {
-        handlersById.remove(guard.id);
+        JwtGuardHandler handler = handlersById.remove(guard.id);
+        if (handler != null)
+        {
+            handler.detach();
+        }
     }
 
     JwtGuardHandler handler(

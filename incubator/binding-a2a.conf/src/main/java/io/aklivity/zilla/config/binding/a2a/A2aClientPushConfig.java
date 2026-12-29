@@ -23,8 +23,8 @@ import io.aklivity.zilla.config.engine.Config;
 public final class A2aClientPushConfig extends Config
 {
     public final String url;
-    public final String path;
     public final String store;
+    public final A2aAuthorizationConfig authorization;
 
     public static A2aClientPushConfigBuilder<A2aClientPushConfig> builder()
     {
@@ -39,11 +39,11 @@ public final class A2aClientPushConfig extends Config
 
     A2aClientPushConfig(
         String url,
-        String path,
-        String store)
+        String store,
+        A2aAuthorizationConfig authorization)
     {
         this.url = url;
-        this.path = path;
         this.store = store;
+        this.authorization = authorization;
     }
 }

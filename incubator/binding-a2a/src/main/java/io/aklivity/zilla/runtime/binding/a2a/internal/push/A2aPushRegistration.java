@@ -19,6 +19,7 @@ public record A2aPushRegistration(
     String agent,
     String taskId,
     String configId,
+    String scopedConfigId,
     String webhook,
     String token,
     String scheme,

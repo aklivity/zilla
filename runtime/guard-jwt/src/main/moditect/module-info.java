@@ -17,6 +17,7 @@ module io.aklivity.zilla.runtime.guard.jwt
     requires io.aklivity.zilla.runtime.engine;
     requires io.aklivity.zilla.config.guard.jwt;
     requires io.aklivity.zilla.runtime.common.jwt;
+    requires java.net.http;
 
     exports io.aklivity.zilla.runtime.guard.jwt.ext;
 

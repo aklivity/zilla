@@ -58,33 +58,7 @@
                                     {
                                         "push":
                                         {
-                                            "title": "Push",
-                                            "type": "object",
-                                            "properties":
-                                            {
-                                                "exit":
-                                                {
-                                                    "title": "Exit",
-                                                    "type": "string"
-                                                },
-                                                "allow":
-                                                {
-                                                    "title": "Allow",
-                                                    "type": "array",
-                                                    "items":
-                                                    {
-                                                        "type": "string"
-                                                    },
-                                                    "minItems": 1
-                                                },
-                                                "store":
-                                                {
-                                                    "title": "Store",
-                                                    "type": "string"
-                                                }
-                                            },
-                                            "required": [ "exit", "store" ],
-                                            "additionalProperties": false
+                                            "$ref": "#/$defs/binding-ext/a2a/push/server"
                                         },
                                         "authorization":
                                         {
@@ -186,24 +160,43 @@
                                                     "title": "URL",
                                                     "type": "string",
                                                     "format": "uri",
-                                                    "pattern": "^https?://"
-                                                },
-                                                "path":
-                                                {
-                                                    "title": "Path",
-                                                    "type": "string",
-                                                    "pattern": "^/"
+                                                    "pattern": "^https?://[^/]+/.+"
                                                 },
                                                 "store":
                                                 {
                                                     "title": "Store",
                                                     "type": "string"
+                                                },
+                                                "authorization":
+                                                {
+                                                    "title": "Authorization",
+                                                    "type": "object",
+                                                    "patternProperties":
+                                                    {
+                                                        "^[A-Za-z0-9_-]+$":
+                                                        {
+                                                            "type": "object",
+                                                            "properties":
+                                                            {
+                                                                "credentials":
+                                                                {
+                                                                    "title": "Credentials",
+                                                                    "type": "string",
+                                                                    "pattern": "^\\S+ \\S.*$"
+                                                                }
+                                                            },
+                                                            "required": [ "credentials" ],
+                                                            "additionalProperties": false
+                                                        }
+                                                    },
+                                                    "additionalProperties": false,
+                                                    "minProperties": 1,
+                                                    "maxProperties": 1
                                                 }
                                             },
                                             "required":
                                             [
                                                 "url",
-                                                "path",
                                                 "store"
                                             ],
                                             "additionalProperties": false
@@ -495,6 +488,39 @@
         "path": "/$defs/binding-ext/a2a",
         "value":
         {
+            "push":
+            {
+                "server":
+                {
+                    "title": "Push",
+                    "type": "object",
+                    "properties":
+                    {
+                        "exit":
+                        {
+                            "title": "Exit",
+                            "type": "string"
+                        },
+                        "allow":
+                        {
+                            "title": "Allow",
+                            "type": "array",
+                            "items":
+                            {
+                                "type": "string"
+                            },
+                            "minItems": 1
+                        },
+                        "store":
+                        {
+                            "title": "Store",
+                            "type": "string"
+                        }
+                    },
+                    "required": [ "exit", "store" ],
+                    "additionalProperties": false
+                }
+            },
             "indexes":
             {
                 "type": "object",

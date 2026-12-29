@@ -17,6 +17,7 @@ package io.aklivity.zilla.specs.binding.a2a.internal;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
+import static org.junit.Assert.assertThrows;
 
 import java.nio.ByteBuffer;
 
@@ -1882,5 +1883,320 @@ public class A2aFunctionsTest
 
         assertNotNull(matcher);
         assertNull(matcher.match(ByteBuffer.allocate(0)));
+    }
+
+    @Test
+    public void shouldGenerateSendMessageBeginExWithReplyTo()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .sendMessage()
+                .agent("agent-1")
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1")
+                .build()
+            .build();
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("example:north_a2a_server", beginEx.sendMessage().replyTo().asString());
+        assertEquals("scoped-1", beginEx.sendMessage().correlationId().asString());
+    }
+
+    @Test
+    public void shouldMatchSendMessageBeginExWithReplyTo() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .sendMessage()
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .sendMessage(b -> b.replyTo("example:north_a2a_server").correlationId("scoped-1"))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldNotMatchSendMessageBeginExWithReplyTo() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .sendMessage()
+                .correlationId("scoped-2")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .sendMessage(b -> b.replyTo("example:north_a2a_server").correlationId("scoped-1"))
+            .build();
+
+        assertThrows(Exception.class, () -> matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldGenerateSendStreamingMessageBeginExWithReplyTo()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .sendStreamingMessage()
+                .agent("agent-1")
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1")
+                .build()
+            .build();
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("example:north_a2a_server", beginEx.sendStreamingMessage().replyTo().asString());
+        assertEquals("scoped-1", beginEx.sendStreamingMessage().correlationId().asString());
+    }
+
+    @Test
+    public void shouldMatchSendStreamingMessageBeginExWithReplyTo() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .sendStreamingMessage()
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .sendStreamingMessage(b -> b.replyTo("example:north_a2a_server").correlationId("scoped-1"))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldNotMatchSendStreamingMessageBeginExWithReplyTo() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .sendStreamingMessage()
+                .correlationId("scoped-2")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .sendStreamingMessage(b -> b.replyTo("example:north_a2a_server").correlationId("scoped-1"))
+            .build();
+
+        assertThrows(Exception.class, () -> matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldGenerateCreateTaskPushNotificationConfigBeginExWithReplyTo()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .createTaskPushNotificationConfig()
+                .agent("agent-1")
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1")
+                .build()
+            .build();
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("example:north_a2a_server", beginEx.createTaskPushNotificationConfig().replyTo().asString());
+        assertEquals("scoped-1", beginEx.createTaskPushNotificationConfig().correlationId().asString());
+    }
+
+    @Test
+    public void shouldMatchCreateTaskPushNotificationConfigBeginExWithReplyTo() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .createTaskPushNotificationConfig()
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .createTaskPushNotificationConfig(b -> b
+                .taskId("taskId-1")
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1"))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldNotMatchCreateTaskPushNotificationConfigBeginExWithReplyTo() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .createTaskPushNotificationConfig()
+                .correlationId("scoped-2")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .createTaskPushNotificationConfig(b -> b
+                .taskId("taskId-1")
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1"))
+            .build();
+
+        assertThrows(Exception.class, () -> matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldGenerateDeleteTaskPushNotificationConfigBeginExWithReplyTo()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .deleteTaskPushNotificationConfig()
+                .agent("agent-1")
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1")
+                .build()
+            .build();
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals("example:north_a2a_server", beginEx.deleteTaskPushNotificationConfig().replyTo().asString());
+        assertEquals("scoped-1", beginEx.deleteTaskPushNotificationConfig().correlationId().asString());
+    }
+
+    @Test
+    public void shouldMatchDeleteTaskPushNotificationConfigBeginExWithReplyTo() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .deleteTaskPushNotificationConfig()
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .deleteTaskPushNotificationConfig(b -> b
+                .taskId("taskId-1")
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1"))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldNotMatchDeleteTaskPushNotificationConfigBeginExWithReplyTo() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .deleteTaskPushNotificationConfig()
+                .correlationId("scoped-2")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .deleteTaskPushNotificationConfig(b -> b
+                .taskId("taskId-1")
+                .replyTo("example:north_a2a_server")
+                .correlationId("scoped-1"))
+            .build();
+
+        assertThrows(Exception.class, () -> matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldGeneratePushNotificationBeginEx()
+    {
+        byte[] bytes = A2aFunctions.beginEx()
+            .typeId(0)
+            .pushNotification()
+                .agent("agent-1")
+                .taskId("taskId-1")
+                .correlationId("scoped-1")
+                .build()
+            .build();
+
+        A2aBeginExFW beginEx = new A2aBeginExFW().wrap(new UnsafeBufferEx(bytes), 0, bytes.length);
+        assertEquals(A2aBeginExFW.KIND_PUSH_NOTIFICATION, beginEx.kind());
+        assertEquals("agent-1", beginEx.pushNotification().agent().asString());
+        assertEquals("taskId-1", beginEx.pushNotification().taskId().asString());
+        assertEquals("scoped-1", beginEx.pushNotification().correlationId().asString());
+    }
+
+    @Test
+    public void shouldMatchPushNotificationBeginEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .pushNotification()
+                .agent("agent-1")
+                .taskId("taskId-1")
+                .correlationId("scoped-1")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .pushNotification(b -> b.agent("agent-1").taskId("taskId-1").correlationId("scoped-1"))
+            .build();
+
+        assertNotNull(matcher.match(byteBuf));
+    }
+
+    @Test
+    public void shouldNotMatchPushNotificationBeginEx() throws Exception
+    {
+        BytesMatcher matcher = A2aFunctions.matchBeginEx()
+            .typeId(0)
+            .pushNotification()
+                .taskId("taskId-2")
+                .build()
+            .build();
+
+        ByteBuffer byteBuf = ByteBuffer.allocate(256);
+
+        new A2aBeginExFW.Builder()
+            .wrap(new UnsafeBufferEx(byteBuf), 0, byteBuf.capacity())
+            .typeId(0)
+            .pushNotification(b -> b.agent("agent-1").taskId("taskId-1").correlationId("scoped-1"))
+            .build();
+
+        assertThrows(Exception.class, () -> matcher.match(byteBuf));
     }
 }

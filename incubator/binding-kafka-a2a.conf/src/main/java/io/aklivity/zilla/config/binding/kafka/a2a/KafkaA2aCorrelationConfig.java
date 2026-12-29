@@ -12,9 +12,8 @@
  * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations under the License.
  */
-package io.aklivity.zilla.config.binding.kafka.a2a;
 
-import static java.util.Objects.requireNonNull;
+package io.aklivity.zilla.config.binding.kafka.a2a;
 
 import java.util.function.Function;
 
@@ -28,6 +27,7 @@ public final class KafkaA2aCorrelationConfig extends Config
     public static final String REPLY_TO_DEFAULT = "zilla:reply-to";
     public static final String EXTENSIONS_DEFAULT = "zilla:extensions";
     public static final String CREDENTIALS_DEFAULT = "zilla:credentials";
+    public static final String PUSH_ID_DEFAULT = "zilla:push-id";
 
     public final String operation;
     public final String agent;
@@ -35,7 +35,7 @@ public final class KafkaA2aCorrelationConfig extends Config
     public final String replyTo;
     public final String extensions;
     public final String credentials;
-    public final String requestsTopic;
+    public final String pushId;
 
     public static KafkaA2aCorrelationConfigBuilder<KafkaA2aCorrelationConfig> builder()
     {
@@ -55,7 +55,7 @@ public final class KafkaA2aCorrelationConfig extends Config
         String replyTo,
         String extensions,
         String credentials,
-        String requestsTopic)
+        String pushId)
     {
         this.operation = operation;
         this.agent = agent;
@@ -63,6 +63,6 @@ public final class KafkaA2aCorrelationConfig extends Config
         this.replyTo = replyTo;
         this.extensions = extensions;
         this.credentials = credentials;
-        this.requestsTopic = requireNonNull(requestsTopic);
+        this.pushId = pushId;
     }
 }

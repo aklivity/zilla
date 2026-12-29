@@ -12,23 +12,21 @@
  * WARRANTIES OF ANY KIND, either express or implied.  See the License for the
  * specific language governing permissions and limitations under the License.
  */
+
 package io.aklivity.zilla.runtime.binding.a2a.internal.stream;
 
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
+import static io.aklivity.zilla.runtime.engine.store.StoreHandler.NO_EXPIRY;
 import static io.aklivity.zilla.runtime.engine.util.Flags.COMPLETE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
-import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-import java.io.Closeable;
-import java.io.IOException;
 import java.io.StringReader;
 import java.net.InetAddress;
 import java.net.URI;
 import java.util.ArrayList;
-import java.util.HashMap;
+import java.util.Base64;
 import java.util.List;
-import java.util.Map;
 import java.util.Objects;
 import java.util.function.Consumer;
 
@@ -42,10 +40,12 @@ import jakarta.json.JsonString;
 import jakarta.json.JsonValue;
 
 import io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration;
+import io.aklivity.zilla.runtime.binding.a2a.internal.A2aError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aBindingConfig;
-import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushDeletion;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushProtectException;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushRegistration;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushTarget;
+import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushUnprotectedException;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.A2aTaskState;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.HttpHeaderFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.OctetsFW;
@@ -60,10 +60,10 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.FlushFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.HttpBeginExFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.WindowFW;
+import io.aklivity.zilla.runtime.binding.a2a.push.A2aPushProtection;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
-import io.aklivity.zilla.runtime.engine.EngineConfiguration;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
@@ -76,8 +76,7 @@ final class A2aServerPushFactory
     private static final String A2A_TYPE_NAME = "a2a";
     private static final String HTTP_TYPE_NAME = "http";
     private static final String CFG_KEY_PREFIX = "a2a/push/cfg/";
-    private static final String NODE_KEY_PREFIX = "a2a/push/node/";
-    private static final String OWN_KEY_PREFIX = "a2a/push/own/";
+    private static final String IDX_KEY_PREFIX = "a2a/push/idx/";
     private static final String KEY_SEPARATOR = "/";
 
     private static final String HTTP_HEADER_METHOD = ":method";
@@ -92,27 +91,11 @@ final class A2aServerPushFactory
     private static final String HTTP_METHOD_POST = "POST";
     private static final String CONTENT_TYPE_A2A_JSON = "application/a2a+json";
     private static final String VERSION_CANONICAL = "1.0";
+    private static final String PROTECT_FAILED = "push registration cannot be protected";
     private static final String SCHEME_DEFAULT = "Bearer";
+    private static final Base64.Encoder PERSISTED_ENCODER = Base64.getUrlEncoder().withoutPadding();
+    private static final Base64.Decoder PERSISTED_DECODER = Base64.getUrlDecoder();
     private static final String STATUS_SUCCESSFUL_PREFIX = "2";
-
-    private static final int ERROR_CODE_TERMINAL = -32004;
-    private static final int RECORD_HEADER = 4 * Integer.BYTES;
-    private static final int RECORD_FLAGS = 0;
-    private static final int RECORD_TERMINAL = Integer.BYTES;
-    private static final int RECORD_RESERVED = 2 * Integer.BYTES;
-    private static final int RECORD_LENGTH = 3 * Integer.BYTES;
-
-    private static final int EVENT_SEALED = 1;
-
-    private static final int OWNERSHIP_IDLE = 0;
-    private static final int OWNERSHIP_CLAIMING = 1;
-    private static final int OWNERSHIP_OWNED = 2;
-
-    private static final int DELIVERY_ACTIVE = 0;
-    private static final int DELIVERY_WAITING = 1;
-    private static final int DELIVERY_READY = 2;
-    private static final int DELIVERY_DELIVERED = 3;
-    private static final int DELIVERY_ABANDONED = 4;
 
     private final BeginFW beginRO = new BeginFW();
     private final DataFW dataRO = new DataFW();
@@ -123,27 +106,19 @@ final class A2aServerPushFactory
     private final ResetFW resetRO = new ResetFW();
     private final HttpBeginExFW httpBeginExRO = new HttpBeginExFW();
     private final A2aDataExFW a2aDataExRO = new A2aDataExFW();
-    private final A2aResetExFW a2aResetExRO = new A2aResetExFW();
     private final OctetsFW emptyRO = new OctetsFW().wrap(new UnsafeBufferEx(), 0, 0);
 
-    private final A2aBeginExFW.Builder a2aBeginExRW = new A2aBeginExFW.Builder();
+    private final A2aResetExFW.Builder a2aResetExRW = new A2aResetExFW.Builder();
     private final HttpBeginExFW.Builder httpBeginExRW = new HttpBeginExFW.Builder();
 
     private final A2aServerFactory server;
     private final A2aConfiguration config;
     private final EngineContext context;
     private final MutableDirectBufferEx extBuffer;
-    private final MutableDirectBufferEx compactBuffer;
     private final BufferPool decodePool;
-    private final BufferPool retainPool;
-    private final long affinity;
     private final int a2aTypeId;
     private final int httpTypeId;
     private final int decodeMax;
-    private final String instanceId;
-    private final String rosterKey;
-    private final Map<Long, Closeable> adopters = new HashMap<>();
-    private final Map<String, A2aPushTask> tasks = new HashMap<>();
 
     A2aServerPushFactory(
         A2aServerFactory server,
@@ -155,29 +130,136 @@ final class A2aServerPushFactory
         this.context = context;
         this.extBuffer = new UnsafeBufferEx(new byte[context.writeBuffer().capacity()]);
         this.decodePool = context.bufferPool();
-        this.retainPool = context.bufferPool().duplicate();
-        this.compactBuffer = new UnsafeBufferEx(new byte[context.bufferPool().slotCapacity()]);
-        this.affinity = context.affinity();
         this.a2aTypeId = context.supplyTypeId(A2A_TYPE_NAME);
         this.httpTypeId = context.supplyTypeId(HTTP_TYPE_NAME);
         this.decodeMax = decodePool.slotCapacity();
-        this.instanceId = new EngineConfiguration(config).nodeInstanceId();
-        this.rosterKey = NODE_KEY_PREFIX + instanceId + KEY_SEPARATOR + context.index();
     }
 
     void register(
         A2aBindingConfig binding,
         A2aPushRegistration registration,
-        Runnable registered)
+        Runnable denied,
+        Consumer<String> replaced,
+        Consumer<String> completed)
+    {
+        binding.pushStore.get(cfgKey(registration.scopedConfigId()), (key, value) ->
+        {
+            final String existing = principalOf(value);
+
+            if (existing != null && !Objects.equals(existing, registration.principal()))
+            {
+                denied.run();
+            }
+            else
+            {
+                replaced.accept(value);
+                write(binding, registration, completed);
+            }
+        });
+    }
+
+    private void write(
+        A2aBindingConfig binding,
+        A2aPushRegistration registration,
+        Consumer<String> completed)
+    {
+        String entry = null;
+
+        try
+        {
+            entry = entryOf(binding.pushProtection, registration).toString();
+        }
+        catch (A2aPushProtectException ex)
+        {
+            entry = null;
+        }
+
+        if (entry != null)
+        {
+            binding.pushStore.put(cfgKey(registration.scopedConfigId()), entry, NO_EXPIRY, completed);
+        }
+        else
+        {
+            completed.accept(PROTECT_FAILED);
+        }
+    }
+
+    void learn(
+        A2aBindingConfig binding,
+        A2aPushRegistration registration,
+        Consumer<String> completed)
+    {
+        write(binding, registration, error ->
+        {
+            if (error != null)
+            {
+                completed.accept(error);
+            }
+            else
+            {
+                index(binding, registration, completed);
+            }
+        });
+    }
+
+    void index(
+        A2aBindingConfig binding,
+        A2aPushRegistration registration,
+        Consumer<String> completed)
     {
         final StoreHandler store = binding.pushStore;
-        final String cfgKey = cfgKey(registration.agent(), registration.taskId());
+        final String idxKey = idxKey(registration.agent(), registration.taskId());
 
-        store.get(cfgKey, (key, value) ->
+        store.get(idxKey, (key, value) ->
+            store.put(idxKey, enrolled(value, registration.scopedConfigId()).toString(), NO_EXPIRY, completed));
+    }
+
+    void discard(
+        A2aBindingConfig binding,
+        A2aPushRegistration registration,
+        String replaced,
+        Consumer<String> completed)
+    {
+        if (replaced != null)
         {
-            final JsonArray configs = merge(value, registration);
+            binding.pushStore.put(cfgKey(registration.scopedConfigId()), replaced, NO_EXPIRY, completed);
+        }
+        else
+        {
+            binding.pushStore.delete(cfgKey(registration.scopedConfigId()), completed);
+        }
+    }
 
-            store.put(cfgKey, configs.toString(), null, k -> enroll(binding, registration, cfgKey, configs, registered));
+    void unregister(
+        A2aBindingConfig binding,
+        A2aPushRegistration registration,
+        Consumer<String> completed)
+    {
+        final StoreHandler store = binding.pushStore;
+        final String idxKey = idxKey(registration.agent(), registration.taskId());
+
+        store.delete(cfgKey(registration.scopedConfigId()), error ->
+        {
+            if (error != null)
+            {
+                completed.accept(error);
+            }
+            else
+            {
+                store.get(idxKey, (key, value) ->
+                {
+                    final JsonArray remaining = withdrawn(value, registration.scopedConfigId());
+
+                    if (remaining.isEmpty())
+                    {
+                        store.delete(idxKey, completed);
+                    }
+                    else
+                    {
+                        store.put(idxKey, remaining.toString(), NO_EXPIRY, completed);
+                    }
+                });
+            }
         });
     }
 
@@ -186,364 +268,144 @@ final class A2aServerPushFactory
         String agent,
         String taskId,
         String principal,
-        Consumer<JsonArray> completed)
+        Consumer<List<A2aPushRegistration>> completed)
     {
-        binding.pushStore.get(cfgKey(agent, taskId), (key, value) ->
-        {
-            final JsonArrayBuilder configs = Json.createArrayBuilder();
-
-            arrayOf(value).forEach(entry ->
-            {
-                if (entry instanceof JsonObject config && ownedBy(config, principal))
-                {
-                    configs.add(configOf(taskId, config));
-                }
-            });
-
-            completed.accept(configs.build());
-        });
+        binding.pushStore.get(idxKey(agent, taskId), (key, value) ->
+            collect(binding, arrayOf(value), 0, principal, new ArrayList<>(), completed));
     }
 
-    void exists(
+    void find(
         A2aBindingConfig binding,
-        A2aPushDeletion deletion,
-        Consumer<Boolean> completed)
+        String agent,
+        String taskId,
+        String configId,
+        String principal,
+        Consumer<A2aPushRegistration> completed)
     {
-        binding.pushStore.get(cfgKey(deletion.agent(), deletion.taskId()), (key, value) ->
-            completed.accept(arrayOf(value).stream().anyMatch(entry ->
-                entry instanceof JsonObject config &&
-                deletion.configId().equals(config.getString("id", null)) &&
-                ownedBy(config, deletion.principal()))));
+        read(binding, agent, taskId, principal, registrations ->
+            completed.accept(registrations.stream()
+                .filter(r -> configId.equals(r.configId()))
+                .findFirst()
+                .orElse(null)));
     }
 
-    private static JsonObject configOf(
-        String taskId,
-        JsonObject entry)
+    static JsonObject configOf(
+        A2aPushRegistration registration)
     {
         final JsonObjectBuilder config = Json.createObjectBuilder()
-            .add("id", entry.getString("id", ""))
-            .add("taskId", taskId)
-            .add("url", entry.getString("url", ""));
+            .add("id", registration.configId())
+            .add("taskId", registration.taskId())
+            .add("url", registration.webhook());
 
-        final String token = entry.getString("token", null);
-        if (token != null)
+        if (registration.token() != null)
         {
-            config.add("token", token);
+            config.add("token", registration.token());
         }
 
-        final String scheme = entry.getString("scheme", null);
-        final String credentials = entry.getString("credentials", null);
-        if (scheme != null || credentials != null)
+        if (registration.scheme() != null || registration.credentials() != null)
         {
             final JsonObjectBuilder authentication = Json.createObjectBuilder();
-            if (scheme != null)
+
+            if (registration.scheme() != null)
             {
-                authentication.add("scheme", scheme);
+                authentication.add("scheme", registration.scheme());
             }
-            if (credentials != null)
+
+            if (registration.credentials() != null)
             {
-                authentication.add("credentials", credentials);
+                authentication.add("credentials", registration.credentials());
             }
+
             config.add("authentication", authentication);
         }
 
         return config.build();
     }
 
-    void unregister(
+    private void collect(
         A2aBindingConfig binding,
-        A2aPushDeletion deletion,
-        Runnable unregistered)
+        JsonArray ids,
+        int index,
+        String principal,
+        List<A2aPushRegistration> collected,
+        Consumer<List<A2aPushRegistration>> completed)
     {
-        final StoreHandler store = binding.pushStore;
-        final String cfgKey = cfgKey(deletion.agent(), deletion.taskId());
-
-        store.get(cfgKey, (key, value) ->
+        if (index == ids.size())
         {
-            final JsonArray remaining = remove(value, deletion.configId(), deletion.principal());
-            final A2aPushTask task = tasks.get(taskKey(binding, cfgKey));
-
-            if (value != null && remaining.isEmpty())
-            {
-                if (task != null)
-                {
-                    task.onFinished(context.supplyTraceId(), unregistered);
-                }
-                else
-                {
-                    withdraw(binding, cfgKey, unregistered);
-                }
-            }
-            else if (value != null)
-            {
-                store.put(cfgKey, remaining.toString(), null, k ->
-                {
-                    if (task != null)
-                    {
-                        task.targets = targetsOf(remaining);
-                    }
-
-                    unregistered.run();
-                });
-            }
-            else
-            {
-                unregistered.run();
-            }
-        });
-    }
-
-    void attach(
-        A2aBindingConfig binding)
-    {
-        if (binding.pushStore != null)
-        {
-            adopters.put(binding.id, binding.pushStore.expire(OWN_KEY_PREFIX, (key, value) -> onOwnerExpired(binding, value)));
-            context.signaler().signalAt(context.clock().millis(), 0, id -> replay(binding));
+            completed.accept(collected);
         }
-    }
-
-    void detach(
-        long bindingId)
-    {
-        tasks.values().removeIf(task -> task.close(bindingId));
-
-        final Closeable adopter = adopters.remove(bindingId);
-
-        if (adopter != null)
+        else if (ids.get(index) instanceof JsonString id)
         {
-            try
+            binding.pushStore.get(cfgKey(id.getString()), (key, value) ->
             {
-                adopter.close();
-            }
-            catch (IOException ex)
-            {
-                adopters.remove(bindingId);
-            }
-        }
-    }
+                A2aPushRegistration registration = null;
 
-    private void withdraw(
-        A2aBindingConfig binding,
-        String cfgKey,
-        Runnable completion)
-    {
-        final StoreHandler store = binding.pushStore;
-
-        store.delete(cfgKey, k ->
-            store.get(rosterKey, (key, value) ->
-                store.put(rosterKey, withdrawn(value, cfgKey).toString(), null, r -> completion.run())));
-    }
-
-    private void replay(
-        A2aBindingConfig binding)
-    {
-        final StoreHandler store = binding.pushStore;
-
-        store.lock(rosterKey, config.pushLeaseTtl(), (lockKey, token) ->
-        {
-            if (token != null)
-            {
-                store.get(rosterKey, (key, value) ->
+                try
                 {
-                    arrayOf(value).forEach(entry ->
-                    {
-                        if (entry instanceof JsonString cfgKey)
-                        {
-                            replay(binding, cfgKey.getString());
-                        }
-                    });
-
-                    store.unlock(rosterKey, token, unlocked -> {});
-                });
-            }
-        });
-    }
-
-    private void onOwnerExpired(
-        A2aBindingConfig binding,
-        String value)
-    {
-        JsonObject record = null;
-
-        try
-        {
-            record = value != null ? Json.createReader(new StringReader(value)).readObject() : null;
-        }
-        catch (JsonException | IllegalStateException ex)
-        {
-            record = null;
-        }
-
-        if (record != null && record.get("rosters") instanceof JsonArray rosters)
-        {
-            for (JsonValue roster : rosters)
-            {
-                if (roster instanceof JsonString deadRoster && !rosterKey.equals(deadRoster.getString()))
-                {
-                    adopt(binding, deadRoster.getString());
+                    registration = registrationOf(binding.pushProtection, id.getString(), value);
                 }
-            }
-        }
-    }
-
-    private void adopt(
-        A2aBindingConfig binding,
-        String deadRosterKey)
-    {
-        final StoreHandler store = binding.pushStore;
-
-        store.lock(deadRosterKey, config.pushLeaseTtl(), (lockKey, token) ->
-        {
-            if (token != null)
-            {
-                store.get(deadRosterKey, (key, value) ->
+                catch (A2aPushUnprotectedException ex)
                 {
-                    final JsonArray adopted = arrayOf(value);
-
-                    if (adopted.isEmpty())
-                    {
-                        store.unlock(deadRosterKey, token, unlocked -> {});
-                    }
-                    else
-                    {
-                        adopt(binding, deadRosterKey, token, adopted);
-                    }
-                });
-            }
-        });
-    }
-
-    private void adopt(
-        A2aBindingConfig binding,
-        String deadRosterKey,
-        String token,
-        JsonArray adopted)
-    {
-        final StoreHandler store = binding.pushStore;
-
-        store.get(rosterKey, (key, value) ->
-        {
-            JsonArray roster = arrayOf(value);
-
-            for (JsonValue entry : adopted)
-            {
-                if (entry instanceof JsonString cfgKey)
-                {
-                    roster = enrolled(roster.toString(), cfgKey.getString());
+                    registration = null;
                 }
-            }
 
-            store.put(rosterKey, roster.toString(), null, put ->
-                store.delete(deadRosterKey, deleted ->
+                if (registration != null && Objects.equals(registration.principal(), principal))
                 {
-                    store.unlock(deadRosterKey, token, unlocked -> {});
-                    adopted.forEach(entry ->
-                    {
-                        if (entry instanceof JsonString cfgKey)
-                        {
-                            replay(binding, cfgKey.getString());
-                        }
-                    });
-                }));
-        });
-    }
-
-    private void replay(
-        A2aBindingConfig binding,
-        String cfgKey)
-    {
-        final String task = cfgKey.startsWith(CFG_KEY_PREFIX) ? cfgKey.substring(CFG_KEY_PREFIX.length()) : cfgKey;
-        final int separator = task.indexOf(KEY_SEPARATOR);
-
-        if (separator >= 0)
-        {
-            final String agent = task.substring(0, separator);
-            final String taskId = task.substring(separator + 1);
-
-            binding.pushStore.get(cfgKey, (key, value) ->
-            {
-                if (value != null)
-                {
-                    open(binding, agent.isEmpty() ? null : agent, taskId, cfgKey, arrayOf(value), false);
+                    collected.add(registration);
                 }
+
+                collect(binding, ids, index + 1, principal, collected, completed);
             });
         }
-    }
-
-    private void enroll(
-        A2aBindingConfig binding,
-        A2aPushRegistration registration,
-        String cfgKey,
-        JsonArray configs,
-        Runnable registered)
-    {
-        final StoreHandler store = binding.pushStore;
-
-        store.get(rosterKey, (key, value) ->
+        else
         {
-            final JsonArray roster = enrolled(value, cfgKey);
-
-            store.put(rosterKey, roster.toString(), null, k ->
-            {
-                open(binding, registration.agent(), registration.taskId(), cfgKey, configs, true);
-                registered.run();
-            });
-        });
+            collect(binding, ids, index + 1, principal, collected, completed);
+        }
     }
 
-    private void open(
+    MessageConsumer newStream(
         A2aBindingConfig binding,
-        String agent,
-        String taskId,
-        String cfgKey,
-        JsonArray configs,
-        boolean takeover)
+        MessageConsumer sender,
+        BeginFW begin,
+        A2aBeginExFW beginEx)
     {
-        final A2aPushTask task = tasks.computeIfAbsent(taskKey(binding, cfgKey),
-            k -> new A2aPushTask(binding, agent, taskId, cfgKey));
-
-        task.targets = targetsOf(configs);
-        task.open(takeover);
-    }
-
-    private static String taskKey(
-        A2aBindingConfig binding,
-        String cfgKey)
-    {
-        return binding.id + KEY_SEPARATOR + cfgKey;
+        return new A2aPushNotification(binding, sender, begin.originId(), begin.routedId(), begin.streamId(),
+            begin.authorization(), beginEx.pushNotification().agent().asString(),
+            beginEx.pushNotification().taskId().asString(),
+            beginEx.pushNotification().correlationId().asString())::onNetMessage;
     }
 
     private static String cfgKey(
+        String scopedConfigId)
+    {
+        return CFG_KEY_PREFIX + scopedConfigId;
+    }
+
+    private static String idxKey(
         String agent,
         String taskId)
     {
-        return CFG_KEY_PREFIX + (agent != null ? agent : "") + KEY_SEPARATOR + taskId;
+        return IDX_KEY_PREFIX + (agent != null ? agent : "") + KEY_SEPARATOR + taskId;
     }
 
-    private static JsonArray merge(
-        String value,
+    private static JsonObject entryOf(
+        A2aPushProtection protection,
         A2aPushRegistration registration)
     {
-        final JsonArrayBuilder configs = Json.createArrayBuilder();
+        final JsonObjectBuilder entry = Json.createObjectBuilder()
+            .add("agent", registration.agent() != null ? registration.agent() : "");
 
-        for (JsonValue existing : arrayOf(value))
+        if (registration.taskId() != null)
         {
-            if (!(existing instanceof JsonObject config) ||
-                !registration.configId().equals(config.getString("id", null)) ||
-                !ownedBy(config, registration.principal()))
-            {
-                configs.add(existing);
-            }
+            entry.add("taskId", registration.taskId());
         }
 
-        final JsonObjectBuilder entry = Json.createObjectBuilder()
-            .add("id", registration.configId())
+        entry.add("configId", registration.configId())
             .add("url", registration.webhook());
 
         if (registration.token() != null)
         {
-            entry.add("token", registration.token());
+            entry.add("token", protect(protection, registration.token()));
         }
 
         if (registration.scheme() != null)
@@ -553,7 +415,7 @@ final class A2aServerPushFactory
 
         if (registration.credentials() != null)
         {
-            entry.add("credentials", registration.credentials());
+            entry.add("credentials", protect(protection, registration.credentials()));
         }
 
         if (registration.principal() != null)
@@ -561,93 +423,150 @@ final class A2aServerPushFactory
             entry.add("principal", registration.principal());
         }
 
-        return configs.add(entry).build();
+        return entry.build();
     }
 
-    private static boolean ownedBy(
-        JsonObject config,
-        String principal)
+    private static String protect(
+        A2aPushProtection protection,
+        String value)
     {
-        return Objects.equals(config.getString("principal", null), principal);
-    }
+        String persisted = value;
 
-    private static JsonArray remove(
-        String value,
-        String configId,
-        String principal)
-    {
-        final JsonArrayBuilder configs = Json.createArrayBuilder();
-
-        for (JsonValue existing : arrayOf(value))
+        if (protection != null)
         {
-            if (!(existing instanceof JsonObject config) ||
-                !configId.equals(config.getString("id", null)) ||
-                !ownedBy(config, principal))
+            final byte[] bytes = protection.protect(value.getBytes(UTF_8));
+
+            if (bytes == null)
             {
-                configs.add(existing);
+                throw new A2aPushProtectException();
+            }
+
+            persisted = PERSISTED_ENCODER.encodeToString(bytes);
+        }
+
+        return persisted;
+    }
+
+    private static String unprotect(
+        A2aPushProtection protection,
+        String field,
+        String value)
+    {
+        String unprotected = value;
+
+        if (protection != null && value != null)
+        {
+            byte[] bytes = null;
+
+            try
+            {
+                bytes = protection.unprotect(PERSISTED_DECODER.decode(value));
+            }
+            catch (IllegalArgumentException ex)
+            {
+                bytes = null;
+            }
+
+            if (bytes == null)
+            {
+                throw new A2aPushUnprotectedException(field);
+            }
+
+            unprotected = new String(bytes, UTF_8);
+        }
+
+        return unprotected;
+    }
+
+    private static String principalOf(
+        String value)
+    {
+        String principal = null;
+
+        if (value != null)
+        {
+            try
+            {
+                principal = Json.createReader(new StringReader(value)).readObject().getString("principal", null);
+            }
+            catch (JsonException | IllegalStateException | ClassCastException ex)
+            {
+                principal = null;
             }
         }
 
-        return configs.build();
+        return principal;
     }
 
-    private static List<A2aPushTarget> targetsOf(
-        JsonArray configs)
+    private static A2aPushRegistration registrationOf(
+        A2aPushProtection protection,
+        String scopedConfigId,
+        String value)
     {
-        final List<A2aPushTarget> targets = new ArrayList<>();
+        A2aPushRegistration registration = null;
 
-        for (JsonValue value : configs)
+        if (value != null)
         {
-            if (value instanceof JsonObject entry && entry.getString("url", null) != null)
+            try
             {
-                targets.add(new A2aPushTarget(
-                    entry.getString("id", null),
-                    entry.getString("url"),
-                    entry.getString("token", null),
+                final JsonObject entry = Json.createReader(new StringReader(value)).readObject();
+
+                registration = new A2aPushRegistration(
+                    entry.getString("agent", ""),
+                    entry.getString("taskId", null),
+                    entry.getString("configId", null),
+                    scopedConfigId,
+                    entry.getString("url", null),
+                    unprotect(protection, "token", entry.getString("token", null)),
                     entry.getString("scheme", null),
-                    entry.getString("credentials", null)));
+                    unprotect(protection, "credentials", entry.getString("credentials", null)),
+                    entry.getString("principal", null));
+            }
+            catch (JsonException | IllegalStateException | ClassCastException ex)
+            {
+                registration = null;
             }
         }
 
-        return targets;
+        return registration;
     }
 
     private static JsonArray enrolled(
         String value,
-        String cfgKey)
+        String scopedConfigId)
     {
-        final JsonArrayBuilder roster = Json.createArrayBuilder();
+        final JsonArrayBuilder ids = Json.createArrayBuilder();
         boolean present = false;
 
         for (JsonValue existing : arrayOf(value))
         {
-            present |= existing instanceof JsonString key && cfgKey.equals(key.getString());
-            roster.add(existing);
+            present |= existing instanceof JsonString id && scopedConfigId.equals(id.getString());
+            ids.add(existing);
         }
 
         if (!present)
         {
-            roster.add(cfgKey);
+            ids.add(scopedConfigId);
         }
 
-        return roster.build();
+        return ids.build();
     }
 
     private static JsonArray withdrawn(
         String value,
-        String cfgKey)
+        String scopedConfigId)
     {
-        final JsonArrayBuilder roster = Json.createArrayBuilder();
+        final JsonArrayBuilder ids = Json.createArrayBuilder();
 
         for (JsonValue existing : arrayOf(value))
         {
-            if (!(existing instanceof JsonString key) || !cfgKey.equals(key.getString()))
+            if (!(existing instanceof JsonString id) || !scopedConfigId.equals(id.getString()))
             {
-                roster.add(existing);
+                ids.add(existing);
             }
         }
 
-        return roster.build();
+        return ids.build();
     }
 
     private static JsonArray arrayOf(
@@ -668,23 +587,6 @@ final class A2aServerPushFactory
         }
 
         return array;
-    }
-
-    private static String publishedToken(
-        String value)
-    {
-        String token = null;
-
-        try
-        {
-            token = value != null ? Json.createReader(new StringReader(value)).readObject().getString("token", null) : null;
-        }
-        catch (JsonException | IllegalStateException ex)
-        {
-            token = null;
-        }
-
-        return token;
     }
 
     private static boolean terminal(
@@ -711,455 +613,59 @@ final class A2aServerPushFactory
         return host;
     }
 
-    private final class A2aPushTask
+    private final class A2aPushNotification
     {
         private final A2aBindingConfig binding;
-        private final String agent;
-        private final String taskId;
-        private final String cfgKey;
-        private final String ownKey;
-
-        private List<A2aPushTarget> targets = List.of();
-        private A2aPushSubscribe subscribe;
-        private int attempts;
-        private long retryId = Signaler.NO_CANCEL_ID;
-        private int ownership = OWNERSHIP_IDLE;
-        private String ownerToken;
-        private long renewId = Signaler.NO_CANCEL_ID;
-        private long claimId = Signaler.NO_CANCEL_ID;
-        private long claimDelay;
-
-        private A2aPushTask(
-            A2aBindingConfig binding,
-            String agent,
-            String taskId,
-            String cfgKey)
-        {
-            this.binding = binding;
-            this.agent = agent;
-            this.taskId = taskId;
-            this.cfgKey = cfgKey;
-            this.ownKey = OWN_KEY_PREFIX + cfgKey.substring(CFG_KEY_PREFIX.length());
-        }
-
-        private void open(
-            boolean takeover)
-        {
-            if (ownership == OWNERSHIP_IDLE)
-            {
-                ownership = OWNERSHIP_CLAIMING;
-                claim(takeover);
-            }
-        }
-
-        private void claim(
-            boolean takeover)
-        {
-            claimId = Signaler.NO_CANCEL_ID;
-            binding.pushStore.lock(ownKey, config.pushLeaseTtl(), (key, token) ->
-            {
-                if (token != null)
-                {
-                    onOwned(token);
-                }
-                else if (takeover)
-                {
-                    binding.pushStore.get(ownKey, (k, value) -> takeOver(value));
-                }
-                else
-                {
-                    retryClaim(false);
-                }
-            });
-        }
-
-        private void takeOver(
-            String value)
-        {
-            final String published = publishedToken(value);
-
-            if (published != null)
-            {
-                binding.pushStore.unlock(ownKey, published, unlocked ->
-                    binding.pushStore.lock(ownKey, config.pushLeaseTtl(), (key, token) ->
-                    {
-                        if (token != null)
-                        {
-                            onOwned(token);
-                        }
-                        else
-                        {
-                            retryClaim(true);
-                        }
-                    }));
-            }
-            else
-            {
-                retryClaim(true);
-            }
-        }
-
-        private void retryClaim(
-            boolean takeover)
-        {
-            claimDelay = claimDelay == 0L
-                ? config.pushLeaseRetry().toMillis()
-                : Math.min(claimDelay * 2L, config.pushLeaseTtl().toMillis());
-            claimId = context.signaler().signalAt(context.clock().millis() + claimDelay, 0, id -> claim(takeover));
-        }
-
-        private void onOwned(
-            String token)
-        {
-            if (tasks.get(taskKey(binding, cfgKey)) == this)
-            {
-                ownership = OWNERSHIP_OWNED;
-                ownerToken = token;
-                claimDelay = 0L;
-                binding.pushStore.put(ownKey, ownerRecord(token), config.pushLeaseTtl(), put -> beginSubscribe());
-                scheduleRenew();
-            }
-            else
-            {
-                binding.pushStore.unlock(ownKey, token, unlocked -> {});
-            }
-        }
-
-        private String ownerRecord(
-            String token)
-        {
-            return Json.createObjectBuilder()
-                .add("instanceId", instanceId)
-                .add("worker", context.index())
-                .add("affinity", affinity)
-                .add("token", token)
-                .add("rosters", Json.createArrayBuilder().add(rosterKey))
-                .build()
-                .toString();
-        }
-
-        private void scheduleRenew()
-        {
-            renewId = context.signaler().signalAt(
-                context.clock().millis() + config.pushLeaseTtl().dividedBy(3).toMillis(), 0, id -> onRenew());
-        }
-
-        private void onRenew()
-        {
-            renewId = Signaler.NO_CANCEL_ID;
-
-            if (ownerToken != null)
-            {
-                binding.pushStore.renew(ownKey, ownerToken, config.pushLeaseTtl(), renewed ->
-                {
-                    if (renewed != null)
-                    {
-                        binding.pushStore.touch(ownKey, config.pushLeaseTtl(), touched -> {});
-                        scheduleRenew();
-                    }
-                    else
-                    {
-                        onOwnershipLost();
-                    }
-                });
-            }
-        }
-
-        private void onOwnershipLost()
-        {
-            final long traceId = context.supplyTraceId();
-
-            tasks.remove(taskKey(binding, cfgKey));
-            stop(traceId);
-            ownerToken = null;
-            ownership = OWNERSHIP_IDLE;
-
-            final StoreHandler store = binding.pushStore;
-
-            store.get(rosterKey, (key, value) ->
-                store.put(rosterKey, withdrawn(value, cfgKey).toString(), null, put -> {}));
-        }
-
-        private void stop(
-            long traceId)
-        {
-            cancelRetry();
-
-            if (renewId != Signaler.NO_CANCEL_ID)
-            {
-                context.signaler().cancel(renewId);
-                renewId = Signaler.NO_CANCEL_ID;
-            }
-
-            if (claimId != Signaler.NO_CANCEL_ID)
-            {
-                context.signaler().cancel(claimId);
-                claimId = Signaler.NO_CANCEL_ID;
-            }
-
-            if (subscribe != null)
-            {
-                subscribe.cleanup(traceId);
-                subscribe = null;
-            }
-        }
-
-        private void beginSubscribe()
-        {
-            if (subscribe == null && retryId == Signaler.NO_CANCEL_ID && ownership == OWNERSHIP_OWNED)
-            {
-                subscribe = new A2aPushSubscribe(this);
-                subscribe.doAppBegin(context.supplyTraceId());
-            }
-        }
-
-        private boolean close(
-            long bindingId)
-        {
-            final boolean closing = binding.id == bindingId;
-
-            if (closing)
-            {
-                stop(context.supplyTraceId());
-
-                if (ownerToken != null)
-                {
-                    final String token = ownerToken;
-
-                    ownerToken = null;
-                    binding.pushStore.unlock(ownKey, token, unlocked -> {});
-                    binding.pushStore.touch(ownKey, config.pushLeaseRetry(), touched -> {});
-                }
-            }
-
-            return closing;
-        }
-
-        private void onSubscribeClosed()
-        {
-            subscribe = null;
-
-            final long delay = config.pushDeliveryBackoff().toMillis() << Math.min(attempts, config.pushDeliveryRetries());
-
-            attempts++;
-            retryId = context.signaler().signalAt(context.clock().millis() + delay, 0, id -> onRetry());
-        }
-
-        private void onRetry()
-        {
-            retryId = Signaler.NO_CANCEL_ID;
-            beginSubscribe();
-        }
-
-        private void cancelRetry()
-        {
-            if (retryId != Signaler.NO_CANCEL_ID)
-            {
-                context.signaler().cancel(retryId);
-                retryId = Signaler.NO_CANCEL_ID;
-            }
-        }
-
-        private void onFinished(
-            long traceId,
-            Runnable finished)
-        {
-            if (subscribe != null)
-            {
-                subscribe.cleanup(traceId);
-            }
-
-            onCompleted(traceId, finished);
-        }
-
-        private void onCompleted(
-            long traceId,
-            Runnable completed)
-        {
-            cancelRetry();
-            tasks.remove(taskKey(binding, cfgKey));
-
-            if (subscribe != null && StreamState.replyClosed(subscribe.state))
-            {
-                subscribe.cleanup(traceId);
-            }
-
-            subscribe = null;
-
-            if (renewId != Signaler.NO_CANCEL_ID)
-            {
-                context.signaler().cancel(renewId);
-                renewId = Signaler.NO_CANCEL_ID;
-            }
-
-            final String token = ownerToken;
-
-            ownerToken = null;
-            ownership = OWNERSHIP_IDLE;
-
-            withdraw(binding, cfgKey, () ->
-            {
-                if (token != null)
-                {
-                    binding.pushStore.delete(ownKey, deleted ->
-                        binding.pushStore.unlock(ownKey, token, unlocked -> {}));
-                }
-
-                completed.run();
-            });
-        }
-    }
-
-    private final class A2aPushSubscribe
-    {
-        private final A2aPushTask task;
+        private final MessageConsumer sender;
         private final long originId;
         private final long routedId;
         private final long initialId;
         private final long replyId;
-        private final byte[] body;
+        private final long authorization;
+        private final String agent;
+        private final String taskId;
+        private final String correlationId;
 
-        private MessageConsumer app;
         private int state;
-        private int bodyProgress;
 
         private long initialSeq;
         private long initialAck;
         private int initialMax;
-        private int initialPad;
 
         private long replySeq;
         private long replyAck;
         private int replyMax;
 
-        private int backlogSlot = NO_SLOT;
-        private int backlogLimit;
-        private A2aPushEvent event;
+        private int eventSlot = NO_SLOT;
+        private int eventLimit;
+        private boolean decodedTerminal;
+        private A2aPushDelivery delivery;
 
-        private A2aPushSubscribe(
-            A2aPushTask task)
+        private A2aPushNotification(
+            A2aBindingConfig binding,
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            long authorization,
+            String agent,
+            String taskId,
+            String correlationId)
         {
-            this.task = task;
-            this.originId = task.binding.id;
-            this.routedId = task.binding.pushRouteId();
-            this.initialId = context.supplyInitialId(routedId);
+            this.binding = binding;
+            this.sender = sender;
+            this.originId = originId;
+            this.routedId = routedId;
+            this.initialId = initialId;
             this.replyId = context.supplyReplyId(initialId);
-            this.body = Json.createObjectBuilder().add("id", task.taskId).build().toString().getBytes(UTF_8);
+            this.authorization = authorization;
+            this.agent = agent != null ? agent : "";
+            this.taskId = taskId;
+            this.correlationId = correlationId;
+            this.initialMax = decodeMax;
         }
 
-        private void doAppBegin(
-            long traceId)
-        {
-            state = StreamState.openingInitial(state);
-
-            final A2aBeginExFW beginEx = a2aBeginExRW
-                .wrap(extBuffer, 0, extBuffer.capacity())
-                .typeId(a2aTypeId)
-                .subscribeToTask(b ->
-                {
-                    if (task.agent != null)
-                    {
-                        b.agent(task.agent);
-                    }
-                    b.taskId(task.taskId).contentLength(body.length);
-                })
-                .build();
-
-            app = server.newStream(this::onAppMessage, originId, routedId, initialId, initialSeq, initialAck, state,
-                initialMax, traceId, 0L, 0L, beginEx);
-
-            if (app == null)
-            {
-                onClosed(traceId);
-            }
-        }
-
-        private void doAppData(
-            long traceId)
-        {
-            final int window = Math.max(initialMax - (int) (initialSeq - initialAck) - initialPad, 0);
-            final int length = Math.min(window, body.length - bodyProgress);
-
-            if (length > 0)
-            {
-                final int reserved = length + initialPad;
-
-                server.doData(app, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
-                    traceId, 0L, COMPLETE, 0L, reserved, new UnsafeBufferEx(body), bodyProgress, length);
-
-                initialSeq += reserved;
-                bodyProgress += length;
-
-                assert initialSeq <= initialAck + initialMax;
-            }
-
-        }
-
-        private void doAppWindow(
-            long traceId)
-        {
-            state = StreamState.openReply(state);
-            server.doWindow(app, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, 0L, 0L,
-                RECORD_HEADER);
-        }
-
-        private void cleanup(
-            long traceId)
-        {
-            if (app != null && !StreamState.initialClosed(state))
-            {
-                final boolean graceful = StreamState.replyClosed(state) && !StreamState.replyAborting(state);
-
-                state = StreamState.closeInitial(state);
-
-                if (graceful)
-                {
-                    server.doEnd(app, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L);
-                }
-                else
-                {
-                    state = StreamState.abortingInitial(state);
-                    server.doAbort(app, originId, routedId, initialId, initialSeq, initialAck, state, initialMax, traceId, 0L);
-                }
-            }
-
-            if (app != null && !StreamState.replyClosed(state))
-            {
-                state = StreamState.closeReply(state);
-                server.doReset(app, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, 0L, emptyRO);
-            }
-
-            if (event != null)
-            {
-                event.abandon(traceId);
-                event = null;
-            }
-
-            releaseBacklog();
-        }
-
-        private void releaseBacklog()
-        {
-            if (backlogSlot != NO_SLOT)
-            {
-                decodePool.release(backlogSlot);
-                backlogSlot = NO_SLOT;
-                backlogLimit = 0;
-            }
-        }
-
-        private void onClosed(
-            long traceId)
-        {
-            cleanup(traceId);
-
-            if (task.subscribe == this)
-            {
-                task.onSubscribeClosed();
-            }
-        }
-
-        private void onAppMessage(
+        private void onNetMessage(
             int msgTypeId,
             DirectBufferEx buffer,
             int index,
@@ -1169,392 +675,277 @@ final class A2aServerPushFactory
             {
             case BeginFW.TYPE_ID:
                 final BeginFW begin = beginRO.wrap(buffer, index, index + length);
-                onAppBegin(begin);
+                onNetBegin(begin);
                 break;
             case DataFW.TYPE_ID:
                 final DataFW data = dataRO.wrap(buffer, index, index + length);
-                onAppData(data);
-                break;
-            case EndFW.TYPE_ID:
-                final EndFW end = endRO.wrap(buffer, index, index + length);
-                onAppEnd(end);
-                break;
-            case AbortFW.TYPE_ID:
-                final AbortFW abort = abortRO.wrap(buffer, index, index + length);
-                onAppAbort(abort);
+                onNetData(data);
                 break;
             case FlushFW.TYPE_ID:
                 final FlushFW flush = flushRO.wrap(buffer, index, index + length);
-                onAppFlush(flush);
+                onNetFlush(flush);
+                break;
+            case EndFW.TYPE_ID:
+                final EndFW end = endRO.wrap(buffer, index, index + length);
+                onNetEnd(end);
+                break;
+            case AbortFW.TYPE_ID:
+                final AbortFW abort = abortRO.wrap(buffer, index, index + length);
+                onNetAbort(abort);
                 break;
             case WindowFW.TYPE_ID:
                 final WindowFW window = windowRO.wrap(buffer, index, index + length);
-                onAppWindow(window);
+                onNetWindow(window);
                 break;
             case ResetFW.TYPE_ID:
                 final ResetFW reset = resetRO.wrap(buffer, index, index + length);
-                onAppReset(reset);
+                onNetReset(reset);
                 break;
             default:
                 break;
             }
         }
 
-        private void onAppBegin(
+        private void onNetBegin(
             BeginFW begin)
         {
-            state = StreamState.openingReply(state);
-            replySeq = begin.sequence();
-            replyAck = begin.acknowledge();
-            replyMax = decodeMax;
+            final long traceId = begin.traceId();
 
-            doAppWindow(begin.traceId());
+            initialSeq = begin.sequence();
+            initialAck = begin.acknowledge();
+            state = StreamState.openingInitial(state);
+
+            eventSlot = decodePool.acquire(initialId);
+
+            if (eventSlot == NO_SLOT)
+            {
+                doNetReset(traceId, A2aError.INTERNAL_ERROR.code(), A2aError.INTERNAL_ERROR.message());
+            }
+            else
+            {
+                state = StreamState.openInitial(state);
+                doNetBegin(traceId);
+                doNetWindow(traceId);
+            }
         }
 
-        private void onAppData(
+        private void onNetData(
             DataFW data)
         {
             final long traceId = data.traceId();
             final OctetsFW payload = data.payload();
-            final int length = payload != null ? payload.sizeof() : 0;
+            final int reserved = data.reserved();
 
-            replySeq = data.sequence() + data.reserved();
+            initialSeq = data.sequence() + reserved;
 
-            if (task.subscribe != this)
+            if (initialSeq > initialAck + initialMax || payload == null || eventLimit + payload.sizeof() > decodeMax)
             {
-                onClosed(traceId);
+                doNetReset(traceId, A2aError.INTERNAL_ERROR.code(), A2aError.INTERNAL_ERROR.message());
             }
             else
             {
-                enqueue(data, payload, length);
-            }
-        }
+                decodePool.buffer(eventSlot).putBytes(eventLimit, payload.buffer(), payload.offset(), payload.sizeof());
+                eventLimit += payload.sizeof();
 
-        private void enqueue(
-            DataFW data,
-            OctetsFW payload,
-            int length)
-        {
-            final long traceId = data.traceId();
+                final OctetsFW extension = data.extension();
 
-            if (backlogSlot == NO_SLOT)
-            {
-                backlogSlot = decodePool.acquire(replyId);
-            }
-
-            if (backlogSlot == NO_SLOT)
-            {
-                onClosed(traceId);
-            }
-            else
-            {
-                final MutableDirectBufferEx backlog = decodePool.buffer(backlogSlot);
-                final int flags = data.flags();
-                final A2aDataExFW dataEx = (flags & INIT) != 0 && data.extension().sizeof() > 0
-                    ? data.extension().get(a2aDataExRO::tryWrap)
-                    : null;
-                final boolean last = dataEx != null && (dataEx.kind() == A2aDataExFW.KIND_TASK
-                    ? terminal(dataEx.task().state().get())
-                    : dataEx.kind() == A2aDataExFW.KIND_STATUS_UPDATE && terminal(dataEx.statusUpdate().state().get()));
-
-                backlog.putInt(backlogLimit + RECORD_FLAGS, flags);
-                backlog.putInt(backlogLimit + RECORD_TERMINAL, last ? 1 : 0);
-                backlog.putInt(backlogLimit + RECORD_RESERVED, data.reserved());
-                backlog.putInt(backlogLimit + RECORD_LENGTH, length);
-
-                if (length > 0)
+                if (extension.sizeof() > 0)
                 {
-                    backlog.putBytes(backlogLimit + RECORD_HEADER, payload.buffer(), payload.offset(), length);
+                    final A2aDataExFW dataEx = a2aDataExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
+
+                    decodedTerminal = dataEx != null && terminalOf(dataEx);
                 }
 
-                backlogLimit += RECORD_HEADER + length;
-
-                drain(traceId);
-            }
-        }
-
-        private void drain(
-            long traceId)
-        {
-            boolean advanced = backlogLimit > 0;
-
-            while (advanced)
-            {
-                advanced = false;
-
-                final MutableDirectBufferEx backlog = decodePool.buffer(backlogSlot);
-                final int flags = backlog.getInt(RECORD_FLAGS);
-                final int length = backlog.getInt(RECORD_LENGTH);
-
-                if ((flags & INIT) != 0 && event == null)
+                if ((data.flags() & FIN) != 0)
                 {
-                    event = new A2aPushEvent(this, backlog.getInt(RECORD_TERMINAL) != 0);
-                    backlog.putInt(RECORD_FLAGS, flags & ~INIT);
-                    event.begin(traceId);
+                    onEventReceived(traceId);
                 }
-
-                if (event != null && (backlog.getInt(RECORD_FLAGS) & INIT) == 0)
+                else if (initialSeq == initialAck + initialMax)
                 {
-                    advanced = event.write(traceId, backlog, RECORD_HEADER, length);
-
-                    if (advanced)
-                    {
-                        final int reserved = backlog.getInt(RECORD_RESERVED);
-                        final int consumed = RECORD_HEADER + length;
-
-                        compactBuffer.putBytes(0, backlog, consumed, backlogLimit - consumed);
-                        backlog.putBytes(0, compactBuffer, 0, backlogLimit - consumed);
-                        backlogLimit -= consumed;
-                        replyAck += reserved;
-
-                        if ((flags & FIN) != 0)
-                        {
-                            event.seal(traceId);
-                        }
-
-                        advanced = backlogLimit > 0 && event != null;
-
-                        if (backlogLimit == 0)
-                        {
-                            releaseBacklog();
-                        }
-
-                        if (app != null && !StreamState.replyClosed(state))
-                        {
-                            doAppWindow(traceId);
-                        }
-                    }
+                    doNetReset(traceId, A2aError.INTERNAL_ERROR.code(), A2aError.INTERNAL_ERROR.message());
                 }
             }
         }
 
-        private void onEventComplete(
-            long traceId,
-            boolean terminal)
-        {
-            event = null;
-
-            if (terminal)
-            {
-                task.onCompleted(traceId, () -> {});
-            }
-            else
-            {
-                if (backlogLimit > 0)
-                {
-                    drain(traceId);
-                }
-
-                closeIfDrained(traceId);
-            }
-        }
-
-        private void closeIfDrained(
-            long traceId)
-        {
-            if (StreamState.replyClosed(state) && event == null && backlogLimit == 0)
-            {
-                onClosed(traceId);
-            }
-        }
-
-        private void onAppFlush(
+        private void onNetFlush(
             FlushFW flush)
         {
-            replySeq = flush.sequence() + flush.reserved();
+            initialSeq = flush.sequence() + flush.reserved();
         }
 
-        private void onAppEnd(
+        private void onNetEnd(
             EndFW end)
         {
-            state = StreamState.closeReply(state);
-            closeIfDrained(end.traceId());
+            state = StreamState.closeInitial(state);
         }
 
-        private void onAppAbort(
+        private void onNetAbort(
             AbortFW abort)
         {
-            state = StreamState.abortingReply(state);
-            state = StreamState.closeReply(state);
-            closeIfDrained(abort.traceId());
+            state = StreamState.closeInitial(state);
+            cleanup(abort.traceId());
         }
 
-        private void onAppWindow(
+        private void onNetWindow(
             WindowFW window)
         {
-            state = StreamState.openInitial(state);
-            initialAck = window.acknowledge();
-            initialMax = window.maximum();
-            initialPad = window.padding();
-
-            doAppData(window.traceId());
+            replyAck = window.acknowledge();
+            replyMax = window.maximum();
+            state = StreamState.openReply(state);
         }
 
-        private void onAppReset(
+        private void onNetReset(
             ResetFW reset)
         {
-            final long traceId = reset.traceId();
-            final OctetsFW extension = reset.extension();
-            final A2aResetExFW resetEx = extension.sizeof() > 0 ? extension.get(a2aResetExRO::tryWrap) : null;
-            final boolean stale = resetEx != null && resetEx.kind() == A2aResetExFW.KIND_ERROR &&
-                resetEx.error().code() == ERROR_CODE_TERMINAL;
-
-            if (stale)
-            {
-                task.onFinished(traceId, () -> {});
-            }
-            else
-            {
-                onClosed(traceId);
-            }
-        }
-    }
-
-    private final class A2aPushEvent
-    {
-        private final A2aPushSubscribe subscribe;
-        private final boolean terminal;
-        private final List<A2aPushDelivery> deliveries = new ArrayList<>();
-
-        private int state;
-        private int retainedSlot = NO_SLOT;
-        private int retainedLimit;
-
-        private A2aPushEvent(
-            A2aPushSubscribe subscribe,
-            boolean terminal)
-        {
-            this.subscribe = subscribe;
-            this.terminal = terminal;
+            state = StreamState.closeReply(state);
+            cleanup(reset.traceId());
         }
 
-        private void begin(
+        private void onEventReceived(
             long traceId)
         {
-            retainedSlot = retainPool.acquire(subscribe.replyId);
-
-            for (A2aPushTarget target : subscribe.task.targets)
+            binding.pushStore.get(cfgKey(correlationId), (key, value) ->
             {
-                deliveries.add(new A2aPushDelivery(this, target));
-            }
-
-            deliveries.forEach(d -> d.start(traceId));
-        }
-
-        private boolean write(
-            long traceId,
-            DirectBufferEx buffer,
-            int offset,
-            int length)
-        {
-            boolean written;
-
-            if (retainedSlot != NO_SLOT && retainedLimit + length <= decodeMax)
-            {
-                retainPool.buffer(retainedSlot).putBytes(retainedLimit, buffer, offset, length);
-                retainedLimit += length;
-                deliveries.forEach(d -> d.pump(traceId));
-                written = true;
-            }
-            else
-            {
-                if (retainedSlot != NO_SLOT && deliveries.stream().allMatch(A2aPushDelivery::caughtUp))
+                try
                 {
-                    retainPool.release(retainedSlot);
-                    retainedSlot = NO_SLOT;
-                    deliveries.forEach(A2aPushDelivery::onRetentionLost);
+                    final A2aPushRegistration registration = registrationOf(binding.pushProtection, correlationId, value);
+
+                    if (registration != null && matches(registration))
+                    {
+                        delivery = new A2aPushDelivery(this, registration);
+                        delivery.start(context.supplyTraceId());
+                    }
+                    else
+                    {
+                        doNetReset(traceId, A2aError.TASK_NOT_FOUND.code(), A2aError.TASK_NOT_FOUND.message());
+                    }
                 }
-
-                written = retainedSlot == NO_SLOT && streamLockstep(traceId, buffer, offset, length);
-            }
-
-            return written;
+                catch (A2aPushUnprotectedException ex)
+                {
+                    doNetReset(traceId, A2aError.INTERNAL_ERROR.code(), A2aError.INTERNAL_ERROR.message());
+                }
+            });
         }
 
-        private boolean streamLockstep(
+        private boolean matches(
+            A2aPushRegistration registration)
+        {
+            return agent.equals(registration.agent()) &&
+                (registration.taskId() == null || registration.taskId().equals(taskId));
+        }
+
+        private boolean terminalOf(
+            A2aDataExFW dataEx)
+        {
+            return dataEx.kind() == A2aDataExFW.KIND_TASK
+                ? terminal(dataEx.task().state().get())
+                : dataEx.kind() == A2aDataExFW.KIND_STATUS_UPDATE && terminal(dataEx.statusUpdate().state().get());
+        }
+
+        private void onDeliveryCompleted(
             long traceId,
-            DirectBufferEx buffer,
-            int offset,
-            int length)
+            A2aPushRegistration registration)
         {
-            boolean written = true;
-
-            for (A2aPushDelivery delivery : deliveries)
+            if (decodedTerminal)
             {
-                written &= delivery.write(traceId, buffer, offset, length);
+                unregister(binding, registration, ignored -> doNetEnd(traceId));
             }
-
-            if (written)
+            else
             {
-                deliveries.forEach(d -> d.progress = 0);
-            }
-
-            return written;
-        }
-
-        private void seal(
-            long traceId)
-        {
-            state |= EVENT_SEALED;
-            deliveries.forEach(d -> d.onSealed(traceId));
-            completeIfDone(traceId);
-        }
-
-        private boolean sealed()
-        {
-            return (state & EVENT_SEALED) != 0;
-        }
-
-        private void completeIfDone(
-            long traceId)
-        {
-            if (sealed() && deliveries.stream().allMatch(A2aPushDelivery::done))
-            {
-                release();
-                subscribe.onEventComplete(traceId, terminal);
+                doNetEnd(traceId);
             }
         }
 
-        private void abandon(
+        private void doNetBegin(
             long traceId)
         {
-            deliveries.forEach(d -> d.abandon(traceId));
-            release();
+            state = StreamState.openingReply(state);
+
+            server.doBegin(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId,
+                authorization, 0L, emptyRO);
         }
 
-        private void release()
+        private void doNetWindow(
+            long traceId)
         {
-            if (retainedSlot != NO_SLOT)
+            server.doWindow(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                traceId, authorization, 0L, 0);
+        }
+
+        private void doNetEnd(
+            long traceId)
+        {
+            if (!StreamState.replyClosed(state))
             {
-                retainPool.release(retainedSlot);
-                retainedSlot = NO_SLOT;
+                state = StreamState.closeReply(state);
+                server.doEnd(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization);
+            }
+
+            cleanupSlot();
+        }
+
+        private void doNetReset(
+            long traceId,
+            int code,
+            String message)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+
+                final A2aResetExFW resetEx = a2aResetExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                    .typeId(a2aTypeId)
+                    .error(e -> e.code(code).message(message))
+                    .build();
+
+                server.doReset(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization, resetEx);
+            }
+
+            cleanup(traceId);
+        }
+
+        private void cleanup(
+            long traceId)
+        {
+            if (delivery != null)
+            {
+                delivery.cancel(traceId);
+                delivery = null;
+            }
+
+            cleanupSlot();
+        }
+
+        private void cleanupSlot()
+        {
+            if (eventSlot != NO_SLOT)
+            {
+                decodePool.release(eventSlot);
+                eventSlot = NO_SLOT;
             }
         }
     }
 
     private final class A2aPushDelivery
     {
-        private final A2aPushEvent event;
+        private final A2aPushNotification event;
+        private final A2aPushRegistration registration;
         private final A2aPushTarget target;
 
         private A2aPushAttempt attempt;
-        private int state = DELIVERY_ACTIVE;
         private int attempts;
-        private int progress;
         private int sent;
         private long retryId = Signaler.NO_CANCEL_ID;
 
         private A2aPushDelivery(
-            A2aPushEvent event,
-            A2aPushTarget target)
+            A2aPushNotification event,
+            A2aPushRegistration registration)
         {
             this.event = event;
-            this.target = target;
-        }
-
-        private boolean done()
-        {
-            return state == DELIVERY_DELIVERED || state == DELIVERY_ABANDONED;
+            this.registration = registration;
+            this.target = new A2aPushTarget(registration.configId(), registration.webhook(), registration.token(),
+                registration.scheme(), registration.credentials());
         }
 
         private void start(
@@ -1575,84 +966,38 @@ final class A2aServerPushFactory
             {
                 onFailed(traceId);
             }
-            else if (!event.subscribe.task.binding.pushPolicy.permits(target.url(), addresses))
+            else if (!event.binding.pushPolicy.permits(target.url(), addresses))
             {
-                finish(traceId, DELIVERY_ABANDONED);
+                finish(traceId);
             }
             else
             {
-                state = DELIVERY_ACTIVE;
                 sent = 0;
                 attempt = new A2aPushAttempt(this);
                 attempt.doBegin(traceId);
             }
         }
 
-        private boolean write(
-            long traceId,
-            DirectBufferEx buffer,
-            int offset,
-            int length)
-        {
-            if (state == DELIVERY_ACTIVE && attempt != null)
-            {
-                progress += attempt.doData(buffer, offset + progress, length - progress);
-            }
-
-            return state != DELIVERY_ACTIVE || attempt == null || progress == length;
-        }
-
-        private void onSealed(
-            long traceId)
-        {
-            if (state == DELIVERY_READY)
-            {
-                replay(traceId);
-            }
-            else if (event.retainedSlot != NO_SLOT)
-            {
-                pump(traceId);
-            }
-            else if (state == DELIVERY_ACTIVE && attempt != null)
-            {
-                attempt.doEnd(traceId);
-            }
-        }
-
-        private boolean caughtUp()
-        {
-            return state != DELIVERY_ACTIVE || attempt == null || sent == event.retainedLimit;
-        }
-
         private void pump(
             long traceId)
         {
-            if (attempt != null && state == DELIVERY_ACTIVE && event.retainedSlot != NO_SLOT)
+            if (attempt != null)
             {
-                final MutableDirectBufferEx retained = retainPool.buffer(event.retainedSlot);
+                final MutableDirectBufferEx buffer = decodePool.buffer(event.eventSlot);
 
-                sent += attempt.doData(retained, sent, event.retainedLimit - sent);
+                sent += attempt.doData(buffer, sent, event.eventLimit - sent);
 
-                if (sent == event.retainedLimit && event.sealed())
+                if (sent == event.eventLimit)
                 {
                     attempt.doEnd(traceId);
                 }
             }
         }
 
-        private void onRetentionLost()
-        {
-            if (state == DELIVERY_WAITING || state == DELIVERY_READY)
-            {
-                cancelRetry();
-                state = DELIVERY_ABANDONED;
-            }
-        }
-
         private void onAccepted(
             long traceId)
         {
-            finish(traceId, DELIVERY_DELIVERED);
+            finish(traceId);
         }
 
         private void onRejected(
@@ -1665,7 +1010,7 @@ final class A2aServerPushFactory
             }
             else
             {
-                finish(traceId, DELIVERY_ABANDONED);
+                finish(traceId);
             }
         }
 
@@ -1678,69 +1023,33 @@ final class A2aServerPushFactory
                 attempt = null;
             }
 
-            if (event.retainedSlot != NO_SLOT && attempts < config.pushDeliveryRetries())
+            if (attempts < config.pushDeliveryRetries())
             {
                 final long delay = config.pushDeliveryBackoff().toMillis() << attempts;
 
                 attempts++;
-                state = DELIVERY_WAITING;
                 retryId = context.signaler().signalAt(context.clock().millis() + delay, 0, id -> onRetry());
             }
             else
             {
-                finish(traceId, DELIVERY_ABANDONED);
+                finish(traceId);
             }
         }
 
         private void onRetry()
         {
             retryId = Signaler.NO_CANCEL_ID;
-            state = DELIVERY_READY;
-
-            if (event.sealed())
-            {
-                replay(context.supplyTraceId());
-            }
-        }
-
-        private void replay(
-            long traceId)
-        {
-            start(traceId);
-            pump(traceId);
+            start(context.supplyTraceId());
         }
 
         private void onAttemptWindow(
             long traceId)
         {
             pump(traceId);
-
-            if (!event.sealed())
-            {
-                event.subscribe.drain(traceId);
-            }
         }
 
-        private void abandon(
+        private void cancel(
             long traceId)
-        {
-            if (!done())
-            {
-                cancelRetry();
-
-                if (attempt != null)
-                {
-                    attempt.cleanup(traceId);
-                    attempt = null;
-                }
-
-                state = DELIVERY_ABANDONED;
-            }
-        }
-
-        private void finish(
-            long traceId,
-            int outcome)
         {
             cancelRetry();
 
@@ -1749,9 +1058,13 @@ final class A2aServerPushFactory
                 attempt.cleanup(traceId);
                 attempt = null;
             }
+        }
 
-            state = outcome;
-            event.completeIfDone(traceId);
+        private void finish(
+            long traceId)
+        {
+            cancel(traceId);
+            event.onDeliveryCompleted(traceId, registration);
         }
 
         private void cancelRetry()
@@ -1763,6 +1076,7 @@ final class A2aServerPushFactory
             }
         }
     }
+
 
     private final class A2aPushAttempt
     {
@@ -1789,8 +1103,8 @@ final class A2aServerPushFactory
             A2aPushDelivery delivery)
         {
             this.delivery = delivery;
-            this.originId = delivery.event.subscribe.task.binding.id;
-            this.routedId = delivery.event.subscribe.task.binding.pushExitId;
+            this.originId = delivery.event.binding.id;
+            this.routedId = delivery.event.binding.pushExitId;
             this.initialId = context.supplyInitialId(routedId);
             this.replyId = context.supplyReplyId(initialId);
         }

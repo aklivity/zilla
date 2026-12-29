@@ -70,6 +70,17 @@ public interface StoreHandler
     }
 
     /**
+     * A time-to-live that never elapses.
+     * <p>
+     * Passed as the {@code ttl} of a write or touch, it gives the entry no expiry. It is compared
+     * with {@link Duration#equals}, not by identity. It differs from {@code null}, which gives no
+     * time-to-live and so leaves the expiry to the store: a store that applies a default
+     * time-to-live applies it to a {@code null} {@code ttl}, never to {@link #NO_EXPIRY}.
+     * </p>
+     */
+    Duration NO_EXPIRY = Duration.ofMillis(Long.MAX_VALUE);
+
+    /**
      * Retrieves the value associated with the given key.
      *
      * @param key        the key to look up
@@ -89,7 +100,7 @@ public interface StoreHandler
      *
      * @param key        the key to store
      * @param value      the value to associate
-     * @param ttl        the time-to-live, or {@code null} for no expiry
+     * @param ttl        the time-to-live, {@link #NO_EXPIRY} to never expire, or {@code null} for the store default
      * @param completion a callback invoked when the operation completes
      */
     default void put(
@@ -116,7 +127,7 @@ public interface StoreHandler
      *
      * @param key        the key to store
      * @param value      the value to associate
-     * @param ttl        the time-to-live, or {@code null} for no expiry
+     * @param ttl        the time-to-live, {@link #NO_EXPIRY} to never expire, or {@code null} for the store default
      * @param expiration whether the expiry of the stored value is reported through {@link #expire};
      *                   chosen by the caller and applied to whichever expiry the write ends up
      *                   with, a default expiry included; never {@code null}
@@ -138,7 +149,7 @@ public interface StoreHandler
      *
      * @param key        the key to store
      * @param value      the value to associate if absent
-     * @param ttl        the time-to-live, or {@code null} for no expiry
+     * @param ttl        the time-to-live, {@link #NO_EXPIRY} to never expire, or {@code null} for the store default
      * @param completion a callback that receives the existing value if present,
      *                   or {@code null} if the key was absent and the value was stored
      */
@@ -161,7 +172,7 @@ public interface StoreHandler
      *
      * @param key        the key to store
      * @param value      the value to associate if absent
-     * @param ttl        the time-to-live, or {@code null} for no expiry
+     * @param ttl        the time-to-live, {@link #NO_EXPIRY} to never expire, or {@code null} for the store default
      * @param expiration whether the expiry of the stored value is reported through {@link #expire};
      *                   chosen by the caller and applied to whichever expiry the write ends up
      *                   with, a default expiry included; never {@code null}
@@ -200,7 +211,8 @@ public interface StoreHandler
      *
      * @param key        the key of the counter
      * @param delta      the amount to add, which may be negative
-     * @param ttl        the time-to-live applied when the key is created, or {@code null} for no expiry
+     * @param ttl        the time-to-live applied when the key is created,
+     *                   {@link #NO_EXPIRY} to never expire, or {@code null} for the store default
      * @param completion a callback that receives {@code (key, value)} where {@code value} is the
      *                   counter after the addition
      */
@@ -250,7 +262,8 @@ public interface StoreHandler
      * @param key        the key to update
      * @param expected   the value the key must currently hold
      * @param value      the value to associate if the current value matches
-     * @param ttl        the time-to-live of the new value, or {@code null} for no expiry
+     * @param ttl        the time-to-live of the new value,
+     *                   {@link #NO_EXPIRY} to never expire, or {@code null} for the store default
      * @param completion a callback that receives {@code true} if the value was replaced,
      *                   or {@code false} if the key is absent or holds a different value
      */
@@ -276,7 +289,8 @@ public interface StoreHandler
      * @param key        the key to update
      * @param expected   the value the key must currently hold
      * @param value      the value to associate if the current value matches
-     * @param ttl        the time-to-live of the new value, or {@code null} for no expiry
+     * @param ttl        the time-to-live of the new value,
+     *                   {@link #NO_EXPIRY} to never expire, or {@code null} for the store default
      * @param expiration whether the expiry of the new value is reported through {@link #expire};
      *                   chosen by the caller and applied to whichever expiry the write ends up
      *                   with, a default expiry included; never {@code null}
@@ -296,8 +310,9 @@ public interface StoreHandler
      * <p>
      * The entry expires {@code ttl} after the call, replacing its previous expiry instant whether
      * that was earlier or later. The value is unchanged. An entry that was written without a
-     * time-to-live is given one, consistent with {@link #put}, where {@code null} means no expiry:
-     * a {@code null} {@code ttl} leaves the entry with no expiry, so that it never expires.
+     * time-to-live is given one, consistent with {@link #put}: {@link #NO_EXPIRY} leaves the entry
+     * with no expiry, so that it never expires, and a {@code null} {@code ttl} gives it the store
+     * default, which is no expiry for a store that has none.
      * Lock leases are not entries and are unaffected.
      * </p>
      * <p>
@@ -322,7 +337,8 @@ public interface StoreHandler
      * </p>
      *
      * @param key        the key of the entry to touch
-     * @param ttl        the time-to-live counted from now, or {@code null} for no expiry
+     * @param ttl        the time-to-live counted from now,
+     *                   {@link #NO_EXPIRY} to never expire, or {@code null} for the store default
      * @param completion a callback that receives {@code true} if the entry was present and
      *                   unexpired and its time-to-live was restarted, or {@code false} if the
      *                   key is absent or expired, in which case nothing changed
@@ -358,7 +374,7 @@ public interface StoreHandler
      * </p>
      *
      * @param key         the key to lock
-     * @param ttl         the lease duration, or {@code null} for no expiry
+     * @param ttl         the lease duration, {@link #NO_EXPIRY} to never expire, or {@code null} for the store default
      * @param completion  a callback that receives {@code (key, token)};
      *                    {@code token} is non-null when the lock was acquired,
      *                    {@code null} when another holder owns the key
@@ -417,7 +433,8 @@ public interface StoreHandler
      *
      * @param key         the key whose lock is being renewed
      * @param token       the ownership token returned by a prior {@link #lock} call
-     * @param ttl         the new lease duration counted from now, or {@code null} for no expiry
+     * @param ttl         the new lease duration counted from now,
+     *                   {@link #NO_EXPIRY} to never expire, or {@code null} for the store default
      * @param completion  a callback that receives the supplied {@code token} on a successful
      *                    ownership-checked renewal, or {@code null} otherwise
      */

@@ -15,14 +15,19 @@
  */
 package io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.layout;
 
+import static java.nio.file.StandardCopyOption.ATOMIC_MOVE;
 import static org.agrona.IoUtil.createEmptyFile;
 import static org.agrona.IoUtil.mapExistingFile;
 import static org.agrona.IoUtil.unmap;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.MappedByteBuffer;
+import java.nio.file.Files;
 import java.nio.file.Path;
 
+import org.agrona.CloseHelper;
+import org.agrona.LangUtil;
 import org.agrona.concurrent.ringbuffer.RingBufferDescriptor;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.AtomicBufferEx;
@@ -85,7 +90,18 @@ public final class StreamsLayout extends Layout
 
             if (!readonly)
             {
-                createEmptyFile(layoutFile, streamsCapacity + RingBufferDescriptor.TRAILER_LENGTH);
+                final Path initializing = path.resolveSibling(path.getFileName() + ".initializing");
+
+                CloseHelper.close(createEmptyFile(initializing.toFile(), streamsCapacity + RingBufferDescriptor.TRAILER_LENGTH));
+
+                try
+                {
+                    Files.move(initializing, path, ATOMIC_MOVE);
+                }
+                catch (IOException ex)
+                {
+                    LangUtil.rethrowUnchecked(ex);
+                }
             }
 
             final MappedByteBuffer mappedStreams = mapExistingFile(layoutFile, "streams");

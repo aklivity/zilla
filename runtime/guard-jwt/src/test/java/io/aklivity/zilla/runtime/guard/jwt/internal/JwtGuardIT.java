@@ -14,7 +14,10 @@
  */
 package io.aklivity.zilla.runtime.guard.jwt.internal;
 
+import static java.util.concurrent.TimeUnit.DAYS;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.equalTo;
 import static org.junit.rules.RuleChain.outerRule;
 
 import org.junit.Rule;
@@ -35,21 +38,26 @@ public class JwtGuardIT
 
     private final K3poRule k3po = new K3poRule()
             .addScriptRoot("keys", "io/aklivity/zilla/specs/guard/jwt/config/keys")
+            .addScriptRoot("refresh", "io/aklivity/zilla/specs/guard/jwt/config/refresh")
             .addScriptRoot("net", "io/aklivity/zilla/specs/engine/streams/network")
             .addScriptRoot("app", "io/aklivity/zilla/specs/engine/streams/application");
 
     private final TestRule timeout = new DisableOnDebug(new Timeout(10, SECONDS));
 
+    private final TestClock clock = TestClock.of(CLOCK_MILLIS);
+
+    private final JwksEndpoint jwks = new JwksEndpoint(8081);
+
     private final EngineRule engine = new EngineRule()
             .directory("target/zilla-itests")
             .countersBufferCapacity(8192)
             .configurationRoot("io/aklivity/zilla/specs/guard/jwt/config")
-            .clock(TestClock.of(CLOCK_MILLIS))
+            .clock(clock)
             .external("app0")
             .clean();
 
     @Rule
-    public final TestRule chain = outerRule(k3po).around(engine).around(timeout);
+    public final TestRule chain = outerRule(jwks).around(k3po).around(engine).around(timeout);
 
     @Test
     @Configuration("guard.yaml")
@@ -75,6 +83,48 @@ public class JwtGuardIT
     public void shouldInitializeGuardWithImplicitKeys() throws Exception
     {
         k3po.finish();
+    }
+
+    @Test
+    @Configuration("authorize.keys.refresh.yaml")
+    @Specification({
+        "${keys}/rotated",
+        "${refresh}/key.rotated/client",
+        "${refresh}/key.rotated/server"
+    })
+    public void shouldAuthorizeAfterKeysRefreshed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("authorize.keys.unknown.yaml")
+    @Specification({
+        "${refresh}/keys.unknown/client"
+    })
+    public void shouldRefreshKeysOnceForUnknownKeyIds() throws Exception
+    {
+        k3po.finish();
+
+        assertThat(jwks.requests(), equalTo(2));
+    }
+
+    @Test
+    @Configuration("authorize.keys.stale.yaml")
+    @Specification({
+        "${refresh}/keys.stale/client",
+        "${refresh}/keys.stale/server"
+    })
+    public void shouldAuthorizeKnownKeyIdWhileKeysAreStale() throws Exception
+    {
+        k3po.start();
+        k3po.awaitBarrier("FIRST_AUTHORIZED");
+        clock.advanceBy(DAYS.toMillis(2L));
+        k3po.notifyBarrier("KEYS_STALE");
+        k3po.finish();
+        jwks.awaitRequests(2);
+
+        assertThat(jwks.requests(), equalTo(2));
     }
 
     @Test

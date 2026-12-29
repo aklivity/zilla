@@ -21,15 +21,18 @@ public final class A2aAgentCard
     private static final String VERSION = "1.0";
 
     public final boolean streaming;
+    public final boolean pushNotifications;
     public final List<A2aAgentInterface> interfaces;
     public final List<String> skills;
 
     A2aAgentCard(
         boolean streaming,
+        boolean pushNotifications,
         List<A2aAgentInterface> interfaces,
         List<String> skills)
     {
         this.streaming = streaming;
+        this.pushNotifications = pushNotifications;
         this.interfaces = interfaces;
         this.skills = skills;
     }

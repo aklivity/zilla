@@ -28,101 +28,7 @@
                     "catalog": false,
                     "vault": false,
                     "options": {
-                        "properties": {
-                            "authorization": {
-                                "title": "Authorization",
-                                "type": "object",
-                                "patternProperties": {
-                                    "^[A-Za-z0-9_-]+$": {
-                                        "type": "object",
-                                        "properties": {
-                                            "credentials": {
-                                                "title": "Credentials",
-                                                "type": "string",
-                                                "pattern": ".*\\{credentials\\}.*"
-                                            }
-                                        },
-                                        "required": [
-                                            "credentials"
-                                        ],
-                                        "additionalProperties": false
-                                    }
-                                },
-                                "additionalProperties": false,
-                                "minProperties": 1,
-                                "maxProperties": 1
-                            },
-                            "correlation": {
-                                "title": "Correlation",
-                                "type": "object",
-                                "properties": {
-                                    "headers": {
-                                        "title": "Correlation Kafka Headers",
-                                        "type": "object",
-                                        "properties": {
-                                            "operation": {
-                                                "title": "A2A Operation Kafka Header",
-                                                "type": "string",
-                                                "default": "zilla:operation"
-                                            },
-                                            "agent": {
-                                                "title": "A2A Agent Kafka Header",
-                                                "type": "string",
-                                                "default": "zilla:agent"
-                                            },
-                                            "correlation-id": {
-                                                "title": "Correlation-Id Kafka Header",
-                                                "type": "string",
-                                                "default": "zilla:correlation-id"
-                                            },
-                                            "reply-to": {
-                                                "title": "Reply to Topic",
-                                                "type": "string",
-                                                "default": "zilla:reply-to"
-                                            },
-                                            "extensions": {
-                                                "title": "A2A Extensions Kafka Header",
-                                                "type": "string",
-                                                "default": "zilla:extensions"
-                                            },
-                                            "credentials": {
-                                                "title": "Credentials Kafka Header",
-                                                "type": "string",
-                                                "default": "zilla:credentials"
-                                            }
-                                        },
-                                        "additionalProperties": false
-                                    },
-                                    "topics": {
-                                        "title": "Correlation Kafka Topics",
-                                        "type": "object",
-                                        "properties": {
-                                            "requests": {
-                                                "title": "Requests Topic",
-                                                "type": "string"
-                                            },
-                                            "replies": {
-                                                "title": "Replies Topic",
-                                                "type": "string"
-                                            }
-                                        },
-                                        "required": [
-                                            "requests",
-                                            "replies"
-                                        ],
-                                        "additionalProperties": false
-                                    }
-                                },
-                                "required": [
-                                    "topics"
-                                ],
-                                "additionalProperties": false
-                            }
-                        },
-                        "required": [
-                            "correlation"
-                        ],
-                        "additionalProperties": false
+                        "$ref": "#/$defs/binding-ext/a2a-kafka/options"
                     },
                     "entry": false,
                     "routes": {
@@ -164,8 +70,6 @@
                                                             "CancelTask",
                                                             "SubscribeToTask",
                                                             "CreateTaskPushNotificationConfig",
-                                                            "GetTaskPushNotificationConfig",
-                                                            "ListTaskPushNotificationConfigs",
                                                             "DeleteTaskPushNotificationConfig"
                                                         ]
                                                     },
@@ -181,8 +85,6 @@
                                                                 "CancelTask",
                                                                 "SubscribeToTask",
                                                                 "CreateTaskPushNotificationConfig",
-                                                                "GetTaskPushNotificationConfig",
-                                                                "ListTaskPushNotificationConfigs",
                                                                 "DeleteTaskPushNotificationConfig"
                                                             ]
                                                         }
@@ -225,6 +127,216 @@
                     "options",
                     "routes"
                 ]
+            }
+        }
+    },
+    {
+        "op": "add",
+        "path": "/$defs/binding-ext/a2a-kafka",
+        "value": {
+            "options": {
+                "properties": {
+                    "authorization": {
+                        "title": "Authorization",
+                        "type": "object",
+                        "patternProperties": {
+                            "^[A-Za-z0-9_-]+$": {
+                                "type": "object",
+                                "properties": {
+                                    "credentials": {
+                                        "title": "Credentials",
+                                        "type": "string",
+                                        "pattern": ".*\\{credentials\\}.*"
+                                    }
+                                },
+                                "required": [
+                                    "credentials"
+                                ],
+                                "additionalProperties": false
+                            }
+                        },
+                        "additionalProperties": false,
+                        "minProperties": 1,
+                        "maxProperties": 1
+                    },
+                    "topics": {
+                        "title": "Kafka Topics",
+                        "type": "object",
+                        "properties": {
+                            "requests": {
+                                "title": "Requests Topic",
+                                "oneOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "name": {
+                                                "type": "string"
+                                            },
+                                            "value": {
+                                                "$ref": "#/$defs/models"
+                                            }
+                                        },
+                                        "required": [
+                                            "name"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                ]
+                            },
+                            "replies": {
+                                "title": "Replies Topic",
+                                "oneOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "name": {
+                                                "type": "string"
+                                            },
+                                            "value": {
+                                                "$ref": "#/$defs/models"
+                                            }
+                                        },
+                                        "required": [
+                                            "name"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                ]
+                            },
+                            "notifications": {
+                                "title": "Notifications Topic",
+                                "oneOf": [
+                                    {
+                                        "type": "string"
+                                    },
+                                    {
+                                        "type": "object",
+                                        "properties": {
+                                            "name": {
+                                                "type": "string"
+                                            },
+                                            "value": {
+                                                "$ref": "#/$defs/models"
+                                            }
+                                        },
+                                        "required": [
+                                            "name"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                ]
+                            }
+                        },
+                        "required": [
+                            "requests",
+                            "replies"
+                        ],
+                        "additionalProperties": false
+                    },
+                    "correlation": {
+                        "title": "Correlation",
+                        "type": "object",
+                        "properties": {
+                            "headers": {
+                                "title": "Correlation Kafka Headers",
+                                "type": "object",
+                                "properties": {
+                                    "operation": {
+                                        "title": "A2A Operation Kafka Header",
+                                        "type": "string",
+                                        "default": "zilla:operation"
+                                    },
+                                    "agent": {
+                                        "title": "A2A Agent Kafka Header",
+                                        "type": "string",
+                                        "default": "zilla:agent"
+                                    },
+                                    "correlation-id": {
+                                        "title": "Correlation-Id Kafka Header",
+                                        "type": "string",
+                                        "default": "zilla:correlation-id"
+                                    },
+                                    "reply-to": {
+                                        "title": "Reply to Topic",
+                                        "type": "string",
+                                        "default": "zilla:reply-to"
+                                    },
+                                    "extensions": {
+                                        "title": "A2A Extensions Kafka Header",
+                                        "type": "string",
+                                        "default": "zilla:extensions"
+                                    },
+                                    "credentials": {
+                                        "title": "Credentials Kafka Header",
+                                        "type": "string",
+                                        "default": "zilla:credentials"
+                                    },
+                                    "push-id": {
+                                        "title": "Push Id Kafka Header",
+                                        "type": "string",
+                                        "default": "zilla:push-id"
+                                    }
+                                },
+                                "additionalProperties": false
+                            }
+                        },
+                        "additionalProperties": false
+                    },
+                    "push": {
+                        "title": "Push",
+                        "type": "object",
+                        "properties": {
+                            "authorization": {
+                                "title": "Authorization",
+                                "type": "object",
+                                "patternProperties": {
+                                    "^[A-Za-z0-9_-]+$": {
+                                        "type": "object",
+                                        "properties": {
+                                            "credentials": {
+                                                "title": "Credentials",
+                                                "type": "string",
+                                                "pattern": ".*\\{credentials\\}.*"
+                                            }
+                                        },
+                                        "required": [
+                                            "credentials"
+                                        ],
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "additionalProperties": false,
+                                "minProperties": 1,
+                                "maxProperties": 1
+                            }
+                        },
+                        "required": [
+                            "authorization"
+                        ],
+                        "additionalProperties": false
+                    }
+                },
+                "required": [
+                    "topics"
+                ],
+                "dependentSchemas": {
+                    "push": {
+                        "properties": {
+                            "topics": {
+                                "required": [
+                                    "notifications"
+                                ]
+                            }
+                        }
+                    }
+                },
+                "additionalProperties": false
             }
         }
     }

@@ -14,17 +14,24 @@
  */
 package io.aklivity.zilla.config.binding.a2a.kafka;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Objects;
 import java.util.function.Function;
+import java.util.stream.Stream;
 
+import io.aklivity.zilla.config.engine.Config;
 import io.aklivity.zilla.config.engine.ConfigBuilder;
 import io.aklivity.zilla.config.engine.OptionsConfig;
 
-public final class A2aKafkaOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aKafkaOptionsConfigBuilder<T>>
+public final class A2aKafkaOptionsConfigBuilder<T> extends ConfigBuilder.Extensible<T, A2aKafkaOptionsConfigBuilder<T>>
 {
     private final Function<OptionsConfig, T> mapper;
 
+    private A2aKafkaTopicsConfig topics;
     private A2aKafkaCorrelationConfig correlation;
     private A2aKafkaAuthorizationConfig authorization;
+    private A2aKafkaPushConfig push;
 
     A2aKafkaOptionsConfigBuilder(
         Function<OptionsConfig, T> mapper)
@@ -37,6 +44,18 @@ public final class A2aKafkaOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aK
     protected Class<A2aKafkaOptionsConfigBuilder<T>> thisType()
     {
         return (Class<A2aKafkaOptionsConfigBuilder<T>>) getClass();
+    }
+
+    public A2aKafkaOptionsConfigBuilder<T> topics(
+        A2aKafkaTopicsConfig topics)
+    {
+        this.topics = topics;
+        return this;
+    }
+
+    public A2aKafkaTopicsConfigBuilder<A2aKafkaOptionsConfigBuilder<T>> topics()
+    {
+        return A2aKafkaTopicsConfig.builder(this::topics);
     }
 
     public A2aKafkaOptionsConfigBuilder<T> correlation(
@@ -63,9 +82,33 @@ public final class A2aKafkaOptionsConfigBuilder<T> extends ConfigBuilder<T, A2aK
         return A2aKafkaAuthorizationConfig.builder(this::authorization);
     }
 
+    public A2aKafkaOptionsConfigBuilder<T> push(
+        A2aKafkaPushConfig push)
+    {
+        this.push = push;
+        return this;
+    }
+
+    public A2aKafkaPushConfigBuilder<A2aKafkaOptionsConfigBuilder<T>> push()
+    {
+        return A2aKafkaPushConfig.builder(this::push);
+    }
+
     @Override
     public T build()
     {
-        return mapper.apply(new A2aKafkaOptionsConfig(correlation, authorization));
+        final List<Config.Reference> refs = new ArrayList<>(refs());
+        if (topics != null)
+        {
+            Stream.of(topics.requests, topics.replies, topics.notifications)
+                .filter(Objects::nonNull)
+                .forEach(t -> refs.addAll(t.refs()));
+        }
+
+        final A2aKafkaCorrelationConfig newCorrelation = correlation != null
+            ? correlation
+            : A2aKafkaCorrelationConfig.builder().build();
+
+        return mapper.apply(new A2aKafkaOptionsConfig(topics, newCorrelation, authorization, push, extensions(), refs));
     }
 }

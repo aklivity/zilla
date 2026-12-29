@@ -181,6 +181,55 @@ public class A2aClientBindingConfigTest
         return new A2aClientBindingConfig(config, context);
     }
 
+    @Test
+    public void shouldMatchPushCallbackWithDefaultPorts()
+    {
+        final A2aClientBindingConfig https = push("https://Gateway.example.com/agents/push/");
+        final A2aClientBindingConfig http = push("http://gateway.example.com/agents/push");
+        final A2aClientBindingConfig explicit = push("https://gateway.example.com:443/agents/push");
+
+        assertThat(https.pushIdOf("https", "gateway.example.com", "/agents/push/abc"), equalTo("abc"));
+        assertThat(https.pushIdOf("https", "GATEWAY.example.com:443", "/agents/push/abc"), equalTo("abc"));
+        assertThat(https.pushIdOf("https", "gateway.example.com:8443", "/agents/push/abc"), nullValue());
+        assertThat(http.pushIdOf("http", "gateway.example.com:80", "/agents/push/abc"), equalTo("abc"));
+        assertThat(http.pushIdOf("http", "gateway.example.com:443", "/agents/push/abc"), nullValue());
+        assertThat(explicit.pushIdOf("https", "gateway.example.com", "/agents/push/abc"), equalTo("abc"));
+    }
+
+    @Test
+    public void shouldNotMatchPushCallbackOnMismatch()
+    {
+        final A2aClientBindingConfig binding = push("https://gateway.example.com/agents/push");
+
+        assertThat(binding.pushIdOf("http", "gateway.example.com", "/agents/push/abc"), nullValue());
+        assertThat(binding.pushIdOf(null, "gateway.example.com", "/agents/push/abc"), nullValue());
+        assertThat(binding.pushIdOf("https", null, "/agents/push/abc"), nullValue());
+        assertThat(binding.pushIdOf("https", "gateway.other.example.com", "/agents/push/abc"), nullValue());
+        assertThat(binding.pushIdOf("https", "gateway.example.com:", "/agents/other/abc"), nullValue());
+        assertThat(binding.pushIdOf("https", "gateway.example.com", "/agents/push/abc/def"), nullValue());
+        assertThat(binding.pushIdOf("https", "gateway.example.com", "/agents/push"), nullValue());
+        assertThat(binding.pushIdOf("https", "not a host", "/agents/push/abc"), nullValue());
+    }
+
+    private A2aClientBindingConfig push(
+        String url)
+    {
+        final BindingConfig config = A2aBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.CLIENT)
+            .options()
+                .clientPush()
+                    .url(url)
+                    .store("push0")
+                    .build()
+                .build()
+            .build();
+        config.resolveId = name -> 7L;
+
+        return new A2aClientBindingConfig(config, context);
+    }
+
     private A2aClientBindingConfig server(
         String server)
     {

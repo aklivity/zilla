@@ -218,6 +218,51 @@ public class A2aServerIT
 
     @Test
     @Specification({
+        "${app}/send.message.config.unsupported/client",
+        "${app}/send.message.config.unsupported/server"})
+    public void shouldRejectSendMessageConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.streaming.message.config.unsupported/client",
+        "${app}/send.streaming.message.config.unsupported/server"})
+    public void shouldRejectSendStreamingMessageConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.task.push.notification.config.unsupported/client",
+        "${app}/get.task.push.notification.config.unsupported/server"})
+    public void shouldRejectGetTaskPushNotificationConfigAsUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/list.task.push.notification.configs.unsupported/client",
+        "${app}/list.task.push.notification.configs.unsupported/server"})
+    public void shouldRejectListTaskPushNotificationConfigsAsUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/delete.task.push.notification.config.unsupported/client",
+        "${app}/delete.task.push.notification.config.unsupported/server"})
+    public void shouldRejectDeleteTaskPushNotificationConfigAsUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/get.extended.agent.card.unsupported/client",
         "${app}/get.extended.agent.card.unsupported/server"})
     public void shouldRejectGetExtendedAgentCardAsUnsupported() throws Exception

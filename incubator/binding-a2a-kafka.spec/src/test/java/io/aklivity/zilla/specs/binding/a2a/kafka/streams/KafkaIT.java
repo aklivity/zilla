@@ -110,15 +110,6 @@ public class KafkaIT
 
     @Test
     @Specification({
-        "${kafka}/get.task.push.notification.config/client",
-        "${kafka}/get.task.push.notification.config/server"})
-    public void shouldGetTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${kafka}/send.message.extensions/client",
         "${kafka}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception
@@ -167,6 +158,312 @@ public class KafkaIT
         "${kafka}/send.message.reply.repeated/client",
         "${kafka}/send.message.reply.repeated/server"})
     public void shouldSendMessageReplyRepeated() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message/client",
+        "${kafka}/send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.error/client",
+        "${kafka}/send.streaming.message.error/server"})
+    public void shouldSendStreamingMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.error.first/client",
+        "${kafka}/send.streaming.message.error.first/server"})
+    public void shouldSendStreamingMessageErrorFirst() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.to.task/client",
+        "${kafka}/subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.event.large/client",
+        "${kafka}/send.streaming.message.event.large/server"})
+    public void shouldSendStreamingMessageEventLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.head.small/client",
+        "${kafka}/send.streaming.message.head.small/server"})
+    public void shouldSendStreamingMessageHeadSmall() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.artifact.chunks/client",
+        "${kafka}/send.streaming.message.artifact.chunks/server"})
+    public void shouldSendStreamingMessageArtifactChunks() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/subscribe.to.task.cancelled/client",
+        "${kafka}/subscribe.to.task.cancelled/server"})
+    public void shouldCancelSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.cancelled/client",
+        "${kafka}/send.streaming.message.cancelled/server"})
+    public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.reply.to/client",
+        "${kafka}/send.message.reply.to/server"})
+    public void shouldSendMessageWithReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/create.task.push.notification.config/client",
+        "${kafka}/create.task.push.notification.config/server"})
+    public void shouldCreateTaskPushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/delete.task.push.notification.config/client",
+        "${kafka}/delete.task.push.notification.config/server"})
+    public void shouldDeleteTaskPushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.consume.delivered.commit/client",
+        "${kafka}/notifications.consume.delivered.commit/server"})
+    public void shouldConsumeNotificationDeliveredCommit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.no.registration.skip.commit.count/client",
+        "${kafka}/notifications.no.registration.skip.commit.count/server"})
+    public void shouldSkipNotificationWithoutRegistration() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.transient.no.commit.retry/client",
+        "${kafka}/notifications.transient.no.commit.retry/server"})
+    public void shouldRetryNotificationOnTransientFailure() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.transient.retries.exhausted.skip.commit.count/client",
+        "${kafka}/notifications.transient.retries.exhausted.skip.commit.count/server"})
+    public void shouldSkipNotificationWhenRetriesExhausted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.oversized.skip/client",
+        "${kafka}/notifications.oversized.skip/server"})
+    public void shouldSkipNotificationWhenOversized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.reply.to.unresolved.skip/client",
+        "${kafka}/notifications.reply.to.unresolved.skip/server"})
+    public void shouldSkipNotificationWhenReplyToUnresolved() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.session.not.derivable.skip/client",
+        "${kafka}/notifications.session.not.derivable.skip/server"})
+    public void shouldSkipNotificationWhenSessionNotDerivable() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.credentials.missing.skip/client",
+        "${kafka}/notifications.credentials.missing.skip/server"})
+    public void shouldSkipNotificationWhenCredentialsMissing() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.credentials.ignored.without.guard/client",
+        "${kafka}/notifications.credentials.ignored.without.guard/server"})
+    public void shouldIgnoreNotificationCredentialsWithoutNotificationsGuard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.in.order.per.partition/client",
+        "${kafka}/notifications.in.order.per.partition/server"})
+    public void shouldDeliverNotificationsInOrderPerPartition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.stalled.partition.does.not.block.others/client",
+        "${kafka}/notifications.stalled.partition.does.not.block.others/server"})
+    public void shouldNotBlockOtherPartitionsWhenOneIsStalled() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.decoded.under.header.session/client",
+        "${kafka}/notifications.decoded.under.header.session/server"})
+    public void shouldDeliverNotificationUnderHeaderSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/requests.encoded.under.caller.session/client",
+        "${kafka}/requests.encoded.under.caller.session/server"})
+    public void shouldEncodeRequestsUnderCallerSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/replies.decoded.under.caller.session/client",
+        "${kafka}/replies.decoded.under.caller.session/server"})
+    public void shouldDecodeRepliesUnderCallerSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.streaming.message.replies.model/client",
+        "${kafka}/send.streaming.message.replies.model/server"})
+    public void shouldDecodeStreamingRepliesUnderCallerSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/replies.redacted.for.unentitled.session/client",
+        "${kafka}/replies.redacted.for.unentitled.session/server"})
+    public void shouldRedactRepliesForUnentitledSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/replies.guard.rejects.unauthorized/client",
+        "${kafka}/replies.guard.rejects.unauthorized/server"})
+    public void shouldRejectRepliesWhenGuardRejectsUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/transform.suspended.resumes/client",
+        "${kafka}/transform.suspended.resumes/server"})
+    public void shouldResumeSuspendedTransform() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.protected/client",
+        "${kafka}/send.message.credentials.protected/server"})
+    public void shouldSendMessageWithProtectedCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/send.message.credentials.protect.refused/client",
+        "${kafka}/send.message.credentials.protect.refused/server"})
+    public void shouldSendMessageWithoutCredentialsWhenProtectRefused() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.credentials.protected/client",
+        "${kafka}/notifications.credentials.protected/server"})
+    public void shouldConsumeNotificationWithProtectedCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/notifications.credentials.unprotect.refused.skip/client",
+        "${kafka}/notifications.credentials.unprotect.refused.skip/server"})
+    public void shouldSkipNotificationWhenCredentialsUnprotectRefused() throws Exception
     {
         k3po.finish();
     }

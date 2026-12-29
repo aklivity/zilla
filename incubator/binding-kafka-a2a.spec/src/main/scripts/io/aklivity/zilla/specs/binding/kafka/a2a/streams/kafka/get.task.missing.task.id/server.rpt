@@ -80,9 +80,11 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .partition(-1, -1)
                                .key("corr-1")
                                .header("zilla:correlation-id", "corr-1")
+                               .header("zilla:status", "-32600")
+                               .header("zilla:message", "Invalid Request")
                                .build()
                            .build()}
-read '{"code":-32600,"message":"Invalid Request"}'
+read zilla:data.null
 
 read closed
 write close

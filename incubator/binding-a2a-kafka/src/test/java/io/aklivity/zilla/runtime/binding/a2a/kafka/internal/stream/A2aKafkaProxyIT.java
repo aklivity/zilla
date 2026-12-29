@@ -15,7 +15,9 @@
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream;
 
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.A2aKafkaConfigurationTest.A2A_KAFKA_CORRELATION_ID_NAME;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.A2aKafkaConfigurationTest.A2A_KAFKA_PUSH_DELIVERY_BACKOFF_NAME;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.rules.RuleChain.outerRule;
 
@@ -42,9 +44,13 @@ public class A2aKafkaProxyIT
         .directory("target/zilla-itests")
         .countersBufferCapacity(8192)
         .configure(ENGINE_BUFFER_SLOT_CAPACITY, 8192)
+        .configure(ENGINE_DRAIN_ON_CLOSE, false)
         .configure(A2A_KAFKA_CORRELATION_ID_NAME, "%s::correlationId".formatted(A2aKafkaProxyIT.class.getName()))
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/kafka/config")
+        .configure(A2A_KAFKA_PUSH_DELIVERY_BACKOFF_NAME, "PT0.05S")
         .external("kafka0")
+        .external("a2a0")
+        .aroundStart(k3po::deferStartable)
         .clean();
 
     @Rule
@@ -207,16 +213,6 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.yaml")
     @Specification({
-        "${app}/get.task.push.notification.config/client",
-        "${kafka}/get.task.push.notification.config/server"})
-    public void shouldGetTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("proxy.yaml")
-    @Specification({
         "${app}/send.message.extensions/client",
         "${kafka}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception
@@ -270,6 +266,351 @@ public class A2aKafkaProxyIT
         "${app}/send.message.reply.repeated/client",
         "${kafka}/send.message.reply.repeated/server"})
     public void shouldSendMessageReplyRepeated() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message/client",
+        "${kafka}/send.streaming.message/server"})
+    public void shouldSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.error/client",
+        "${kafka}/send.streaming.message.error/server"})
+    public void shouldSendStreamingMessageError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.error.first/client",
+        "${kafka}/send.streaming.message.error.first/server"})
+    public void shouldSendStreamingMessageErrorFirst() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/subscribe.to.task/client",
+        "${kafka}/subscribe.to.task/server"})
+    public void shouldSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.event.large/client",
+        "${kafka}/send.streaming.message.event.large/server"})
+    public void shouldSendStreamingMessageEventLarge() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.head.small/client",
+        "${kafka}/send.streaming.message.head.small/server"})
+    public void shouldSendStreamingMessageHeadSmall() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.artifact.chunks/client",
+        "${kafka}/send.streaming.message.artifact.chunks/server"})
+    public void shouldSendStreamingMessageArtifactChunks() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.cancelled/client",
+        "${kafka}/subscribe.to.task.cancelled/server"})
+    public void shouldCancelSubscribeToTask() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/send.streaming.message.cancelled/client",
+        "${kafka}/send.streaming.message.cancelled/server"})
+    public void shouldCancelSendStreamingMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${app}/send.message.reply.to/client",
+        "${kafka}/send.message.reply.to/server"})
+    public void shouldCarryReplyToOnSendMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${app}/create.task.push.notification.config/client",
+        "${kafka}/create.task.push.notification.config/server"})
+    public void shouldCreateTaskPushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${app}/delete.task.push.notification.config/client",
+        "${kafka}/delete.task.push.notification.config/server"})
+    public void shouldDeleteTaskPushNotificationConfig() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.yaml")
+    @Specification({
+        "${app}/push.not.supported/client",
+        "${kafka}/send.message/server"})
+    public void shouldRejectPushWhenNotificationsTopicAbsent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${app}/notifications.consume.delivered.commit/server",
+        "${kafka}/notifications.consume.delivered.commit/server"})
+    public void shouldConsumeNotificationDeliveredCommit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${app}/notifications.no.registration.skip.commit.count/server",
+        "${kafka}/notifications.no.registration.skip.commit.count/server"})
+    public void shouldSkipNotificationWithoutRegistration() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${app}/notifications.transient.no.commit.retry/server",
+        "${kafka}/notifications.transient.no.commit.retry/server"})
+    public void shouldRetryNotificationOnTransientFailure() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${app}/notifications.transient.retries.exhausted.skip.commit.count/server",
+        "${kafka}/notifications.transient.retries.exhausted.skip.commit.count/server"})
+    public void shouldSkipNotificationWhenRetriesExhausted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${kafka}/notifications.oversized.skip/server"})
+    public void shouldSkipNotificationWhenOversized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${kafka}/notifications.reply.to.unresolved.skip/server"})
+    public void shouldSkipNotificationWhenReplyToUnresolved() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.authorization.yaml")
+    @Specification({
+        "${kafka}/notifications.session.not.derivable.skip/server"})
+    public void shouldSkipNotificationWhenSessionNotDerivable() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.authorization.yaml")
+    @Specification({
+        "${kafka}/notifications.credentials.missing.skip/server"})
+    public void shouldSkipNotificationWhenCredentialsMissing() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${app}/notifications.credentials.ignored.without.guard/server",
+        "${kafka}/notifications.credentials.ignored.without.guard/server"})
+    public void shouldIgnoreNotificationCredentialsWithoutNotificationsGuard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${app}/notifications.in.order.per.partition/server",
+        "${kafka}/notifications.in.order.per.partition/server"})
+    public void shouldDeliverNotificationsInOrderPerPartition() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.yaml")
+    @Specification({
+        "${app}/notifications.stalled.partition.does.not.block.others/server",
+        "${kafka}/notifications.stalled.partition.does.not.block.others/server"})
+    public void shouldNotBlockOtherPartitionsWhenOneIsStalled() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.authorization.yaml")
+    @Specification({
+        "${app}/notifications.decoded.under.header.session/server",
+        "${kafka}/notifications.decoded.under.header.session/server"})
+    public void shouldDeliverNotificationUnderHeaderSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.requests.model.yaml")
+    @Specification({
+        "${app}/requests.encoded.under.caller.session/client",
+        "${kafka}/requests.encoded.under.caller.session/server"})
+    public void shouldEncodeRequestsUnderCallerSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.replies.model.yaml")
+    @Specification({
+        "${app}/replies.decoded.under.caller.session/client",
+        "${kafka}/replies.decoded.under.caller.session/server"})
+    public void shouldDecodeRepliesUnderCallerSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.replies.streaming.yaml")
+    @Specification({
+        "${app}/send.streaming.message.replies.model/client",
+        "${kafka}/send.streaming.message.replies.model/server"})
+    public void shouldDecodeStreamingRepliesUnderCallerSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.replies.redacted.yaml")
+    @Specification({
+        "${app}/replies.redacted.for.unentitled.session/client",
+        "${kafka}/replies.redacted.for.unentitled.session/server"})
+    public void shouldRedactRepliesForUnentitledSession() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.replies.rejected.yaml")
+    @Specification({
+        "${app}/replies.guard.rejects.unauthorized/client",
+        "${kafka}/replies.guard.rejects.unauthorized/server"})
+    public void shouldRejectRepliesWhenGuardRejectsUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.models.suspended.yaml")
+    @Specification({
+        "${app}/transform.suspended.resumes/client",
+        "${kafka}/transform.suspended.resumes/server"})
+    public void shouldResumeSuspendedTransform() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.credentials.protected.yaml")
+    @Specification({
+        "${app}/send.message.credentials/client",
+        "${kafka}/send.message.credentials.protected/server"})
+    public void shouldSendMessageWithProtectedCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.credentials.protect.refused.yaml")
+    @Specification({
+        "${app}/send.message.credentials/client",
+        "${kafka}/send.message.credentials.protect.refused/server"})
+    public void shouldSendMessageWithoutCredentialsWhenProtectRefused() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.credentials.protected.yaml")
+    @Specification({
+        "${app}/notifications.decoded.under.header.session/server",
+        "${kafka}/notifications.credentials.protected/server"})
+    public void shouldDeliverNotificationWithProtectedCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.notifications.credentials.protected.yaml")
+    @Specification({
+        "${kafka}/notifications.credentials.unprotect.refused.skip/server"})
+    public void shouldSkipNotificationWhenCredentialsUnprotectRefused() throws Exception
     {
         k3po.finish();
     }

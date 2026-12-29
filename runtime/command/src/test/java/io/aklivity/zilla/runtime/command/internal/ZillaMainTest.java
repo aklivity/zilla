@@ -16,7 +16,10 @@
 package io.aklivity.zilla.runtime.command.internal;
 
 import static io.aklivity.zilla.runtime.command.internal.ZillaTestCommandSpi.TEST_ARGUMENT;
+import static java.util.concurrent.TimeUnit.MILLISECONDS;
+import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 import org.junit.jupiter.api.Test;
 
@@ -46,5 +49,34 @@ public class ZillaMainTest
         int status = ZillaMain.invoke(new String[] { "test", "throw" });
 
         assertEquals(1, status);
+    }
+
+    @Test
+    public void shouldNotDelayExitByDefault()
+    {
+        long start = System.nanoTime();
+
+        ZillaMain.delayExit();
+
+        assertTrue(System.nanoTime() - start < SECONDS.toNanos(1));
+    }
+
+    @Test
+    public void shouldDelayExit()
+    {
+        System.setProperty("zilla.exit.delay", "PT0.2S");
+
+        try
+        {
+            long start = System.nanoTime();
+
+            ZillaMain.delayExit();
+
+            assertTrue(System.nanoTime() - start >= MILLISECONDS.toNanos(200));
+        }
+        finally
+        {
+            System.clearProperty("zilla.exit.delay");
+        }
     }
 }

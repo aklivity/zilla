@@ -16,6 +16,7 @@ package io.aklivity.zilla.runtime.binding.a2a.kafka.internal;
 
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaNotificationsFactory;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaProxyFactory;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.binding.BindingContext;
@@ -24,12 +25,14 @@ import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
 final class A2aKafkaBindingContext implements BindingContext
 {
     private final A2aKafkaProxyFactory factory;
+    private final A2aKafkaNotificationsFactory notifications;
 
     A2aKafkaBindingContext(
         A2aKafkaConfiguration config,
         EngineContext context)
     {
         this.factory = new A2aKafkaProxyFactory(config, context);
+        this.notifications = new A2aKafkaNotificationsFactory(config, context);
     }
 
     @Override
@@ -41,6 +44,7 @@ final class A2aKafkaBindingContext implements BindingContext
         if (binding.kind == KindConfig.PROXY)
         {
             factory.attach(binding);
+            notifications.attach(binding);
             handler = factory;
         }
 
@@ -53,6 +57,7 @@ final class A2aKafkaBindingContext implements BindingContext
     {
         if (binding.kind == KindConfig.PROXY)
         {
+            notifications.detach(binding.id);
             factory.detach(binding.id);
         }
     }

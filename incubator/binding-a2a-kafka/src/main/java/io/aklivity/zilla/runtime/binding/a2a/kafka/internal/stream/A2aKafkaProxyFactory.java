@@ -14,15 +14,17 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream;
 
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaEventInspector.KIND_ERROR;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaEventInspector.NO_KIND;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.stream.A2aKafkaFetchHeaderHelper.STATUS_OK;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.FETCH_ONLY;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCapabilities.PRODUCE_ONLY;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
-import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_ARTIFACT_UPDATE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_MESSAGE;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aDataExFW.KIND_STATUS_UPDATE;
@@ -30,13 +32,15 @@ import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.
 import static io.aklivity.zilla.runtime.engine.buffer.BufferPool.NO_SLOT;
 import static io.aklivity.zilla.runtime.engine.util.Flags.FIN;
 import static io.aklivity.zilla.runtime.engine.util.Flags.INIT;
-import static io.aklivity.zilla.runtime.engine.util.Flags.NONE;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
 
 import java.time.Clock;
+import java.util.ArrayDeque;
+import java.util.Deque;
 import java.util.Locale;
 import java.util.function.LongConsumer;
+import java.util.function.LongSupplier;
 import java.util.function.LongUnaryOperator;
 import java.util.function.Supplier;
 
@@ -47,8 +51,10 @@ import io.aklivity.zilla.config.binding.a2a.kafka.A2aKafkaWithConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.A2aKafkaConfiguration;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaBindingConfig;
+import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaModel;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaOperation;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config.A2aKafkaRouteConfig;
+import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.credentials.A2aKafkaCredentialsProtectionFactory;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaAckMode;
 import io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.OctetsFW;
@@ -73,6 +79,7 @@ import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
+import io.aklivity.zilla.runtime.engine.model.ModelStatus;
 
 public final class A2aKafkaProxyFactory implements BindingHandler
 {
@@ -80,10 +87,13 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     private static final String KAFKA_TYPE_NAME = "kafka";
 
 
+    private static final int FLAGS_INIT_FIN = 0x03;
     private static final int JSON_RPC_INVALID_PARAMS = -32602;
     private static final int JSON_RPC_INTERNAL_ERROR = -32603;
+    private static final int JSON_RPC_PUSH_NOT_SUPPORTED = -32003;
+    private static final String PUSH_NOT_SUPPORTED_MESSAGE = "Push Notification is not supported";
+    private static final int NOT_ENCODED = -1;
 
-    private static final int RECORD_HEADER = Integer.BYTES;
 
     private final BeginFW beginRO = new BeginFW();
     private final DataFW dataRO = new DataFW();
@@ -105,18 +115,20 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     private final KafkaBeginExFW.Builder kafkaBeginExRW = new KafkaBeginExFW.Builder();
     private final KafkaDataExFW.Builder kafkaDataExRW = new KafkaDataExFW.Builder();
 
-    private final A2aKafkaEventInspector eventInspector = new A2aKafkaEventInspector();
+    private final A2aKafkaFetchHeaderHelper fetchHeaders = new A2aKafkaFetchHeaderHelper();
 
-    private final KafkaReplyDecoder decodeRecordStart = this::decodeRecordStart;
-    private final KafkaReplyDecoder decodeRecordFragment = this::decodeRecordFragment;
-    private final KafkaReplyDecoder decodeRecordStream = this::decodeRecordStream;
-    private final KafkaReplyDecoder decodeRecordStreamDrain = this::decodeRecordStreamDrain;
-    private final KafkaReplyDecoder decodeRecordIgnore = this::decodeRecordIgnore;
+    private final KafkaReplyDecoder decodeEventStart = this::decodeEventStart;
+    private final KafkaReplyDecoder decodeEventFragment = this::decodeEventFragment;
+    private final KafkaReplyDecoder decodeEventIgnore = this::decodeEventIgnore;
+    private final KafkaReplyDecoder decodeStagedStart = this::decodeStagedStart;
+    private final KafkaReplyDecoder decodeStagedFragment = this::decodeStagedFragment;
 
     private final MutableDirectBufferEx writeBuffer;
     private final MutableDirectBufferEx extBuffer;
+    private final MutableDirectBufferEx modelBuffer;
     private final BufferPool decodePool;
     private final BufferPool encodePool;
+    private final LongSupplier supplyTraceId;
     private final BindingHandler streamFactory;
     private final LongUnaryOperator supplyInitialId;
     private final LongUnaryOperator supplyReplyId;
@@ -127,6 +139,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
     private final Long2ObjectHashMap<A2aKafkaBindingConfig> bindings;
     private final EngineContext context;
+    private final A2aKafkaCredentialsProtectionFactory protection;
 
     public A2aKafkaProxyFactory(
         A2aKafkaConfiguration config,
@@ -134,8 +147,10 @@ public final class A2aKafkaProxyFactory implements BindingHandler
     {
         this.writeBuffer = context.writeBuffer();
         this.extBuffer = context.writeBuffer("extension");
+        this.modelBuffer = context.writeBuffer("model");
         this.decodePool = context.bufferPool();
         this.encodePool = context.bufferPool().duplicate();
+        this.supplyTraceId = context::supplyTraceId;
         this.streamFactory = context.streamFactory();
         this.supplyInitialId = context::supplyInitialId;
         this.supplyReplyId = context::supplyReplyId;
@@ -145,12 +160,13 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         this.kafkaTypeId = context.supplyTypeId(KAFKA_TYPE_NAME);
         this.bindings = new Long2ObjectHashMap<>();
         this.context = context;
+        this.protection = new A2aKafkaCredentialsProtectionFactory();
     }
 
     public void attach(
         BindingConfig binding)
     {
-        bindings.put(binding.id, new A2aKafkaBindingConfig(binding, context));
+        bindings.put(binding.id, new A2aKafkaBindingConfig(binding, context, protection));
     }
 
     public void detach(
@@ -202,6 +218,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.sendMessage().extensions().asString(),
                     null,
                     beginEx.sendMessage().contentLength(),
+                    beginEx.sendMessage().replyTo().asString(),
+                    beginEx.sendMessage().correlationId().asString(),
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
             case KIND_GET_TASK:
@@ -210,6 +228,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.getTask().extensions().asString(),
                     beginEx.getTask().taskId().asString(),
                     beginEx.getTask().contentLength(),
+                    null, null,
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
             case KIND_CANCEL_TASK:
@@ -218,6 +237,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.cancelTask().extensions().asString(),
                     beginEx.cancelTask().taskId().asString(),
                     beginEx.cancelTask().contentLength(),
+                    null, null,
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
             case KIND_LIST_TASKS:
@@ -226,14 +246,46 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.listTasks().extensions().asString(),
                     null,
                     beginEx.listTasks().contentLength(),
+                    null, null,
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
-            case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG:
-                newStream = newBodyOperation(binding, A2aKafkaOperation.GET_TASK_PUSH_NOTIFICATION_CONFIG,
-                    beginEx.getTaskPushNotificationConfig().agent().asString(),
-                    beginEx.getTaskPushNotificationConfig().extensions().asString(),
-                    beginEx.getTaskPushNotificationConfig().taskId().asString(),
-                    beginEx.getTaskPushNotificationConfig().contentLength(),
+            case KIND_SEND_STREAMING_MESSAGE:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.SEND_STREAMING_MESSAGE,
+                    beginEx.sendStreamingMessage().agent().asString(),
+                    beginEx.sendStreamingMessage().extensions().asString(),
+                    null,
+                    beginEx.sendStreamingMessage().contentLength(),
+                    beginEx.sendStreamingMessage().replyTo().asString(),
+                    beginEx.sendStreamingMessage().correlationId().asString(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.CREATE_TASK_PUSH_NOTIFICATION_CONFIG,
+                    beginEx.createTaskPushNotificationConfig().agent().asString(),
+                    beginEx.createTaskPushNotificationConfig().extensions().asString(),
+                    beginEx.createTaskPushNotificationConfig().taskId().asString(),
+                    beginEx.createTaskPushNotificationConfig().contentLength(),
+                    beginEx.createTaskPushNotificationConfig().replyTo().asString(),
+                    beginEx.createTaskPushNotificationConfig().correlationId().asString(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.DELETE_TASK_PUSH_NOTIFICATION_CONFIG,
+                    beginEx.deleteTaskPushNotificationConfig().agent().asString(),
+                    beginEx.deleteTaskPushNotificationConfig().extensions().asString(),
+                    beginEx.deleteTaskPushNotificationConfig().taskId().asString(),
+                    beginEx.deleteTaskPushNotificationConfig().contentLength(),
+                    beginEx.deleteTaskPushNotificationConfig().replyTo().asString(),
+                    beginEx.deleteTaskPushNotificationConfig().correlationId().asString(),
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_SUBSCRIBE_TO_TASK:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.SUBSCRIBE_TO_TASK,
+                    beginEx.subscribeToTask().agent().asString(),
+                    beginEx.subscribeToTask().extensions().asString(),
+                    beginEx.subscribeToTask().taskId().asString(),
+                    beginEx.subscribeToTask().contentLength(),
+                    null, null,
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
             default:
@@ -251,6 +303,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         String extensions,
         String taskId,
         int contentLength,
+        String pushReplyTo,
+        String pushCorrelationId,
         MessageConsumer sender,
         long originId,
         long routedId,
@@ -262,12 +316,26 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
         MessageConsumer newStream = null;
 
-        if (route != null)
+        if (route != null && !binding.pushed() &&
+            (operation.pushRegistration || pushId(pushReplyTo, pushCorrelationId) != null))
+        {
+            newStream = new A2aRejectProxy(binding, JSON_RPC_PUSH_NOT_SUPPORTED, PUSH_NOT_SUPPORTED_MESSAGE,
+                sender, originId, routedId, initialId, route.id, authorization, affinity)::onA2aMessage;
+        }
+        else if (route != null)
         {
             final A2aKafkaCorrelationConfig correlation = binding.options.correlation;
             final String correlationId = supplyCorrelationId.get();
+            final String pushId = pushId(pushReplyTo, pushCorrelationId);
 
             final A2aKafkaRecord request = new A2aKafkaRecord(taskId != null ? taskId : correlationId)
+                .header(correlation.operation, operation.named)
+                .header(correlation.agent, agent)
+                .header(correlation.extensions, extensions != null && !extensions.isEmpty() ? extensions : null)
+                .header(correlation.replyTo, route.with.replyTo)
+                .header(correlation.correlationId, correlationId)
+                .header(correlation.pushId, pushId);
+            final A2aKafkaRecord terminator = new A2aKafkaRecord(taskId != null ? taskId : correlationId)
                 .header(correlation.operation, operation.named)
                 .header(correlation.agent, agent)
                 .header(correlation.extensions, extensions != null && !extensions.isEmpty() ? extensions : null)
@@ -277,10 +345,44 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 .header(correlation.correlationId, correlationId);
 
             newStream = new A2aProduceReplyProxy(binding, sender, originId, routedId, initialId, route.id, authorization,
-                affinity, taskId, operation, contentLength, route.with, request, reply)::onA2aMessage;
+                affinity, taskId, operation, contentLength, route.with, request, terminator, reply)::onA2aMessage;
         }
 
         return newStream;
+    }
+
+    private static String pushId(
+        String pushReplyTo,
+        String pushCorrelationId)
+    {
+        return nonEmpty(pushReplyTo) != null && nonEmpty(pushCorrelationId) != null
+            ? pushReplyTo + A2aKafkaNotificationHeaders.PUSH_ID_SEPARATOR + pushCorrelationId
+            : null;
+    }
+
+    private static String nonEmpty(
+        String value)
+    {
+        return value != null && !value.isEmpty() ? value : null;
+    }
+
+    private enum StagedPhase
+    {
+        RECEIVING,
+        READY,
+        SUSPENDED,
+        EMITTING
+    }
+
+    private final class StagedReply
+    {
+        private final A2aKafkaFetchHeaderHelper headers = new A2aKafkaFetchHeaderHelper();
+
+        private int length;
+        private int sent;
+        private int frames;
+        private boolean terminator;
+        private StagedPhase phase;
     }
 
     @FunctionalInterface
@@ -290,7 +392,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             KafkaReplyProxy proxy,
             long traceId,
             int flags,
-            OctetsFW payload);
+            OctetsFW payload,
+            OctetsFW extension);
     }
 
     private abstract class A2aProxy
@@ -319,9 +422,6 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected int replyMax;
         protected long replyBud;
         protected int replyPad;
-
-        protected int decodeSlot = NO_SLOT;
-        protected int decodeSlotOffset;
 
         private long guardSessionId = GuardHandler.NOT_AUTHORIZED;
         private Runnable acquired;
@@ -385,11 +485,16 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected abstract void cleanupKafka(
             long traceId);
 
+        protected void onA2aClosed(
+            long traceId)
+        {
+        }
+
         protected final void acquire(
             long traceId,
             Runnable proceed)
         {
-            final String credentials = binding.credentials(authorization);
+            final byte[] credentials = binding.credentials(authorization);
 
             if (binding.guard == null || credentials != null)
             {
@@ -559,7 +664,6 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
             abortKafka(traceId);
             releaseGuardSession();
-            cleanupSlots();
         }
 
         private void onA2aReset(
@@ -640,22 +744,6 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             doA2aAbort(traceId);
             cleanupKafka(traceId);
             releaseGuardSession();
-            cleanupSlots();
-        }
-
-        protected void cleanupSlots()
-        {
-            cleanupDecodeSlot();
-        }
-
-        protected void cleanupDecodeSlot()
-        {
-            if (decodeSlot != NO_SLOT)
-            {
-                decodePool.release(decodeSlot);
-                decodeSlot = NO_SLOT;
-                decodeSlotOffset = 0;
-            }
         }
 
         protected void doA2aBegin(
@@ -696,10 +784,11 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
                 doEnd(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
                     traceId, authorization);
+
+                onA2aClosed(traceId);
             }
 
             releaseGuardSession();
-            cleanupSlots();
         }
 
         protected void doA2aAbort(
@@ -713,6 +802,8 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
                 doAbort(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax,
                     traceId, authorization);
+
+                onA2aClosed(traceId);
             }
         }
 
@@ -745,7 +836,58 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
                 doReset(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
                     traceId, authorization, resetEx);
+
+                onA2aClosed(traceId);
             }
+        }
+    }
+
+    private final class A2aRejectProxy extends A2aProxy
+    {
+        private final int code;
+        private final String message;
+
+        private A2aRejectProxy(
+            A2aKafkaBindingConfig binding,
+            int code,
+            String message,
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            long resolvedId,
+            long authorization,
+            long affinity)
+        {
+            super(binding, null, sender, originId, routedId, initialId, resolvedId, authorization, affinity, null, null);
+            this.code = code;
+            this.message = message;
+        }
+
+        @Override
+        protected void onA2aOpened(
+            long traceId)
+        {
+            doA2aWindow(traceId, 0L, 0);
+            cleanup(traceId, code, message);
+        }
+
+        @Override
+        protected void onA2aReplyWindow(
+            long traceId)
+        {
+        }
+
+        @Override
+        protected void abortKafka(
+            long traceId)
+        {
+        }
+
+        @Override
+        protected void cleanupKafka(
+            long traceId)
+        {
         }
     }
 
@@ -779,6 +921,16 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
         protected abstract int maxContentLength();
 
+        protected boolean stagesRequest()
+        {
+            return false;
+        }
+
+        protected boolean requestProduced()
+        {
+            return requestComplete();
+        }
+
         protected abstract void onProduceOpened(
             long traceId);
 
@@ -804,7 +956,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void onA2aOpened(
             long traceId)
         {
-            if (contentLength == 0 || contentLength > maxContentLength())
+            if (contentLength == 0 || contentLength > maxContentLength() || contentLength < 0 && stagesRequest())
             {
                 cleanup(traceId, JSON_RPC_INVALID_PARAMS, "Invalid params");
             }
@@ -855,21 +1007,42 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void abortKafka(
             long traceId)
         {
-            producer.doKafkaAbort(traceId);
+            doKafkaFinish(traceId);
         }
 
         @Override
         protected void cleanupKafka(
             long traceId)
         {
-            producer.doKafkaAbort(traceId);
+            doKafkaFinish(traceId);
             producer.doKafkaReset(traceId);
+        }
+
+        private void doKafkaFinish(
+            long traceId)
+        {
+            if (requestProduced())
+            {
+                producer.doKafkaEnd(traceId);
+            }
+            else
+            {
+                producer.doKafkaAbort(traceId);
+            }
         }
     }
 
     private final class A2aProduceReplyProxy extends A2aProduceProxy
     {
         private final KafkaCorrelateProxy correlater;
+        private final A2aKafkaRecord terminator;
+        private final A2aKafkaModel requestModel;
+
+        private int bodySlot = NO_SLOT;
+        private int encodeSlot = NO_SLOT;
+        private int encodeProduced;
+        private int encodeLength = NOT_ENCODED;
+        private int encodeSent;
 
         private A2aProduceReplyProxy(
             A2aKafkaBindingConfig binding,
@@ -885,17 +1058,32 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             int contentLength,
             A2aKafkaWithConfig with,
             A2aKafkaRecord request,
+            A2aKafkaRecord terminator,
             A2aKafkaRecord reply)
         {
             super(binding, sender, originId, routedId, initialId, resolvedId, authorization, affinity,
                 taskId, operation, contentLength, with, request);
+            this.terminator = terminator;
             this.correlater = new KafkaCorrelateProxy(routedId, resolvedId, this, with.replyTo, reply);
+            this.requestModel = A2aKafkaModel.encoder(binding.requestsModel, modelBuffer, this::onRequestResumed);
         }
 
         @Override
         protected int maxContentLength()
         {
-            return Integer.MAX_VALUE;
+            return stagesRequest() ? decodePool.slotCapacity() : Integer.MAX_VALUE;
+        }
+
+        @Override
+        protected boolean stagesRequest()
+        {
+            return !requestModel.identity();
+        }
+
+        @Override
+        protected boolean requestProduced()
+        {
+            return stagesRequest() ? encodeLength != NOT_ENCODED && encodeSent == encodeLength : requestComplete();
         }
 
         @Override
@@ -903,6 +1091,21 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             long traceId)
         {
             correlater.doKafkaBegin(traceId, affinity);
+
+            if (stagesRequest())
+            {
+                bodySlot = decodePool.acquire(initialId);
+
+                if (bodySlot == NO_SLOT)
+                {
+                    cleanup(traceId);
+                }
+                else
+                {
+                    initialMax = contentLength;
+                    doA2aWindow(traceId, 0L, 0);
+                }
+            }
         }
 
         @Override
@@ -929,6 +1132,22 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             {
                 cleanup(traceId, JSON_RPC_INVALID_PARAMS, "Invalid params");
             }
+            else if (stagesRequest())
+            {
+                if (size > 0)
+                {
+                    decodePool.buffer(bodySlot).putBytes(bodyOffset, payload.buffer(), payload.offset(), size);
+                }
+
+                bodyOffset += size;
+                initialAck = initialSeq;
+
+                if (requestComplete())
+                {
+                    state = StreamState.closingInitial(state);
+                    onRequest(traceId);
+                }
+            }
             else
             {
                 final Flyweight extension = hasInit(flags) ? producer.produceDataEx(deferred(size)) : emptyRO;
@@ -950,7 +1169,14 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void onRequest(
             long traceId)
         {
-            producer.doKafkaEndDeferred(traceId);
+            if (stagesRequest())
+            {
+                encodeRequest(traceId);
+            }
+            else if (!operation.streaming)
+            {
+                producer.doKafkaEndDeferred(traceId);
+            }
         }
 
         @Override
@@ -959,24 +1185,163 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             long budgetId,
             int padding)
         {
-            initialAck = producer.initialAck;
-            initialMax = producer.initialMax;
+            if (stagesRequest())
+            {
+                flushRequest(traceId);
+            }
+            else
+            {
+                initialAck = producer.initialAck;
+                initialMax = producer.initialMax;
 
-            doA2aWindow(traceId, budgetId, padding);
+                doA2aWindow(traceId, budgetId, padding);
+            }
+        }
+
+        private void encodeRequest(
+            long traceId)
+        {
+            encodeSlot = encodePool.acquire(initialId);
+
+            if (encodeSlot == NO_SLOT)
+            {
+                cleanup(traceId);
+            }
+            else
+            {
+                encodeProduced = 0;
+
+                final A2aKafkaModel.Result result = requestModel.transform(traceId, binding.id, authorization, INIT | FIN,
+                    decodePool.buffer(bodySlot), 0, bodyOffset, this::onRequestOutput);
+
+                onRequestTransformed(traceId, result.status());
+            }
+        }
+
+        private void onRequestOutput(
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            if (encodeProduced + length <= encodePool.slotCapacity())
+            {
+                encodePool.buffer(encodeSlot).putBytes(encodeProduced, buffer, index, length);
+            }
+
+            encodeProduced += length;
+        }
+
+        private void onRequestResumed()
+        {
+            if (encodeSlot != NO_SLOT && encodeLength == NOT_ENCODED)
+            {
+                final long traceId = supplyTraceId.getAsLong();
+                final A2aKafkaModel.Result result = requestModel.resume(traceId, binding.id, authorization,
+                    this::onRequestOutput);
+
+                onRequestTransformed(traceId, result.status());
+            }
+        }
+
+        private void onRequestTransformed(
+            long traceId,
+            ModelStatus status)
+        {
+            if (status == ModelStatus.COMPLETE && encodeProduced <= encodePool.slotCapacity())
+            {
+                encodeLength = encodeProduced;
+                releaseBodySlot();
+                flushRequest(traceId);
+            }
+            else if (status != ModelStatus.SUSPENDED)
+            {
+                cleanup(traceId, JSON_RPC_INVALID_PARAMS, "Invalid params");
+            }
+        }
+
+        private void flushRequest(
+            long traceId)
+        {
+            if (encodeLength != NOT_ENCODED && encodeSent < encodeLength)
+            {
+                final int chunk = Math.min(encodeLength - encodeSent, producer.initialCredit());
+
+                if (chunk > 0)
+                {
+                    final int offset = encodeSent;
+                    final int flags = (offset == 0 ? INIT : 0) | (offset + chunk == encodeLength ? FIN : 0);
+                    final Flyweight extension = offset == 0 ? producer.produceDataEx(encodeLength - chunk) : emptyRO;
+
+                    encodeSent += chunk;
+
+                    producer.doKafkaData(traceId, producer.initialBud, chunk + producer.initialPad, flags,
+                        encodePool.buffer(encodeSlot), offset, chunk, extension);
+
+                    if (encodeSent == encodeLength)
+                    {
+                        releaseEncodeSlot();
+
+                        if (!operation.streaming)
+                        {
+                            producer.doKafkaEndDeferred(traceId);
+                        }
+                    }
+                }
+            }
+        }
+
+        private void releaseBodySlot()
+        {
+            if (bodySlot != NO_SLOT)
+            {
+                decodePool.release(bodySlot);
+                bodySlot = NO_SLOT;
+            }
+        }
+
+        private void releaseEncodeSlot()
+        {
+            if (encodeSlot != NO_SLOT)
+            {
+                encodePool.release(encodeSlot);
+                encodeSlot = NO_SLOT;
+            }
+        }
+
+        @Override
+        protected void onA2aClosed(
+            long traceId)
+        {
+            if (operation.streaming && requestProduced())
+            {
+                producer.doKafkaTerminate(traceId, terminator);
+            }
         }
 
         @Override
         protected void onA2aReplyWindow(
             long traceId)
         {
-            correlater.flushRecords(traceId);
+            correlater.flushKafkaWindow(traceId);
         }
 
         @Override
         protected void abortKafka(
             long traceId)
         {
-            super.abortKafka(traceId);
+            releaseBodySlot();
+            releaseEncodeSlot();
+
+            if (operation.streaming && requestProduced())
+            {
+                producer.doKafkaTerminate(traceId, terminator);
+                doA2aAbort(traceId);
+            }
+            else
+            {
+                super.abortKafka(traceId);
+            }
+
             correlater.doKafkaAbort(traceId);
         }
 
@@ -984,7 +1349,19 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void cleanupKafka(
             long traceId)
         {
-            super.cleanupKafka(traceId);
+            releaseBodySlot();
+            releaseEncodeSlot();
+
+            if (operation.streaming && requestProduced())
+            {
+                producer.doKafkaTerminate(traceId, terminator);
+                producer.doKafkaReset(traceId);
+            }
+            else
+            {
+                super.cleanupKafka(traceId);
+            }
+
             correlater.cleanup(traceId);
         }
     }
@@ -1087,6 +1464,34 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             assert initialSeq <= initialAck + initialMax;
         }
 
+        private void doKafkaTerminate(
+            long traceId,
+            A2aKafkaRecord terminator)
+        {
+            if (StreamState.initialOpened(state) && !StreamState.initialClosed(state))
+            {
+                if (initialMax - (int) (initialSeq - initialAck) >= initialPad)
+                {
+                    final Flyweight extension = kafkaDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
+                        .typeId(kafkaTypeId)
+                        .merged(m -> m.produce(mp -> mp
+                            .deferred(0)
+                            .timestamp(clock.millis())
+                            .partition(p -> p.partitionId(-1).partitionOffset(-1))
+                            .key(terminator::key)
+                            .headers(terminator::headers)))
+                        .build();
+
+                    doKafkaData(traceId, initialBud, initialPad, FLAGS_INIT_FIN, null, 0, 0, extension);
+                    doKafkaEnd(traceId);
+                }
+                else
+                {
+                    doKafkaAbort(traceId);
+                }
+            }
+        }
+
         private void doKafkaEndDeferred(
             long traceId)
         {
@@ -1106,7 +1511,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         private void doKafkaEnd(
             long traceId)
         {
-            if (!StreamState.initialClosed(state))
+            if (kafka != null && !StreamState.initialClosed(state))
             {
                 state = StreamState.closeInitial(state);
 
@@ -1293,10 +1698,18 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected final long replyId;
         protected final String topic;
         protected final A2aKafkaRecord filter;
+        protected final A2aKafkaModel replyModel;
+        protected final Deque<StagedReply> staged;
+        protected final Deque<StagedReply> freeStaged;
 
         protected MessageConsumer kafka;
         protected int state;
-        protected KafkaReplyDecoder decoder = decodeRecordStart;
+        protected KafkaReplyDecoder decoder;
+
+        private int decodeSlot = NO_SLOT;
+        private int decodeSlotOffset;
+        private int encodeSlot = NO_SLOT;
+        private int encodeProduced;
 
         protected long initialSeq;
         protected long initialAck;
@@ -1306,11 +1719,6 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected long replyAck;
         protected int replyMax;
         protected int replyPad;
-
-        protected int decodeSlot = NO_SLOT;
-        protected int decodeSlotOffset;
-        protected int decodeRecordLength;
-        protected int decodeRecordDrained;
 
         private KafkaReplyProxy(
             long originId,
@@ -1326,11 +1734,13 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             this.filter = filter;
             this.initialId = supplyInitialId.applyAsLong(routedId);
             this.replyId = supplyReplyId.applyAsLong(initialId);
+            this.replyModel = A2aKafkaModel.reader(delegate.binding.repliesModel, modelBuffer, this::onReplyResumed);
+            this.staged = new ArrayDeque<>();
+            this.freeStaged = new ArrayDeque<>();
+            this.decoder = replyModel.identity() ? decodeEventStart : decodeStagedStart;
         }
 
         protected abstract KafkaBeginExFW kafkaBeginEx();
-
-        protected abstract boolean terminal();
 
         protected void doKafkaBegin(
             long traceId,
@@ -1390,14 +1800,23 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             }
         }
 
-        private void flushKafkaWindow(
+        protected void flushKafkaWindow(
             long traceId)
         {
-            final long newReplyAck = Math.max(replyAck, replySeq - decodeSlotOffset);
-
-            if (newReplyAck > replyAck)
+            if (!replyModel.identity())
             {
-                replyAck = newReplyAck;
+                processStaged(traceId);
+
+                replyAck = replySeq - decodeSlotOffset;
+                replyMax = decodePool.slotCapacity();
+                replyPad = 0;
+                doKafkaWindow(traceId);
+            }
+            else if (StreamState.replyOpened(delegate.state))
+            {
+                replyAck = replySeq - (delegate.replySeq - delegate.replyAck);
+                replyMax = delegate.replyMax;
+                replyPad = delegate.replyPad;
                 doKafkaWindow(traceId);
             }
         }
@@ -1405,29 +1824,17 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void cleanup(
             long traceId)
         {
-            decoder = decodeRecordIgnore;
+            decoder = decodeEventIgnore;
+            releaseStaged();
             doKafkaAbort(traceId);
             doKafkaReset(traceId);
-            cleanupDecodeSlot();
-        }
-
-        private void cleanupDecodeSlot()
-        {
-            if (decodeSlot != NO_SLOT)
-            {
-                decodePool.release(decodeSlot);
-                decodeSlot = NO_SLOT;
-                decodeSlotOffset = 0;
-                decodeRecordLength = 0;
-                decodeRecordDrained = 0;
-            }
         }
 
         private void finish(
             long traceId)
         {
-            decoder = decodeRecordIgnore;
-            cleanupDecodeSlot();
+            decoder = decodeEventIgnore;
+            releaseStaged();
             delegate.doA2aEnd(traceId);
             doKafkaEnd(traceId);
         }
@@ -1437,189 +1844,352 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             int code,
             String message)
         {
-            decoder = decodeRecordIgnore;
-            cleanupDecodeSlot();
+            decoder = decodeEventIgnore;
+            releaseStaged();
             delegate.doA2aReset(traceId, code, message);
             delegate.doA2aAbort(traceId);
+            delegate.releaseGuardSession();
             doKafkaEnd(traceId);
         }
 
-        private boolean reserve(
-            int size)
+        private void releaseStaged()
         {
+            if (decodeSlot != NO_SLOT)
+            {
+                decodePool.release(decodeSlot);
+                decodeSlot = NO_SLOT;
+            }
+
+            if (encodeSlot != NO_SLOT)
+            {
+                encodePool.release(encodeSlot);
+                encodeSlot = NO_SLOT;
+            }
+
+            decodeSlotOffset = 0;
+            freeStaged.addAll(staged);
+            staged.clear();
+        }
+
+        private void stageStart(
+            long traceId,
+            int flags,
+            OctetsFW payload,
+            OctetsFW extension)
+        {
+            final StagedReply reply = freeStaged.isEmpty() ? new StagedReply() : freeStaged.removeFirst();
+            reply.headers.visit(extension);
+            reply.length = 0;
+            reply.sent = 0;
+            reply.frames = 0;
+            reply.terminator = payload == null;
+            reply.phase = reply.terminator ? StagedPhase.READY : StagedPhase.RECEIVING;
+            staged.addLast(reply);
+
+            if (reply.terminator)
+            {
+                processStaged(traceId);
+            }
+            else
+            {
+                stagePayload(traceId, reply, flags, payload);
+            }
+        }
+
+        private void stageFragment(
+            long traceId,
+            int flags,
+            OctetsFW payload)
+        {
+            stagePayload(traceId, staged.peekLast(), flags, payload);
+        }
+
+        private void stagePayload(
+            long traceId,
+            StagedReply reply,
+            int flags,
+            OctetsFW payload)
+        {
+            final int size = payload.sizeof();
+
             if (decodeSlot == NO_SLOT)
             {
                 decodeSlot = decodePool.acquire(replyId);
             }
 
-            return decodeSlot != NO_SLOT && decodeSlotOffset + size <= decodePool.slotCapacity();
-        }
-
-        private void beginRecord()
-        {
-            decodePool.buffer(decodeSlot).putInt(decodeSlotOffset, 0);
-            decodeSlotOffset += RECORD_HEADER;
-            decodeRecordLength = 0;
-        }
-
-        private void appendRecord(
-            OctetsFW payload)
-        {
-            if (payload != null)
+            if (decodeSlot == NO_SLOT || decodeSlotOffset + size > decodePool.slotCapacity())
             {
-                final int size = payload.sizeof();
-
-                decodePool.buffer(decodeSlot).putBytes(decodeSlotOffset, payload.buffer(), payload.offset(), size);
-                decodeSlotOffset += size;
-                decodeRecordLength += size;
-            }
-        }
-
-        private void sealRecord(
-            long traceId)
-        {
-            decodePool.buffer(decodeSlot).putInt(decodeSlotOffset - RECORD_HEADER - decodeRecordLength, decodeRecordLength);
-            decodeRecordLength = 0;
-            decoder = decodeRecordStart;
-
-            flushRecords(traceId);
-        }
-
-        private int headRecordLength()
-        {
-            int length = -1;
-
-            if (decodeSlotOffset > 0 &&
-                (decoder != decodeRecordFragment || decodeSlotOffset > RECORD_HEADER + decodeRecordLength))
-            {
-                length = decodePool.buffer(decodeSlot).getInt(0);
-            }
-
-            return length;
-        }
-
-        protected void flushRecords(
-            long traceId)
-        {
-            if (decoder == decodeRecordStream || decoder == decodeRecordStreamDrain)
-            {
-                flushStream(traceId);
+                delegate.cleanup(traceId);
             }
             else
             {
-                int length = headRecordLength();
+                decodePool.buffer(decodeSlot).putBytes(decodeSlotOffset, payload.buffer(), payload.offset(), size);
+                decodeSlotOffset += size;
+                reply.length += size;
 
-                while (length >= 0 && delegate.replyCredit() > 0)
+                if (hasFin(flags))
                 {
-                    drainRecord(traceId, length);
-                    length = headRecordLength();
+                    reply.phase = StagedPhase.READY;
+                    decoder = delegate.operation.streaming ? decodeStagedStart : decodeEventIgnore;
+                    processStaged(traceId);
                 }
+                else
+                {
+                    decoder = decodeStagedFragment;
+                }
+            }
+        }
 
+        private void processStaged(
+            long traceId)
+        {
+            while (stepStaged(traceId))
+            {
+            }
+        }
+
+        private boolean stepStaged(
+            long traceId)
+        {
+            final StagedReply head = staged.peekFirst();
+            boolean progress = false;
+
+            if (head != null)
+            {
+                switch (head.phase)
+                {
+                case READY:
+                    progress = head.terminator ? endStaged(traceId, head) : transformStaged(traceId, head);
+                    break;
+                case EMITTING:
+                    progress = emitStaged(traceId, head);
+                    break;
+                default:
+                    break;
+                }
+            }
+
+            return progress;
+        }
+
+        private boolean endStaged(
+            long traceId,
+            StagedReply head)
+        {
+            staged.removeFirst();
+            endEvents(traceId, head.headers);
+            freeStaged.addLast(head);
+
+            return false;
+        }
+
+        private boolean transformStaged(
+            long traceId,
+            StagedReply head)
+        {
+            if (encodeSlot == NO_SLOT)
+            {
+                encodeSlot = encodePool.acquire(replyId);
+            }
+
+            boolean progress = false;
+
+            if (encodeSlot == NO_SLOT)
+            {
+                delegate.cleanup(traceId);
+            }
+            else
+            {
+                encodeProduced = 0;
+
+                final A2aKafkaModel.Result result = replyModel.transform(traceId, delegate.binding.id, delegate.authorization,
+                    INIT | FIN, decodePool.buffer(decodeSlot), 0, head.length, this::onReplyOutput);
+
+                progress = onReplyTransformed(traceId, head, result.status());
+            }
+
+            return progress;
+        }
+
+        private void onReplyOutput(
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            if (encodeProduced + length <= encodePool.slotCapacity())
+            {
+                encodePool.buffer(encodeSlot).putBytes(encodeProduced, buffer, index, length);
+            }
+
+            encodeProduced += length;
+        }
+
+        private boolean onReplyTransformed(
+            long traceId,
+            StagedReply head,
+            ModelStatus status)
+        {
+            boolean progress = false;
+
+            if (status == ModelStatus.COMPLETE && encodeProduced <= encodePool.slotCapacity())
+            {
+                head.phase = StagedPhase.EMITTING;
+                progress = true;
+            }
+            else if (status == ModelStatus.SUSPENDED)
+            {
+                head.phase = StagedPhase.SUSPENDED;
+            }
+            else
+            {
+                reject(traceId, JSON_RPC_INTERNAL_ERROR, "Internal error");
+            }
+
+            return progress;
+        }
+
+        private void onReplyResumed()
+        {
+            final StagedReply head = staged.peekFirst();
+
+            if (head != null && head.phase == StagedPhase.SUSPENDED)
+            {
+                final long traceId = supplyTraceId.getAsLong();
+                final A2aKafkaModel.Result result = replyModel.resume(traceId, delegate.binding.id, delegate.authorization,
+                    this::onReplyOutput);
+
+                onReplyTransformed(traceId, head, result.status());
                 flushKafkaWindow(traceId);
             }
         }
 
-        private void stageStream(
-            OctetsFW payload)
+        private boolean emitStaged(
+            long traceId,
+            StagedReply head)
         {
-            if (payload != null)
-            {
-                final int size = payload.sizeof();
+            boolean progress = false;
 
-                decodePool.buffer(decodeSlot).putBytes(decodeSlotOffset, payload.buffer(), payload.offset(), size);
-                decodeSlotOffset += size;
+            if (head.frames > 0 && head.sent == encodeProduced)
+            {
+                completeStaged(traceId, head);
+                progress = !StreamState.replyClosed(delegate.state);
+            }
+            else
+            {
+                final int remaining = encodeProduced - head.sent;
+                final int chunk = Math.min(remaining, delegate.replyCredit());
+
+                if (chunk > 0 || remaining == 0 && head.frames == 0)
+                {
+                    final int offset = head.sent;
+                    final int flags = (head.frames == 0 ? INIT : 0) | (offset + chunk == encodeProduced ? FIN : 0);
+                    Flyweight a2aEx = emptyRO;
+
+                    if (head.frames == 0)
+                    {
+                        head.headers.deferred = encodeProduced - chunk;
+                        a2aEx = a2aDataEx(head.headers);
+                    }
+
+                    head.sent += chunk;
+                    head.frames++;
+
+                    delegate.doA2aData(traceId, flags, chunk + delegate.replyPad, encodePool.buffer(encodeSlot), offset,
+                        chunk, a2aEx);
+
+                    progress = true;
+                }
+            }
+
+            return progress;
+        }
+
+        private void completeStaged(
+            long traceId,
+            StagedReply head)
+        {
+            staged.removeFirst();
+            freeStaged.addLast(head);
+
+            final MutableDirectBufferEx buffer = decodePool.buffer(decodeSlot);
+            buffer.putBytes(0, buffer, head.length, decodeSlotOffset - head.length);
+            decodeSlotOffset -= head.length;
+
+            encodePool.release(encodeSlot);
+            encodeSlot = NO_SLOT;
+
+            if (!delegate.operation.streaming)
+            {
+                finish(traceId);
             }
         }
 
-        private void flushStream(
-            long traceId)
+        private void relayEvent(
+            long traceId,
+            int flags,
+            OctetsFW payload,
+            OctetsFW extension)
         {
-            final MutableDirectBufferEx slot = decodeSlot != NO_SLOT ? decodePool.buffer(decodeSlot) : null;
+            fetchHeaders.visit(extension);
 
-            while (decoder != decodeRecordIgnore &&
-                (decodeSlotOffset > 0 || decoder == decodeRecordStreamDrain) &&
-                delegate.replyCredit() > 0)
+            final boolean complete = hasFin(flags);
+            final Flyweight a2aEx = a2aDataEx(fetchHeaders);
+
+            delegate.doA2aData(traceId, flags, payload.sizeof() + delegate.replyPad, payload.buffer(), payload.offset(),
+                payload.sizeof(), a2aEx);
+
+            decoder = complete ? decodeEventStart : decodeEventFragment;
+
+            if (complete && !delegate.operation.streaming)
             {
-                final boolean first = decodeRecordDrained == 0;
-                final int chunk = Math.min(delegate.replyCredit(), decodeSlotOffset);
-                final boolean last = decoder == decodeRecordStreamDrain && chunk == decodeSlotOffset;
-                final int flags = (first ? INIT : NONE) | (last ? FIN : NONE);
+                finish(traceId);
+            }
+        }
 
-                delegate.state = first && terminal() ? StreamState.closingReply(delegate.state) : delegate.state;
+        private void relayFragment(
+            long traceId,
+            int flags,
+            OctetsFW payload)
+        {
+            delegate.doA2aData(traceId, flags, payload.sizeof() + delegate.replyPad, payload.buffer(), payload.offset(),
+                payload.sizeof(), emptyRO);
 
-                delegate.doA2aData(traceId, flags, chunk + delegate.replyPad, slot, 0, chunk, emptyRO);
+            if (hasFin(flags))
+            {
+                decoder = decodeEventStart;
 
-                decodeRecordDrained += chunk;
-                slot.putBytes(0, slot, chunk, decodeSlotOffset - chunk);
-                decodeSlotOffset -= chunk;
-
-                if (last)
+                if (!delegate.operation.streaming)
                 {
                     finish(traceId);
                 }
             }
-
-            if (decoder != decodeRecordIgnore)
-            {
-                flushKafkaWindow(traceId);
-            }
         }
 
-        private void drainRecord(
+        private void endEvents(
             long traceId,
-            int length)
+            OctetsFW extension)
         {
-            final boolean first = decodeRecordDrained == 0;
-            final MutableDirectBufferEx slot = decodePool.buffer(decodeSlot);
-            final boolean valid = !first ||
-                eventInspector.inspect(delegate.operation.reply, slot, RECORD_HEADER, RECORD_HEADER + length);
-
-            if (valid && first && eventInspector.kind == KIND_ERROR)
-            {
-                reject(traceId, eventInspector.errorCode, eventInspector.errorMessage);
-            }
-            else if (valid)
-            {
-                final Flyweight extension = first && eventInspector.kind != NO_KIND ? a2aDataEx(delegate.taskId) : emptyRO;
-                final int chunk = Math.min(delegate.replyCredit(), length - decodeRecordDrained);
-                final int flags = (first ? INIT : NONE) | (decodeRecordDrained + chunk == length ? FIN : NONE);
-
-                delegate.state = first && terminal() ? StreamState.closingReply(delegate.state) : delegate.state;
-
-                delegate.doA2aData(traceId, flags, chunk + delegate.replyPad, slot,
-                    RECORD_HEADER + decodeRecordDrained, chunk, extension);
-
-                decodeRecordDrained += chunk;
-
-                if (decodeRecordDrained == length)
-                {
-                    dequeueRecord(traceId, length);
-                }
-            }
-            else
-            {
-                delegate.cleanup(traceId);
-            }
+            fetchHeaders.visit(extension);
+            endEvents(traceId, fetchHeaders);
         }
 
-        private void dequeueRecord(
+        private void endEvents(
             long traceId,
-            int length)
+            A2aKafkaFetchHeaderHelper headers)
         {
-            final MutableDirectBufferEx slot = decodePool.buffer(decodeSlot);
-            final int consumed = RECORD_HEADER + length;
-
-            slot.putBytes(0, slot, consumed, decodeSlotOffset - consumed);
-            decodeSlotOffset -= consumed;
-            decodeRecordDrained = 0;
-
-            if (StreamState.replyClosing(delegate.state))
+            if (headers.status == STATUS_OK)
             {
                 finish(traceId);
             }
-            else if (decodeSlotOffset == 0 && decoder == decodeRecordStart)
+            else if (delegate.replySeq == 0L)
             {
-                cleanupDecodeSlot();
+                reject(traceId, headers.status, headers.message);
+            }
+            else
+            {
+                decoder = decodeEventIgnore;
+                delegate.doA2aAbort(traceId);
+                doKafkaEnd(traceId);
             }
         }
 
@@ -1673,13 +2243,11 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
             replySeq = sequence;
             replyAck = acknowledge;
-            replyMax = decodePool.slotCapacity();
-            replyPad = RECORD_HEADER;
             state = StreamState.openingReply(state);
 
             assert replyAck <= replySeq;
 
-            doKafkaWindow(traceId);
+            flushKafkaWindow(traceId);
             delegate.doA2aBegin(traceId);
         }
 
@@ -1699,7 +2267,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             assert replyAck <= replySeq;
             assert replySeq <= replyAck + replyMax;
 
-            decoder.decode(this, traceId, data.flags(), data.payload());
+            decoder.decode(this, traceId, data.flags(), data.payload(), data.extension());
 
             flushKafkaWindow(traceId);
         }
@@ -1719,27 +2287,14 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
             assert replyAck <= replySeq;
 
-            if (decoder == decodeRecordStream)
+            if (decoder == decodeEventStart || decoder == decodeEventFragment ||
+                decoder == decodeStagedStart || decoder == decodeStagedFragment)
             {
                 delegate.cleanup(traceId);
             }
-            else if (decoder == decodeRecordStreamDrain)
-            {
-                flushStream(traceId);
-            }
-            else if (decodeSlotOffset == 0)
+            else if (staged.isEmpty())
             {
                 finish(traceId);
-            }
-            else
-            {
-                delegate.state = StreamState.closingReply(delegate.state);
-                flushRecords(traceId);
-
-                if (headRecordLength() < 0 && decodeSlotOffset > 0)
-                {
-                    delegate.cleanup(traceId);
-                }
             }
         }
 
@@ -1822,165 +2377,141 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     .filtersItem(filter::filterHeaders))
                 .build();
         }
-
-        @Override
-        protected boolean terminal()
-        {
-            return true;
-        }
     }
 
-    private void decodeRecordStart(
+    private void decodeEventStart(
         KafkaReplyProxy proxy,
         long traceId,
         int flags,
-        OctetsFW payload)
+        OctetsFW payload,
+        OctetsFW extension)
     {
-        final int size = payload != null ? payload.sizeof() : 0;
-
         if (!hasInit(flags))
         {
             proxy.delegate.cleanup(traceId);
         }
-        else if (!hasFin(flags) && proxy.decodeSlotOffset == 0)
+        else if (payload == null)
         {
-            if (proxy.reserve(size))
-            {
-                proxy.decoder = decodeRecordStream;
-                proxy.stageStream(payload);
-                proxy.flushStream(traceId);
-            }
-            else
-            {
-                proxy.delegate.cleanup(traceId);
-            }
+            proxy.endEvents(traceId, extension);
         }
-        else if (size > 0 || !hasFin(flags))
+        else
         {
-            if (proxy.reserve(RECORD_HEADER + size))
-            {
-                proxy.beginRecord();
-                proxy.appendRecord(payload);
-                proxy.decoder = decodeRecordFragment;
-
-                if (hasFin(flags))
-                {
-                    proxy.sealRecord(traceId);
-                }
-            }
-            else
-            {
-                proxy.delegate.cleanup(traceId);
-            }
+            proxy.relayEvent(traceId, flags, payload, extension);
         }
     }
 
-    private void decodeRecordFragment(
+    private void decodeEventFragment(
         KafkaReplyProxy proxy,
         long traceId,
         int flags,
-        OctetsFW payload)
+        OctetsFW payload,
+        OctetsFW extension)
     {
-        final int size = payload != null ? payload.sizeof() : 0;
-
-        if (hasInit(flags) || !proxy.reserve(size))
+        if (hasInit(flags) || payload == null)
         {
             proxy.delegate.cleanup(traceId);
         }
         else
         {
-            proxy.appendRecord(payload);
-
-            if (hasFin(flags))
-            {
-                proxy.sealRecord(traceId);
-            }
+            proxy.relayFragment(traceId, flags, payload);
         }
     }
 
-    private void decodeRecordStream(
+    private void decodeStagedStart(
         KafkaReplyProxy proxy,
         long traceId,
         int flags,
-        OctetsFW payload)
+        OctetsFW payload,
+        OctetsFW extension)
     {
-        final int size = payload != null ? payload.sizeof() : 0;
-
-        if (hasInit(flags) || !proxy.reserve(size))
+        if (!hasInit(flags))
         {
             proxy.delegate.cleanup(traceId);
         }
         else
         {
-            proxy.stageStream(payload);
-
-            if (hasFin(flags))
-            {
-                proxy.decoder = decodeRecordStreamDrain;
-            }
-
-            proxy.flushStream(traceId);
+            proxy.stageStart(traceId, flags, payload, extension);
         }
     }
 
-    private void decodeRecordStreamDrain(
+    private void decodeStagedFragment(
         KafkaReplyProxy proxy,
         long traceId,
         int flags,
-        OctetsFW payload)
+        OctetsFW payload,
+        OctetsFW extension)
     {
+        if (hasInit(flags) || payload == null)
+        {
+            proxy.delegate.cleanup(traceId);
+        }
+        else
+        {
+            proxy.stageFragment(traceId, flags, payload);
+        }
     }
 
-    private void decodeRecordIgnore(
+    private void decodeEventIgnore(
         KafkaReplyProxy proxy,
         long traceId,
         int flags,
-        OctetsFW payload)
+        OctetsFW payload,
+        OctetsFW extension)
     {
     }
 
     private Flyweight a2aDataEx(
-        String requestedTaskId)
+        A2aKafkaFetchHeaderHelper headers)
     {
-        final String taskId = eventInspector.taskId != null ? eventInspector.taskId : requestedTaskId;
         final A2aDataExFW.Builder builder = a2aDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
             .typeId(a2aTypeId);
+        final int deferred = headers.deferred;
 
-        switch (eventInspector.kind)
+        Flyweight a2aEx = emptyRO;
+
+        switch (headers.kind)
         {
         case KIND_TASK:
-            builder.task(t -> t
-                .taskId(taskId)
-                .contextId(eventInspector.contextId)
-                .state(s -> s.set(eventInspector.state))
-                .messageId(eventInspector.messageId));
+            a2aEx = builder.task(t -> t
+                .taskId(headers.taskId)
+                .contextId(headers.contextId)
+                .state(s -> s.set(headers.taskState()))
+                .messageId(headers.messageId)
+                .deferred(deferred))
+                .build();
             break;
         case KIND_MESSAGE:
-            builder.message(m -> m
-                .taskId(eventInspector.taskId)
-                .contextId(eventInspector.contextId)
-                .messageId(eventInspector.messageId));
+            a2aEx = builder.message(m -> m
+                .taskId(headers.taskId)
+                .contextId(headers.contextId)
+                .messageId(headers.messageId)
+                .deferred(deferred))
+                .build();
             break;
         case KIND_STATUS_UPDATE:
-            builder.statusUpdate(u -> u
-                .taskId(taskId)
-                .contextId(eventInspector.contextId)
-                .state(s -> s.set(eventInspector.state))
-                .messageId(eventInspector.messageId));
+            a2aEx = builder.statusUpdate(u -> u
+                .taskId(headers.taskId)
+                .contextId(headers.contextId)
+                .state(s -> s.set(headers.taskState()))
+                .messageId(headers.messageId)
+                .deferred(deferred))
+                .build();
             break;
         case KIND_ARTIFACT_UPDATE:
-            builder.artifactUpdate(u -> u
-                .taskId(taskId)
-                .contextId(eventInspector.contextId)
-                .artifactId(eventInspector.artifactId)
-                .append(f -> f.set(eventInspector.append))
-                .lastChunk(f -> f.set(eventInspector.lastChunk)));
+            a2aEx = builder.artifactUpdate(u -> u
+                .taskId(headers.taskId)
+                .contextId(headers.contextId)
+                .artifactId(headers.artifactId)
+                .append(f -> f.set(headers.append))
+                .lastChunk(f -> f.set(headers.lastChunk))
+                .deferred(deferred))
+                .build();
             break;
         default:
             break;
         }
 
-        return builder.build();
+        return a2aEx;
     }
 
     private MessageConsumer newKafkaStream(

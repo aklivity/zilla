@@ -35,7 +35,6 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
-import io.aklivity.zilla.runtime.engine.test.annotation.Configure;
 import io.aklivity.zilla.runtime.engine.test.internal.guard.TestGuardHandler;
 
 public class A2aClientIT
@@ -55,7 +54,10 @@ public class A2aClientIT
         .configure(A2A_AUTHORIZATION_REQUEST_ID_NAME, "%s::authorizationRequestId".formatted(A2aClientIT.class.getName()))
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config")
         .external("net0")
+        .external("north_a2a_server")
         .clean();
+
+    private static final AtomicInteger MINTED = new AtomicInteger();
 
     private final AtomicInteger deauthorized = new AtomicInteger();
 
@@ -65,6 +67,7 @@ public class A2aClientIT
     @Before
     public void trackDeauthorized()
     {
+        MINTED.set(0);
         TestGuardHandler.onDeauthorized = deauthorized::incrementAndGet;
     }
 
@@ -558,6 +561,26 @@ public class A2aClientIT
     @Test
     @Configuration("client.yaml")
     @Specification({
+        "${app}/send.streaming.message.unsupported/client",
+        "${net}/discover.send.streaming.message.unsupported/server"})
+    public void shouldRejectSendStreamingMessageUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.unsupported/client",
+        "${net}/discover.subscribe.to.task.unsupported/server"})
+    public void shouldRejectSubscribeToTaskUnsupported() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
         "${app}/version.unsupported/client",
         "${net}/discover.version.unsupported/server"})
     public void shouldRejectVersionUnsupported() throws Exception
@@ -610,29 +633,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/create.task.push.notification.config.slug/client",
-        "${net}/discover.create.task.push.notification.config.streaming/server"})
-    public void shouldCreateTaskPushNotificationConfigStreaming() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.mint.yaml")
-    @Specification({
-        "${app}/create.task.push.notification.config.forwarded/client",
-        "${net}/discover.create.task.push.notification.config.forwarded/server"})
-    public void shouldCreateTaskPushNotificationConfigForwarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.contended.yaml")
-    @Specification({
-        "${app}/create.task.push.notification.config.slug/client",
-        "${net}/discover.create.task.push.notification.config.contended/server"})
-    public void shouldCreateTaskPushNotificationConfigContended() throws Exception
+        "${app}/get.task.push.notification.config.not.supported/client"})
+    public void shouldRejectGetTaskPushNotificationConfigNotSupportedWithPush() throws Exception
     {
         k3po.finish();
     }
@@ -640,146 +642,8 @@ public class A2aClientIT
     @Test
     @Configuration("client.push.yaml")
     @Specification({
-        "${app}/push.callback/client",
-        "${net}/discover.subscribe.to.task.carrier/server"})
-    public void shouldCallbackPush() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.yaml")
-    @Specification({
-        "${app}/push.callback.unknown/client"})
-    public void shouldRejectCallbackUnknown() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.expired.yaml")
-    @Specification({
-        "${app}/push.callback.expired/client"})
-    public void shouldRejectCallbackExpired() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.redirect.yaml")
-    @Specification({
-        "${app}/push.callback.redirect/client"})
-    @Configure(name = ENGINE_WORKERS_NAME, value = "2")
-    public void shouldRedirectCallback() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.again.yaml")
-    @Specification({
-        "${app}/create.task.push.notification.config.again/client",
-        "${net}/discover.create.task.push.notification.config.again/server"})
-    public void shouldCreateTaskPushNotificationConfigAgain() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.failed.yaml")
-    @Specification({
-        "${app}/create.task.push.notification.config.failed/client",
-        "${net}/discover.create.task.push.notification.config.failed/server"})
-    public void shouldReleasePushTaskWhenCreateFails() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.yaml")
-    @Specification({
-        "${app}/delete.task.push.notification.config.forwarded/client",
-        "${net}/discover.delete.task.push.notification.config.forwarded/server"})
-    public void shouldDeleteTaskPushNotificationConfigForwarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.yaml")
-    @Specification({
-        "${app}/get.task.push.notification.config/client",
-        "${net}/discover.get.task.push.notification.config/server"})
-    public void shouldForwardGetTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.yaml")
-    @Specification({
-        "${app}/list.task.push.notification.configs/client",
-        "${net}/discover.list.task.push.notification.configs/server"})
-    public void shouldForwardListTaskPushNotificationConfigs() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.yaml")
-    @Specification({
-        "${app}/delete.task.push.notification.config/client",
-        "${net}/discover.delete.task.push.notification.config/server"})
-    public void shouldForwardDeleteTaskPushNotificationConfig() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.inline.yaml")
-    @Specification({
-        "${app}/send.message.push.inline/client",
-        "${net}/discover.send.message.push.inline/server"})
-    public void shouldSendMessagePushInline() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.inline.yaml")
-    @Specification({
-        "${app}/send.message.push.inline.task/client",
-        "${net}/discover.send.message.push.inline.task/server"})
-    public void shouldSendMessagePushInlineTask() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.inline.contended.yaml")
-    @Specification({
-        "${app}/send.message.push.inline.contended/client",
-        "${net}/discover.send.message.push.inline.contended/server"})
-    public void shouldSendMessagePushInlineContended() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.yaml")
-    @Specification({
-        "${app}/send.message.push.inline.streaming/client",
-        "${net}/discover.send.message.push.inline.streaming/server"})
-    public void shouldSendMessagePushInlineStreaming() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.push.yaml")
-    @Specification({
-        "${app}/send.message.push.payload.too.large/client"})
-    public void shouldRejectSendMessagePushPayloadTooLarge() throws Exception
+        "${app}/list.task.push.notification.configs.not.supported/client"})
+    public void shouldRejectListTaskPushNotificationConfigsNotSupportedWithPush() throws Exception
     {
         k3po.finish();
     }
@@ -812,6 +676,405 @@ public class A2aClientIT
 
     public static String pushId()
     {
-        return "c0ffee00c0ffee00c0ffee00c0ffee00";
+        return MINTED.getAndIncrement() % 2 == 0
+            ? "c0ffee00c0ffee00c0ffee00c0ffee00"
+            : "7e57c0de7e57c0de7e57c0de7e57c0de";
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/create.push.token.only/client",
+        "${net}/discover.create.push.token.only/server"})
+    public void shouldCreatePushTokenOnly() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/create.push.refused/client",
+        "${net}/discover.create.push.refused/server"})
+    public void shouldRefuseCreatePushWhenCardLacksCapability() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/send.message.push.unsupported/client"})
+    public void shouldRejectSendMessagePushWithoutGatewayPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
+        "${app}/send.streaming.message.push.unsupported/client"})
+    public void shouldRejectSendStreamingMessagePushWithoutGatewayPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.create.inline.send.refused/client",
+        "${net}/discover.create.push.refused/server"})
+    public void shouldRefuseInlineSendPushWhenCardLacksCapability() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @ScriptProperty("serverAddress \"zilla://streams/north_a2a_server\"")
+    @Specification({
+        "${app}/push.callback.opens.reverse.stream/client",
+        "${app}/push.notification/server",
+        "${net}/discover.push.callback/server"})
+    public void shouldOpenReverseStreamOnPushCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.token.mismatch/client",
+        "${net}/discover.push.callback/server"})
+    public void shouldRejectPushCallbackTokenMismatch() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @ScriptProperty("serverAddress \"zilla://streams/north_a2a_server\"")
+    @Specification({
+        "${app}/push.callback.terminal/client",
+        "${app}/push.notification.completed/server",
+        "${net}/discover.push.callback/server"})
+    public void shouldRemovePushRegistrationOnTerminalEvent() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.after.delete/client",
+        "${net}/discover.create.push.delete/server"})
+    public void shouldRemovePushRegistrationOnDelete() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.after.create.agent.error/client",
+        "${net}/discover.create.push.agent.error/server"})
+    public void shouldRemovePushRegistrationWhenAgentCreateErrors() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.after.create.agent.rejected/client",
+        "${net}/discover.create.push.agent.rejected/server"})
+    public void shouldRemovePushRegistrationWhenAgentCreateRejects() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.after.create.agent.aborted/client",
+        "${net}/discover.create.push.agent.aborted/server"})
+    public void shouldRemovePushRegistrationWhenAgentCreateAborts() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @ScriptProperty("serverAddress \"zilla://streams/north_a2a_server\"")
+    @Specification({
+        "${app}/push.callback.after.recreate.agent.error/client",
+        "${app}/push.notification/server",
+        "${net}/discover.create.push.twice.agent.error/server"})
+    public void shouldRestorePushRegistrationWhenAgentRefusesRepeatedCreate() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.inline.after.delete/client",
+        "${net}/discover.send.message.push.inline.delete/server"})
+    public void shouldRejectPushCallbackAfterInlineDelete() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.after.delete.correlation.changed/client",
+        "${net}/discover.create.push.delete/server"})
+    public void shouldRemovePushRegistrationOnDeleteWithChangedCorrelation() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.delete.unregistered/client",
+        "${net}/discover.delete.push.unregistered/server"})
+    public void shouldForwardDeleteOfUnregisteredPush() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.inline.after.delete.correlation.changed/client",
+        "${net}/discover.send.message.push.inline.delete/server"})
+    public void shouldRejectPushCallbackAfterInlineDeleteWithChangedCorrelation() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @ScriptProperty("serverAddress \"zilla://streams/north_a2a_server\"")
+    @Specification({
+        "${app}/push.callback.after.create.correlation.changed/client",
+        "${app}/push.notification.correlation.changed/server",
+        "${net}/discover.create.push.twice/server"})
+    public void shouldOpenReverseStreamWithLatestCorrelationOnRepeatedCreate() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @ScriptProperty("serverAddress \"zilla://streams/north_a2a_server\"")
+    @Specification({
+        "${app}/push.callback.after.recreate.correlation.changed/client",
+        "${app}/push.notification.correlation.changed/server",
+        "${net}/discover.create.push.delete.create/server"})
+    public void shouldOpenReverseStreamWithLatestCorrelationOnCreateAfterDelete() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.authorization.user.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/create.push.token.only/client",
+        "${net}/discover.create.push.credentialed/server"})
+    public void shouldCreatePushCredentialedUserBound() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.authorization.short.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/create.push.lifetime.mismatch/client",
+        "${net}/discover.create.push.card.only.authorized/server"})
+    public void shouldRejectCreatePushWhenCredentialsLifetimeMismatch() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.authorization.user.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/push.callback.unauthorized/client",
+        "${net}/discover.create.push.credentialed/server"})
+    public void shouldRejectPushCallbackUnauthorizedCredentialed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.authorization.user.yaml")
+    @ScriptProperty({"authorization 1L", "serverAddress \"zilla://streams/north_a2a_server\""})
+    @Specification({
+        "${app}/push.callback.credentialed/client",
+        "${app}/push.notification/server",
+        "${net}/discover.create.push.credentialed/server"})
+    public void shouldOpenReverseStreamOnCredentialedPushCallback() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.authorization.regrace.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/create.push.token.only/client",
+        "${net}/discover.create.push.credentialed/server"})
+    public void shouldCreatePushAfterReExchange() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.authorization.rejected.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/create.push.credentials.rejected/client",
+        "${net}/discover.create.push.card.only.authorized/server"})
+    public void shouldRejectCreatePushWhenCredentialsExchangeRejected() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.scheme.mismatch/client",
+        "${net}/discover.push.callback/server"})
+    public void shouldRejectPushCallbackSchemeMismatch() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.scheme.missing/client",
+        "${net}/discover.push.callback/server"})
+    public void shouldRejectPushCallbackSchemeMissing() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.authority.mismatch/client",
+        "${net}/discover.push.callback/server"})
+    public void shouldRejectPushCallbackAuthorityMismatch() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.port.mismatch/client",
+        "${net}/discover.push.callback/server"})
+    public void shouldRejectPushCallbackPortMismatch() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.authority.missing/client",
+        "${net}/discover.push.callback/server"})
+    public void shouldRejectPushCallbackAuthorityMissing() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.path.mismatch/client",
+        "${net}/discover.push.callback/server"})
+    public void shouldRejectPushCallbackPathMismatch() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.unknown/client"})
+    public void shouldRejectPushCallbackUnknown() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/push.callback.oversized/client"})
+    public void shouldRejectPushCallbackOversized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @Specification({
+        "${app}/create.push.oversized/client"})
+    public void shouldRejectCreatePushOversized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.yaml")
+    @ScriptProperty("serverAddress \"zilla://streams/north_a2a_server\"")
+    @Specification({
+        "${app}/push.callback.default.port/client",
+        "${app}/push.notification/server",
+        "${net}/discover.push.callback/server"})
+    public void shouldOpenReverseStreamOnPushCallbackWithDefaultPort() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.port.yaml")
+    @ScriptProperty("serverAddress \"zilla://streams/north_a2a_server\"")
+    @Specification({
+        "${app}/push.callback.default.port.omitted/client",
+        "${app}/push.notification/server",
+        "${net}/discover.push.callback.port/server"})
+    public void shouldOpenReverseStreamOnPushCallbackWithDefaultPortOmitted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.authorization.literal.yaml")
+    @Specification({
+        "${app}/create.push.token.only/client",
+        "${net}/discover.create.push.credentialed.fixed/server"})
+    public void shouldCreatePushCredentialedFixed() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.push.authorization.literal.user.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/create.push.token.only/client",
+        "${net}/discover.create.push.credentialed.fixed.authorized/server"})
+    public void shouldCreatePushCredentialedFixedWhenGuardAuthorizes() throws Exception
+    {
+        k3po.finish();
     }
 }

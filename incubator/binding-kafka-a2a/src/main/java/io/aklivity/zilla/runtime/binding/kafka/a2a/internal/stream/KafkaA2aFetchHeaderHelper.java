@@ -41,7 +41,8 @@ final class KafkaA2aFetchHeaderHelper
     String extensions;
     String replyTo;
     String correlationId;
-    String credentials;
+    byte[] credentials;
+    String pushId;
 
     KafkaA2aFetchHeaderHelper(
         KafkaA2aCorrelationConfig correlation)
@@ -52,7 +53,8 @@ final class KafkaA2aFetchHeaderHelper
         visitors.put(name(correlation.extensions), value -> extensions = string(value));
         visitors.put(name(correlation.replyTo), value -> replyTo = string(value));
         visitors.put(name(correlation.correlationId), value -> correlationId = string(value));
-        visitors.put(name(correlation.credentials), value -> credentials = string(value));
+        visitors.put(name(correlation.credentials), value -> credentials = bytes(value));
+        visitors.put(name(correlation.pushId), value -> pushId = string(value));
         this.visitors = visitors;
     }
 
@@ -66,6 +68,7 @@ final class KafkaA2aFetchHeaderHelper
         replyTo = null;
         correlationId = null;
         credentials = null;
+        pushId = null;
 
         if (dataEx != null)
         {
@@ -99,6 +102,16 @@ final class KafkaA2aFetchHeaderHelper
         final String16FW header = new String16FW(name);
 
         return new OctetsFW().wrap(header.value(), 0, header.length());
+    }
+
+    private static byte[] bytes(
+        OctetsFW value)
+    {
+        final byte[] bytes = new byte[value.sizeof()];
+
+        value.buffer().getBytes(value.offset(), bytes);
+
+        return bytes;
     }
 
     private static String string(

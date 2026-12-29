@@ -1,0 +1,38 @@
+#
+# Copyright 2021-2026 Aklivity Inc
+#
+# Licensed under the Aklivity Community License (the "License"); you may not use
+# this file except in compliance with the License.  You may obtain a copy of the
+# License at
+#
+#   https://www.aklivity.io/aklivity-community-license/
+#
+# Unless required by applicable law or agreed to in writing, software
+# distributed under the License is distributed on an "AS IS" BASIS, WITHOUT
+# WARRANTIES OF ANY KIND, either express or implied.  See the License for the
+# specific language governing permissions and limitations under the License.
+#
+
+---
+name: test
+guards:
+  jwt0:
+    type: jwt
+    options:
+      issuer: https://auth.example.com
+      audience: https://api.example.com
+      keys: http://localhost:8081/.well-known/jwks.json
+bindings:
+  net0:
+    type: test
+    kind: server
+    options:
+      authorization:
+        jwt0:
+          credentials: "eyJhbGciOiJSUzI1NiIsImtpZCI6ImJvZ3VzIiwidHlwIjoiSldUIn0.eyJpc3MiOiJodHRwczovL2F1dGguZXhhbXBsZS5jb20iLCJhdWQiOiJodHRwczovL2FwaS5leGFtcGxlLmNvbSIsInN1YiI6InRlc3RTdWJqZWN0Iiwic2NvcGUiOiJyZWFkIHdyaXRlIiwiaWF0IjoxNzk5OTk5OTQwLCJleHAiOjQxMDI0NDQ4MDB9.NZUKF35pMKELdR2eb8UgU7VyCxhHYEcR7KDL6rH21mZQD3_w1N9yrJOyKwZDaMoWTnjdNtGPV6KyiGZq7gZLM_QwtTkJlwajLOgwXK1DxykgZwAzFwiD5fTX4tki4sywrXOdsyW6l8I3XoRMr7c0SVrcDrGFLoUCpwKSZ3yqzutDdQx4-HfnsIQYei3I7NRJDAz713gZxR3ZFSlbl4R4L2R5zxjc6919RB5G67tyWs_gB6bnxHqu8XNY2o_9UEv2HPVT566h-31JKkFmv6eKqCJRDnPksm8HbAPinjD7x-10GJjJBhRU2XES-2zS3haak6OCj-GlnHMcl_rQFUq23g"
+          expectIdentity: "testSubject"
+    routes:
+      - guarded:
+          jwt0:
+            - "read"
+        exit: app0

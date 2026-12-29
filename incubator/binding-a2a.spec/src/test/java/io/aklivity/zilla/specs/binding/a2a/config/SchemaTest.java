@@ -33,6 +33,7 @@ public class SchemaTest
         .schemaPatch("io/aklivity/zilla/specs/engine/schema/guard/test.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/engine/schema/store/test.schema.patch.json")
         .schemaPatch("io/aklivity/zilla/specs/binding/a2a/schema/a2a.schema.patch.json")
+        .schemaPatch("io/aklivity/zilla/specs/binding/a2a/schema/a2a.push.protection.ext.test.schema.patch.json")
         .configurationRoot("io/aklivity/zilla/specs/binding/a2a/config");
 
     @Test
@@ -238,12 +239,6 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectProxyDiscoveryRemoved()
-    {
-        schema.validate("proxy.discovery.removed.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
     public void shouldRejectProxyOptionUnknown()
     {
         schema.validate("proxy.option.unknown.invalid.yaml");
@@ -344,33 +339,9 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectServerPushRemoved()
-    {
-        schema.validate("server.push.removed.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
-    public void shouldRejectClientPushRemoved()
-    {
-        schema.validate("client.push.removed.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
-    public void shouldRejectProxyPushRemoved()
-    {
-        schema.validate("proxy.push.removed.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
     public void shouldRejectServerRoutes()
     {
         schema.validate("server.routes.invalid.yaml");
-    }
-
-    @Test(expected = JsonException.class)
-    public void shouldRejectServerUrlRemoved()
-    {
-        schema.validate("server.url.removed.invalid.yaml");
     }
 
     @Test
@@ -451,5 +422,105 @@ public class SchemaTest
         JsonObject config = schema.validate("proxy.discovery.limit.yaml");
 
         assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateClientPushPort()
+    {
+        JsonObject config = schema.validate("client.push.port.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateClientPushAuthorizationUser()
+    {
+        JsonObject config = schema.validate("client.push.authorization.user.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateClientPushAuthorizationShort()
+    {
+        JsonObject config = schema.validate("client.push.authorization.short.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateClientPushAuthorizationRegrace()
+    {
+        JsonObject config = schema.validate("client.push.authorization.regrace.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateClientPushAuthorizationRejected()
+    {
+        JsonObject config = schema.validate("client.push.authorization.rejected.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateClientPushAuthorizationLiteral()
+    {
+        JsonObject config = schema.validate("client.push.authorization.literal.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateClientPushAuthorizationLiteralUser()
+    {
+        JsonObject config = schema.validate("client.push.authorization.literal.user.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientPushAuthorizationSchemeMissing()
+    {
+        schema.validate("client.push.authorization.scheme.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientPushAuthorizationValueMissing()
+    {
+        schema.validate("client.push.authorization.value.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientPushAuthorizationMultiple()
+    {
+        schema.validate("client.push.authorization.multiple.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientPushAuthorizationCredentialsMissing()
+    {
+        schema.validate("client.push.authorization.credentials.missing.invalid.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectClientPushUrlPathMissing()
+    {
+        schema.validate("client.push.url.path.missing.invalid.yaml");
+    }
+
+    @Test
+    public void shouldValidateServerPushProtection()
+    {
+        JsonObject config = schema.validate("server.push.protection.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectServerPushProtectionKeyMissing()
+    {
+        schema.validate("server.push.protection.key.missing.invalid.yaml");
     }
 }

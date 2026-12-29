@@ -63,6 +63,16 @@ public class A2aApplicationIT
 
     @Test
     @Specification({
+        "${app}/send.message.reply.to/client",
+        "${app}/send.message.reply.to/server",
+    })
+    public void shouldDissectSendMessageReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.streaming.message/client",
         "${app}/send.streaming.message/server",
     })
@@ -123,6 +133,16 @@ public class A2aApplicationIT
 
     @Test
     @Specification({
+        "${app}/create.task.push.notification.config.reply.to/client",
+        "${app}/create.task.push.notification.config.reply.to/server",
+    })
+    public void shouldDissectCreateTaskPushNotificationConfigReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/get.task.push.notification.config/client",
         "${app}/get.task.push.notification.config/server",
     })
@@ -153,10 +173,30 @@ public class A2aApplicationIT
 
     @Test
     @Specification({
+        "${app}/delete.task.push.notification.config.reply.to/client",
+        "${app}/delete.task.push.notification.config.reply.to/server",
+    })
+    public void shouldDissectDeleteTaskPushNotificationConfigReplyTo() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/get.extended.agent.card/client",
         "${app}/get.extended.agent.card/server",
     })
     public void shouldDissectGetExtendedAgentCard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/push.notification/client",
+        "${app}/push.notification/server",
+    })
+    public void shouldDissectPushNotification() throws Exception
     {
         k3po.finish();
     }
