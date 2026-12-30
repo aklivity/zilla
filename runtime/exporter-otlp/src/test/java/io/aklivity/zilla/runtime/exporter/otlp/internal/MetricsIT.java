@@ -14,6 +14,7 @@
  */
 package io.aklivity.zilla.runtime.exporter.otlp.internal;
 
+import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_NODE_INSTANCE_ID;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_WORKERS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.junit.rules.RuleChain.outerRule;
@@ -41,6 +42,7 @@ public class MetricsIT
     private final EngineRule engine = new EngineRule()
         .directory(ENGINE_DIRECTORY)
         .configure(ENGINE_WORKERS, 3)
+        .configure(ENGINE_NODE_INSTANCE_ID, "zilla-itests")
         .configurationRoot("io/aklivity/zilla/specs/exporter/otlp/config")
         .clean();
 

@@ -20,7 +20,7 @@ connected
 read http:method "POST"
 read http:version "HTTP/1.1"
 read http:header "Host" "localhost:4318"
-read http:header "Content-Length" "3394"
+read http:header "Content-Length" "3743"
 read
 '{'
   '"resourceMetrics":[{'
@@ -31,6 +31,9 @@ read
       '},{'
         '"key":"service.name",'
         '"value":{"stringValue":"zilla"}'
+      '},{'
+        '"key":"service.instance.id",'
+        '"value":{"stringValue":"zilla-itests"}'
       '}]'
     '},'
     '"scopeMetrics":[{'
@@ -45,6 +48,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":0,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[{'
               '"key":"service.name",'
@@ -61,6 +65,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":0,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[{'
               '"key":"service.name",'
@@ -77,6 +82,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":0,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[{'
               '"key":"service.name",'
@@ -93,6 +99,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":0,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[{'
               '"key":"service.name",'
@@ -109,6 +116,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":0,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[{'
               '"key":"service.name",'
@@ -125,6 +133,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":77,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[{'
               '"key":"namespace",'
@@ -161,6 +170,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":3,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[{'
               '"key":"service.name",'

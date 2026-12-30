@@ -16,6 +16,8 @@ package io.aklivity.zilla.runtime.exporter.otlp.internal.serializer;
 
 import static org.hamcrest.CoreMatchers.equalTo;
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertTrue;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -32,6 +34,7 @@ import jakarta.json.JsonObject;
 
 import org.junit.Test;
 
+import io.aklivity.zilla.config.engine.AttributeConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.metrics.reader.HistogramRecord;
@@ -46,7 +49,9 @@ public class OtlpMetricsSerializerTest
             List.of(),
             List.of(),
             Clock.systemUTC(),
-            name -> null);
+            name -> null,
+            null,
+            0L);
 
         Field descriptorField = OtlpMetricsSerializer.class.getDeclaredField("descriptor");
         descriptorField.setAccessible(true);
@@ -64,7 +69,9 @@ public class OtlpMetricsSerializerTest
             List.of(),
             List.of(),
             Clock.systemUTC(),
-            name -> null);
+            name -> null,
+            null,
+            0L);
 
         Field descriptorField = OtlpMetricsSerializer.class.getDeclaredField("descriptor");
         descriptorField.setAccessible(true);
@@ -89,7 +96,7 @@ public class OtlpMetricsSerializerTest
         when(metric.unit()).thenReturn(Metric.Unit.NANOSECONDS);
         when(metric.description()).thenReturn("duration");
         OtlpMetricsSerializer serializer = new OtlpMetricsSerializer(
-            List.of(record), List.of(), Clock.systemUTC(), name -> metric);
+            List.of(record), List.of(), Clock.systemUTC(), name -> metric, null, 0L);
 
         JsonObject point = Json.createReader(new StringReader(serializer.serializeAll())).readObject()
             .getJsonArray("resourceMetrics").getJsonObject(0)
@@ -102,4 +109,21 @@ public class OtlpMetricsSerializerTest
         assertThat(point.getJsonArray("bucketCounts").getJsonNumber(24).longValue(), equalTo(1L));
         assertThat(point.getJsonNumber("sum").longValue(), equalTo(18L));
     }
+    @Test
+    public void shouldIdentifyInstanceUnlessConfigured() throws Exception
+    {
+        AttributeConfig configured = AttributeConfig.builder()
+            .name("service.instance.id")
+            .value("named")
+            .build();
+
+        String identified = new OtlpMetricsSerializer(List.of(), List.of(), Clock.systemUTC(), name -> null, "id", 1L)
+            .serializeAll();
+        String overridden = new OtlpMetricsSerializer(List.of(), List.of(configured), Clock.systemUTC(), name -> null,
+            "id", 1L).serializeAll();
+
+        assertTrue(identified.contains("{\"key\":\"service.instance.id\",\"value\":{\"stringValue\":\"id\"}}"));
+        assertFalse(overridden.contains("\"stringValue\":\"id\""));
+    }
+
 }

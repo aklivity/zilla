@@ -255,6 +255,8 @@ public class EngineWorker implements EngineContext, Agent
     private final Collector collector;
     private final Consumer<NamespaceConfig> process;
     private boolean limitSeriesDropped;
+    private final String instanceId;
+    private final long startedAtMillis;
     private final Map<String, MetricGroup> metricGroupsByName;
     private final StreamsLayout streamsLayout;
     private final BufferPoolLayout bufferPoolLayout;
@@ -360,6 +362,8 @@ public class EngineWorker implements EngineContext, Agent
         Collection<Limit> limits,
         Router router,
         byte nodeId,
+        String instanceId,
+        long startedAtMillis,
         RouterConfig routerConfig,
         Collector collector,
         Supplier<MessageReader> supplyEventReader,
@@ -374,6 +378,8 @@ public class EngineWorker implements EngineContext, Agent
         this.localIndex = index;
         this.selfNodeId = nodeId;
         this.affinity = (((long) selfNodeId & 0xffL) << 24) | (index & 0x00ff_ffffL);
+        this.instanceId = instanceId;
+        this.startedAtMillis = startedAtMillis;
         this.config = config;
         this.clock = config.clock();
         this.configPath = Path.of(config.configURI());
@@ -1720,6 +1726,18 @@ public class EngineWorker implements EngineContext, Agent
     public Clock clock()
     {
         return clock;
+    }
+
+    @Override
+    public String engineInstanceId()
+    {
+        return instanceId;
+    }
+
+    @Override
+    public long startedAtMillis()
+    {
+        return startedAtMillis;
     }
 
     private void signalAffinityChanged()

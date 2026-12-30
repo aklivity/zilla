@@ -20,7 +20,7 @@ connected
 read http:method "POST"
 read http:version "HTTP/1.1"
 read http:header "Host" "localhost:4318"
-read http:header "Content-Length" "3919"
+read http:header "Content-Length" "4308"
 read
 '{'
   '"resourceMetrics":[{'
@@ -28,6 +28,9 @@ read
       '"attributes":[{'
         '"key":"service.namespace",'
         '"value":{"stringValue":"example"}'
+      '},{'
+        '"key":"service.instance.id",'
+        '"value":{"stringValue":"zilla-itests"}'
       '}]'
     '},'
     '"scopeMetrics":[{'
@@ -42,6 +45,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":0,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[]'
           '}],'
@@ -55,6 +59,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":0,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[]'
           '}],'
@@ -68,6 +73,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":0,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[]'
           '}],'
@@ -81,6 +87,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":0,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[]'
           '}],'
@@ -94,6 +101,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":0,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[]'
           '}],'
@@ -107,6 +115,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":77,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[{'
               '"key":"namespace",'
@@ -137,6 +146,7 @@ read
         '"sum":{'
           '"dataPoints":[{'
             '"asInt":3,'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[]'
           '}],'
@@ -189,6 +199,7 @@ read
         '"histogram":{'
           '"aggregationTemporality":2,'
           '"dataPoints":[{'
+            '"startTimeUnixNano":' [0..19] ','
             '"timeUnixNano":' [0..19] ','
             '"attributes":[{'
               '"key":"namespace",'

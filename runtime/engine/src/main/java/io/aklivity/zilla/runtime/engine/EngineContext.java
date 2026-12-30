@@ -840,6 +840,28 @@ public interface EngineContext
     Clock clock();
 
     /**
+     * Returns the identity of this engine instance, which tells its telemetry apart from that of
+     * other instances.
+     *
+     * @return the instance identity, or {@code null} if not known
+     */
+    default String engineInstanceId()
+    {
+        return null;
+    }
+
+    /**
+     * Returns when this engine instance started, which is when its cumulative metrics began
+     * counting.
+     *
+     * @return the start time in milliseconds since the epoch, or zero if not known
+     */
+    default long startedAtMillis()
+    {
+        return 0L;
+    }
+
+    /**
      * Dispatches a task for execution on this worker.
      * <p>
      * The task runs <em>strictly later</em> than this call returns — never inline on the

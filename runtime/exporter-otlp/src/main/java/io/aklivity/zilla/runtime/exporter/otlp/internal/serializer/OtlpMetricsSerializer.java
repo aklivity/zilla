@@ -44,6 +44,7 @@ public class OtlpMetricsSerializer
     private static final String SCOPE_NAME = "OtlpMetricsSerializer";
     private static final String SCOPE_VERSION = "1.0.0";
     private static final String SERVICE_NAME = "service.name";
+    private static final String SERVICE_INSTANCE_ID = "service.instance.id";
     // CUMULATIVE is an AggregationTemporality for a metric aggregator which reports changes since a fixed start time.
     private static final int CUMULATIVE = 2;
     private static final Map<String, String> SERVER_METRIC_NAMES = Map.of(
@@ -69,13 +70,19 @@ public class OtlpMetricsSerializer
     private final Function<String, Metric> resolveMetric;
     private final OtlpMetricsDescriptor descriptor;
     private final AttributeConfig serviceNameAttribute;
+    private final String instanceId;
+    private final long startedAtMillis;
 
     public OtlpMetricsSerializer(
         List<MetricRecord> records,
         List<AttributeConfig> attributes,
         Clock clock,
-        Function<String, Metric> resolveMetric)
+        Function<String, Metric> resolveMetric,
+        String instanceId,
+        long startedAtMillis)
     {
+        this.instanceId = instanceId;
+        this.startedAtMillis = startedAtMillis;
         this.records = records;
         this.attributes = attributes;
         this.clock = clock;
@@ -88,6 +95,13 @@ public class OtlpMetricsSerializer
     {
         JsonArrayBuilder attributesArray = Json.createArrayBuilder();
         attributes.forEach(attr -> attributesArray.add(attributeToJson(attr)));
+        if (instanceId != null && attributes.stream().noneMatch(attr -> SERVICE_INSTANCE_ID.equals(attr.name)))
+        {
+            attributesArray.add(attributeToJson(AttributeConfig.builder()
+                .name(SERVICE_INSTANCE_ID)
+                .value(instanceId)
+                .build()));
+        }
         JsonArrayBuilder metricsArray = Json.createArrayBuilder();
         records.forEach(metric -> metricsArray.add(serialize(metric)));
         return createJson(attributesArray, metricsArray);
@@ -141,6 +155,11 @@ public class OtlpMetricsSerializer
             dataPointBuilder
                 .add("asInt", record.valueReader().getAsLong());
         }
+        String kind = descriptor.kind(record.metric());
+        if ("sum".equals(kind))
+        {
+            addStartTime(dataPointBuilder);
+        }
         dataPointBuilder
             .add("timeUnixNano", now())
             .add("attributes", attributes(record));
@@ -148,7 +167,6 @@ public class OtlpMetricsSerializer
         JsonArray dataPoints = Json.createArrayBuilder()
             .add(dataPoint)
             .build();
-        String kind = descriptor.kind(record.metric());
         JsonObjectBuilder scalarData = Json.createObjectBuilder()
             .add("dataPoints", dataPoints);
         if ("sum".equals(kind))
@@ -163,6 +181,16 @@ public class OtlpMetricsSerializer
             .add("description", descriptor.description(record.metric()))
             .add(kind, scalarData)
             .build();
+    }
+
+    // cumulative points say when they began counting, so that a restart is not read as a drop
+    private void addStartTime(
+        JsonObjectBuilder dataPoint)
+    {
+        if (startedAtMillis > 0L)
+        {
+            dataPoint.add("startTimeUnixNano", TimeUnit.MILLISECONDS.toNanos(startedAtMillis));
+        }
     }
 
     private long now()
@@ -246,7 +274,9 @@ public class OtlpMetricsSerializer
         JsonArrayBuilder bucketCounts = Json.createArrayBuilder();
         Arrays.stream(record.bucketValues()).forEach(bucketCounts::add);
         long[] stats = milliseconds ? record.millisecondStats() : record.stats();
-        JsonObject dataPoint = Json.createObjectBuilder()
+        JsonObjectBuilder dataPointBuilder = Json.createObjectBuilder();
+        addStartTime(dataPointBuilder);
+        JsonObject dataPoint = dataPointBuilder
             .add("timeUnixNano", now())
             .add("attributes", attributes(record))
             .add("min", stats[0])

@@ -181,7 +181,9 @@ public final class Engine implements Collector, AutoCloseable
         // resolved once here, not per worker -- this instance's node identity is fixed for the
         // lifetime of the engine, and Engine already owns both the router and each worker's
         // construction, so it is the one place with standing to decide it and hand it down.
-        final byte nodeId = router.supplyNodeId(config.nodeInstanceId());
+        final String instanceId = config.nodeInstanceId();
+        final long startedAtMillis = clock.millis();
+        final byte nodeId = router.supplyNodeId(instanceId);
 
         Int2ObjectHashMap<ToIntFunction<KindConfig>> maxWorkersByBindingType = new Int2ObjectHashMap<>();
 
@@ -245,7 +247,7 @@ public final class Engine implements Collector, AutoCloseable
             EngineWorker worker =
                 new EngineWorker(config, tasks, diagnoseOnError, tuning::affinity, bindings, exporters,
                     guards, vaults, catalogs, embeddings, classifiers, models, metricGroups, stores, limits,
-                    router, nodeId, routerConfig,
+                    router, nodeId, instanceId, startedAtMillis, routerConfig,
                     this, this::supplyEventReader, eventFormatterFactory, workerIndex, readonly, this::process, boss,
                     this::supplyWaker, workerExts);
             workers.add(worker);
