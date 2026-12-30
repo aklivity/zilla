@@ -107,10 +107,8 @@ import io.aklivity.zilla.runtime.binding.http.internal.codec.Http2SettingsFW;
 import io.aklivity.zilla.runtime.binding.http.internal.codec.Http2WindowUpdateFW;
 import io.aklivity.zilla.runtime.binding.http.internal.codec.HttpSseEventFW;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpAccessControlResolver;
-import io.aklivity.zilla.runtime.binding.http.internal.config.HttpAdmission;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpBindingConfig;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpModel;
-import io.aklivity.zilla.runtime.binding.http.internal.config.HttpPermit;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpRequestType;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpRouteAffinity;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpRouteConfig;
@@ -160,6 +158,8 @@ import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.limit.LimitKind;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
+import io.aklivity.zilla.runtime.engine.limit.RoutePermit;
 
 public final class HttpServerFactory implements HttpStreamFactory
 {
@@ -1303,7 +1303,7 @@ public final class HttpServerFactory implements HttpStreamFactory
                             }
                         }
 
-                        final HttpAdmission admission = server.admission != null ? server.admission : binding.newAdmission();
+                        final RouteAdmission admission = server.admission != null ? server.admission : binding.newAdmission();
                         final HttpRouteConfig route =
                             server.resolveRoute(traceId, authorization, budgetId, exchangeAuth, headers::get, admission);
                         if (server.admission != null)
@@ -1388,7 +1388,7 @@ public final class HttpServerFactory implements HttpStreamFactory
     }
 
     private DirectBufferEx responseLimited(
-        HttpAdmission admission)
+        RouteAdmission admission)
     {
         final byte[] body = limitedBody(admission);
         final StringBuilder response = new StringBuilder("HTTP/1.1 429 Too Many Requests\r\n");
@@ -1414,14 +1414,14 @@ public final class HttpServerFactory implements HttpStreamFactory
     }
 
     private long retryAfterSeconds(
-        HttpAdmission admission)
+        RouteAdmission admission)
     {
         final long retryAt = admission.retryAt();
         return retryAt > 0L ? Math.max(1L, Math.floorDiv(retryAt - clock.millis() + 999L, 1000L)) : 0L;
     }
 
     private static byte[] limitedBody(
-        HttpAdmission admission)
+        RouteAdmission admission)
     {
         final String error = admission.refusedBy() == LimitKind.QUOTA ? "quota_exceeded" : "rate_limited";
         final long retryAt = admission.retryAt();
@@ -2262,8 +2262,8 @@ public final class HttpServerFactory implements HttpStreamFactory
         private int decodableContentLength;
 
         private HttpExchange exchange;
-        private HttpAdmission admission;
-        private HttpPermit permit;
+        private RouteAdmission admission;
+        private RoutePermit permit;
         private  int state;
         private long initialSeq;
         private long initialAck;
@@ -2840,7 +2840,7 @@ public final class HttpServerFactory implements HttpStreamFactory
             long budgetId,
             long exchangeAuth,
             Function<String, String> headerByName,
-            HttpAdmission current)
+            RouteAdmission current)
         {
             final HttpRouteConfig route = current != null
                 ? binding.resolve(traceId, exchangeAuth, headerByName, current)
@@ -2868,10 +2868,10 @@ public final class HttpServerFactory implements HttpStreamFactory
         }
 
         private void onAdmitted(
-            HttpAdmission current,
+            RouteAdmission current,
             boolean accepted)
         {
-            final HttpPermit admitted = current != null ? current.permit() : null;
+            final RoutePermit admitted = current != null ? current.permit() : null;
             if (admitted != null)
             {
                 if (accepted)
@@ -5144,7 +5144,7 @@ public final class HttpServerFactory implements HttpStreamFactory
 
     private final class Http2Server
     {
-        private HttpAdmission admission;
+        private RouteAdmission admission;
         private final Http2Settings localSettings;
         private final Http2Settings remoteSettings;
         private final HpackContext decodeContext;
@@ -6426,7 +6426,7 @@ public final class HttpServerFactory implements HttpStreamFactory
                         }
                     }
 
-                    final HttpAdmission admission = this.admission != null ? this.admission : binding.newAdmission();
+                    final RouteAdmission admission = this.admission != null ? this.admission : binding.newAdmission();
                     final HttpRouteConfig route = admission != null
                         ? binding.resolve(traceId, exchangeAuth, headers::get, admission)
                         : binding.resolve(exchangeAuth, headers::get);
@@ -7040,7 +7040,7 @@ public final class HttpServerFactory implements HttpStreamFactory
             long traceId,
             long authorization,
             int streamId,
-            HttpAdmission admission)
+            RouteAdmission admission)
         {
             final byte[] body = limitedBody(admission);
             final long retryAfter = retryAfterSeconds(admission);
@@ -7226,7 +7226,7 @@ public final class HttpServerFactory implements HttpStreamFactory
 
         private final class Http2Exchange
         {
-            private HttpPermit permit;
+            private RoutePermit permit;
             private final long originId;
             private long routedId;
             private final long traceId;

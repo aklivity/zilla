@@ -28,6 +28,8 @@ import io.aklivity.zilla.config.binding.sse.SseOptionsConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.config.engine.ModelConfig;
+import io.aklivity.zilla.runtime.engine.EngineContext;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
 
 public final class SseBindingConfig
 {
@@ -39,15 +41,20 @@ public final class SseBindingConfig
     public final KindConfig kind;
     public final List<SseRouteConfig> routes;
     public final Map<Matcher, ModelConfig> requests;
+    public final boolean limited;
 
     public SseBindingConfig(
-        BindingConfig binding)
+        BindingConfig binding,
+        EngineContext context)
     {
         this.id = binding.id;
         this.name = binding.name;
         this.kind = binding.kind;
         this.options = binding.options instanceof SseOptionsConfig ? (SseOptionsConfig) binding.options : DEFAULT_OPTIONS;
-        this.routes = binding.routes.stream().map(SseRouteConfig::new).collect(toList());
+        this.routes = binding.routes.stream()
+            .map(r -> new SseRouteConfig(binding.id, r, context))
+            .collect(toList());
+        this.limited = routes.stream().anyMatch(r -> r.limiter != null);
         this.requests = new HashMap<>();
         if (options.requests != null)
         {
@@ -64,6 +71,27 @@ public final class SseBindingConfig
             .filter(r -> r.authorized(authorization, path) && r.matches(path))
             .findFirst()
             .orElse(null);
+    }
+
+    public SseRouteConfig resolve(
+        long traceId,
+        long authorization,
+        String path,
+        RouteAdmission admission)
+    {
+        SseRouteConfig resolved = null;
+
+        for (int index = 0; resolved == null && !admission.pending() && index < routes.size(); index++)
+        {
+            final SseRouteConfig route = routes.get(index);
+            if (route.authorized(authorization, path) && route.matches(path) &&
+                (route.limiter == null || admission.admit(route.id, route.limiter, traceId, authorization)))
+            {
+                resolved = route;
+            }
+        }
+
+        return resolved;
     }
 
     public ModelConfig supplyModelConfig(

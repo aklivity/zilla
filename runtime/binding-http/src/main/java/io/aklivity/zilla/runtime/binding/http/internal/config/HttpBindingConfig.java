@@ -55,6 +55,7 @@ import io.aklivity.zilla.runtime.binding.http.internal.types.stream.HttpBeginExF
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
 import io.aklivity.zilla.runtime.engine.model.ModelHandler;
 
 public final class HttpBindingConfig
@@ -119,16 +120,16 @@ public final class HttpBindingConfig
         this.requests = createRequestTypes(context::supplyModel, modelBuffer);
     }
 
-    public HttpAdmission newAdmission()
+    public RouteAdmission newAdmission()
     {
-        return limited ? new HttpAdmission() : null;
+        return limited ? new RouteAdmission() : null;
     }
 
     public HttpRouteConfig resolve(
         long traceId,
         long authorization,
         Function<String, String> headerByName,
-        HttpAdmission admission)
+        RouteAdmission admission)
     {
         HttpRouteConfig resolved = null;
 
@@ -136,7 +137,7 @@ public final class HttpBindingConfig
         {
             final HttpRouteConfig route = routes.get(index);
             if (route.authorized(authorization, headerByName) && route.matches(headerByName) &&
-                (route.limiter() == null || admission.admit(route, traceId, authorization)))
+                (route.limiter() == null || admission.admit(route.id, route.limiter(), traceId, authorization)))
             {
                 resolved = route;
             }

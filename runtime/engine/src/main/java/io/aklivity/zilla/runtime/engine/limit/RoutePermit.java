@@ -13,14 +13,12 @@
  * License for the specific language governing permissions and limitations
  * under the License.
  */
-package io.aklivity.zilla.runtime.binding.http.internal.config;
-
-import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
+package io.aklivity.zilla.runtime.engine.limit;
 
 /**
  * The units one request holds against the limits of its route.
  */
-public final class HttpPermit
+public final class RoutePermit
 {
     private final RouteLimiter limiter;
     private final long permitId;
@@ -28,7 +26,7 @@ public final class HttpPermit
     private long bytes;
     private boolean ended;
 
-    HttpPermit(
+    RoutePermit(
         RouteLimiter limiter,
         long permitId)
     {

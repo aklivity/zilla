@@ -25,19 +25,25 @@ import io.aklivity.zilla.config.binding.sse.SseConditionConfig;
 import io.aklivity.zilla.config.binding.sse.SseWithConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
+import io.aklivity.zilla.runtime.engine.EngineContext;
+import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 
 public final class SseRouteConfig
 {
     public final long id;
+    public final RouteLimiter limiter;
 
     private final List<SseConditionMatcher> when;
     private final SseWithConfig with;
     private final LongObjectPredicate<UnaryOperator<String>> authorized;
 
     public SseRouteConfig(
-        RouteConfig route)
+        long bindingId,
+        RouteConfig route,
+        EngineContext context)
     {
         this.id = route.id;
+        this.limiter = context.supplyLimiter(bindingId, route);
         this.when = route.when.stream()
             .map(SseConditionConfig.class::cast)
             .map(SseConditionMatcher::new)

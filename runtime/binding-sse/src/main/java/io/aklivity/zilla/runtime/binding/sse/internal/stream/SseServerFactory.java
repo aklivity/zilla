@@ -23,6 +23,7 @@ import static org.agrona.LangUtil.rethrowUnchecked;
 
 import java.io.UnsupportedEncodingException;
 import java.net.URLDecoder;
+import java.time.Clock;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.LongSupplier;
@@ -72,6 +73,8 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.budget.BudgetDebit;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
+import io.aklivity.zilla.runtime.engine.limit.RoutePermit;
 import io.aklivity.zilla.runtime.engine.model.ModelHandler;
 
 public final class SseServerFactory implements SseStreamFactory
@@ -85,6 +88,7 @@ public final class SseServerFactory implements SseStreamFactory
     private static final String8FW HEADER_NAME_AUTHORITY = new String8FW(":authority");
     private static final String8FW HEADER_NAME_PATH = new String8FW(":path");
     private static final String8FW HEADER_NAME_STATUS = new String8FW(":status");
+    private static final String8FW HEADER_NAME_RETRY_AFTER = new String8FW("retry-after");
     private static final String8FW HEADER_NAME_ACCEPT = new String8FW("accept");
     private static final String8FW HEADER_NAME_LAST_EVENT_ID = new String8FW("last-event-id");
     private static final String8FW HEADER_NAME_CONTENT_LENGTH = new String8FW("content-length");
@@ -92,6 +96,7 @@ public final class SseServerFactory implements SseStreamFactory
     private static final String8FW HEADER_NAME_EVENT_TYPE = new String8FW("type");
 
     private static final String16FW HEADER_VALUE_STATUS_405 = new String16FW("405");
+    private static final String16FW HEADER_VALUE_STATUS_429 = new String16FW("429");
     private static final String16FW HEADER_VALUE_STATUS_400 = new String16FW("400");
     private static final String16FW HEADER_VALUE_METHOD_GET = new String16FW("GET");
     private static final String16FW HEADER_VALUE_CONTENT_LENGTH_0 = new String16FW("0");
@@ -163,11 +168,14 @@ public final class SseServerFactory implements SseStreamFactory
     private final MutableDirectBufferEx modelBuffer;
     private final OctetsFW contentRO = new OctetsFW();
 
+    private final Clock clock;
+
     public SseServerFactory(
         SseConfiguration config,
         EngineContext context)
     {
         this.writeBuffer = context.writeBuffer();
+        this.clock = context.clock();
         this.challengeBuffer = context.writeBuffer("challenge");
         this.extBuffer = context.writeBuffer("extension");
         this.bufferPool = context.bufferPool();
@@ -195,7 +203,7 @@ public final class SseServerFactory implements SseStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        SseBindingConfig sseBinding = new SseBindingConfig(binding);
+        SseBindingConfig sseBinding = new SseBindingConfig(binding, context);
         bindings.put(binding.id, sseBinding);
     }
 
@@ -227,7 +235,7 @@ public final class SseServerFactory implements SseStreamFactory
         }
         else
         {
-            newStream = newInitialSseStream(begin, network, httpBeginEx);
+            newStream = newInitialSseStream(begin, network, httpBeginEx, null);
         }
 
         return newStream;
@@ -236,7 +244,8 @@ public final class SseServerFactory implements SseStreamFactory
     public MessageConsumer newInitialSseStream(
         final BeginFW begin,
         final MessageConsumer network,
-        final HttpBeginExFW httpBeginEx)
+        final HttpBeginExFW httpBeginEx,
+        final RouteAdmission current)
     {
         final long originId = begin.originId();
         final long routedId = begin.routedId();
@@ -283,9 +292,18 @@ public final class SseServerFactory implements SseStreamFactory
         if (lastId == null || lastId.length() <= MAXIMUM_LAST_EVENT_ID_SIZE)
         {
             final SseBindingConfig binding = bindings.get(routedId);
-            final SseRouteConfig resolved = binding != null ?  binding.resolve(authorization, path.asString()) : null;
+            final RouteAdmission admission = current != null || binding == null || !binding.limited
+                ? current
+                : new RouteAdmission();
+            final SseRouteConfig resolved = binding == null ? null : admission == null
+                ? binding.resolve(authorization, path.asString())
+                : binding.resolve(traceId, authorization, path.asString(), admission);
 
-            if (resolved != null)
+            if (admission != null && admission.pending())
+            {
+                newStream = newPendingSseStream(begin, network, admission);
+            }
+            else if (resolved != null)
             {
                 final long compositeId = resolved.compositeId();
                 final String8FW lastId8 = httpHelper.asLastId(lastId);
@@ -298,10 +316,17 @@ public final class SseServerFactory implements SseStreamFactory
                     resolved.id,
                     binding.supplyModelConfig(path.asString()));
 
+                server.permit = admission != null ? admission.permit() : null;
                 server.onNetBegin(begin);
                 server.stream.doAppBegin(traceId, authorization, affinity, compositeId, scheme, authority, path, lastId8);
 
                 newStream = server::onNetMessage;
+            }
+            else if (admission != null && admission.refused())
+            {
+                doHttpLimited(begin, network, admission);
+
+                newStream = (t, b, i, l) -> {};
             }
         }
         else
@@ -312,6 +337,109 @@ public final class SseServerFactory implements SseStreamFactory
         }
 
         return newStream;
+    }
+
+    private MessageConsumer newPendingSseStream(
+        BeginFW begin,
+        MessageConsumer network,
+        RouteAdmission admission)
+    {
+        MessageConsumer newStream = null;
+
+        final int slot = bufferPool.acquire(begin.streamId());
+        if (slot != NO_SLOT)
+        {
+            final SsePending pending = new SsePending(network, begin, slot, admission);
+            admission.acquire(begin.traceId(), begin.authorization(), pending::onAdmission);
+            newStream = pending::onNetMessage;
+        }
+
+        return newStream;
+    }
+
+    // holds a request while the limits of its route are asked, replaying what arrived meanwhile
+    private final class SsePending
+    {
+        private final MessageConsumer network;
+        private final RouteAdmission admission;
+        private final int beginSize;
+
+        private MessageConsumer delegate;
+        private int slot;
+        private int endSize;
+
+        private SsePending(
+            MessageConsumer network,
+            BeginFW begin,
+            int slot,
+            RouteAdmission admission)
+        {
+            this.network = network;
+            this.admission = admission;
+            this.slot = slot;
+            this.beginSize = begin.sizeof();
+            bufferPool.buffer(slot).putBytes(0, begin.buffer(), begin.offset(), beginSize);
+        }
+
+        private void onNetMessage(
+            int msgTypeId,
+            DirectBufferEx buffer,
+            int index,
+            int length)
+        {
+            if (delegate != null)
+            {
+                delegate.accept(msgTypeId, buffer, index, length);
+            }
+            else if (slot != NO_SLOT)
+            {
+                switch (msgTypeId)
+                {
+                case EndFW.TYPE_ID:
+                    bufferPool.buffer(slot).putBytes(beginSize, buffer, index, length);
+                    endSize = length;
+                    break;
+                case AbortFW.TYPE_ID:
+                    admission.close();
+                    cleanup();
+                    break;
+                default:
+                    break;
+                }
+            }
+        }
+
+        private void onAdmission()
+        {
+            if (slot != NO_SLOT)
+            {
+                final MutableDirectBufferEx buffer = bufferPool.buffer(slot);
+                final BeginFW begin = beginRO.wrap(buffer, 0, beginSize);
+                final HttpBeginExFW httpBeginEx = begin.extension().get(httpBeginExRO::tryWrap);
+                final MessageConsumer newStream = newInitialSseStream(begin, network, httpBeginEx, admission);
+
+                if (newStream == null)
+                {
+                    doReset(network, begin.originId(), begin.routedId(), begin.streamId(), begin.sequence(),
+                        begin.acknowledge(), StreamState.closeInitial(0), 0, begin.traceId());
+                }
+                else if (endSize != 0)
+                {
+                    newStream.accept(EndFW.TYPE_ID, buffer, beginSize, endSize);
+                }
+
+                delegate = newStream;
+
+                // a later route may also be limited, in which case the next decision has its own slot
+                cleanup();
+            }
+        }
+
+        private void cleanup()
+        {
+            bufferPool.release(slot);
+            slot = NO_SLOT;
+        }
     }
 
     private final class SseServer
@@ -338,6 +466,7 @@ public final class SseServerFactory implements SseStreamFactory
 
         private int deferredClaim;
         private boolean deferredEnd;
+        private RoutePermit permit;
 
         private long httpReplyBud;
         private int httpReplyPad;
@@ -459,6 +588,11 @@ public final class SseServerFactory implements SseStreamFactory
             state = StreamState.closeInitial(state);
 
             assert initialAck <= initialSeq;
+
+            if (permit != null)
+            {
+                permit.release();
+            }
 
             stream.doAppAbort(traceId, authorization);
         }
@@ -731,6 +865,11 @@ public final class SseServerFactory implements SseStreamFactory
             DirectBufferEx id,
             DirectBufferEx type)
         {
+            if (permit != null && payload != null)
+            {
+                permit.transferred(payload.sizeof());
+            }
+
             doNetData(traceId, authorization, budgetId, reserved, flags, payload, eventEx(id, type));
         }
 
@@ -797,6 +936,11 @@ public final class SseServerFactory implements SseStreamFactory
         private void cleanupNet()
         {
             httpReplyDebit = null;
+
+            if (permit != null)
+            {
+                permit.release();
+            }
         }
 
         final class SseStream
@@ -1452,6 +1596,15 @@ public final class SseServerFactory implements SseStreamFactory
         MessageConsumer acceptReply,
         String16FW status)
     {
+        doHttpResponse(begin, acceptReply, status, null);
+    }
+
+    private void doHttpResponse(
+        BeginFW begin,
+        MessageConsumer acceptReply,
+        String16FW status,
+        String retryAfter)
+    {
         final long sequence = begin.sequence();
         final long acknowledge = begin.acknowledge();
         final long originId = begin.originId();
@@ -1467,9 +1620,27 @@ public final class SseServerFactory implements SseStreamFactory
 
         doWindow(acceptReply, originId, routedId, initialId, sequence, acknowledge, initialState, 0, traceId, 0L, 0, 0, 0);
         doHttpBegin(acceptReply, originId, routedId, replyId, 0L, 0L, replyOpeningState, 0, traceId, 0L, affinity, hs ->
-            hs.item(h -> h.name(HEADER_NAME_STATUS).value(status))
-              .item(h -> h.name(HEADER_NAME_CONTENT_LENGTH).value(HEADER_VALUE_CONTENT_LENGTH_0)));
+        {
+            hs.item(h -> h.name(HEADER_NAME_STATUS).value(status));
+            if (retryAfter != null)
+            {
+                hs.item(h -> h.name(HEADER_NAME_RETRY_AFTER).value(retryAfter));
+            }
+            hs.item(h -> h.name(HEADER_NAME_CONTENT_LENGTH).value(HEADER_VALUE_CONTENT_LENGTH_0));
+        });
         doHttpEnd(acceptReply, originId, routedId, replyId, 0L, 0L, replyClosedState, 0, traceId, 0L);
+    }
+
+    private void doHttpLimited(
+        BeginFW begin,
+        MessageConsumer acceptReply,
+        RouteAdmission admission)
+    {
+        final long retryAt = admission.retryAt();
+        final long retryAfter = retryAt > 0L ? Math.max(1L, Math.floorDiv(retryAt - clock.millis() + 999L, 1000L)) : 0L;
+
+        doHttpResponse(begin, acceptReply, HEADER_VALUE_STATUS_429,
+            retryAfter > 0L ? Long.toString(retryAfter) : null);
     }
 
     private MessageConsumer newSseStream(

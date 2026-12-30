@@ -108,10 +108,12 @@ public class SseClientFactory implements SseStreamFactory
 
     private final Long2ObjectHashMap<SseBindingConfig> bindings;
 
+    private final EngineContext context;
     public SseClientFactory(
         SseConfiguration config,
         EngineContext context)
     {
+        this.context = context;
         this.writeBuffer = context.writeBuffer();
         this.extBuffer = context.writeBuffer("extension");
         this.streamFactory = context.streamFactory();
@@ -132,7 +134,7 @@ public class SseClientFactory implements SseStreamFactory
     public void attach(
         BindingConfig binding)
     {
-        SseBindingConfig sseBinding = new SseBindingConfig(binding);
+        SseBindingConfig sseBinding = new SseBindingConfig(binding, context);
         bindings.put(binding.id, sseBinding);
     }
 

@@ -171,4 +171,13 @@ public class HandshakeIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/request.limit.refused/request",
+        "${net}/request.limit.refused/response" })
+    public void shouldFailHandshakeWhenLimitRefused() throws Exception
+    {
+        k3po.finish();
+    }
 }

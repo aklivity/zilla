@@ -13,26 +13,28 @@
  * License for the specific language governing permissions and limitations
  * under the License.
  */
-package io.aklivity.zilla.runtime.binding.http.internal.config;
+package io.aklivity.zilla.runtime.engine.limit;
 
 import java.util.function.LongConsumer;
 
 import org.agrona.collections.Long2LongHashMap;
 
-import io.aklivity.zilla.runtime.engine.limit.LimitKind;
-import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
-
 /**
  * The limit decisions of one request, kept while it waits for an answer.
+ * <p>
+ * A binding offers each route that would otherwise match to {@link #admit}, taking the first that
+ * admits. While {@link #pending} it stops looking and calls {@link #acquire}, then matches again.
+ * </p>
  */
-public final class HttpAdmission
+public final class RouteAdmission
 {
     private static final long UNDECIDED = -1L;
 
     private final Long2LongHashMap permitsByRouteId = new Long2LongHashMap(UNDECIDED);
 
-    private HttpRouteConfig pending;
-    private HttpRouteConfig admitted;
+    private RouteLimiter pending;
+    private long pendingRouteId;
+    private RouteLimiter admitted;
     private long permitId = RouteLimiter.REFUSED;
     private long retryAt;
     private LimitKind refusedBy;
@@ -63,8 +65,8 @@ public final class HttpAdmission
         long authorization,
         Runnable resume)
     {
-        final HttpRouteConfig route = pending;
-        final RouteLimiter limiter = route.limiter();
+        final RouteLimiter limiter = pending;
+        final long routeId = pendingRouteId;
         final LongConsumer completion = permit ->
         {
             if (closed)
@@ -77,7 +79,7 @@ public final class HttpAdmission
             else
             {
                 pending = null;
-                decide(route, permit);
+                decide(routeId, limiter, permit);
                 resume.run();
             }
         };
@@ -85,9 +87,9 @@ public final class HttpAdmission
         limiter.admit(traceId, authorization, completion);
     }
 
-    public HttpPermit permit()
+    public RoutePermit permit()
     {
-        final HttpPermit permit = admitted != null ? new HttpPermit(admitted.limiter(), permitId) : null;
+        final RoutePermit permit = admitted != null ? new RoutePermit(admitted, permitId) : null;
         admitted = null;
         return permit;
     }
@@ -98,29 +100,31 @@ public final class HttpAdmission
 
         if (admitted != null)
         {
-            admitted.limiter().cancel(permitId);
+            admitted.cancel(permitId);
             admitted = null;
         }
     }
 
-    boolean admit(
-        HttpRouteConfig route,
+    public boolean admit(
+        long routeId,
+        RouteLimiter limiter,
         long traceId,
         long authorization)
     {
-        long permit = permitsByRouteId.get(route.id);
+        long permit = permitsByRouteId.get(routeId);
 
         if (permit == UNDECIDED)
         {
-            permit = route.limiter().admit(traceId, authorization);
+            permit = limiter.admit(traceId, authorization);
 
             if (permit == RouteLimiter.NEEDS_ACQUIRE)
             {
-                pending = route;
+                pending = limiter;
+                pendingRouteId = routeId;
             }
             else
             {
-                decide(route, permit);
+                decide(routeId, limiter, permit);
             }
         }
 
@@ -128,7 +132,7 @@ public final class HttpAdmission
 
         if (admittedNow)
         {
-            admitted = route;
+            admitted = limiter;
             permitId = permit;
         }
 
@@ -136,20 +140,21 @@ public final class HttpAdmission
     }
 
     private void decide(
-        HttpRouteConfig route,
+        long routeId,
+        RouteLimiter limiter,
         long permit)
     {
-        permitsByRouteId.put(route.id, permit);
+        permitsByRouteId.put(routeId, permit);
 
         if (permit == RouteLimiter.REFUSED)
         {
-            final long until = route.limiter().retryAt();
+            final long until = limiter.retryAt();
 
             // the earliest time at which any of the refusing routes admits again
             if (refusedBy == null || until < retryAt)
             {
                 retryAt = until;
-                refusedBy = route.limiter().refusedBy();
+                refusedBy = limiter.refusedBy();
             }
         }
     }

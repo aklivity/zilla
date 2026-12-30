@@ -172,4 +172,23 @@ public class HandshakeIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.limited.yaml")
+    @Specification({
+        "${net}/connection.succeeded/request",
+        "${app}/connection.succeeded/server" })
+    public void shouldHandshakeWhenWithinLimit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.limited.yaml")
+    @Specification({
+        "${net}/request.limit.refused/request" })
+    public void shouldFailHandshakeWhenLimitRefused() throws Exception
+    {
+        k3po.finish();
+    }
 }
