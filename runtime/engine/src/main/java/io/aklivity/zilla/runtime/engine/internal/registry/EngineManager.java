@@ -48,6 +48,7 @@ import jakarta.json.JsonReader;
 import jakarta.json.JsonValue;
 import jakarta.json.spi.JsonProvider;
 
+import io.aklivity.zilla.config.engine.AttributeConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.CatalogConfig;
 import io.aklivity.zilla.config.engine.CatalogedConfig;
@@ -95,6 +96,9 @@ public class EngineManager
     private static final Consumer<String> NOOP_LOGGER = text ->
     {
     };
+
+    private static final Set<String> RESERVED_LIMIT_ATTRIBUTES =
+        Set.of("namespace", "binding", "limit", "counter", "measure");
 
     private final Collection<URL> systemConfigs;
     private final EngineInfo info;
@@ -722,6 +726,43 @@ public class EngineManager
         }
     }
 
+    private void resolveLimitTelemetry(
+        NamespaceConfig namespace,
+        NameResolver resolver,
+        LimitConfig limit)
+    {
+        final Set<Long> metricIds = new HashSet<>();
+        final TelemetryRefConfig telemetryRef = limit.telemetryRef;
+
+        if (telemetryRef != null && telemetryRef.attributes != null)
+        {
+            for (AttributeConfig attribute : telemetryRef.attributes)
+            {
+                if (RESERVED_LIMIT_ATTRIBUTES.contains(attribute.name))
+                {
+                    throw new ConfigException("Limit %s attribute %s is reserved".formatted(limit.qname, attribute.name));
+                }
+            }
+        }
+
+        if (telemetryRef != null && telemetryRef.metricRefs != null)
+        {
+            for (MetricRefConfig metricRef : telemetryRef.metricRefs)
+            {
+                final Pattern pattern = Pattern.compile(metricRef.name);
+                for (MetricConfig metric : namespace.telemetry.metrics)
+                {
+                    if (pattern.matcher(metric.name).matches())
+                    {
+                        metricIds.add(resolver.resolve(metric.name));
+                    }
+                }
+            }
+        }
+
+        limit.metricIds = metricIds.stream().mapToLong(Long::longValue).toArray();
+    }
+
     private void resolveLimits(
         NamespaceConfig namespace,
         NameResolver resolver)
@@ -734,6 +775,8 @@ public class EngineManager
             {
                 limit.storeId = resolver.resolve(limit.store);
             }
+
+            resolveLimitTelemetry(namespace, resolver, limit);
         }
     }
 

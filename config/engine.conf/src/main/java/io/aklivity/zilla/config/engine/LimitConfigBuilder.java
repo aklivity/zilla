@@ -25,6 +25,7 @@ public abstract class LimitConfigBuilder<T, B extends LimitConfigBuilder<T, B>> 
     private String type;
     private String store;
     private OptionsConfig options;
+    private TelemetryRefConfig telemetry;
 
     protected LimitConfigBuilder(
         Function<LimitConfig, T> mapper)
@@ -73,10 +74,22 @@ public abstract class LimitConfigBuilder<T, B extends LimitConfigBuilder<T, B>> 
         return thisType().cast(this);
     }
 
+    public TelemetryRefConfigBuilder<B> telemetry()
+    {
+        return new TelemetryRefConfigBuilder<>(this::telemetry);
+    }
+
+    public B telemetry(
+        TelemetryRefConfig telemetry)
+    {
+        this.telemetry = telemetry;
+        return thisType().cast(this);
+    }
+
     @Override
     public T build()
     {
-        return mapper.apply(newLimit(namespace, name, type, store, options));
+        return mapper.apply(newLimit(namespace, name, type, store, options, telemetry));
     }
 
     protected abstract LimitConfig newLimit(
@@ -84,5 +97,6 @@ public abstract class LimitConfigBuilder<T, B extends LimitConfigBuilder<T, B>> 
         String name,
         String type,
         String store,
-        OptionsConfig options);
+        OptionsConfig options,
+        TelemetryRefConfig telemetry);
 }

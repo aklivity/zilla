@@ -316,6 +316,29 @@
                 {
                     "title": "Options",
                     "type": "object"
+                },
+                "telemetry":
+                {
+                    "title": "Telemetry",
+                    "type": "object",
+                    "properties":
+                    {
+                        "metrics":
+                        {
+                            "type": "array"
+                        },
+                        "attributes":
+                        {
+                            "type": "object",
+                            "patternProperties":
+                            {
+                                "^[a-zA-Z]+[a-zA-Z0-9\\._\\-]*$":
+                                {
+                                    "type": "string"
+                                }
+                            }
+                        }
+                    }
                 }
             },
             "additionalProperties": false,
@@ -332,8 +355,11 @@
                 "type": "array",
                 "items":
                 {
-                    "enum":
-                    [
+                    "enum": [
+                        "limit.units",
+                        "limit.operations",
+                        "limit.bytes",
+                        "limit.refused"
                     ]
                 },
                 "uniqueItems": true

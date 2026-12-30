@@ -167,6 +167,14 @@ final class RateLimitHandler implements LimitHandler
     }
 
     @Override
+    public String counter(
+        long guardId,
+        long authorization)
+    {
+        return counter != null ? counter.resolve(supplyGuard, guardId, authorization) : null;
+    }
+
+    @Override
     public LimitKind kind()
     {
         return LimitKind.RATE;

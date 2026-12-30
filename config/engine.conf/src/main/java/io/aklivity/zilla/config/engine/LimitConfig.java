@@ -22,18 +22,21 @@ public abstract class LimitConfig extends NamedConfig
 {
     public transient long storeId;
     public transient ToLongFunction<String> resolveId;
+    public transient long[] metricIds;
 
     public final String store;
     public final String namespace;
     public final String type;
     public final OptionsConfig options;
+    public final TelemetryRefConfig telemetryRef;
 
     protected LimitConfig(
         String namespace,
         String name,
         String type,
         String store,
-        OptionsConfig options)
+        OptionsConfig options,
+        TelemetryRefConfig telemetryRef)
     {
         super(name);
         this.namespace = requireNonNull(namespace);
@@ -41,5 +44,6 @@ public abstract class LimitConfig extends NamedConfig
         this.type = requireNonNull(type);
         this.store = store;
         this.options = options;
+        this.telemetryRef = telemetryRef;
     }
 }

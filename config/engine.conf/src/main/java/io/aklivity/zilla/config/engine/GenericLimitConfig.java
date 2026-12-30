@@ -34,8 +34,9 @@ public final class GenericLimitConfig extends LimitConfig
         String name,
         String type,
         String store,
-        OptionsConfig options)
+        OptionsConfig options,
+        TelemetryRefConfig telemetryRef)
     {
-        super(namespace, name, type, store, options);
+        super(namespace, name, type, store, options, telemetryRef);
     }
 }

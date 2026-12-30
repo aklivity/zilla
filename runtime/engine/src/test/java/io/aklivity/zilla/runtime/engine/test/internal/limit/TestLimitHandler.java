@@ -118,6 +118,14 @@ public final class TestLimitHandler implements LimitHandler
     }
 
     @Override
+    public String counter(
+        long guardId,
+        long authorization)
+    {
+        return "test";
+    }
+
+    @Override
     public LimitKind kind()
     {
         return LimitKind.RATE;

@@ -30,6 +30,9 @@ public class LimitConfigAdapter
     private static final String TYPE_NAME = "type";
     private static final String STORE_NAME = "store";
     private static final String OPTIONS_NAME = "options";
+    private static final String TELEMETRY_NAME = "telemetry";
+
+    private final TelemetryRefConfigAdapter telemetryRef = new TelemetryRefConfigAdapter();
 
     private final String type;
     private final ConfigAdapter<OptionsConfig, JsonObject> options;
@@ -58,6 +61,11 @@ public class LimitConfigAdapter
             object.add(OPTIONS_NAME, options.adaptToJson(limit.options));
         }
 
+        if (limit.telemetryRef != null)
+        {
+            object.add(TELEMETRY_NAME, telemetryRef.adaptToJson(limit.telemetryRef));
+        }
+
         return object.build();
     }
 
@@ -79,6 +87,11 @@ public class LimitConfigAdapter
         if (object.containsKey(OPTIONS_NAME))
         {
             limit.options(options.adaptFromJson(object.getJsonObject(OPTIONS_NAME)));
+        }
+
+        if (object.containsKey(TELEMETRY_NAME))
+        {
+            limit.telemetry(telemetryRef.adaptFromJson(object.getJsonObject(TELEMETRY_NAME)));
         }
 
         return limit.build();

@@ -51,8 +51,9 @@ public final class GenericLimitConfigBuilder<T> extends LimitConfigBuilder<T, Ge
         String name,
         String type,
         String store,
-        OptionsConfig options)
+        OptionsConfig options,
+        TelemetryRefConfig telemetryRef)
     {
-        return new GenericLimitConfig(namespace, name, type, store, options);
+        return new GenericLimitConfig(namespace, name, type, store, options, telemetryRef);
     }
 }

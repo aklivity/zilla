@@ -55,6 +55,7 @@ import java.time.Clock;
 import java.time.Duration;
 import java.time.Instant;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.BitSet;
 import java.util.Collection;
 import java.util.Collections;
@@ -82,6 +83,7 @@ import java.util.function.LongFunction;
 import java.util.function.LongSupplier;
 import java.util.function.LongUnaryOperator;
 import java.util.function.Supplier;
+import java.util.stream.Collectors;
 
 import org.agrona.DeadlineTimerWheel;
 import org.agrona.DeadlineTimerWheel.TimerHandler;
@@ -101,10 +103,14 @@ import org.agrona.hints.ThreadHints;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.EngineConfigWriter;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.config.engine.LimitConfig;
+import io.aklivity.zilla.config.engine.LimitCostConfig;
+import io.aklivity.zilla.config.engine.LimitedConfig;
 import io.aklivity.zilla.config.engine.ModelConfig;
 import io.aklivity.zilla.config.engine.NamespaceConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.config.engine.RouterConfig;
+import io.aklivity.zilla.config.engine.TelemetryRefConfig;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
@@ -167,6 +173,7 @@ import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersListenersB
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersListenersUnboundMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersUsageMetric;
 import io.aklivity.zilla.runtime.engine.internal.metrics.EngineWorkersUsageRebalancedMetric;
+import io.aklivity.zilla.runtime.engine.internal.metrics.LimitMetric;
 import io.aklivity.zilla.runtime.engine.internal.poller.Poller;
 import io.aklivity.zilla.runtime.engine.internal.stream.StreamId;
 import io.aklivity.zilla.runtime.engine.internal.stream.Target;
@@ -247,6 +254,7 @@ public class EngineWorker implements EngineContext, Agent
     private final Collection<Limit> limits;
     private final Collector collector;
     private final Consumer<NamespaceConfig> process;
+    private boolean limitSeriesDropped;
     private final Map<String, MetricGroup> metricGroupsByName;
     private final StreamsLayout streamsLayout;
     private final BufferPoolLayout bufferPoolLayout;
@@ -968,7 +976,99 @@ public class EngineWorker implements EngineContext, Agent
         long bindingId,
         RouteConfig route)
     {
-        return route.limited.isEmpty() ? null : new EngineRouteLimiter(this::supplyLimit, bindingId, route);
+        RouteLimiter limiter = null;
+
+        if (!route.limited.isEmpty())
+        {
+            final LimitTelemetry[] telemetry = route.limited.stream()
+                .map(limited -> supplyLimitTelemetry(bindingId, route.guardId, limited))
+                .toArray(LimitTelemetry[]::new);
+            limiter = new EngineRouteLimiter(this::supplyLimit, bindingId, route, telemetry);
+        }
+
+        return limiter;
+    }
+
+    // null when the limit reports no metrics
+    private LimitTelemetry supplyLimitTelemetry(
+        long bindingId,
+        long guardId,
+        LimitedConfig limited)
+    {
+        final LimitRegistry limit = registry.resolveLimit(limited.id);
+        final BindingRegistry binding = registry.resolveBinding(bindingId);
+
+        LimitTelemetry telemetry = null;
+        if (limit != null && binding != null &&
+            limit.config().metricIds != null && limit.config().metricIds.length != 0)
+        {
+            final LimitConfig config = limit.config();
+            final TelemetryRefConfig bindingRef = binding.config().telemetryRef;
+            final KindConfig kind = binding.config().kind;
+            final String measure = limited.costs.isEmpty()
+                ? LimitCostConfig.MEASURE_COUNT
+                : limited.costs.stream().map(c -> c.measure).distinct().collect(Collectors.joining("+"));
+
+            telemetry = new LimitTelemetry(
+                config.name,
+                measure,
+                bindingRef != null ? bindingRef.attributes : null,
+                config.telemetryRef.attributes,
+                config.resolveId,
+                this::supplyGuard,
+                guardId,
+                supplyLimitRecorder(config, LimitMetric.UNITS, bindingId, kind),
+                supplyLimitRecorder(config, LimitMetric.OPERATIONS, bindingId, kind),
+                supplyLimitRecorder(config, LimitMetric.BYTES, bindingId, kind),
+                supplyLimitRecorder(config, LimitMetric.REFUSED, bindingId, kind));
+        }
+
+        return telemetry;
+    }
+
+    private LimitTelemetry.Recorder supplyLimitRecorder(
+        LimitConfig limit,
+        LimitMetric metric,
+        long bindingId,
+        KindConfig kind)
+    {
+        final int metricId = router.supplyLabelId(metric.name());
+        final boolean selected = Arrays.stream(limit.metricIds).anyMatch(id -> NamespacedId.localId(id) == metricId);
+        final Int2ObjectHashMap<LongConsumer> writers = new Int2ObjectHashMap<>();
+
+        return selected
+            ? (dimensions, value) -> writers
+                .computeIfAbsent(router.supplyLabelId(dimensions),
+                    attributesId -> supplyLimitWriter(metric, bindingId, metricId, attributesId, kind))
+                .accept(value)
+            : null;
+    }
+
+    // one series per counter value can outgrow the buffer, which must not end the worker
+    private LongConsumer supplyLimitWriter(
+        LimitMetric metric,
+        long bindingId,
+        int metricId,
+        int attributesId,
+        KindConfig kind)
+    {
+        LongConsumer writer;
+        try
+        {
+            writer = supplyMetricWriter(metric.kind(), bindingId, metricId, attributesId, kind);
+        }
+        catch (IndexOutOfBoundsException ex)
+        {
+            if (!limitSeriesDropped)
+            {
+                limitSeriesDropped = true;
+                System.out.println("Metrics buffer is full, further limit series are not recorded");
+            }
+            writer = value ->
+            {
+            };
+        }
+        return writer;
     }
 
     private LimitHandler supplyLimit(

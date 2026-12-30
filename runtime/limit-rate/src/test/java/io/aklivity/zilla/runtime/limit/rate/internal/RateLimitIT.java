@@ -20,6 +20,14 @@ import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
 import static org.junit.rules.RuleChain.outerRule;
 
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeMap;
+
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.DisableOnDebug;
@@ -67,6 +75,24 @@ public class RateLimitIT
     public void shouldRefuseBeyondAllowance() throws Exception
     {
         k3po.finish();
+
+        // metric labels are registered at configuration, so their ids match their positions in the labels file
+        final List<String> labels = Files.readAllLines(Path.of("target/zilla-itests/labels"));
+        final Map<String, Long> series = new TreeMap<>();
+        final Set<Integer> attributesIds = new HashSet<>();
+        for (long[] ids : engine.counterIds())
+        {
+            final String metric = labels.get((int) ids[1] - 1);
+            if (metric.startsWith("limit."))
+            {
+                attributesIds.add((int) ids[2]);
+                series.put(metric, engine.counter(ids[0], (int) ids[1], (int) ids[2]).getAsLong());
+            }
+        }
+
+        assertEquals(Map.of("limit.operations", 1L, "limit.refused", 1L, "limit.units", 1L), series);
+        assertEquals(1, attributesIds.size());
+        assertTrue(labels.contains("limit=once,measure=count,team=blue"));
     }
 
     @Test

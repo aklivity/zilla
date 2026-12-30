@@ -47,6 +47,11 @@ final class LimitRegistry
         attached = null;
     }
 
+    public LimitConfig config()
+    {
+        return config;
+    }
+
     public LimitHandler handler()
     {
         return attached;

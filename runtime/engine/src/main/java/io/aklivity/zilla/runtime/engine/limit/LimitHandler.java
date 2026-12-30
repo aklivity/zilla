@@ -106,6 +106,18 @@ public interface LimitHandler
         long authorization);
 
     /**
+     * Returns the value naming the counter that a caller's operations are counted against,
+     * for reporting.
+     *
+     * @param guardId        the guard of the route, or zero if none
+     * @param authorization  the authorization of the caller
+     * @return the counter value, or {@code null} if the limit keeps a single unnamed counter
+     */
+    String counter(
+        long guardId,
+        long authorization);
+
+    /**
      * Returns the question this limit answers.
      *
      * @return the limit kind

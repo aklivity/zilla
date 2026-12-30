@@ -38,7 +38,8 @@ final class EngineRouteLimiter implements RouteLimiter
     private final long[] limitIds;
     private final long[] admitUnits;
     private final LimitCostConfig[][] byteCosts;
-    private final Long2ObjectHashMap<long[]> permitsById;
+    private final LimitTelemetry[] telemetry;
+    private final Long2ObjectHashMap<Permit> permitsById;
 
     private long sequence;
     private long retryAt;
@@ -47,7 +48,8 @@ final class EngineRouteLimiter implements RouteLimiter
     EngineRouteLimiter(
         LongFunction<LimitHandler> supplyLimit,
         long bindingId,
-        RouteConfig route)
+        RouteConfig route,
+        LimitTelemetry[] telemetry)
     {
         this.supplyLimit = supplyLimit;
         this.bindingId = bindingId;
@@ -59,7 +61,9 @@ final class EngineRouteLimiter implements RouteLimiter
                 .filter(c -> LimitCostConfig.MEASURE_BYTES.equals(c.measure))
                 .toArray(LimitCostConfig[]::new))
             .toArray(LimitCostConfig[][]::new);
-        this.permitsById = limitIds.length > 1 ? new Long2ObjectHashMap<>() : null;
+        this.telemetry = telemetry;
+        // a single limit with nothing to report needs no record of its permit
+        this.permitsById = limitIds.length > 1 || telemetry[0] != null ? new Long2ObjectHashMap<>() : null;
     }
 
     @Override
@@ -85,7 +89,7 @@ final class EngineRouteLimiter implements RouteLimiter
 
                 if (permitId == REFUSED)
                 {
-                    onRefused(handler, authorization, refused);
+                    onRefused(index, handler, authorization, refused);
                     refused = true;
                 }
             }
@@ -100,7 +104,7 @@ final class EngineRouteLimiter implements RouteLimiter
 
         if (!waiting)
         {
-            result = refused ? REFUSED : admitted(permits);
+            result = refused ? REFUSED : admitted(permits, authorization);
         }
 
         return result;
@@ -131,14 +135,19 @@ final class EngineRouteLimiter implements RouteLimiter
         }
         else
         {
-            final long[] permits = permitsById.remove(permitId);
-            for (int index = 0; permits != null && index < permits.length; index++)
+            final Permit permit = permitsById.remove(permitId);
+            for (int index = 0; permit != null && index < limitIds.length; index++)
             {
                 final LimitHandler handler = supplyLimit.apply(limitIds[index]);
                 if (handler != null)
                 {
-                    consume(handler, index, permits[index], bytes);
-                    handler.release(permits[index]);
+                    final long consumed = consume(handler, index, permit.permits[index], bytes);
+                    handler.release(permit.permits[index]);
+
+                    if (telemetry[index] != null)
+                    {
+                        telemetry[index].admitted(permit.dimensions[index], admitUnits[index] + consumed, bytes);
+                    }
                 }
             }
         }
@@ -158,7 +167,11 @@ final class EngineRouteLimiter implements RouteLimiter
         }
         else
         {
-            cancel(permitsById.remove(permitId));
+            final Permit permit = permitsById.remove(permitId);
+            if (permit != null)
+            {
+                cancel(permit.permits);
+            }
         }
     }
 
@@ -192,7 +205,7 @@ final class EngineRouteLimiter implements RouteLimiter
             boolean refusedNow = refused;
             if (permitId == REFUSED)
             {
-                onRefused(handler, authorization, refused);
+                onRefused(index, handler, authorization, refused);
                 refusedNow = true;
             }
 
@@ -207,23 +220,41 @@ final class EngineRouteLimiter implements RouteLimiter
             }
             else
             {
-                completion.accept(admitted(permits));
+                completion.accept(admitted(permits, authorization));
             }
         });
     }
 
     private long admitted(
-        long[] permits)
+        long[] permits,
+        long authorization)
     {
         long permitId = permits[0];
 
         if (permitsById != null)
         {
+            // named while the caller is known to be authorized
+            final String[] dimensions = new String[limitIds.length];
+            for (int index = 0; index < limitIds.length; index++)
+            {
+                dimensions[index] = dimensions(index, supplyLimit.apply(limitIds[index]), authorization);
+            }
+
             permitId = ++sequence;
-            permitsById.put(permitId, permits);
+            permitsById.put(permitId, new Permit(permits, dimensions));
         }
 
         return permitId;
+    }
+
+    private String dimensions(
+        int index,
+        LimitHandler handler,
+        long authorization)
+    {
+        return telemetry[index] != null && handler != null
+            ? telemetry[index].dimensions(handler.counter(guardId, authorization), authorization)
+            : null;
     }
 
     private void cancel(
@@ -239,7 +270,7 @@ final class EngineRouteLimiter implements RouteLimiter
         }
     }
 
-    private void consume(
+    private long consume(
         LimitHandler handler,
         int index,
         long permitId,
@@ -255,6 +286,8 @@ final class EngineRouteLimiter implements RouteLimiter
         {
             handler.consume(permitId, units);
         }
+
+        return units;
     }
 
     // only counts are known when an operation is admitted
@@ -270,6 +303,7 @@ final class EngineRouteLimiter implements RouteLimiter
     }
 
     private void onRefused(
+        int index,
         LimitHandler handler,
         long authorization,
         boolean alreadyRefused)
@@ -278,6 +312,11 @@ final class EngineRouteLimiter implements RouteLimiter
         {
             retryAt = 0L;
             refusedBy = LimitKind.RATE;
+        }
+
+        if (telemetry[index] != null && handler != null)
+        {
+            telemetry[index].refused(dimensions(index, handler, authorization));
         }
 
         if (handler != null)
@@ -289,5 +328,11 @@ final class EngineRouteLimiter implements RouteLimiter
                 refusedBy = handler.kind();
             }
         }
+    }
+
+    private record Permit(
+        long[] permits,
+        String[] dimensions)
+    {
     }
 }
