@@ -168,6 +168,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 120
     needs: prepare
+    outputs:
+      major: ${{ steps.tag.outputs.major }}
+      minor: ${{ steps.tag.outputs.minor }}
+      latest: ${{ steps.tag.outputs.latest }}
 
     steps:
     - name: Checkout GitHub sources
@@ -245,6 +249,62 @@ jobs:
         GITHUB_ACTOR: ${{ github.actor }}
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
 
+    # Handing the build output to a separate job lets a failed publish be
+    # rerun without repeating the Maven deploy above.
+    - name: Upload publish artifacts
+      uses: actions/upload-artifact@v7
+      with:
+        name: publish
+        path: |
+          cloud/docker-image/target/docker/**/docker-build.tar
+          cloud/helm-chart/target/helm/repo/zilla-${{ inputs.version }}.tgz
+        compression-level: 1
+        if-no-files-found: error
+        retention-days: 7
+
+  publish:
+    name: Publish ${{ inputs.version }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 120
+    needs: deploy
+    env:
+      VERSION: ${{ inputs.version }}
+      MAJOR: ${{ needs.deploy.outputs.major }}
+      MINOR: ${{ needs.deploy.outputs.minor }}
+      LATEST: ${{ needs.deploy.outputs.latest }}
+
+    steps:
+    - name: Checkout GitHub sources
+      uses: actions/checkout@v7
+      with:
+        ref: release/${{ inputs.version }}
+
+    - name: Route Docker Hub pulls through mirror.gcr.io
+      run: |
+        sudo mkdir -p /etc/docker
+        if [ -f /etc/docker/daemon.json ]; then
+          sudo jq '. + {"registry-mirrors": ["https://mirror.gcr.io"]}' /etc/docker/daemon.json > /tmp/daemon.json
+        else
+          echo '{"registry-mirrors": ["https://mirror.gcr.io"]}' > /tmp/daemon.json
+        fi
+        sudo mv /tmp/daemon.json /etc/docker/daemon.json
+        sudo systemctl restart docker
+        timeout 30 sh -c 'until docker info >/dev/null 2>&1; do sleep 1; done'
+
+    - name: Log in to GitHub Container Registry
+      uses: docker/login-action@v4
+      with:
+        registry: ghcr.io
+        username: ${{ github.actor }}
+        password: ${{ secrets.GITHUB_TOKEN }}
+
+    # upload-artifact keeps paths relative to cloud/, their common ancestor
+    - name: Download publish artifacts
+      uses: actions/download-artifact@v8
+      with:
+        name: publish
+        path: cloud
+
     - name: Setup buildx to publish multi-arch images
       run: |
         # The docker-container driver runs its own BuildKit instance that does
@@ -265,48 +325,23 @@ jobs:
         done
 
     - name: Publish zilla image to GitHub Container Registry
-      uses: docker/build-push-action@v7
-      with:
-        context: cloud/docker-image/target/docker/ghcr.io/aklivity/zilla/${{ inputs.version }}/tmp/docker-build
-        platforms: linux/amd64,linux/arm64
-        push: true
-        provenance: false
-        cache-from: type=registry,ref=ghcr.io/aklivity/zilla-buildcache:latest
-        cache-to: type=registry,ref=ghcr.io/aklivity/zilla-buildcache:latest,mode=max
-        tags: |
-          ghcr.io/aklivity/zilla:${{ inputs.version }}
-          ${{ steps.tag.outputs.minor && format('ghcr.io/aklivity/zilla:{0}', steps.tag.outputs.minor) || '' }}
-          ${{ steps.tag.outputs.major && format('ghcr.io/aklivity/zilla:{0}', steps.tag.outputs.major) || '' }}
-          ${{ steps.tag.outputs.latest && 'ghcr.io/aklivity/zilla:latest' || '' }}
+      run: .github/scripts/publish-image.sh linux/amd64,linux/arm64
 
     - name: Publish zilla-alpine image to GitHub Container Registry
-      uses: docker/build-push-action@v7
-      with:
-        context: cloud/docker-image/target/docker/ghcr.io/aklivity/zilla/${{ inputs.version }}-alpine/tmp/docker-build
-        file: cloud/docker-image/target/docker/ghcr.io/aklivity/zilla/${{ inputs.version }}-alpine/tmp/docker-build/alpine.Dockerfile
-        platforms: linux/amd64
-        push: true
-        provenance: false
-        cache-from: type=registry,ref=ghcr.io/aklivity/zilla-buildcache:alpine
-        cache-to: type=registry,ref=ghcr.io/aklivity/zilla-buildcache:alpine,mode=max
-        tags: |
-          ghcr.io/aklivity/zilla:${{ inputs.version }}-alpine
-          ${{ steps.tag.outputs.minor && format('ghcr.io/aklivity/zilla:{0}-alpine', steps.tag.outputs.minor) || '' }}
-          ${{ steps.tag.outputs.major && format('ghcr.io/aklivity/zilla:{0}-alpine', steps.tag.outputs.major) || '' }}
-          ${{ steps.tag.outputs.latest && 'ghcr.io/aklivity/zilla:alpine' || '' }}
+      run: .github/scripts/publish-image.sh linux/amd64 alpine alpine.Dockerfile
 
     - name: Setup helm
       uses: azure/setup-helm@v5
 
     - name: Publish zilla chart to GitHub Container Registry
       run: |
-        helm push cloud/helm-chart/target/helm/repo/zilla-${{ inputs.version }}.tgz oci://ghcr.io/aklivity/charts
+        .github/scripts/retry.sh helm push cloud/helm-chart/target/helm/repo/zilla-${VERSION}.tgz oci://ghcr.io/aklivity/charts
 
   finalize:
     name: Finalize ${{ inputs.version }}
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    needs: deploy
+    needs: publish
 
     steps:
     - name: Cache Homebrew
