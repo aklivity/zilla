@@ -47,6 +47,7 @@ final class HttpAttributeHelper
 
     private final List<HttpAttributeBinding> requestBindings;
     private final List<HttpAttributeBinding> responseBindings;
+    private final Map<String, String> literals;
     private final ToIntFunction<String> supplyLabelId;
     private final HttpBeginExFW httpBeginExRO = new HttpBeginExFW();
     private final HttpResetExFW httpResetExRO = new HttpResetExFW();
@@ -55,6 +56,7 @@ final class HttpAttributeHelper
         List<AttributeConfig> attributes,
         ToIntFunction<String> supplyLabelId)
     {
+        this.literals = new Object2ObjectHashMap<>();
         this.supplyLabelId = supplyLabelId;
         this.requestBindings = new ArrayList<>();
         this.responseBindings = new ArrayList<>();
@@ -76,6 +78,10 @@ final class HttpAttributeHelper
                 {
                     responseBindings.add(binding);
                 }
+            }
+            else if (!attr.value.contains("${"))
+            {
+                literals.put(attr.name, attr.value);
             }
         }
     }
@@ -106,6 +112,7 @@ final class HttpAttributeHelper
         ResetFW reset)
     {
         Map<String, String> result = new Object2ObjectHashMap<>();
+        result.putAll(literals);
         HttpResetExFW httpResetEx = reset.extension().get(httpResetExRO::tryWrap);
         for (HttpAttributeBinding binding : responseBindings)
         {
@@ -150,6 +157,7 @@ final class HttpAttributeHelper
         List<HttpAttributeBinding> bindings)
     {
         Map<String, String> result = new Object2ObjectHashMap<>();
+        result.putAll(literals);
         if (bindings.isEmpty())
         {
             return result;

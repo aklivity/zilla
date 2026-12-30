@@ -48,6 +48,7 @@ final class LlmAttributes
     private final List<GuardedBinding> guardedBindings;
     private final List<String> requestModels;
     private final List<String> responseModels;
+    private final Map<String, String> literals;
     private final EngineContext context;
     private final ToLongFunction<String> resolveId;
     private final int llmTypeId;
@@ -66,6 +67,7 @@ final class LlmAttributes
         this.guardedBindings = new ArrayList<>();
         this.requestModels = new ArrayList<>();
         this.responseModels = new ArrayList<>();
+        this.literals = new Object2ObjectHashMap<>();
         this.context = context;
         this.resolveId = resolveId;
         this.llmTypeId = llmTypeId;
@@ -92,6 +94,10 @@ final class LlmAttributes
                 final List<String> names = "request".equals(model.group(1)) ? requestModels : responseModels;
                 names.add(attribute.name);
             }
+            else if (!attribute.value.contains("${"))
+            {
+                literals.put(attribute.name, attribute.value);
+            }
         }
     }
 
@@ -100,9 +106,10 @@ final class LlmAttributes
         long authorization,
         BeginFW begin)
     {
-        if (!guardedBindings.isEmpty() || !requestModels.isEmpty())
+        if (!guardedBindings.isEmpty() || !requestModels.isEmpty() || !literals.isEmpty())
         {
             final Map<String, String> values = new Object2ObjectHashMap<>();
+            values.putAll(literals);
             for (GuardedBinding binding : guardedBindings)
             {
                 final GuardHandler guard = supplyGuard(binding.guard);
