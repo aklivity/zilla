@@ -29,12 +29,14 @@ public class RouteConfig extends Config implements Config.Reference
     public transient String qname;
     public transient LongObjectPredicate<UnaryOperator<String>> authorized;
     public transient ToLongFunction<String> resolveId;
+    public transient long guardId;
 
     public final int order;
     public final String exit;
     public final List<ConditionConfig> when;
     public final WithConfig with;
     public final List<GuardedConfig> guarded;
+    public final List<LimitedConfig> limited;
 
     public static GenericRouteConfigBuilder<RouteConfig> builder()
     {
@@ -46,13 +48,15 @@ public class RouteConfig extends Config implements Config.Reference
         String exit,
         List<ConditionConfig> when,
         WithConfig with,
-        List<GuardedConfig> guarded)
+        List<GuardedConfig> guarded,
+        List<LimitedConfig> limited)
     {
         this.order = order;
         this.exit = exit;
         this.when = requireNonNull(when);
         this.with = with;
         this.guarded = requireNonNull(guarded);
+        this.limited = requireNonNull(limited);
     }
 
     @Override

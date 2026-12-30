@@ -29,6 +29,7 @@ public final class TestRouteConfig
     public final long id;
     public final List<ConditionConfig> when;
     public final List<GuardedConfig> guarded;
+    public final RouteConfig config;
 
     private final LongObjectPredicate<UnaryOperator<String>> authorized;
 
@@ -38,6 +39,7 @@ public final class TestRouteConfig
         this.id = route.id;
         this.when = route.when;
         this.guarded = route.guarded;
+        this.config = route;
         this.authorized = route.authorized;
     }
 

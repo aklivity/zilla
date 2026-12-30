@@ -103,6 +103,7 @@ import io.aklivity.zilla.config.engine.EngineConfigWriter;
 import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.config.engine.ModelConfig;
 import io.aklivity.zilla.config.engine.NamespaceConfig;
+import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.config.engine.RouterConfig;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
@@ -180,6 +181,10 @@ import io.aklivity.zilla.runtime.engine.internal.types.stream.RedirectFW;
 import io.aklivity.zilla.runtime.engine.internal.types.stream.ResetFW;
 import io.aklivity.zilla.runtime.engine.internal.types.stream.SignalFW;
 import io.aklivity.zilla.runtime.engine.internal.types.stream.WindowFW;
+import io.aklivity.zilla.runtime.engine.limit.Limit;
+import io.aklivity.zilla.runtime.engine.limit.LimitContext;
+import io.aklivity.zilla.runtime.engine.limit.LimitHandler;
+import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 import io.aklivity.zilla.runtime.engine.metrics.Collector;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.metrics.MetricContext;
@@ -239,6 +244,7 @@ public class EngineWorker implements EngineContext, Agent
     private final Collection<Model> models;
     private final Collection<MetricGroup> metricGroups;
     private final Collection<Store> stores;
+    private final Collection<Limit> limits;
     private final Collector collector;
     private final Consumer<NamespaceConfig> process;
     private final Map<String, MetricGroup> metricGroupsByName;
@@ -343,6 +349,7 @@ public class EngineWorker implements EngineContext, Agent
         Collection<Model> models,
         Collection<MetricGroup> metricGroups,
         Collection<Store> stores,
+        Collection<Limit> limits,
         Router router,
         byte nodeId,
         RouterConfig routerConfig,
@@ -495,6 +502,7 @@ public class EngineWorker implements EngineContext, Agent
         this.models = models;
         this.metricGroups = metricGroups;
         this.stores = stores;
+        this.limits = limits;
         this.collector = collector;
         this.process = process;
 
@@ -956,6 +964,21 @@ public class EngineWorker implements EngineContext, Agent
     }
 
     @Override
+    public RouteLimiter supplyLimiter(
+        long bindingId,
+        RouteConfig route)
+    {
+        return route.limited.isEmpty() ? null : new EngineRouteLimiter(this::supplyLimit, bindingId, route);
+    }
+
+    private LimitHandler supplyLimit(
+        long limitId)
+    {
+        LimitRegistry limit = registry.resolveLimit(limitId);
+        return limit != null ? limit.handler() : null;
+    }
+
+    @Override
     public VaultHandler supplyVault(
         long vaultId)
     {
@@ -1274,6 +1297,9 @@ public class EngineWorker implements EngineContext, Agent
         Map<String, StoreContext> storesByType = stores.stream()
             .collect(toMap(Store::name, s -> s.supply(this), (a, b) -> a, LinkedHashMap::new));
 
+        Map<String, LimitContext> limitsByType = limits.stream()
+            .collect(toMap(Limit::name, l -> l.supply(this), (a, b) -> a, LinkedHashMap::new));
+
         this.modelsByType = models.stream()
             .collect(toMap(Model::name, m -> m.supply(this), (a, b) -> a, LinkedHashMap::new));
 
@@ -1295,13 +1321,15 @@ public class EngineWorker implements EngineContext, Agent
         closeOnClose(embeddingsByType.values());
         closeOnClose(classifiersByType.values());
         closeOnClose(storesByType.values());
+        closeOnClose(limitsByType.values());
         closeOnClose(modelsByType.values());
         closeOnClose(metricsByName.values());
 
         this.registry = new EngineRegistry(
                 bindingsByType::get, guardsByType::get, vaultsByType::get, catalogsByType::get, embeddingsByType::get,
                 classifiersByType::get,
-                metricsByName::get, exportersByType::get, storesByType::get, router::supplyLabelId, this::onExporterAttached,
+                metricsByName::get, exportersByType::get, storesByType::get,
+                limitsByType::get, router::supplyLabelId, this::onExporterAttached,
                 this::onExporterDetached, this::supplyMetricWriter, this::detachStreams, collector, process);
 
         if (!readonly)

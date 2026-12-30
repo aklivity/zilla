@@ -36,6 +36,7 @@ public final class EngineInfo
     private final Map<String, VaultInfo> vaults;
     private final Map<String, ExporterInfo> exporters;
     private final Map<String, StoreInfo> stores;
+    private final Map<String, LimitInfo> limits;
     private final Map<String, ModelInfo> models;
     private final Map<String, MetricGroupInfo> metrics;
 
@@ -49,6 +50,7 @@ public final class EngineInfo
         this.vaults = TypedInfoFactory.vaults();
         this.exporters = TypedInfoFactory.exporters();
         this.stores = TypedInfoFactory.stores();
+        this.limits = TypedInfoFactory.limits();
         this.models = TypedInfoFactory.models();
         this.metrics = TypedInfoFactory.metrics();
     }
@@ -79,6 +81,7 @@ public final class EngineInfo
         patches.addAll(vaults.values().stream().map(VaultInfo::schema).filter(Objects::nonNull).collect(toList()));
         patches.addAll(exporters.values().stream().map(ExporterInfo::schema).filter(Objects::nonNull).collect(toList()));
         patches.addAll(stores.values().stream().map(StoreInfo::schema).filter(Objects::nonNull).collect(toList()));
+        patches.addAll(limits.values().stream().map(LimitInfo::schema).filter(Objects::nonNull).collect(toList()));
         patches.addAll(models.values().stream().map(ModelInfo::schema).filter(Objects::nonNull).collect(toList()));
         patches.addAll(models.values().stream()
             .flatMap(model -> model.extensions().stream())
@@ -129,6 +132,11 @@ public final class EngineInfo
         return stores.values();
     }
 
+    public Collection<LimitInfo> limits()
+    {
+        return limits.values();
+    }
+
     public ModelInfo model(
         String type)
     {
@@ -175,6 +183,11 @@ public final class EngineInfo
         private static Map<String, StoreInfo> stores()
         {
             return instantiate(load(StoreInfo.class), map -> map);
+        }
+
+        private static Map<String, LimitInfo> limits()
+        {
+            return instantiate(load(LimitInfo.class), map -> map);
         }
 
         private static Map<String, ModelInfo> models()

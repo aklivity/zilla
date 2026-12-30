@@ -70,6 +70,19 @@
             },
             "additionalProperties": false
         },
+        "limits":
+        {
+            "title": "Limits",
+            "type": "object",
+            "patternProperties":
+            {
+                "^[a-zA-Z]+[a-zA-Z0-9\\._\\-]*$":
+                {
+                    "$ref": "#/$defs/limit"
+                }
+            },
+            "additionalProperties": false
+        },
         "stores":
         {
             "title": "Stores",
@@ -235,6 +248,82 @@
             "allOf":
             [
             ]
+        },
+        "cost":
+        {
+            "title": "Cost",
+            "type": "object",
+            "properties":
+            {
+                "measure":
+                {
+                    "title": "Measure",
+                    "type": "string",
+                    "enum":
+                    [
+                        "count",
+                        "bytes"
+                    ]
+                },
+                "per":
+                {
+                    "title": "Per",
+                    "oneOf":
+                    [
+                        {
+                            "type": "integer",
+                            "minimum": 1
+                        },
+                        {
+                            "type": "string",
+                            "pattern": "^[1-9]\\d*(B|kB|MB|GB|TB|KiB|MiB|GiB|TiB)?$"
+                        }
+                    ]
+                },
+                "weight":
+                {
+                    "title": "Weight",
+                    "type": "integer",
+                    "minimum": 1
+                }
+            },
+            "additionalProperties": false
+        },
+        "limitable":
+        {
+            "title": "Binding types with limited routes",
+            "type": "string",
+            "enum": []
+        },
+        "limit":
+        {
+            "title": "Limit",
+            "type": "object",
+            "properties":
+            {
+                "type":
+                {
+                    "title": "Type",
+                    "type": "string",
+                    "enum": []
+                },
+                "store":
+                {
+                    "title": "Store",
+                    "type": "string"
+                },
+                "options":
+                {
+                    "title": "Options",
+                    "type": "object"
+                }
+            },
+            "additionalProperties": false,
+            "required":
+            [
+                "type"
+            ],
+            "allOf": []
         },
         "telemetry":
         {
@@ -548,6 +637,42 @@
                                         }
                                     }
                                 }
+                            },
+                            "limited":
+                            {
+                                "title": "Limited",
+                                "type": "object",
+                                "patternProperties":
+                                {
+                                    "^[a-zA-Z]+[a-zA-Z0-9\\._\\-]*$":
+                                    {
+                                        "title": "Limit",
+                                        "type": "object",
+                                        "properties":
+                                        {
+                                            "cost":
+                                            {
+                                                "title": "Cost",
+                                                "oneOf":
+                                                [
+                                                    {
+                                                        "$ref": "#/$defs/cost"
+                                                    },
+                                                    {
+                                                        "type": "array",
+                                                        "items":
+                                                        {
+                                                            "$ref": "#/$defs/cost"
+                                                        },
+                                                        "minItems": 1
+                                                    }
+                                                ]
+                                            }
+                                        },
+                                        "additionalProperties": false
+                                    }
+                                },
+                                "additionalProperties": false
                             }
                         },
                         "additionalProperties": false
@@ -639,6 +764,37 @@
             ],
             "allOf":
             [
+                {
+                    "if":
+                    {
+                        "properties":
+                        {
+                            "type":
+                            {
+                                "not":
+                                {
+                                    "$ref": "#/$defs/limitable"
+                                }
+                            }
+                        }
+                    },
+                    "then":
+                    {
+                        "properties":
+                        {
+                            "routes":
+                            {
+                                "items":
+                                {
+                                    "properties":
+                                    {
+                                        "limited": false
+                                    }
+                                }
+                            }
+                        }
+                    }
+                }
             ]
         },
         "binding-ext":

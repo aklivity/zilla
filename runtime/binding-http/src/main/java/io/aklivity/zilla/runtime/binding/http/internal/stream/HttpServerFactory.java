@@ -49,12 +49,15 @@ import static java.util.concurrent.TimeUnit.SECONDS;
 
 import java.net.URI;
 import java.time.Clock;
+import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.ArrayList;
 import java.util.Base64;
 import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
+import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -104,8 +107,10 @@ import io.aklivity.zilla.runtime.binding.http.internal.codec.Http2SettingsFW;
 import io.aklivity.zilla.runtime.binding.http.internal.codec.Http2WindowUpdateFW;
 import io.aklivity.zilla.runtime.binding.http.internal.codec.HttpSseEventFW;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpAccessControlResolver;
+import io.aklivity.zilla.runtime.binding.http.internal.config.HttpAdmission;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpBindingConfig;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpModel;
+import io.aklivity.zilla.runtime.binding.http.internal.config.HttpPermit;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpRequestType;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpRouteAffinity;
 import io.aklivity.zilla.runtime.binding.http.internal.config.HttpRouteConfig;
@@ -154,6 +159,7 @@ import io.aklivity.zilla.runtime.engine.budget.BudgetDebit;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.limit.LimitKind;
 
 public final class HttpServerFactory implements HttpStreamFactory
 {
@@ -300,6 +306,9 @@ public final class HttpServerFactory implements HttpStreamFactory
     private static final String16FW STATUS_400 = new String16FW("400");
     private static final String16FW STATUS_401 = new String16FW("401");
     private static final String16FW STATUS_403 = new String16FW("403");
+    private static final String16FW STATUS_429 = new String16FW("429");
+    private static final String8FW HEADER_RETRY_AFTER = new String8FW("retry-after");
+    private static final String16FW CONTENT_TYPE_JSON = new String16FW("application/json");
     private static final String16FW STATUS_404 = new String16FW("404");
     private static final String16FW STATUS_500 = new String16FW("500");
     private static final String16FW STATUS_502 = new String16FW("502");
@@ -526,6 +535,7 @@ public final class HttpServerFactory implements HttpStreamFactory
     private final HttpChallengeExFW.Builder challengeExRW = new HttpChallengeExFW.Builder();
 
     private final HttpServerDecoder decodeHeaders = this::decodeHeaders;
+    private final HttpServerDecoder decodeAwaitingAdmission = this::decodeAwaitingAdmission;
     private final HttpServerDecoder decodeHeadersOnly = this::decodeHeadersOnly;
     private final HttpServerDecoder decodeChunkHeader = this::decodeChunkHeader;
     private final HttpServerDecoder decodeChunkBody = this::decodeChunkBody;
@@ -1247,7 +1257,10 @@ public final class HttpServerFactory implements HttpStreamFactory
 
                 HttpBindingConfig binding = server.binding;
                 GuardHandler guard = server.guard;
-                event.requestAccepted(traceId, server.routedId, guard, authorization, beginEx.headers());
+                if (server.admission == null)
+                {
+                    event.requestAccepted(traceId, server.routedId, guard, authorization, beginEx.headers());
+                }
 
                 if (isUpgradeH2c(server))
                 {
@@ -1290,7 +1303,14 @@ public final class HttpServerFactory implements HttpStreamFactory
                             }
                         }
 
-                        HttpRouteConfig route = binding.resolve(exchangeAuth, headers::get);
+                        final HttpAdmission admission = server.admission != null ? server.admission : binding.newAdmission();
+                        final HttpRouteConfig route =
+                            server.resolveRoute(traceId, authorization, budgetId, exchangeAuth, headers::get, admission);
+                        if (server.admission != null)
+                        {
+                            return offset;
+                        }
+
                         if (route != null)
                         {
                             Map<String8FW, String16FW> overrides = route.overrides();
@@ -1323,6 +1343,12 @@ public final class HttpServerFactory implements HttpStreamFactory
                             {
                                 error = response400;
                             }
+
+                            server.onAdmitted(admission, headersValid);
+                        }
+                        else if (admission != null && admission.refused())
+                        {
+                            error = responseLimited(admission);
                         }
                         else
                         {
@@ -1346,6 +1372,65 @@ public final class HttpServerFactory implements HttpStreamFactory
         }
 
         return error == null && endOfHeadersAt != -1 ? endOfHeadersAt : offset;
+    }
+
+    private int decodeAwaitingAdmission(
+        HttpServer server,
+        long traceId,
+        long authorization,
+        long budgetId,
+        int reserved,
+        DirectBufferEx buffer,
+        int offset,
+        int limit)
+    {
+        return offset;
+    }
+
+    private DirectBufferEx responseLimited(
+        HttpAdmission admission)
+    {
+        final byte[] body = limitedBody(admission);
+        final StringBuilder response = new StringBuilder("HTTP/1.1 429 Too Many Requests\r\n");
+
+        final String16FW serverHeader = config.serverHeader();
+        if (serverHeader != null)
+        {
+            response.append("Server: ").append(serverHeader.asString()).append("\r\n");
+        }
+
+        final long retryAfter = retryAfterSeconds(admission);
+        if (retryAfter > 0L)
+        {
+            response.append("Retry-After: ").append(retryAfter).append("\r\n");
+        }
+
+        response.append("Content-Type: application/json\r\n")
+            .append("Content-Length: ").append(body.length).append("\r\n")
+            .append("Connection: close\r\n\r\n")
+            .append(new String(body, UTF_8));
+
+        return new UnsafeBufferEx(response.toString().getBytes(UTF_8));
+    }
+
+    private long retryAfterSeconds(
+        HttpAdmission admission)
+    {
+        final long retryAt = admission.retryAt();
+        return retryAt > 0L ? Math.max(1L, Math.floorDiv(retryAt - clock.millis() + 999L, 1000L)) : 0L;
+    }
+
+    private static byte[] limitedBody(
+        HttpAdmission admission)
+    {
+        final String error = admission.refusedBy() == LimitKind.QUOTA ? "quota_exceeded" : "rate_limited";
+        final long retryAt = admission.retryAt();
+        final String body = retryAt > 0L
+            ? "{\"error\":\"%s\",\"resetAt\":\"%s\"}".formatted(error,
+                Instant.ofEpochMilli(retryAt).truncatedTo(ChronoUnit.SECONDS))
+            : "{\"error\":\"%s\"}".formatted(error);
+
+        return body.getBytes(UTF_8);
     }
 
     private boolean isCorsRequestAllowed(
@@ -2177,6 +2262,8 @@ public final class HttpServerFactory implements HttpStreamFactory
         private int decodableContentLength;
 
         private HttpExchange exchange;
+        private HttpAdmission admission;
+        private HttpPermit permit;
         private  int state;
         private long initialSeq;
         private long initialAck;
@@ -2416,6 +2503,8 @@ public final class HttpServerFactory implements HttpStreamFactory
         private void onNetworkAbort(
             AbortFW abort)
         {
+            cleanupAdmission();
+
             final long sequence = abort.sequence();
             final long acknowledge = abort.acknowledge();
             final long traceId = abort.traceId();
@@ -2448,6 +2537,8 @@ public final class HttpServerFactory implements HttpStreamFactory
         private void onNetworkReset(
             ResetFW reset)
         {
+            cleanupAdmission();
+
             final long traceId = reset.traceId();
             final long authorization = reset.authorization();
             state = StreamState.closeReply(state);
@@ -2743,6 +2834,77 @@ public final class HttpServerFactory implements HttpStreamFactory
             }
         }
 
+        private HttpRouteConfig resolveRoute(
+            long traceId,
+            long authorization,
+            long budgetId,
+            long exchangeAuth,
+            Function<String, String> headerByName,
+            HttpAdmission current)
+        {
+            final HttpRouteConfig route = current != null
+                ? binding.resolve(traceId, exchangeAuth, headerByName, current)
+                : binding.resolve(exchangeAuth, headerByName);
+            admission = null;
+
+            if (current != null && current.pending())
+            {
+                // leave the request undecoded until the limits answer
+                admission = current;
+                decoder = decodeAwaitingAdmission;
+                current.acquire(traceId, exchangeAuth, () -> onAdmission(traceId, authorization, budgetId));
+            }
+
+            return route;
+        }
+
+        private void onAdmission(
+            long traceId,
+            long authorization,
+            long budgetId)
+        {
+            decoder = decodeHeaders;
+            decodeNetworkIfBuffered(traceId, authorization, budgetId);
+        }
+
+        private void onAdmitted(
+            HttpAdmission current,
+            boolean accepted)
+        {
+            final HttpPermit admitted = current != null ? current.permit() : null;
+            if (admitted != null)
+            {
+                if (accepted)
+                {
+                    permit = admitted;
+                }
+                else
+                {
+                    admitted.cancel();
+                }
+            }
+        }
+
+        private void releasePermit()
+        {
+            if (permit != null)
+            {
+                permit.release();
+                permit = null;
+            }
+        }
+
+        private void cleanupAdmission()
+        {
+            if (admission != null)
+            {
+                admission.close();
+                admission = null;
+            }
+
+            releasePermit();
+        }
+
         private void decodeNetworkIfBuffered(
             long traceId,
             long authorization,
@@ -2972,6 +3134,11 @@ public final class HttpServerFactory implements HttpStreamFactory
             else
             {
                 result = exchange.doRequestData(traceId, budgetId, flags, buffer, offset, limit, extension);
+
+                if (permit != null)
+                {
+                    permit.transferred(result - offset);
+                }
                 if (result < 0)
                 {
                     onDecodeBodyInvalid(traceId, authorization, ERROR_400_BAD_REQUEST);
@@ -2994,6 +3161,7 @@ public final class HttpServerFactory implements HttpStreamFactory
                 if (exchange.requestState == HttpExchangeState.CLOSED &&
                     exchange.responseState == HttpExchangeState.CLOSED)
                 {
+                    releasePermit();
                     exchange = null;
                 }
             }
@@ -3146,6 +3314,7 @@ public final class HttpServerFactory implements HttpStreamFactory
                 if (exchange.requestState == HttpExchangeState.CLOSED &&
                     exchange.responseState == HttpExchangeState.CLOSED)
                 {
+                    releasePermit();
                     this.exchange = null;
                 }
 
@@ -3456,6 +3625,7 @@ public final class HttpServerFactory implements HttpStreamFactory
             if (exchange.requestState == HttpExchangeState.CLOSED &&
                 exchange.responseState == HttpExchangeState.CLOSED)
             {
+                releasePermit();
                 this.exchange = null;
             }
         }
@@ -3464,6 +3634,8 @@ public final class HttpServerFactory implements HttpStreamFactory
             long traceId,
             long authorization)
         {
+            cleanupAdmission();
+
             doNetworkReset(traceId, authorization);
             doNetworkAbort(traceId, authorization);
 
@@ -3471,6 +3643,7 @@ public final class HttpServerFactory implements HttpStreamFactory
             {
                 exchange.onNetworkAbort(traceId);
                 exchange.onNetworkReset(traceId);
+                releasePermit();
                 exchange = null;
             }
         }
@@ -3765,6 +3938,7 @@ public final class HttpServerFactory implements HttpStreamFactory
                     doResponseReset(traceId);
                     doEncodeHeaders(this, traceId, sessionId, 0L, headers500);
                     requestState = HttpExchangeState.CLOSED;
+                    HttpServer.this.releasePermit();
                     HttpServer.this.exchange = null;
                     return;
                 }
@@ -3859,6 +4033,7 @@ public final class HttpServerFactory implements HttpStreamFactory
                 if (this.requestState == HttpExchangeState.CLOSED &&
                     this.responseState == HttpExchangeState.CLOSED)
                 {
+                    releasePermit();
                     exchange = null;
                     decodeNetworkIfBuffered(traceId, authorization, 0L);
                 }
@@ -4018,6 +4193,11 @@ public final class HttpServerFactory implements HttpStreamFactory
                     final long budgetId = data.budgetId();
                     final int reserved = data.reserved();
                     final OctetsFW payload = data.payload();
+
+                    if (HttpServer.this.permit != null)
+                    {
+                        HttpServer.this.permit.transferred(data.length());
+                    }
 
                     responseRemaining -= Math.max(data.length(), 0);
                     assert responseRemaining >= 0;
@@ -4964,6 +5144,7 @@ public final class HttpServerFactory implements HttpStreamFactory
 
     private final class Http2Server
     {
+        private HttpAdmission admission;
         private final Http2Settings localSettings;
         private final Http2Settings remoteSettings;
         private final HpackContext decodeContext;
@@ -5196,6 +5377,12 @@ public final class HttpServerFactory implements HttpStreamFactory
         private void onNetworkEnd(
             EndFW end)
         {
+            if (admission != null)
+            {
+                admission.close();
+                admission = null;
+            }
+
             final long sequence = end.sequence();
             final long acknowledge = end.acknowledge();
 
@@ -5271,6 +5458,12 @@ public final class HttpServerFactory implements HttpStreamFactory
         private void onNetworkAbort(
             AbortFW abort)
         {
+            if (admission != null)
+            {
+                admission.close();
+                admission = null;
+            }
+
             final long sequence = abort.sequence();
             final long acknowledge = abort.acknowledge();
             final long traceId = abort.traceId();
@@ -5298,6 +5491,12 @@ public final class HttpServerFactory implements HttpStreamFactory
         private void onNetworkReset(
             ResetFW reset)
         {
+            if (admission != null)
+            {
+                admission.close();
+                admission = null;
+            }
+
             final long traceId = reset.traceId();
             final long authorization = reset.authorization();
             state = StreamState.closeReply(state);
@@ -5824,7 +6023,7 @@ public final class HttpServerFactory implements HttpStreamFactory
         {
             Http2ServerDecoder previous = null;
             int progress = offset;
-            while (progress <= limit && previous != decoder)
+            while (progress <= limit && previous != decoder && admission == null)
             {
                 previous = decoder;
                 progress = decoder.decode(this, traceId, authorization, budgetId, buffer, progress, limit);
@@ -6227,8 +6426,28 @@ public final class HttpServerFactory implements HttpStreamFactory
                         }
                     }
 
-                    final HttpRouteConfig route = binding.resolve(exchangeAuth, headers::get);
-                    if (route == null)
+                    final HttpAdmission admission = this.admission != null ? this.admission : binding.newAdmission();
+                    final HttpRouteConfig route = admission != null
+                        ? binding.resolve(traceId, exchangeAuth, headers::get, admission)
+                        : binding.resolve(exchangeAuth, headers::get);
+                    this.admission = null;
+
+                    if (admission != null && admission.pending())
+                    {
+                        // hold back further frames until the limits answer
+                        this.admission = admission;
+                        final Map<String, String> retained = new LinkedHashMap<>(headers);
+                        admission.acquire(traceId, exchangeAuth, () ->
+                        {
+                            onDecodeRequest(traceId, authorization, streamId, retained, contentLength, upgraded, endRequest);
+                            decodeNetworkIfNecessary(traceId);
+                        });
+                    }
+                    else if (route == null && admission != null && admission.refused())
+                    {
+                        doEncodeLimited(traceId, authorization, streamId, admission);
+                    }
+                    else if (route == null)
                     {
                         Array32FW<HttpHeaderFW> headers40x =
                             guard != null && (exchangeAuth & MASK_AUTHORIZED) == 0
@@ -6270,6 +6489,7 @@ public final class HttpServerFactory implements HttpStreamFactory
                         boolean headersValid = transformedBeginEx != null;
                         if (headersValid)
                         {
+                            exchange.permit = admission != null ? admission.permit() : null;
                             exchange.doRequestBegin(traceId, transformedBeginEx);
                             if (endRequest)
                             {
@@ -6278,6 +6498,10 @@ public final class HttpServerFactory implements HttpStreamFactory
                         }
                         else
                         {
+                            if (admission != null)
+                            {
+                                admission.close();
+                            }
                             doEncodeHeaders(traceId, authorization, streamId, headers400, true);
                         }
                     }
@@ -6812,6 +7036,41 @@ public final class HttpServerFactory implements HttpStreamFactory
             doNetworkData(traceId, authorization, 0L, reserved, frameBuffer, 0, frameOffset);
         }
 
+        private void doEncodeLimited(
+            long traceId,
+            long authorization,
+            int streamId,
+            HttpAdmission admission)
+        {
+            final byte[] body = limitedBody(admission);
+            final long retryAfter = retryAfterSeconds(admission);
+
+            final Array32FW.Builder<HttpHeaderFW.Builder, HttpHeaderFW> headers = headersRW
+                .wrap(extBuffer, 0, extBuffer.capacity())
+                .item(h -> h.name(HEADER_STATUS).value(STATUS_429));
+
+            final String16FW serverHeader = config.serverHeader();
+            if (serverHeader != null)
+            {
+                headers.item(h -> h.name(HEADER_SERVER).value(serverHeader));
+            }
+
+            if (retryAfter > 0L)
+            {
+                headers.item(h -> h.name(HEADER_RETRY_AFTER).value(Long.toString(retryAfter)));
+            }
+
+            headers.item(h -> h.name(HEADER_CONTENT_TYPE).value(CONTENT_TYPE_JSON));
+            headers.item(h -> h.name(HEADER_CONTENT_LENGTH).value(Integer.toString(body.length)));
+
+            doEncodeHeaders(traceId, authorization, streamId, headers.build(), false);
+
+            // counted against the connection window, as the peer will credit it back
+            remoteSharedBudget -= body.length;
+            doEncodeData(traceId, authorization, COMPLETE, 0L, body.length + replyPad, streamId,
+                new OctetsFW().wrap(new UnsafeBufferEx(body), 0, body.length), true);
+        }
+
         private void doEncodeTrailers(
             long traceId,
             long authorization,
@@ -6911,6 +7170,12 @@ public final class HttpServerFactory implements HttpStreamFactory
             long traceId,
             long authorization)
         {
+            if (admission != null)
+            {
+                admission.close();
+                admission = null;
+            }
+
             cleanup(traceId, authorization, this::doNetworkResetAndAbort);
         }
 
@@ -6961,6 +7226,7 @@ public final class HttpServerFactory implements HttpStreamFactory
 
         private final class Http2Exchange
         {
+            private HttpPermit permit;
             private final long originId;
             private long routedId;
             private final long traceId;
@@ -7099,6 +7365,11 @@ public final class HttpServerFactory implements HttpStreamFactory
                         doData(application, originId, routedId, requestId, requestSeq, requestAck, state, requestMax,
                             traceId, sessionId, requestBud, reserved, buffer, 0, length, EMPTY_OCTETS);
                         contentObserved += length;
+
+                        if (permit != null)
+                        {
+                            permit.transferred(length);
+                        }
 
                         requestSeq += reserved;
                         assert requestSeq <= requestAck + requestMax;
@@ -7575,6 +7846,11 @@ public final class HttpServerFactory implements HttpStreamFactory
                 }
                 else
                 {
+                    if (permit != null)
+                    {
+                        permit.transferred(data.length());
+                    }
+
                     final int flags = data.flags();
                     final OctetsFW dataPayload =
                         validateEvent(eventModel, routedId, traceId, authorization, flags, data.payload());
@@ -7812,6 +8088,11 @@ public final class HttpServerFactory implements HttpStreamFactory
             {
                 if (StreamState.closed(state))
                 {
+                    if (permit != null)
+                    {
+                        permit.release();
+                        permit = null;
+                    }
                     streams.remove(streamId);
                     streamsActive[streamId & 0x01]--;
                 }

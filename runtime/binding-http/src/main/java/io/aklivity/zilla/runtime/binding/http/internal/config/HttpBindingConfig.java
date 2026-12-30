@@ -79,6 +79,7 @@ public final class HttpBindingConfig
     public final HttpOptionsConfig options;
     public final KindConfig kind;
     public final List<HttpRouteConfig> routes;
+    private final boolean limited;
     public final ToLongFunction<String> resolveId;
     public final Function<Function<String, String>, String> credentials;
     public final GuardHandler guard;
@@ -101,8 +102,9 @@ public final class HttpBindingConfig
         this.options = HttpOptionsConfig.class.cast(binding.options);
         this.overrides = new HttpOverridesResolver(options != null ? options.overrides : null).overrides;
         this.routes = binding.routes.stream().map(route ->
-            new HttpRouteConfig(context, route, overrides))
+            new HttpRouteConfig(context, binding.id, route, overrides))
             .collect(toList());
+        this.limited = routes.stream().anyMatch(r -> r.limiter() != null);
         this.accessResolver = options != null && options.access != null
             ? new HttpAccessControlResolver(options.access)
             : DEFAULT_ACCESS_CONTROL_RESOLVER;
@@ -115,6 +117,32 @@ public final class HttpBindingConfig
         this.injectCookie = authorization != null ? asInjectCookie(authorization.credentials) : DEFAULT_INJECT;
         this.injectQuery = authorization != null ? asInjectQuery(authorization.credentials) : DEFAULT_INJECT;
         this.requests = createRequestTypes(context::supplyModel, modelBuffer);
+    }
+
+    public HttpAdmission newAdmission()
+    {
+        return limited ? new HttpAdmission() : null;
+    }
+
+    public HttpRouteConfig resolve(
+        long traceId,
+        long authorization,
+        Function<String, String> headerByName,
+        HttpAdmission admission)
+    {
+        HttpRouteConfig resolved = null;
+
+        for (int index = 0; resolved == null && !admission.pending() && index < routes.size(); index++)
+        {
+            final HttpRouteConfig route = routes.get(index);
+            if (route.authorized(authorization, headerByName) && route.matches(headerByName) &&
+                (route.limiter() == null || admission.admit(route, traceId, authorization)))
+            {
+                resolved = route;
+            }
+        }
+
+        return resolved;
     }
 
     public HttpRouteConfig resolve(

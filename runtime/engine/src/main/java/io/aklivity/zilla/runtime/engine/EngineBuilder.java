@@ -37,6 +37,8 @@ import io.aklivity.zilla.runtime.engine.exporter.Exporter;
 import io.aklivity.zilla.runtime.engine.exporter.ExporterFactory;
 import io.aklivity.zilla.runtime.engine.guard.Guard;
 import io.aklivity.zilla.runtime.engine.guard.GuardFactory;
+import io.aklivity.zilla.runtime.engine.limit.Limit;
+import io.aklivity.zilla.runtime.engine.limit.LimitFactory;
 import io.aklivity.zilla.runtime.engine.metrics.MetricGroup;
 import io.aklivity.zilla.runtime.engine.metrics.MetricGroupFactory;
 import io.aklivity.zilla.runtime.engine.model.Model;
@@ -163,6 +165,14 @@ public class EngineBuilder
             models.add(model);
         }
 
+        final Set<Limit> limits = new LinkedHashSet<>();
+        final LimitFactory limitFactory = LimitFactory.instantiate();
+        for (String name : limitFactory.names())
+        {
+            Limit limit = limitFactory.create(name, config);
+            limits.add(limit);
+        }
+
         final Set<Store> stores = new LinkedHashSet<>();
         final StoreFactory storeFactory = StoreFactory.instantiate();
         for (String name : storeFactory.names())
@@ -183,6 +193,7 @@ public class EngineBuilder
         };
 
         return new Engine(config, bindings, exporters, guards, metricGroups, vaults,
-                catalogs, embeddings, classifiers, models, stores, eventFormatterFactory, onError, affinities, readonly);
+                catalogs, embeddings, classifiers, models, stores, limits,
+                eventFormatterFactory, onError, affinities, readonly);
     }
 }

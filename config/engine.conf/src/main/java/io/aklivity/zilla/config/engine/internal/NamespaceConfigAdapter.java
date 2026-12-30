@@ -19,6 +19,7 @@ import static io.aklivity.zilla.config.engine.NamespaceConfigBuilder.CATALOGS_DE
 import static io.aklivity.zilla.config.engine.NamespaceConfigBuilder.CLASSIFIERS_DEFAULT;
 import static io.aklivity.zilla.config.engine.NamespaceConfigBuilder.EMBEDDINGS_DEFAULT;
 import static io.aklivity.zilla.config.engine.NamespaceConfigBuilder.GUARDS_DEFAULT;
+import static io.aklivity.zilla.config.engine.NamespaceConfigBuilder.LIMITS_DEFAULT;
 import static io.aklivity.zilla.config.engine.NamespaceConfigBuilder.STORES_DEFAULT;
 import static io.aklivity.zilla.config.engine.NamespaceConfigBuilder.TELEMETRY_DEFAULT;
 import static io.aklivity.zilla.config.engine.NamespaceConfigBuilder.VAULTS_DEFAULT;
@@ -43,6 +44,8 @@ import io.aklivity.zilla.config.engine.EmbeddingInfo;
 import io.aklivity.zilla.config.engine.EngineInfo;
 import io.aklivity.zilla.config.engine.GuardConfig;
 import io.aklivity.zilla.config.engine.GuardInfo;
+import io.aklivity.zilla.config.engine.LimitConfig;
+import io.aklivity.zilla.config.engine.LimitInfo;
 import io.aklivity.zilla.config.engine.NamespaceConfig;
 import io.aklivity.zilla.config.engine.NamespaceConfigBuilder;
 import io.aklivity.zilla.config.engine.StoreConfig;
@@ -62,6 +65,7 @@ public class NamespaceConfigAdapter extends ConfigAdapter<NamespaceConfig, JsonO
     private static final String GUARDS_NAME = "guards";
     private static final String VAULTS_NAME = "vaults";
     private static final String STORES_NAME = "stores";
+    private static final String LIMITS_NAME = "limits";
 
     private final TelemetryConfigAdapter telemetry;
     private final Map<String, BindingConfigAdapter> bindingsByType;
@@ -71,6 +75,7 @@ public class NamespaceConfigAdapter extends ConfigAdapter<NamespaceConfig, JsonO
     private final Map<String, EmbeddingConfigAdapter> embeddingsByType;
     private final Map<String, ClassifierConfigAdapter> classifiersByType;
     private final Map<String, StoreConfigAdapter> storesByType;
+    private final Map<String, LimitConfigAdapter> limitsByType;
 
     public NamespaceConfigAdapter(
         EngineInfo info)
@@ -83,6 +88,7 @@ public class NamespaceConfigAdapter extends ConfigAdapter<NamespaceConfig, JsonO
         embeddingsByType = info.embeddings().stream().collect(toMap(EmbeddingInfo::type, EmbeddingConfigAdapter::new));
         classifiersByType = info.classifiers().stream().collect(toMap(ClassifierInfo::type, ClassifierConfigAdapter::new));
         storesByType = info.stores().stream().collect(toMap(StoreInfo::type, StoreConfigAdapter::new));
+        limitsByType = info.limits().stream().collect(toMap(LimitInfo::type, LimitConfigAdapter::new));
     }
 
     @Override
@@ -175,6 +181,18 @@ public class NamespaceConfigAdapter extends ConfigAdapter<NamespaceConfig, JsonO
                 stores.add(s.name, adapter.adaptToJson(s));
             }
             object.add(STORES_NAME, stores);
+        }
+
+        if (!LIMITS_DEFAULT.equals(config.limits))
+        {
+            JsonObjectBuilder limits = Json.createObjectBuilder();
+            for (LimitConfig l : config.limits)
+            {
+                LimitConfigAdapter adapter = limitsByType.get(l.type);
+                assert adapter != null : "unrecognized limit type: " + l.type;
+                limits.add(l.name, adapter.adaptToJson(l));
+            }
+            object.add(LIMITS_NAME, limits);
         }
 
         if (!TELEMETRY_DEFAULT.equals(config.telemetry))
@@ -303,6 +321,21 @@ public class NamespaceConfigAdapter extends ConfigAdapter<NamespaceConfig, JsonO
                 assert adapter != null : "unrecognized store type: " + type;
 
                 builder.store(adapter.adaptFromJson(namespace, name, value));
+            }
+        }
+
+        if (object.containsKey(LIMITS_NAME))
+        {
+            for (Map.Entry<String, JsonValue> entry : object.getJsonObject(LIMITS_NAME).entrySet())
+            {
+                String name = entry.getKey();
+                JsonObject value = entry.getValue().asJsonObject();
+
+                String type = value.getString(TYPE_NAME);
+                LimitConfigAdapter adapter = limitsByType.get(type);
+                assert adapter != null : "unrecognized limit type: " + type;
+
+                builder.limit(adapter.adaptFromJson(namespace, name, value));
             }
         }
 

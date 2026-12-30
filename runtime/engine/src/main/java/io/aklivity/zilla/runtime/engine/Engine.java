@@ -88,6 +88,7 @@ import io.aklivity.zilla.runtime.engine.internal.registry.EngineBoss;
 import io.aklivity.zilla.runtime.engine.internal.registry.EngineManager;
 import io.aklivity.zilla.runtime.engine.internal.registry.EngineWorker;
 import io.aklivity.zilla.runtime.engine.internal.registry.EngineWorkerExts;
+import io.aklivity.zilla.runtime.engine.limit.Limit;
 import io.aklivity.zilla.runtime.engine.metrics.Collector;
 import io.aklivity.zilla.runtime.engine.metrics.MetricGroup;
 import io.aklivity.zilla.runtime.engine.model.Model;
@@ -137,6 +138,7 @@ public final class Engine implements Collector, AutoCloseable
         Collection<Classifier> classifiers,
         Collection<Model> models,
         Collection<Store> stores,
+        Collection<Limit> limits,
         EventFormatterFactory eventFormatterFactory,
         ErrorHandler errorHandler,
         Collection<EngineAffinity> affinities,
@@ -242,7 +244,8 @@ public final class Engine implements Collector, AutoCloseable
         {
             EngineWorker worker =
                 new EngineWorker(config, tasks, diagnoseOnError, tuning::affinity, bindings, exporters,
-                    guards, vaults, catalogs, embeddings, classifiers, models, metricGroups, stores, router, nodeId, routerConfig,
+                    guards, vaults, catalogs, embeddings, classifiers, models, metricGroups, stores, limits,
+                    router, nodeId, routerConfig,
                     this, this::supplyEventReader, eventFormatterFactory, workerIndex, readonly, this::process, boss,
                     this::supplyWaker, workerExts);
             workers.add(worker);
@@ -273,6 +276,8 @@ public final class Engine implements Collector, AutoCloseable
             .collect(Collectors.toMap(b -> b.name(), b -> b));
         final Map<String, Guard> guardsByType = guards.stream()
             .collect(Collectors.toMap(g -> g.name(), g -> g));
+        final Map<String, Limit> limitsByType = limits.stream()
+            .collect(Collectors.toMap(l -> l.name(), l -> l));
 
         EngineEventContext events = new EngineEventContext(this);
 
@@ -281,6 +286,7 @@ public final class Engine implements Collector, AutoCloseable
             engineInfo,
             bindingsByType::get,
             guardsByType::get,
+            limitsByType::get,
             router::supplyLabelId,
             router::supplyLabel,
             maxWorkers,

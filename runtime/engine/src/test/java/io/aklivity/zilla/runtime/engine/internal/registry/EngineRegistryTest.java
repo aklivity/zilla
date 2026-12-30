@@ -61,6 +61,7 @@ public class EngineRegistryTest
             name -> null,
             type -> null,
             type -> null,
+            type -> null,
             String::hashCode,
             EngineRegistryTest::noop,
             EngineRegistryTest::noop,

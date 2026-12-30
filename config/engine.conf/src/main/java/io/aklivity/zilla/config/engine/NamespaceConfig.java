@@ -40,6 +40,7 @@ public class NamespaceConfig extends Config
     public final List<EmbeddingConfig> embeddings;
     public final List<ClassifierConfig> classifiers;
     public final List<StoreConfig> stores;
+    public final List<LimitConfig> limits;
     public final List<String> resources;
 
     public static NamespaceConfigBuilder<NamespaceConfig> builder()
@@ -56,7 +57,8 @@ public class NamespaceConfig extends Config
         List<CatalogConfig> catalogs,
         List<EmbeddingConfig> embeddings,
         List<ClassifierConfig> classifiers,
-        List<StoreConfig> stores)
+        List<StoreConfig> stores,
+        List<LimitConfig> limits)
     {
         this.name = requireNonNull(name);
         this.telemetry = telemetry;
@@ -67,7 +69,9 @@ public class NamespaceConfig extends Config
         this.embeddings = requireNonNull(embeddings);
         this.classifiers = requireNonNull(classifiers);
         this.stores = requireNonNull(stores);
-        this.resources = resolveResources(this, telemetry, bindings, guards, vaults, catalogs, embeddings, classifiers, stores);
+        this.limits = requireNonNull(limits);
+        this.resources = resolveResources(this, telemetry, bindings, guards, vaults, catalogs, embeddings, classifiers,
+            stores, limits);
     }
 
     private static List<String> resolveResources(
@@ -79,7 +83,8 @@ public class NamespaceConfig extends Config
         List<CatalogConfig> catalogs,
         List<EmbeddingConfig> embeddings,
         List<ClassifierConfig> classifiers,
-        List<StoreConfig> stores)
+        List<StoreConfig> stores,
+        List<LimitConfig> limits)
     {
         List<OptionsConfig> options = new LinkedList<>();
 
@@ -124,6 +129,11 @@ public class NamespaceConfig extends Config
         stores.stream()
             .filter(s -> s.options != null)
             .map(s -> s.options)
+            .forEach(options::add);
+
+        limits.stream()
+            .filter(l -> l.options != null)
+            .map(l -> l.options)
             .forEach(options::add);
 
         return options.stream()

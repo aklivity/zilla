@@ -30,6 +30,7 @@ public final class NamespaceConfigBuilder<T> extends ConfigBuilder<T, NamespaceC
     public static final List<GuardConfig> GUARDS_DEFAULT = emptyList();
     public static final List<VaultConfig> VAULTS_DEFAULT = emptyList();
     public static final List<StoreConfig> STORES_DEFAULT = emptyList();
+    public static final List<LimitConfig> LIMITS_DEFAULT = emptyList();
     public static final TelemetryConfig TELEMETRY_DEFAULT = TelemetryConfig.EMPTY;
 
     private final Function<NamespaceConfig, T> mapper;
@@ -43,6 +44,7 @@ public final class NamespaceConfigBuilder<T> extends ConfigBuilder<T, NamespaceC
     private List<GuardConfig> guards;
     private List<VaultConfig> vaults;
     private List<StoreConfig> stores;
+    private List<LimitConfig> limits;
 
     NamespaceConfigBuilder(
         Function<NamespaceConfig, T> mapper)
@@ -279,6 +281,35 @@ public final class NamespaceConfigBuilder<T> extends ConfigBuilder<T, NamespaceC
         return this;
     }
 
+    public GenericLimitConfigBuilder<NamespaceConfigBuilder<T>> limit()
+    {
+        return new GenericLimitConfigBuilder<>(this::limit).namespace(name);
+    }
+
+    public <B extends LimitConfigBuilder<NamespaceConfigBuilder<T>, B>> B limit(
+        Function<Function<LimitConfig, NamespaceConfigBuilder<T>>, B> limit)
+    {
+        return limit.apply(this::limit).namespace(name);
+    }
+
+    public NamespaceConfigBuilder<T> limit(
+        LimitConfig limit)
+    {
+        if (limits == null)
+        {
+            limits = new LinkedList<>();
+        }
+        limits.add(limit);
+        return this;
+    }
+
+    public NamespaceConfigBuilder<T> limits(
+        List<LimitConfig> limits)
+    {
+        this.limits = limits;
+        return this;
+    }
+
     public T build()
     {
         return mapper.apply(new NamespaceConfig(
@@ -290,6 +321,7 @@ public final class NamespaceConfigBuilder<T> extends ConfigBuilder<T, NamespaceC
             Optional.ofNullable(catalogs).orElse(CATALOGS_DEFAULT),
             Optional.ofNullable(embeddings).orElse(EMBEDDINGS_DEFAULT),
             Optional.ofNullable(classifiers).orElse(CLASSIFIERS_DEFAULT),
-            Optional.ofNullable(stores).orElse(STORES_DEFAULT)));
+            Optional.ofNullable(stores).orElse(STORES_DEFAULT),
+            Optional.ofNullable(limits).orElse(LIMITS_DEFAULT)));
     }
 }

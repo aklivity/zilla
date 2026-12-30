@@ -26,6 +26,8 @@ public abstract class RouteConfigBuilder<T, R extends RouteConfigBuilder<T, R>> 
     public static final List<ConditionConfig> WHEN_DEFAULT = emptyList();
     public static final List<GuardedConfig> GUARDED_DEFAULT = emptyList();
 
+    public static final List<LimitedConfig> LIMITED_DEFAULT = emptyList();
+
     private final Function<RouteConfig, T> mapper;
 
     private int order;
@@ -33,6 +35,7 @@ public abstract class RouteConfigBuilder<T, R extends RouteConfigBuilder<T, R>> 
     private List<ConditionConfig> when;
     private WithConfig with;
     private List<GuardedConfig> guarded;
+    private List<LimitedConfig> limited;
 
     protected RouteConfigBuilder(
         Function<RouteConfig, T> mapper)
@@ -100,6 +103,22 @@ public abstract class RouteConfigBuilder<T, R extends RouteConfigBuilder<T, R>> 
         return thisType().cast(this);
     }
 
+    public LimitedConfigBuilder<R> limited()
+    {
+        return new LimitedConfigBuilder<>(this::limited);
+    }
+
+    public R limited(
+        LimitedConfig limited)
+    {
+        if (this.limited == null)
+        {
+            this.limited = new LinkedList<>();
+        }
+        this.limited.add(limited);
+        return thisType().cast(this);
+    }
+
     @Override
     public T build()
     {
@@ -108,6 +127,7 @@ public abstract class RouteConfigBuilder<T, R extends RouteConfigBuilder<T, R>> 
             exit,
             Optional.ofNullable(when).orElse(WHEN_DEFAULT),
             with,
-            Optional.ofNullable(guarded).orElse(GUARDED_DEFAULT)));
+            Optional.ofNullable(guarded).orElse(GUARDED_DEFAULT),
+            Optional.ofNullable(limited).orElse(LIMITED_DEFAULT)));
     }
 }

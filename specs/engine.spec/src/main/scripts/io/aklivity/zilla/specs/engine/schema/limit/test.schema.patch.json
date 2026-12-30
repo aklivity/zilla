@@ -1,0 +1,67 @@
+[
+    {
+        "op": "add",
+        "path": "/$defs/limit/properties/type/enum/-",
+        "value": "test"
+    },
+    {
+        "op": "add",
+        "path": "/$defs/limit/allOf/-",
+        "value":
+        {
+            "if":
+            {
+                "properties":
+                {
+                    "type":
+                    {
+                        "const": "test"
+                    }
+                }
+            },
+            "then":
+            {
+                "properties":
+                {
+                    "type":
+                    {
+                        "const": "test"
+                    },
+                    "store": false,
+                    "options":
+                    {
+                        "properties":
+                        {
+                            "permits":
+                            {
+                                "title": "Units admitted",
+                                "type": "integer",
+                                "minimum": 0
+                            },
+                            "retry":
+                            {
+                                "title": "Retry delay when refused",
+                                "type": "string",
+                                "format": "duration"
+                            },
+                            "guarded":
+                            {
+                                "title": "Requires a guarded route",
+                                "type": "boolean"
+                            }
+                        },
+                        "required":
+                        [
+                            "permits"
+                        ],
+                        "additionalProperties": false
+                    }
+                },
+                "required":
+                [
+                    "options"
+                ]
+            }
+        }
+    }
+]

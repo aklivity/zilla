@@ -15,10 +15,16 @@
 package io.aklivity.zilla.config.engine.internal;
 
 import static io.aklivity.zilla.config.engine.RouteConfigBuilder.GUARDED_DEFAULT;
+import static io.aklivity.zilla.config.engine.RouteConfigBuilder.LIMITED_DEFAULT;
 import static io.aklivity.zilla.config.engine.RouteConfigBuilder.WHEN_DEFAULT;
 
+import java.util.List;
+import java.util.Map;
+
 import jakarta.json.Json;
+import jakarta.json.JsonArray;
 import jakarta.json.JsonArrayBuilder;
+import jakarta.json.JsonNumber;
 import jakarta.json.JsonObject;
 import jakarta.json.JsonObjectBuilder;
 import jakarta.json.JsonString;
@@ -30,8 +36,12 @@ import io.aklivity.zilla.config.engine.ConfigAdapter;
 import io.aklivity.zilla.config.engine.GenericRouteConfigBuilder;
 import io.aklivity.zilla.config.engine.GuardedConfig;
 import io.aklivity.zilla.config.engine.GuardedConfigBuilder;
+import io.aklivity.zilla.config.engine.LimitCostConfig;
+import io.aklivity.zilla.config.engine.LimitedConfig;
+import io.aklivity.zilla.config.engine.LimitedConfigBuilder;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.config.engine.WithConfig;
+import io.aklivity.zilla.runtime.common.lang.Quantity;
 
 public class RouteConfigAdapter
 {
@@ -39,6 +49,11 @@ public class RouteConfigAdapter
     private static final String WHEN_NAME = "when";
     private static final String WITH_NAME = "with";
     private static final String GUARDED_NAME = "guarded";
+    private static final String LIMITED_NAME = "limited";
+    private static final String COST_NAME = "cost";
+    private static final String MEASURE_NAME = "measure";
+    private static final String PER_NAME = "per";
+    private static final String WEIGHT_NAME = "weight";
 
     private final ConfigAdapter<ConditionConfig, JsonObject> condition;
     private final ConfigAdapter<WithConfig, JsonObject> with;
@@ -93,6 +108,13 @@ public class RouteConfigAdapter
             object.add(GUARDED_NAME, newGuarded);
         }
 
+        if (!LIMITED_DEFAULT.equals(route.limited))
+        {
+            JsonObjectBuilder newLimited = Json.createObjectBuilder();
+            route.limited.forEach(l -> newLimited.add(l.name, adaptLimitedToJson(l)));
+            object.add(LIMITED_NAME, newLimited);
+        }
+
         return object.build();
     }
 
@@ -139,6 +161,87 @@ public class RouteConfigAdapter
             }
         }
 
+        if (object.containsKey(LIMITED_NAME))
+        {
+            for (Map.Entry<String, JsonValue> entry : object.getJsonObject(LIMITED_NAME).entrySet())
+            {
+                LimitedConfigBuilder<?> limitedBy = route.limited()
+                    .name(entry.getKey());
+
+                JsonValue cost = entry.getValue().asJsonObject().get(COST_NAME);
+                if (cost != null)
+                {
+                    List<JsonValue> terms = cost instanceof JsonArray array ? array : List.of(cost);
+                    terms.forEach(term -> adaptCostFromJson(limitedBy, term.asJsonObject()));
+                }
+
+                limitedBy.build();
+            }
+        }
+
         return route.build();
+    }
+
+    private static JsonObject adaptLimitedToJson(
+        LimitedConfig limited)
+    {
+        JsonObjectBuilder object = Json.createObjectBuilder();
+
+        if (limited.costs.size() == 1)
+        {
+            object.add(COST_NAME, adaptCostToJson(limited.costs.get(0)));
+        }
+        else if (!limited.costs.isEmpty())
+        {
+            JsonArrayBuilder costs = Json.createArrayBuilder();
+            limited.costs.forEach(c -> costs.add(adaptCostToJson(c)));
+            object.add(COST_NAME, costs);
+        }
+
+        return object.build();
+    }
+
+    private static JsonObject adaptCostToJson(
+        LimitCostConfig cost)
+    {
+        JsonObjectBuilder object = Json.createObjectBuilder();
+
+        if (!LimitCostConfig.MEASURE_COUNT.equals(cost.measure))
+        {
+            object.add(MEASURE_NAME, cost.measure);
+        }
+
+        if (cost.per != LimitCostConfig.PER_DEFAULT)
+        {
+            object.add(PER_NAME, cost.per);
+        }
+
+        if (cost.weight != LimitCostConfig.WEIGHT_DEFAULT)
+        {
+            object.add(WEIGHT_NAME, cost.weight);
+        }
+
+        return object.build();
+    }
+
+    private static void adaptCostFromJson(
+        LimitedConfigBuilder<?> limited,
+        JsonObject object)
+    {
+        String measure = object.getString(MEASURE_NAME, LimitCostConfig.MEASURE_COUNT);
+        JsonValue per = object.get(PER_NAME);
+        long weight = object.containsKey(WEIGHT_NAME)
+            ? object.getJsonNumber(WEIGHT_NAME).longValueExact()
+            : LimitCostConfig.WEIGHT_DEFAULT;
+
+        limited.cost(measure, per != null ? adaptQuantity(per) : LimitCostConfig.PER_DEFAULT, weight);
+    }
+
+    private static long adaptQuantity(
+        JsonValue value)
+    {
+        return value instanceof JsonNumber number
+            ? number.longValueExact()
+            : Quantity.parse(((JsonString) value).getString()).value();
     }
 }

@@ -31,6 +31,7 @@ import io.aklivity.zilla.runtime.engine.classifier.ClassifierContext;
 import io.aklivity.zilla.runtime.engine.embedding.EmbeddingContext;
 import io.aklivity.zilla.runtime.engine.exporter.ExporterContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardContext;
+import io.aklivity.zilla.runtime.engine.limit.LimitContext;
 import io.aklivity.zilla.runtime.engine.metrics.Collector;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.metrics.MetricContext;
@@ -50,6 +51,7 @@ public class EngineRegistry
     private final Function<String, MetricContext> metricsByName;
     private final Function<String, ExporterContext> exportersByType;
     private final Function<String, StoreContext> storesByType;
+    private final Function<String, LimitContext> limitsByType;
     private final ToIntFunction<String> supplyLabelId;
     private final LongConsumer exporterAttached;
     private final LongConsumer exporterDetached;
@@ -69,6 +71,7 @@ public class EngineRegistry
         Function<String, MetricContext> metricsByName,
         Function<String, ExporterContext> exportersByType,
         Function<String, StoreContext> storesByType,
+        Function<String, LimitContext> limitsByType,
         ToIntFunction<String> supplyLabelId,
         LongConsumer exporterAttached,
         LongConsumer exporterDetached,
@@ -86,6 +89,7 @@ public class EngineRegistry
         this.metricsByName = metricsByName;
         this.exportersByType = exportersByType;
         this.storesByType = storesByType;
+        this.limitsByType = limitsByType;
         this.supplyLabelId = supplyLabelId;
         this.supplyMetricRecorder = supplyMetricRecorder;
         this.exporterAttached = exporterAttached;
@@ -190,6 +194,16 @@ public class EngineRegistry
         return namespace != null ? namespace.findClassifier(localId) : null;
     }
 
+    public LimitRegistry resolveLimit(
+        long limitId)
+    {
+        int namespaceId = NamespacedId.namespaceId(limitId);
+        int localId = NamespacedId.localId(limitId);
+
+        NamespaceRegistry namespace = findNamespace(namespaceId);
+        return namespace != null ? namespace.findLimit(localId) : null;
+    }
+
     public StoreRegistry resolveStore(
         long storeId)
     {
@@ -242,7 +256,8 @@ public class EngineRegistry
     {
         NamespaceRegistry registry =
                 new NamespaceRegistry(namespace, this::findNamespace, bindingsByType, guardsByType, vaultsByType, catalogsByType,
-                    embeddingsByType, classifiersByType, metricsByName, exportersByType, storesByType, supplyLabelId,
+                    embeddingsByType, classifiersByType, metricsByName, exportersByType, storesByType, limitsByType,
+                    supplyLabelId,
                     this::resolveMetric, exporterAttached, exporterDetached, supplyMetricRecorder, detachBinding, collector);
         namespacesById.put(registry.namespaceId(), registry);
         registry.attach();

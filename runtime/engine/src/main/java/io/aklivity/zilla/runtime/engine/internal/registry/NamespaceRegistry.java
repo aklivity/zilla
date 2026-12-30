@@ -41,6 +41,7 @@ import io.aklivity.zilla.config.engine.EmbeddingConfig;
 import io.aklivity.zilla.config.engine.ExporterConfig;
 import io.aklivity.zilla.config.engine.GuardConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.config.engine.LimitConfig;
 import io.aklivity.zilla.config.engine.MetricConfig;
 import io.aklivity.zilla.config.engine.NamespaceConfig;
 import io.aklivity.zilla.config.engine.StoreConfig;
@@ -54,6 +55,7 @@ import io.aklivity.zilla.runtime.engine.embedding.EmbeddingContext;
 import io.aklivity.zilla.runtime.engine.exporter.ExporterContext;
 import io.aklivity.zilla.runtime.engine.exporter.ExporterHandler;
 import io.aklivity.zilla.runtime.engine.guard.GuardContext;
+import io.aklivity.zilla.runtime.engine.limit.LimitContext;
 import io.aklivity.zilla.runtime.engine.metrics.Collector;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.metrics.MetricContext;
@@ -76,6 +78,7 @@ public class NamespaceRegistry
     private final Function<String, MetricContext> metricsByName;
     private final Function<String, ExporterContext> exportersByType;
     private final Function<String, StoreContext> storesByType;
+    private final Function<String, LimitContext> limitsByType;
     private final ToIntFunction<String> supplyLabelId;
     private final LongFunction<MetricRegistry> supplyMetric;
     private final LongConsumer exporterAttached;
@@ -90,6 +93,7 @@ public class NamespaceRegistry
     private final Int2ObjectHashMap<MetricRegistry> metricsById;
     private final Int2ObjectHashMap<ExporterRegistry> exportersById;
     private final Int2ObjectHashMap<StoreRegistry> storesById;
+    private final Int2ObjectHashMap<LimitRegistry> limitsById;
     private final ObjectLongIntIntObjectFunction<Metric.Kind, KindConfig, LongConsumer> supplyMetricRecorder;
     private final LongConsumer detachBinding;
     private final Collector collector;
@@ -107,6 +111,7 @@ public class NamespaceRegistry
         Function<String, MetricContext> metricsByName,
         Function<String, ExporterContext> exportersByType,
         Function<String, StoreContext> storesByType,
+        Function<String, LimitContext> limitsByType,
         ToIntFunction<String> supplyLabelId,
         LongFunction<MetricRegistry> supplyMetric,
         LongConsumer exporterAttached,
@@ -126,6 +131,7 @@ public class NamespaceRegistry
         this.metricsByName = metricsByName;
         this.exportersByType = exportersByType;
         this.storesByType = storesByType;
+        this.limitsByType = limitsByType;
         this.supplyLabelId = supplyLabelId;
         this.supplyMetric = supplyMetric;
         this.supplyMetricRecorder = supplyMetricRecorder;
@@ -142,6 +148,7 @@ public class NamespaceRegistry
         this.metricsById = new Int2ObjectHashMap<>();
         this.exportersById = new Int2ObjectHashMap<>();
         this.storesById = new Int2ObjectHashMap<>();
+        this.limitsById = new Int2ObjectHashMap<>();
         this.collector = collector;
     }
 
@@ -155,6 +162,7 @@ public class NamespaceRegistry
         namespace.vaults.forEach(this::attachVault);
         namespace.stores.forEach(this::attachStore);
         namespace.guards.forEach(this::attachGuard);
+        namespace.limits.forEach(this::attachLimit);
         namespace.catalogs.forEach(this::attachCatalog);
         namespace.embeddings.forEach(this::attachEmbedding);
         namespace.classifiers.forEach(this::attachClassifier);
@@ -171,6 +179,7 @@ public class NamespaceRegistry
         namespace.catalogs.forEach(this::detachCatalog);
         namespace.classifiers.forEach(this::detachClassifier);
         namespace.embeddings.forEach(this::detachEmbedding);
+        namespace.limits.forEach(this::detachLimit);
         namespace.stores.forEach(this::detachStore);
         namespace.telemetry.metrics.forEach(this::detachMetric);
         namespace.telemetry.exporters.forEach(this::detachExporter);
@@ -447,6 +456,29 @@ public class NamespaceRegistry
         }
     }
 
+    private void attachLimit(
+        LimitConfig config)
+    {
+        LimitContext context = limitsByType.apply(config.type);
+        assert context != null : "Missing limit type: " + config.type;
+
+        int limitId = supplyLabelId.applyAsInt(config.name);
+        LimitRegistry registry = new LimitRegistry(config, context);
+        limitsById.put(limitId, registry);
+        registry.attach();
+    }
+
+    private void detachLimit(
+        LimitConfig config)
+    {
+        int limitId = NamespacedId.localId(config.id);
+        LimitRegistry context = limitsById.remove(limitId);
+        if (context != null)
+        {
+            context.detach();
+        }
+    }
+
     private void attachMetric(
         MetricConfig config)
     {
@@ -536,6 +568,12 @@ public class NamespaceRegistry
         int classifierId)
     {
         return classifiersById.get(classifierId);
+    }
+
+    LimitRegistry findLimit(
+        int limitId)
+    {
+        return limitsById.get(limitId);
     }
 
     StoreRegistry findStore(

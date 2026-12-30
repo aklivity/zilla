@@ -1,6 +1,11 @@
 [
     {
         "op": "add",
+        "path": "/$defs/limitable/enum/-",
+        "value": "test"
+    },
+    {
+        "op": "add",
         "path": "/$defs/binding/properties/type/enum/-",
         "value": "test"
     },

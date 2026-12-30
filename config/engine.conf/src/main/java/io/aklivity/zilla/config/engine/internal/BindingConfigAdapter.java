@@ -114,6 +114,7 @@ public class BindingConfigAdapter
             final RouteConfig exitRoute =
                 lastRoute.exit != null &&
                 lastRoute.guarded.isEmpty() &&
+                lastRoute.limited.isEmpty() &&
                 lastRoute.when.isEmpty() &&
                 lastRoute.with == null
                     ? lastRoute

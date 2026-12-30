@@ -23,8 +23,11 @@ import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.instanceOf;
 import static org.hamcrest.Matchers.not;
 import static org.hamcrest.Matchers.nullValue;
+import static org.junit.Assert.assertEquals;
+import static org.junit.Assert.assertNotEquals;
 
 import java.io.StringReader;
+import java.util.List;
 
 import jakarta.json.Json;
 import jakarta.json.JsonObject;
@@ -32,6 +35,7 @@ import jakarta.json.JsonObject;
 import org.junit.Before;
 import org.junit.Test;
 
+import io.aklivity.zilla.config.engine.LimitCostConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.config.engine.test.internal.binding.TestBindingInfo;
 import io.aklivity.zilla.config.engine.test.internal.binding.config.TestConditionConfig;
@@ -187,5 +191,65 @@ public class RouteConfigAdapterTest
 
         assertThat(object, not(nullValue()));
         assertThat(object.toString(), equalTo("{\"exit\":\"test\",\"with\":{\"name\":\"test\"}}"));
+    }
+
+    @Test
+    public void shouldReadRouteLimitedWithCost()
+    {
+        String text =
+                "{" +
+                    "\"limited\":" +
+                    "{" +
+                        "\"plain\": {}," +
+                        "\"sized\": {\"cost\": {\"measure\": \"bytes\", \"per\": \"64KiB\"}}," +
+                        "\"summed\": {\"cost\": [{\"weight\": 3}, {\"measure\": \"bytes\", \"per\": 100}]}" +
+                    "}" +
+                "}";
+
+        RouteConfig route = adapter.adaptFromJson(0, Json.createReader(new StringReader(text)).readObject());
+
+        assertEquals(List.of(), route.limited.get(0).costs);
+        assertEquals(List.of(new LimitCostConfig("bytes", 65_536L, 1L)), route.limited.get(1).costs);
+        assertEquals(List.of(new LimitCostConfig("count", 1L, 3L), new LimitCostConfig("bytes", 100L, 1L)),
+            route.limited.get(2).costs);
+    }
+
+    @Test
+    public void shouldWriteRouteLimitedWithCost()
+    {
+        RouteConfig route = RouteConfig.builder()
+            .limited()
+                .name("plain")
+                .build()
+            .limited()
+                .name("sized")
+                .cost("bytes", 65_536L, 1L)
+                .build()
+            .limited()
+                .name("summed")
+                .cost("count", 1L, 3L)
+                .cost("bytes", 100L, 1L)
+                .build()
+            .build();
+
+        JsonObject object = adapter.adaptToJson(route);
+
+        assertEquals("{\"plain\":{}," +
+            "\"sized\":{\"cost\":{\"measure\":\"bytes\",\"per\":65536}}," +
+            "\"summed\":{\"cost\":[{\"weight\":3},{\"measure\":\"bytes\",\"per\":100}]}}",
+            object.getJsonObject("limited").toString());
+    }
+
+    @Test
+    public void shouldCountCostUnits()
+    {
+        LimitCostConfig cost = new LimitCostConfig("bytes", 100L, 2L);
+
+        assertEquals(2L, cost.units(0L));
+        assertEquals(2L, cost.units(100L));
+        assertEquals(4L, cost.units(101L));
+        assertEquals(cost, new LimitCostConfig("bytes", 100L, 2L));
+        assertEquals(cost.hashCode(), new LimitCostConfig("bytes", 100L, 2L).hashCode());
+        assertNotEquals(cost, new LimitCostConfig("count", 100L, 2L));
     }
 }

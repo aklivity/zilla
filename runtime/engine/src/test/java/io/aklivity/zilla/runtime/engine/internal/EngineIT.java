@@ -99,6 +99,16 @@ public class EngineIT
     }
 
     @Test
+    @Configuration("server.limited.yaml")
+    @Specification({
+        "${net}/handshake.limited/client",
+        "${app}/handshake/server"})
+    public void shouldRejectLimitedHandshake() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.yaml")
     @Specification({
         "${net}/client.sent.data/client",

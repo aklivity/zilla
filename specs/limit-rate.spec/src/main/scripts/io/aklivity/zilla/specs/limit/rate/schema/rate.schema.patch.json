@@ -1,0 +1,103 @@
+[
+    {
+        "op": "add",
+        "path": "/$defs/limit/properties/type/enum/-",
+        "value": "rate"
+    },
+    {
+        "op": "add",
+        "path": "/$defs/limit/allOf/-",
+        "value":
+        {
+            "if":
+            {
+                "properties":
+                {
+                    "type":
+                    {
+                        "const": "rate"
+                    }
+                }
+            },
+            "then":
+            {
+                "properties":
+                {
+                    "type":
+                    {
+                        "const": "rate"
+                    },
+                    "options":
+                    {
+                        "properties":
+                        {
+                            "counter":
+                            {
+                                "title": "Counter",
+                                "type": "string"
+                            },
+                            "allowance":
+                            {
+                                "title": "Allowance",
+                                "oneOf":
+                                [
+                                    {
+                                        "type": "integer",
+                                        "minimum": 0
+                                    },
+                                    {
+                                        "type": "string",
+                                        "pattern": "^\\d+(B|kB|MB|GB|TB|KiB|MiB|GiB|TiB)?$"
+                                    },
+                                    {
+                                        "type": "string",
+                                        "pattern": "^\\$\\{guarded(\\['[^']+'\\])?\\.(identity|attributes\\.[^}]+)\\}$"
+                                    },
+                                    {
+                                        "const": "unlimited"
+                                    }
+                                ]
+                            },
+                            "period":
+                            {
+                                "title": "Period",
+                                "type": "string",
+                                "enum":
+                                [
+                                    "second",
+                                    "minute",
+                                    "hour"
+                                ]
+                            },
+                            "burst":
+                            {
+                                "title": "Burst",
+                                "oneOf":
+                                [
+                                    {
+                                        "type": "integer",
+                                        "minimum": 1
+                                    },
+                                    {
+                                        "type": "string",
+                                        "pattern": "^\\d+(B|kB|MB|GB|TB|KiB|MiB|GiB|TiB)?$"
+                                    }
+                                ]
+                            }
+                        },
+                        "required":
+                        [
+                            "period"
+                        ],
+                        "additionalProperties": false
+                    }
+                },
+                "required":
+                [
+                    "store",
+                    "options"
+                ]
+            }
+        }
+    }
+]

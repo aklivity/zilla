@@ -63,6 +63,8 @@ import io.aklivity.zilla.config.engine.ExporterConfig;
 import io.aklivity.zilla.config.engine.GuardConfig;
 import io.aklivity.zilla.config.engine.GuardedConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
+import io.aklivity.zilla.config.engine.LimitConfig;
+import io.aklivity.zilla.config.engine.LimitedConfig;
 import io.aklivity.zilla.config.engine.MetricConfig;
 import io.aklivity.zilla.config.engine.MetricRefConfig;
 import io.aklivity.zilla.config.engine.NamedConfig;
@@ -83,6 +85,7 @@ import io.aklivity.zilla.runtime.engine.guard.Guard;
 import io.aklivity.zilla.runtime.engine.internal.Tuning;
 import io.aklivity.zilla.runtime.engine.internal.event.EngineEventContext;
 import io.aklivity.zilla.runtime.engine.internal.watcher.EngineConfigWatchTask;
+import io.aklivity.zilla.runtime.engine.limit.Limit;
 import io.aklivity.zilla.runtime.engine.namespace.NamespacedId;
 import io.aklivity.zilla.runtime.engine.resolver.Resolver;
 
@@ -97,6 +100,7 @@ public class EngineManager
     private final EngineInfo info;
     private final Function<String, Binding> bindingByType;
     private final Function<String, Guard> guardByType;
+    private final Function<String, Limit> limitByType;
     private final ToIntFunction<String> supplyId;
     private final IntFunction<String> supplyName;
     private final IntFunction<ToIntFunction<KindConfig>> maxWorkers;
@@ -121,6 +125,7 @@ public class EngineManager
         EngineInfo info,
         Function<String, Binding> bindingByType,
         Function<String, Guard> guardByType,
+        Function<String, Limit> limitByType,
         ToIntFunction<String> supplyId,
         IntFunction<String> supplyName,
         IntFunction<ToIntFunction<KindConfig>> maxWorkers,
@@ -137,6 +142,7 @@ public class EngineManager
         this.info = info;
         this.bindingByType = bindingByType;
         this.guardByType = guardByType;
+        this.limitByType = limitByType;
         this.supplyId = supplyId;
         this.supplyName = supplyName;
         this.maxWorkers = maxWorkers;
@@ -183,7 +189,12 @@ public class EngineManager
             .flatMap(ss -> ss.stream())
             .collect(toList());
 
-        process(guards, stores, namespace);
+        final List<LimitConfig> limits = current.namespaces.stream()
+            .map(n -> n.limits)
+            .flatMap(ls -> ls.stream())
+            .collect(toList());
+
+        process(guards, stores, limits, namespace);
     }
 
     private void onPathChanged(
@@ -393,9 +404,14 @@ public class EngineManager
                 .flatMap(ss -> ss.stream())
                 .collect(toList());
 
+            final List<LimitConfig> limits = engine.namespaces.stream()
+                .map(n -> n.limits)
+                .flatMap(ls -> ls.stream())
+                .collect(toList());
+
             for (NamespaceConfig namespace : engine.namespaces)
             {
-                process(guards, stores, namespace);
+                process(guards, stores, limits, namespace);
             }
         }
         catch (Throwable ex)
@@ -409,6 +425,7 @@ public class EngineManager
     private void process(
         List<GuardConfig> guards,
         List<StoreConfig> stores,
+        List<LimitConfig> limits,
         NamespaceConfig namespace)
     {
         namespace.id = supplyId.applyAsInt(namespace.name);
@@ -438,6 +455,8 @@ public class EngineManager
         {
             store.id = resolver.resolve(store.name);
         }
+
+        resolveLimits(namespace, resolver);
 
         for (EmbeddingConfig embedding : namespace.embeddings)
         {
@@ -572,7 +591,11 @@ public class EngineManager
                         route.authorized = route.authorized.and(authorizer);
                     }
                 }
+
+                resolveLimited(route, resolver);
             }
+
+            validateLimited(limits, binding);
 
             typed.validate(binding);
 
@@ -684,6 +707,59 @@ public class EngineManager
                 .map(w -> w.detach(namespace))
                 .reduce(CompletableFuture::allOf)
                 .ifPresent(CompletableFuture::join);
+        }
+    }
+
+    private void resolveLimited(
+        RouteConfig route,
+        NameResolver resolver)
+    {
+        route.guardId = route.guarded.size() == 1 ? route.guarded.get(0).id : 0L;
+
+        for (LimitedConfig limited : route.limited)
+        {
+            limited.visit(resolver);
+        }
+    }
+
+    private void resolveLimits(
+        NamespaceConfig namespace,
+        NameResolver resolver)
+    {
+        for (LimitConfig limit : namespace.limits)
+        {
+            limit.id = resolver.resolve(limit.name);
+            limit.resolveId = resolver::resolve;
+            if (limit.store != null)
+            {
+                limit.storeId = resolver.resolve(limit.store);
+            }
+        }
+    }
+
+    private void validateLimited(
+        List<LimitConfig> limits,
+        BindingConfig binding)
+    {
+        for (RouteConfig route : binding.routes)
+        {
+            if (!route.limited.isEmpty())
+            {
+                for (LimitedConfig limited : route.limited)
+                {
+                    LimitConfig limit = limits.stream()
+                        .filter(l -> l.id == limited.id)
+                        .findFirst()
+                        .orElseThrow(() -> new ConfigException(
+                            "Binding %s refers to unknown limit %s".formatted(binding.qname, limited.name)));
+
+                    if (limitByType.apply(limit.type).requiresGuard(limit) && route.guarded.size() != 1)
+                    {
+                        throw new ConfigException("Binding %s route limited by %s must have exactly one guard"
+                            .formatted(binding.qname, limited.name));
+                    }
+                }
+            }
         }
     }
 

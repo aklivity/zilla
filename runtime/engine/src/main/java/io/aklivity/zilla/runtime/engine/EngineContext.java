@@ -27,6 +27,7 @@ import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.config.engine.ModelConfig;
 import io.aklivity.zilla.config.engine.NamespaceConfig;
+import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.engine.binding.BindingHandler;
@@ -44,6 +45,7 @@ import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.embedding.EmbeddingHandler;
 import io.aklivity.zilla.runtime.engine.event.EventFormatter;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.model.ModelHandler;
 import io.aklivity.zilla.runtime.engine.poller.PollerKey;
@@ -668,6 +670,20 @@ public interface EngineContext
      */
     StoreHandler supplyStore(
         long storeId);
+
+    /**
+     * Returns a {@link RouteLimiter} applying the limits of the given route on this thread.
+     *
+     * @param bindingId  the binding applying the limits
+     * @param route      the route configuration
+     * @return the route limiter, or {@code null} if the route has no limits
+     */
+    default RouteLimiter supplyLimiter(
+        long bindingId,
+        RouteConfig route)
+    {
+        return null;
+    }
 
     /**
      * Returns the {@link VaultHandler} for the given vault id.

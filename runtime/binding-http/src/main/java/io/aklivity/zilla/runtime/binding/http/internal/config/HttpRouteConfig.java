@@ -32,6 +32,7 @@ import io.aklivity.zilla.runtime.binding.http.internal.types.String16FW;
 import io.aklivity.zilla.runtime.binding.http.internal.types.String8FW;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 import io.aklivity.zilla.runtime.engine.EngineContext;
+import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 
 public final class HttpRouteConfig
 {
@@ -44,14 +45,17 @@ public final class HttpRouteConfig
     private final HttpWithResolver with;
     private final LongObjectPredicate<UnaryOperator<String>> authorized;
     private final Map<String8FW, String16FW> overrides;
+    private final RouteLimiter limiter;
 
     public HttpRouteConfig(
         EngineContext context,
+        long bindingId,
         RouteConfig route,
         Map<String8FW, String16FW> overrides)
     {
         this.context = context;
         this.id = route.id;
+        this.limiter = context.supplyLimiter(bindingId, route);
         this.with = Optional.ofNullable(route.with)
             .map(HttpWithConfig.class::cast)
             .map(HttpWithResolver::new)
@@ -67,6 +71,11 @@ public final class HttpRouteConfig
         {
             this.overrides.putAll(overrides);
         }
+    }
+
+    public RouteLimiter limiter()
+    {
+        return limiter;
     }
 
     public long compositeId()

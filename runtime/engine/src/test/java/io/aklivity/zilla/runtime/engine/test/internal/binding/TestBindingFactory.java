@@ -77,6 +77,7 @@ import io.aklivity.zilla.runtime.engine.embedding.EmbeddingHandler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler.CompletionCallback;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
+import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.model.ModelEnvelope;
 import io.aklivity.zilla.runtime.engine.model.ModelHandler;
@@ -162,6 +163,7 @@ final class TestBindingFactory implements BindingHandler
     private List<Event> events;
     private int eventIndex;
     private StoreHandler store;
+    private final Long2ObjectHashMap<RouteLimiter> limitersByRouteId = new Long2ObjectHashMap<>();
     private List<StoreAssertion> storeAssertions;
     private EmbeddingHandler embedding;
     private ClassifierHandler classifier;
@@ -188,7 +190,17 @@ final class TestBindingFactory implements BindingHandler
     public void attach(
         BindingConfig binding)
     {
-        bindings.put(binding.id, new TestBindingConfig(binding));
+        TestBindingConfig config = new TestBindingConfig(binding);
+        bindings.put(binding.id, config);
+
+        for (TestRouteConfig route : config.routes)
+        {
+            RouteLimiter limiter = context.supplyLimiter(binding.id, route.config);
+            if (limiter != null)
+            {
+                limitersByRouteId.put(route.id, limiter);
+            }
+        }
 
         TestBindingOptionsConfig options = (TestBindingOptionsConfig) binding.options;
         if (options != null)
@@ -420,7 +432,9 @@ final class TestBindingFactory implements BindingHandler
             TestRouteConfig route = binding != null ? binding.resolve(authorization) : null;
             if (route != null)
             {
-                newStream = new TestSource(source, originId, routedId, initialId, replyId, route.id, authorization)::onMessage;
+                // a limited route has no target until its limits admit the stream
+                long resolvedId = limitersByRouteId.containsKey(route.id) ? 0L : route.id;
+                newStream = new TestSource(source, originId, routedId, initialId, replyId, resolvedId, authorization)::onMessage;
             }
         }
         else
@@ -878,6 +892,36 @@ final class TestBindingFactory implements BindingHandler
         }
 
         private void onAuthResolved(
+            long traceId,
+            long resolvedId)
+        {
+            RouteLimiter limiter = limitersByRouteId.get(resolvedId);
+            if (limiter == null)
+            {
+                onAdmitted(traceId, resolvedId);
+            }
+            else
+            {
+                limiter.admit(traceId, authorization, permitId ->
+                {
+                    if (permitId == RouteLimiter.REFUSED)
+                    {
+                        onAuthRejected(traceId);
+                    }
+                    else if (StreamState.initialClosed(state))
+                    {
+                        limiter.cancel(permitId);
+                    }
+                    else
+                    {
+                        limiter.release(permitId);
+                        onAdmitted(traceId, resolvedId);
+                    }
+                });
+            }
+        }
+
+        private void onAdmitted(
             long traceId,
             long resolvedId)
         {
