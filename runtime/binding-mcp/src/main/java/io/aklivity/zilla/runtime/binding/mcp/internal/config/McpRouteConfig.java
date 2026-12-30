@@ -41,6 +41,7 @@ import io.aklivity.zilla.config.engine.GuardedConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.binding.mcp.internal.types.stream.McpBeginExFW;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
+import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 
 public final class McpRouteConfig
 {
@@ -49,6 +50,7 @@ public final class McpRouteConfig
     static final String CAPABILITY_RESOURCES = "resources";
 
     public final long id;
+    public final RouteLimiter limiter;
     public final McpWithConfig with;
     public final List<GuardedConfig> guarded;
     public final Map<String, List<String>> roles;
@@ -60,6 +62,14 @@ public final class McpRouteConfig
     public McpRouteConfig(
         RouteConfig route)
     {
+        this(route, null);
+    }
+
+    public McpRouteConfig(
+        RouteConfig route,
+        RouteLimiter limiter)
+    {
+        this.limiter = limiter;
         this.id = route.id;
         this.with = McpWithConfig.class.cast(route.with);
         this.guarded = route.guarded;

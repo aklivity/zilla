@@ -802,4 +802,30 @@ public class McpProxyIT
         assert affinity == 0L;
         return "5ca1ab1e-c0de-4a11-5e55-00010000003f";
     }
+
+    @Test
+    @Configuration("proxy.limited.yaml")
+    @Specification({
+        "${app}/tools.call/client",
+        "${app}/tools.call/server" })
+    @ScriptProperty({"serverAddress \"zilla://streams/app1\"", "affinity \"0000003f\""})
+    @Configure(name = MCP_SESSION_ID_NAME,
+        value = "io.aklivity.zilla.runtime.binding.mcp.internal.stream.McpProxyIT::sessionIdExternal")
+    public void shouldCallToolWhenWithinLimit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.limited.refused.yaml")
+    @Specification({
+        "${app}/tools.call.limit.refused/client",
+        "${app}/tools.call.limit.refused/server" })
+    @ScriptProperty({"serverAddress \"zilla://streams/app1\"", "affinity \"0000003f\""})
+    @Configure(name = MCP_SESSION_ID_NAME,
+        value = "io.aklivity.zilla.runtime.binding.mcp.internal.stream.McpProxyIT::sessionIdExternal")
+    public void shouldRefuseToolCallBeyondLimit() throws Exception
+    {
+        k3po.finish();
+    }
 }

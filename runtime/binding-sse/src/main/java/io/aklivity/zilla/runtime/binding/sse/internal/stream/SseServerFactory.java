@@ -73,6 +73,7 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.budget.BudgetDebit;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
+import io.aklivity.zilla.runtime.engine.limit.PendingStream;
 import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
 import io.aklivity.zilla.runtime.engine.limit.RoutePermit;
 import io.aklivity.zilla.runtime.engine.model.ModelHandler;
@@ -169,6 +170,7 @@ public final class SseServerFactory implements SseStreamFactory
     private final OctetsFW contentRO = new OctetsFW();
 
     private final Clock clock;
+    private final BufferPool pendingPool;
 
     public SseServerFactory(
         SseConfiguration config,
@@ -176,6 +178,7 @@ public final class SseServerFactory implements SseStreamFactory
     {
         this.writeBuffer = context.writeBuffer();
         this.clock = context.clock();
+        this.pendingPool = context.bufferPool().duplicate();
         this.challengeBuffer = context.writeBuffer("challenge");
         this.extBuffer = context.writeBuffer("extension");
         this.bufferPool = context.bufferPool();
@@ -344,102 +347,23 @@ public final class SseServerFactory implements SseStreamFactory
         MessageConsumer network,
         RouteAdmission admission)
     {
-        MessageConsumer newStream = null;
+        final long originId = begin.originId();
+        final long routedId = begin.routedId();
+        final long initialId = begin.streamId();
+        final long sequence = begin.sequence();
+        final long acknowledge = begin.acknowledge();
+        final long traceId = begin.traceId();
 
-        final int slot = bufferPool.acquire(begin.streamId());
-        if (slot != NO_SLOT)
-        {
-            final SsePending pending = new SsePending(network, begin, slot, admission);
-            admission.acquire(begin.traceId(), begin.authorization(), pending::onAdmission);
-            newStream = pending::onNetMessage;
-        }
-
-        return newStream;
-    }
-
-    // holds a request while the limits of its route are asked, replaying what arrived meanwhile
-    private final class SsePending
-    {
-        private final MessageConsumer network;
-        private final RouteAdmission admission;
-        private final int beginSize;
-
-        private MessageConsumer delegate;
-        private int slot;
-        private int endSize;
-
-        private SsePending(
-            MessageConsumer network,
-            BeginFW begin,
-            int slot,
-            RouteAdmission admission)
-        {
-            this.network = network;
-            this.admission = admission;
-            this.slot = slot;
-            this.beginSize = begin.sizeof();
-            bufferPool.buffer(slot).putBytes(0, begin.buffer(), begin.offset(), beginSize);
-        }
-
-        private void onNetMessage(
-            int msgTypeId,
-            DirectBufferEx buffer,
-            int index,
-            int length)
-        {
-            if (delegate != null)
+        return PendingStream.hold(pendingPool, initialId, begin.buffer(), begin.offset(), begin.sizeof(),
+            traceId, begin.authorization(), admission,
+            (buffer, index, length) ->
             {
-                delegate.accept(msgTypeId, buffer, index, length);
-            }
-            else if (slot != NO_SLOT)
-            {
-                switch (msgTypeId)
-                {
-                case EndFW.TYPE_ID:
-                    bufferPool.buffer(slot).putBytes(beginSize, buffer, index, length);
-                    endSize = length;
-                    break;
-                case AbortFW.TYPE_ID:
-                    admission.close();
-                    cleanup();
-                    break;
-                default:
-                    break;
-                }
-            }
-        }
-
-        private void onAdmission()
-        {
-            if (slot != NO_SLOT)
-            {
-                final MutableDirectBufferEx buffer = bufferPool.buffer(slot);
-                final BeginFW begin = beginRO.wrap(buffer, 0, beginSize);
-                final HttpBeginExFW httpBeginEx = begin.extension().get(httpBeginExRO::tryWrap);
-                final MessageConsumer newStream = newInitialSseStream(begin, network, httpBeginEx, admission);
-
-                if (newStream == null)
-                {
-                    doReset(network, begin.originId(), begin.routedId(), begin.streamId(), begin.sequence(),
-                        begin.acknowledge(), StreamState.closeInitial(0), 0, begin.traceId());
-                }
-                else if (endSize != 0)
-                {
-                    newStream.accept(EndFW.TYPE_ID, buffer, beginSize, endSize);
-                }
-
-                delegate = newStream;
-
-                // a later route may also be limited, in which case the next decision has its own slot
-                cleanup();
-            }
-        }
-
-        private void cleanup()
-        {
-            bufferPool.release(slot);
-            slot = NO_SLOT;
-        }
+                final BeginFW held = beginRO.wrap(buffer, index, index + length);
+                final HttpBeginExFW httpBeginEx = held.extension().get(httpBeginExRO::tryWrap);
+                return newInitialSseStream(held, network, httpBeginEx, admission);
+            },
+            () -> doReset(network, originId, routedId, initialId, sequence, acknowledge,
+                StreamState.closeInitial(0), 0, traceId));
     }
 
     private final class SseServer

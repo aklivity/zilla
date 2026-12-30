@@ -54,6 +54,7 @@ import io.aklivity.zilla.runtime.common.json.JsonSchema;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.catalog.CatalogHandler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
 
 public final class McpBindingConfig
 {
@@ -81,6 +82,7 @@ public final class McpBindingConfig
 
     public final long id;
     public final McpOptionsConfig options;
+    public final boolean limited;
     public final GuardHandler guard;
     public final GuardHandler filterGuard;
     public final String credentials;
@@ -110,8 +112,10 @@ public final class McpBindingConfig
         this.id = binding.id;
         this.options = (McpOptionsConfig) binding.options;
         this.routes = binding.routes.stream()
-            .map(McpRouteConfig::new)
+            .map(r -> new McpRouteConfig(r, context.supplyLimiter(binding.id, r)))
             .collect(Collectors.toList());
+
+        this.limited = routes.stream().anyMatch(r -> r.limiter != null);
 
         this.routeByPrefix = computeRouteByPrefix(routes);
 
@@ -530,34 +534,51 @@ public final class McpBindingConfig
 
         McpRouteConfig resolved = null;
 
-        if (capability == null)
+        for (int index = 0; resolved == null && index < routes.size(); index++)
         {
-            resolved = resolve(authorization);
-        }
-        else if (identifier != null)
-        {
-            for (McpRouteConfig route : routes)
+            final McpRouteConfig route = routes.get(index);
+            if (accepts(route, capability, identifier, authorization))
             {
-                if (route.authorized(authorization) && route.matches(capability, identifier))
-                {
-                    resolved = route;
-                    break;
-                }
-            }
-        }
-        else
-        {
-            for (McpRouteConfig route : routes)
-            {
-                if (route.authorized(authorization) && routeServes(route, capability))
-                {
-                    resolved = route;
-                    break;
-                }
+                resolved = route;
             }
         }
 
         return resolved;
+    }
+
+    public McpRouteConfig resolve(
+        long traceId,
+        McpBeginExFW beginEx,
+        long authorization,
+        RouteAdmission admission)
+    {
+        final String capability = McpRouteConfig.capabilityOf(beginEx);
+        final String identifier = McpRouteConfig.identifierOf(beginEx);
+
+        McpRouteConfig resolved = null;
+
+        for (int index = 0; resolved == null && !admission.pending() && index < routes.size(); index++)
+        {
+            final McpRouteConfig route = routes.get(index);
+            if (accepts(route, capability, identifier, authorization) &&
+                (route.limiter == null || admission.admit(route.id, route.limiter, traceId, authorization)))
+            {
+                resolved = route;
+            }
+        }
+
+        return resolved;
+    }
+
+    private boolean accepts(
+        McpRouteConfig route,
+        String capability,
+        String identifier,
+        long authorization)
+    {
+        return route.authorized(authorization) &&
+            (capability == null ||
+                (identifier != null ? route.matches(capability, identifier) : routeServes(route, capability)));
     }
 
     public List<Long> resolveAll(

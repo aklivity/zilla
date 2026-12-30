@@ -874,4 +874,32 @@ public class McpProxyCacheIT
         assert affinity == 0L;
         return "5ca1ab1e-c0de-4a11-b007-00010000003f";
     }
+
+    @Test
+    @Configuration("proxy.cache.tools.search.serve.limited.yaml")
+    @Specification({
+        "${app}/cache.serve.execute.tool/client",
+        "${app}/cache.serve.execute.tool/server" })
+    @ScriptProperty({"serverAddress \"zilla://streams/app1\"", "affinity \"0000003f\""})
+    @Configure(name = MCP_HYDRATE_FILTER_NAME, value = "tools")
+    @Configure(name = MCP_SESSION_ID_NAME,
+        value = "io.aklivity.zilla.runtime.binding.mcp.internal.stream.McpProxyCacheIT::sessionIdB007External")
+    public void shouldServeExecuteToolWhenWithinLimit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.cache.tools.search.serve.limited.refused.yaml")
+    @Specification({
+        "${app}/cache.serve.execute.tool.limit.refused/client",
+        "${app}/cache.serve.execute.tool.limit.refused/server" })
+    @ScriptProperty({"serverAddress \"zilla://streams/app1\"", "affinity \"0000003f\""})
+    @Configure(name = MCP_HYDRATE_FILTER_NAME, value = "tools")
+    @Configure(name = MCP_SESSION_ID_NAME,
+        value = "io.aklivity.zilla.runtime.binding.mcp.internal.stream.McpProxyCacheIT::sessionIdB007External")
+    public void shouldRefuseExecuteToolBeyondLimit() throws Exception
+    {
+        k3po.finish();
+    }
 }
