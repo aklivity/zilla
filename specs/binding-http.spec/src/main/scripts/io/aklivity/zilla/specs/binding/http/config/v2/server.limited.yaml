@@ -21,6 +21,10 @@ limits:
     type: test
     options:
       permits: 1
+  sized:
+    type: test
+    options:
+      permits: 2
   never:
     type: test
     options:
@@ -33,6 +37,14 @@ bindings:
       versions:
         - h2
     routes:
+      - exit: app0
+        when:
+          - headers:
+              :path: /sized
+        limited:
+          sized:
+            cost:
+              measure: bytes
       - exit: app0
         when:
           - headers:

@@ -72,4 +72,15 @@ public class LimitIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.limited.yaml")
+    @Specification({
+        "${net}/request.refused.after.bytes.consumed/client",
+        "${app}/request.refused.after.bytes.consumed/server",
+    })
+    public void shouldRefuseAfterBytesConsumed() throws Exception
+    {
+        k3po.finish();
+    }
 }
