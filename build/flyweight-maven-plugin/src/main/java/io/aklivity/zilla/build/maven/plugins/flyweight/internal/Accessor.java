@@ -21,7 +21,7 @@ package io.aklivity.zilla.build.maven.plugins.flyweight.internal;
 public enum Accessor
 {
     /**
-     * Through the {@code DirectBufferEx} accessors, the form every module generates today.
+     * Through the {@code DirectBufferEx} accessors, the form generated when no accessor is configured.
      */
     BUFFER,
 
