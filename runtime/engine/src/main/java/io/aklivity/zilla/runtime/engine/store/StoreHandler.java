@@ -77,6 +77,9 @@ public interface StoreHandler
      * time-to-live and so leaves the expiry to the store: a store that applies a default
      * time-to-live applies it to a {@code null} {@code ttl}, never to {@link #NO_EXPIRY}.
      * </p>
+     * <p>
+     * A time-to-live at least as long as {@link #NO_EXPIRY} never elapses and is treated like it.
+     * </p>
      */
     Duration NO_EXPIRY = Duration.ofMillis(Long.MAX_VALUE);
 

@@ -221,7 +221,7 @@ final class MemoryStoreHandler implements StoreHandler
         BiConsumer<String, String> completion)
     {
         final long now = clock.millis();
-        final long expiresAt = unbounded(ttl) ? Long.MAX_VALUE : now + ttl.toMillis();
+        final long expiresAt = expiresAt(now, ttl);
         final String token = UUID.randomUUID().toString();
         final LockEntry candidate = new LockEntry(token, expiresAt);
         LockEntry existing = locks.putIfAbsent(key, candidate);
@@ -430,7 +430,7 @@ final class MemoryStoreHandler implements StoreHandler
     private static boolean unbounded(
         Duration ttl)
     {
-        return ttl == null || NO_EXPIRY.equals(ttl);
+        return ttl == null || ttl.compareTo(NO_EXPIRY) >= 0;
     }
 
     private static boolean tracked(
@@ -443,7 +443,23 @@ final class MemoryStoreHandler implements StoreHandler
     private long expiresAt(
         Duration ttl)
     {
-        return unbounded(ttl) ? Long.MAX_VALUE : clock.millis() + ttl.toMillis();
+        return expiresAt(clock.millis(), ttl);
+    }
+
+    private static long expiresAt(
+        long now,
+        Duration ttl)
+    {
+        long expiresAt = Long.MAX_VALUE;
+
+        if (!unbounded(ttl))
+        {
+            final long millis = ttl.toMillis();
+            final long sum = now + millis;
+            expiresAt = millis > 0L && sum < now ? Long.MAX_VALUE : sum;
+        }
+
+        return expiresAt;
     }
 
     private final class Watch implements Closeable
