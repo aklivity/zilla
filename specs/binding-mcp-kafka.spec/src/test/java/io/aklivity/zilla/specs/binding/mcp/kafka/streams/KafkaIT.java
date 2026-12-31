@@ -47,6 +47,15 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/produce_message.shared.budget/client",
+        "${kafka}/produce_message.shared.budget/server"})
+    public void shouldProduceSharedBudget() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/produce_message.rejected/client",
         "${kafka}/produce_message.rejected/server"})
     public void shouldRejectProduce() throws Exception
