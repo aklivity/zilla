@@ -46,8 +46,8 @@ connected
 read zilla:data.empty
 read notify RECEIVED_SESSION_STATE
 
-# Triggered by PUBREL, after the new packet is in flight
-write await SENT_DATA
+# Triggered by PUBREL, after the new packet is in flight and its offsets are committed
+write await COMMITTED_ONE
 write advise zilla:flush ${mqtt:flushEx()
                                  .typeId(zilla:id("mqtt"))
                                  .session()
@@ -88,4 +88,3 @@ write zilla:data.ext ${mqtt:dataEx()
                             .build()}
 write "message"
 write flush
-write notify SENT_DATA

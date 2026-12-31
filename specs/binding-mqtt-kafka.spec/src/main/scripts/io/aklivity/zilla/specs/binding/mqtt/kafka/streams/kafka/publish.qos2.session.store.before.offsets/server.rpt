@@ -84,7 +84,7 @@ read zilla:begin.ext ${kafka:beginEx()
 
 connected
 
-read await SENT_DATA_ONE
+read await RECEIVED_MESSAGES_BEGIN
 
 write zilla:data.ext ${kafka:dataEx()
                              .typeId(zilla:id("kafka"))
@@ -135,6 +135,8 @@ read zilla:begin.ext ${kafka:beginEx()
                                 .ackMode("IN_SYNC_REPLICAS")
                                 .build()
                             .build()}
+
+read notify RECEIVED_MESSAGES_BEGIN
 
 connected
 

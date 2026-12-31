@@ -1345,9 +1345,9 @@ public class KafkaIT
 
     @Test
     @Specification({
-        "${kafka}/publish.qos2.pipelined.exhausted/client",
-        "${kafka}/publish.qos2.pipelined.exhausted/server"})
-    public void shouldPublishQoS2MessagesPipelinedExhausted() throws Exception
+        "${kafka}/publish.qos2.abort.before.commit/client",
+        "${kafka}/publish.qos2.abort.before.commit/server"})
+    public void shouldPublishQoS2AbortBeforeCommit() throws Exception
     {
         k3po.finish();
     }
@@ -1375,6 +1375,24 @@ public class KafkaIT
         "${kafka}/publish.qos2.session.store/client",
         "${kafka}/publish.qos2.session.store/server"})
     public void shouldPublishQoS2SessionStore() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.session.store.server.sent.reset/client",
+        "${kafka}/publish.qos2.session.store.server.sent.reset/server"})
+    public void shouldPublishQoS2SessionStoreServerSentReset() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/publish.qos2.server.sent.reset/client",
+        "${kafka}/publish.qos2.server.sent.reset/server"})
+    public void shouldPublishQoS2ServerSentReset() throws Exception
     {
         k3po.finish();
     }

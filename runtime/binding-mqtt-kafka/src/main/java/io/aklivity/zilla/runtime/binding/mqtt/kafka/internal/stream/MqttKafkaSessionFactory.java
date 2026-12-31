@@ -2098,7 +2098,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
             long authorization,
             long budgetId)
         {
-            final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encode(metadata.orderedOffsets);
+            final MqttKafkaSessionOffsetsFW sessionOffsets = sessionOffsetsHelper.encodeAcknowledged(metadata.orderedOffsets);
 
             final Flyweight offsetsDataEx = kafkaDataExRW
                 .wrap(extBuffer, 0, extBuffer.capacity())
