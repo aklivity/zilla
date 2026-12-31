@@ -42,6 +42,7 @@ import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.LongConsumer;
 
+import org.agrona.collections.Long2LongCounterMap;
 import org.agrona.collections.Long2ObjectHashMap;
 import org.agrona.collections.MutableBoolean;
 import org.agrona.collections.MutableInteger;
@@ -149,6 +150,7 @@ final class TestBindingFactory implements BindingHandler
     private final TestEventContext event;
     private final Long2ObjectHashMap<TestBindingConfig> bindings;
     private final Long2ObjectHashMap<TestBindingResources> resourcesById;
+    private final Long2LongCounterMap deferrals = new Long2LongCounterMap(0L);
     private final BufferPool decodePool;
     private final BufferPool encodePool;
     private final int decodeMax;
@@ -426,6 +428,15 @@ final class TestBindingFactory implements BindingHandler
         MessageConsumer newStream =  null;
 
         TestBindingConfig binding = bindings.get(routedId);
+        if (binding != null && binding.defer > 0)
+        {
+            if (deferrals.incrementAndGet(initialId) <= binding.defer)
+            {
+                return DEFERRED;
+            }
+
+            deferrals.remove(initialId);
+        }
         TestBindingResources resources = resourcesById.getOrDefault(routedId, TestBindingResources.NONE);
 
         if (resources.guard == null)

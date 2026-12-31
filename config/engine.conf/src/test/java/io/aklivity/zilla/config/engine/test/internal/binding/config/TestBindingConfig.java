@@ -25,11 +25,13 @@ public final class TestBindingConfig
 {
     public final long id;
     public final List<TestRouteConfig> routes;
+    public final int defer;
 
     public TestBindingConfig(
         BindingConfig binding)
     {
         this.id = binding.id;
+        this.defer = binding.options instanceof TestBindingOptionsConfig options ? options.defer : 0;
         this.routes = binding.routes.stream().map(TestRouteConfig::new).collect(toList());
     }
 

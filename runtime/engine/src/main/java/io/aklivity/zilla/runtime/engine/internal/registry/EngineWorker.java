@@ -261,6 +261,8 @@ public class EngineWorker implements EngineContext, Agent
     private final StreamsLayout streamsLayout;
     private final BufferPoolLayout bufferPoolLayout;
     private final RingBufferEx streamsBuffer;
+    private final LongHashSet deferred = new LongHashSet();
+    private volatile boolean draining;
     private final MutableDirectBufferEx writeBuffer;
     private final WriteBuffers writeBuffers;
     private final Long2ObjectHashMap<LongHashSet> streamSets;
@@ -1568,6 +1570,9 @@ public class EngineWorker implements EngineContext, Agent
 
     public void drain()
     {
+        // streams still waiting to be accepted are refused, so that the buffer can empty
+        this.draining = true;
+
         final long closeAt = System.nanoTime();
         while (streamsBuffer.consumerPosition() < streamsBuffer.producerPosition())
         {
@@ -2090,16 +2095,31 @@ public class EngineWorker implements EngineContext, Agent
         int index,
         int length)
     {
+        final long frameId = frameRO.wrap(buffer, index, index + length).streamId();
+        if (msgTypeId != BeginFW.TYPE_ID && deferred.contains(frameId))
+        {
+            requeue(msgTypeId, buffer, index, length, frameId);
+            return;
+        }
+
         switch (msgTypeId)
         {
         case BeginFW.TYPE_ID:
             final MessageConsumer newHandler = handleBeginInitial(msgTypeId, buffer, index, length);
-            if (newHandler != null)
+            final long beginId = frameRO.wrap(buffer, index, index + length).streamId();
+            if (newHandler == BindingHandler.DEFERRED && !draining)
             {
+                deferred.add(beginId);
+                requeue(msgTypeId, buffer, index, length, beginId);
+            }
+            else if (newHandler != null && newHandler != BindingHandler.DEFERRED)
+            {
+                deferred.remove(beginId);
                 newHandler.accept(msgTypeId, buffer, index, length);
             }
             else
             {
+                deferred.remove(beginId);
                 final FrameFW frame = frameRO.wrap(buffer, index, index + length);
                 final long originId = frame.originId();
                 final long routedId = frame.routedId();
@@ -2130,6 +2150,20 @@ public class EngineWorker implements EngineContext, Agent
         case FlushFW.TYPE_ID:
             handleDroppedReadFlush(msgTypeId, buffer, index, length);
             break;
+        }
+    }
+
+    // written back behind what has already arrived, to be read again once the stream has been accepted
+    private void requeue(
+        int msgTypeId,
+        DirectBufferEx buffer,
+        int index,
+        int length,
+        long streamId)
+    {
+        if (!streamsBuffer.write(msgTypeId, buffer, index, length))
+        {
+            throw new IllegalStateException(String.format("Unable to defer stream [0x%016x], streams buffer full", streamId));
         }
     }
 
@@ -2299,6 +2333,10 @@ public class EngineWorker implements EngineContext, Agent
                     break;
                 }
             }
+            else if (deferred.contains(streamId ^ 0x01L))
+            {
+                requeue(msgTypeId, buffer, index, length, streamId);
+            }
             else
             {
                 switch (msgTypeId)
@@ -2416,7 +2454,7 @@ public class EngineWorker implements EngineContext, Agent
                 .andThen(sentMetricHandler.filter(this::isReplyId))
                 .andThen(receivedMetricHandler.filter(this::isInitialId));
             newStream = streamFactory.newStream(msgTypeId, buffer, index, length, replyTo);
-            if (newStream != null)
+            if (newStream != null && newStream != BindingHandler.DEFERRED)
             {
                 newStream = receivedMetricHandler.filter(this::isInitialId)
                     .andThen(sentMetricHandler.filter(this::isReplyId))

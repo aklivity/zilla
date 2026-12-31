@@ -89,6 +89,7 @@ public final class TestBindingOptionsConfigAdapter extends ConfigAdapter<Options
     private static final String EMBEDDING_NAME = "embedding";
     private static final String CLASSIFIER_NAME = "classifier";
     private static final String ORIGIN_TYPE_NAME = "originType";
+    private static final String DEFER_NAME = "defer";
     private static final String ENVELOPE_NAME = "envelope";
     private static final String ENVELOPE_VALUE_NAME = "value";
     private static final String ENVELOPE_BYTES_NAME = "bytes";
@@ -230,6 +231,11 @@ public final class TestBindingOptionsConfigAdapter extends ConfigAdapter<Options
         if (testOptions.originType != null)
         {
             object.add(ORIGIN_TYPE_NAME, testOptions.originType);
+        }
+
+        if (testOptions.defer != 0)
+        {
+            object.add(DEFER_NAME, testOptions.defer);
         }
 
         return object.build();
@@ -569,6 +575,11 @@ public final class TestBindingOptionsConfigAdapter extends ConfigAdapter<Options
             if (object.containsKey(ORIGIN_TYPE_NAME))
             {
                 testOptions.originType(object.getString(ORIGIN_TYPE_NAME));
+            }
+
+            if (object.containsKey(DEFER_NAME))
+            {
+                testOptions.defer(object.getInt(DEFER_NAME));
             }
         }
 

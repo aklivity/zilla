@@ -461,6 +461,11 @@
                             {
                                 "type": "string"
                             },
+                            "defer":
+                            {
+                                "type": "integer",
+                                "minimum": 0
+                            },
                             "originType":
                             {
                                 "type": "string"

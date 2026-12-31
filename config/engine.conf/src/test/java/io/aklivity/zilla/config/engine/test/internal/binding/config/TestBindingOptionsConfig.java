@@ -43,6 +43,7 @@ public final class TestBindingOptionsConfig extends OptionsConfig
     public final List<EnvelopeAssertion> envelopeAssertions;
     public final PipelineAssertion pipelineAssertion;
     public final String originType;
+    public final int defer;
 
     public static TestBindingOptionsConfigBuilder<TestBindingOptionsConfig> builder()
     {
@@ -74,6 +75,7 @@ public final class TestBindingOptionsConfig extends OptionsConfig
         List<EnvelopeAssertion> envelopeAssertions,
         PipelineAssertion pipelineAssertion,
         String originType,
+        int defer,
         List<Config.Reference> refs)
     {
         super(null, refs);
@@ -95,6 +97,7 @@ public final class TestBindingOptionsConfig extends OptionsConfig
         this.envelopeAssertions = envelopeAssertions;
         this.pipelineAssertion = pipelineAssertion;
         this.originType = originType;
+        this.defer = defer;
     }
 
     public static final class Event

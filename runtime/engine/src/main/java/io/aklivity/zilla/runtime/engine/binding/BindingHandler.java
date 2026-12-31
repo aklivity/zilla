@@ -43,6 +43,16 @@ public interface BindingHandler
     int EXTERNAL_TYPE = -1;
 
     /**
+     * Returned by {@link #newStream} when it can't yet tell whether to accept the stream.
+     * <p>
+     * The engine offers the same stream again later, and holds back the frames that follow it until then.
+     * A binding that returns this must have had no other effect, and a binding that passes a stream on to
+     * another passes this result back unchanged.
+     * </p>
+     */
+    MessageConsumer DEFERRED = (msgTypeId, buffer, index, length) -> {};
+
+    /**
      * Returns the message type identifier for frames arriving at the origin (inbound) side
      * of this handler. Defaults to {@link #STREAM_TYPE}.
      *

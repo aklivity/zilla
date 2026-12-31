@@ -833,6 +833,17 @@ public class EngineIT
     }
 
     @Test
+    @Configuration("server.binding.deferred.yaml")
+    @Specification({
+        "${net}/handshake/client",
+        "${app}/handshake/server"
+    })
+    public void shouldHandshakeAfterDeferringNewStream() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.binding.authorization.inherit.yaml")
     @Specification({
         "${net}/handshake/client",

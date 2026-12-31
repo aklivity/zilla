@@ -48,6 +48,7 @@ public final class TestBindingOptionsConfigBuilder<T> extends ConfigBuilder<T, T
     private List<TestBindingOptionsConfig.EnvelopeAssertion> envelopeAssertions;
     private TestBindingOptionsConfig.PipelineAssertion pipelineAssertion;
     private String originType;
+    private int defer;
 
     TestBindingOptionsConfigBuilder(
         Function<OptionsConfig, T> mapper)
@@ -302,6 +303,13 @@ public final class TestBindingOptionsConfigBuilder<T> extends ConfigBuilder<T, T
         return this;
     }
 
+    public TestBindingOptionsConfigBuilder<T> defer(
+        int defer)
+    {
+        this.defer = defer;
+        return this;
+    }
+
     @Override
     public T build()
     {
@@ -316,6 +324,6 @@ public final class TestBindingOptionsConfigBuilder<T> extends ConfigBuilder<T, T
         }
         return mapper.apply(new TestBindingOptionsConfig(value, values, mode, schema, authorization, catalogs, events,
                 metrics, catalogAssertions, vaultAssertion, store, storeAssertions, embedding, classifier, envelope,
-                envelopeAssertions, pipelineAssertion, originType, refs));
+                envelopeAssertions, pipelineAssertion, originType, defer, refs));
     }
 }
