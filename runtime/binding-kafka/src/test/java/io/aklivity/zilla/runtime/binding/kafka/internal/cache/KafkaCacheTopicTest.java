@@ -53,7 +53,7 @@ public class KafkaCacheTopicTest
     }
 
     @Test
-    public void shouldSupplyProduceDoorbellPerPartitionAndWriter() throws Exception
+    public void shouldSupplyProduceDoorbellPerPartitionAndGroup() throws Exception
     {
         KafkaConfiguration config = new KafkaConfiguration();
         Path location = config.cacheFetchDirectory().resolve("cache");
@@ -69,6 +69,43 @@ public class KafkaCacheTopicTest
         assertTrue(writer0.ring(1L));
         assertTrue(writer1.ring(2L));
         assertFalse(writer0.ring(3L));
+    }
+
+    @Test
+    public void shouldDefaultProduceGroupsToWorkersOverPartitions()
+    {
+        assertEquals(8, KafkaCacheTopic.produceGroups(0, 32, 4));
+        assertEquals(4, KafkaCacheTopic.produceGroups(0, 32, 8));
+        assertEquals(2, KafkaCacheTopic.produceGroups(0, 32, 16));
+        assertEquals(1, KafkaCacheTopic.produceGroups(0, 32, 32));
+        assertEquals(1, KafkaCacheTopic.produceGroups(0, 32, 64));
+        assertEquals(11, KafkaCacheTopic.produceGroups(0, 32, 3));
+        assertEquals(7, KafkaCacheTopic.produceGroups(0, 32, 5));
+        assertEquals(1, KafkaCacheTopic.produceGroups(0, 4, 16));
+        assertEquals(2, KafkaCacheTopic.produceGroups(0, 4, 3));
+        assertEquals(32, KafkaCacheTopic.produceGroups(0, 32, 1));
+        assertEquals(32, KafkaCacheTopic.produceGroups(0, 32, 0));
+    }
+
+    @Test
+    public void shouldLimitProduceGroupsToWorkersWhenConfigured()
+    {
+        assertEquals(4, KafkaCacheTopic.produceGroups(4, 32, 4));
+        assertEquals(1, KafkaCacheTopic.produceGroups(1, 32, 4));
+        assertEquals(32, KafkaCacheTopic.produceGroups(64, 32, 4));
+        assertEquals(32, KafkaCacheTopic.produceGroups(32, 32, 4));
+    }
+
+    @Test
+    public void shouldKeepProduceGroupsOnceSupplied() throws Exception
+    {
+        KafkaConfiguration config = new KafkaConfiguration();
+        Path location = config.cacheFetchDirectory().resolve("cache");
+        KafkaCacheTopic topic = new KafkaCacheTopic(location, location, config, "cache", "test", long[]::new);
+
+        assertEquals(8, topic.supplyProduceGroups(0, 32, 4));
+        assertEquals(8, topic.supplyProduceGroups(0, 32, 16));
+        assertEquals(8, topic.supplyProduceGroups(2, 32, 4));
     }
 
     @Test
