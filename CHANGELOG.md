@@ -100,6 +100,7 @@
 - feat\(binding-kafka-a2a\): consume on every worker [\#3836](https://github.com/aklivity/zilla/pull/3836) ([jfallows](https://github.com/jfallows))
 - fix\(examples\): stop publishing nginx port 443 in http.proxy [\#3838](https://github.com/aklivity/zilla/pull/3838) ([jfallows](https://github.com/jfallows))
 - feat\(binding-kafka\): split a node's consumer assignment across its local consumers [\#3839](https://github.com/aklivity/zilla/pull/3839) ([jfallows](https://github.com/jfallows))
+- feat\(binding-agui\): generate the agui types with the SEGMENT accessor [\#3842](https://github.com/aklivity/zilla/pull/3842) ([jfallows](https://github.com/jfallows))
 - fix\(guard-jwt\): accept a key that does not declare an algorithm [\#3843](https://github.com/aklivity/zilla/pull/3843) ([jfallows](https://github.com/jfallows))
 - fix\(guard-jwt\): skip the audience check when no audience is configured [\#3846](https://github.com/aklivity/zilla/pull/3846) ([ankitk-me](https://github.com/ankitk-me))
 - build: retry server errors from remote repositories in maven.config [\#3847](https://github.com/aklivity/zilla/pull/3847) ([jfallows](https://github.com/jfallows))
@@ -144,6 +145,11 @@
 - refactor\(a2a,agui\): require exit or routes, and exit on every route, in the binding schemas [\#3934](https://github.com/aklivity/zilla/pull/3934) ([jfallows](https://github.com/jfallows))
 - build: drop the global segment build and check segment addressing statically [\#3935](https://github.com/aklivity/zilla/pull/3935) ([jfallows](https://github.com/jfallows))
 - refactor\(a2a,agui\): move the a2a and agui bindings and the a2a metrics out of incubator [\#3936](https://github.com/aklivity/zilla/pull/3936) ([jfallows](https://github.com/jfallows))
+- refactor\(config\): check the schema patches in with their spec projects [\#3937](https://github.com/aklivity/zilla/pull/3937) ([jfallows](https://github.com/jfallows))
+- build\(examples\): run the a2a and agui examples on 2.9.0-rc12 without the incubator [\#3938](https://github.com/aklivity/zilla/pull/3938) ([jfallows](https://github.com/jfallows))
+- fix\(engine, store-memory\): treat a time-to-live beyond no-expiry as never elapsing [\#3939](https://github.com/aklivity/zilla/pull/3939) ([jfallows](https://github.com/jfallows))
+- docs\(flyweight-maven-plugin\): correct the Accessor.BUFFER description [\#3940](https://github.com/aklivity/zilla/pull/3940) ([jfallows](https://github.com/jfallows))
+- ci\(release\): retry publish steps and rerun them without a Maven redeploy [\#3941](https://github.com/aklivity/zilla/pull/3941) ([jfallows](https://github.com/jfallows))
 
 ## [2.8.5](https://github.com/aklivity/zilla/tree/2.8.5) (2026-12-16)
 
