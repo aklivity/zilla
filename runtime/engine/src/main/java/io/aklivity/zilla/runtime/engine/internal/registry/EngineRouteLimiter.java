@@ -118,9 +118,22 @@ final class EngineRouteLimiter implements RouteLimiter
                 final LimitHandler handler = supplyLimit.apply(limitIds[index]);
                 if (handler != null)
                 {
-                    // a quota limit has already been charged for the operations before this one
-                    finish(handler, index, permit,
-                        handler.kind() == LimitKind.QUOTA ? bytes - permit.charged : bytes);
+                    if (handler.kind() == LimitKind.QUOTA)
+                    {
+                        // the operations before this one have been charged and reported already
+                        final long delta = bytes - permit.charged;
+                        if (!permit.settled || delta > 0L)
+                        {
+                            permit.consumed[index] += consume(handler, index, permit.permits[index], delta);
+                        }
+
+                        finish(handler, index, permit, bytes - permit.reported);
+                    }
+                    else
+                    {
+                        permit.consumed[index] = consume(handler, index, permit.permits[index], bytes);
+                        finish(handler, index, permit, bytes);
+                    }
                 }
             }
         }
@@ -136,6 +149,22 @@ final class EngineRouteLimiter implements RouteLimiter
         final Permit permit = unrecorded(supplyLimit.apply(limitIds[0])) ? null : permitsById.get(permitId);
         final long[] permits = new long[limitIds.length];
         boolean refused = false;
+
+        // the operation just ended is charged first, so that it counts against the next
+        for (int index = 0; permit != null && index < limitIds.length; index++)
+        {
+            final LimitHandler handler = supplyLimit.apply(limitIds[index]);
+            if (handler != null && handler.kind() == LimitKind.QUOTA)
+            {
+                permit.consumed[index] += consume(handler, index, permit.permits[index], bytes - permit.charged);
+            }
+        }
+
+        if (permit != null)
+        {
+            permit.charged = bytes;
+            permit.settled = true;
+        }
 
         for (int index = 0; permit != null && index < limitIds.length; index++)
         {
@@ -163,12 +192,14 @@ final class EngineRouteLimiter implements RouteLimiter
                 final LimitHandler handler = supplyLimit.apply(limitIds[index]);
                 if (handler != null && permits[index] != REFUSED)
                 {
-                    finish(handler, index, permit, bytes - permit.charged);
+                    finish(handler, index, permit, bytes - permit.reported);
                     permit.permits[index] = permits[index];
+                    permit.consumed[index] = 0L;
                 }
             }
 
-            permit.charged = bytes;
+            permit.reported = bytes;
+            permit.settled = false;
         }
 
         return refused ? REFUSED : permitId;
@@ -243,12 +274,11 @@ final class EngineRouteLimiter implements RouteLimiter
         Permit permit,
         long bytes)
     {
-        final long consumed = consume(handler, index, permit.permits[index], bytes);
         handler.release(permit.permits[index]);
 
         if (telemetry[index] != null)
         {
-            telemetry[index].admitted(permit.dimensions[index], admitUnits[index] + consumed, bytes);
+            telemetry[index].admitted(permit.dimensions[index], admitUnits[index] + permit.consumed[index], bytes);
         }
     }
 
@@ -340,8 +370,13 @@ final class EngineRouteLimiter implements RouteLimiter
         private final long[] permits;
         private final String[] dimensions;
 
-        // bytes already charged to quota limits
+        private final long[] consumed;
+
+        // bytes charged to, and reported for, quota limits as the stream goes on
         private long charged;
+        private long reported;
+        // whether the current operation has had its bytes charged
+        private boolean settled;
 
         private Permit(
             long[] permits,
@@ -349,6 +384,7 @@ final class EngineRouteLimiter implements RouteLimiter
         {
             this.permits = permits;
             this.dimensions = dimensions;
+            this.consumed = new long[permits.length];
         }
     }
 }

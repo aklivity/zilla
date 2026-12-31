@@ -148,4 +148,14 @@ public class DataIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.events.limited.bytes.yaml")
+    @Specification({
+        "${net}/limit.exhausted/request",
+        "${app}/limit.exhausted/server" })
+    public void shouldEndStreamWhenByteLimitExhausted() throws Exception
+    {
+        k3po.finish();
+    }
 }
