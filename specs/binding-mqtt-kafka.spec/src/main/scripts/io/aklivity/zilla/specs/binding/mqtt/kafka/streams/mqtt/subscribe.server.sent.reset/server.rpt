@@ -29,3 +29,5 @@ read zilla:begin.ext ${mqtt:beginEx()
 connected
 
 read abort
+
+write aborted
