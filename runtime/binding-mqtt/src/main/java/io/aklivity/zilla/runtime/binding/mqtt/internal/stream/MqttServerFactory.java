@@ -31,6 +31,7 @@ import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.PA
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.PAYLOAD_FORMAT_INVALID;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.PROTOCOL_ERROR;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.QOS_NOT_SUPPORTED;
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.QUOTA_EXCEEDED;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.RETAIN_NOT_SUPPORTED;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.SERVER_BUSY;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttReasonCodes.SERVER_MOVED;
@@ -235,6 +236,8 @@ import io.aklivity.zilla.runtime.engine.budget.BudgetDebit;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
+import io.aklivity.zilla.runtime.engine.limit.RoutePermit;
 import io.aklivity.zilla.runtime.engine.model.ModelHandler;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
@@ -253,6 +256,7 @@ public final class MqttServerFactory implements MqttStreamFactory
     private static final int MAXIMUM_CLIENT_ID_LENGTH = 256;
     private static final int MAXIMUM_TOPIC_BYTES = 0xffff * 3;
     private static final int NO_PACKET_ID = -1;
+    private static final long PUBLISH_ROUTE_KEY_MULTIPLIER = 0x9E3779B97F4A7C15L;
     private static final int TOPIC_HASH_SEED = 0x811c9dc5;
     private static final int TOPIC_HASH_PRIME = 0x01000193;
     private static final int PENDING_SUBSCRIBE = 0;
@@ -1573,24 +1577,22 @@ public final class MqttServerFactory implements MqttStreamFactory
 
             if (reasonCode == SUCCESS)
             {
-                final long topicKey = mqttPublishHelper.topicKey();
-                MqttServer.MqttPublishStream publisher = server.publishes.get(topicKey);
+                final int payloadBytes =
+                    publishHeader.remainingLength() + publishHeader.sizeof() - (publishLimit - offset);
+                final MqttServer.MqttPublishStream publisher = server.supplyPublishStream(traceId, authorization,
+                    mqttPublishHelper.topicKey(), mqttPublishHelper.topic(), mqttPublishHelper.qos,
+                    mqttPublishHelper.packetId, payloadBytes);
 
                 if (publisher == null)
                 {
-                    publisher = server.resolvePublishStream(traceId, authorization, topicKey, mqttPublishHelper.topic(),
-                        mqttPublishHelper.qos);
-                    if (publisher == null)
-                    {
-                        server.decodeablePublishPayloadBytes =
-                            publishHeader.remainingLength() + publishHeader.sizeof() - (publishLimit - offset);
-                        server.onDecodePublish(traceId, authorization, mqttPublishHelper.qos, mqttPublishHelper.retained,
-                            mqttPublishHelper.packetId, UNSPECIFIED_ERROR);
-                        progress = publishLimit;
-                        break decode;
-                    }
+                    server.decodeablePublishPayloadBytes = payloadBytes;
+                    server.onPublishUnrouted(traceId, authorization, mqttPublishHelper.qos, mqttPublishHelper.retained,
+                        mqttPublishHelper.packetId);
+                    progress = publishLimit;
+                    break decode;
                 }
-                server.decodePublisherKey = topicKey;
+
+                server.decodePublisherKey = publisher.topicKey;
 
                 server.decodedQos = mqttPublishHelper.qos;
                 server.decodedRetained = mqttPublishHelper.retained;
@@ -1602,6 +1604,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                 if (decodeablePublishPayloadBytes == 0 && !StreamState.initialOpened(publisher.state))
                 {
                     server.decodeablePublishPacketBytes = publishLimit - offset;
+                    server.admittedPublishKey = publisher.topicKey;
                     server.decoder = decodePublishWindow;
                     break decode;
                 }
@@ -1708,25 +1711,22 @@ public final class MqttServerFactory implements MqttStreamFactory
 
             if (reasonCode == SUCCESS)
             {
-                final long topicKey = mqttPublishHelper.topicKey();
-                MqttServer.MqttPublishStream publisher = server.publishes.get(topicKey);
+                final int payloadBytes =
+                    publishHeader.remainingLength() + publishHeader.sizeof() - (publishLimit - offset);
+                final MqttServer.MqttPublishStream publisher = server.supplyPublishStream(traceId, authorization,
+                    mqttPublishHelper.topicKey(), mqttPublishHelper.topic(), mqttPublishHelper.qos,
+                    mqttPublishHelper.packetId, payloadBytes);
 
                 if (publisher == null)
                 {
-                    publisher = server.resolvePublishStream(traceId, authorization, topicKey, mqttPublishHelper.topic(),
-                        mqttPublishHelper.qos);
-                    if (publisher == null)
-                    {
-                        server.decodeablePublishPayloadBytes =
-                            publishHeader.remainingLength() + publishHeader.sizeof() - (publishLimit - offset);
-                        server.onDecodePublish(traceId, authorization, mqttPublishHelper.qos, mqttPublishHelper.retained,
-                            mqttPublishHelper.packetId, UNSPECIFIED_ERROR);
-                        progress = publishLimit;
-                        break decode;
-                    }
+                    server.decodeablePublishPayloadBytes = payloadBytes;
+                    server.onPublishUnrouted(traceId, authorization, mqttPublishHelper.qos, mqttPublishHelper.retained,
+                        mqttPublishHelper.packetId);
+                    progress = publishLimit;
+                    break decode;
                 }
 
-                server.decodePublisherKey = topicKey;
+                server.decodePublisherKey = publisher.topicKey;
                 server.decodedQos = mqttPublishHelper.qos;
                 server.decodedRetained = mqttPublishHelper.retained;
                 server.decodedPacketId = mqttPublishHelper.packetId;
@@ -1740,6 +1740,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                 if (decodeablePublishPayloadBytes == 0 && !StreamState.initialOpened(publisher.state))
                 {
                     server.decodeablePublishPacketBytes = publishLimit - offset;
+                    server.admittedPublishKey = publisher.topicKey;
                     server.decoder = decodePublishWindow;
                     break decode;
                 }
@@ -2981,6 +2982,8 @@ public final class MqttServerFactory implements MqttStreamFactory
 
         private MqttServerDecoder decoder;
         private long decodePublisherKey;
+        private long admittedPublishKey;
+        private int refusedPublishReasonCode;
         private int decodeablePublishPacketBytes;
         private int decodeablePacketBytes;
         private int publishPayloadDeferred;
@@ -4719,33 +4722,117 @@ public final class MqttServerFactory implements MqttStreamFactory
             return offset + publishedWillSize;
         }
 
-        private MqttPublishStream resolvePublishStream(
+        private MqttPublishStream supplyPublishStream(
             long traceId,
             long authorization,
             long topicKey,
             String topic,
-            int qos)
+            int qos,
+            int packetId,
+            int payloadBytes)
         {
+            final MqttBindingConfig binding = bindings.get(routedId);
             MqttPublishStream stream = null;
 
-            final MqttBindingConfig binding = bindings.get(routedId);
-            final MqttRouteConfig resolved = binding != null ?
-                binding.resolvePublish(sessionId, topic) : null;
+            refusedPublishReasonCode = SUCCESS;
 
-            if (resolved != null)
+            if (binding == null || !binding.limited)
             {
-                final long resolvedId = resolved.id;
-                final long compositeId = resolved.compositeId();
+                stream = publishes.get(topicKey);
 
-                if (publishes == EMPTY_LONG_MAP)
+                if (stream == null && binding != null)
                 {
-                    publishes = new Long2ObjectHashMap<>();
+                    final MqttRouteConfig resolved = binding.resolvePublish(sessionId, topic);
+                    stream = resolved != null ? openPublishStream(traceId, binding, resolved, topicKey, topic, qos) : null;
                 }
-
-                stream = publishes.computeIfAbsent(topicKey, s ->
-                    new MqttPublishStream(routedId, resolvedId, compositeId, topic, topicKey, binding.supplyModelConfig(topic)));
-                stream.doPublishBegin(traceId, affinity, qos);
             }
+            else if (admittedPublishKey != 0L)
+            {
+                // the same publish, decoded again now that its stream has a window
+                stream = publishes.get(admittedPublishKey);
+                admittedPublishKey = 0L;
+            }
+            else
+            {
+                // a QoS 2 publish repeated before release is not forwarded again, so takes no units
+                final boolean repeated = qos == 2 && unreleasedPacketIds.contains(packetId);
+                final RouteAdmission admission = new RouteAdmission();
+                final MqttRouteConfig resolved = repeated
+                    ? binding.resolvePublish(sessionId, topic)
+                    : binding.resolvePublish(traceId, sessionId, topic, admission);
+
+                if (resolved != null)
+                {
+                    final RoutePermit permit = admission.permit();
+                    if (permit != null)
+                    {
+                        permit.transferred(payloadBytes);
+                        permit.release();
+                    }
+
+                    // each route has its own stream, as a refused route falls through to the next
+                    final long publishKey = topicKey ^ resolved.id * PUBLISH_ROUTE_KEY_MULTIPLIER;
+                    stream = publishes.get(publishKey);
+
+                    if (stream == null)
+                    {
+                        stream = openPublishStream(traceId, binding, resolved, publishKey, topic, qos);
+                    }
+                }
+                else if (admission.refused())
+                {
+                    refusedPublishReasonCode = QUOTA_EXCEEDED;
+                }
+            }
+
+            return stream;
+        }
+
+        private void onPublishUnrouted(
+            long traceId,
+            long authorization,
+            int qos,
+            boolean retained,
+            int packetId)
+        {
+            if (refusedPublishReasonCode == SUCCESS)
+            {
+                onDecodePublish(traceId, authorization, qos, retained, packetId, UNSPECIFIED_ERROR);
+            }
+            else if (qos == 0)
+            {
+                // nothing to acknowledge, so the message is discarded and the connection stays open
+                doSignalKeepAliveTimeout(traceId);
+                decoder = decodeRejectedPublishPayload;
+            }
+            else
+            {
+                onDecodePublish(traceId, authorization, qos, retained, packetId, refusedPublishReasonCode);
+            }
+        }
+
+        private MqttPublishStream openPublishStream(
+            long traceId,
+            MqttBindingConfig binding,
+            MqttRouteConfig resolved,
+            long topicKey,
+            String topic,
+            int qos)
+        {
+            MqttPublishStream stream;
+
+            final long resolvedId = resolved.id;
+            final long compositeId = resolved.compositeId();
+
+            if (publishes == EMPTY_LONG_MAP)
+            {
+                publishes = new Long2ObjectHashMap<>();
+            }
+
+            stream = publishes.computeIfAbsent(topicKey, s ->
+                new MqttPublishStream(routedId, resolvedId, compositeId, topic, topicKey, binding.supplyModelConfig(topic)));
+
+            stream.doPublishBegin(traceId, affinity, qos);
 
             return stream;
         }

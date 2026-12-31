@@ -762,6 +762,16 @@ public class PublishIT
     }
 
     @Test
+    @Configuration("server.limited.yaml")
+    @Specification({
+        "${net}/publish.limit.refused/client",
+        "${app}/publish.limit.refused/server"})
+    public void shouldRefusePublishBeyondLimit() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.yaml")
     @Specification({
         "${net}/publish.qos1.message.rejected/client",

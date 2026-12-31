@@ -649,4 +649,13 @@ public class PublishIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/publish.limit.refused/client",
+        "${app}/publish.limit.refused/server" })
+    public void shouldRefusePublishBeyondLimit() throws Exception
+    {
+        k3po.finish();
+    }
 }

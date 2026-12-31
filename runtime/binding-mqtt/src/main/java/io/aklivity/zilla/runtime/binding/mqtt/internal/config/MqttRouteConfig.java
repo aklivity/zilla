@@ -32,10 +32,14 @@ import io.aklivity.zilla.config.binding.mqtt.MqttWithConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectBiFunction;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
+import io.aklivity.zilla.runtime.engine.EngineContext;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
+import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 
 public final class MqttRouteConfig
 {
     public final long id;
+    public final RouteLimiter limiter;
 
     private final List<MqttConditionMatcher> when;
     private final MqttWithConfig with;
@@ -44,9 +48,12 @@ public final class MqttRouteConfig
     private final Map<String, LongObjectBiFunction<String, JsonValue>> attributors;
 
     public MqttRouteConfig(
-        RouteConfig route)
+        long bindingId,
+        RouteConfig route,
+        EngineContext context)
     {
         this.id = route.id;
+        this.limiter = context.supplyLimiter(bindingId, route);
         this.identities = route.guarded.stream()
             .collect(toMap(g -> g.name, g -> g.identity));
         this.attributors = route.guarded.stream()
@@ -101,5 +108,13 @@ public final class MqttRouteConfig
         String topic)
     {
         return when.isEmpty() || when.stream().anyMatch(m -> m.matchesPublish(authorization, topic));
+    }
+
+    boolean admit(
+        long traceId,
+        long authorization,
+        RouteAdmission admission)
+    {
+        return limiter == null || admission.admit(limiter, traceId, authorization);
     }
 }

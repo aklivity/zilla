@@ -44,6 +44,7 @@ import io.aklivity.zilla.config.engine.ModelConfig;
 import io.aklivity.zilla.runtime.binding.mqtt.internal.types.String16FW;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 public final class MqttBindingConfig
@@ -56,6 +57,7 @@ public final class MqttBindingConfig
     public final KindConfig kind;
     public final MqttOptionsConfig options;
     public final List<MqttRouteConfig> routes;
+    public final boolean limited;
     public final Function<String, String> resolveCredentials;
     public final Function<String, String> injectCredentials;
     public final Map<Matcher, TopicValidator> topics;
@@ -73,7 +75,10 @@ public final class MqttBindingConfig
         this.id = binding.id;
         this.name = binding.name;
         this.kind = binding.kind;
-        this.routes = binding.routes.stream().map(MqttRouteConfig::new).collect(toList());
+        this.routes = binding.routes.stream()
+            .map(r -> new MqttRouteConfig(binding.id, r, context))
+            .collect(toList());
+        this.limited = routes.stream().anyMatch(r -> r.limiter != null);
         this.options = (MqttOptionsConfig) binding.options;
         this.resolveId = binding.resolveId;
         this.resolveCredentials = options != null && options.authorization != null ?
@@ -167,6 +172,28 @@ public final class MqttBindingConfig
         {
             final MqttRouteConfig route = routes.get(index);
             resolved = route.authorized(authorization) && route.matchesPublish(authorization, topic) ? route : null;
+        }
+
+        return resolved;
+    }
+
+    public MqttRouteConfig resolvePublish(
+        long traceId,
+        long authorization,
+        String topic,
+        RouteAdmission admission)
+    {
+        MqttRouteConfig resolved = null;
+
+        for (int index = 0; resolved == null && index < routes.size(); index++)
+        {
+            final MqttRouteConfig route = routes.get(index);
+            if (route.authorized(authorization) &&
+                route.matchesPublish(authorization, topic) &&
+                route.admit(traceId, authorization, admission))
+            {
+                resolved = route;
+            }
         }
 
         return resolved;
