@@ -25,6 +25,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Optional;
+import java.util.function.LongConsumer;
 
 import org.agrona.CloseHelper;
 
@@ -36,6 +37,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aProxyRouteConfig
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 public final class A2aAgentCache implements A2aAgentCards
@@ -57,6 +59,7 @@ public final class A2aAgentCache implements A2aAgentCards
     private final Map<String, A2aAgentEntry> entries;
     private final List<Closeable> watches;
 
+    private List<LongConsumer> authorizing;
     private long authorization;
     private long revision;
 
@@ -127,6 +130,11 @@ public final class A2aAgentCache implements A2aAgentCards
             }
 
             cancelRetry(entry);
+        }
+
+        if (guard != null)
+        {
+            deauthorize();
         }
     }
 
@@ -288,18 +296,62 @@ public final class A2aAgentCache implements A2aAgentCards
         ready.forEach(Runnable::run);
     }
 
-    private long hydrationAuthorization()
+    private void authorize(
+        LongConsumer authorized)
     {
-        if (guard != null)
+        if (guard == null || authorization != GuardHandler.NOT_AUTHORIZED && guard.expiresAt(authorization) > clock.millis())
         {
-            final long now = clock.millis();
-            if (authorization == GuardHandler.NOT_AUTHORIZED || guard.expiresAt(authorization) <= now)
+            authorized.accept(authorization);
+        }
+        else if (authorizing != null)
+        {
+            authorizing.add(authorized);
+        }
+        else
+        {
+            deauthorize();
+
+            authorizing = new ArrayList<>();
+            authorizing.add(authorized);
+
+            guard.reauthorize(context.supplyTraceId(), binding.id, 0L, credentials, new LongCompletionCallback()
             {
-                authorization = guard.reauthorize(context.supplyTraceId(), binding.id, 0L, credentials);
-            }
+                @Override
+                public void completed(
+                    long contextId,
+                    long result)
+                {
+                    onAuthorizing(result);
+                }
+
+                @Override
+                public void failed(
+                    long contextId,
+                    Throwable error)
+                {
+                    onAuthorizing(GuardHandler.NOT_AUTHORIZED);
+                }
+            });
+        }
+    }
+
+    private void onAuthorizing(
+        long result)
+    {
+        final List<LongConsumer> waiters = authorizing;
+        authorizing = null;
+        authorization = result;
+        waiters.forEach(waiter -> waiter.accept(result));
+    }
+
+    private void deauthorize()
+    {
+        if ((authorization & GuardHandler.MASK_AUTHORIZED) != 0L)
+        {
+            guard.deauthorize(authorization);
         }
 
-        return authorization;
+        authorization = GuardHandler.NOT_AUTHORIZED;
     }
 
     final class Hydration implements A2aCardSink
@@ -329,11 +381,21 @@ public final class A2aAgentCache implements A2aAgentCards
             if (token != null)
             {
                 leaseId = signaler.signalAt(clock.millis() + leaseTtl.toMillis(), 0, id -> abort.run());
-                abort = hydrater.hydrate(entry, hydrationAuthorization(), this);
+                abort = this::finish;
+                authorize(this::onAuthorized);
             }
             else
             {
                 store.get(entry.key, this::onPeerValue);
+            }
+        }
+
+        private void onAuthorized(
+            long authorization)
+        {
+            if (entry.hydration == this)
+            {
+                abort = hydrater.hydrate(entry, authorization, this);
             }
         }
 

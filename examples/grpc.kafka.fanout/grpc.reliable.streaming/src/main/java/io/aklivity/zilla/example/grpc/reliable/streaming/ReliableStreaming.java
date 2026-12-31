@@ -2,8 +2,6 @@ package io.aklivity.zilla.example.grpc.reliable.streaming;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 
-import java.io.IOException;
-import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.util.Iterator;
 import java.util.Map;
@@ -17,10 +15,10 @@ import com.google.protobuf.Empty;
 
 import io.grpc.ChannelCredentials;
 import io.grpc.Grpc;
+import io.grpc.InsecureChannelCredentials;
 import io.grpc.ManagedChannel;
 import io.grpc.ManagedChannelBuilder;
 import io.grpc.StatusRuntimeException;
-import io.grpc.TlsChannelCredentials;
 
 public class ReliableStreaming
 {
@@ -47,12 +45,9 @@ public class ReliableStreaming
     /**
      * Construct client connecting to Fanout server at {@code host:port}.
      */
-    public ReliableStreaming(String host, int port, boolean enableRetries) throws IOException
+    public ReliableStreaming(String host, int port, boolean enableRetries)
     {
-        InputStream caCert = ReliableStreaming.class.getResourceAsStream("certs/test-ca.crt");
-        ChannelCredentials creds = TlsChannelCredentials.newBuilder()
-            .trustManager(caCert)
-            .build();
+        ChannelCredentials creds = InsecureChannelCredentials.create();
 
         ManagedChannelBuilder<?> channelBuilder = Grpc.newChannelBuilderForAddress(host, port, creds)
             .intercept(new LastMessageIdInterceptor());
@@ -122,7 +117,7 @@ public class ReliableStreaming
     public static void main(String[] args) throws Exception
     {
         boolean enableRetries = !Boolean.parseBoolean(System.getenv(ENV_DISABLE_RETRYING));
-        final ReliableStreaming reliableStreaming = new ReliableStreaming("localhost", 7153, enableRetries);
+        final ReliableStreaming reliableStreaming = new ReliableStreaming("localhost", 7151, enableRetries);
 
         while (true)
         {

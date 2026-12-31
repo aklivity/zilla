@@ -29,10 +29,15 @@ const card = {
     description: "Answers weather questions",
     supportedInterfaces: [{ url: `http://weather-agent:${PORT}/a2a/${SLUG}`, protocolBinding: "JSONRPC", protocolVersion: "1.0" }],
     version: "1.0.0",
-    capabilities: { streaming: true, pushNotifications: true },
+    capabilities: { streaming: true, pushNotifications: true, extendedAgentCard: true },
     defaultInputModes: ["text/plain"],
     defaultOutputModes: ["text/plain"],
     skills: [{ id: "weather", name: "Weather", description: "Current weather", tags: ["weather"] }]
+};
+
+const extendedCard = {
+    ...card,
+    skills: [...card.skills, { id: "forecast", name: "Forecast", description: "Seven day forecast", tags: ["weather"] }]
 };
 
 const TERMINAL = new Set(["TASK_STATE_COMPLETED", "TASK_STATE_CANCELED", "TASK_STATE_FAILED", "TASK_STATE_REJECTED"]);
@@ -281,6 +286,10 @@ function route(req, res, body)
         {
             task.configs.delete(params.id);
             json(res, id, null);
+        }
+        else if (method === "GetExtendedAgentCard")
+        {
+            json(res, id, extendedCard);
         }
         else if (method === "SubscribeToTask" && task)
         {

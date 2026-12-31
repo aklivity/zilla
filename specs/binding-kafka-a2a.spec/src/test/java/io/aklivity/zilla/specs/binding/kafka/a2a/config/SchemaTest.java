@@ -132,6 +132,14 @@ public class SchemaTest
         assertThat(config, not(nullValue()));
     }
 
+    @Test
+    public void shouldValidateRemoteServerWhenCards()
+    {
+        JsonObject config = schema.validate("remote.server.when.cards.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
     @Test(expected = JsonException.class)
     public void shouldRejectRemoteServerKind()
     {

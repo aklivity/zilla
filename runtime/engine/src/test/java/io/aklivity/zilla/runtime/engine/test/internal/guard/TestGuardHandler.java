@@ -151,8 +151,8 @@ public final class TestGuardHandler implements GuardHandler
             // an acquiring guard holds nothing to decide with synchronously, but can obtain a
             // session once given a turn -- that sync/async asymmetry is what `acquire: deferred`
             // models. The deferral itself is not part of it: every guard defers now
-            long sessionId = deferAcquire && credentials == null
-                ? createSession(subjects.get(0))
+            long sessionId = deferAcquire && (credentials == null || subject(credentials) != null)
+                ? createSession(credentials == null ? subjects.get(0) : subject(credentials))
                 : reauthorize(traceId, bindingId, contextId, credentials);
             completion.completed(contextId, sessionId);
         }

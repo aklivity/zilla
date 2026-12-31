@@ -70,7 +70,9 @@
                                                             "CancelTask",
                                                             "SubscribeToTask",
                                                             "CreateTaskPushNotificationConfig",
-                                                            "DeleteTaskPushNotificationConfig"
+                                                            "DeleteTaskPushNotificationConfig",
+                                                            "GetAgentCard",
+                                                            "GetExtendedAgentCard"
                                                         ]
                                                     },
                                                     {
@@ -85,7 +87,9 @@
                                                                 "CancelTask",
                                                                 "SubscribeToTask",
                                                                 "CreateTaskPushNotificationConfig",
-                                                                "DeleteTaskPushNotificationConfig"
+                                                                "DeleteTaskPushNotificationConfig",
+                                                                "GetAgentCard",
+                                                                "GetExtendedAgentCard"
                                                             ]
                                                         }
                                                     }

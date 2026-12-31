@@ -30,6 +30,6 @@ public class EnvironmentResolverFactorySpi implements ResolverFactorySpi
     public EnvironmentResolverSpi create(
         Configuration config)
     {
-        return new EnvironmentResolverSpi();
+        return new EnvironmentResolverSpi(System.getenv(), new EnvironmentConfiguration(config).file());
     }
 }

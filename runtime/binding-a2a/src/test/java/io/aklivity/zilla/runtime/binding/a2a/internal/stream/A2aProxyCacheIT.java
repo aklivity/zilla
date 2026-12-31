@@ -105,6 +105,26 @@ public class A2aProxyCacheIT
     }
 
     @Test
+    @Configuration("proxy.cache.acquire.yaml")
+    @Specification({
+        "${cache}/cache.hydrate.credentials/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldHydrateWithAcquiredCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.cache.multi.acquire.yaml")
+    @Specification({
+        "${cache}/cache.hydrate.multi/server"})
+    @ScriptProperty({"serverAddress \"zilla://streams/app1\"", "authorization 1L"})
+    public void shouldHydrateMultiWithAcquiredCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.cache.yaml")
     @Specification({
         "${cache}/cache.hydrate.error/server"})

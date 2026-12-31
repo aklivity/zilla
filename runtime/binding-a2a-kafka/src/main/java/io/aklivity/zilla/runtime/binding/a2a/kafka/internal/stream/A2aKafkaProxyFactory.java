@@ -20,6 +20,8 @@ import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.KafkaCa
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_EXTENDED_AGENT_CARD;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
@@ -285,6 +287,24 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                     beginEx.subscribeToTask().extensions().asString(),
                     beginEx.subscribeToTask().taskId().asString(),
                     beginEx.subscribeToTask().contentLength(),
+                    null, null,
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_GET_AGENT_CARD:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.GET_AGENT_CARD,
+                    beginEx.getAgentCard().agent().asString(),
+                    null,
+                    null,
+                    0,
+                    null, null,
+                    sender, originId, routedId, initialId, authorization, affinity);
+                break;
+            case KIND_GET_EXTENDED_AGENT_CARD:
+                newStream = newBodyOperation(binding, A2aKafkaOperation.GET_EXTENDED_AGENT_CARD,
+                    beginEx.getExtendedAgentCard().agent().asString(),
+                    beginEx.getExtendedAgentCard().extensions().asString(),
+                    null,
+                    0,
                     null, null,
                     sender, originId, routedId, initialId, authorization, affinity);
                 break;
@@ -956,12 +976,19 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         protected void onA2aOpened(
             long traceId)
         {
-            if (contentLength == 0 || contentLength > maxContentLength() || contentLength < 0 && stagesRequest())
+            if (operation.content && contentLength == 0 ||
+                contentLength > maxContentLength() ||
+                contentLength < 0 && stagesRequest())
             {
                 cleanup(traceId, JSON_RPC_INVALID_PARAMS, "Invalid params");
             }
             else
             {
+                if (!operation.content)
+                {
+                    state = StreamState.closingInitial(state);
+                }
+
                 acquire(traceId, () ->
                 {
                     producer.doKafkaBegin(traceId, affinity);
@@ -1077,7 +1104,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         @Override
         protected boolean stagesRequest()
         {
-            return !requestModel.identity();
+            return operation.content && !requestModel.identity();
         }
 
         @Override
@@ -1128,7 +1155,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
             assert initialAck <= initialSeq;
 
-            if (contentLength >= 0 && bodyOffset + size > contentLength)
+            if (!operation.content || contentLength >= 0 && bodyOffset + size > contentLength)
             {
                 cleanup(traceId, JSON_RPC_INVALID_PARAMS, "Invalid params");
             }
@@ -1195,6 +1222,11 @@ public final class A2aKafkaProxyFactory implements BindingHandler
                 initialMax = producer.initialMax;
 
                 doA2aWindow(traceId, budgetId, padding);
+
+                if (!operation.content)
+                {
+                    producer.doKafkaEmptyRequest(traceId);
+                }
             }
         }
 
@@ -1462,6 +1494,17 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             initialSeq += reserved;
 
             assert initialSeq <= initialAck + initialMax;
+        }
+
+        private void doKafkaEmptyRequest(
+            long traceId)
+        {
+            if (StreamState.initialOpened(state) && !StreamState.initialClosing(state) &&
+                initialMax - (int) (initialSeq - initialAck) >= initialPad)
+            {
+                doKafkaData(traceId, initialBud, initialPad, FLAGS_INIT_FIN, extBuffer, 0, 0, produceDataEx(0));
+                doKafkaEndDeferred(traceId);
+            }
         }
 
         private void doKafkaTerminate(
