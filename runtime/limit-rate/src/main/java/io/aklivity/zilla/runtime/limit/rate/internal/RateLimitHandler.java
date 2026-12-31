@@ -15,8 +15,9 @@
 package io.aklivity.zilla.runtime.limit.rate.internal;
 
 import java.time.Duration;
+import java.util.HashMap;
+import java.util.Map;
 import java.util.function.Consumer;
-import java.util.function.LongConsumer;
 import java.util.function.LongFunction;
 import java.util.function.LongSupplier;
 import java.util.function.Supplier;
@@ -32,13 +33,20 @@ import io.aklivity.zilla.runtime.engine.limit.LimitKind;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
 
 /**
- * A token bucket held in a store. The stored level is scaled by the period in milliseconds, so that
- * refill is exact in whole numbers: each millisecond adds {@code allowance} to the scaled level.
+ * A token bucket held in a store, leased to each worker so that admission never waits.
+ * <p>
+ * A worker spends units it has already taken from the store, and settles afterwards. Knowing nothing of a
+ * bucket yet, or while the store has not answered, it admits up to one lease on credit, then charges it.
+ * The stored level is scaled by the period in milliseconds, so that refill is exact in whole numbers:
+ * each millisecond adds {@code allowance} to the scaled level.
+ * </p>
  */
 final class RateLimitHandler implements LimitHandler
 {
     private static final String UNLIMITED = "unlimited";
     private static final long UNLIMITED_PERMIT = Long.MAX_VALUE;
+    private static final int LEASES_PER_BUCKET = 10;
+    private static final int SWEEP_THRESHOLD = 1024;
 
     private final String prefix;
     private final long periodMillis;
@@ -47,19 +55,19 @@ final class RateLimitHandler implements LimitHandler
     private final RateExpression allowance;
     private final Supplier<StoreHandler> supplyStore;
     private final LongFunction<GuardHandler> supplyGuard;
-    private final Consumer<Runnable> dispatcher;
     private final LongSupplier clock;
-    private final Long2ObjectHashMap<Bucket> permits;
+    private final Long2ObjectHashMap<Permit> permits;
+    private final Map<String, Bucket> buckets;
 
     private long sequence;
     private long refusedAuthorization;
     private long refusedRetryAt;
+    private int sweepAt = SWEEP_THRESHOLD;
 
     RateLimitHandler(
         LimitConfig config,
         Supplier<StoreHandler> supplyStore,
         LongFunction<GuardHandler> supplyGuard,
-        Consumer<Runnable> dispatcher,
         LongSupplier clock)
     {
         final RateOptionsConfig options = (RateOptionsConfig) config.options;
@@ -71,9 +79,9 @@ final class RateLimitHandler implements LimitHandler
         this.allowance = options.allowance != null ? new RateExpression(options.allowance, config.resolveId) : null;
         this.supplyStore = supplyStore;
         this.supplyGuard = supplyGuard;
-        this.dispatcher = dispatcher;
         this.clock = clock;
         this.permits = new Long2ObjectHashMap<>();
+        this.buckets = new HashMap<>();
     }
 
     @Override
@@ -85,47 +93,24 @@ final class RateLimitHandler implements LimitHandler
         long cost)
     {
         final String value = resolveAllowance(guardId, authorization);
-        final Bucket bucket = UNLIMITED.equals(value) ? null : resolveBucket(value, guardId, authorization);
+        final boolean unlimited = UNLIMITED.equals(value);
+        final Bucket bucket = unlimited ? null : supplyBucket(value, guardId, authorization);
 
-        final long permitId;
-        if (UNLIMITED.equals(value))
+        long permitId = REFUSED;
+        if (unlimited)
         {
             permitId = UNLIMITED_PERMIT;
         }
         else if (bucket == null)
         {
             refused(authorization, 0L);
-            permitId = REFUSED;
         }
         else
         {
-            permitId = NEEDS_ACQUIRE;
+            permitId = take(bucket, authorization, cost);
         }
 
         return permitId;
-    }
-
-    @Override
-    public void acquire(
-        long traceId,
-        long bindingId,
-        long guardId,
-        long authorization,
-        long cost,
-        LongConsumer completion)
-    {
-        final long permitId = acquire(traceId, bindingId, guardId, authorization, cost);
-
-        if (permitId == NEEDS_ACQUIRE)
-        {
-            final Bucket bucket = resolveBucket(resolveAllowance(guardId, authorization), guardId, authorization);
-            // a store may answer at once, and the caller must not be completed before this returns
-            take(bucket, authorization, cost, taken -> dispatcher.accept(() -> completion.accept(taken)));
-        }
-        else
-        {
-            dispatcher.accept(() -> completion.accept(permitId));
-        }
     }
 
     @Override
@@ -133,10 +118,12 @@ final class RateLimitHandler implements LimitHandler
         long permitId,
         long units)
     {
-        final Bucket bucket = permits.get(permitId);
-        if (bucket != null)
+        final Permit permit = permits.get(permitId);
+        if (permit != null)
         {
-            charge(bucket, multiply(units, periodMillis));
+            final Bucket bucket = permit.bucket;
+            bucket.held -= units;
+            settle(bucket);
         }
     }
 
@@ -151,10 +138,10 @@ final class RateLimitHandler implements LimitHandler
     public void cancel(
         long permitId)
     {
-        final Bucket bucket = permits.remove(permitId);
-        if (bucket != null)
+        final Permit permit = permits.remove(permitId);
+        if (permit != null)
         {
-            restore(bucket);
+            permit.bucket.held += permit.cost;
         }
     }
 
@@ -189,7 +176,7 @@ final class RateLimitHandler implements LimitHandler
     }
 
     // null when this caller cannot be admitted at all
-    private Bucket resolveBucket(
+    private Bucket supplyBucket(
         String value,
         long guardId,
         long authorization)
@@ -202,90 +189,120 @@ final class RateLimitHandler implements LimitHandler
         {
             final long capacity = burst != 0L ? burst : units;
             // each distinct allowance has its own bucket, as one bucket cannot refill at two speeds
-            bucket = new Bucket(prefix + units + ":" + capacity + ":" + key, units, multiply(capacity, periodMillis), 0L);
+            final String bucketKey = prefix + units + ":" + capacity + ":" + key;
+
+            bucket = buckets.get(bucketKey);
+            if (bucket == null)
+            {
+                sweep();
+                bucket = new Bucket(bucketKey, units, multiply(capacity, periodMillis),
+                    Math.max(1L, capacity / LEASES_PER_BUCKET));
+                buckets.put(bucketKey, bucket);
+            }
         }
 
         return bucket;
     }
 
-    private void take(
+    private long take(
         Bucket bucket,
         long authorization,
-        long cost,
-        LongConsumer completion)
+        long cost)
     {
-        final StoreHandler store = supplyStore.get();
+        final long now = clock.getAsLong();
 
-        store.get(bucket.key, (k, stored) ->
+        // units held this long have refilled in the store, so are no longer this worker's to spend
+        if (bucket.idle(now))
         {
-            final long now = clock.getAsLong();
-            final long level = refill(bucket, stored, now);
+            bucket.held = Math.min(bucket.held, 0L);
+        }
+        bucket.usedAt = now;
 
-            if (level < periodMillis)
+        if (bucket.held <= 0L && now >= bucket.deniedUntil)
+        {
+            settle(bucket);
+        }
+
+        long permitId = REFUSED;
+        if (bucket.held > 0L || now >= bucket.deniedUntil && -bucket.held < bucket.lease)
+        {
+            bucket.held -= cost;
+            permitId = ++sequence;
+            permits.put(permitId, new Permit(bucket, cost));
+
+            if (bucket.held <= bucket.lease / 2L && now >= bucket.deniedUntil)
             {
-                refused(authorization, now + divideUp(periodMillis - level, bucket.units));
-                completion.accept(REFUSED);
+                settle(bucket);
             }
-            else
-            {
-                final long scaledCost = multiply(cost, periodMillis);
-                write(store, bucket, stored, level - scaledCost, now, written ->
-                {
-                    if (written)
-                    {
-                        final long permitId = ++sequence;
-                        permits.put(permitId, new Bucket(bucket.key, bucket.units, bucket.capacity, scaledCost));
-                        completion.accept(permitId);
-                    }
-                    else
-                    {
-                        take(bucket, authorization, cost, completion);
-                    }
-                });
-            }
-        });
+        }
+        else
+        {
+            refused(authorization, bucket.deniedUntil > now
+                ? bucket.deniedUntil
+                : now + divideUp(periodMillis, bucket.units));
+        }
+
+        return permitId;
     }
 
-    private void charge(
-        Bucket bucket,
-        long scaledUnits)
+    // charges what was spent beyond the units held, and takes a further lease
+    private void settle(
+        Bucket bucket)
     {
-        final StoreHandler store = supplyStore.get();
-
-        store.get(bucket.key, (k, stored) ->
+        if (!bucket.settling)
         {
-            final long now = clock.getAsLong();
-            write(store, bucket, stored, refill(bucket, stored, now) - scaledUnits, now, written ->
-            {
-                if (!written)
-                {
-                    charge(bucket, scaledUnits);
-                }
-            });
-        });
+            bucket.settling = true;
+            exchange(bucket);
+        }
     }
 
-    private void restore(
+    private void exchange(
         Bucket bucket)
     {
         final StoreHandler store = supplyStore.get();
 
         store.get(bucket.key, (k, stored) ->
         {
-            // an absent bucket is already full
-            if (stored != null)
+            final long now = clock.getAsLong();
+            final long owed = Math.max(0L, -bucket.held);
+            final long level = refill(bucket, stored, now) - multiply(owed, periodMillis);
+            final long wanted = bucket.lease - Math.max(0L, bucket.held);
+            final long granted = Math.max(0L, Math.min(wanted, Math.floorDiv(level, periodMillis)));
+            final long remaining = level - multiply(granted, periodMillis);
+
+            write(store, bucket, stored, remaining, now, written ->
             {
-                final long now = clock.getAsLong();
-                final long level = Math.min(bucket.capacity, add(refill(bucket, stored, now), bucket.cost));
-                write(store, bucket, stored, level, now, written ->
+                if (written)
                 {
-                    if (!written)
+                    bucket.held += owed + granted;
+                    bucket.deniedUntil = remaining < periodMillis
+                        ? now + divideUp(periodMillis - remaining, bucket.units)
+                        : 0L;
+                    bucket.settling = false;
+
+                    // more was spent while the store was answering
+                    if (bucket.held < 0L)
                     {
-                        restore(bucket);
+                        settle(bucket);
                     }
-                });
-            }
+                }
+                else
+                {
+                    exchange(bucket);
+                }
+            });
         });
+    }
+
+    // forgets buckets that hold nothing the store does not already say
+    private void sweep()
+    {
+        if (buckets.size() >= sweepAt)
+        {
+            final long now = clock.getAsLong();
+            buckets.values().removeIf(b -> !b.settling && b.held >= 0L && b.idle(now));
+            sweepAt = Math.max(SWEEP_THRESHOLD, buckets.size() * 2);
+        }
     }
 
     private long refill(
@@ -384,10 +401,41 @@ final class RateLimitHandler implements LimitHandler
         return dividend / divisor + (dividend % divisor != 0L ? 1L : 0L);
     }
 
-    private record Bucket(
-        String key,
-        long units,
-        long capacity,
+    private final class Bucket
+    {
+        private final String key;
+        private final long units;
+        private final long capacity;
+        private final long lease;
+
+        // units this worker may spend, negative for units spent and not yet charged to the store
+        private long held;
+        private long deniedUntil;
+        private long usedAt;
+        private boolean settling;
+
+        private Bucket(
+            String key,
+            long units,
+            long capacity,
+            long lease)
+        {
+            this.key = key;
+            this.units = units;
+            this.capacity = capacity;
+            this.lease = lease;
+        }
+
+        // long enough since last used that the store has refilled completely
+        private boolean idle(
+            long now)
+        {
+            return now - usedAt >= divideUp(capacity, units);
+        }
+    }
+
+    private record Permit(
+        Bucket bucket,
         long cost)
     {
     }

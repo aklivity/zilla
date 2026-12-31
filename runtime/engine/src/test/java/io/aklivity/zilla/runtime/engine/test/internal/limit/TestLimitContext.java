@@ -36,7 +36,7 @@ public final class TestLimitContext implements LimitContext
         LimitConfig config)
     {
         final TestLimitOptionsConfig options = (TestLimitOptionsConfig) config.options;
-        return new TestLimitHandler(context::dispatch, () -> context.clock().millis(), options.permits, options.retry);
+        return new TestLimitHandler(() -> context.clock().millis(), options.permits, options.retry);
     }
 
     @Override

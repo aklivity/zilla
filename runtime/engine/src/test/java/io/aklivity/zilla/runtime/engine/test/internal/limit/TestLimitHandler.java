@@ -16,8 +16,6 @@
 package io.aklivity.zilla.runtime.engine.test.internal.limit;
 
 import java.time.Duration;
-import java.util.function.Consumer;
-import java.util.function.LongConsumer;
 import java.util.function.LongSupplier;
 
 import org.agrona.collections.Long2LongHashMap;
@@ -26,11 +24,10 @@ import io.aklivity.zilla.runtime.engine.limit.LimitHandler;
 import io.aklivity.zilla.runtime.engine.limit.LimitKind;
 
 /**
- * Admits while units remain of a fixed number, always answering asynchronously.
+ * Admits while units remain of a fixed number.
  */
 public final class TestLimitHandler implements LimitHandler
 {
-    private final Consumer<Runnable> dispatcher;
     private final LongSupplier clock;
     private final Duration retry;
 
@@ -40,12 +37,10 @@ public final class TestLimitHandler implements LimitHandler
     private long sequence;
 
     TestLimitHandler(
-        Consumer<Runnable> dispatcher,
         LongSupplier clock,
         long permits,
         Duration retry)
     {
-        this.dispatcher = dispatcher;
         this.clock = clock;
         this.remaining = permits;
         this.retry = retry;
@@ -59,18 +54,6 @@ public final class TestLimitHandler implements LimitHandler
         long authorization,
         long cost)
     {
-        return NEEDS_ACQUIRE;
-    }
-
-    @Override
-    public void acquire(
-        long traceId,
-        long bindingId,
-        long guardId,
-        long authorization,
-        long cost,
-        LongConsumer completion)
-    {
         final long permitId;
         if (remaining > 0L)
         {
@@ -83,7 +66,7 @@ public final class TestLimitHandler implements LimitHandler
             permitId = REFUSED;
         }
 
-        dispatcher.accept(() -> completion.accept(permitId));
+        return permitId;
     }
 
     @Override

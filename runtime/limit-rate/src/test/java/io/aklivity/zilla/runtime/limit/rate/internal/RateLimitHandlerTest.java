@@ -14,7 +14,6 @@
  */
 package io.aklivity.zilla.runtime.limit.rate.internal;
 
-import static io.aklivity.zilla.runtime.engine.limit.LimitHandler.NEEDS_ACQUIRE;
 import static io.aklivity.zilla.runtime.engine.limit.LimitHandler.REFUSED;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotEquals;
@@ -54,6 +53,7 @@ public class RateLimitHandlerTest
     private final StoreHandler store = mock(StoreHandler.class);
     private final GuardHandler guard = mock(GuardHandler.class);
     private long now = 1_000_000L;
+    private boolean deferred;
 
     @Before
     @SuppressWarnings("unchecked")
@@ -62,7 +62,8 @@ public class RateLimitHandlerTest
         doAnswer(i ->
         {
             final String key = i.getArgument(0);
-            i.<BiConsumer<String, String>>getArgument(1).accept(key, entries.get(key));
+            final BiConsumer<String, String> completion = i.getArgument(1);
+            tasks.add(() -> completion.accept(key, entries.get(key)));
             return null;
         }).when(store).get(anyString(), any(BiConsumer.class));
         doAnswer(i ->
@@ -121,6 +122,7 @@ public class RateLimitHandlerTest
         handler.consume(permitId, 15L);
         handler.release(permitId);
         handler.consume(permitId, 15L);
+        run();
 
         assertEquals(REFUSED, take(handler, ALICE, 0L));
         assertEquals(now + 600L, handler.retryAt(GUARD, ALICE));
@@ -176,17 +178,31 @@ public class RateLimitHandlerTest
     }
 
     @Test
-    public void shouldNotCompleteBeforeReturning()
+    public void shouldAdmitOnCreditUntilStoreAnswers()
     {
-        final RateLimitHandler handler = handler(null, "1", RatePeriod.SECOND, 0L);
-        final long[] completed = { -1L };
+        deferred = true;
+        final RateLimitHandler handler = handler(null, "20", RatePeriod.MINUTE, 0L);
 
-        assertEquals(NEEDS_ACQUIRE, handler.acquire(0L, 0L, GUARD, ALICE, 1L));
-        handler.acquire(0L, 0L, GUARD, ALICE, 1L, id -> completed[0] = id);
+        assertNotEquals(REFUSED, handler.acquire(0L, 0L, GUARD, ALICE, 1L));
+        assertNotEquals(REFUSED, handler.acquire(0L, 0L, GUARD, ALICE, 1L));
+        assertEquals(REFUSED, handler.acquire(0L, 0L, GUARD, ALICE, 1L));
+        assertEquals(now + 3_000L, handler.retryAt(GUARD, ALICE));
 
-        assertEquals(-1L, completed[0]);
         run();
-        assertNotEquals(-1L, completed[0]);
+
+        assertNotEquals(REFUSED, take(handler, ALICE, 1L));
+    }
+
+    @Test
+    public void shouldOvershootByNoMoreThanOneLeasePerWorker()
+    {
+        final RateLimitHandler first = handler(null, "1", RatePeriod.MINUTE, 0L);
+        final RateLimitHandler second = handler(null, "1", RatePeriod.MINUTE, 0L);
+
+        assertNotEquals(REFUSED, take(first, ALICE, 1L));
+        deferred = true;
+        assertNotEquals(REFUSED, take(second, ALICE, 1L));
+        assertEquals(REFUSED, take(second, ALICE, 1L));
     }
 
     private long take(
@@ -194,12 +210,14 @@ public class RateLimitHandlerTest
         long authorization,
         long cost)
     {
-        final long[] completed = { -1L };
+        final long permitId = handler.acquire(0L, 0L, GUARD, authorization, cost);
 
-        handler.acquire(0L, 0L, GUARD, authorization, cost, id -> completed[0] = id);
-        run();
+        if (!deferred)
+        {
+            run();
+        }
 
-        return completed[0];
+        return permitId;
     }
 
     private void run()
@@ -225,6 +243,6 @@ public class RateLimitHandlerTest
             .build();
         config.resolveId = name -> GUARD;
 
-        return new RateLimitHandler(config, () -> store, id -> guard, tasks::add, () -> now);
+        return new RateLimitHandler(config, () -> store, id -> guard, () -> now);
     }
 }

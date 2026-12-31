@@ -15,8 +15,6 @@
  */
 package io.aklivity.zilla.runtime.engine.limit;
 
-import java.util.function.LongConsumer;
-
 /**
  * Applies one configured limit on a single I/O thread.
  * <p>
@@ -29,18 +27,16 @@ public interface LimitHandler
     /** the limit refused */
     long REFUSED = 0L;
 
-    /** the limit cannot answer without waiting, use the asynchronous {@code acquire} */
-    long NEEDS_ACQUIRE = Long.MIN_VALUE;
-
     /**
-     * Takes units without waiting, when the handler can answer from what it already holds.
+     * Takes units, deciding at once from what the handler holds locally. A handler that shares a counter
+     * settles with its store afterwards, so it never makes the caller wait.
      *
      * @param traceId        the trace identifier
      * @param bindingId      the binding applying the limit
      * @param guardId        the guard of the applying route, or zero
      * @param authorization  the authorization of the caller
      * @param cost           the units to take
-     * @return a permit identifier, {@link #REFUSED} or {@link #NEEDS_ACQUIRE}
+     * @return a permit identifier or {@link #REFUSED}
      */
     long acquire(
         long traceId,
@@ -48,24 +44,6 @@ public interface LimitHandler
         long guardId,
         long authorization,
         long cost);
-
-    /**
-     * Takes units, completing later on the calling thread.
-     *
-     * @param traceId        the trace identifier
-     * @param bindingId      the binding applying the limit
-     * @param guardId        the guard of the applying route, or zero
-     * @param authorization  the authorization of the caller
-     * @param cost           the units to take
-     * @param completion     receives a permit identifier or {@link #REFUSED}, strictly after this call returns
-     */
-    void acquire(
-        long traceId,
-        long bindingId,
-        long guardId,
-        long authorization,
-        long cost,
-        LongConsumer completion);
 
     /**
      * Takes further units against a permit, for a cost known only once the operation has run.

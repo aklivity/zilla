@@ -36,7 +36,6 @@ final class RateLimitContext implements LimitContext
         return new RateLimitHandler(config,
             () -> context.supplyStore(config.storeId),
             context::supplyGuard,
-            context::dispatch,
             () -> context.clock().millis());
     }
 

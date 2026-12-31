@@ -41,6 +41,7 @@ import io.aklivity.zilla.config.engine.GuardedConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.binding.mcp.internal.types.stream.McpBeginExFW;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
 import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 
 public final class McpRouteConfig
@@ -313,5 +314,13 @@ public final class McpRouteConfig
         case KIND_RESOURCES_UNSUBSCRIBE -> beginEx.resourcesUnsubscribe().uri().asString();
         default -> null;
         };
+    }
+
+    public boolean admit(
+        long traceId,
+        long authorization,
+        RouteAdmission admission)
+    {
+        return limiter == null || admission.admit(limiter, traceId, authorization);
     }
 }

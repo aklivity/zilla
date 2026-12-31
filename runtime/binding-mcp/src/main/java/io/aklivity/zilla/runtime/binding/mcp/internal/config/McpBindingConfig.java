@@ -557,11 +557,11 @@ public final class McpBindingConfig
 
         McpRouteConfig resolved = null;
 
-        for (int index = 0; resolved == null && !admission.pending() && index < routes.size(); index++)
+        for (int index = 0; resolved == null && index < routes.size(); index++)
         {
             final McpRouteConfig route = routes.get(index);
             if (accepts(route, capability, identifier, authorization) &&
-                (route.limiter == null || admission.admit(route.id, route.limiter, traceId, authorization)))
+                route.admit(traceId, authorization, admission))
             {
                 resolved = route;
             }

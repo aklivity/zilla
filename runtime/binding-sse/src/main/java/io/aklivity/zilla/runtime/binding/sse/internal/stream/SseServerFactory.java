@@ -73,7 +73,6 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.budget.BudgetDebit;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
-import io.aklivity.zilla.runtime.engine.limit.PendingStream;
 import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
 import io.aklivity.zilla.runtime.engine.limit.RoutePermit;
 import io.aklivity.zilla.runtime.engine.model.ModelHandler;
@@ -170,7 +169,6 @@ public final class SseServerFactory implements SseStreamFactory
     private final OctetsFW contentRO = new OctetsFW();
 
     private final Clock clock;
-    private final BufferPool pendingPool;
 
     public SseServerFactory(
         SseConfiguration config,
@@ -178,7 +176,6 @@ public final class SseServerFactory implements SseStreamFactory
     {
         this.writeBuffer = context.writeBuffer();
         this.clock = context.clock();
-        this.pendingPool = context.bufferPool().duplicate();
         this.challengeBuffer = context.writeBuffer("challenge");
         this.extBuffer = context.writeBuffer("extension");
         this.bufferPool = context.bufferPool();
@@ -295,18 +292,12 @@ public final class SseServerFactory implements SseStreamFactory
         if (lastId == null || lastId.length() <= MAXIMUM_LAST_EVENT_ID_SIZE)
         {
             final SseBindingConfig binding = bindings.get(routedId);
-            final RouteAdmission admission = current != null || binding == null || !binding.limited
-                ? current
-                : new RouteAdmission();
+            final RouteAdmission admission = binding != null && binding.limited ? new RouteAdmission() : null;
             final SseRouteConfig resolved = binding == null ? null : admission == null
                 ? binding.resolve(authorization, path.asString())
                 : binding.resolve(traceId, authorization, path.asString(), admission);
 
-            if (admission != null && admission.pending())
-            {
-                newStream = newPendingSseStream(begin, network, admission);
-            }
-            else if (resolved != null)
+            if (resolved != null)
             {
                 final long compositeId = resolved.compositeId();
                 final String8FW lastId8 = httpHelper.asLastId(lastId);
@@ -340,30 +331,6 @@ public final class SseServerFactory implements SseStreamFactory
         }
 
         return newStream;
-    }
-
-    private MessageConsumer newPendingSseStream(
-        BeginFW begin,
-        MessageConsumer network,
-        RouteAdmission admission)
-    {
-        final long originId = begin.originId();
-        final long routedId = begin.routedId();
-        final long initialId = begin.streamId();
-        final long sequence = begin.sequence();
-        final long acknowledge = begin.acknowledge();
-        final long traceId = begin.traceId();
-
-        return PendingStream.hold(pendingPool, initialId, begin.buffer(), begin.offset(), begin.sizeof(),
-            traceId, begin.authorization(), admission,
-            (buffer, index, length) ->
-            {
-                final BeginFW held = beginRO.wrap(buffer, index, index + length);
-                final HttpBeginExFW httpBeginEx = held.extension().get(httpBeginExRO::tryWrap);
-                return newInitialSseStream(held, network, httpBeginEx, admission);
-            },
-            () -> doReset(network, originId, routedId, initialId, sequence, acknowledge,
-                StreamState.closeInitial(0), 0, traceId));
     }
 
     private final class SseServer

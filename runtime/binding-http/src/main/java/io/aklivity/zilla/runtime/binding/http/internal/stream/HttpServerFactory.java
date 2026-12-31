@@ -57,7 +57,6 @@ import java.util.EnumMap;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.Iterator;
-import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Objects;
@@ -535,7 +534,6 @@ public final class HttpServerFactory implements HttpStreamFactory
     private final HttpChallengeExFW.Builder challengeExRW = new HttpChallengeExFW.Builder();
 
     private final HttpServerDecoder decodeHeaders = this::decodeHeaders;
-    private final HttpServerDecoder decodeAwaitingAdmission = this::decodeAwaitingAdmission;
     private final HttpServerDecoder decodeHeadersOnly = this::decodeHeadersOnly;
     private final HttpServerDecoder decodeChunkHeader = this::decodeChunkHeader;
     private final HttpServerDecoder decodeChunkBody = this::decodeChunkBody;
@@ -1257,10 +1255,7 @@ public final class HttpServerFactory implements HttpStreamFactory
 
                 HttpBindingConfig binding = server.binding;
                 GuardHandler guard = server.guard;
-                if (server.admission == null)
-                {
-                    event.requestAccepted(traceId, server.routedId, guard, authorization, beginEx.headers());
-                }
+                event.requestAccepted(traceId, server.routedId, guard, authorization, beginEx.headers());
 
                 if (isUpgradeH2c(server))
                 {
@@ -1303,13 +1298,10 @@ public final class HttpServerFactory implements HttpStreamFactory
                             }
                         }
 
-                        final RouteAdmission admission = server.admission != null ? server.admission : binding.newAdmission();
-                        final HttpRouteConfig route =
-                            server.resolveRoute(traceId, authorization, budgetId, exchangeAuth, headers::get, admission);
-                        if (server.admission != null)
-                        {
-                            return offset;
-                        }
+                        final RouteAdmission admission = binding.newAdmission();
+                        final HttpRouteConfig route = admission != null
+                            ? binding.resolve(traceId, exchangeAuth, headers::get, admission)
+                            : binding.resolve(exchangeAuth, headers::get);
 
                         if (route != null)
                         {
@@ -1372,19 +1364,6 @@ public final class HttpServerFactory implements HttpStreamFactory
         }
 
         return error == null && endOfHeadersAt != -1 ? endOfHeadersAt : offset;
-    }
-
-    private int decodeAwaitingAdmission(
-        HttpServer server,
-        long traceId,
-        long authorization,
-        long budgetId,
-        int reserved,
-        DirectBufferEx buffer,
-        int offset,
-        int limit)
-    {
-        return offset;
     }
 
     private DirectBufferEx responseLimited(
@@ -2262,7 +2241,6 @@ public final class HttpServerFactory implements HttpStreamFactory
         private int decodableContentLength;
 
         private HttpExchange exchange;
-        private RouteAdmission admission;
         private RoutePermit permit;
         private  int state;
         private long initialSeq;
@@ -2834,39 +2812,6 @@ public final class HttpServerFactory implements HttpStreamFactory
             }
         }
 
-        private HttpRouteConfig resolveRoute(
-            long traceId,
-            long authorization,
-            long budgetId,
-            long exchangeAuth,
-            Function<String, String> headerByName,
-            RouteAdmission current)
-        {
-            final HttpRouteConfig route = current != null
-                ? binding.resolve(traceId, exchangeAuth, headerByName, current)
-                : binding.resolve(exchangeAuth, headerByName);
-            admission = null;
-
-            if (current != null && current.pending())
-            {
-                // leave the request undecoded until the limits answer
-                admission = current;
-                decoder = decodeAwaitingAdmission;
-                current.acquire(traceId, exchangeAuth, () -> onAdmission(traceId, authorization, budgetId));
-            }
-
-            return route;
-        }
-
-        private void onAdmission(
-            long traceId,
-            long authorization,
-            long budgetId)
-        {
-            decoder = decodeHeaders;
-            decodeNetworkIfBuffered(traceId, authorization, budgetId);
-        }
-
         private void onAdmitted(
             RouteAdmission current,
             boolean accepted)
@@ -2896,12 +2841,6 @@ public final class HttpServerFactory implements HttpStreamFactory
 
         private void cleanupAdmission()
         {
-            if (admission != null)
-            {
-                admission.close();
-                admission = null;
-            }
-
             releasePermit();
         }
 
@@ -5144,7 +5083,6 @@ public final class HttpServerFactory implements HttpStreamFactory
 
     private final class Http2Server
     {
-        private RouteAdmission admission;
         private final Http2Settings localSettings;
         private final Http2Settings remoteSettings;
         private final HpackContext decodeContext;
@@ -6023,7 +5961,7 @@ public final class HttpServerFactory implements HttpStreamFactory
         {
             Http2ServerDecoder previous = null;
             int progress = offset;
-            while (progress <= limit && previous != decoder && admission == null)
+            while (progress <= limit && previous != decoder)
             {
                 previous = decoder;
                 progress = decoder.decode(this, traceId, authorization, budgetId, buffer, progress, limit);
@@ -6426,24 +6364,12 @@ public final class HttpServerFactory implements HttpStreamFactory
                         }
                     }
 
-                    final RouteAdmission admission = this.admission != null ? this.admission : binding.newAdmission();
+                    final RouteAdmission admission = binding.newAdmission();
                     final HttpRouteConfig route = admission != null
                         ? binding.resolve(traceId, exchangeAuth, headers::get, admission)
                         : binding.resolve(exchangeAuth, headers::get);
-                    this.admission = null;
 
-                    if (admission != null && admission.pending())
-                    {
-                        // hold back further frames until the limits answer
-                        this.admission = admission;
-                        final Map<String, String> retained = new LinkedHashMap<>(headers);
-                        admission.acquire(traceId, exchangeAuth, () ->
-                        {
-                            onDecodeRequest(traceId, authorization, streamId, retained, contentLength, upgraded, endRequest);
-                            decodeNetworkIfNecessary(traceId);
-                        });
-                    }
-                    else if (route == null && admission != null && admission.refused())
+                    if (route == null && admission != null && admission.refused())
                     {
                         doEncodeLimited(traceId, authorization, streamId, admission);
                     }

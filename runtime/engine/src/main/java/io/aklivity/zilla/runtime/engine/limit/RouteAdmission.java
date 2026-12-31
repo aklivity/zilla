@@ -15,138 +15,42 @@
  */
 package io.aklivity.zilla.runtime.engine.limit;
 
-import java.util.function.LongConsumer;
-
-import org.agrona.collections.Long2LongHashMap;
-
 /**
- * The limit decisions of one request, kept while it waits for an answer.
+ * The limit decisions of one request.
  * <p>
- * A binding offers each route that would otherwise match to {@link #admit}, taking the first that
- * admits. While {@link #pending} it stops looking and calls {@link #acquire}, then matches again.
+ * A binding offers each route that would otherwise match to {@link #admit}, last, taking the first that
+ * admits. The admitted permit is then taken with {@link #permit}, or returned by {@link #close}.
  * </p>
  */
 public final class RouteAdmission
 {
-    private static final long UNDECIDED = -1L;
-
-    private final Long2LongHashMap permitsByRouteId = new Long2LongHashMap(UNDECIDED);
-
-    private RouteLimiter pending;
-    private long pendingRouteId;
     private RouteLimiter admitted;
     private long permitId = RouteLimiter.REFUSED;
     private long retryAt;
     private LimitKind refusedBy;
-    private boolean closed;
 
-    public boolean pending()
-    {
-        return pending != null;
-    }
-
-    public boolean refused()
-    {
-        return refusedBy != null && admitted == null && pending == null;
-    }
-
-    public long retryAt()
-    {
-        return retryAt;
-    }
-
-    public LimitKind refusedBy()
-    {
-        return refusedBy;
-    }
-
-    public void acquire(
-        long traceId,
-        long authorization,
-        Runnable resume)
-    {
-        final RouteLimiter limiter = pending;
-        final long routeId = pendingRouteId;
-        final LongConsumer completion = permit ->
-        {
-            if (closed)
-            {
-                if (permit != RouteLimiter.REFUSED)
-                {
-                    limiter.cancel(permit);
-                }
-            }
-            else
-            {
-                pending = null;
-                decide(routeId, limiter, permit);
-                resume.run();
-            }
-        };
-
-        limiter.admit(traceId, authorization, completion);
-    }
-
-    public RoutePermit permit()
-    {
-        final RoutePermit permit = admitted != null ? new RoutePermit(admitted, permitId) : null;
-        admitted = null;
-        return permit;
-    }
-
-    public void close()
-    {
-        closed = true;
-
-        if (admitted != null)
-        {
-            admitted.cancel(permitId);
-            admitted = null;
-        }
-    }
-
+    /**
+     * Admits one operation through the limits of a route. Admitting takes units.
+     *
+     * @param limiter        the limiter of the route
+     * @param traceId        the trace identifier
+     * @param authorization  the authorization of the caller
+     * @return {@code true} if the route can be followed
+     */
     public boolean admit(
-        long routeId,
         RouteLimiter limiter,
         long traceId,
         long authorization)
     {
-        long permit = permitsByRouteId.get(routeId);
-
-        if (permit == UNDECIDED)
-        {
-            permit = limiter.admit(traceId, authorization);
-
-            if (permit == RouteLimiter.NEEDS_ACQUIRE)
-            {
-                pending = limiter;
-                pendingRouteId = routeId;
-            }
-            else
-            {
-                decide(routeId, limiter, permit);
-            }
-        }
-
-        final boolean admittedNow = pending == null && permit != RouteLimiter.REFUSED;
+        final long permit = limiter.admit(traceId, authorization);
+        final boolean admittedNow = permit != RouteLimiter.REFUSED;
 
         if (admittedNow)
         {
             admitted = limiter;
             permitId = permit;
         }
-
-        return admittedNow;
-    }
-
-    private void decide(
-        long routeId,
-        RouteLimiter limiter,
-        long permit)
-    {
-        permitsByRouteId.put(routeId, permit);
-
-        if (permit == RouteLimiter.REFUSED)
+        else
         {
             final long until = limiter.retryAt();
 
@@ -156,6 +60,62 @@ public final class RouteAdmission
                 retryAt = until;
                 refusedBy = limiter.refusedBy();
             }
+        }
+
+        return admittedNow;
+    }
+
+    /**
+     * Returns whether limits refused, and no route admitted.
+     *
+     * @return {@code true} if refused
+     */
+    public boolean refused()
+    {
+        return refusedBy != null && admitted == null;
+    }
+
+    /**
+     * Returns when a refused caller may try again, in milliseconds since the epoch, or zero if unknown.
+     *
+     * @return the retry time
+     */
+    public long retryAt()
+    {
+        return retryAt;
+    }
+
+    /**
+     * Returns the kind of the limit behind {@link #retryAt()}.
+     *
+     * @return the limit kind
+     */
+    public LimitKind refusedBy()
+    {
+        return refusedBy;
+    }
+
+    /**
+     * Takes over the admitted permit.
+     *
+     * @return the permit, or {@code null} if none was admitted
+     */
+    public RoutePermit permit()
+    {
+        final RoutePermit permit = admitted != null ? new RoutePermit(admitted, permitId) : null;
+        admitted = null;
+        return permit;
+    }
+
+    /**
+     * Returns the units of an admitted permit that was never taken over.
+     */
+    public void close()
+    {
+        if (admitted != null)
+        {
+            admitted.cancel(permitId);
+            admitted = null;
         }
     }
 }

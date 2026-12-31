@@ -15,7 +15,6 @@
  */
 package io.aklivity.zilla.runtime.engine.internal.registry;
 
-import java.util.function.LongConsumer;
 import java.util.function.LongFunction;
 
 import org.agrona.collections.Long2ObjectHashMap;
@@ -73,50 +72,29 @@ final class EngineRouteLimiter implements RouteLimiter
     {
         final long[] permits = new long[limitIds.length];
         boolean refused = false;
-        boolean waiting = false;
 
-        for (int index = 0; !waiting && index < limitIds.length; index++)
+        // every limit is asked, so that the retry time reported covers all that refuse
+        for (int index = 0; index < limitIds.length; index++)
         {
             final LimitHandler handler = supplyLimit.apply(limitIds[index]);
-            final long permitId = handler != null
+            permits[index] = handler != null
                 ? handler.acquire(traceId, bindingId, guardId, authorization, admitUnits[index])
                 : REFUSED;
 
-            waiting = permitId == NEEDS_ACQUIRE;
-            if (!waiting)
+            if (permits[index] == REFUSED)
             {
-                permits[index] = permitId;
-
-                if (permitId == REFUSED)
-                {
-                    onRefused(index, handler, authorization, refused);
-                    refused = true;
-                }
+                onRefused(index, handler, authorization, refused);
+                refused = true;
             }
         }
 
-        long result = NEEDS_ACQUIRE;
-        if (waiting || refused)
+        if (refused)
         {
-            // nothing is left taken, either way
+            // nothing is left taken
             cancel(permits);
         }
 
-        if (!waiting)
-        {
-            result = refused ? REFUSED : admitted(permits, authorization);
-        }
-
-        return result;
-    }
-
-    @Override
-    public void admit(
-        long traceId,
-        long authorization,
-        LongConsumer completion)
-    {
-        admit(traceId, authorization, new long[limitIds.length], 0, false, completion);
+        return refused ? REFUSED : admitted(permits, authorization);
     }
 
     @Override
@@ -185,44 +163,6 @@ final class EngineRouteLimiter implements RouteLimiter
     public LimitKind refusedBy()
     {
         return refusedBy;
-    }
-
-    private void admit(
-        long traceId,
-        long authorization,
-        long[] permits,
-        int index,
-        boolean refused,
-        LongConsumer completion)
-    {
-        final LimitHandler handler = supplyLimit.apply(limitIds[index]);
-
-        // limits attach before the bindings that use them; the handler completes strictly later
-        handler.acquire(traceId, bindingId, guardId, authorization, admitUnits[index], permitId ->
-        {
-            permits[index] = permitId;
-
-            boolean refusedNow = refused;
-            if (permitId == REFUSED)
-            {
-                onRefused(index, handler, authorization, refused);
-                refusedNow = true;
-            }
-
-            if (index + 1 < limitIds.length)
-            {
-                admit(traceId, authorization, permits, index + 1, refusedNow, completion);
-            }
-            else if (refusedNow)
-            {
-                cancel(permits);
-                completion.accept(REFUSED);
-            }
-            else
-            {
-                completion.accept(admitted(permits, authorization));
-            }
-        });
     }
 
     private long admitted(

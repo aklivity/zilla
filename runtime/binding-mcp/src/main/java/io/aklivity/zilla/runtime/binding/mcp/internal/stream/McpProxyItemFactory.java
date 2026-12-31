@@ -79,7 +79,6 @@ import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.limit.LimitKind;
-import io.aklivity.zilla.runtime.engine.limit.PendingStream;
 import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
 import io.aklivity.zilla.runtime.engine.limit.RoutePermit;
 
@@ -90,7 +89,6 @@ abstract class McpProxyItemFactory implements BindingHandler
     private static final int ERROR_CODE_LIMITED = -32000;
     private static final String ERROR_MESSAGE_RATE_LIMITED = "Rate limited";
     private static final String ERROR_MESSAGE_QUOTA_EXCEEDED = "Quota exceeded";
-    private static final int EXECUTE_HEADER_HEADROOM = 1024;
     private static final int ERROR_CODE_INVALID_PARAMS = -32602;
     private static final String ERROR_MESSAGE_INVALID_PARAMS = "Invalid params";
 
@@ -201,7 +199,6 @@ abstract class McpProxyItemFactory implements BindingHandler
     // a decode slot and an encode slot are read or written in the same stretch of code
     private final BufferPool decodePool;
     private final BufferPool encodePool;
-    private final BufferPool pendingPool;
     private final BindingHandler streamFactory;
     private final LongBinaryOperator supplyInitialIdAffinity;
     private final LongUnaryOperator supplyReplyId;
@@ -233,7 +230,6 @@ abstract class McpProxyItemFactory implements BindingHandler
         this.extBuffer = context.writeBuffer("extension");
         this.decodePool = context.bufferPool();
         this.encodePool = decodePool.duplicate();
-        this.pendingPool = decodePool.duplicate();
         this.streamFactory = context.streamFactory();
         this.supplyInitialIdAffinity = context::supplyInitialId;
         this.supplyReplyId = context::supplyReplyId;
@@ -250,16 +246,6 @@ abstract class McpProxyItemFactory implements BindingHandler
         int index,
         int length,
         MessageConsumer sender)
-    {
-        return newStream(buffer, index, length, sender, null);
-    }
-
-    private MessageConsumer newStream(
-        DirectBufferEx buffer,
-        int index,
-        int length,
-        MessageConsumer sender,
-        RouteAdmission current)
     {
         final BeginFW begin = beginRO.wrap(buffer, index, index + length);
         final long originId = begin.originId();
@@ -328,18 +314,12 @@ abstract class McpProxyItemFactory implements BindingHandler
                 }
                 else
                 {
-                    final RouteAdmission admission = current != null || !binding.limited
-                        ? current
-                        : new RouteAdmission();
+                    final RouteAdmission admission = binding.limited ? new RouteAdmission() : null;
                     final McpRouteConfig route = admission == null
                         ? binding.resolve(beginEx, authorization)
                         : binding.resolve(begin.traceId(), beginEx, authorization, admission);
 
-                    if (admission != null && admission.pending())
-                    {
-                        newStream = holdStream(begin, sender, admission);
-                    }
-                    else if (route != null)
+                    if (route != null)
                     {
                         final String identifier = route.strip(beginEx);
                         final int contentLength = contentLength(beginEx);
@@ -377,26 +357,6 @@ abstract class McpProxyItemFactory implements BindingHandler
         }
 
         return newStream;
-    }
-
-    private MessageConsumer holdStream(
-        BeginFW begin,
-        MessageConsumer sender,
-        RouteAdmission admission)
-    {
-        final long originId = begin.originId();
-        final long routedId = begin.routedId();
-        final long initialId = begin.streamId();
-        final long sequence = begin.sequence();
-        final long acknowledge = begin.acknowledge();
-        final long traceId = begin.traceId();
-        final long authorization = begin.authorization();
-
-        return PendingStream.hold(pendingPool, initialId, begin.buffer(), begin.offset(), begin.sizeof(),
-            traceId, authorization, admission,
-            (buffer, index, length) -> newStream(buffer, index, length, sender, admission),
-            () -> doReset(sender, originId, routedId, initialId, sequence, acknowledge,
-                StreamState.closeInitial(0), 0, traceId, authorization, emptyRO));
     }
 
     private McpResetExFW limitedResetEx(
@@ -2201,7 +2161,6 @@ abstract class McpProxyItemFactory implements BindingHandler
         private boolean inputLast;
 
         private McpServer delegate;
-        private RouteAdmission admission;
         private int state;
         private DirectBufferEx cachedBuf;
         private int cachedLen;
@@ -2391,8 +2350,6 @@ abstract class McpProxyItemFactory implements BindingHandler
         {
             initialSeq = abort.sequence();
             state = StreamState.closeInitial(state);
-            abandoned = true;
-            closeAdmission();
             cleanupDecodeSlot();
             cleanupEncodeSlot();
             if (delegate != null)
@@ -2439,8 +2396,6 @@ abstract class McpProxyItemFactory implements BindingHandler
             {
                 replyAck = reset.acknowledge();
                 state = StreamState.closeReply(state);
-                abandoned = true;
-                closeAdmission();
             }
         }
 
@@ -2510,7 +2465,7 @@ abstract class McpProxyItemFactory implements BindingHandler
             {
                 final MutableDirectBufferEx encodeBuf = encodePool.buffer(encodeSlot);
                 final JsonPipelineResult result = pipeline.transform(srcBuf, srcOffset, srcLimit, last,
-                    encodeBuf, encodeSlotOffset, encodeLimit());
+                    encodeBuf, encodeSlotOffset, encodePool.slotCapacity());
                 status = result.status();
                 encodeSlotOffset += result.produced();
 
@@ -2563,13 +2518,6 @@ abstract class McpProxyItemFactory implements BindingHandler
                 carryDecodeSlot(srcBuf, srcOffset, srcLimit - srcOffset, traceId);
                 break;
             }
-        }
-
-        private int encodeLimit()
-        {
-            return delegate == null && binding.limited
-                ? encodePool.slotCapacity() - EXECUTE_HEADER_HEADROOM
-                : encodePool.slotCapacity();
         }
 
         private void carryDecodeSlot(
@@ -2653,34 +2601,21 @@ abstract class McpProxyItemFactory implements BindingHandler
                 .typeId(mcpTypeId)
                 .toolsCall(t -> t.sessionId("").name(targetName).contentLength(-1))
                 .build();
-            if (binding.limited && admission == null)
-            {
-                admission = new RouteAdmission();
-            }
+            final RouteAdmission admission = binding.limited ? new RouteAdmission() : null;
             final McpRouteConfig route = admission == null
                 ? binding.resolve(targetBeginEx, authorization)
                 : binding.resolve(traceId, targetBeginEx, authorization, admission);
 
-            if (admission != null && admission.pending())
-            {
-                admission.acquire(traceId, authorization, () ->
-                {
-                    if (!abandoned)
-                    {
-                        resolveAndDispatch(traceId, targetName);
-                    }
-                });
-            }
-            else if (route != null)
+            if (route != null)
             {
                 recordToolCall(targetName);
                 final String identifier = route.strip(targetBeginEx);
                 final String prefix = route.prefix(targetBeginEx);
-                dispatchToDelegate(traceId, route, identifier, prefix);
+                dispatchToDelegate(traceId, route, identifier, prefix, admission);
             }
             else if (admission != null && admission.refused())
             {
-                respondLimited(traceId);
+                respondLimited(traceId, admission);
             }
             else
             {
@@ -2716,7 +2651,8 @@ abstract class McpProxyItemFactory implements BindingHandler
         }
 
         private void respondLimited(
-            long traceId)
+            long traceId,
+            RouteAdmission admission)
         {
             abandoned = true;
             doServerReset(traceId, limitedResetEx(admission));
@@ -2728,7 +2664,6 @@ abstract class McpProxyItemFactory implements BindingHandler
             long traceId)
         {
             abandoned = true;
-            closeAdmission();
             final McpResetExFW resetEx = mcpResetExRW
                 .wrap(extBuffer, 0, extBuffer.capacity())
                 .typeId(mcpTypeId)
@@ -2769,7 +2704,8 @@ abstract class McpProxyItemFactory implements BindingHandler
             long traceId,
             McpRouteConfig route,
             String identifier,
-            String prefix)
+            String prefix,
+            RouteAdmission admission)
         {
             final MutableDirectBufferEx encodeBuf = encodePool.buffer(encodeSlot);
             syncEncodeSlotOffset(encodeBuf);
@@ -2786,6 +2722,10 @@ abstract class McpProxyItemFactory implements BindingHandler
                     // value has already streamed past with no room reserved for it; making room now would
                     // overflow the slot -- a legitimate, bounded degradation for that field order, failed
                     // loudly rather than silently truncating the delegate's body
+                    if (admission != null)
+                    {
+                        admission.close();
+                    }
                     respondInvalidParams(traceId);
                     return;
                 }
@@ -3132,19 +3072,10 @@ abstract class McpProxyItemFactory implements BindingHandler
             }
         }
 
-        private void closeAdmission()
-        {
-            if (admission != null)
-            {
-                admission.close();
-            }
-        }
-
         private void cleanup(
             long traceId)
         {
             abandoned = true;
-            closeAdmission();
             cleanupDecodeSlot();
             cleanupEncodeSlot();
             doServerReset(traceId, emptyRO);

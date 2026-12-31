@@ -133,11 +133,11 @@ public final class HttpBindingConfig
     {
         HttpRouteConfig resolved = null;
 
-        for (int index = 0; resolved == null && !admission.pending() && index < routes.size(); index++)
+        for (int index = 0; resolved == null && index < routes.size(); index++)
         {
             final HttpRouteConfig route = routes.get(index);
             if (route.authorized(authorization, headerByName) && route.matches(headerByName) &&
-                (route.limiter() == null || admission.admit(route.id, route.limiter(), traceId, authorization)))
+                route.admit(traceId, authorization, admission))
             {
                 resolved = route;
             }

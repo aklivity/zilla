@@ -32,6 +32,7 @@ import io.aklivity.zilla.runtime.binding.http.internal.types.String16FW;
 import io.aklivity.zilla.runtime.binding.http.internal.types.String8FW;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 import io.aklivity.zilla.runtime.engine.EngineContext;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
 import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 
 public final class HttpRouteConfig
@@ -76,6 +77,14 @@ public final class HttpRouteConfig
     public RouteLimiter limiter()
     {
         return limiter;
+    }
+
+    public boolean admit(
+        long traceId,
+        long authorization,
+        RouteAdmission admission)
+    {
+        return limiter == null || admission.admit(limiter, traceId, authorization);
     }
 
     public long compositeId()

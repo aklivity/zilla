@@ -15,8 +15,6 @@
  */
 package io.aklivity.zilla.runtime.engine.limit;
 
-import java.util.function.LongConsumer;
-
 /**
  * Applies all the limits of one route on a single I/O thread. Every limit must admit.
  * <p>
@@ -28,31 +26,16 @@ public interface RouteLimiter
     /** at least one limit refused */
     long REFUSED = LimitHandler.REFUSED;
 
-    /** the answer needs waiting, use the asynchronous {@code admit} */
-    long NEEDS_ACQUIRE = LimitHandler.NEEDS_ACQUIRE;
-
     /**
-     * Admits one operation without waiting.
+     * Admits one operation, deciding at once.
      *
      * @param traceId        the trace identifier
      * @param authorization  the authorization of the caller
-     * @return a permit identifier, {@link #REFUSED} or {@link #NEEDS_ACQUIRE}
+     * @return a permit identifier or {@link #REFUSED}
      */
     long admit(
         long traceId,
         long authorization);
-
-    /**
-     * Admits one operation, completing later on the calling thread.
-     *
-     * @param traceId        the trace identifier
-     * @param authorization  the authorization of the caller
-     * @param completion     receives a permit identifier or {@link #REFUSED}, strictly after this call returns
-     */
-    void admit(
-        long traceId,
-        long authorization,
-        LongConsumer completion);
 
     /**
      * Ends a permit for an operation that took place, having transferred no payload.
@@ -85,7 +68,7 @@ public interface RouteLimiter
 
     /**
      * Returns when the most recently refused caller may try again, in milliseconds since the epoch,
-     * or zero if unknown. Read it in the same call or completion that reported the refusal.
+     * or zero if unknown. Read it immediately after the refusal.
      *
      * @return the retry time
      */

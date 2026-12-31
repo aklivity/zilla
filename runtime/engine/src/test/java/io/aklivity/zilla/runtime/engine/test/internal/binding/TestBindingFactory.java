@@ -902,22 +902,16 @@ final class TestBindingFactory implements BindingHandler
             }
             else
             {
-                limiter.admit(traceId, authorization, permitId ->
+                final long permitId = limiter.admit(traceId, authorization);
+                if (permitId == RouteLimiter.REFUSED)
                 {
-                    if (permitId == RouteLimiter.REFUSED)
-                    {
-                        onAuthRejected(traceId);
-                    }
-                    else if (StreamState.initialClosed(state))
-                    {
-                        limiter.cancel(permitId);
-                    }
-                    else
-                    {
-                        limiter.release(permitId);
-                        onAdmitted(traceId, resolvedId);
-                    }
-                });
+                    onAuthRejected(traceId);
+                }
+                else
+                {
+                    limiter.release(permitId);
+                    onAdmitted(traceId, resolvedId);
+                }
             }
         }
 

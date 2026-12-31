@@ -26,6 +26,7 @@ import io.aklivity.zilla.config.binding.sse.SseWithConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 import io.aklivity.zilla.runtime.engine.EngineContext;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
 import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 
 public final class SseRouteConfig
@@ -76,5 +77,13 @@ public final class SseRouteConfig
         String path)
     {
         return when.isEmpty() || when.stream().anyMatch(m -> m.matches(path));
+    }
+
+    public boolean admit(
+        long traceId,
+        long authorization,
+        RouteAdmission admission)
+    {
+        return limiter == null || admission.admit(limiter, traceId, authorization);
     }
 }
