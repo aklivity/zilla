@@ -118,6 +118,24 @@ public class RateLimitHandlerTest
     }
 
     @Test
+    public void shouldReportRetryTimeOnceConsumedPastAllowance()
+    {
+        final RateLimitHandler handler = handler(null, "10", RatePeriod.SECOND, 0L);
+
+        final long permitId = take(handler, ALICE, 0L);
+        assertEquals(0L, handler.retryAt(GUARD, ALICE));
+
+        handler.consume(permitId, 15L);
+        handler.release(permitId);
+        run();
+
+        assertEquals(now + 600L, handler.retryAt(GUARD, ALICE));
+
+        now += 600L;
+        assertEquals(0L, handler.retryAt(GUARD, ALICE));
+    }
+
+    @Test
     public void shouldTakeUnitsConsumedAfterAdmission()
     {
         final RateLimitHandler handler = handler(null, "10", RatePeriod.SECOND, 0L);
@@ -156,7 +174,7 @@ public class RateLimitHandlerTest
         assertNotEquals(REFUSED, take(handler, ALICE, 1L));
         assertNotEquals(REFUSED, take(handler, BOB, 1L));
         assertEquals(REFUSED, take(handler, ALICE, 1L));
-        assertEquals(0L, handler.retryAt(GUARD, BOB));
+        assertEquals(now + 60_000L, handler.retryAt(GUARD, BOB));
     }
 
     @Test

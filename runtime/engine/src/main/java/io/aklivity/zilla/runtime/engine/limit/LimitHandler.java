@@ -73,11 +73,12 @@ public interface LimitHandler
         long permitId);
 
     /**
-     * Returns when a refused caller may try again, in milliseconds since the epoch.
+     * Returns when a caller is next admitted, in milliseconds since the epoch, whether it was refused or
+     * its admitted operations have spent more than the limit holds.
      *
      * @param guardId        the guard of the applying route, or zero
      * @param authorization  the authorization of the caller
-     * @return the retry time, or zero if unknown
+     * @return the retry time, or zero if admitted now or unknown
      */
     long retryAt(
         long guardId,

@@ -157,7 +157,17 @@ final class RateLimitHandler implements LimitHandler
         long guardId,
         long authorization)
     {
-        return authorization == refusedAuthorization ? refusedRetryAt : 0L;
+        final String value = resolveAllowance(guardId, authorization);
+        final Bucket bucket = value == null || UNLIMITED.equals(value) ? null : supplyBucket(value, guardId, authorization);
+
+        // a worker still holding units admits, whatever the store has left
+        long retryAt = bucket != null && bucket.held <= 0L ? bucket.deniedUntil : 0L;
+        if (authorization == refusedAuthorization)
+        {
+            retryAt = Math.max(retryAt, refusedRetryAt);
+        }
+
+        return retryAt > clock.getAsLong() ? retryAt : 0L;
     }
 
     @Override

@@ -234,6 +234,24 @@ final class EngineRouteLimiter implements RouteLimiter
     }
 
     @Override
+    public long retryAt(
+        long authorization)
+    {
+        long latest = 0L;
+
+        for (long limitId : limitIds)
+        {
+            final LimitHandler handler = supplyLimit.apply(limitId);
+            if (handler != null)
+            {
+                latest = Math.max(latest, handler.retryAt(guardId, authorization));
+            }
+        }
+
+        return latest;
+    }
+
+    @Override
     public LimitKind refusedBy()
     {
         return refusedBy;

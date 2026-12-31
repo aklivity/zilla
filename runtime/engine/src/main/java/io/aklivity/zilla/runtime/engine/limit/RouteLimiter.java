@@ -80,6 +80,16 @@ public interface RouteLimiter
     long retryAt();
 
     /**
+     * Returns when the next operation of a caller is admitted, without taking units. A binding uses it to
+     * pace a caller whose admitted operations spent more than the limits hold.
+     *
+     * @param authorization  the authorization of the caller
+     * @return the time in milliseconds since the epoch, or zero if admitted now or unknown
+     */
+    long retryAt(
+        long authorization);
+
+    /**
      * Returns the kind of the limit behind {@link #retryAt()}.
      *
      * @return the limit kind
