@@ -5,6 +5,6 @@
   "type": "module",
   "description": "Headless MCP client that lists tools through the Zilla mcp proxy, or calls one, with an optional bearer token",
   "dependencies": {
-    "@modelcontextprotocol/sdk": "1.29.0"
+    "@modelcontextprotocol/sdk": "1.32.0"
   }
 }
