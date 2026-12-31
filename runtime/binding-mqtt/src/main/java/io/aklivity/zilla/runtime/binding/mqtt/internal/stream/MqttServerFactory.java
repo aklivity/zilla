@@ -3629,6 +3629,15 @@ public final class MqttServerFactory implements MqttStreamFactory
                     break decode;
                 }
 
+                // a will is published downstream, out of sight of this binding, so is charged here
+                if (willFlagSet && binding.limited &&
+                    !admitWill(traceId, sessionAuth, binding, payload.willTopic.asString(), payload.payloadSize))
+                {
+                    // MQTT 3.1.1 has no reason code for a quota
+                    reasonCode = version == MQTT_PROTOCOL_VERSION_4 ? SERVER_UNAVAILABLE_V4 : QUOTA_EXCEEDED;
+                    break decode;
+                }
+
                 this.sessionId = sessionAuth;
                 this.pendingSessionRoutedId = resolved.id;
                 this.pendingSessionCompositeId = resolved.compositeId();
@@ -4786,6 +4795,26 @@ public final class MqttServerFactory implements MqttStreamFactory
             }
 
             return stream;
+        }
+
+        private boolean admitWill(
+            long traceId,
+            long authorization,
+            MqttBindingConfig binding,
+            String topic,
+            int payloadBytes)
+        {
+            final RouteAdmission admission = new RouteAdmission();
+            binding.resolvePublish(traceId, authorization, topic, admission);
+
+            final RoutePermit permit = admission.permit();
+            if (permit != null)
+            {
+                permit.transferred(payloadBytes);
+                permit.release();
+            }
+
+            return !admission.refused();
         }
 
         private void onPublishUnrouted(

@@ -570,4 +570,13 @@ public class SessionIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/session.will.message.limit.charged/client",
+        "${net}/session.will.message.limit.charged/server" })
+    public void shouldChargeWillMessageAtConnect() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -1003,4 +1003,13 @@ public class ConnectionIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/connect.will.limit.refused/client",
+        "${net}/connect.will.limit.refused/server" })
+    public void shouldRefuseConnectWithWillBeyondLimit() throws Exception
+    {
+        k3po.finish();
+    }
 }
