@@ -110,6 +110,42 @@ public class KafkaIT
 
     @Test
     @Specification({
+        "${kafka}/get.agent.card/client",
+        "${kafka}/get.agent.card/server"})
+    public void shouldGetAgentCard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/get.extended.agent.card/client",
+        "${kafka}/get.extended.agent.card/server"})
+    public void shouldGetExtendedAgentCard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/get.extended.agent.card.credentials/client",
+        "${kafka}/get.extended.agent.card.credentials/server"})
+    public void shouldGetExtendedAgentCardWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${kafka}/get.extended.agent.card.error/client",
+        "${kafka}/get.extended.agent.card.error/server"})
+    public void shouldGetExtendedAgentCardError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${kafka}/send.message.extensions/client",
         "${kafka}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception

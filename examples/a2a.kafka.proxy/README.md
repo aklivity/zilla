@@ -14,7 +14,7 @@ request  client ──Bearer──► Zilla (gateway) ──► a2a-requests ─
 reply    client ◄────────── Zilla (gateway) ◄── a2a-replies  ◄── Zilla (agent) ◄── weather-agent:8080
 push     webhook ◄───────── Zilla (gateway) ◄── a2a-notifications   ◄── Zilla (agent) ◄── weather-agent:8080 (callback)
 
-gateway  tcp(7119) → http(jwt) → a2a(server, jwt) → a2a-kafka(proxy, jwt) → kafka
+gateway  tcp(7119) → http(jwt) → a2a(server, jwt) → a2a(proxy, card cache) → a2a-kafka(proxy, jwt) → kafka
 agent    kafka → kafka-a2a(remote_server, jwt) → a2a(client) → http client → weather-agent
 callback tcp(7129) → http(server, jwt, role a2a:push) → a2a(client) → kafka-a2a → kafka
 ```
@@ -23,6 +23,7 @@ callback tcp(7129) → http(server, jwt, role a2a:push) → a2a(client) → kafk
 | --- | --- | --- |
 | `http` | `server` | Authenticates the `Authorization` header with the `authn_jwt` guard |
 | `a2a` | `server` | Authenticates JSON-RPC requests, answers `401` for a missing or invalid token, and delivers push notifications to the caller's webhook (`options.push`) |
+| `a2a` | `proxy` | Holds the weather agent's card in a cache that it fills through Kafka, serves the card and the discovery agent from it, and relays every other call to `a2a-kafka` |
 | `a2a-kafka` | `proxy` | Produces each request to `a2a-requests` and waits for the reply on `a2a-replies`; `options.authorization` puts the validated credentials in the `zilla:credentials` record header; consumes `a2a-notifications` and hands each notification to the `a2a` server that registered the webhook |
 | `kafka-a2a` | `remote_server` | Consumes `a2a-requests`, validates the `zilla:credentials` header with its own `authn_jwt` guard, rejects the request when it does not validate, and produces the reply to `a2a-replies`; produces the agent's push notifications to `a2a-notifications` |
 | `a2a` | `client` | Calls the agent, forwarding the validated token as `Authorization: Bearer <token>`; registers its own callback URL with the agent (`options.push`) and accepts the agent's callbacks |
@@ -52,6 +53,41 @@ written to the topic by anything other than the gateway needs a token that valid
 
 The topics `a2a-requests`, `a2a-replies` and `a2a-notifications` are named in `options.topics` of each binding,
 with no defaults, and are created by the `kafka-init` service, with four partitions each.
+
+## Agent cards and discovery
+
+An agent card is fetched with `GetAgentCard` and the authenticated extended card with `GetExtendedAgentCard`. Both travel
+over `a2a-requests` and `a2a-replies` like any other call: `a2a-kafka` writes a record with the operation name in
+`zilla:operation` and an empty value, and `kafka-a2a` of the agent instance answers it on `a2a-replies` with the card
+the agent publishes. The `a2a` proxy in front of `a2a-kafka` keeps the weather agent's card in `options.cache`, fetched
+through Kafka and refreshed every `options.cache.ttl`, and answers the discovery agent from the cards it holds:
+
+```yaml
+north_a2a_proxy:
+  type: a2a
+  kind: proxy
+  options:
+    cache:
+      store: card_store
+      authorization:
+        authn_jwt:
+          credentials: <long-lived jwt>
+      discovery:
+        agent: discovery
+        search:
+          type: keyword
+          limit: 5
+  routes:
+    - when:
+        - agent: weather
+      exit: north_a2a_kafka_proxy
+```
+
+The proxy fills its cache with its own credential, `options.cache.authorization`, which travels in the
+`zilla:credentials` header like a caller's token. The example commits a long-lived one with scope `agents:weather`,
+signed with [private.pem](private.pem) like the caller tokens. A card request waits in `a2a-requests` until an agent
+instance consumes it; the proxy gives up after its lease and retries, so discovery lists only the agents that have
+answered.
 
 ## Push notifications
 
@@ -130,6 +166,8 @@ Run the automated check that the build workflow uses:
 It runs two one-off containers inside the stack. `verify` ([etc/test/verify.sh](etc/test/verify.sh)) checks that:
 
 - a request with a valid token returns a completed task from the agent through Kafka
+- the agent card is served through the gateway, the discovery agent finds the weather agent by keyword and returns no
+  agents for a query nothing matches, and `GetExtendedAgentCard` returns the extended card, all through Kafka
 - a request with no token, or a malformed token, is answered with `401`
 - the agent received the caller's own JWT after the Kafka round trip, and no call reached it without a credential
 - `GetTask`, `SendStreamingMessage` (to its completion) and `CancelTask` work through Kafka
@@ -143,6 +181,8 @@ It runs two one-off containers inside the stack. `verify` ([etc/test/verify.sh](
 checks that:
 
 - the request record carries the token in the `zilla:credentials` header
+- the agent card and extended agent card requests are records with an empty value on `a2a-requests`, and the card comes
+  back on `a2a-replies`
 - a record written straight to `a2a-requests` with an invalid token, or with no token, is rejected by `kafka-a2a`
   with `Unauthorized` and never reaches the agent
 - the `a2a-notifications` records carry the push id and the push credential

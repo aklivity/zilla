@@ -62,6 +62,16 @@ echo "$REQUESTS"
 echo "$REQUESTS" | grep -q "zilla:credentials:Bearer eyJ"
 check $? "the request record carries the caller's token in the zilla:credentials header"
 
+# THEN: the card calls crossed Kafka too, as requests with an empty value that kafka-a2a answered on the reply topic
+echo "$REQUESTS" | grep "zilla:operation:GetAgentCard" | grep -vq "null$"
+check $? "the agent card request is a record with an empty value on the request topic"
+
+echo "$REQUESTS" | grep "zilla:operation:GetExtendedAgentCard" | grep -vq "null$"
+check $? "the extended agent card request is a record with an empty value on the request topic"
+
+consume a2a-replies | grep -q "Weather Agent"
+check $? "the agent card came back on the reply topic"
+
 # WHEN: records bypass the edge with an invalid token, and with no token
 forge forged-invalid ',zilla:credentials=Bearer not-a-valid-jwt'
 forge forged-absent ''
