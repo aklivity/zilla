@@ -15,6 +15,8 @@ guards:
 stores:
   push_store:
     type: memory
+  card_store:
+    type: memory
 bindings:
   north_tcp_server:
     type: tcp
@@ -51,7 +53,25 @@ bindings:
         store: push_store
         allow:
           - http://webhook:8080/*
-    exit: north_a2a_kafka_proxy
+    exit: north_a2a_proxy
+  north_a2a_proxy:
+    type: a2a
+    kind: proxy
+    options:
+      cache:
+        store: card_store
+        authorization:
+          authn_jwt:
+            credentials: eyJhbGciOiJSUzI1NiIsImtpZCI6ImV4YW1wbGUifQ.eyJzY29wZSI6ImFnZW50czp3ZWF0aGVyIiwiaXNzIjoiaHR0cHM6Ly9hdXRoLmV4YW1wbGUuY29tIiwiYXVkIjoiaHR0cHM6Ly9hcGkuZXhhbXBsZS5jb20iLCJleHAiOjQ5NTQxODk4NjF9.WbZMesvQUSrx6HpEhsCFJ1TSUuMozUPAwgYs9DUF8sj4k7LxXBGwQ2FxL_aclMX1vJCmhPboE8pJaqyIRrFcV3PnH104RV2agWA0f57vNLc5KtS4HlLbmvCYzFId3drc9TOGABrbj8lxzSPDQ7jqO5BzgLZZisMLOsKZ83f_W7uXBwuPtEFypH_vdrWSSHrVEs0Cul3Qg2UWs9NFs1QBepQ-D5hHY-P67FhXqMNCg_DJbu79ljIOwGB8kuMZHZoWlU0S9prdIRnnjJy6IdUYiv4dg6NSxFxybaqdNdyiMsxbu64mtShZQuMKVInJc83qMvTd6acfqI2sqPkqNbq7Eg
+        discovery:
+          agent: discovery
+          search:
+            type: keyword
+            limit: 5
+    routes:
+      - when:
+          - agent: weather
+        exit: north_a2a_kafka_proxy
   north_a2a_kafka_proxy:
     type: a2a-kafka
     kind: proxy

@@ -44,6 +44,8 @@ bindings:
             operation:
               - SendMessage
               - GetTask
+              - GetAgentCard
+              - GetExtendedAgentCard
         with:
           topic: a2a-requests
           reply-to: a2a-replies
