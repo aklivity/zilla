@@ -58,6 +58,34 @@
                                     }
                                 ]
                             },
+                            "tier":
+                            {
+                                "title": "Tier",
+                                "type": "string"
+                            },
+                            "tiers":
+                            {
+                                "title": "Tiers",
+                                "type": "object",
+                                "minProperties": 1,
+                                "additionalProperties":
+                                {
+                                    "oneOf":
+                                    [
+                                        {
+                                            "type": "integer",
+                                            "minimum": 0
+                                        },
+                                        {
+                                            "type": "string",
+                                            "pattern": "^\\d+(B|kB|MB|GB|TB|KiB|MiB|GiB|TiB)?$"
+                                        },
+                                        {
+                                            "const": "unlimited"
+                                        }
+                                    ]
+                                }
+                            },
                             "period":
                             {
                                 "title": "Period",
@@ -89,6 +117,15 @@
                         [
                             "period"
                         ],
+                        "dependentRequired":
+                        {
+                            "tier": [ "tiers" ],
+                            "tiers": [ "tier" ]
+                        },
+                        "not":
+                        {
+                            "required": [ "allowance", "tiers" ]
+                        },
                         "additionalProperties": false
                     }
                 },

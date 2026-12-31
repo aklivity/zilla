@@ -14,6 +14,8 @@
  */
 package io.aklivity.zilla.config.limit.quota.internal;
 
+import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.equalTo;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertNotNull;
 import static org.junit.Assert.assertNull;
@@ -30,6 +32,23 @@ import io.aklivity.zilla.config.limit.quota.QuotaPeriod;
 public class QuotaOptionsConfigAdapterTest
 {
     private final QuotaOptionsConfigAdapter adapter = new QuotaOptionsConfigAdapter();
+
+    @Test
+    public void shouldReadAndWriteTiers()
+    {
+        final JsonObject object = Json.createObjectBuilder()
+            .add("tier", "${guarded.attributes.plan}")
+            .add("tiers", Json.createObjectBuilder()
+                .add("silver", "1MB")
+                .add("gold", "unlimited"))
+            .add("period", "month")
+            .build();
+
+        final QuotaOptionsConfig options = (QuotaOptionsConfig) adapter.adaptFromJson(object);
+
+        assertEquals("1MB", options.tiers.get("silver"));
+        assertThat(adapter.adaptToJson(options), equalTo(object));
+    }
 
     @Test
     public void shouldReadAndWriteCalendarPeriod()

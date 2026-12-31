@@ -17,6 +17,7 @@ package io.aklivity.zilla.specs.limit.rate.config;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.notNullValue;
 
+import jakarta.json.JsonException;
 import jakarta.json.JsonObject;
 
 import org.junit.Rule;
@@ -38,5 +39,17 @@ public class SchemaTest
         JsonObject config = schema.validate("limits.yaml");
 
         assertThat(config, notNullValue());
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectTiersAndAllowance()
+    {
+        schema.validate("invalid.tiers.and.allowance.yaml");
+    }
+
+    @Test(expected = JsonException.class)
+    public void shouldRejectTiersWithoutTier()
+    {
+        schema.validate("invalid.tiers.without.tier.yaml");
     }
 }

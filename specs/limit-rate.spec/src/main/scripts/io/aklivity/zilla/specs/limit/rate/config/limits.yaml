@@ -46,3 +46,12 @@ limits:
     options:
       allowance: unlimited
       period: second
+  tiered:
+    type: rate
+    store: memory0
+    options:
+      tier: ${guarded['jwt0'].attributes.plan}
+      tiers:
+        silver: 1MB
+        gold: unlimited
+      period: second

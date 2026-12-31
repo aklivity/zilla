@@ -55,6 +55,8 @@ final class RateLimitHandler implements LimitHandler
     private final long burst;
     private final RateExpression counter;
     private final RateExpression allowance;
+    private final RateExpression tier;
+    private final Map<String, String> tiers;
     private final Supplier<StoreHandler> supplyStore;
     private final LongFunction<GuardHandler> supplyGuard;
     private final LongSupplier clock;
@@ -79,6 +81,8 @@ final class RateLimitHandler implements LimitHandler
         this.burst = options.burst;
         this.counter = options.counter != null ? new RateExpression(options.counter, config.resolveId) : null;
         this.allowance = options.allowance != null ? new RateExpression(options.allowance, config.resolveId) : null;
+        this.tier = options.tier != null ? new RateExpression(options.tier, config.resolveId) : null;
+        this.tiers = options.tiers;
         this.supplyStore = supplyStore;
         this.supplyGuard = supplyGuard;
         this.clock = clock;
@@ -175,7 +179,18 @@ final class RateLimitHandler implements LimitHandler
         long guardId,
         long authorization)
     {
-        return allowance != null ? allowance.resolve(supplyGuard, guardId, authorization) : null;
+        String value = null;
+        if (tiers != null)
+        {
+            // a tier that doesn't resolve, or isn't listed, is refused
+            final String name = tier.resolve(supplyGuard, guardId, authorization);
+            value = name != null ? tiers.get(name) : null;
+        }
+        else if (allowance != null)
+        {
+            value = allowance.resolve(supplyGuard, guardId, authorization);
+        }
+        return value;
     }
 
     // null when this caller cannot be admitted at all

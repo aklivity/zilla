@@ -241,7 +241,7 @@ public class QuotaLimitHandlerTest
             .name("limit0")
             .type("quota")
             .store("store0")
-            .options(new QuotaOptionsConfig("${guarded.identity}", allowance, QuotaPeriod.MONTH, null))
+            .options(new QuotaOptionsConfig("${guarded.identity}", allowance, null, null, QuotaPeriod.MONTH, null))
             .build();
         config.resolveId = name -> GUARD;
 

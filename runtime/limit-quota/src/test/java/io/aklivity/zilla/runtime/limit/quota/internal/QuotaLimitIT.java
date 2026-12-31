@@ -117,7 +117,7 @@ public class QuotaLimitIT
             .name("limit0")
             .type("quota")
             .store("store0")
-            .options(new QuotaOptionsConfig(counter, allowance, QuotaPeriod.MONTH, null))
+            .options(new QuotaOptionsConfig(counter, allowance, null, null, QuotaPeriod.MONTH, null))
             .build();
     }
 }

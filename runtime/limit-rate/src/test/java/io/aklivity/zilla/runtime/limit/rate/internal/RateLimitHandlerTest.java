@@ -279,6 +279,33 @@ public class RateLimitHandlerTest
         assertEquals(REFUSED, take(handler, ALICE, 1L));
     }
 
+    @Test
+    public void shouldResolveAllowanceByTier()
+    {
+        when(guard.attribute(ALICE, "plan")).thenReturn(Json.createValue("silver"));
+        when(guard.attribute(BOB, "plan")).thenReturn(Json.createValue("gold"));
+        final RateLimitHandler handler = tiered(Map.of("silver", "1"));
+
+        assertNotEquals(REFUSED, take(handler, ALICE, 1L));
+        assertEquals(REFUSED, take(handler, ALICE, 1L));
+        assertEquals(REFUSED, take(handler, BOB, 1L));
+    }
+
+    private RateLimitHandler tiered(
+        Map<String, String> tiers)
+    {
+        final LimitConfig config = GenericLimitConfig.builder()
+            .namespace("test")
+            .name("limit0")
+            .type("rate")
+            .store("memory0")
+            .options(new RateOptionsConfig(null, null, "${guarded.attributes.plan}", tiers, RatePeriod.MINUTE, 0L))
+            .build();
+        config.resolveId = name -> GUARD;
+
+        return new RateLimitHandler(config, () -> store, id -> guard, () -> now);
+    }
+
     private RateLimitHandler handler(
         String counter,
         String allowance,
@@ -290,7 +317,7 @@ public class RateLimitHandlerTest
             .name("limit0")
             .type("rate")
             .store("store0")
-            .options(new RateOptionsConfig(counter, allowance, period, burst))
+            .options(new RateOptionsConfig(counter, allowance, null, null, period, burst))
             .build();
         config.resolveId = name -> GUARD;
 

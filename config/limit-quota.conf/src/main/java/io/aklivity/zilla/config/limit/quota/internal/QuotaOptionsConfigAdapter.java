@@ -16,6 +16,9 @@ package io.aklivity.zilla.config.limit.quota.internal;
 
 import static java.util.Locale.ROOT;
 
+import java.util.LinkedHashMap;
+import java.util.Map;
+
 import jakarta.json.Json;
 import jakarta.json.JsonNumber;
 import jakarta.json.JsonObject;
@@ -32,6 +35,8 @@ public final class QuotaOptionsConfigAdapter extends ConfigAdapter<OptionsConfig
 {
     private static final String COUNTER_NAME = "counter";
     private static final String ALLOWANCE_NAME = "allowance";
+    private static final String TIER_NAME = "tier";
+    private static final String TIERS_NAME = "tiers";
     private static final String PERIOD_NAME = "period";
     private static final String UNIT_NAME = "unit";
     private static final String ANCHOR_NAME = "anchor";
@@ -51,6 +56,18 @@ public final class QuotaOptionsConfigAdapter extends ConfigAdapter<OptionsConfig
         if (quota.allowance != null)
         {
             object.add(ALLOWANCE_NAME, quota.allowance);
+        }
+
+        if (quota.tier != null)
+        {
+            object.add(TIER_NAME, quota.tier);
+        }
+
+        if (quota.tiers != null)
+        {
+            final JsonObjectBuilder tiers = Json.createObjectBuilder();
+            quota.tiers.forEach(tiers::add);
+            object.add(TIERS_NAME, tiers);
         }
 
         final String unit = quota.period.name().toLowerCase(ROOT);
@@ -74,12 +91,22 @@ public final class QuotaOptionsConfigAdapter extends ConfigAdapter<OptionsConfig
     {
         final String counter = object.getString(COUNTER_NAME, null);
         final String allowance = object.containsKey(ALLOWANCE_NAME) ? asText(object.get(ALLOWANCE_NAME)) : null;
+        final String tier = object.getString(TIER_NAME, null);
+        final Map<String, String> tiers = object.containsKey(TIERS_NAME) ? asTiers(object.getJsonObject(TIERS_NAME)) : null;
         final JsonValue period = object.get(PERIOD_NAME);
         final boolean anchored = period instanceof JsonObject;
         final String unit = anchored ? ((JsonObject) period).getString(UNIT_NAME) : ((JsonString) period).getString();
         final String anchor = anchored ? ((JsonObject) period).getString(ANCHOR_NAME, null) : null;
 
-        return new QuotaOptionsConfig(counter, allowance, QuotaPeriod.valueOf(unit.toUpperCase(ROOT)), anchor);
+        return new QuotaOptionsConfig(counter, allowance, tier, tiers, QuotaPeriod.valueOf(unit.toUpperCase(ROOT)), anchor);
+    }
+
+    private static Map<String, String> asTiers(
+        JsonObject object)
+    {
+        final Map<String, String> tiers = new LinkedHashMap<>();
+        object.forEach((name, value) -> tiers.put(name, asText(value)));
+        return tiers;
     }
 
     private static String asText(

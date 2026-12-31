@@ -117,7 +117,7 @@ public class RateLimitIT
             .name("limit0")
             .type("rate")
             .store("store0")
-            .options(new RateOptionsConfig(counter, allowance, RatePeriod.SECOND, 0L))
+            .options(new RateOptionsConfig(counter, allowance, null, null, RatePeriod.SECOND, 0L))
             .build();
     }
 }
