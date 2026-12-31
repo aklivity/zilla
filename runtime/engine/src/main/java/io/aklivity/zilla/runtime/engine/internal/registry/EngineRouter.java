@@ -84,7 +84,8 @@ public final class EngineRouter implements Router
         return 0;
     }
 
-    private int registerLabel(
+    // listeners see labels in id order, which the engine relies on when appending them to the labels file
+    private synchronized int registerLabel(
         String label)
     {
         int labelId = nextLabelId.incrementAndGet();
