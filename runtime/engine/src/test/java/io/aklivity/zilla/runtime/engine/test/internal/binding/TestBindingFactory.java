@@ -1506,10 +1506,24 @@ final class TestBindingFactory implements BindingHandler
                 runObserveAssertion(traceId, a, dispatchThread, next);
                 break;
             default:
-                doInitialReset(traceId);
-                next.run();
+                runAvailabilityAssertion(traceId, a, next);
                 break;
             }
+        }
+
+        // checked from inside the previous operation's completion, which it describes
+        private void runAvailabilityAssertion(
+            long traceId,
+            StoreAssertion a,
+            Runnable next)
+        {
+            // any other op is not known
+            if (!"availability".equals(a.op) ||
+                a.hasExpect && !store.availability().name().equalsIgnoreCase((String) a.expect))
+            {
+                doInitialReset(traceId);
+            }
+            next.run();
         }
 
         private void runStoreAtomicAssertion(
