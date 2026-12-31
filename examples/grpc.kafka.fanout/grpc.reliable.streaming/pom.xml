@@ -144,41 +144,6 @@
                 </dependencies>
             </plugin>
             <plugin>
-                <groupId>com.mycila</groupId>
-                <artifactId>license-maven-plugin</artifactId>
-                <version>4.1</version>
-                <configuration>
-                    <header>COPYRIGHT</header>
-                    <properties>
-                        <copyrightYears>${project.inceptionYear}-2022</copyrightYears>
-                    </properties>
-                    <includes>
-                        <include>src/**</include>
-                    </includes>
-                    <excludes>
-                        <exclude>src/conf/**</exclude>
-                        <exclude>src/**/*.btm</exclude>
-                        <exclude>src/main/proto/**</exclude>
-                        <exclude>src/main/resources/**</exclude>
-                    </excludes>
-                    <mapping>
-                        <g4>SLASHSTAR_STYLE</g4>
-                        <idl>SLASHSTAR_STYLE</idl>
-                        <rpt>SCRIPT_STYLE</rpt>
-                    </mapping>
-                    <failIfUnknown>true</failIfUnknown>
-                    <failIfMissing>true</failIfMissing>
-                </configuration>
-                <executions>
-                    <execution>
-                        <phase>validate</phase>
-                        <goals>
-                            <goal>check</goal>
-                        </goals>
-                    </execution>
-                </executions>
-            </plugin>
-            <plugin>
                 <groupId>org.xolstice.maven.plugins</groupId>
                 <artifactId>protobuf-maven-plugin</artifactId>
                 <version>0.6.1</version>

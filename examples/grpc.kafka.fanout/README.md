@@ -1,10 +1,11 @@
 # grpc.kafka.fanout
 
-Listens on https port `7151` and fanout messages from `messages` topic in Kafka.
+Listens on http port `7151` and fanout messages from `messages` topic in Kafka.
 
 ## Requirements
 
 - protoc
+- JDK 11 or later, for the reliable streaming client
 - docker compose
 - [grpcurl](https://github.com/fullstorydev/grpcurl)
 
