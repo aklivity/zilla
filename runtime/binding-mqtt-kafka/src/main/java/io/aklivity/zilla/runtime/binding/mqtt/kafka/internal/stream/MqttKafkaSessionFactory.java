@@ -144,7 +144,9 @@ import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
 {
     private static final byte SLASH_BYTE = (byte) '/';
-    private static final KafkaAckMode KAFKA_DEFAULT_ACK_MODE = KafkaAckMode.LEADER_ONLY;
+    private static final KafkaAckMode KAFKA_SESSION_STATE_ACK_MODE = IN_SYNC_REPLICAS;
+    private static final KafkaAckMode KAFKA_SIGNAL_ACK_MODE = IN_SYNC_REPLICAS;
+    private static final KafkaAckMode KAFKA_OFFSET_COMMIT_ACK_MODE = IN_SYNC_REPLICAS;
     private static final String KAFKA_TYPE_NAME = "kafka";
     private static final String MQTT_TYPE_NAME = "mqtt";
     private static final String OFFSETS_KEY_POSTFIX = "#offsets";
@@ -6750,7 +6752,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                             ci.key(kb -> kb.length(clientId.length())
                             .value(clientId.value(), 0, clientId.length()))));
                     }
-                    m.ackMode(b -> b.set(KAFKA_DEFAULT_ACK_MODE));
+                    m.ackMode(b -> b.set(KAFKA_SESSION_STATE_ACK_MODE));
                 })
                 .build();
 
@@ -6969,7 +6971,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                                     .name(TYPE_HEADER_NAME_OCTETS)
                                     .valueLen(EXPIRY_SIGNAL_NAME_OCTETS.sizeof())
                                     .value(EXPIRY_SIGNAL_NAME_OCTETS))))
-                        .ackMode(b -> b.set(KAFKA_DEFAULT_ACK_MODE)))
+                        .ackMode(b -> b.set(KAFKA_SIGNAL_ACK_MODE)))
                 .build();
 
         final BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
@@ -7245,7 +7247,7 @@ public class MqttKafkaSessionFactory implements MqttKafkaStreamFactory
                 .merged(m ->
                     m.capabilities(c -> c.set(KafkaCapabilities.PRODUCE_ONLY))
                         .topic(topic)
-                        .ackMode(b -> b.set(KAFKA_DEFAULT_ACK_MODE)))
+                        .ackMode(b -> b.set(KAFKA_OFFSET_COMMIT_ACK_MODE)))
                 .build();
 
         final BeginFW begin = beginRW.wrap(writeBuffer, 0, writeBuffer.capacity())
