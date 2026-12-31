@@ -25,6 +25,8 @@ import jakarta.json.JsonString;
 
 import io.aklivity.zilla.config.binding.mqtt.MqttAuthorizationConfig;
 import io.aklivity.zilla.config.binding.mqtt.MqttAuthorizationConfigBuilder;
+import io.aklivity.zilla.config.binding.mqtt.MqttCacheConfig;
+import io.aklivity.zilla.config.binding.mqtt.MqttCachePublish;
 import io.aklivity.zilla.config.binding.mqtt.MqttCredentialsConfig;
 import io.aklivity.zilla.config.binding.mqtt.MqttCredentialsConfigBuilder;
 import io.aklivity.zilla.config.binding.mqtt.MqttOptionsConfig;
@@ -44,6 +46,8 @@ public class MqttOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, JsonO
     private static final String VERSIONS_NAME = "versions";
     private static final String STORE_NAME = "store";
     private static final String SERVER_NAME = "server";
+    private static final String CACHE_NAME = "cache";
+    private static final String CACHE_PUBLISH_NAME = "publish";
 
     private final MqttTopicConfigAdapter mqttTopic = new MqttTopicConfigAdapter();
 
@@ -112,6 +116,17 @@ public class MqttOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, JsonO
             object.add(SERVER_NAME, server);
         }
 
+        MqttCacheConfig cache = mqttOptions.cache;
+        if (cache != null)
+        {
+            JsonObjectBuilder cacheObject = Json.createObjectBuilder();
+            if (cache.publish != null)
+            {
+                cacheObject.add(CACHE_PUBLISH_NAME, cache.publish.specification());
+            }
+            object.add(CACHE_NAME, cacheObject);
+        }
+
         return object.build();
     }
 
@@ -177,6 +192,14 @@ public class MqttOptionsConfigAdapter extends ConfigAdapter<OptionsConfig, JsonO
         if (object.containsKey(SERVER_NAME))
         {
             mqttOptions.server(object.getString(SERVER_NAME));
+        }
+
+        if (object.containsKey(CACHE_NAME))
+        {
+            JsonObject cache = object.getJsonObject(CACHE_NAME);
+            mqttOptions.cache()
+                .publish(MqttCachePublish.ofSpecification(cache.getString(CACHE_PUBLISH_NAME)))
+                .build();
         }
 
         return mqttOptions.build();

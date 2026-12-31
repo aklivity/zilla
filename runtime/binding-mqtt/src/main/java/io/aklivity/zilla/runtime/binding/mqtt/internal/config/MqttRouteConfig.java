@@ -35,7 +35,7 @@ import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 
 public final class MqttRouteConfig
 {
-    public final long id;
+    public long id;
 
     private final List<MqttConditionMatcher> when;
     private final MqttWithConfig with;

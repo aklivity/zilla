@@ -77,6 +77,15 @@ public final class TestRouterContext implements RouterContext
     }
 
     @Override
+    public long resolveRoutedId(
+        long routedId,
+        long affinity)
+    {
+        final LongBinaryOperator resolver = TestRouter.routedResolver;
+        return resolver != null ? resolver.applyAsLong(routedId, affinity) : routedId;
+    }
+
+    @Override
     public long resolveAffinityId(
         long keyHash,
         long affinity)

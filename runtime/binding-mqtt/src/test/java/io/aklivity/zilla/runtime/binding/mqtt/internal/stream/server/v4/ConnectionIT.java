@@ -260,6 +260,16 @@ public class ConnectionIT
     }
 
     @Test
+    @Configuration("server.log.event.client.abort.yaml")
+    @Specification({
+        "${net}/client.sent.abort/client",
+        "${app}/client.sent.abort/server"})
+    public void shouldReceiveClientSentAbortAndLog() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.yaml")
     @Specification({
         "${net}/client.sent.reset/client",
@@ -275,6 +285,16 @@ public class ConnectionIT
         "${net}/connect.timeout.before.connect/client"})
     @Configure(name = CONNECT_TIMEOUT_NAME, value = "1")
     public void shouldTimeoutBeforeConnect() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.log.event.connect.timeout.yaml")
+    @Specification({
+        "${net}/connect.timeout.before.connect/client"})
+    @Configure(name = CONNECT_TIMEOUT_NAME, value = "1")
+    public void shouldTimeoutBeforeConnectAndLog() throws Exception
     {
         k3po.finish();
     }

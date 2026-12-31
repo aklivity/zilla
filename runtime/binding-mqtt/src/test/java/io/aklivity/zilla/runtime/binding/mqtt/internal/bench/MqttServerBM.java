@@ -65,6 +65,7 @@ import io.aklivity.zilla.runtime.engine.test.Responder;
 import io.aklivity.zilla.runtime.engine.test.Responder.Response;
 import io.aklivity.zilla.runtime.engine.test.Responder.Trigger;
 import io.aklivity.zilla.runtime.engine.test.RetainedHeapProfiler;
+import io.aklivity.zilla.runtime.engine.test.internal.router.TestRouter;
 
 /**
  * Drives an mqtt server, speaking MQTT on its network side, through the real engine, in front of a mock
@@ -102,6 +103,14 @@ import io.aklivity.zilla.runtime.engine.test.RetainedHeapProfiler;
  * The connected sessions that {@code publish}, {@code subscribe}, {@code deliver} and {@code fanout} operate on number
  * {@code sessions}, or {@code inflight} if that is larger. {@code sharedsub} always has its five members.
  * <p>
+ * With {@code -p owner=peer} every topic is owned by another worker, so each publish is forwarded to its owner over a peer
+ * stream, as it is for most topics on a multi-worker engine.
+ * <p>
+ * With {@code -p cache=async} or {@code -p cache=sync} the mqtt server runs with {@code options.cache}, so the sessions
+ * and publishes terminate at the mqtt cache and only the upstream session and publishes reach the application; only
+ * {@code handshake}, {@code leave} and {@code publish} apply, as the application no longer sees the sessions or
+ * subscriptions of the connected clients.
+ * <p>
  * Read {@code gc.alloc.rate.norm} (B/op) from the {@code gc} profiler for the allocation per handshake, and
  * {@code retained.heap.norm} (B/op) from {@link RetainedHeapProfiler} for {@code leave}. {@code leave} does not
  * depend on {@code version} or {@code inflight}, so run it with {@code -p version=5 -p inflight=256}.
@@ -114,7 +123,8 @@ import io.aklivity.zilla.runtime.engine.test.RetainedHeapProfiler;
 @OutputTimeUnit(SECONDS)
 public class MqttServerBM
 {
-    private static final String CONFIGURATION = "io/aklivity/zilla/specs/binding/mqtt/config/server.yaml";
+    private static final String CONFIGURATION = "io/aklivity/zilla/specs/binding/mqtt/config/server%s.yaml";
+    private static final long PEER_AFFINITY = 1L;
     private static final int CLIENT_ID_DIGITS = 8;
     private static final int PACKET_SIZE_MAX = 33792;
     private static final int CONNACK_TYPE = 0x20;
@@ -203,6 +213,12 @@ public class MqttServerBM
         @Param({"5", "4"})
         public int version;
 
+        @Param({"none"})
+        public String cache;
+
+        @Param({"local"})
+        public String owner;
+
         private final Queue<Handshake> idle = new ArrayDeque<>();
         private final Queue<Handshake> completed = new ArrayDeque<>();
         final BooleanSupplier hasCapacity = () -> closeCompleted() < inflight;
@@ -224,8 +240,15 @@ public class MqttServerBM
         {
             bench = new EngineBench()
                 .directory("target/zilla-bench")
-                .external("app0")
-                .start(CONFIGURATION);
+                .external("app0");
+
+            if ("peer".equals(owner))
+            {
+                bench.configure("zilla.engine.router", "test");
+                TestRouter.affinityResolver = (keyHash, affinity) -> PEER_AFFINITY;
+            }
+
+            bench.start(String.format(CONFIGURATION, "none".equals(cache) ? "" : ".cache.publish." + cache));
 
             version = effectiveVersion(version);
             packet = connectPacket(version);
@@ -252,8 +275,9 @@ public class MqttServerBM
 
             disconnect();
             bench.close();
+            TestRouter.affinityResolver = null;
 
-            if (begins == 0 || failed)
+            if ("none".equals(cache) && begins == 0 || failed)
             {
                 throw new IllegalStateException("sessions did not reach the application: " + begins);
             }
@@ -1144,5 +1168,15 @@ public class MqttServerBM
             .build();
 
         new Runner(opt).run();
+
+        final Options cached = new OptionsBuilder()
+            .include(MqttServerBM.class.getSimpleName() + ".(handshake|leave|publish)")
+            .param("cache", "async")
+            .addProfiler("gc")
+            .addProfiler(RetainedHeapProfiler.class)
+            .forks(1)
+            .build();
+
+        new Runner(cached).run();
     }
 }

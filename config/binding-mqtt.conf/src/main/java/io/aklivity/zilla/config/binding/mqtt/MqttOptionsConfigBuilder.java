@@ -32,6 +32,7 @@ public class MqttOptionsConfigBuilder<T> extends ConfigBuilder<T, MqttOptionsCon
     private List<MqttVersion> versions;
     private String store;
     private String server;
+    private MqttCacheConfig cache;
 
     MqttOptionsConfigBuilder(
         Function<OptionsConfig, T> mapper)
@@ -122,6 +123,18 @@ public class MqttOptionsConfigBuilder<T> extends ConfigBuilder<T, MqttOptionsCon
         return this;
     }
 
+    public MqttOptionsConfigBuilder<T> cache(
+        MqttCacheConfig cache)
+    {
+        this.cache = cache;
+        return this;
+    }
+
+    public MqttCacheConfigBuilder<MqttOptionsConfigBuilder<T>> cache()
+    {
+        return new MqttCacheConfigBuilder<>(this::cache);
+    }
+
     @Override
     public T build()
     {
@@ -133,6 +146,6 @@ public class MqttOptionsConfigBuilder<T> extends ConfigBuilder<T, MqttOptionsCon
                 refs.addAll(topic.refs());
             }
         }
-        return mapper.apply(new MqttOptionsConfig(authorization, topics, versions, store, server, refs));
+        return mapper.apply(new MqttOptionsConfig(authorization, topics, versions, store, server, cache, refs));
     }
 }

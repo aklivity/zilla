@@ -424,6 +424,16 @@ public final class MqttFunctions
                 return this;
             }
 
+            public MqttSubscribeBeginExBuilder capabilities(
+                String... capabilityNames)
+            {
+                int capabilities = Arrays.stream(capabilityNames)
+                    .mapToInt(flag -> 1 << MqttServerCapabilities.valueOf(flag).value())
+                    .reduce(0, (a, b) -> a | b);
+                subscribeBeginExRW.capabilities(capabilities);
+                return this;
+            }
+
             public MqttSubscribeBeginExBuilder outbound(
                 byte[] outbound)
             {
@@ -741,6 +751,13 @@ public final class MqttFunctions
                 int deferred)
             {
                 publishDataExRW.deferred(deferred);
+                return this;
+            }
+
+            public MqttPublishDataExBuilder topic(
+                String topic)
+            {
+                publishDataExRW.topic(topic);
                 return this;
             }
 
@@ -1966,6 +1983,7 @@ public final class MqttFunctions
             private Array32FW.Builder<MqttPacketFW.Builder, MqttPacketFW> packets;
             private byte[] outbound;
             private boolean withoutOutbound;
+            private Integer capabilities;
 
             private MqttSubscribeBeginExMatcherBuilder()
             {
@@ -1974,6 +1992,15 @@ public final class MqttFunctions
                 String clientId)
             {
                 this.clientId = new String16FW(clientId);
+                return this;
+            }
+
+            public MqttSubscribeBeginExMatcherBuilder capabilities(
+                String... capabilityNames)
+            {
+                this.capabilities = Arrays.stream(capabilityNames)
+                    .mapToInt(flag -> 1 << MqttServerCapabilities.valueOf(flag).value())
+                    .reduce(0, (a, b) -> a | b);
                 return this;
             }
 
@@ -2176,7 +2203,8 @@ public final class MqttFunctions
                     matchFilters(subscribeBeginEx) &&
                     matchGeneration(subscribeBeginEx) &&
                     matchPackets(subscribeBeginEx) &&
-                    matchOutbound(subscribeBeginEx);
+                    matchOutbound(subscribeBeginEx) &&
+                    (capabilities == null || capabilities == subscribeBeginEx.capabilities());
             }
 
             private boolean matchOutbound(
@@ -2764,6 +2792,7 @@ public final class MqttFunctions
         {
             private MqttBinaryFW.Builder correlationRW;
             private final DirectBufferEx correlationRO = new UnsafeBufferEx(0, 0);
+            private String16FW topic;
             private Integer qos;
             private Integer flags;
             private Integer packetId;
@@ -2782,6 +2811,13 @@ public final class MqttFunctions
                 int deferred)
             {
                 this.deferred = deferred;
+                return this;
+            }
+
+            public MqttPublishDataExMatcherBuilder topic(
+                String topic)
+            {
+                this.topic = new String16FW(topic);
                 return this;
             }
 
@@ -2886,6 +2922,7 @@ public final class MqttFunctions
             {
                 final MqttPublishDataExFW publishDataEx = dataEx.publish();
                 return matchDeferred(publishDataEx) &&
+                    matchTopic(publishDataEx) &&
                     matchQos(publishDataEx) &&
                     matchFlags(publishDataEx) &&
                     matchPacketId(publishDataEx) &&
@@ -2901,6 +2938,12 @@ public final class MqttFunctions
                 final MqttPublishDataExFW data)
             {
                 return deferred == null || deferred == data.deferred();
+            }
+
+            private boolean matchTopic(
+                final MqttPublishDataExFW data)
+            {
+                return topic == null || topic.equals(data.topic());
             }
 
             private boolean matchQos(
