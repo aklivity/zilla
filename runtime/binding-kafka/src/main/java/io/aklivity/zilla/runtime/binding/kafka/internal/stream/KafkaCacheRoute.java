@@ -111,4 +111,15 @@ public final class KafkaCacheRoute
 
         return (hash >>> 2) + partitionId;
     }
+
+    public static long produceWriterPlacementKey(
+        String topic,
+        int partitionId,
+        int writerIndex,
+        boolean placeByWriter)
+    {
+        final long placementKey = partitionPlacementKey(topic, partitionId);
+
+        return placeByWriter ? placementKey + writerIndex : placementKey;
+    }
 }
