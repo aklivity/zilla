@@ -83,7 +83,7 @@ public final class A2aAgentEntry
         return failure;
     }
 
-    void adopt(
+    boolean adopt(
         String card)
     {
         JsonObject parsed = null;
@@ -104,6 +104,8 @@ public final class A2aAgentEntry
             this.skillGates = gatesOf(parsed.get(SKILLS) instanceof JsonArray skills ? skills : JsonArray.EMPTY_JSON_ARRAY);
             this.failure = null;
         }
+
+        return parsed != null;
     }
 
     public byte[] render(
