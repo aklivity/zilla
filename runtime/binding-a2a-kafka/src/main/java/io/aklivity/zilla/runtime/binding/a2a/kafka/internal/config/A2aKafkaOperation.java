@@ -17,6 +17,8 @@ package io.aklivity.zilla.runtime.binding.a2a.kafka.internal.config;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_EXTENDED_AGENT_CARD;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
 import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
@@ -34,12 +36,15 @@ public enum A2aKafkaOperation
     CREATE_TASK_PUSH_NOTIFICATION_CONFIG("CreateTaskPushNotificationConfig",
         KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG, false, true),
     DELETE_TASK_PUSH_NOTIFICATION_CONFIG("DeleteTaskPushNotificationConfig",
-        KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG, false, true);
+        KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG, false, true),
+    GET_AGENT_CARD("GetAgentCard", KIND_GET_AGENT_CARD, false, false, false),
+    GET_EXTENDED_AGENT_CARD("GetExtendedAgentCard", KIND_GET_EXTENDED_AGENT_CARD, false, false, false);
 
     public final String named;
     public final int kind;
     public final boolean streaming;
     public final boolean pushRegistration;
+    public final boolean content;
 
     A2aKafkaOperation(
         String named,
@@ -62,10 +67,21 @@ public enum A2aKafkaOperation
         boolean streaming,
         boolean pushRegistration)
     {
+        this(named, kind, streaming, pushRegistration, true);
+    }
+
+    A2aKafkaOperation(
+        String named,
+        int kind,
+        boolean streaming,
+        boolean pushRegistration,
+        boolean content)
+    {
         this.named = named;
         this.kind = kind;
         this.streaming = streaming;
         this.pushRegistration = pushRegistration;
+        this.content = content;
     }
 
     public static A2aKafkaOperation ofKind(

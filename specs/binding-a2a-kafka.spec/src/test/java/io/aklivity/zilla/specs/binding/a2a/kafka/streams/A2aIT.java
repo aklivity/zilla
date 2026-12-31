@@ -119,6 +119,42 @@ public class A2aIT
 
     @Test
     @Specification({
+        "${app}/get.agent.card/client",
+        "${app}/get.agent.card/server"})
+    public void shouldGetAgentCard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.extended.agent.card/client",
+        "${app}/get.extended.agent.card/server"})
+    public void shouldGetExtendedAgentCard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.extended.agent.card.credentials/client",
+        "${app}/get.extended.agent.card.credentials/server"})
+    public void shouldGetExtendedAgentCardWithCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.extended.agent.card.error/client",
+        "${app}/get.extended.agent.card.error/server"})
+    public void shouldGetExtendedAgentCardError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/send.message.extensions/client",
         "${app}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception

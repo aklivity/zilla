@@ -27,8 +27,10 @@ read http:version "HTTP/1.1"
 
 write http:status "200" "OK"
 write http:version "HTTP/1.1"
-write http:header "Transfer-Encoding" "chunked"
-write flush
+write http:header "server" "CERN/3.0 libwww/2.17"
+write http:header "date" "Wed, 01 Feb 2017 19:12:46 GMT"
+write http:header "content-type" "text/html; charset=UTF-8"
+write http:header "content-length" "100000"
 
 write ${http:randomBytes(100000)}
 

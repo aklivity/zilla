@@ -149,6 +149,19 @@ public class FlowControlIT
     @Test
     @Configuration("client.yaml")
     @Specification({
+        "${app}/flow.control/response.sent.100k.message/client",
+        "${net}/flow.control/response.sent.100k.message/server" })
+    @ScriptProperty({
+        "responseWindow 8192",
+        "responsePadding 512" })
+    public void shouldProcessResponseWith100kMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.yaml")
+    @Specification({
         "${app}/transfer.codings/response.transfer.encoding.chunked/client",
         "${net}/transfer.codings/response.transfer.encoding.chunked/server" })
     @ScriptProperty("clientInitialWindow \"9\"")

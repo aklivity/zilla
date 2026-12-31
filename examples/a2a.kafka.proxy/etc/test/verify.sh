@@ -100,6 +100,42 @@ echo "$OUTPUT"
 [ "$(status_of "$OUTPUT")" = "200" ] && echo "$OUTPUT" | grep -q "TASK_STATE_COMPLETED" && echo "$OUTPUT" | grep -q "Partly cloudy"
 check $? "a valid token returns a completed task from the weather agent through Kafka"
 
+# WHEN: the agent card is requested through the gateway
+# THEN: the a2a proxy hydrated its cache over Kafka and serves the card the weather agent published
+card() {
+  OUTPUT=$(curl -sS --max-time 10 -f -H "authorization: Bearer $JWT" "$ENDPOINT/weather/.well-known/agent-card.json")
+}
+retry_until 10 3 card
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"name":"Weather Agent"'
+check $? "the agent card is served from the proxy cache hydrated through Kafka"
+
+# WHEN: a caller asks the discovery agent for an agent by keyword
+# THEN: the proxy answers from the cards it holds, and the weather agent is found through Kafka
+discover() {
+  curl -sS --max-time 30 -X POST "$ENDPOINT/discovery" \
+    -H "authorization: Bearer $JWT" \
+    -H 'content-type: application/json' -H 'accept: application/json' -H 'a2a-version: 1.0' \
+    -d '{"jsonrpc":"2.0","id":1,"method":"SendMessage","params":{"message":{"messageId":"m-1","role":"ROLE_USER","parts":[{"data":'"$1"'}]}}}'
+}
+
+OUTPUT=$(discover '{"query":"weather"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"agent":"weather"' && echo "$OUTPUT" | grep -q '"name":"Weather Agent"'
+check $? "a keyword query discovers the weather agent through Kafka"
+
+OUTPUT=$(discover '{"query":"astronomy"}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"agents":\[\]'
+check $? "a query no agent matches returns no agents"
+
+# WHEN: the caller asks for the authenticated extended card
+# THEN: the request crosses Kafka and the weather agent answers with its extended card
+OUTPUT=$(call GetExtendedAgentCard '{}')
+echo "$OUTPUT"
+echo "$OUTPUT" | grep -q '"name":"Weather Agent"' && echo "$OUTPUT" | grep -q '"id":"forecast"' && ! echo "$OUTPUT" | grep -q '"error"'
+check $? "GetExtendedAgentCard returns the extended card through Kafka"
+
 # WHEN: a caller presents no token, or a token that does not validate
 # THEN: the edge rejects the request before anything is written to Kafka
 OUTPUT=$(send "")

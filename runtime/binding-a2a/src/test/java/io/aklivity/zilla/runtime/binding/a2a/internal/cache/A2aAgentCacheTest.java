@@ -401,6 +401,35 @@ public class A2aAgentCacheTest
     }
 
     @Test
+    public void shouldBackOffRetriesWhenCardUnparseable()
+    {
+        supplier.card = "not json";
+        final A2aAgentCache cache = cache(Duration.ofMinutes(5));
+        cache.start();
+
+        final List<Long> delays = new ArrayList<>();
+        for (int attempt = 0; attempt < 24; attempt++)
+        {
+            delays.add(fireNextRetry());
+        }
+
+        assertThat(delays.get(1), greaterThan(delays.get(0)));
+        assertThat(delays.get(delays.size() - 1), equalTo(LEASE_TTL_MILLIS));
+        assertThat(hydrated, hasSize(25));
+    }
+
+    @Test
+    public void shouldNotStoreUnparseableCard()
+    {
+        supplier.card = "not json";
+        final A2aAgentCache cache = cache(Duration.ofMinutes(5));
+
+        cache.start();
+
+        assertThat(storedCard, nullValue());
+    }
+
+    @Test
     public void shouldRetryLockWhenPeerHoldingItFailed()
     {
         lockToken = null;

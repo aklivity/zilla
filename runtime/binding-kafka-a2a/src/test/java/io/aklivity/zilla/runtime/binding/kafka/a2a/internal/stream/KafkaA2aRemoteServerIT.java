@@ -284,6 +284,46 @@ public class KafkaA2aRemoteServerIT
     @Test
     @Configuration("remote.server.yaml")
     @Specification({
+        "${kafka}/get.agent.card/server",
+        "${app}/get.agent.card/server"})
+    public void shouldGetAgentCard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/get.extended.agent.card/server",
+        "${app}/get.extended.agent.card/server"})
+    public void shouldGetExtendedAgentCard() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.authorization.yaml")
+    @Specification({
+        "${kafka}/get.extended.agent.card.credentials/server",
+        "${app}/get.extended.agent.card.credentials/server"})
+    public void shouldGetExtendedAgentCardWithCredentials() throws Exception
+    {
+        finishAndAwaitDeauthorized();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
+        "${kafka}/get.extended.agent.card.error/server",
+        "${app}/get.extended.agent.card.error/server"})
+    public void shouldGetExtendedAgentCardError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("remote.server.yaml")
+    @Specification({
         "${kafka}/send.message.extensions/server",
         "${app}/send.message.extensions/server"})
     public void shouldSendMessageExtensions() throws Exception

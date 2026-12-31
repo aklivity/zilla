@@ -371,6 +371,26 @@ public class A2aServerIT
     }
 
     @Test
+    @Configuration("server.guard.acquire.yaml")
+    @Specification({
+        "${net}/reject.bearer.invalid/client"})
+    public void shouldRejectBearerInvalidAcquired() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guard.acquire.yaml")
+    @Specification({
+        "${net}/get.extended.agent.card.not.configured/client",
+        "${app}/get.extended.agent.card.not.configured/server"})
+    public void shouldAuthorizeBearerAcquired() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(1);
+    }
+
+    @Test
     @Configuration("server.yaml")
     @Specification({
         "${net}/reject.method.not.allowed/client"})

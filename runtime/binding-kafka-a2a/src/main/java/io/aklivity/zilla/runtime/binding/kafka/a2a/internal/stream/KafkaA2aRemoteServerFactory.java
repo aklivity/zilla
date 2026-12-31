@@ -98,6 +98,8 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
     private static final String OPERATION_LIST_TASKS = "ListTasks";
     private static final String OPERATION_CREATE_TASK_PUSH_NOTIFICATION_CONFIG = "CreateTaskPushNotificationConfig";
     private static final String OPERATION_DELETE_TASK_PUSH_NOTIFICATION_CONFIG = "DeleteTaskPushNotificationConfig";
+    private static final String OPERATION_GET_AGENT_CARD = "GetAgentCard";
+    private static final String OPERATION_GET_EXTENDED_AGENT_CARD = "GetExtendedAgentCard";
 
     private static final int PUSH_NOT_SUPPORTED_EX_CAPACITY = 128;
 
@@ -1283,7 +1285,9 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
         private boolean requestable()
         {
             return OPERATION_SEND_MESSAGE.equals(operation) || OPERATION_SEND_STREAMING_MESSAGE.equals(operation) ||
-                OPERATION_LIST_TASKS.equals(operation) || requiresTaskId() && taskId != null && (!requiresPush() || pushing());
+                OPERATION_LIST_TASKS.equals(operation) || OPERATION_GET_AGENT_CARD.equals(operation) ||
+                OPERATION_GET_EXTENDED_AGENT_CARD.equals(operation) ||
+                requiresTaskId() && taskId != null && (!requiresPush() || pushing());
         }
 
         private boolean invalid()
@@ -1355,6 +1359,17 @@ public final class KafkaA2aRemoteServerFactory implements BindingHandler
                     .extensions(extensions)
                     .taskId(taskId)
                     .contentLength(a2aContentLength()));
+            }
+            else if (OPERATION_GET_AGENT_CARD.equals(operation))
+            {
+                beginExRW.getAgentCard(c -> c
+                    .agent(agent));
+            }
+            else if (OPERATION_GET_EXTENDED_AGENT_CARD.equals(operation))
+            {
+                beginExRW.getExtendedAgentCard(c -> c
+                    .agent(agent)
+                    .extensions(extensions));
             }
             else if (OPERATION_SEND_STREAMING_MESSAGE.equals(operation))
             {
