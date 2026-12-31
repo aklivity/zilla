@@ -74,6 +74,11 @@ public interface BudgetDebit extends AutoCloseable
      * Attempts to claim between {@code minimum} and {@code maximum} payload bytes for the one
      * frame about to be sent, reserving the declared per-frame padding in addition, and signals
      * that {@code deferred} further bytes will be written beyond this claim.
+     * <p>
+     * The {@code deferred} bytes are charged together with the claim, so the whole message is
+     * covered by one claim; the claims that follow for the rest of the same message draw on the
+     * bytes already charged and do not charge the shared budget again, nor the padding.
+     * </p>
      *
      * @param traceId  the trace identifier for diagnostics
      * @param minimum  the minimum payload bytes required (the claim parks if unavailable)
@@ -84,11 +89,40 @@ public interface BudgetDebit extends AutoCloseable
      *         {@code 0} if insufficient capacity is available; on {@code 0} the sender is
      *         parked and the registered {@link BudgetFlusher} fires when capacity frees
      */
+    default int claim(
+        long traceId,
+        int minimum,
+        int maximum,
+        int deferred)
+    {
+        return claim(traceId, minimum, maximum, deferred, 1);
+    }
+
+    /**
+     * Attempts to claim payload bytes for the one frame about to be sent, as
+     * {@link #claim(long, int, int, int)}, for a message that is written {@code copies} times
+     * downstream.
+     * <p>
+     * A claim that covers more than the bytes of this frame, because it has {@code deferred} bytes
+     * to follow or {@code copies} greater than one, is made for the whole message at once: it either
+     * charges {@code copies} times the {@code maximum} payload bytes, the padding and the
+     * {@code deferred} bytes, and grants the {@code maximum}, or it parks and grants {@code 0}.
+     * </p>
+     *
+     * @param traceId  the trace identifier for diagnostics
+     * @param minimum  the minimum payload bytes required, for a claim that covers this frame alone
+     * @param maximum  the maximum payload bytes desired, the payload of the frame about to be sent
+     *                 when the claim covers more than this frame
+     * @param deferred the additional bytes the producer will write beyond this claim
+     * @param copies   the number of times the message is written downstream, at least {@code 1}
+     * @return the granted payload bytes, or {@code 0} if the sender is parked
+     */
     int claim(
         long traceId,
         int minimum,
         int maximum,
-        int deferred);
+        int deferred,
+        int copies);
 
     /**
      * Indicates whether this handle is currently backed by an available shared budget.

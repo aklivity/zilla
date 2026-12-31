@@ -60,6 +60,16 @@ public abstract class KafkaCacheIndexFile extends KafkaCacheFile
         super(location);
     }
 
+    protected KafkaCacheIndexFile()
+    {
+        super();
+    }
+
+    public static KafkaCacheIndexFile noIndexFile()
+    {
+        return new SortedByKey();
+    }
+
     public abstract long first(int key);
     public abstract long last(int key);
     public abstract long floor(int key);
@@ -109,6 +119,11 @@ public abstract class KafkaCacheIndexFile extends KafkaCacheFile
             Path location)
         {
             super(location);
+        }
+
+        protected SortedByKey()
+        {
+            super();
         }
 
         @Override

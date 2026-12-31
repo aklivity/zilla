@@ -23,10 +23,13 @@ import org.jboss.netty.channel.ChannelPipeline;
 import org.jboss.netty.channel.ChannelSink;
 
 import io.aklivity.k3po.runtime.driver.internal.netty.bootstrap.channel.AbstractServerChannel;
+import io.aklivity.zilla.runtime.engine.internal.budget.DefaultBudgetCreditor;
 
 public final class ZillaServerChannel extends AbstractServerChannel<ZillaServerChannelConfig>
 {
     final ZillaEngine engine;
+
+    private boolean sharedCreditor;
 
     ZillaServerChannel(
         ChannelFactory factory,
@@ -39,6 +42,19 @@ public final class ZillaServerChannel extends AbstractServerChannel<ZillaServerC
         this.engine = engine;
 
         fireChannelOpen(this);
+    }
+
+    boolean hasSharedCreditor()
+    {
+        return sharedCreditor;
+    }
+
+    void setSharedCreditor(
+        DefaultBudgetCreditor creditor,
+        long creditorIndex)
+    {
+        this.sharedCreditor = true;
+        getCloseFuture().addListener(f -> creditor.release(creditorIndex));
     }
 
     @Override

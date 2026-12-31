@@ -35,7 +35,10 @@ import static io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.Zill
 import static io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.ZillaTypeSystem.CONFIG_RESET_EXT;
 import static io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.ZillaTypeSystem.OPTION_ACK;
 import static io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.ZillaTypeSystem.OPTION_AFFINITY;
+import static io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.ZillaTypeSystem.OPTION_CREDIT;
+import static io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.ZillaTypeSystem.OPTION_DEFERRED;
 import static io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.ZillaTypeSystem.OPTION_FLAGS;
+import static io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.ZillaTypeSystem.OPTION_PADDING;
 import static io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.ZillaTypeSystem.OPTION_WINDOW;
 import static java.util.Collections.unmodifiableMap;
 import static java.util.stream.Collectors.toList;
@@ -93,13 +96,16 @@ import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.ReadAckOptionHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.ReadAffinityOptionHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.ReadBeginExtHandler;
+import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.ReadCreditOptionHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.ReadDataExtHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.ReadEmptyDataHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.ReadEndExtHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.ReadFlagsOptionHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.ReadNullDataHandler;
+import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.ReadPaddingOptionHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.ReadWindowOptionHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.WriteAbortedExtHandler;
+import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.WriteDeferredOptionHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.WriteEmptyDataHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.WriteFlagsOptionHandler;
 import io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior.handler.WriteNullDataHandler;
@@ -127,10 +133,13 @@ public class ZillaBehaviorSystem implements BehaviorSystemSpi
         readOptionFactories.put(OPTION_ACK, ZillaBehaviorSystem::newReadAckHandler);
         readOptionFactories.put(OPTION_WINDOW, ZillaBehaviorSystem::newReadWindowHandler);
         readOptionFactories.put(OPTION_AFFINITY, ZillaBehaviorSystem::newReadAffinityHandler);
+        readOptionFactories.put(OPTION_CREDIT, ZillaBehaviorSystem::newReadCreditHandler);
+        readOptionFactories.put(OPTION_PADDING, ZillaBehaviorSystem::newReadPaddingHandler);
         this.readOptionFactories = unmodifiableMap(readOptionFactories);
 
         Map<TypeInfo<?>, WriteOptionFactory> writeOptionsFactories = new LinkedHashMap<>();
         writeOptionsFactories.put(OPTION_FLAGS, ZillaBehaviorSystem::newWriteFlagsHandler);
+        writeOptionsFactories.put(OPTION_DEFERRED, ZillaBehaviorSystem::newWriteDeferredHandler);
         this.writeOptionFactories = unmodifiableMap(writeOptionsFactories);
 
         Map<StructuredTypeInfo, ReadConfigFactory> readConfigFactories = new LinkedHashMap<>();
@@ -289,6 +298,16 @@ public class ZillaBehaviorSystem implements BehaviorSystemSpi
         return handler;
     }
 
+    private static ChannelHandler newWriteDeferredHandler(
+        AstWriteOptionNode node)
+    {
+        AstValue<?> deferredValue = node.getOptionValue();
+        int value = deferredValue.accept(new GenerateAckOptionValueVisitor(), null);
+        WriteDeferredOptionHandler handler = new WriteDeferredOptionHandler(value);
+        handler.setRegionInfo(node.getRegionInfo());
+        return handler;
+    }
+
     private static ChannelHandler newReadAckHandler(
             AstReadOptionNode node)
     {
@@ -305,6 +324,26 @@ public class ZillaBehaviorSystem implements BehaviorSystemSpi
         AstValue<?> windowValue = node.getOptionValue();
         int value = windowValue.accept(new GenerateAckOptionValueVisitor(), null);
         ReadWindowOptionHandler handler = new ReadWindowOptionHandler(value);
+        handler.setRegionInfo(node.getRegionInfo());
+        return handler;
+    }
+
+    private static ChannelHandler newReadPaddingHandler(
+        AstReadOptionNode node)
+    {
+        AstValue<?> paddingValue = node.getOptionValue();
+        int value = paddingValue.accept(new GenerateAckOptionValueVisitor(), null);
+        ReadPaddingOptionHandler handler = new ReadPaddingOptionHandler(value);
+        handler.setRegionInfo(node.getRegionInfo());
+        return handler;
+    }
+
+    private static ChannelHandler newReadCreditHandler(
+        AstReadOptionNode node)
+    {
+        AstValue<?> creditValue = node.getOptionValue();
+        int value = creditValue.accept(new GenerateAckOptionValueVisitor(), null);
+        ReadCreditOptionHandler handler = new ReadCreditOptionHandler(value);
         handler.setRegionInfo(node.getRegionInfo());
         return handler;
     }
