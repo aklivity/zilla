@@ -19,6 +19,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
 import io.aklivity.zilla.runtime.common.lang.util.function.ObjectIntBiConsumer;
@@ -34,6 +35,9 @@ public final class EngineRouter implements Router
     private final Map<Integer, String> labels;
     private final AtomicInteger nextLabelId;
     private final List<ObjectIntBiConsumer<String>> listeners;
+    private final AtomicBoolean notifying;
+
+    private volatile int notifiedLabelId;
 
     public EngineRouter()
     {
@@ -41,6 +45,7 @@ public final class EngineRouter implements Router
         this.labels = new ConcurrentHashMap<>();
         this.nextLabelId = new AtomicInteger();
         this.listeners = new CopyOnWriteArrayList<>();
+        this.notifying = new AtomicBoolean();
     }
 
     @Override
@@ -60,7 +65,15 @@ public final class EngineRouter implements Router
     public int supplyLabelId(
         String label)
     {
-        return labelIds.computeIfAbsent(label, this::registerLabel);
+        Integer labelId = labelIds.get(label);
+
+        if (labelId == null)
+        {
+            labelId = labelIds.computeIfAbsent(label, this::registerLabel);
+            notifyLabels();
+        }
+
+        return labelId;
     }
 
     @Override
@@ -84,15 +97,34 @@ public final class EngineRouter implements Router
         return 0;
     }
 
-    // listeners see labels in id order, which the engine relies on when appending them to the labels file
-    private synchronized int registerLabel(
+    private int registerLabel(
         String label)
     {
         int labelId = nextLabelId.incrementAndGet();
         labels.put(labelId, label);
 
-        listeners.forEach(listener -> listener.accept(label, labelId));
-
         return labelId;
+    }
+
+    // listeners see labels one at a time in id order, without any thread waiting for another: whichever thread holds
+    // the flag notifies every label that is ready, and looks again after releasing it for any added meanwhile
+    private void notifyLabels()
+    {
+        while (labels.containsKey(notifiedLabelId + 1) && notifying.compareAndSet(false, true))
+        {
+            try
+            {
+                for (String label = labels.get(notifiedLabelId + 1); label != null; label = labels.get(notifiedLabelId + 1))
+                {
+                    final String ready = label;
+                    final int labelId = ++notifiedLabelId;
+                    listeners.forEach(listener -> listener.accept(ready, labelId));
+                }
+            }
+            finally
+            {
+                notifying.set(false);
+            }
+        }
     }
 }

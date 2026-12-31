@@ -15,10 +15,10 @@
  */
 package io.aklivity.zilla.runtime.engine.internal.registry;
 
-import static java.util.concurrent.TimeUnit.MILLISECONDS;
 import static java.util.concurrent.TimeUnit.SECONDS;
 import static org.hamcrest.MatcherAssert.assertThat;
 import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.equalTo;
 
 import java.util.List;
 import java.util.concurrent.CopyOnWriteArrayList;
@@ -29,45 +29,44 @@ import org.junit.Test;
 public class EngineRouterTest
 {
     @Test
-    public void shouldNotifyLabelsInIdOrderWhenRegisteredConcurrently() throws Exception
+    public void shouldNotifyLabelsInIdOrderWithoutBlockingWhenRegisteredConcurrently() throws Exception
     {
         EngineRouter router = new EngineRouter();
         List<Integer> notified = new CopyOnWriteArrayList<>();
-        CountDownLatch first = new CountDownLatch(1);
-        CountDownLatch second = new CountDownLatch(1);
+        CountDownLatch notifying = new CountDownLatch(1);
+        CountDownLatch release = new CountDownLatch(1);
         router.watchLabels((label, labelId) ->
         {
             if (labelId == 1)
             {
-                // holds the first notification open long enough for the second to overtake it
-                first.countDown();
-                await(second, 200L);
+                // holds the first notification open while the second label is registered
+                notifying.countDown();
+                await(release);
             }
             notified.add(labelId);
-            if (labelId == 2)
-            {
-                second.countDown();
-            }
         });
 
         Thread one = new Thread(() -> router.supplyLabelId("one"));
         Thread two = new Thread(() -> router.supplyLabelId("two"));
         one.start();
-        first.await(5L, SECONDS);
+        notifying.await(5L, SECONDS);
         two.start();
+        two.join(SECONDS.toMillis(5L));
+        boolean blocked = two.isAlive();
+        release.countDown();
         one.join(SECONDS.toMillis(5L));
         two.join(SECONDS.toMillis(5L));
 
+        assertThat(blocked, equalTo(false));
         assertThat(notified, contains(1, 2));
     }
 
     private static void await(
-        CountDownLatch latch,
-        long millis)
+        CountDownLatch latch)
     {
         try
         {
-            latch.await(millis, MILLISECONDS);
+            latch.await(10L, SECONDS);
         }
         catch (InterruptedException ex)
         {
