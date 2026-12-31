@@ -17,6 +17,8 @@ package io.aklivity.zilla.runtime.binding.kafka.internal.cache;
 
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
+import static org.junit.Assert.assertNotSame;
+import static org.junit.Assert.assertSame;
 import static org.junit.Assert.assertTrue;
 
 import java.nio.file.Files;
@@ -48,6 +50,25 @@ public class KafkaCacheTopicTest
         KafkaCachePartition partitionB = topic.supplyFetchPartition(Clock.systemUTC(), 0);
 
         assert partitionA == partitionB;
+    }
+
+    @Test
+    public void shouldSupplyProduceDoorbellPerPartitionAndWriter() throws Exception
+    {
+        KafkaConfiguration config = new KafkaConfiguration();
+        Path location = config.cacheFetchDirectory().resolve("cache");
+        KafkaCacheTopic topic = new KafkaCacheTopic(location, location, config, "cache", "test", long[]::new);
+
+        KafkaCacheDoorbell writer0 = topic.supplyProduceDoorbell(0, 0);
+        KafkaCacheDoorbell writer1 = topic.supplyProduceDoorbell(0, 1);
+        KafkaCacheDoorbell partition1 = topic.supplyProduceDoorbell(1, 0);
+
+        assertSame(writer0, topic.supplyProduceDoorbell(0, 0));
+        assertNotSame(writer0, writer1);
+        assertNotSame(writer0, partition1);
+        assertTrue(writer0.ring(1L));
+        assertTrue(writer1.ring(2L));
+        assertFalse(writer0.ring(3L));
     }
 
     @Test
