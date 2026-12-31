@@ -3595,11 +3595,11 @@ public final class HttpServerFactory implements HttpStreamFactory
                 int progress;
 
                 final int requestNoAck = (int)(requestSeq - requestAck);
-                final int window = Math.max(requestMax - requestNoAck - requestPad, 0);
+                final int lengthMax = Math.max(requestMax - requestNoAck - requestPad, 0);
 
                 if (content == HttpModel.NONE)
                 {
-                    final int length = Math.min(window, limit - offset);
+                    final int length = Math.min(lengthMax, limit - offset);
 
                     if (length > 0)
                     {
@@ -3616,7 +3616,7 @@ public final class HttpServerFactory implements HttpStreamFactory
                 }
                 else
                 {
-                    final int dstMax = Math.min(window, modelBuffer.capacity());
+                    final int dstMax = Math.min(lengthMax, modelBuffer.capacity());
                     final int consumed = content.transform(traceId, routedId, sessionId, flags & COMPLETE,
                         buffer, offset, limit, dstMax);
 
@@ -7110,8 +7110,8 @@ public final class HttpServerFactory implements HttpStreamFactory
                 }
                 else
                 {
-                    final int window = Math.max(Math.min(initialWindow() - requestPad, remaining.value), 0);
-                    final int dstMax = Math.min(window, modelBuffer.capacity());
+                    final int lengthMax = Math.max(Math.min(initialWindow() - requestPad, remaining.value), 0);
+                    final int dstMax = Math.min(lengthMax, modelBuffer.capacity());
                     final int consumed =
                         content.transform(traceId, routedId, sessionId, flags, buffer, 0, remaining.value, dstMax);
 
