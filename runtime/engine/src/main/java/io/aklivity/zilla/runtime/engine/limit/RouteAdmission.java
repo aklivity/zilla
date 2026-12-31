@@ -26,6 +26,7 @@ public final class RouteAdmission
 {
     private RouteLimiter admitted;
     private long permitId = RouteLimiter.REFUSED;
+    private long admittedAuthorization;
     private long retryAt;
     private LimitKind refusedBy;
 
@@ -49,6 +50,7 @@ public final class RouteAdmission
         {
             admitted = limiter;
             permitId = permit;
+            admittedAuthorization = authorization;
         }
         else
         {
@@ -102,7 +104,7 @@ public final class RouteAdmission
      */
     public RoutePermit permit()
     {
-        final RoutePermit permit = admitted != null ? new RoutePermit(admitted, permitId) : null;
+        final RoutePermit permit = admitted != null ? new RoutePermit(admitted, permitId, admittedAuthorization) : null;
         admitted = null;
         return permit;
     }

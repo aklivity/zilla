@@ -26,15 +26,18 @@ public final class TestLimitOptionsConfig extends OptionsConfig
     public final long permits;
     public final Duration retry;
     public final boolean guarded;
+    public final String kind;
 
     public TestLimitOptionsConfig(
         long permits,
         Duration retry,
-        boolean guarded)
+        boolean guarded,
+        String kind)
     {
         super(Map.of(), emptyList());
         this.permits = permits;
         this.retry = retry;
         this.guarded = guarded;
+        this.kind = kind;
     }
 }

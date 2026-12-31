@@ -567,4 +567,13 @@ public class EventStreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/response.sse.limit.exhausted/client",
+        "${net}/response.sse.limit.exhausted/server" })
+    public void shouldEndResponseWhenLimitExhausted() throws Exception
+    {
+        k3po.finish();
+    }
 }

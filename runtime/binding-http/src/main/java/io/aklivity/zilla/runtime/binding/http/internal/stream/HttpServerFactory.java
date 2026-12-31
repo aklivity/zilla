@@ -179,6 +179,7 @@ public final class HttpServerFactory implements HttpStreamFactory
     private static final long MAX_REMOTE_BUDGET = Integer.MAX_VALUE;
     private static final long NO_REQUEST_ID = -1;
 
+    private static final int FLAG_INIT = 0x02;
     private static final int CAPABILITY_CHALLENGE_MASK = 1 << Capability.CHALLENGE.ordinal();
     private static final int CAPABILITY_FRAMING_MASK = 1 << Capability.FRAMING.ordinal();
     private static final int EVENT_FIELD_VALUE_MAX = 255;
@@ -4126,6 +4127,13 @@ public final class HttpServerFactory implements HttpStreamFactory
                     doResponseReset(traceId);
                     doNetworkAbort(traceId, authorization);
                 }
+                else if (eventFraming && (data.flags() & FLAG_INIT) != 0 && data.payload() != null &&
+                    HttpServer.this.permit != null && !HttpServer.this.permit.event(traceId))
+                {
+                    // the quota is used up, so the response ends cleanly before this event
+                    doResponseReset(traceId);
+                    doEncodeTrailers(this, traceId, authorization, data.budgetId(), DEFAULT_TRAILERS);
+                }
                 else
                 {
                     final int flags = data.flags();
@@ -7745,6 +7753,13 @@ public final class HttpServerFactory implements HttpStreamFactory
                 {
                     doResponseReset(traceId);
                     doNetworkAbort(traceId, authorization);
+                }
+                else if (eventFraming && (data.flags() & FLAG_INIT) != 0 && data.payload() != null &&
+                    permit != null && !permit.event(traceId))
+                {
+                    // the quota is used up, so the response ends cleanly before this event
+                    doResponseReset(traceId);
+                    doEncodeTrailers(traceId, authorization, streamId, TRAILERS_EMPTY);
                 }
                 else
                 {

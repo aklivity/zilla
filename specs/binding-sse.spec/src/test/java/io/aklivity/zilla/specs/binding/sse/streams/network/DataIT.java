@@ -118,4 +118,13 @@ public class DataIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/limit.exhausted/request",
+        "${net}/limit.exhausted/response" })
+    public void shouldEndStreamWhenLimitExhausted() throws Exception
+    {
+        k3po.finish();
+    }
 }

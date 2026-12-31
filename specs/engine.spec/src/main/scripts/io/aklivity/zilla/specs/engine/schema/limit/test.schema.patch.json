@@ -44,6 +44,12 @@
                                 "type": "string",
                                 "format": "duration"
                             },
+                            "kind":
+                            {
+                                "title": "Kind",
+                                "type": "string",
+                                "enum": [ "rate", "quota", "concurrency" ]
+                            },
                             "guarded":
                             {
                                 "title": "Requires a guarded route",

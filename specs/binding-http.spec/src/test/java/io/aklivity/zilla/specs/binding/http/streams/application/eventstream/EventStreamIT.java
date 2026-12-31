@@ -576,4 +576,22 @@ public class EventStreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/response.sse.limit.exhausted/client",
+        "${app}/response.sse.limit.exhausted/server" })
+    public void shouldEndResponseWhenLimitExhausted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/response.sse.data.limit.exhausted/client",
+        "${app}/response.sse.data.limit.exhausted/server" })
+    public void shouldEndResponseWhenLimitExhaustedOverHttp2() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -117,4 +117,13 @@ public class DataIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/limit.exhausted/client",
+        "${app}/limit.exhausted/server" })
+    public void shouldEndStreamWhenLimitExhausted() throws Exception
+    {
+        k3po.finish();
+    }
 }

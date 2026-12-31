@@ -30,6 +30,7 @@ public final class TestLimitHandler implements LimitHandler
 {
     private final LongSupplier clock;
     private final Duration retry;
+    private final LimitKind kind;
 
     private final Long2LongHashMap costs = new Long2LongHashMap(-1L);
 
@@ -39,11 +40,13 @@ public final class TestLimitHandler implements LimitHandler
     TestLimitHandler(
         LongSupplier clock,
         long permits,
-        Duration retry)
+        Duration retry,
+        LimitKind kind)
     {
         this.clock = clock;
         this.remaining = permits;
         this.retry = retry;
+        this.kind = kind;
     }
 
     @Override
@@ -111,6 +114,6 @@ public final class TestLimitHandler implements LimitHandler
     @Override
     public LimitKind kind()
     {
-        return LimitKind.RATE;
+        return kind;
     }
 }

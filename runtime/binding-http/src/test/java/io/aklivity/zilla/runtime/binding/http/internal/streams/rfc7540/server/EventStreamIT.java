@@ -164,4 +164,14 @@ public class EventStreamIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.events.limited.yaml")
+    @Specification({
+        "${net}/response.sse.data.limit.exhausted/client",
+        "${app}/response.sse.data.limit.exhausted/server" })
+    public void shouldEndResponseWhenLimitExhausted() throws Exception
+    {
+        k3po.finish();
+    }
 }

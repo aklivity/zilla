@@ -28,6 +28,7 @@ public final class TestLimitOptionsConfigAdapter extends ConfigAdapter<OptionsCo
     private static final String PERMITS_NAME = "permits";
     private static final String RETRY_NAME = "retry";
     private static final String GUARDED_NAME = "guarded";
+    private static final String KIND_NAME = "kind";
 
     @Override
     public JsonObject adaptToJson(
@@ -48,6 +49,11 @@ public final class TestLimitOptionsConfigAdapter extends ConfigAdapter<OptionsCo
             object.add(GUARDED_NAME, true);
         }
 
+        if (test.kind != null)
+        {
+            object.add(KIND_NAME, test.kind);
+        }
+
         return object.build();
     }
 
@@ -58,6 +64,7 @@ public final class TestLimitOptionsConfigAdapter extends ConfigAdapter<OptionsCo
         final long permits = object.getJsonNumber(PERMITS_NAME).longValue();
         final Duration retry = object.containsKey(RETRY_NAME) ? Duration.parse(object.getString(RETRY_NAME)) : null;
 
-        return new TestLimitOptionsConfig(permits, retry, object.getBoolean(GUARDED_NAME, false));
+        return new TestLimitOptionsConfig(permits, retry, object.getBoolean(GUARDED_NAME, false),
+            object.getString(KIND_NAME, null));
     }
 }

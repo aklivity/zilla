@@ -15,11 +15,14 @@
  */
 package io.aklivity.zilla.runtime.engine.test.internal.limit;
 
+import static java.util.Locale.ROOT;
+
 import io.aklivity.zilla.config.engine.LimitConfig;
 import io.aklivity.zilla.config.engine.test.internal.limit.config.TestLimitOptionsConfig;
 import io.aklivity.zilla.runtime.engine.EngineContext;
 import io.aklivity.zilla.runtime.engine.limit.LimitContext;
 import io.aklivity.zilla.runtime.engine.limit.LimitHandler;
+import io.aklivity.zilla.runtime.engine.limit.LimitKind;
 
 public final class TestLimitContext implements LimitContext
 {
@@ -36,7 +39,8 @@ public final class TestLimitContext implements LimitContext
         LimitConfig config)
     {
         final TestLimitOptionsConfig options = (TestLimitOptionsConfig) config.options;
-        return new TestLimitHandler(() -> context.clock().millis(), options.permits, options.retry);
+        final LimitKind kind = options.kind != null ? LimitKind.valueOf(options.kind.toUpperCase(ROOT)) : LimitKind.RATE;
+        return new TestLimitHandler(() -> context.clock().millis(), options.permits, options.retry, kind);
     }
 
     @Override

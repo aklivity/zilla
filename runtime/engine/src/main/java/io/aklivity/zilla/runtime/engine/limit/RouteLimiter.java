@@ -38,6 +38,22 @@ public interface RouteLimiter
         long authorization);
 
     /**
+     * Admits a further operation on a permit, such as the next event of an open stream, against quota limits.
+     * Other limits are left as they are. The operation just ended is charged to the quota limits.
+     *
+     * @param permitId       the permit identifier
+     * @param traceId        the trace identifier
+     * @param authorization  the authorization of the caller
+     * @param bytes          the payload bytes transferred on the permit so far
+     * @return the permit identifier to use from now on, or {@link #REFUSED}, leaving the permit to be ended
+     */
+    long next(
+        long permitId,
+        long traceId,
+        long authorization,
+        long bytes);
+
+    /**
      * Ends a permit for an operation that took place, having transferred no payload.
      *
      * @param permitId  the permit identifier

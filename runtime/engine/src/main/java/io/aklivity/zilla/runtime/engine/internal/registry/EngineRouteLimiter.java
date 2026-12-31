@@ -61,8 +61,7 @@ final class EngineRouteLimiter implements RouteLimiter
                 .toArray(LimitCostConfig[]::new))
             .toArray(LimitCostConfig[][]::new);
         this.telemetry = telemetry;
-        // a single limit with nothing to report needs no record of its permit
-        this.permitsById = limitIds.length > 1 || telemetry[0] != null ? new Long2ObjectHashMap<>() : null;
+        this.permitsById = new Long2ObjectHashMap<>();
     }
 
     @Override
@@ -102,13 +101,13 @@ final class EngineRouteLimiter implements RouteLimiter
         long permitId,
         long bytes)
     {
-        if (permitsById == null)
+        final LimitHandler first = supplyLimit.apply(limitIds[0]);
+        if (unrecorded(first))
         {
-            final LimitHandler handler = supplyLimit.apply(limitIds[0]);
-            if (handler != null)
+            if (first != null)
             {
-                consume(handler, 0, permitId, bytes);
-                handler.release(permitId);
+                consume(first, 0, permitId, bytes);
+                first.release(permitId);
             }
         }
         else
@@ -119,28 +118,72 @@ final class EngineRouteLimiter implements RouteLimiter
                 final LimitHandler handler = supplyLimit.apply(limitIds[index]);
                 if (handler != null)
                 {
-                    final long consumed = consume(handler, index, permit.permits[index], bytes);
-                    handler.release(permit.permits[index]);
-
-                    if (telemetry[index] != null)
-                    {
-                        telemetry[index].admitted(permit.dimensions[index], admitUnits[index] + consumed, bytes);
-                    }
+                    // a quota limit has already been charged for the operations before this one
+                    finish(handler, index, permit,
+                        handler.kind() == LimitKind.QUOTA ? bytes - permit.charged : bytes);
                 }
             }
         }
     }
 
     @Override
+    public long next(
+        long permitId,
+        long traceId,
+        long authorization,
+        long bytes)
+    {
+        final Permit permit = unrecorded(supplyLimit.apply(limitIds[0])) ? null : permitsById.get(permitId);
+        final long[] permits = new long[limitIds.length];
+        boolean refused = false;
+
+        for (int index = 0; permit != null && index < limitIds.length; index++)
+        {
+            final LimitHandler handler = supplyLimit.apply(limitIds[index]);
+            if (handler != null && handler.kind() == LimitKind.QUOTA)
+            {
+                permits[index] = handler.acquire(traceId, bindingId, guardId, authorization, admitUnits[index]);
+
+                if (permits[index] == REFUSED)
+                {
+                    onRefused(index, handler, authorization, refused);
+                    refused = true;
+                }
+            }
+        }
+
+        if (refused)
+        {
+            cancel(permits);
+        }
+        else if (permit != null)
+        {
+            for (int index = 0; index < limitIds.length; index++)
+            {
+                final LimitHandler handler = supplyLimit.apply(limitIds[index]);
+                if (handler != null && permits[index] != REFUSED)
+                {
+                    finish(handler, index, permit, bytes - permit.charged);
+                    permit.permits[index] = permits[index];
+                }
+            }
+
+            permit.charged = bytes;
+        }
+
+        return refused ? REFUSED : permitId;
+    }
+
+    @Override
     public void cancel(
         long permitId)
     {
-        if (permitsById == null)
+        final LimitHandler first = supplyLimit.apply(limitIds[0]);
+        if (unrecorded(first))
         {
-            final LimitHandler handler = supplyLimit.apply(limitIds[0]);
-            if (handler != null)
+            if (first != null)
             {
-                handler.cancel(permitId);
+                first.cancel(permitId);
             }
         }
         else
@@ -171,7 +214,7 @@ final class EngineRouteLimiter implements RouteLimiter
     {
         long permitId = permits[0];
 
-        if (permitsById != null)
+        if (!unrecorded(supplyLimit.apply(limitIds[0])))
         {
             // named while the caller is known to be authorized
             final String[] dimensions = new String[limitIds.length];
@@ -185,6 +228,28 @@ final class EngineRouteLimiter implements RouteLimiter
         }
 
         return permitId;
+    }
+
+    // a single limit with nothing to report, and nothing to charge as a stream goes on, needs no record
+    private boolean unrecorded(
+        LimitHandler handler)
+    {
+        return limitIds.length == 1 && telemetry[0] == null && (handler == null || handler.kind() != LimitKind.QUOTA);
+    }
+
+    private void finish(
+        LimitHandler handler,
+        int index,
+        Permit permit,
+        long bytes)
+    {
+        final long consumed = consume(handler, index, permit.permits[index], bytes);
+        handler.release(permit.permits[index]);
+
+        if (telemetry[index] != null)
+        {
+            telemetry[index].admitted(permit.dimensions[index], admitUnits[index] + consumed, bytes);
+        }
     }
 
     private String dimensions(
@@ -270,9 +335,20 @@ final class EngineRouteLimiter implements RouteLimiter
         }
     }
 
-    private record Permit(
-        long[] permits,
-        String[] dimensions)
+    private static final class Permit
     {
+        private final long[] permits;
+        private final String[] dimensions;
+
+        // bytes already charged to quota limits
+        private long charged;
+
+        private Permit(
+            long[] permits,
+            String[] dimensions)
+        {
+            this.permits = permits;
+            this.dimensions = dimensions;
+        }
     }
 }

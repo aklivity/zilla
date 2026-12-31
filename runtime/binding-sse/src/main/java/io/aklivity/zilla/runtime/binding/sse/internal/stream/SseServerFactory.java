@@ -79,6 +79,7 @@ import io.aklivity.zilla.runtime.engine.model.ModelHandler;
 
 public final class SseServerFactory implements SseStreamFactory
 {
+    private static final int FLAG_INIT = 0x02;
     private static final String HTTP_TYPE_NAME = "http";
 
     private static final OctetsFW EMPTY_OCTETS = new OctetsFW().wrap(new UnsafeBufferEx(new byte[0]), 0, 0);
@@ -1028,11 +1029,35 @@ public final class SseServerFactory implements SseStreamFactory
                         encode = false;
                     }
 
-                    if (encode)
+                    if (encode && (flags & FLAG_INIT) != 0 && content != null &&
+                        permit != null && !permit.event(traceId))
+                    {
+                        // the quota is used up, so the response ends cleanly before this event
+                        onQuotaExhausted(traceId, authorization);
+                    }
+                    else if (encode)
                     {
                         doEncodeEvent(traceId, authorization, budgetId, reserved, flags, content, id, type);
                     }
                 }
+            }
+
+            private void onQuotaExhausted(
+                long traceId,
+                long authorization)
+            {
+                doAppReset(traceId);
+
+                if (networkSlot != NO_SLOT)
+                {
+                    deferredEnd = true;
+                }
+                else
+                {
+                    doNetEnd(traceId, authorization);
+                }
+
+                doAppEndDeferred(traceId, authorization);
             }
 
             private void onAppEnd(

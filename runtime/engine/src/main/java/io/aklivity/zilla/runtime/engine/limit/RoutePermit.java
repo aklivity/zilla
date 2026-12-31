@@ -21,23 +21,53 @@ package io.aklivity.zilla.runtime.engine.limit;
 public final class RoutePermit
 {
     private final RouteLimiter limiter;
-    private final long permitId;
+    private final long authorization;
 
+    private long permitId;
     private long bytes;
+    private boolean started;
     private boolean ended;
 
     RoutePermit(
         RouteLimiter limiter,
-        long permitId)
+        long permitId,
+        long authorization)
     {
         this.limiter = limiter;
         this.permitId = permitId;
+        this.authorization = authorization;
     }
 
     public void transferred(
         int length)
     {
         bytes += Math.max(length, 0);
+    }
+
+    /**
+     * Starts the next event of an open stream. The first is covered by the admission, and each later one
+     * is admitted against the quota limits of the route.
+     *
+     * @param traceId  the trace identifier
+     * @return {@code true} if the event can be sent, or {@code false} if a quota is used up
+     */
+    public boolean event(
+        long traceId)
+    {
+        boolean admitted = !started;
+        started = true;
+
+        if (!admitted && !ended)
+        {
+            final long next = limiter.next(permitId, traceId, authorization, bytes);
+            admitted = next != RouteLimiter.REFUSED;
+            if (admitted)
+            {
+                permitId = next;
+            }
+        }
+
+        return admitted;
     }
 
     public void release()
