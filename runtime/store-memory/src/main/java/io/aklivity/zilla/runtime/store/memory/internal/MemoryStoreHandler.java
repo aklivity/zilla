@@ -59,6 +59,12 @@ final class MemoryStoreHandler implements StoreHandler
     }
 
     @Override
+    public Availability availability()
+    {
+        return Availability.AVAILABLE;
+    }
+
+    @Override
     public void get(
         String key,
         BiConsumer<String, String> completion)

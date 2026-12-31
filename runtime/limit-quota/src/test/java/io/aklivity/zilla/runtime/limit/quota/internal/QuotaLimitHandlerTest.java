@@ -45,6 +45,7 @@ import io.aklivity.zilla.config.limit.quota.QuotaPeriod;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
+import io.aklivity.zilla.runtime.engine.store.StoreHandler.Availability;
 
 public class QuotaLimitHandlerTest
 {
@@ -58,6 +59,7 @@ public class QuotaLimitHandlerTest
     private final StoreHandler store = mock(StoreHandler.class);
     private final GuardHandler guard = mock(GuardHandler.class);
     private final Signaler signaler = mock(Signaler.class);
+    private Availability availability = Availability.AVAILABLE;
     private long now = Instant.parse("2026-03-18T10:30:00Z").toEpochMilli();
 
     @Before
@@ -69,7 +71,8 @@ public class QuotaLimitHandlerTest
             final String key = i.getArgument(0);
             final long delta = i.getArgument(1);
             final BiConsumer<String, Long> completion = i.getArgument(3);
-            tasks.add(() -> completion.accept(key, entries.merge(key, delta, Long::sum)));
+            tasks.add(() -> completion.accept(key,
+                availability == Availability.AVAILABLE ? entries.merge(key, delta, Long::sum) : null));
             return null;
         }).when(store).increment(anyString(), anyLong(), any(), any(BiConsumer.class));
         doAnswer(i ->
@@ -77,6 +80,8 @@ public class QuotaLimitHandlerTest
             timers.add(i.getArgument(2));
             return 0L;
         }).when(signaler).signalAt(anyLong(), anyInt(), any(IntConsumer.class));
+
+        when(store.availability()).thenAnswer(i -> availability);
 
         when(guard.identity(ALICE)).thenReturn("alice");
         when(guard.identity(BOB)).thenReturn("bob");
@@ -181,6 +186,51 @@ public class QuotaLimitHandlerTest
     {
         assertEquals(REFUSED, take(handler(null), ALICE, 1L));
         assertEquals(REFUSED, take(handler("soon"), ALICE, 1L));
+    }
+
+    @Test
+    public void shouldRefuseWhileStoreUnreachableAndStrict()
+    {
+        final QuotaLimitHandler handler = handler("100");
+        availability = Availability.UNREACHABLE_STRICT;
+
+        // one lease on credit, until the store has failed to answer
+        assertNotEquals(REFUSED, take(handler, ALICE, 1L));
+        run();
+        assertEquals(REFUSED, take(handler, ALICE, 1L));
+        assertEquals(now + QuotaLimitHandler.RECHECK_MILLIS, handler.retryAt(GUARD, ALICE));
+
+        // what is owed is kept however long the outage lasts, then charged
+        idle();
+        availability = Availability.AVAILABLE;
+        idle();
+        // the unit leased alongside goes back once idle
+        idle();
+        assertEquals(Long.valueOf(1L), used());
+    }
+
+    @Test
+    public void shouldAdmitWhileStoreUnreachableAndLenient()
+    {
+        final QuotaLimitHandler handler = handler("1");
+        availability = Availability.UNREACHABLE_LENIENT;
+
+        for (int index = 0; index < 3; index++)
+        {
+            final long permitId = take(handler, ALICE, 1L);
+            assertNotEquals(REFUSED, permitId);
+            handler.consume(permitId, 5L);
+            handler.release(permitId);
+            run();
+            now += QuotaLimitHandler.RECHECK_MILLIS;
+        }
+
+        availability = Availability.AVAILABLE;
+        take(handler, ALICE, 1L);
+        run();
+        assertNotEquals(REFUSED, take(handler, ALICE, 1L));
+        run();
+        assertEquals(REFUSED, take(handler, ALICE, 1L));
     }
 
     private QuotaLimitHandler handler(

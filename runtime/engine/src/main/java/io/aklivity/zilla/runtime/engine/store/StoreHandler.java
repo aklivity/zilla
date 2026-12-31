@@ -70,6 +70,20 @@ public interface StoreHandler
     }
 
     /**
+     * Whether the store is answering, and if not, what a caller that enforces limits on its state is to do.
+     * <p>
+     * {@link #AVAILABLE}: operations are being answered. {@link #UNREACHABLE_STRICT}: they are not, so a caller
+     * refuses what it cannot check. {@link #UNREACHABLE_LENIENT}: they are not, so a caller allows it.
+     * </p>
+     */
+    enum Availability
+    {
+        AVAILABLE,
+        UNREACHABLE_STRICT,
+        UNREACHABLE_LENIENT
+    }
+
+    /**
      * A time-to-live that never elapses.
      * <p>
      * Passed as the {@code ttl} of a write or touch, it gives the entry no expiry. It is compared
@@ -529,4 +543,16 @@ public interface StoreHandler
     Closeable expire(
         String prefix,
         BiConsumer<String, String> listener);
+
+    /**
+     * Reports whether the store answered the most recent operation.
+     * <p>
+     * An operation that fails completes as though there were nothing to return, so a caller that needs to tell
+     * failure apart from absence calls this from the completion callback, where it describes the operation that
+     * is completing.
+     * </p>
+     *
+     * @return the availability of the store, never {@code null}
+     */
+    Availability availability();
 }

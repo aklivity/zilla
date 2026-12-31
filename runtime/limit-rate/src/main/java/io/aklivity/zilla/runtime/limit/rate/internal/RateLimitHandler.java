@@ -31,6 +31,7 @@ import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.limit.LimitHandler;
 import io.aklivity.zilla.runtime.engine.limit.LimitKind;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
+import io.aklivity.zilla.runtime.engine.store.StoreHandler.Availability;
 
 /**
  * A token bucket held in a store, leased to each worker so that admission never waits.
@@ -47,6 +48,7 @@ final class RateLimitHandler implements LimitHandler
     private static final long UNLIMITED_PERMIT = Long.MAX_VALUE;
     private static final int LEASES_PER_BUCKET = 10;
     private static final int SWEEP_THRESHOLD = 1024;
+    static final long RECHECK_MILLIS = 1_000L;
 
     private final String prefix;
     private final long periodMillis;
@@ -119,7 +121,8 @@ final class RateLimitHandler implements LimitHandler
         long units)
     {
         final Permit permit = permits.get(permitId);
-        if (permit != null)
+        // units spent while the store is unreachable and lenient are not charged
+        if (permit != null && permit.bucket.availability != Availability.UNREACHABLE_LENIENT)
         {
             final Bucket bucket = permit.bucket;
             bucket.held -= units;
@@ -218,28 +221,39 @@ final class RateLimitHandler implements LimitHandler
         }
         bucket.usedAt = now;
 
-        if (bucket.held <= 0L && now >= bucket.deniedUntil)
+        long permitId = REFUSED;
+        if (bucket.availability == Availability.UNREACHABLE_LENIENT)
         {
             settle(bucket);
-        }
-
-        long permitId = REFUSED;
-        if (bucket.held > 0L || now >= bucket.deniedUntil && -bucket.held < bucket.lease)
-        {
-            bucket.held -= cost;
             permitId = ++sequence;
-            permits.put(permitId, new Permit(bucket, cost));
-
-            if (bucket.held <= bucket.lease / 2L && now >= bucket.deniedUntil)
-            {
-                settle(bucket);
-            }
+            permits.put(permitId, new Permit(bucket, 0L));
         }
         else
         {
-            refused(authorization, bucket.deniedUntil > now
-                ? bucket.deniedUntil
-                : now + divideUp(periodMillis, bucket.units));
+            if (bucket.held <= 0L && now >= bucket.deniedUntil)
+            {
+                settle(bucket);
+            }
+
+            // no credit is given while the store is unreachable
+            if (bucket.held > 0L || bucket.availability == Availability.AVAILABLE &&
+                now >= bucket.deniedUntil && -bucket.held < bucket.lease)
+            {
+                bucket.held -= cost;
+                permitId = ++sequence;
+                permits.put(permitId, new Permit(bucket, cost));
+
+                if (bucket.held <= bucket.lease / 2L && now >= bucket.deniedUntil)
+                {
+                    settle(bucket);
+                }
+            }
+            else
+            {
+                refused(authorization, bucket.deniedUntil > now
+                    ? bucket.deniedUntil
+                    : now + divideUp(periodMillis, bucket.units));
+            }
         }
 
         return permitId;
@@ -249,7 +263,9 @@ final class RateLimitHandler implements LimitHandler
     private void settle(
         Bucket bucket)
     {
-        if (!bucket.settling)
+        // an unreachable store is only asked again now and then
+        if (!bucket.settling &&
+            (bucket.availability == Availability.AVAILABLE || clock.getAsLong() >= bucket.recheckAt))
         {
             bucket.settling = true;
             exchange(bucket);
@@ -263,35 +279,77 @@ final class RateLimitHandler implements LimitHandler
 
         store.get(bucket.key, (k, stored) ->
         {
-            final long now = clock.getAsLong();
-            final long owed = Math.max(0L, -bucket.held);
-            final long level = refill(bucket, stored, now) - multiply(owed, periodMillis);
-            final long wanted = bucket.lease - Math.max(0L, bucket.held);
-            final long granted = Math.max(0L, Math.min(wanted, Math.floorDiv(level, periodMillis)));
-            final long remaining = level - multiply(granted, periodMillis);
-
-            write(store, bucket, stored, remaining, now, written ->
+            final Availability availability = store.availability();
+            if (availability != Availability.AVAILABLE)
             {
-                if (written)
-                {
-                    bucket.held += owed + granted;
-                    bucket.deniedUntil = remaining < periodMillis
-                        ? now + divideUp(periodMillis - remaining, bucket.units)
-                        : 0L;
-                    bucket.settling = false;
-
-                    // more was spent while the store was answering
-                    if (bucket.held < 0L)
-                    {
-                        settle(bucket);
-                    }
-                }
-                else
-                {
-                    exchange(bucket);
-                }
-            });
+                unreachable(bucket, availability);
+            }
+            else
+            {
+                grant(store, bucket, stored);
+            }
         });
+    }
+
+    private void grant(
+        StoreHandler store,
+        Bucket bucket,
+        String stored)
+    {
+        final long now = clock.getAsLong();
+        final long owed = Math.max(0L, -bucket.held);
+        final long level = refill(bucket, stored, now) - multiply(owed, periodMillis);
+        final long wanted = bucket.lease - Math.max(0L, bucket.held);
+        final long granted = Math.max(0L, Math.min(wanted, Math.floorDiv(level, periodMillis)));
+        final long remaining = level - multiply(granted, periodMillis);
+
+        write(store, bucket, stored, remaining, now, written ->
+        {
+            final Availability availability = store.availability();
+            if (availability != Availability.AVAILABLE)
+            {
+                unreachable(bucket, availability);
+            }
+            else if (written)
+            {
+                bucket.availability = availability;
+                bucket.held += owed + granted;
+                bucket.deniedUntil = remaining < periodMillis
+                    ? now + divideUp(periodMillis - remaining, bucket.units)
+                    : 0L;
+                bucket.settling = false;
+
+                // more was spent while the store was answering
+                if (bucket.held < 0L)
+                {
+                    settle(bucket);
+                }
+            }
+            else
+            {
+                exchange(bucket);
+            }
+        });
+    }
+
+    // strict keeps what is owed to charge later and refuses, while lenient forgives it and admits
+    private void unreachable(
+        Bucket bucket,
+        Availability availability)
+    {
+        bucket.availability = availability;
+        bucket.recheckAt = clock.getAsLong() + RECHECK_MILLIS;
+        bucket.settling = false;
+
+        if (availability == Availability.UNREACHABLE_LENIENT)
+        {
+            bucket.held = Math.max(bucket.held, 0L);
+            bucket.deniedUntil = 0L;
+        }
+        else
+        {
+            bucket.deniedUntil = bucket.recheckAt;
+        }
     }
 
     // forgets buckets that hold nothing the store does not already say
@@ -413,6 +471,8 @@ final class RateLimitHandler implements LimitHandler
         private long deniedUntil;
         private long usedAt;
         private boolean settling;
+        private Availability availability = Availability.AVAILABLE;
+        private long recheckAt;
 
         private Bucket(
             String key,

@@ -41,6 +41,7 @@ import io.aklivity.zilla.config.limit.rate.RateOptionsConfig;
 import io.aklivity.zilla.config.limit.rate.RatePeriod;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.store.StoreHandler;
+import io.aklivity.zilla.runtime.engine.store.StoreHandler.Availability;
 
 public class RateLimitHandlerTest
 {
@@ -52,6 +53,7 @@ public class RateLimitHandlerTest
     private final Deque<Runnable> tasks = new ArrayDeque<>();
     private final StoreHandler store = mock(StoreHandler.class);
     private final GuardHandler guard = mock(GuardHandler.class);
+    private Availability availability = Availability.AVAILABLE;
     private long now = 1_000_000L;
     private boolean deferred;
 
@@ -63,7 +65,7 @@ public class RateLimitHandlerTest
         {
             final String key = i.getArgument(0);
             final BiConsumer<String, String> completion = i.getArgument(1);
-            tasks.add(() -> completion.accept(key, entries.get(key)));
+            tasks.add(() -> completion.accept(key, availability == Availability.AVAILABLE ? entries.get(key) : null));
             return null;
         }).when(store).get(anyString(), any(BiConsumer.class));
         doAnswer(i ->
@@ -77,6 +79,8 @@ public class RateLimitHandlerTest
                 .accept(entries.replace(i.getArgument(0), i.getArgument(1), i.getArgument(2)));
             return null;
         }).when(store).replace(anyString(), anyString(), anyString(), any(), any(), any());
+
+        when(store.availability()).thenAnswer(i -> availability);
 
         when(guard.identity(ALICE)).thenReturn("alice");
         when(guard.identity(BOB)).thenReturn("bob");
@@ -226,6 +230,53 @@ public class RateLimitHandlerTest
         {
             tasks.poll().run();
         }
+    }
+
+    @Test
+    public void shouldRefuseWhileStoreUnreachableAndStrict()
+    {
+        final RateLimitHandler handler = handler(null, "10", RatePeriod.SECOND, 0L);
+        availability = Availability.UNREACHABLE_STRICT;
+
+        // one lease on credit, until the store has failed to answer
+        assertNotEquals(REFUSED, take(handler, ALICE, 1L));
+        run();
+        assertEquals(REFUSED, take(handler, ALICE, 1L));
+        assertEquals(now + RateLimitHandler.RECHECK_MILLIS, handler.retryAt(GUARD, ALICE));
+
+        now += RateLimitHandler.RECHECK_MILLIS;
+        assertEquals(REFUSED, take(handler, ALICE, 1L));
+        run();
+
+        availability = Availability.AVAILABLE;
+        now += RateLimitHandler.RECHECK_MILLIS;
+        take(handler, ALICE, 1L);
+        run();
+        assertNotEquals(REFUSED, take(handler, ALICE, 1L));
+    }
+
+    @Test
+    public void shouldAdmitWhileStoreUnreachableAndLenient()
+    {
+        final RateLimitHandler handler = handler(null, "1", RatePeriod.MINUTE, 0L);
+        availability = Availability.UNREACHABLE_LENIENT;
+
+        for (int index = 0; index < 3; index++)
+        {
+            final long permitId = take(handler, ALICE, 1L);
+            assertNotEquals(REFUSED, permitId);
+            handler.consume(permitId, 5L);
+            handler.release(permitId);
+            run();
+            now += RateLimitHandler.RECHECK_MILLIS;
+        }
+
+        availability = Availability.AVAILABLE;
+        take(handler, ALICE, 1L);
+        run();
+        assertNotEquals(REFUSED, take(handler, ALICE, 1L));
+        run();
+        assertEquals(REFUSED, take(handler, ALICE, 1L));
     }
 
     private RateLimitHandler handler(
