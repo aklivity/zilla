@@ -1856,34 +1856,34 @@ public final class MqttServerFactory implements MqttStreamFactory
             final int maximum = sizeMax + publisher.initialPad;
             final int minimum = Math.min(maximum, Math.max(publisher.initialMin, 1024) + publisher.initialPad);
 
-            int valueClaimed = maximum;
+            int reserved = maximum;
 
             if (ready && reasonCode == SUCCESS && sizeMax >= 0 &&
                 canPublish && publisher.debit != null && lengthMax != 0)
             {
-                valueClaimed = publisher.debit.claim(traceId, minimum, maximum);
+                reserved = publisher.debit.claim(traceId, minimum, maximum);
             }
 
-            final int sizeClaimed = valueClaimed - publisher.initialPad;
+            final int payloadSize = reserved - publisher.initialPad;
 
-            if (ready && reasonCode == SUCCESS && sizeClaimed >= 0)
+            if (ready && reasonCode == SUCCESS && payloadSize >= 0)
             {
                 final OctetsFW payload = payloadRO
-                    .wrap(payloadBuffer, payloadOffset, payloadOffset + sizeClaimed);
+                    .wrap(payloadBuffer, payloadOffset, payloadOffset + payloadSize);
 
-                if (canPublish && model.identity() && (sizeClaimed > 0 || server.decodeablePublishPayloadBytes == 0))
+                if (canPublish && model.identity() && (payloadSize > 0 || server.decodeablePublishPayloadBytes == 0))
                 {
                     final boolean first = !server.publishPayloadValidating;
-                    final boolean last = sizeClaimed == server.decodeablePublishPayloadBytes;
+                    final boolean last = payloadSize == server.decodeablePublishPayloadBytes;
                     server.publishPayloadValidating = !last;
                     if (!model.validate(traceId, publisher.routedId, authorization, first, last,
-                            payloadBuffer, payloadOffset, payloadOffset + sizeClaimed))
+                            payloadBuffer, payloadOffset, payloadOffset + payloadSize))
                     {
                         reasonCode = PAYLOAD_FORMAT_INVALID;
                     }
                 }
 
-                if (reasonCode == SUCCESS && canPublish && (sizeClaimed != 0 || payload.sizeof() == 0))
+                if (reasonCode == SUCCESS && canPublish && (payloadSize != 0 || payload.sizeof() == 0))
                 {
                     boolean accepted = true;
 
@@ -1895,12 +1895,12 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                     if (accepted)
                     {
-                        server.onDecodePublishPayload(traceId, authorization, valueClaimed, payload, payload.offset(),
-                            payload.offset() + sizeClaimed);
+                        server.onDecodePublishPayload(traceId, authorization, reserved, payload, payload.offset(),
+                            payload.offset() + payloadSize);
 
                         if (server.publishPayloadModeling)
                         {
-                            server.publishPayloadModelProgress += sizeClaimed;
+                            server.publishPayloadModelProgress += payloadSize;
 
                             if (server.decodeablePublishPayloadBytes == 0)
                             {
@@ -1911,7 +1911,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                         }
                         else
                         {
-                            progress = payload.offset() + sizeClaimed;
+                            progress = payload.offset() + payloadSize;
 
                             if (server.decodeablePublishPayloadBytes == 0)
                             {
