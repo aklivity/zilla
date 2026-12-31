@@ -5811,11 +5811,12 @@ public final class HttpClientFactory implements HttpStreamFactory
             }
             else if (content == HttpModel.NONE)
             {
-                int responseNoAck = (int)(responseSeq - responseAck);
-                int length = Math.min(responseMax - responseNoAck - responsePad, limit - offset);
+                final int responseNoAck = (int)(responseSeq - responseAck);
+                final int lengthMax = Math.max(responseMax - responseNoAck - responsePad, 0);
+                int length = Math.min(lengthMax, limit - offset);
                 int reserved = length + responsePad;
 
-                if (responseDebit != null)
+                if (responseDebit != null && length > 0)
                 {
                     final int minimum = reserved; // TODO: fragmentation
                     reserved = responseDebit.claim(traceId, minimum, reserved);
@@ -5839,8 +5840,8 @@ public final class HttpClientFactory implements HttpStreamFactory
             else
             {
                 final int responseNoAck = (int)(responseSeq - responseAck);
-                final int window = Math.max(responseMax - responseNoAck - responsePad, 0);
-                final int dstMax = Math.min(window, modelBuffer.capacity());
+                final int lengthMax = Math.max(responseMax - responseNoAck - responsePad, 0);
+                final int dstMax = Math.min(lengthMax, modelBuffer.capacity());
                 final int consumed =
                     content.transform(traceId, routedId, authorization, flags, buffer, offset, limit, dstMax);
 
