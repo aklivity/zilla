@@ -67,6 +67,7 @@
     <module>exporter-prometheus.spec</module>
     <module>exporter-stdout.spec</module>
     <module>filesystem-http.spec</module>
+    <module>limit-quota.spec</module>
     <module>limit-rate.spec</module>
     <module>metrics-a2a.spec</module>
     <module>metrics-stream.spec</module>
@@ -221,6 +222,11 @@
       <dependency>
         <groupId>${project.groupId}</groupId>
         <artifactId>guard-x509.spec</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>limit-quota.spec</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>

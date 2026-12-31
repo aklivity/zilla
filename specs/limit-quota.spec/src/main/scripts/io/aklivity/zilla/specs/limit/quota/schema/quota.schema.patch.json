@@ -1,0 +1,105 @@
+[
+    {
+        "op": "add",
+        "path": "/$defs/limit/properties/type/enum/-",
+        "value": "quota"
+    },
+    {
+        "op": "add",
+        "path": "/$defs/limit/allOf/-",
+        "value":
+        {
+            "if":
+            {
+                "properties":
+                {
+                    "type":
+                    {
+                        "const": "quota"
+                    }
+                }
+            },
+            "then":
+            {
+                "properties":
+                {
+                    "type":
+                    {
+                        "const": "quota"
+                    },
+                    "options":
+                    {
+                        "properties":
+                        {
+                            "counter":
+                            {
+                                "title": "Counter",
+                                "type": "string"
+                            },
+                            "allowance":
+                            {
+                                "title": "Allowance",
+                                "oneOf":
+                                [
+                                    {
+                                        "type": "integer",
+                                        "minimum": 0
+                                    },
+                                    {
+                                        "type": "string",
+                                        "pattern": "^\\d+(B|kB|MB|GB|TB|KiB|MiB|GiB|TiB)?$"
+                                    },
+                                    {
+                                        "type": "string",
+                                        "pattern": "^\\$\\{guarded(\\['[^']+'\\])?\\.(identity|attributes\\.[^}]+)\\}$"
+                                    },
+                                    {
+                                        "const": "unlimited"
+                                    }
+                                ]
+                            },
+                            "period":
+                            {
+                                "title": "Period",
+                                "oneOf":
+                                [
+                                    {
+                                        "type": "string",
+                                        "enum": [ "hour", "day", "week", "month", "year" ]
+                                    },
+                                    {
+                                        "type": "object",
+                                        "properties":
+                                        {
+                                            "unit":
+                                            {
+                                                "type": "string",
+                                                "enum": [ "hour", "day", "week", "month", "year" ]
+                                            },
+                                            "anchor":
+                                            {
+                                                "type": "string"
+                                            }
+                                        },
+                                        "required": [ "unit" ],
+                                        "additionalProperties": false
+                                    }
+                                ]
+                            }
+                        },
+                        "required":
+                        [
+                            "period"
+                        ],
+                        "additionalProperties": false
+                    }
+                },
+                "required":
+                [
+                    "store",
+                    "options"
+                ]
+            }
+        }
+    }
+]

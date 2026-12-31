@@ -69,6 +69,7 @@
     <module>guard-inline.conf</module>
     <module>guard-jwt.conf</module>
     <module>guard-x509.conf</module>
+    <module>limit-quota.conf</module>
     <module>limit-rate.conf</module>
     <module>metrics-a2a.conf</module>
     <module>metrics-grpc.conf</module>

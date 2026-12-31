@@ -88,6 +88,7 @@
     <module>guard-inline</module>
     <module>guard-jwt</module>
     <module>guard-x509</module>
+    <module>limit-quota</module>
     <module>limit-rate</module>
     <module>metrics-a2a</module>
     <module>metrics-grpc</module>
@@ -804,12 +805,22 @@
       </dependency>
       <dependency>
         <groupId>${project.groupId}</groupId>
+        <artifactId>limit-quota</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
         <artifactId>limit-rate</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
         <groupId>${project.groupId}</groupId>
         <artifactId>store-memory</artifactId>
+        <version>${project.version}</version>
+      </dependency>
+      <dependency>
+        <groupId>${project.groupId}</groupId>
+        <artifactId>limit-quota.conf</artifactId>
         <version>${project.version}</version>
       </dependency>
       <dependency>
