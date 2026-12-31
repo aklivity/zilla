@@ -381,4 +381,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/handshake.limited.fallthrough/client",
+        "${app}/handshake.limited.fallthrough/server" })
+    public void shouldHandshakeLimitedFallThrough() throws Exception
+    {
+        k3po.finish();
+    }
 }

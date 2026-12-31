@@ -77,7 +77,9 @@ import io.aklivity.zilla.runtime.engine.embedding.EmbeddingHandler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler.CompletionCallback;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
+import io.aklivity.zilla.runtime.engine.limit.RouteAdmission;
 import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
+import io.aklivity.zilla.runtime.engine.limit.RoutePermit;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.model.ModelEnvelope;
 import io.aklivity.zilla.runtime.engine.model.ModelHandler;
@@ -879,10 +881,19 @@ final class TestBindingFactory implements BindingHandler
             else
             {
                 TestBindingConfig binding = bindings.get(routedId);
-                TestRouteConfig route = binding != null ? binding.resolve(authorization) : null;
+                // a route refused by its limits falls through to the next
+                final RouteAdmission admission = new RouteAdmission();
+                TestRouteConfig route = binding != null
+                    ? binding.resolve(authorization, r -> admit(r, traceId, admission))
+                    : null;
                 if (route != null)
                 {
-                    onAuthResolved(traceId, route.id);
+                    final RoutePermit permit = admission.permit();
+                    if (permit != null)
+                    {
+                        permit.release();
+                    }
+                    onAdmitted(traceId, route.id);
                 }
                 else
                 {
@@ -891,28 +902,14 @@ final class TestBindingFactory implements BindingHandler
             }
         }
 
-        private void onAuthResolved(
+        private boolean admit(
+            TestRouteConfig route,
             long traceId,
-            long resolvedId)
+            RouteAdmission admission)
         {
-            RouteLimiter limiter = limitersByRouteId.get(resolvedId);
-            if (limiter == null)
-            {
-                onAdmitted(traceId, resolvedId);
-            }
-            else
-            {
-                final long permitId = limiter.admit(traceId, authorization);
-                if (permitId == RouteLimiter.REFUSED)
-                {
-                    onAuthRejected(traceId);
-                }
-                else
-                {
-                    limiter.release(permitId);
-                    onAdmitted(traceId, resolvedId);
-                }
-            }
+            final RouteLimiter limiter = limitersByRouteId.get(route.id);
+
+            return limiter == null || admission.admit(limiter, traceId, authorization);
         }
 
         private void onAdmitted(

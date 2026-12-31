@@ -875,4 +875,14 @@ public class EngineIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.limited.fallthrough.yaml")
+    @Specification({
+        "${net}/handshake.limited.fallthrough/client",
+        "${app}/handshake.limited.fallthrough/server" })
+    public void shouldFallThroughWhenLimitRefused() throws Exception
+    {
+        k3po.finish();
+    }
 }

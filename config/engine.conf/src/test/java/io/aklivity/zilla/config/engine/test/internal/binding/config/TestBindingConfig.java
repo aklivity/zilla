@@ -17,6 +17,7 @@ package io.aklivity.zilla.config.engine.test.internal.binding.config;
 import static java.util.stream.Collectors.toList;
 
 import java.util.List;
+import java.util.function.Predicate;
 
 import io.aklivity.zilla.config.engine.BindingConfig;
 
@@ -35,8 +36,15 @@ public final class TestBindingConfig
     public TestRouteConfig resolve(
         long authorization)
     {
+        return resolve(authorization, r -> true);
+    }
+
+    public TestRouteConfig resolve(
+        long authorization,
+        Predicate<TestRouteConfig> admit)
+    {
         return routes.stream()
-            .filter(r -> r.authorized(authorization) && r.when.isEmpty())
+            .filter(r -> r.authorized(authorization) && r.when.isEmpty() && admit.test(r))
             .findFirst()
             .orElse(null);
     }
