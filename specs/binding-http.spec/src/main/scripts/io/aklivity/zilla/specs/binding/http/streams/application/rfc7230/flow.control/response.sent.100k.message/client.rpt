@@ -14,8 +14,12 @@
 # under the License.
 #
 
+property responseWindow 65535
+property responsePadding 0
+
 connect "zilla://streams/app0"
-        option zilla:window 65535
+        option zilla:window ${responseWindow}
+        option zilla:padding ${responsePadding}
         option zilla:transmission "half-duplex"
 
 
