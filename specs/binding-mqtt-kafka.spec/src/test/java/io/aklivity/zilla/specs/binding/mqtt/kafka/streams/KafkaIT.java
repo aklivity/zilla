@@ -668,33 +668,6 @@ public class KafkaIT
 
     @Test
     @Specification({
-        "${kafka}/subscribe.bootstrap.stream.end.reconnect/client",
-        "${kafka}/subscribe.bootstrap.stream.end.reconnect/server"})
-    public void shouldReconnectBootstrapStreamOnKafkaEnd() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${kafka}/subscribe.bootstrap.stream.abort.reconnect/client",
-        "${kafka}/subscribe.bootstrap.stream.abort.reconnect/server"})
-    public void shouldReconnectBootstrapStreamOnKafkaAbort() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${kafka}/subscribe.bootstrap.stream.reset.reconnect/client",
-        "${kafka}/subscribe.bootstrap.stream.reset.reconnect/server"})
-    public void shouldReconnectBootstrapStreamOnKafkaReset() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${kafka}/unsubscribe.after.subscribe/client",
         "${kafka}/unsubscribe.after.subscribe/server"})
     public void shouldAcknowledge() throws Exception

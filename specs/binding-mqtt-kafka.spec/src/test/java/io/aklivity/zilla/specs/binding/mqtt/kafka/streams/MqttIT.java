@@ -564,8 +564,6 @@ public class MqttIT
         "${mqtt}/subscribe.client.topic.space/server"})
     public void shouldFilterClientTopicSpace() throws Exception
     {
-        k3po.start();
-        k3po.notifyBarrier("RECEIVED_BOOTSTRAP_CONNECTED");
         k3po.finish();
     }
 

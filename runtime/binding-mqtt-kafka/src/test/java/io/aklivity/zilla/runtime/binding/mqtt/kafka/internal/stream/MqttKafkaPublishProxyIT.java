@@ -14,7 +14,6 @@
  */
 package io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.stream;
 
-import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.BOOTSTRAP_AVAILABLE_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.INSTANCE_ID_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.KAFKA_PRODUCE_KEY_HEADERS_SIZE_MAX_NAME;
 import static io.aklivity.zilla.runtime.binding.mqtt.kafka.internal.MqttKafkaConfigurationTest.SESSION_ID_NAME;
@@ -241,7 +240,6 @@ public class MqttKafkaPublishProxyIT
     @Test
     @Configuration("proxy.when.client.topic.space.yaml")
     @Configure(name = WILL_AVAILABLE_NAME, value = "false")
-    @Configure(name = BOOTSTRAP_AVAILABLE_NAME, value = "false")
     @Specification({
         "${mqtt}/publish.client.topic.space/client",
         "${kafka}/publish.client.topic.space/server"})

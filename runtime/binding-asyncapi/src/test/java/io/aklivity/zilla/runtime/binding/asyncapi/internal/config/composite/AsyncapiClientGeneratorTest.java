@@ -264,6 +264,20 @@ public class AsyncapiClientGeneratorTest
         assertThat(generator.deniedOperations(), empty());
     }
 
+    @Test
+    public void shouldBootstrapChannelTopicsOnKafkaCacheServer()
+    {
+        lenient().when(catalog.resolve(anyInt())).thenReturn(SECURE_KAFKA_SPEC);
+
+        AsyncapiCompositeConfig composite = generator.generate(new AsyncapiBindingConfig(context,
+            bindingWithServerOverride("kafka://broker.example.com:9093")));
+
+        BindingConfig cacheServer = bindingByName(composite, "kafka_cache_server0").orElseThrow();
+        KafkaOptionsConfig options = (KafkaOptionsConfig) cacheServer.options;
+
+        assertThat(options.bootstrap, equalTo(List.of("events")));
+    }
+
     private static final String HTTP_BEARER_SPEC =
         """
         {
