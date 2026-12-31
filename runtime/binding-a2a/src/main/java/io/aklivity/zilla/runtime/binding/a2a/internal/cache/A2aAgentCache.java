@@ -228,9 +228,8 @@ public final class A2aAgentCache implements A2aAgentCards
         A2aAgentEntry entry,
         String card)
     {
-        if (card != null)
+        if (card != null && adopt(entry, card))
         {
-            adopt(entry, card);
             entry.attemptedAt = clock.millis();
 
             if (entry.hydration != null && entry.hydration.peer())
@@ -240,14 +239,20 @@ public final class A2aAgentCache implements A2aAgentCards
         }
     }
 
-    private void adopt(
+    private boolean adopt(
         A2aAgentEntry entry,
         String card)
     {
-        entry.adopt(card);
-        entry.retryBackoff = 0L;
-        cancelRetry(entry);
-        revision++;
+        final boolean adopted = entry.adopt(card);
+
+        if (adopted)
+        {
+            entry.retryBackoff = 0L;
+            cancelRetry(entry);
+            revision++;
+        }
+
+        return adopted;
     }
 
     private long backoff(
@@ -422,8 +427,14 @@ public final class A2aAgentCache implements A2aAgentCards
         public void onCard(
             String card)
         {
-            adopt(entry, card);
-            store.put(entry.key, card, STORE_TTL_FOREVER, k -> finish());
+            if (adopt(entry, card))
+            {
+                store.put(entry.key, card, STORE_TTL_FOREVER, k -> finish());
+            }
+            else
+            {
+                finish();
+            }
         }
 
         @Override
@@ -469,9 +480,8 @@ public final class A2aAgentCache implements A2aAgentCards
             String key,
             String card)
         {
-            if (card != null)
+            if (card != null && adopt(entry, card))
             {
-                adopt(entry, card);
                 finish();
             }
             else
