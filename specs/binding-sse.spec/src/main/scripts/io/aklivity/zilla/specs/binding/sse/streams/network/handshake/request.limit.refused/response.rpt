@@ -24,7 +24,7 @@ read zilla:begin.ext ${http:matchBeginEx()
                            .header(":method", "GET")
                            .header(":scheme", "http")
                            .header(":authority", "localhost:8080")
-                           .header(":path", "/events/never")
+                           .header(":path", "/refused")
                            .header("accept", "text/event-stream")
                            .build()}
 

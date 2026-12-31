@@ -512,4 +512,13 @@ public class ProxyCacheIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/cache.serve.execute.tool.limit.refused/client",
+        "${app}/cache.serve.execute.tool.limit.refused/server" })
+    public void shouldRefuseExecuteToolBeyondLimit() throws Exception
+    {
+        k3po.finish();
+    }
 }

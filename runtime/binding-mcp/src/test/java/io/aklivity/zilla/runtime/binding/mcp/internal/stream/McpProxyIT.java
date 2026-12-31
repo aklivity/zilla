@@ -820,7 +820,7 @@ public class McpProxyIT
     @Configuration("proxy.limited.refused.yaml")
     @Specification({
         "${app}/tools.call.limit.refused/client",
-        "${app}/tools.call.limit.refused/server" })
+        "${app}/tools.call.limit.refused/lifecycle" })
     @ScriptProperty({"serverAddress \"zilla://streams/app1\"", "affinity \"0000003f\""})
     @Configure(name = MCP_SESSION_ID_NAME,
         value = "io.aklivity.zilla.runtime.binding.mcp.internal.stream.McpProxyIT::sessionIdExternal")

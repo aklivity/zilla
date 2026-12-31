@@ -1500,4 +1500,13 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/tools.call.limit.refused/client",
+        "${app}/tools.call.limit.refused/server" })
+    public void shouldRefuseToolCallBeyondLimit() throws Exception
+    {
+        k3po.finish();
+    }
 }

@@ -5315,12 +5315,6 @@ public final class HttpServerFactory implements HttpStreamFactory
         private void onNetworkEnd(
             EndFW end)
         {
-            if (admission != null)
-            {
-                admission.close();
-                admission = null;
-            }
-
             final long sequence = end.sequence();
             final long acknowledge = end.acknowledge();
 
@@ -5396,12 +5390,6 @@ public final class HttpServerFactory implements HttpStreamFactory
         private void onNetworkAbort(
             AbortFW abort)
         {
-            if (admission != null)
-            {
-                admission.close();
-                admission = null;
-            }
-
             final long sequence = abort.sequence();
             final long acknowledge = abort.acknowledge();
             final long traceId = abort.traceId();
@@ -5429,12 +5417,6 @@ public final class HttpServerFactory implements HttpStreamFactory
         private void onNetworkReset(
             ResetFW reset)
         {
-            if (admission != null)
-            {
-                admission.close();
-                admission = null;
-            }
-
             final long traceId = reset.traceId();
             final long authorization = reset.authorization();
             state = StreamState.closeReply(state);
@@ -7096,12 +7078,6 @@ public final class HttpServerFactory implements HttpStreamFactory
             long traceId,
             long authorization)
         {
-            if (admission != null)
-            {
-                admission.close();
-                admission = null;
-            }
-
             cleanup(traceId, authorization, this::doNetworkResetAndAbort);
         }
 

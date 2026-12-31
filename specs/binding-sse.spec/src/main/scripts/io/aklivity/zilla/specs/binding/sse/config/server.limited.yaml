@@ -32,7 +32,7 @@ bindings:
     routes:
       - exit: app0
         when:
-          - path: /events/never
+          - path: /refused
         limited:
           never: {}
       - exit: app0

@@ -892,9 +892,8 @@ public class McpProxyCacheIT
     @Test
     @Configuration("proxy.cache.tools.search.serve.limited.refused.yaml")
     @Specification({
-        "${app}/cache.serve.execute.tool.limit.refused/client",
-        "${app}/cache.serve.execute.tool.limit.refused/server" })
-    @ScriptProperty({"serverAddress \"zilla://streams/app1\"", "affinity \"0000003f\""})
+        "${app}/cache.serve.execute.tool.limit.refused/client" })
+    @ScriptProperty("affinity \"0000003f\"")
     @Configure(name = MCP_HYDRATE_FILTER_NAME, value = "tools")
     @Configure(name = MCP_SESSION_ID_NAME,
         value = "io.aklivity.zilla.runtime.binding.mcp.internal.stream.McpProxyCacheIT::sessionIdB007External")

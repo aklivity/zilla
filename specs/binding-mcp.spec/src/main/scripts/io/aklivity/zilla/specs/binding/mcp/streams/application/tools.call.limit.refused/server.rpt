@@ -40,3 +40,26 @@ write zilla:begin.ext ${mcp:beginEx()
                                .build()
                            .build()}
 write flush
+
+accepted
+
+read zilla:begin.ext ${mcp:matchBeginEx()
+                          .typeId(zilla:id("mcp"))
+                          .toolsCall()
+                              .sessionId("5ca1ab1e-c0de-4a11-5e55-0001".concat(affinity))
+                              .name("get_weather")
+                              .contentLength(59)
+                              .build()
+                          .build()}
+
+connected
+
+write zilla:reset.ext ${mcp:resetEx()
+                           .typeId(zilla:id("mcp"))
+                           .error()
+                               .code(-32000)
+                               .message("Rate limited")
+                               .build()
+                           .build()}
+
+read abort
