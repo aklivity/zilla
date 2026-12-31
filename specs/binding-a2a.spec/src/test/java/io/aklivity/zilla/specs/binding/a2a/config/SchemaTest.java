@@ -77,6 +77,22 @@ public class SchemaTest
     }
 
     @Test
+    public void shouldValidateProxyCacheAcquire()
+    {
+        JsonObject config = schema.validate("proxy.cache.acquire.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyCacheMultiAcquire()
+    {
+        JsonObject config = schema.validate("proxy.cache.multi.acquire.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
     public void shouldValidateProxyCache()
     {
         JsonObject config = schema.validate("proxy.cache.yaml");
