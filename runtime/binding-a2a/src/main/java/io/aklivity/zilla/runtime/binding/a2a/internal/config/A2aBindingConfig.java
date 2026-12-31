@@ -42,10 +42,6 @@ public final class A2aBindingConfig
     private static final String WELL_KNOWN = "/.well-known/";
     private static final String WELL_KNOWN_CARD = "/.well-known/agent-card.json";
 
-    private static final Runnable NOOP = () ->
-    {
-    };
-
     public final long id;
     public final String qname;
     public final A2aOptionsConfig options;
@@ -115,13 +111,10 @@ public final class A2aBindingConfig
     }
 
     public A2aAuthorizationResult authorize(
-        long traceId,
-        long routedId,
-        long initialId,
         long authorization,
         HttpBeginExFW httpBeginEx)
     {
-        A2aAuthorizationResult result = new A2aAuthorizationResult(authorization, null, false, NOOP);
+        A2aAuthorizationResult result = new A2aAuthorizationResult(authorization, null, null, false);
 
         if (guard != null)
         {
@@ -137,19 +130,13 @@ public final class A2aBindingConfig
                     ? credentialsMatcher.group("credentials")
                     : null;
 
-                final long sessionAuth = credentials != null
-                    ? guard.reauthorize(traceId, routedId, initialId, credentials)
-                    : GuardHandler.NOT_AUTHORIZED;
-
-                result = (sessionAuth & GuardHandler.MASK_AUTHORIZED) != 0L
-                    ? new A2aAuthorizationResult(sessionAuth, null, false, () -> guard.deauthorize(sessionAuth))
-                    : new A2aAuthorizationResult(authorization, credentials == null
-                        ? A2aBearerError.INVALID_REQUEST
-                        : A2aBearerError.INVALID_TOKEN, true, NOOP);
+                result = credentials != null
+                    ? new A2aAuthorizationResult(authorization, credentials, null, false)
+                    : new A2aAuthorizationResult(authorization, null, A2aBearerError.INVALID_REQUEST, true);
             }
             else if ((authorization & GuardHandler.MASK_AUTHORIZED) == 0L)
             {
-                result = new A2aAuthorizationResult(authorization, null, true, NOOP);
+                result = new A2aAuthorizationResult(authorization, null, null, true);
             }
         }
 

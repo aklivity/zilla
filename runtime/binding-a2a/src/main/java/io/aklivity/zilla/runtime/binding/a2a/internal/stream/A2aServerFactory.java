@@ -107,6 +107,8 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
 
 public final class A2aServerFactory implements A2aStreamFactory
 {
@@ -346,7 +348,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             else if (HTTP_METHOD_POST.equals(method))
             {
                 final A2aAuthorizationResult authResult =
-                    binding.authorize(traceId, routedId, initialId, authorization, httpBeginEx);
+                    binding.authorize(authorization, httpBeginEx);
 
                 if (authResult.rejected())
                 {
@@ -365,7 +367,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                         callbackUrlOf(binding, httpBeginEx, target));
 
                     newStream = new A2aServer(sender, originId, routedId, initialId, authResult.authorization(),
-                        authResult.deauthorize(), route.id, binding, request, startRpc, decodeJsonRpc)::onNetMessage;
+                        authResult.credentials(), NOOP, route.id, binding, request, startRpc, decodeJsonRpc)::onNetMessage;
                 }
             }
             else if (HTTP_METHOD_GET.equals(method) && A2aBindingConfig.isCardPath(path))
@@ -382,7 +384,7 @@ public final class A2aServerFactory implements A2aStreamFactory
                         target.agent(), null, version, -1, urlOf(httpBeginEx, target.path()),
                         callbackUrlOf(binding, httpBeginEx, target));
 
-                    newStream = new A2aServer(sender, originId, routedId, initialId, authorization, NOOP,
+                    newStream = new A2aServer(sender, originId, routedId, initialId, authorization, null, NOOP,
                         route.id, binding, request, startCard, decodeDone)::onNetMessage;
                 }
             }
@@ -987,11 +989,14 @@ public final class A2aServerFactory implements A2aStreamFactory
         private final long routedId;
         private final long initialId;
         private final long replyId;
-        private final long authorization;
+        private final String credentials;
         private final long resolvedId;
         private final A2aBindingConfig binding;
         private final A2aServerRequest request;
         private final A2aServerStart start;
+        private final LongCompletionCallback acquireCompletion;
+
+        private long authorization;
         private Runnable deauthorize;
 
         private A2aOperation operation;
@@ -1047,6 +1052,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             long routedId,
             long initialId,
             long authorization,
+            String credentials,
             Runnable deauthorize,
             long resolvedId,
             A2aBindingConfig binding,
@@ -1060,6 +1066,7 @@ public final class A2aServerFactory implements A2aStreamFactory
             this.initialId = initialId;
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.authorization = authorization;
+            this.credentials = credentials;
             this.deauthorize = deauthorize;
             this.resolvedId = resolvedId;
             this.binding = binding;
@@ -1067,6 +1074,24 @@ public final class A2aServerFactory implements A2aStreamFactory
             this.start = start;
             this.decoder = decoder;
             this.initialMax = decodeMax;
+            this.acquireCompletion = new LongCompletionCallback()
+            {
+                @Override
+                public void completed(
+                    long contextId,
+                    long sessionId)
+                {
+                    onAcquired(sessionId);
+                }
+
+                @Override
+                public void failed(
+                    long contextId,
+                    Throwable ex)
+                {
+                    onAcquired(GuardHandler.NOT_AUTHORIZED);
+                }
+            };
         }
 
         private void onNetMessage(
@@ -1121,9 +1146,48 @@ public final class A2aServerFactory implements A2aStreamFactory
 
             state = StreamState.openInitial(state);
 
-            doNetWindow(traceId, authorization, 0, 0);
+            if (credentials != null)
+            {
+                binding.guard.reauthorize(traceId, binding.id, initialId, credentials, acquireCompletion);
+            }
+            else
+            {
+                doNetWindow(traceId, authorization, 0, 0);
 
-            start.start(this, traceId, authorization);
+                start.start(this, traceId, authorization);
+            }
+        }
+
+        private void onAcquired(
+            long sessionId)
+        {
+            final long traceId = supplyTraceId.getAsLong();
+            final boolean authorized = (sessionId & GuardHandler.MASK_AUTHORIZED) != 0L;
+
+            if (authorized)
+            {
+                deauthorize = () -> binding.guard.deauthorize(sessionId);
+            }
+
+            if (StreamState.initialClosed(state))
+            {
+                onNetClosed();
+            }
+            else if (authorized)
+            {
+                authorization = sessionId;
+
+                doNetWindow(traceId, authorization, 0, 0);
+
+                start.start(this, traceId, authorization);
+            }
+            else
+            {
+                decoder = decodeIgnore;
+
+                doNetWindow(traceId, authorization, 0, 0);
+                doEncodeResponseBearerError(traceId, authorization, A2aBearerError.INVALID_TOKEN);
+            }
         }
 
         private void onNetData(
@@ -2117,6 +2181,22 @@ public final class A2aServerFactory implements A2aStreamFactory
             {
                 doNetAbort(traceId, authorization);
             }
+        }
+
+        private void doEncodeResponseBearerError(
+            long traceId,
+            long authorization,
+            A2aBearerError error)
+        {
+            final String wwwAuthenticate = bearerChallenge(null, null, error);
+
+            doNetBegin(traceId, authorization, httpBeginExRW
+                .wrap(codecBuffer, 0, codecBuffer.capacity())
+                .typeId(httpTypeId)
+                .headersItem(h -> h.name(HTTP_HEADER_STATUS).value(STATUS_401))
+                .headersItem(h -> h.name(HTTP_HEADER_WWW_AUTHENTICATE).value(wwwAuthenticate))
+                .build());
+            doEncodeResponseEnd(traceId, authorization);
         }
 
         private void doEncodeResponseBearer(
