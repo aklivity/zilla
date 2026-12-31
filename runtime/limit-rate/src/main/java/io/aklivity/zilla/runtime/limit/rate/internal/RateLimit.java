@@ -43,7 +43,6 @@ public final class RateLimit implements Limit
     {
         final RateOptionsConfig options = (RateOptionsConfig) config.options;
 
-        return RateExpression.requiresGuard(options.counter) || RateExpression.requiresGuard(options.allowance) ||
-            RateExpression.requiresGuard(options.tier);
+        return RateExpression.requiresGuard(options.counter) || RateExpression.requiresGuard(options.allowance);
     }
 }

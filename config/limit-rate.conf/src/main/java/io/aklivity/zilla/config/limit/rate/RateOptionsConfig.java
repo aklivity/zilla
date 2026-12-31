@@ -24,24 +24,18 @@ public final class RateOptionsConfig extends OptionsConfig
 {
     public final String counter;
     public final String allowance;
-    public final String tier;
-    public final Map<String, String> tiers;
     public final RatePeriod period;
     public final long burst;
 
     public RateOptionsConfig(
         String counter,
         String allowance,
-        String tier,
-        Map<String, String> tiers,
         RatePeriod period,
         long burst)
     {
         super(Map.of(), emptyList());
         this.counter = counter;
         this.allowance = allowance;
-        this.tier = tier;
-        this.tiers = tiers;
         this.period = period;
         this.burst = burst;
     }

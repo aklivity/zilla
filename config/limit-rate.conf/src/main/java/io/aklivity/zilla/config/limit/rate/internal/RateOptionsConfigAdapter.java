@@ -16,9 +16,6 @@ package io.aklivity.zilla.config.limit.rate.internal;
 
 import static java.util.Locale.ROOT;
 
-import java.util.LinkedHashMap;
-import java.util.Map;
-
 import jakarta.json.Json;
 import jakarta.json.JsonNumber;
 import jakarta.json.JsonObject;
@@ -36,8 +33,6 @@ public final class RateOptionsConfigAdapter extends ConfigAdapter<OptionsConfig,
 {
     private static final String COUNTER_NAME = "counter";
     private static final String ALLOWANCE_NAME = "allowance";
-    private static final String TIER_NAME = "tier";
-    private static final String TIERS_NAME = "tiers";
     private static final String PERIOD_NAME = "period";
     private static final String BURST_NAME = "burst";
 
@@ -58,18 +53,6 @@ public final class RateOptionsConfigAdapter extends ConfigAdapter<OptionsConfig,
             object.add(ALLOWANCE_NAME, rate.allowance);
         }
 
-        if (rate.tier != null)
-        {
-            object.add(TIER_NAME, rate.tier);
-        }
-
-        if (rate.tiers != null)
-        {
-            final JsonObjectBuilder tiers = Json.createObjectBuilder();
-            rate.tiers.forEach(tiers::add);
-            object.add(TIERS_NAME, tiers);
-        }
-
         object.add(PERIOD_NAME, rate.period.name().toLowerCase(ROOT));
 
         if (rate.burst != 0L)
@@ -86,20 +69,10 @@ public final class RateOptionsConfigAdapter extends ConfigAdapter<OptionsConfig,
     {
         final String counter = object.getString(COUNTER_NAME, null);
         final String allowance = object.containsKey(ALLOWANCE_NAME) ? asText(object.get(ALLOWANCE_NAME)) : null;
-        final String tier = object.getString(TIER_NAME, null);
-        final Map<String, String> tiers = object.containsKey(TIERS_NAME) ? asTiers(object.getJsonObject(TIERS_NAME)) : null;
         final RatePeriod period = RatePeriod.valueOf(object.getString(PERIOD_NAME).toUpperCase(ROOT));
         final long burst = object.containsKey(BURST_NAME) ? Quantity.parse(asText(object.get(BURST_NAME))).value() : 0L;
 
-        return new RateOptionsConfig(counter, allowance, tier, tiers, period, burst);
-    }
-
-    private static Map<String, String> asTiers(
-        JsonObject object)
-    {
-        final Map<String, String> tiers = new LinkedHashMap<>();
-        object.forEach((name, value) -> tiers.put(name, asText(value)));
-        return tiers;
+        return new RateOptionsConfig(counter, allowance, period, burst);
     }
 
     private static String asText(

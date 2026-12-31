@@ -58,8 +58,6 @@ final class QuotaLimitHandler implements LimitHandler
     private final QuotaPeriod period;
     private final QuotaExpression counter;
     private final QuotaExpression allowance;
-    private final QuotaExpression tier;
-    private final Map<String, String> tiers;
     private final QuotaExpression anchor;
     private final Supplier<StoreHandler> supplyStore;
     private final LongFunction<GuardHandler> supplyGuard;
@@ -87,8 +85,6 @@ final class QuotaLimitHandler implements LimitHandler
         this.period = options.period;
         this.counter = options.counter != null ? new QuotaExpression(options.counter, config.resolveId) : null;
         this.allowance = options.allowance != null ? new QuotaExpression(options.allowance, config.resolveId) : null;
-        this.tier = options.tier != null ? new QuotaExpression(options.tier, config.resolveId) : null;
-        this.tiers = options.tiers;
         this.anchor = options.anchor != null ? new QuotaExpression(options.anchor, config.resolveId) : null;
         this.supplyStore = supplyStore;
         this.supplyGuard = supplyGuard;
@@ -108,7 +104,7 @@ final class QuotaLimitHandler implements LimitHandler
         long cost)
     {
         // an absent allowance is zero, which refuses
-        final String value = resolveAllowance(guardId, authorization);
+        final String value = allowance != null ? allowance.resolve(supplyGuard, guardId, authorization) : null;
 
         long permitId = REFUSED;
         if (UNLIMITED.equals(value))
@@ -181,24 +177,6 @@ final class QuotaLimitHandler implements LimitHandler
         long authorization)
     {
         return counter != null ? counter.resolve(supplyGuard, guardId, authorization) : null;
-    }
-
-    private String resolveAllowance(
-        long guardId,
-        long authorization)
-    {
-        String value = null;
-        if (tiers != null)
-        {
-            // a tier that doesn't resolve, or isn't listed, is refused
-            final String name = tier.resolve(supplyGuard, guardId, authorization);
-            value = name != null ? tiers.get(name) : null;
-        }
-        else if (allowance != null)
-        {
-            value = allowance.resolve(supplyGuard, guardId, authorization);
-        }
-        return value;
     }
 
     @Override

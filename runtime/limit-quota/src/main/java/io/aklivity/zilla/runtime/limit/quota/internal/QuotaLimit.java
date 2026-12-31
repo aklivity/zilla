@@ -44,7 +44,6 @@ public final class QuotaLimit implements Limit
         final QuotaOptionsConfig options = (QuotaOptionsConfig) config.options;
 
         return QuotaExpression.requiresGuard(options.counter) || QuotaExpression.requiresGuard(options.allowance) ||
-            QuotaExpression.requiresGuard(options.tier) ||
             QuotaExpression.requiresGuard(options.anchor);
     }
 }

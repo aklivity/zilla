@@ -33,23 +33,6 @@ public class RateOptionsConfigAdapterTest
     private final RateOptionsConfigAdapter adapter = new RateOptionsConfigAdapter();
 
     @Test
-    public void shouldReadAndWriteTiers()
-    {
-        final JsonObject object = Json.createObjectBuilder()
-            .add("tier", "${guarded.attributes.plan}")
-            .add("tiers", Json.createObjectBuilder()
-                .add("silver", "1MB")
-                .add("gold", "unlimited"))
-            .add("period", "minute")
-            .build();
-
-        final RateOptionsConfig options = (RateOptionsConfig) adapter.adaptFromJson(object);
-
-        assertEquals("1MB", options.tiers.get("silver"));
-        assertThat(adapter.adaptToJson(options), equalTo(object));
-    }
-
-    @Test
     public void shouldReadOptions()
     {
         final JsonObject object = Json.createObjectBuilder()
@@ -70,7 +53,7 @@ public class RateOptionsConfigAdapterTest
     @Test
     public void shouldWriteOptions()
     {
-        final JsonObject object = adapter.adaptToJson(new RateOptionsConfig("partner", "1MB", null, null, RatePeriod.HOUR, 5L));
+        final JsonObject object = adapter.adaptToJson(new RateOptionsConfig("partner", "1MB", RatePeriod.HOUR, 5L));
 
         assertThat(object, equalTo(Json.createObjectBuilder()
             .add("counter", "partner")

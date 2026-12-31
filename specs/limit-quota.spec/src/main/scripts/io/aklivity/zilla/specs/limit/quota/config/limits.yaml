@@ -41,12 +41,3 @@ limits:
     options:
       allowance: unlimited
       period: day
-  tiered:
-    type: quota
-    store: memory0
-    options:
-      tier: ${guarded['jwt0'].attributes.plan}
-      tiers:
-        silver: 1MB
-        gold: unlimited
-      period: month

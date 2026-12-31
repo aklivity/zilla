@@ -24,24 +24,18 @@ public final class QuotaOptionsConfig extends OptionsConfig
 {
     public final String counter;
     public final String allowance;
-    public final String tier;
-    public final Map<String, String> tiers;
     public final QuotaPeriod period;
     public final String anchor;
 
     public QuotaOptionsConfig(
         String counter,
         String allowance,
-        String tier,
-        Map<String, String> tiers,
         QuotaPeriod period,
         String anchor)
     {
         super(Map.of(), emptyList());
         this.counter = counter;
         this.allowance = allowance;
-        this.tier = tier;
-        this.tiers = tiers;
         this.period = period;
         this.anchor = anchor;
     }
