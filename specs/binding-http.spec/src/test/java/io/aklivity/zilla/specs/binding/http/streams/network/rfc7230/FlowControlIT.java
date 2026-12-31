@@ -156,6 +156,24 @@ public class FlowControlIT
 
     @Test
     @Specification({
+        "${net}/response.buffered.with.exhausted.window/client",
+        "${net}/response.buffered.with.exhausted.window/server" })
+    public void shouldProcessResponseBufferedWithExhaustedWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/response.continued.with.exhausted.window/client",
+        "${net}/response.continued.with.exhausted.window/server" })
+    public void shouldProcessResponseContinuedWithExhaustedWindow() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/response.with.padding/client",
         "${net}/response.with.padding/server"})
     public void shouldProcessResponseWithPadding() throws Exception
