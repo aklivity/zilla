@@ -41,6 +41,8 @@ public class MemoryStoreHandlerTest
 {
     private static final long INTERVAL = 1_000L;
     private static final int CHUNK = 2;
+    private static final Duration BEYOND_NO_EXPIRY = Duration.ofSeconds(Long.MAX_VALUE);
+    private static final Duration NEAR_NO_EXPIRY = StoreHandler.NO_EXPIRY.minusMillis(1L);
 
     private final ConcurrentMap<String, MemoryEntry> entries = new ConcurrentHashMap<>();
     private final ConcurrentMap<String, LockEntry> locks = new ConcurrentHashMap<>();
@@ -170,6 +172,208 @@ public class MemoryStoreHandlerTest
 
         assertEquals(List.of(), expired);
         assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepPutBeyondNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.put("key", "value", BEYOND_NO_EXPIRY, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepPutNearNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.put("key", "value", NEAR_NO_EXPIRY, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepPutIfAbsentBeyondNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.putIfAbsent("key", "value", BEYOND_NO_EXPIRY, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepPutIfAbsentNearNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.putIfAbsent("key", "value", NEAR_NO_EXPIRY, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepReplaceBeyondNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.put("key", "seed", Duration.ofSeconds(1), v -> {});
+        handler.replace("key", "seed", "value", BEYOND_NO_EXPIRY, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepReplaceNearNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.put("key", "seed", Duration.ofSeconds(1), v -> {});
+        handler.replace("key", "seed", "value", NEAR_NO_EXPIRY, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepTouchBeyondNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+        handler.touch("key", BEYOND_NO_EXPIRY, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepTouchNearNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.expire("", (key, value) -> expired.add(key));
+        handler.put("key", "value", Duration.ofSeconds(1), v -> {});
+        handler.touch("key", NEAR_NO_EXPIRY, v -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+        run(tasks);
+
+        assertEquals(List.of(), expired);
+        assertEquals("value", entries.get("key").value());
+    }
+
+    @Test
+    public void shouldNotSweepIncrementBeyondNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.increment("count", 5L, BEYOND_NO_EXPIRY, (key, value) -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+
+        assertTrue(entries.containsKey("count"));
+    }
+
+    @Test
+    public void shouldNotSweepLockBeyondNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.lock("key", BEYOND_NO_EXPIRY, (key, token) -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+
+        assertEquals(1, locks.size());
+    }
+
+    @Test
+    public void shouldNotSweepRenewBeyondNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        final List<String> tokens = new ArrayList<>();
+        handler.lock("key", Duration.ofSeconds(1), (key, token) -> tokens.add(token));
+        run(tasks);
+        handler.renew("key", tokens.get(0), BEYOND_NO_EXPIRY, token -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+
+        assertEquals(1, locks.size());
+    }
+
+    @Test
+    public void shouldNotSweepIncrementNearNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.increment("count", 5L, NEAR_NO_EXPIRY, (key, value) -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+
+        assertTrue(entries.containsKey("count"));
+    }
+
+    @Test
+    public void shouldNotSweepLockNearNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        handler.lock("key", NEAR_NO_EXPIRY, (key, token) -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+
+        assertEquals(1, locks.size());
+    }
+
+    @Test
+    public void shouldNotSweepRenewNearNoExpiry() throws Exception
+    {
+        MemoryStoreHandler handler = newHandler(tasks);
+        final List<String> tokens = new ArrayList<>();
+        handler.lock("key", Duration.ofSeconds(1), (key, token) -> tokens.add(token));
+        run(tasks);
+        handler.renew("key", tokens.get(0), NEAR_NO_EXPIRY, token -> {});
+
+        clock.now += 1_000_000L;
+        newSweeper().sweep();
+
+        assertEquals(1, locks.size());
     }
 
     @Test

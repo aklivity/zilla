@@ -87,14 +87,16 @@ Each component's JSON schema patch is checked in once, in the spec project:
 
 ```
 specs/binding-<type>.spec/
-  src/main/resources/
-    META-INF/zilla/schema/
-      binding-<type>.schema.json     # options, routes[].when, routes[].with
+  src/main/scripts/io/aklivity/zilla/specs/binding/<type>/schema/
+    <type>.schema.patch.json           # options, routes[].when, routes[].with
 ```
 
-The Maven build copies this into the runtime module's output so it is
-available on the classpath at runtime. You never manually copy or maintain a
-second copy — the spec project is the single source of truth.
+The matching `.conf` module (for example `config/binding-<type>.conf/`)
+unpacks it into its own jar under
+`io/aklivity/zilla/config/binding/<type>/internal/schema/` at build time with a
+`maven-dependency-plugin` `unpack` execution, and its `*Info.schema()` loads it
+from there. You never check in a second copy under the `.conf` module — the
+spec project is the single source of truth.
 
 The same pattern applies to all pluggable types:
 
@@ -124,13 +126,15 @@ The same pattern applies to all pluggable types:
 
 When implementing a new binding, guard, vault, or other component:
 
-1. Create `binding-<type>.schema.json` in the spec project under
-   `src/main/resources/META-INF/zilla/schema/`
-2. Copy it to the runtime project under the same path
+1. Create `<type>.schema.patch.json` in the spec project under
+   `src/main/scripts/io/aklivity/zilla/specs/binding/<type>/schema/`
+2. Have the `.conf` module depend on the spec project and unpack that file into
+   its own jar, copying the `maven-dependency-plugin` `unpack` execution from
+   an existing `.conf` module (for example `config/binding-mcp.conf/`)
 3. The engine picks it up from the classpath at startup automatically —
    no engine registration step required
-4. Validate the schema by running the spec IT with an intentionally invalid
-   `zilla.yaml` and confirming a clear validation error is produced
+4. Validate the schema with a spec `SchemaTest` that loads the patch through
+   `ConfigSchemaRule` against the spec project's `config/*.yaml`
 
 ---
 
