@@ -678,12 +678,9 @@ public interface EngineContext
      * @param route      the route configuration
      * @return the route limiter, or {@code null} if the route has no limits
      */
-    default RouteLimiter supplyLimiter(
+    RouteLimiter supplyLimiter(
         long bindingId,
-        RouteConfig route)
-    {
-        return null;
-    }
+        RouteConfig route);
 
     /**
      * Returns the {@link VaultHandler} for the given vault id.
@@ -845,10 +842,7 @@ public interface EngineContext
      *
      * @return the instance identity, or {@code null} if not known
      */
-    default String engineInstanceId()
-    {
-        return null;
-    }
+    String engineInstanceId();
 
     /**
      * Returns when this engine instance started, which is when its cumulative metrics began
@@ -856,10 +850,7 @@ public interface EngineContext
      *
      * @return the start time in milliseconds since the epoch, or zero if not known
      */
-    default long startedAtMillis()
-    {
-        return 0L;
-    }
+    long startedAtMillis();
 
     /**
      * Dispatches a task for execution on this worker.

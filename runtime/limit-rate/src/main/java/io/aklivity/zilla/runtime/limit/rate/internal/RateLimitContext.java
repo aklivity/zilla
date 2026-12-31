@@ -44,4 +44,9 @@ final class RateLimitContext implements LimitContext
         LimitConfig config)
     {
     }
+
+    @Override
+    public void close()
+    {
+    }
 }

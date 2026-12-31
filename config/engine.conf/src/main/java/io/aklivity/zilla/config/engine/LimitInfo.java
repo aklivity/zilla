@@ -23,10 +23,7 @@ import io.aklivity.zilla.config.engine.factory.FactorySpi;
 
 public interface LimitInfo extends FactorySpi
 {
-    default List<String> aliases()
-    {
-        return List.of();
-    }
+    List<String> aliases();
 
     URL schema();
 

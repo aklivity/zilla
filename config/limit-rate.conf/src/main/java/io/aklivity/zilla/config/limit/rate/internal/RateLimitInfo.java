@@ -15,6 +15,7 @@
 package io.aklivity.zilla.config.limit.rate.internal;
 
 import java.net.URL;
+import java.util.List;
 
 import jakarta.json.JsonObject;
 
@@ -40,5 +41,11 @@ public final class RateLimitInfo implements LimitInfo
     public ConfigAdapter<OptionsConfig, JsonObject> options()
     {
         return new RateOptionsConfigAdapter();
+    }
+
+    @Override
+    public List<String> aliases()
+    {
+        return List.of();
     }
 }

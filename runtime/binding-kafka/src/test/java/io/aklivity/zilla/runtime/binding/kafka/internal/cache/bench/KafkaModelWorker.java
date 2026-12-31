@@ -26,6 +26,7 @@ import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.config.engine.ModelConfig;
 import io.aklivity.zilla.config.engine.NamespaceConfig;
+import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
 import io.aklivity.zilla.runtime.engine.EngineContext;
@@ -44,6 +45,7 @@ import io.aklivity.zilla.runtime.engine.concurrent.Signaler;
 import io.aklivity.zilla.runtime.engine.embedding.EmbeddingHandler;
 import io.aklivity.zilla.runtime.engine.event.EventFormatter;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.model.ModelHandler;
 import io.aklivity.zilla.runtime.engine.poller.PollerKey;
@@ -479,5 +481,25 @@ final class KafkaModelWorker implements EngineContext
         Runnable task)
     {
         task.run();
+    }
+
+    @Override
+    public RouteLimiter supplyLimiter(
+        long bindingId,
+        RouteConfig route)
+    {
+        return null;
+    }
+
+    @Override
+    public String engineInstanceId()
+    {
+        return null;
+    }
+
+    @Override
+    public long startedAtMillis()
+    {
+        return 0L;
     }
 }

@@ -48,4 +48,9 @@ public final class TestLimitContext implements LimitContext
         LimitConfig config)
     {
     }
+
+    @Override
+    public void close()
+    {
+    }
 }

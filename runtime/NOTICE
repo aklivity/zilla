@@ -70,6 +70,7 @@ This project includes:
   zilla::config::guard-inline.conf under Aklivity Community License Agreement
   zilla::config::guard-jwt.conf under Aklivity Community License Agreement
   zilla::config::guard-x509.conf under Aklivity Community License Agreement
+  zilla::config::limit-quota.conf under Aklivity Community License Agreement
   zilla::config::limit-rate.conf under Aklivity Community License Agreement
   zilla::config::metrics-grpc.conf under Aklivity Community License Agreement
   zilla::config::metrics-http.conf under Aklivity Community License Agreement

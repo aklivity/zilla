@@ -45,4 +45,9 @@ final class QuotaLimitContext implements LimitContext
         LimitConfig config)
     {
     }
+
+    @Override
+    public void close()
+    {
+    }
 }

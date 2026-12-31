@@ -54,17 +54,6 @@ public interface RouteLimiter
         long bytes);
 
     /**
-     * Ends a permit for an operation that took place, having transferred no payload.
-     *
-     * @param permitId  the permit identifier
-     */
-    default void release(
-        long permitId)
-    {
-        release(permitId, 0L);
-    }
-
-    /**
      * Ends a permit for an operation that took place, taking the units that depend on its size.
      *
      * @param permitId  the permit identifier

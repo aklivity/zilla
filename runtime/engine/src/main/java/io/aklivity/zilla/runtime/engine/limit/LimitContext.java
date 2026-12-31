@@ -40,7 +40,5 @@ public interface LimitContext extends AutoCloseable
         LimitConfig config);
 
     @Override
-    default void close()
-    {
-    }
+    void close();
 }

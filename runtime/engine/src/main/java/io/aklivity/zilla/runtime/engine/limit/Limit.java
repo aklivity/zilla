@@ -52,9 +52,6 @@ public interface Limit
      * @param config  the limit configuration
      * @return {@code true} if the route's guard is required
      */
-    default boolean requiresGuard(
-        LimitConfig config)
-    {
-        return false;
-    }
+    boolean requiresGuard(
+        LimitConfig config);
 }

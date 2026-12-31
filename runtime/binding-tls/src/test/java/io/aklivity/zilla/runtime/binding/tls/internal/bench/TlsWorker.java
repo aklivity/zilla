@@ -36,6 +36,7 @@ import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.config.engine.KindConfig;
 import io.aklivity.zilla.config.engine.ModelConfig;
 import io.aklivity.zilla.config.engine.NamespaceConfig;
+import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.agrona.buffer.DirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
 import io.aklivity.zilla.runtime.common.agrona.buffer.UnsafeBufferEx;
@@ -66,6 +67,7 @@ import io.aklivity.zilla.runtime.engine.internal.stream.StreamId;
 import io.aklivity.zilla.runtime.engine.internal.types.stream.BeginFW;
 import io.aklivity.zilla.runtime.engine.internal.types.stream.FrameFW;
 import io.aklivity.zilla.runtime.engine.internal.types.stream.SignalFW;
+import io.aklivity.zilla.runtime.engine.limit.RouteLimiter;
 import io.aklivity.zilla.runtime.engine.metrics.Metric;
 import io.aklivity.zilla.runtime.engine.model.ModelHandler;
 import io.aklivity.zilla.runtime.engine.poller.PollerKey;
@@ -848,5 +850,25 @@ public class TlsWorker implements EngineContext
                 signal(originId, routedId, streamId, sequence, acknowledge, traceId, cancelId, signalId, contextId);
             }
         }
+    }
+
+    @Override
+    public RouteLimiter supplyLimiter(
+        long bindingId,
+        RouteConfig route)
+    {
+        return null;
+    }
+
+    @Override
+    public String engineInstanceId()
+    {
+        return null;
+    }
+
+    @Override
+    public long startedAtMillis()
+    {
+        return 0L;
     }
 }
