@@ -661,8 +661,8 @@ public final class MqttServerFactory implements MqttStreamFactory
         this.serviceHostname = config.serviceHostname();
         this.replicaId = instanceId.instanceId().asString();
         this.ownerIdentity = serviceHostname != null ? serviceHostname : replicaId;
-        this.ownershipRecordHead = (serviceHostname != null ? serviceHostname : OwnershipRecord.WEAK_PREFIX + replicaId) +
-            OwnershipRecord.FIELD_SEPARATOR;
+        this.ownershipRecordHead = (serviceHostname != null ? serviceHostname : MqttOwnershipRecord.WEAK_PREFIX + replicaId) +
+            MqttOwnershipRecord.FIELD_SEPARATOR;
     }
 
     @Override
@@ -2912,6 +2912,7 @@ public final class MqttServerFactory implements MqttStreamFactory
         private final long originId;
         private final long routedId;
         private final long initialId;
+        private final String ownerNonce;
         private final long replyId;
         private final long encodeBudgetId;
 
@@ -2938,6 +2939,7 @@ public final class MqttServerFactory implements MqttStreamFactory
         private byte[] resumedOutbound;
         private MqttSharedRegistry registry;
         private String ownerToken;
+        private String ownerRecord;
         private long renewAt = NO_CANCEL_ID;
         private long stealAt = NO_CANCEL_ID;
         private long releaseAt = NO_CANCEL_ID;
@@ -3056,6 +3058,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             this.originId = originId;
             this.routedId = routedId;
             this.initialId = initialId;
+            this.ownerNonce = replicaId + '-' + initialId;
             this.replyId = supplyReplyId.applyAsLong(initialId);
             this.versions = versions;
             this.guard = guard;
@@ -3787,7 +3790,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                 return;
             }
 
-            final OwnershipRecord owner = OwnershipRecord.decode(value);
+            final MqttOwnershipRecord owner = MqttOwnershipRecord.decode(value);
 
             if (owner != null && owner.strong && !ownerIdentity.equals(owner.identity))
             {
@@ -3832,8 +3835,9 @@ public final class MqttServerFactory implements MqttStreamFactory
         {
             owns = true;
             ownerToken = token;
+            ownerRecord = ownershipRecord(token);
             ownershipResolved = true;
-            store.put(ownerKey, ownershipRecord(token), sessionLease, ignored -> {});
+            store.put(ownerKey, ownerRecord, sessionLease, ignored -> {});
             ownerWatch = store.watch(ownerKey, (key, value) -> onOwnershipChallenged(traceId, value));
             renewAt = signaler.signalAt(clock.millis() + sessionRenew.toMillis(),
                 originId, routedId, replyId, traceId, SIGNAL_RENEW_SESSION_OWNERSHIP, 0);
@@ -4148,7 +4152,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             LongConsumer joined,
             Runnable failed)
         {
-            final MqttMembershipRecord membership = new MqttMembershipRecord(shareName, filter, ownerNonce());
+            final MqttMembershipRecord membership = new MqttMembershipRecord(shareName, filter, ownerNonce);
             final String key = MqttSharedRegistry.key(shareName, filter);
 
             if (clientState.memberships().contains(membership))
@@ -4234,7 +4238,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                         return;
                     }
 
-                    final OwnershipRecord existing = OwnershipRecord.decode(value);
+                    final MqttOwnershipRecord existing = MqttOwnershipRecord.decode(value);
                     if (existing != null && existing.token != null)
                     {
                         store.unlock(ownerKey, existing.token, ignored -> {});
@@ -4305,7 +4309,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                     {
                         // the entry lifetime is independent of the lock lease, so it is rewritten with each renewal;
                         // StoreHandler.touch is expected to replace this rewrite
-                        store.put(ownerKey, ownershipRecord(token), sessionLease, ignored -> {});
+                        store.put(ownerKey, ownerRecord, sessionLease, ignored -> {});
                         clientState.touch();
                     }
 
@@ -4431,11 +4435,6 @@ public final class MqttServerFactory implements MqttStreamFactory
             return clientIdRO.wrap(clientIdBuffer, 0, clientIdBuffer.capacity());
         }
 
-        private String ownerNonce()
-        {
-            return replicaId + '-' + initialId;
-        }
-
         private String ownershipRecord(
             String token)
         {
@@ -4446,7 +4445,7 @@ public final class MqttServerFactory implements MqttStreamFactory
                 .append(replicaId)
                 .append('-')
                 .append(initialId)
-                .append(OwnershipRecord.FIELD_SEPARATOR)
+                .append(MqttOwnershipRecord.FIELD_SEPARATOR)
                 .append(token)
                 .toString();
         }
@@ -4455,9 +4454,7 @@ public final class MqttServerFactory implements MqttStreamFactory
             long traceId,
             String value)
         {
-            final OwnershipRecord challenger = OwnershipRecord.decode(value);
-
-            if (owns && challenger != null && !ownerNonce().equals(challenger.nonce))
+            if (owns && value != null && !value.isEmpty() && !MqttOwnershipRecord.hasNonce(value, ownerNonce))
             {
                 doSurrenderOwnership(traceId);
             }
@@ -8075,7 +8072,7 @@ public final class MqttServerFactory implements MqttStreamFactory
 
                     if (sessionStateStoreEnabled && owns && (sessionExpiry > 0 || storedSubscriptions()) && clientState.ready())
                     {
-                        clientState.hold(ownerNonce(), () -> {});
+                        clientState.hold(ownerNonce, () -> {});
                     }
 
                     capabilities = mqttSessionBeginEx.capabilities();
@@ -11312,63 +11309,4 @@ public final class MqttServerFactory implements MqttStreamFactory
             length = ABSENT;
         }
     }
-
-    private static final class OwnershipRecord
-    {
-        private static final String WEAK_PREFIX = "W/";
-        private static final String FIELD_SEPARATOR = "\u001f";
-
-        private final boolean strong;
-        private final String identity;
-        private final String nonce;
-        private final String token;
-
-        private OwnershipRecord(
-            boolean strong,
-            String identity,
-            String nonce,
-            String token)
-        {
-            this.strong = strong;
-            this.identity = identity;
-            this.nonce = nonce;
-            this.token = token;
-        }
-
-        private static OwnershipRecord decode(
-            String value)
-        {
-            OwnershipRecord record = null;
-
-            if (value != null && !value.isEmpty())
-            {
-                final boolean strong = !value.startsWith(WEAK_PREFIX);
-                final String body = strong ? value : value.substring(WEAK_PREFIX.length());
-                final int firstSeparator = body.indexOf(FIELD_SEPARATOR);
-                final String identity = firstSeparator >= 0 ? body.substring(0, firstSeparator) : body;
-
-                String nonce = null;
-                String token = null;
-                if (firstSeparator >= 0)
-                {
-                    final int nonceStart = firstSeparator + FIELD_SEPARATOR.length();
-                    final int secondSeparator = body.indexOf(FIELD_SEPARATOR, nonceStart);
-                    if (secondSeparator >= 0)
-                    {
-                        nonce = body.substring(nonceStart, secondSeparator);
-                        token = body.substring(secondSeparator + FIELD_SEPARATOR.length());
-                    }
-                    else
-                    {
-                        nonce = body.substring(nonceStart);
-                    }
-                }
-
-                record = new OwnershipRecord(strong, identity, nonce, token);
-            }
-
-            return record;
-        }
-    }
 }
-
