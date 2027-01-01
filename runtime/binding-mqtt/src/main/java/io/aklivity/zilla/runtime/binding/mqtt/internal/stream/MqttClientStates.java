@@ -36,6 +36,7 @@ final class MqttClientStates
 {
     static final String STATE_KEY_POSTFIX = "#state";
     static final String OWNER_KEY_POSTFIX = "#owner";
+    static final String CHALLENGE_KEY_POSTFIX = "#challenge";
 
     private static final byte[] NO_METADATA = new byte[0];
     private static final byte[] NO_SUBSCRIPTIONS = new byte[0];
