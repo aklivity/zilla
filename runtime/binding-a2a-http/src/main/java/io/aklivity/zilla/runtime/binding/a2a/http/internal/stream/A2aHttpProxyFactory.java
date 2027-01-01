@@ -918,6 +918,7 @@ public final class A2aHttpProxyFactory implements BindingHandler
         {
             final long traceId = reset.traceId();
             super.onA2aReset(reset);
+            decoder = decodeIgnore;
             if (delegate != null)
             {
                 delegate.doHttpReset(traceId);

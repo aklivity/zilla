@@ -419,4 +419,15 @@ public class A2aHttpProxyIT
         k3po.finish();
         awaitDeauthorized(0);
     }
+
+    @Test
+    @Configuration("proxy.credentials.refused.yaml")
+    @Specification({
+        "${app}/get.item/client",
+        "${http}/get.item/server"})
+    public void shouldGetItemWithoutCredentialsWhenAnonymousAndAcquireRefused() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(0);
+    }
 }

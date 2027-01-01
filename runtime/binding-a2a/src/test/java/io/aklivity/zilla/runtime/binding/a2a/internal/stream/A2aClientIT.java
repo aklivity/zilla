@@ -1088,4 +1088,15 @@ public class A2aClientIT
         k3po.finish();
         awaitDeauthorized(0);
     }
+
+    @Test
+    @Configuration("client.authorization.refused.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${net}/discover.send.message/server"})
+    public void shouldSendMessageWithoutCredentialsWhenAnonymousAndAcquireRefused() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(0);
+    }
 }

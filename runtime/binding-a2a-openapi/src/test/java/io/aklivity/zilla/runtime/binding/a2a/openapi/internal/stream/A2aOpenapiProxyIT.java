@@ -344,4 +344,15 @@ public class A2aOpenapiProxyIT
         k3po.finish();
         awaitDeauthorized(0);
     }
+
+    @Test
+    @Configuration("proxy.credentials.refused.yaml")
+    @Specification({
+        "${app}/read.order/client",
+        "${http}/read.order/server"})
+    public void shouldReadOrderWithoutCredentialsWhenAnonymousAndAcquireRefused() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(0);
+    }
 }

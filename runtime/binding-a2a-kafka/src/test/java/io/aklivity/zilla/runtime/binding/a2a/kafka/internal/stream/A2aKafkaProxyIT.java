@@ -697,4 +697,15 @@ public class A2aKafkaProxyIT
         k3po.finish();
         awaitDeauthorized(0);
     }
+
+    @Test
+    @Configuration("proxy.authorization.refused.yaml")
+    @Specification({
+        "${app}/send.message/client",
+        "${kafka}/send.message/server"})
+    public void shouldSendMessageWithoutCredentialsWhenAnonymousAndAcquireRefused() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(0);
+    }
 }
