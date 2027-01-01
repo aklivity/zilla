@@ -16,8 +16,14 @@
 ---
 name: test
 bindings:
-  net0:
+  app0:
     type: a2a
-    kind: server
+    kind: proxy
     routes:
-      - exit: app0
+      - when:
+          - agent: forecast
+            operation: [ SendMessage, SendStreamingMessage ]
+        exit: app1
+      - when:
+          - operation: GetAgentCard
+        exit: app2

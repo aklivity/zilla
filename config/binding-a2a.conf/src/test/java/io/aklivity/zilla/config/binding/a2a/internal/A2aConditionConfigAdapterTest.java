@@ -44,21 +44,22 @@ public class A2aConditionConfigAdapterTest
     }
 
     @Test
-    public void shouldReadSkillCondition()
+    public void shouldReadOperationCondition()
     {
-        A2aConditionConfig condition = jsonb.fromJson("{\"skill\":\"forecast\"}", A2aConditionConfig.class);
+        A2aConditionConfig condition = jsonb.fromJson("{\"operation\":\"SendMessage\"}", A2aConditionConfig.class);
 
         assertThat(condition, not(nullValue()));
-        assertThat(condition.skill, contains("forecast"));
+        assertThat(condition.operation, contains("SendMessage"));
         assertThat(condition.agent, nullValue());
     }
 
     @Test
-    public void shouldReadSkillArrayCondition()
+    public void shouldReadOperationArrayCondition()
     {
-        A2aConditionConfig condition = jsonb.fromJson("{\"skill\":[\"forecast\",\"alerts\"]}", A2aConditionConfig.class);
+        A2aConditionConfig condition =
+            jsonb.fromJson("{\"operation\":[\"SendMessage\",\"GetTask\"]}", A2aConditionConfig.class);
 
-        assertThat(condition.skill, contains("forecast", "alerts"));
+        assertThat(condition.operation, contains("SendMessage", "GetTask"));
     }
 
     @Test
@@ -67,7 +68,7 @@ public class A2aConditionConfigAdapterTest
         A2aConditionConfig condition = jsonb.fromJson("{\"agent\":\"weather\"}", A2aConditionConfig.class);
 
         assertThat(condition.agent, contains("weather"));
-        assertThat(condition.skill, nullValue());
+        assertThat(condition.operation, nullValue());
     }
 
     @Test
@@ -79,13 +80,13 @@ public class A2aConditionConfigAdapterTest
     }
 
     @Test
-    public void shouldWriteSkillCondition()
+    public void shouldWriteOperationCondition()
     {
         A2aConditionConfig condition = A2aConditionConfig.builder()
-            .skill(List.of("forecast"))
+            .operation(List.of("SendMessage"))
             .build();
 
-        assertThat(jsonb.toJson(condition), equalTo("{\"skill\":\"forecast\"}"));
+        assertThat(jsonb.toJson(condition), equalTo("{\"operation\":\"SendMessage\"}"));
     }
 
     @Test

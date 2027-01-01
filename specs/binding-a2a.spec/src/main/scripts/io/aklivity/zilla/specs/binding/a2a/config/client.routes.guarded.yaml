@@ -30,7 +30,7 @@ bindings:
       server: http://localhost:8080/a2a
     routes:
       - when:
-          - skill: forecast
+          - operation: SendMessage
         guarded:
           test0: [ "agents:forecast" ]
         exit: net0

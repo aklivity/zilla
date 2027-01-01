@@ -118,9 +118,90 @@
                                     },
                                     "additionalProperties": false
                                 },
-                                "routes": false
+                                "routes":
+                                {
+                                    "title": "Routes",
+                                    "type": "array",
+                                    "items":
+                                    {
+                                        "type": "object",
+                                        "properties":
+                                        {
+                                            "when":
+                                            {
+                                                "title": "When",
+                                                "type": "array",
+                                                "items":
+                                                {
+                                                    "type": "object",
+                                                    "properties":
+                                                    {
+                                                        "operation":
+                                                        {
+                                                            "title": "Operation",
+                                                            "oneOf":
+                                                            [
+                                                                {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "SendMessage",
+                                                                        "SendStreamingMessage",
+                                                                        "GetTask",
+                                                                        "ListTasks",
+                                                                        "CancelTask",
+                                                                        "SubscribeToTask",
+                                                                        "CreateTaskPushNotificationConfig",
+                                                                        "GetTaskPushNotificationConfig",
+                                                                        "ListTaskPushNotificationConfigs",
+                                                                        "DeleteTaskPushNotificationConfig",
+                                                                        "GetAgentCard",
+                                                                        "GetExtendedAgentCard"
+                                                                    ]
+                                                                },
+                                                                {
+                                                                    "type": "array",
+                                                                    "items":
+                                                                    {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "SendMessage",
+                                                                            "SendStreamingMessage",
+                                                                            "GetTask",
+                                                                            "ListTasks",
+                                                                            "CancelTask",
+                                                                            "SubscribeToTask",
+                                                                            "CreateTaskPushNotificationConfig",
+                                                                            "GetTaskPushNotificationConfig",
+                                                                            "ListTaskPushNotificationConfigs",
+                                                                            "DeleteTaskPushNotificationConfig",
+                                                                            "GetAgentCard",
+                                                                            "GetExtendedAgentCard"
+                                                                        ]
+                                                                    },
+                                                                    "minItems": 1
+                                                                }
+                                                            ]
+                                                        }
+                                                    },
+                                                    "required": [ "operation" ],
+                                                    "additionalProperties": false
+                                                }
+                                            }
+                                        },
+                                        "required": [ "exit" ]
+                                    },
+                                    "minItems": 1
+                                }
                             },
-                            "required": [ "exit" ]
+                            "anyOf":
+                            [
+                                {
+                                    "required": [ "exit" ]
+                                },
+                                {
+                                    "required": [ "routes" ]
+                                }
+                            ]
                         }
                     },
                     {
@@ -247,25 +328,54 @@
                                                     "type": "object",
                                                     "properties":
                                                     {
-                                                        "skill":
+                                                        "operation":
                                                         {
-                                                            "title": "Skill",
+                                                            "title": "Operation",
                                                             "oneOf":
                                                             [
                                                                 {
-                                                                    "type": "string"
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "SendMessage",
+                                                                        "SendStreamingMessage",
+                                                                        "GetTask",
+                                                                        "ListTasks",
+                                                                        "CancelTask",
+                                                                        "SubscribeToTask",
+                                                                        "CreateTaskPushNotificationConfig",
+                                                                        "GetTaskPushNotificationConfig",
+                                                                        "ListTaskPushNotificationConfigs",
+                                                                        "DeleteTaskPushNotificationConfig",
+                                                                        "GetAgentCard",
+                                                                        "GetExtendedAgentCard"
+                                                                    ]
                                                                 },
                                                                 {
                                                                     "type": "array",
                                                                     "items":
                                                                     {
-                                                                        "type": "string"
-                                                                    }
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "SendMessage",
+                                                                            "SendStreamingMessage",
+                                                                            "GetTask",
+                                                                            "ListTasks",
+                                                                            "CancelTask",
+                                                                            "SubscribeToTask",
+                                                                            "CreateTaskPushNotificationConfig",
+                                                                            "GetTaskPushNotificationConfig",
+                                                                            "ListTaskPushNotificationConfigs",
+                                                                            "DeleteTaskPushNotificationConfig",
+                                                                            "GetAgentCard",
+                                                                            "GetExtendedAgentCard"
+                                                                        ]
+                                                                    },
+                                                                    "minItems": 1
                                                                 }
                                                             ]
                                                         }
                                                     },
-                                                    "required": [ "skill" ],
+                                                    "required": [ "operation" ],
                                                     "additionalProperties": false
                                                 }
                                             }
@@ -459,9 +569,63 @@
                                                                     }
                                                                 }
                                                             ]
+                                                        },
+                                                        "operation":
+                                                        {
+                                                            "title": "Operation",
+                                                            "oneOf":
+                                                            [
+                                                                {
+                                                                    "type": "string",
+                                                                    "enum": [
+                                                                        "SendMessage",
+                                                                        "SendStreamingMessage",
+                                                                        "GetTask",
+                                                                        "ListTasks",
+                                                                        "CancelTask",
+                                                                        "SubscribeToTask",
+                                                                        "CreateTaskPushNotificationConfig",
+                                                                        "GetTaskPushNotificationConfig",
+                                                                        "ListTaskPushNotificationConfigs",
+                                                                        "DeleteTaskPushNotificationConfig",
+                                                                        "GetAgentCard",
+                                                                        "GetExtendedAgentCard"
+                                                                    ]
+                                                                },
+                                                                {
+                                                                    "type": "array",
+                                                                    "items":
+                                                                    {
+                                                                        "type": "string",
+                                                                        "enum": [
+                                                                            "SendMessage",
+                                                                            "SendStreamingMessage",
+                                                                            "GetTask",
+                                                                            "ListTasks",
+                                                                            "CancelTask",
+                                                                            "SubscribeToTask",
+                                                                            "CreateTaskPushNotificationConfig",
+                                                                            "GetTaskPushNotificationConfig",
+                                                                            "ListTaskPushNotificationConfigs",
+                                                                            "DeleteTaskPushNotificationConfig",
+                                                                            "GetAgentCard",
+                                                                            "GetExtendedAgentCard"
+                                                                        ]
+                                                                    },
+                                                                    "minItems": 1
+                                                                }
+                                                            ]
                                                         }
                                                     },
-                                                    "required": [ "agent" ],
+                                                    "anyOf":
+                                                    [
+                                                        {
+                                                            "required": [ "agent" ]
+                                                        },
+                                                        {
+                                                            "required": [ "operation" ]
+                                                        }
+                                                    ],
                                                     "additionalProperties": false
                                                 }
                                             }

@@ -25,7 +25,7 @@ public final class A2aConditionConfigBuilder<T> extends ConfigBuilder<T, A2aCond
     private final Function<ConditionConfig, T> mapper;
 
     private List<String> agent;
-    private List<String> skill;
+    private List<String> operation;
 
     public A2aConditionConfigBuilder(
         Function<ConditionConfig, T> mapper)
@@ -40,10 +40,10 @@ public final class A2aConditionConfigBuilder<T> extends ConfigBuilder<T, A2aCond
         return this;
     }
 
-    public A2aConditionConfigBuilder<T> skill(
-        List<String> skill)
+    public A2aConditionConfigBuilder<T> operation(
+        List<String> operation)
     {
-        this.skill = skill;
+        this.operation = operation;
         return this;
     }
 
@@ -57,6 +57,6 @@ public final class A2aConditionConfigBuilder<T> extends ConfigBuilder<T, A2aCond
     @Override
     public T build()
     {
-        return mapper.apply(new A2aConditionConfig(agent, skill));
+        return mapper.apply(new A2aConditionConfig(agent, operation));
     }
 }

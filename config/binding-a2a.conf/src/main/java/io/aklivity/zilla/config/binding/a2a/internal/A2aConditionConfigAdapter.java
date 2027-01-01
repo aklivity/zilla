@@ -26,7 +26,7 @@ import io.aklivity.zilla.runtime.common.json.JsonStrings;
 public final class A2aConditionConfigAdapter extends ConfigAdapter<ConditionConfig, JsonObject>
 {
     private static final String AGENT_NAME = "agent";
-    private static final String SKILL_NAME = "skill";
+    private static final String OPERATION_NAME = "operation";
 
     @Override
     public JsonObject adaptToJson(
@@ -37,7 +37,7 @@ public final class A2aConditionConfigAdapter extends ConfigAdapter<ConditionConf
         JsonObjectBuilder object = Json.createObjectBuilder();
 
         JsonStrings.addStringOrArray(object, AGENT_NAME, a2aCondition.agent);
-        JsonStrings.addStringOrArray(object, SKILL_NAME, a2aCondition.skill);
+        JsonStrings.addStringOrArray(object, OPERATION_NAME, a2aCondition.operation);
 
         return object.build();
     }
@@ -48,7 +48,7 @@ public final class A2aConditionConfigAdapter extends ConfigAdapter<ConditionConf
     {
         return A2aConditionConfig.builder()
             .agent(JsonStrings.asStringOrArray(object, AGENT_NAME))
-            .skill(JsonStrings.asStringOrArray(object, SKILL_NAME))
+            .operation(JsonStrings.asStringOrArray(object, OPERATION_NAME))
             .build();
     }
 }

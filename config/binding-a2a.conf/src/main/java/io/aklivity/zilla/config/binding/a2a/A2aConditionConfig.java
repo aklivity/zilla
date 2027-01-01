@@ -22,14 +22,14 @@ import io.aklivity.zilla.config.engine.ConditionConfig;
 public final class A2aConditionConfig extends ConditionConfig
 {
     public final List<String> agent;
-    public final List<String> skill;
+    public final List<String> operation;
 
     A2aConditionConfig(
         List<String> agent,
-        List<String> skill)
+        List<String> operation)
     {
         this.agent = agent;
-        this.skill = skill;
+        this.operation = operation;
     }
 
     public static A2aConditionConfigBuilder<A2aConditionConfig> builder()

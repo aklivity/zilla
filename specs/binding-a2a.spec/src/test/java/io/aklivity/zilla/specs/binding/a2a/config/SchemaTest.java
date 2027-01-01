@@ -219,9 +219,9 @@ public class SchemaTest
     }
 
     @Test(expected = JsonException.class)
-    public void shouldRejectClientRoutesSkillUnknown()
+    public void shouldRejectClientRoutesWhenUnknown()
     {
-        schema.validate("client.routes.skill.unknown.invalid.yaml");
+        schema.validate("client.routes.when.unknown.invalid.yaml");
     }
 
     @Test(expected = JsonException.class)
@@ -354,10 +354,28 @@ public class SchemaTest
         schema.validate("client.push.store.missing.invalid.yaml");
     }
 
-    @Test(expected = JsonException.class)
-    public void shouldRejectServerRoutes()
+    @Test
+    public void shouldValidateServerRoutes()
     {
-        schema.validate("server.routes.invalid.yaml");
+        JsonObject config = schema.validate("server.routes.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateServerRoutesGuarded()
+    {
+        JsonObject config = schema.validate("server.routes.guarded.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRoutesOperation()
+    {
+        JsonObject config = schema.validate("proxy.routes.operation.yaml");
+
+        assertThat(config, not(nullValue()));
     }
 
     @Test
