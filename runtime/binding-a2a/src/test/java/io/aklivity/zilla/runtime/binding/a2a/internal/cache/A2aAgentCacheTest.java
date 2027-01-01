@@ -337,9 +337,9 @@ public class A2aAgentCacheTest
         cache.start();
         final A2aAgentEntry entry = cache.entryOf("weather");
 
-        assertThat(new String(entry.render(CALLER, guard)), equalTo(card("1.0.0")));
-        assertThat(new String(entry.render(ANONYMOUS, guard)).contains("forecast"), equalTo(false));
-        assertThat(new String(entry.render(ANONYMOUS, null)), equalTo(card("1.0.0")));
+        assertThat(new String(entry.render(CALLER, guard, operation -> true)), equalTo(card("1.0.0")));
+        assertThat(new String(entry.render(ANONYMOUS, guard, operation -> true)).contains("forecast"), equalTo(false));
+        assertThat(new String(entry.render(ANONYMOUS, null, operation -> true)), equalTo(card("1.0.0")));
         assertThat(entry.requiredRoles(), contains("agents:forecast"));
     }
 

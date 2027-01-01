@@ -14,6 +14,19 @@
  */
 package io.aklivity.zilla.runtime.binding.a2a.internal;
 
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_CANCEL_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_EXTENDED_AGENT_CARD;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASKS;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SEND_STREAMING_MESSAGE;
+import static io.aklivity.zilla.runtime.binding.a2a.internal.types.stream.A2aBeginExFW.KIND_SUBSCRIBE_TO_TASK;
+
 public enum A2aOperation
 {
     SEND_MESSAGE("SendMessage", false, true),
@@ -28,9 +41,32 @@ public enum A2aOperation
     DELETE_TASK_PUSH_NOTIFICATION_CONFIG("DeleteTaskPushNotificationConfig", false, true),
     GET_EXTENDED_AGENT_CARD("GetExtendedAgentCard", false, false);
 
+    public static final String AGENT_CARD_METHOD = "GetAgentCard";
+
     private final String method;
     private final boolean streaming;
     private final boolean content;
+
+    public static String methodOf(
+        int kind)
+    {
+        return switch (kind)
+        {
+        case KIND_GET_AGENT_CARD -> AGENT_CARD_METHOD;
+        case KIND_SEND_MESSAGE -> SEND_MESSAGE.method;
+        case KIND_SEND_STREAMING_MESSAGE -> SEND_STREAMING_MESSAGE.method;
+        case KIND_GET_TASK -> GET_TASK.method;
+        case KIND_LIST_TASKS -> LIST_TASKS.method;
+        case KIND_CANCEL_TASK -> CANCEL_TASK.method;
+        case KIND_SUBSCRIBE_TO_TASK -> SUBSCRIBE_TO_TASK.method;
+        case KIND_CREATE_TASK_PUSH_NOTIFICATION_CONFIG -> CREATE_TASK_PUSH_NOTIFICATION_CONFIG.method;
+        case KIND_GET_TASK_PUSH_NOTIFICATION_CONFIG -> GET_TASK_PUSH_NOTIFICATION_CONFIG.method;
+        case KIND_LIST_TASK_PUSH_NOTIFICATION_CONFIGS -> LIST_TASK_PUSH_NOTIFICATION_CONFIGS.method;
+        case KIND_DELETE_TASK_PUSH_NOTIFICATION_CONFIG -> DELETE_TASK_PUSH_NOTIFICATION_CONFIG.method;
+        case KIND_GET_EXTENDED_AGENT_CARD -> GET_EXTENDED_AGENT_CARD.method;
+        default -> null;
+        };
+    }
 
     A2aOperation(
         String method,

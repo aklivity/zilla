@@ -94,13 +94,14 @@ public final class A2aClientBindingConfig
     }
 
     public A2aClientRouteConfig resolve(
+        String operation,
         long authorization)
     {
         A2aClientRouteConfig resolved = null;
 
         for (A2aClientRouteConfig route : routes)
         {
-            if (route.skills.isEmpty() && route.authorized(authorization))
+            if (route.matches(operation) && route.authorized(authorization))
             {
                 resolved = route;
                 break;
@@ -110,45 +111,27 @@ public final class A2aClientBindingConfig
         return resolved;
     }
 
-    public List<String> rolesOf(
-        String skill)
+    public boolean routes(
+        String operation)
     {
-        return routes.stream()
-            .filter(r -> r.guardsSkill(skill))
-            .flatMap(r -> r.requiredRoles().stream())
-            .distinct()
-            .collect(toList());
+        return routes.stream().anyMatch(r -> r.matches(operation));
     }
 
-    public List<String> deniedRoles(
-        List<String> skills,
+    public boolean permits(
+        String operation,
         long authorization)
     {
-        List<String> denied = List.of();
+        return resolve(operation, authorization) != null;
+    }
 
-        if (!skills.isEmpty())
-        {
-            boolean restricted = true;
-            boolean permitted = false;
-            for (String skill : skills)
-            {
-                final List<A2aClientRouteConfig> guarding = routes.stream()
-                    .filter(r -> r.guardsSkill(skill) && !r.roles.isEmpty())
-                    .collect(toList());
-                restricted &= !guarding.isEmpty();
-                permitted |= guarding.stream().anyMatch(r -> r.authorized(authorization));
-            }
-
-            if (restricted && !permitted)
-            {
-                denied = skills.stream()
-                    .flatMap(s -> rolesOf(s).stream())
-                    .distinct()
-                    .collect(toList());
-            }
-        }
-
-        return denied;
+    public List<String> rolesOf(
+        String operation)
+    {
+        return routes.stream()
+            .filter(r -> r.matches(operation))
+            .findFirst()
+            .map(A2aClientRouteConfig::requiredRoles)
+            .orElse(List.of());
     }
 
     public String identityOf(

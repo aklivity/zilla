@@ -21,6 +21,7 @@ import static java.util.stream.Collectors.toList;
 import java.io.StringReader;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.function.Predicate;
 
 import jakarta.json.Json;
 import jakarta.json.JsonArray;
@@ -32,6 +33,7 @@ import jakarta.json.JsonReader;
 import jakarta.json.JsonString;
 import jakarta.json.JsonValue;
 
+import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aCardCapabilities;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aProxyRouteConfig;
 import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
 
@@ -110,15 +112,17 @@ public final class A2aAgentEntry
 
     public byte[] render(
         long authorization,
-        GuardHandler guard)
+        GuardHandler guard,
+        Predicate<String> permits)
     {
         final JsonObject visible = visibleCard(authorization, guard);
+        final JsonObject derived = visible != null ? A2aCardCapabilities.derive(visible, permits) : null;
 
-        return visible == null
+        return derived == null
             ? null
-            : visible == cardJson
+            : derived == cardJson
                 ? cardBytes
-                : visible.toString().getBytes(UTF_8);
+                : derived.toString().getBytes(UTF_8);
     }
 
     public List<String> requiredRoles()

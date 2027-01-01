@@ -64,6 +64,7 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration;
 import io.aklivity.zilla.runtime.binding.a2a.internal.A2aError;
 import io.aklivity.zilla.runtime.binding.a2a.internal.A2aOperation;
 import io.aklivity.zilla.runtime.binding.a2a.internal.A2aRequestParams;
+import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aCardCapabilities;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aAuthorizationResult;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aRouteConfig;
@@ -130,6 +131,7 @@ public final class A2aServerFactory implements A2aStreamFactory
     private static final String HTTP_HEADER_AUTHORITY = ":authority";
     private static final String HTTP_HEADER_STATUS = ":status";
     private static final String HTTP_HEADER_CONTENT_TYPE = "content-type";
+    private static final String HTTP_HEADER_AUTHORIZATION = "authorization";
     private static final String HTTP_HEADER_CONTENT_LENGTH = "content-length";
     private static final String HTTP_HEADER_WWW_AUTHENTICATE = "www-authenticate";
     private static final String HTTP_HEADER_A2A_VERSION = "a2a-version";
@@ -322,13 +324,12 @@ public final class A2aServerFactory implements A2aStreamFactory
 
         final A2aBindingConfig binding = bindings.get(routedId);
         final A2aBeginExFW a2aBeginEx = pushNotificationOf(begin);
-        final A2aRouteConfig route = binding != null && a2aBeginEx == null ? binding.resolve(authorization) : null;
 
         if (binding != null && a2aBeginEx != null)
         {
             newStream = push.newStream(binding, sender, begin, a2aBeginEx);
         }
-        else if (route != null)
+        else if (binding != null)
         {
             final long traceId = begin.traceId();
             final HttpBeginExFW httpBeginEx = begin.extension().get(httpBeginExRO::wrap);
@@ -367,14 +368,21 @@ public final class A2aServerFactory implements A2aStreamFactory
                         callbackUrlOf(binding, httpBeginEx, target));
 
                     newStream = new A2aServer(sender, originId, routedId, initialId, authResult.authorization(),
-                        authResult.credentials(), NOOP, route.id, binding, request, startRpc, decodeJsonRpc)::onNetMessage;
+                        authResult.credentials(), NOOP, binding, request, startRpc, decodeJsonRpc)::onNetMessage;
                 }
             }
             else if (HTTP_METHOD_GET.equals(method) && A2aBindingConfig.isCardPath(path))
             {
                 final A2aTarget target = binding.target(path);
+                final A2aAuthorizationResult cardAuthResult = header(httpBeginEx, HTTP_HEADER_AUTHORIZATION) != null
+                    ? binding.authorize(authorization, httpBeginEx)
+                    : new A2aAuthorizationResult(authorization, null, null, false);
 
-                if (version != null && !version.isBlank() && !supportedVersion(version))
+                if (cardAuthResult.rejected())
+                {
+                    newStream = new A2aBearerRejectHandler(sender, cardAuthResult.error())::onNetMessage;
+                }
+                else if (version != null && !version.isBlank() && !supportedVersion(version))
                 {
                     newStream = new A2aRejectHandler(sender, STATUS_404)::onNetBegin;
                 }
@@ -384,8 +392,8 @@ public final class A2aServerFactory implements A2aStreamFactory
                         target.agent(), null, version, -1, urlOf(httpBeginEx, target.path()),
                         callbackUrlOf(binding, httpBeginEx, target));
 
-                    newStream = new A2aServer(sender, originId, routedId, initialId, authorization, null, NOOP,
-                        route.id, binding, request, startCard, decodeDone)::onNetMessage;
+                    newStream = new A2aServer(sender, originId, routedId, initialId, cardAuthResult.authorization(),
+                        cardAuthResult.credentials(), NOOP, binding, request, startCard, decodeDone)::onNetMessage;
                 }
             }
             else
@@ -718,6 +726,10 @@ public final class A2aServerFactory implements A2aStreamFactory
                 server.onDecodePushNotificationNotSupported(traceId, authorization);
                 break decode;
             }
+            else if (!server.onResolve(traceId, authorization, operation.method()))
+            {
+                break decode;
+            }
 
             server.operation = operation;
             server.decoder = decodeJsonRpcNext;
@@ -990,13 +1002,13 @@ public final class A2aServerFactory implements A2aStreamFactory
         private final long initialId;
         private final long replyId;
         private final String credentials;
-        private final long resolvedId;
         private final A2aBindingConfig binding;
         private final A2aServerRequest request;
         private final A2aServerStart start;
         private final LongCompletionCallback acquireCompletion;
 
         private long authorization;
+        private long resolvedId;
         private Runnable deauthorize;
 
         private A2aOperation operation;
@@ -1054,7 +1066,6 @@ public final class A2aServerFactory implements A2aStreamFactory
             long authorization,
             String credentials,
             Runnable deauthorize,
-            long resolvedId,
             A2aBindingConfig binding,
             A2aServerRequest request,
             A2aServerStart start,
@@ -1068,7 +1079,6 @@ public final class A2aServerFactory implements A2aStreamFactory
             this.authorization = authorization;
             this.credentials = credentials;
             this.deauthorize = deauthorize;
-            this.resolvedId = resolvedId;
             this.binding = binding;
             this.request = request;
             this.start = start;
@@ -1380,6 +1390,61 @@ public final class A2aServerFactory implements A2aStreamFactory
             long authorization)
         {
             doEncodeResponseError(traceId, authorization, A2aError.INVALID_PARAMS.code(), null, idOrNull());
+        }
+
+        private boolean permits(
+            String method)
+        {
+            return (!A2aOperation.CREATE_TASK_PUSH_NOTIFICATION_CONFIG.method().equals(method) || binding.pushSupported()) &&
+                binding.permits(method, authorization);
+        }
+
+        private boolean onResolve(
+            long traceId,
+            long authorization,
+            String method)
+        {
+            final A2aRouteConfig route = binding.resolve(method, authorization);
+
+            if (route != null)
+            {
+                resolvedId = route.id;
+            }
+            else if (binding.routes(method))
+            {
+                doEncodeResponseForbidden(traceId, authorization, String.join(" ", binding.rolesOf(method)));
+            }
+            else if (A2aOperation.AGENT_CARD_METHOD.equals(method))
+            {
+                doEncodeResponseStatus(traceId, authorization, STATUS_404);
+            }
+            else
+            {
+                onDecodeMethodNotFound(traceId, authorization);
+            }
+
+            return route != null;
+        }
+
+        private void doEncodeResponseForbidden(
+            long traceId,
+            long authorization,
+            String scopes)
+        {
+            decoder = decodeIgnore;
+
+            final boolean authenticated = (authorization & GuardHandler.MASK_AUTHORIZED) != 0L;
+            final String status = authenticated ? STATUS_403 : STATUS_401;
+            final String wwwAuthenticate =
+                bearerChallenge(BEARER_REALM, scopes, authenticated ? A2aBearerError.INSUFFICIENT_SCOPE : null);
+
+            doNetBegin(traceId, authorization, httpBeginExRW
+                .wrap(codecBuffer, 0, codecBuffer.capacity())
+                .typeId(httpTypeId)
+                .headersItem(h -> h.name(HTTP_HEADER_STATUS).value(status))
+                .headersItem(h -> h.name(HTTP_HEADER_WWW_AUTHENTICATE).value(wwwAuthenticate))
+                .build());
+            doEncodeResponseEnd(traceId, authorization);
         }
 
         private void onDecodeMethodNotFound(
@@ -2708,12 +2773,15 @@ public final class A2aServerFactory implements A2aStreamFactory
     {
         final String agent = server.request.agent();
 
-        server.stream = new A2aStream(server);
-        server.stream.doAppBegin(traceId, authorization, a2aBeginExRW
-            .wrap(codecBuffer, 0, codecBuffer.capacity())
-            .typeId(a2aTypeId)
-            .getAgentCard(b -> ifPresent(agent, b::agent))
-            .build());
+        if (server.onResolve(traceId, authorization, A2aOperation.AGENT_CARD_METHOD))
+        {
+            server.stream = new A2aStream(server);
+            server.stream.doAppBegin(traceId, authorization, a2aBeginExRW
+                .wrap(codecBuffer, 0, codecBuffer.capacity())
+                .typeId(a2aTypeId)
+                .getAgentCard(b -> ifPresent(agent, b::agent))
+                .build());
+        }
     }
 
     private static void ifPresent(
@@ -3789,8 +3857,8 @@ public final class A2aServerFactory implements A2aStreamFactory
             final JsonValue rendered = card
                 ? cardOf(canonical.asJsonObject(), server.request.url(), secured)
                 : canonical;
-            final JsonValue advertised = card && !server.binding.pushSupported()
-                ? retractPush(rendered.asJsonObject())
+            final JsonValue advertised = card
+                ? A2aCardCapabilities.derive(rendered.asJsonObject(), server::permits)
                 : rendered;
             final byte[] json = advertised.toString().getBytes(UTF_8);
 
@@ -4004,18 +4072,6 @@ public final class A2aServerFactory implements A2aStreamFactory
         }
 
         return integer;
-    }
-
-    private static JsonObject retractPush(
-        JsonObject card)
-    {
-        final JsonObject capabilities = card.getJsonObject("capabilities");
-
-        return capabilities != null && capabilities.getBoolean("pushNotifications", false)
-            ? Json.createObjectBuilder(card)
-                .add("capabilities", Json.createObjectBuilder(capabilities).add("pushNotifications", false))
-                .build()
-            : card;
     }
 
     private static boolean supportedVersion(

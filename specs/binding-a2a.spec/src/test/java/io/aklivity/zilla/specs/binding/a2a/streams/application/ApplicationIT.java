@@ -881,4 +881,31 @@ public class ApplicationIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${app}/get.agent.card.operations/client",
+        "${app}/get.agent.card.operations/server"})
+    public void shouldGetAgentCardOperations() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.agent.card.operation.guarded/client",
+        "${app}/get.agent.card.operation.guarded/server"})
+    public void shouldGetAgentCardOperationGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/send.message.operation.guarded/client",
+        "${app}/send.message.operation.guarded/server"})
+    public void shouldSendMessageOperationGuarded() throws Exception
+    {
+        k3po.finish();
+    }
 }

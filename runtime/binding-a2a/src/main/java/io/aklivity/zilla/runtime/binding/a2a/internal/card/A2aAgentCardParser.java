@@ -38,7 +38,6 @@ public final class A2aAgentCardParser
         parser.wrap(buffer, offset, limit);
 
         final List<A2aAgentInterface> supported = new ArrayList<>();
-        final List<String> skills = new ArrayList<>();
 
         String topKey = null;
         String itemKey = null;
@@ -103,12 +102,6 @@ public final class A2aAgentCardParser
                 {
                     switch (itemKey)
                     {
-                    case "id":
-                        if ("skills".equals(topKey))
-                        {
-                            skills.add(value);
-                        }
-                        break;
                     case "url":
                         itemUrl = value;
                         break;
@@ -136,6 +129,6 @@ public final class A2aAgentCardParser
         supported.forEach(s -> interfaces.add(new A2aAgentInterface(s.url, s.binding,
             s.version != null ? s.version : DEFAULT_VERSION, s.tenant)));
 
-        return new A2aAgentCard(streaming, pushNotifications, interfaces, skills);
+        return new A2aAgentCard(streaming, pushNotifications, interfaces);
     }
 }

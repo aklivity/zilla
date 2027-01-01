@@ -64,8 +64,36 @@ public final class A2aProxyBindingConfig
         return discovery != null && discovery.agent.equals(agent);
     }
 
+    public A2aProxyRouteConfig routeOf(
+        String agent,
+        String operation)
+    {
+        return routes.stream()
+            .filter(r -> r.matches(agent, operation))
+            .findFirst()
+            .orElse(null);
+    }
+
+    public boolean guarded(
+        String agent,
+        String operation)
+    {
+        final A2aProxyRouteConfig route = routeOf(agent, operation);
+
+        return route != null && !route.guardIds.isEmpty();
+    }
+
+    public boolean permits(
+        String agent,
+        String operation,
+        long authorization)
+    {
+        return resolve(agent, operation, authorization).outcome == A2aProxyResolution.Outcome.ROUTED;
+    }
+
     public A2aProxyResolution resolve(
         String agent,
+        String operation,
         long authorization)
     {
         A2aProxyResolution resolution = null;
@@ -73,7 +101,7 @@ public final class A2aProxyBindingConfig
 
         for (A2aProxyRouteConfig route : routes)
         {
-            if (route.matches(agent))
+            if (route.matches(agent, operation))
             {
                 if (route.authorized(authorization))
                 {

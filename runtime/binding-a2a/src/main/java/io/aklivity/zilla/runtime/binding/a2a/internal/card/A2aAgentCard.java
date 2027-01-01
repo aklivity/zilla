@@ -23,18 +23,15 @@ public final class A2aAgentCard
     public final boolean streaming;
     public final boolean pushNotifications;
     public final List<A2aAgentInterface> interfaces;
-    public final List<String> skills;
 
     A2aAgentCard(
         boolean streaming,
         boolean pushNotifications,
-        List<A2aAgentInterface> interfaces,
-        List<String> skills)
+        List<A2aAgentInterface> interfaces)
     {
         this.streaming = streaming;
         this.pushNotifications = pushNotifications;
         this.interfaces = interfaces;
-        this.skills = skills;
     }
 
     public boolean offersJsonRpc()

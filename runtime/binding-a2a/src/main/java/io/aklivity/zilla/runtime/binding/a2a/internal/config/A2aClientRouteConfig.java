@@ -32,7 +32,7 @@ import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 public final class A2aClientRouteConfig
 {
     public final long id;
-    public final Set<String> skills;
+    public final Set<String> operations;
     public final Map<String, List<String>> roles;
 
     private final LongObjectPredicate<UnaryOperator<String>> authorized;
@@ -41,10 +41,10 @@ public final class A2aClientRouteConfig
         RouteConfig route)
     {
         this.id = route.id;
-        this.skills = route.when.stream()
+        this.operations = route.when.stream()
             .map(A2aConditionConfig.class::cast)
-            .filter(c -> c.skill != null)
-            .flatMap(c -> c.skill.stream())
+            .filter(c -> c.operation != null)
+            .flatMap(c -> c.operation.stream())
             .collect(toCollection(LinkedHashSet::new));
         this.roles = route.guarded.stream()
             .filter(g -> !g.roles.isEmpty())
@@ -52,10 +52,10 @@ public final class A2aClientRouteConfig
         this.authorized = route.authorized;
     }
 
-    public boolean guardsSkill(
-        String skill)
+    public boolean matches(
+        String operation)
     {
-        return skills.contains(skill);
+        return operations.isEmpty() || operations.contains(operation);
     }
 
     public boolean authorized(

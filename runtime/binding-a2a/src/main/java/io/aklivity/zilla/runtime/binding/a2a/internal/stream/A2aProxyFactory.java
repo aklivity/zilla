@@ -38,6 +38,7 @@ import org.agrona.collections.Long2ObjectHashMap;
 
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration;
+import io.aklivity.zilla.runtime.binding.a2a.internal.A2aOperation;
 import io.aklivity.zilla.runtime.binding.a2a.internal.cache.A2aAgentCache;
 import io.aklivity.zilla.runtime.binding.a2a.internal.cache.A2aAgentCards;
 import io.aklivity.zilla.runtime.binding.a2a.internal.cache.A2aAgentEntry;
@@ -211,7 +212,8 @@ public final class A2aProxyFactory implements A2aStreamFactory
                 }
                 else
                 {
-                    final A2aProxyResolution resolution = binding.resolve(agent, authorization);
+                    final A2aProxyResolution resolution =
+                        binding.resolve(agent, A2aOperation.methodOf(beginEx.kind()), authorization);
                     final A2aAgentCache cache = caches.get(routedId);
                     final A2aAgentEntry entry =
                         beginEx.kind() == KIND_GET_AGENT_CARD && cache != null ? cache.entryOf(agent) : null;
@@ -791,7 +793,8 @@ public final class A2aProxyFactory implements A2aStreamFactory
         {
             if (!StreamState.replyClosed(state))
             {
-                final byte[] card = entry.card() != null ? entry.render(authorization, binding.guard) : null;
+                final byte[] card = entry.card() != null ? entry.render(authorization, binding.guard,
+                    operation -> binding.permits(entry.agent, operation, authorization)) : null;
 
                 if (entry.card() == null)
                 {

@@ -15,12 +15,15 @@
 package io.aklivity.zilla.runtime.binding.a2a.internal.config;
 
 import static org.hamcrest.MatcherAssert.assertThat;
+import static org.hamcrest.Matchers.contains;
+import static org.hamcrest.Matchers.empty;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.nullValue;
 import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
+import java.util.List;
 
 import org.junit.Test;
 
@@ -163,8 +166,55 @@ public class A2aBindingConfigTest
         final BindingConfig config = server(null);
         final A2aBindingConfig binding = new A2aBindingConfig(config, context, protection);
 
-        assertThat(binding.resolve(0L).id, equalTo(1L));
-        assertThat(binding.resolve(1L), nullValue());
+        assertThat(binding.resolve("SendMessage", 0L).id, equalTo(1L));
+        assertThat(binding.resolve("SendMessage", 1L), nullValue());
+        assertThat(binding.routes("SendMessage"), equalTo(true));
+        assertThat(binding.permits("SendMessage", 0L), equalTo(true));
+        assertThat(binding.permits("SendMessage", 1L), equalTo(false));
+    }
+
+    @Test
+    public void shouldResolveRouteByOperation()
+    {
+        final BindingConfig config = io.aklivity.zilla.config.binding.a2a.A2aBindingConfig.builder()
+            .namespace("test")
+            .name("net0")
+            .kind(KindConfig.SERVER)
+            .route()
+                .exit("app0")
+                .when()
+                    .operation(List.of("SendStreamingMessage", "GetAgentCard"))
+                    .build()
+                .guarded()
+                    .name("test0")
+                    .role("agents:forecast")
+                    .build()
+                .build()
+            .route()
+                .exit("app1")
+                .when()
+                    .operation(List.of("SendMessage"))
+                    .build()
+                .build()
+            .build();
+        config.id = 3L;
+        config.resolveId = name -> 4L;
+        config.routes.get(0).id = 1L;
+        config.routes.get(0).authorized = (authorization, identity) -> authorization == 1L;
+        config.routes.get(1).id = 2L;
+        config.routes.get(1).authorized = (authorization, identity) -> true;
+
+        final A2aBindingConfig binding = new A2aBindingConfig(config, context, protection);
+
+        assertThat(binding.resolve("SendStreamingMessage", 1L).id, equalTo(1L));
+        assertThat(binding.resolve("SendStreamingMessage", 0L), nullValue());
+        assertThat(binding.resolve("GetAgentCard", 0L), nullValue());
+        assertThat(binding.resolve("SendMessage", 0L).id, equalTo(2L));
+        assertThat(binding.resolve("GetTask", 1L), nullValue());
+        assertThat(binding.routes("GetTask"), equalTo(false));
+        assertThat(binding.routes("SendStreamingMessage"), equalTo(true));
+        assertThat(binding.rolesOf("SendStreamingMessage"), contains("agents:forecast"));
+        assertThat(binding.rolesOf("SendMessage"), empty());
     }
 
     private static BindingConfig server(

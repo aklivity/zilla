@@ -34,7 +34,6 @@ import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 
 import java.io.ByteArrayInputStream;
 import java.nio.charset.StandardCharsets;
-import java.util.List;
 import java.util.Map;
 import java.util.Optional;
 import java.util.function.LongConsumer;
@@ -62,8 +61,8 @@ import io.aklivity.zilla.runtime.binding.a2a.internal.A2aResultInspector;
 import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aAgentCard;
 import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aAgentCardParser;
 import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aAgentInterface;
+import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aCardCapabilities;
 import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aCardConsumer;
-import io.aklivity.zilla.runtime.binding.a2a.internal.card.A2aCardRoles;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aClientBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aClientRouteConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.push.A2aPushMode;
@@ -885,17 +884,22 @@ public final class A2aClientFactory implements A2aStreamFactory
         else if (binding != null && extension.sizeof() > 0)
         {
             final A2aBeginExFW beginEx = a2aBeginExRO.tryWrap(extension.buffer(), extension.offset(), extension.limit());
-            final A2aClientRouteConfig route = beginEx != null ? binding.resolve(authorization) : null;
+            final int kind = beginEx != null ? beginEx.kind() : -1;
+            final String method = A2aOperation.methodOf(kind);
+            final A2aClientRouteConfig route = beginEx != null ? binding.resolve(method, authorization) : null;
 
             if (route != null)
             {
-                final int kind = beginEx.kind();
                 final A2aStream stream = switch (kind)
                 {
                 case KIND_GET_AGENT_CARD -> new A2aCardStream(sender, originId, routedId, initialId, route.id, binding);
                 default -> new A2aCallStream(sender, originId, routedId, initialId, route.id, binding, kind);
                 };
                 newStream = stream::onAppMessage;
+            }
+            else if (beginEx != null && binding.routes(method))
+            {
+                newStream = new A2aDeniedStream(sender, originId, routedId, initialId, binding, method)::onAppMessage;
             }
         }
 
@@ -1880,14 +1884,7 @@ public final class A2aClientFactory implements A2aStreamFactory
         {
             this.selected = card.select();
 
-            final List<String> denied = binding.deniedRoles(card.skills, authorization);
-
-            if (!denied.isEmpty())
-            {
-                doAppResetBearer(traceId, authorization, BEARER_REALM, String.join(" ", denied),
-                    A2aBearerError.INSUFFICIENT_SCOPE);
-            }
-            else if (selected == null)
+            if (selected == null)
             {
                 if (card.offersJsonRpc())
                 {
@@ -2990,6 +2987,34 @@ public final class A2aClientFactory implements A2aStreamFactory
         }
     }
 
+    private final class A2aDeniedStream extends A2aStream
+    {
+        private final String method;
+
+        A2aDeniedStream(
+            MessageConsumer sender,
+            long originId,
+            long routedId,
+            long initialId,
+            A2aClientBindingConfig binding,
+            String method)
+        {
+            super(sender, originId, routedId, initialId, 0L, binding);
+            this.method = method;
+        }
+
+        @Override
+        void onAppBeginEx(
+            long traceId,
+            long authorization,
+            A2aBeginExFW beginEx)
+        {
+            openApp(traceId, authorization);
+            doAppResetBearer(traceId, authorization, BEARER_REALM, String.join(" ", binding.rolesOf(method)),
+                A2aBearerError.INSUFFICIENT_SCOPE);
+        }
+    }
+
     private final class A2aCardStream extends A2aStream implements A2aCardConsumer
     {
         private int cardSlot = NO_SLOT;
@@ -3092,7 +3117,9 @@ public final class A2aClientFactory implements A2aStreamFactory
                 final MutableDirectBufferEx slotBuffer = encodePool.buffer(cardSlot);
                 final A2aAgentCard card = cardParser.parse(slotBuffer, 0, cardSlotLimit);
                 final JsonObject canonical = readValue(slotBuffer, 0, cardSlotLimit).asJsonObject();
-                final byte[] unified = A2aCardRoles.inject(canonical, binding::rolesOf).toString()
+                final byte[] unified = A2aCardCapabilities
+                    .derive(canonical, operation -> binding.permits(operation, authorization))
+                    .toString()
                     .getBytes(StandardCharsets.UTF_8);
                 translateBuffer.putBytes(0, unified);
                 final int limit = unified.length;

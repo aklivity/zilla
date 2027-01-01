@@ -32,6 +32,7 @@ import org.agrona.CloseHelper;
 import io.aklivity.zilla.config.binding.a2a.A2aCacheConfig;
 import io.aklivity.zilla.config.engine.BindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.A2aConfiguration;
+import io.aklivity.zilla.runtime.binding.a2a.internal.A2aOperation;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aProxyBindingConfig;
 import io.aklivity.zilla.runtime.binding.a2a.internal.config.A2aProxyRouteConfig;
 import io.aklivity.zilla.runtime.engine.EngineContext;
@@ -96,7 +97,12 @@ public final class A2aAgentCache implements A2aAgentCards
         {
             for (String agent : route.agents)
             {
-                entries.putIfAbsent(agent, new A2aAgentEntry(binding.id, agent, route));
+                final A2aProxyRouteConfig cardRoute = binding.routeOf(agent, A2aOperation.AGENT_CARD_METHOD);
+
+                if (cardRoute != null)
+                {
+                    entries.putIfAbsent(agent, new A2aAgentEntry(binding.id, agent, cardRoute));
+                }
             }
         }
     }
@@ -387,7 +393,15 @@ public final class A2aAgentCache implements A2aAgentCards
             {
                 leaseId = signaler.signalAt(clock.millis() + leaseTtl.toMillis(), 0, id -> abort.run());
                 abort = this::finish;
-                authorize(this::onAuthorized);
+
+                if (binding.guarded(entry.agent, A2aOperation.AGENT_CARD_METHOD))
+                {
+                    authorize(this::onAuthorized);
+                }
+                else
+                {
+                    onAuthorized(GuardHandler.NOT_AUTHORIZED);
+                }
             }
             else
             {

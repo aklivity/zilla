@@ -1133,4 +1133,52 @@ public class A2aServerIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("server.operation.guard.yaml")
+    @Specification({
+        "${net}/get.task.operation.forbidden/client"})
+    public void shouldRejectGetTaskOperationForbidden() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.operation.guard.yaml")
+    @Specification({
+        "${net}/send.message.operation.guarded/client",
+        "${app}/send.message.operation.guarded/server"})
+    public void shouldSendMessageOperationGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.operation.card.guard.yaml")
+    @Specification({
+        "${net}/get.agent.card.operation.unauthorized/client"})
+    public void shouldRejectGetAgentCardOperationUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.operation.card.guard.yaml")
+    @Specification({
+        "${net}/get.agent.card.operation.guarded/client",
+        "${app}/get.agent.card.operation.guarded/server"})
+    public void shouldGetAgentCardOperationGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.operation.guard.yaml")
+    @Specification({
+        "${net}/get.agent.card.operations.restricted/client",
+        "${app}/get.agent.card.operations/server"})
+    public void shouldGetAgentCardOperationsRestricted() throws Exception
+    {
+        k3po.finish();
+    }
 }

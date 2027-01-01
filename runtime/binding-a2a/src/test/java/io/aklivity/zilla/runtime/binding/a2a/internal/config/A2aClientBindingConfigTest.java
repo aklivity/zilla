@@ -92,12 +92,13 @@ public class A2aClientBindingConfigTest
     }
 
     @Test
-    public void shouldResolveFirstAuthorizedAgentRoute()
+    public void shouldResolveFirstAuthorizedOperationRoute()
     {
         final A2aClientBindingConfig binding = guarded();
 
-        assertThat(binding.resolve(AUTHORIZED).id, equalTo(12L));
-        assertThat(binding.resolve(0L).id, equalTo(12L));
+        assertThat(binding.resolve("SendStreamingMessage", AUTHORIZED).id, equalTo(11L));
+        assertThat(binding.resolve("SendStreamingMessage", 0L).id, equalTo(12L));
+        assertThat(binding.resolve("SendMessage", AUTHORIZED).id, equalTo(12L));
     }
 
     @Test
@@ -119,35 +120,54 @@ public class A2aClientBindingConfigTest
 
         final A2aClientBindingConfig binding = new A2aClientBindingConfig(config, context);
 
-        assertThat(binding.resolve(0L), nullValue());
-        assertThat(binding.resolve(AUTHORIZED), org.hamcrest.Matchers.notNullValue());
+        assertThat(binding.resolve("SendMessage", 0L), nullValue());
+        assertThat(binding.resolve("SendMessage", AUTHORIZED), org.hamcrest.Matchers.notNullValue());
     }
 
     @Test
-    public void shouldDescribeRolesOfSkills()
+    public void shouldDescribeRolesOfOperations()
     {
         final A2aClientBindingConfig binding = guarded();
 
-        assertThat(binding.rolesOf("forecast"), contains("agents:forecast"));
-        assertThat(binding.rolesOf("weather"), empty());
+        assertThat(binding.rolesOf("SendStreamingMessage"), contains("agents:forecast"));
+        assertThat(binding.rolesOf("SendMessage"), empty());
     }
 
     @Test
-    public void shouldDenyWhenEverySkillRestrictedAndNoneSatisfied()
+    public void shouldFallThroughToUnguardedRoute()
     {
         final A2aClientBindingConfig binding = guarded();
 
-        assertThat(binding.deniedRoles(List.of("forecast"), 0L), contains("agents:forecast"));
-        assertThat(binding.deniedRoles(List.of("forecast"), AUTHORIZED), empty());
+        assertThat(binding.permits("SendStreamingMessage", 0L), equalTo(true));
+        assertThat(binding.routes("SendStreamingMessage"), equalTo(true));
     }
 
     @Test
-    public void shouldNotDenyWhenSomeSkillUnrestricted()
+    public void shouldDenyOperationsWhenNoRouteAuthorized()
     {
-        final A2aClientBindingConfig binding = guarded();
+        final BindingConfig config = A2aBindingConfig.builder()
+            .namespace("test")
+            .name("app0")
+            .kind(KindConfig.CLIENT)
+            .route()
+                .exit("net0")
+                .when()
+                    .operation(List.of("GetAgentCard"))
+                    .build()
+                .guarded()
+                    .name("test0")
+                    .role("agents:all")
+                    .build()
+                .build()
+            .build();
+        config.routes.get(0).authorized = (authorization, identity) -> authorization == AUTHORIZED;
 
-        assertThat(binding.deniedRoles(List.of("forecast", "weather"), 0L), empty());
-        assertThat(binding.deniedRoles(List.of(), 0L), empty());
+        final A2aClientBindingConfig binding = new A2aClientBindingConfig(config, context);
+
+        assertThat(binding.permits("GetAgentCard", 0L), equalTo(false));
+        assertThat(binding.permits("GetAgentCard", AUTHORIZED), equalTo(true));
+        assertThat(binding.routes("GetAgentCard"), equalTo(true));
+        assertThat(binding.routes("SendMessage"), equalTo(false));
     }
 
     private A2aClientBindingConfig guarded()
@@ -162,7 +182,7 @@ public class A2aClientBindingConfigTest
             .route()
                 .exit("net0")
                 .when()
-                    .skill(List.of("forecast"))
+                    .operation(List.of("SendStreamingMessage"))
                     .build()
                 .guarded()
                     .name("test0")

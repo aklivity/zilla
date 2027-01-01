@@ -1403,4 +1403,49 @@ public class NetworkIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Specification({
+        "${net}/get.task.operation.forbidden/client",
+        "${net}/get.task.operation.forbidden/server"})
+    public void shouldGetTaskOperationForbidden() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/send.message.operation.guarded/client",
+        "${net}/send.message.operation.guarded/server"})
+    public void shouldSendMessageOperationGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/get.agent.card.operation.unauthorized/client",
+        "${net}/get.agent.card.operation.unauthorized/server"})
+    public void shouldGetAgentCardOperationUnauthorized() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/get.agent.card.operation.guarded/client",
+        "${net}/get.agent.card.operation.guarded/server"})
+    public void shouldGetAgentCardOperationGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${net}/get.agent.card.operations.restricted/client",
+        "${net}/get.agent.card.operations.restricted/server"})
+    public void shouldGetAgentCardOperationsRestricted() throws Exception
+    {
+        k3po.finish();
+    }
 }

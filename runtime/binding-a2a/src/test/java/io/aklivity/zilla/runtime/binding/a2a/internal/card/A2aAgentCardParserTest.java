@@ -16,7 +16,6 @@ package io.aklivity.zilla.runtime.binding.a2a.internal.card;
 
 import static java.nio.charset.StandardCharsets.UTF_8;
 import static org.hamcrest.MatcherAssert.assertThat;
-import static org.hamcrest.Matchers.contains;
 import static org.hamcrest.Matchers.equalTo;
 import static org.hamcrest.Matchers.hasSize;
 import static org.hamcrest.Matchers.is;
@@ -41,7 +40,6 @@ public class A2aAgentCardParserTest
             "\"tenant\":\"acme\"},{\"url\":\"http://localhost:8082/a2a\",\"protocolBinding\":\"jsonrpc\"}]," +
             "\"skills\":[{\"id\":\"weather\",\"tags\":[\"a\"]},{\"id\":\"forecast\"}]}");
 
-        assertThat(card.skills, contains("weather", "forecast"));
         assertThat(card.interfaces, hasSize(3));
         assertThat(card.offersJsonRpc(), is(true));
 

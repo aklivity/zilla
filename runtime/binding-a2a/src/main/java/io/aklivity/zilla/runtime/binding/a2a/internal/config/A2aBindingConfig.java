@@ -102,12 +102,36 @@ public final class A2aBindingConfig
     }
 
     public A2aRouteConfig resolve(
+        String operation,
         long authorization)
     {
         return routes.stream()
-            .filter(r -> r.authorized(authorization))
+            .filter(r -> r.matches(operation) && r.authorized(authorization))
             .findFirst()
             .orElse(null);
+    }
+
+    public boolean routes(
+        String operation)
+    {
+        return routes.stream().anyMatch(r -> r.matches(operation));
+    }
+
+    public boolean permits(
+        String operation,
+        long authorization)
+    {
+        return resolve(operation, authorization) != null;
+    }
+
+    public List<String> rolesOf(
+        String operation)
+    {
+        return routes.stream()
+            .filter(r -> r.matches(operation))
+            .findFirst()
+            .map(r -> r.roles)
+            .orElse(List.of());
     }
 
     public A2aAuthorizationResult authorize(

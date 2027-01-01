@@ -34,6 +34,7 @@ public final class A2aProxyRouteConfig
     public final List<String> roles;
     public final List<Long> guardIds;
 
+    private final List<Condition> conditions;
     private final LongObjectPredicate<UnaryOperator<String>> authorized;
 
     public A2aProxyRouteConfig(
@@ -45,6 +46,12 @@ public final class A2aProxyRouteConfig
             .filter(c -> c.agent != null)
             .flatMap(c -> c.agent.stream())
             .collect(toCollection(LinkedHashSet::new));
+        this.conditions = route.when.stream()
+            .map(A2aConditionConfig.class::cast)
+            .map(c -> new Condition(
+                c.agent != null ? Set.copyOf(c.agent) : Set.of(),
+                c.operation != null ? Set.copyOf(c.operation) : Set.of()))
+            .collect(toList());
         this.roles = route.guarded.stream()
             .flatMap(g -> g.roles.stream())
             .distinct()
@@ -56,14 +63,28 @@ public final class A2aProxyRouteConfig
     }
 
     public boolean matches(
-        String agent)
+        String agent,
+        String operation)
     {
-        return agents.isEmpty() || agent != null && agents.contains(agent);
+        return conditions.isEmpty() || conditions.stream().anyMatch(c -> c.matches(agent, operation));
     }
 
     public boolean authorized(
         long authorization)
     {
         return authorized.test(authorization, identity());
+    }
+
+    private record Condition(
+        Set<String> agents,
+        Set<String> operations)
+    {
+        private boolean matches(
+            String agent,
+            String operation)
+        {
+            return (agents.isEmpty() || agent != null && agents.contains(agent)) &&
+                (operations.isEmpty() || operations.contains(operation));
+        }
     }
 }

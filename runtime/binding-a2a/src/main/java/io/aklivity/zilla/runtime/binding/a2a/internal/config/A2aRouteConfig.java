@@ -15,15 +15,23 @@
 package io.aklivity.zilla.runtime.binding.a2a.internal.config;
 
 import static java.util.function.UnaryOperator.identity;
+import static java.util.stream.Collectors.toCollection;
+import static java.util.stream.Collectors.toList;
 
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
 import java.util.function.UnaryOperator;
 
+import io.aklivity.zilla.config.binding.a2a.A2aConditionConfig;
 import io.aklivity.zilla.config.engine.RouteConfig;
 import io.aklivity.zilla.runtime.common.lang.util.function.LongObjectPredicate;
 
 public final class A2aRouteConfig
 {
     public final long id;
+    public final Set<String> operations;
+    public final List<String> roles;
 
     private final LongObjectPredicate<UnaryOperator<String>> authorized;
 
@@ -31,7 +39,22 @@ public final class A2aRouteConfig
         RouteConfig route)
     {
         this.id = route.id;
+        this.operations = route.when.stream()
+            .map(A2aConditionConfig.class::cast)
+            .filter(c -> c.operation != null)
+            .flatMap(c -> c.operation.stream())
+            .collect(toCollection(LinkedHashSet::new));
+        this.roles = route.guarded.stream()
+            .flatMap(g -> g.roles.stream())
+            .distinct()
+            .collect(toList());
         this.authorized = route.authorized;
+    }
+
+    public boolean matches(
+        String operation)
+    {
+        return operations.isEmpty() || operations.contains(operation);
     }
 
     public boolean authorized(
