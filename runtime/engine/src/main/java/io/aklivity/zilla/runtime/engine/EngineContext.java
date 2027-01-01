@@ -308,6 +308,21 @@ public interface EngineContext
     long supplyAuthorizedId();
 
     /**
+     * Allocates a new authorization context id issued by the given guard, so that the guard
+     * can later be resolved from the id with {@link #supplyGuardByAuthorization(long)}.
+     * <p>
+     * The guard is recorded only for the lifetime of its configuration: once the guard is
+     * removed, ids it issued no longer resolve to any guard, and never resolve to a different
+     * guard, including one added later.
+     * </p>
+     *
+     * @param guardId  the id of the guard issuing the authorization
+     * @return a new authorized context id issued by the guard
+     */
+    long supplyAuthorizedId(
+        long guardId);
+
+    /**
      * Returns a fresh affinity value, distinct on every call, for pinning purposes that need
      * a new value each time rather than a stable identity (e.g. picking among several pooled
      * connections for parallel requests). Always resolves to this worker: unlike a value
@@ -658,6 +673,21 @@ public interface EngineContext
      */
     GuardHandler supplyGuard(
         long guardId);
+
+    /**
+     * Returns the {@link GuardHandler} that issued the given authorization, when it was
+     * issued by {@link #supplyAuthorizedId(long)}, including by another worker.
+     * <p>
+     * The handler returned is this worker's handler for the issuing guard.
+     * </p>
+     *
+     * @param authorization  the authorization context id
+     * @return the guard handler, or {@code null} if the authorization is
+     *         {@link GuardHandler#NOT_AUTHORIZED}, {@link GuardHandler#NEEDS_PREAUTHORIZE},
+     *         was not issued with a guard id, or its guard is no longer configured
+     */
+    GuardHandler supplyGuardByAuthorization(
+        long authorization);
 
     /**
      * Returns the {@link StoreHandler} for the given store id, previously registered via

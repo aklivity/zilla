@@ -655,6 +655,17 @@ public class JwtGuardIT
     }
 
     @Test
+    @Configuration("authorize.session.resolved.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResolveGuardOfAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("authorize.session.unknown.yaml")
     @Specification({
         "${net}/handshake.authorized/client",

@@ -26,7 +26,6 @@ import io.aklivity.zilla.runtime.engine.guard.GuardContext;
 public class InlineGuardContext implements GuardContext
 {
     private final Long2ObjectHashMap<InlineGuardHandler> handlersById;
-    private final LongSupplier supplyAuthorizedId;
     private final EngineContext context;
 
     InlineGuardContext(
@@ -34,7 +33,6 @@ public class InlineGuardContext implements GuardContext
     {
         this.handlersById = new Long2ObjectHashMap<>();
         this.context = context;
-        this.supplyAuthorizedId = context::supplyAuthorizedId;
     }
 
     @Override
@@ -44,6 +42,7 @@ public class InlineGuardContext implements GuardContext
         InlineOptionsConfig options = guard.options instanceof InlineOptionsConfig
             ? (InlineOptionsConfig) guard.options
             : null;
+        LongSupplier supplyAuthorizedId = () -> context.supplyAuthorizedId(guard.id);
         InlineGuardHandler handler = new InlineGuardHandler(supplyAuthorizedId, options, context::dispatch);
         handlersById.put(guard.id, handler);
         return handler;

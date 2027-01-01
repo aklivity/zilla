@@ -65,6 +65,16 @@ public class InlineIT
     }
 
     @Test
+    @Configuration("resolved.yaml")
+    @Specification({
+        "${net}/handshake/client",
+        "${app}/handshake.authorized/server" })
+    public void shouldResolveGuardOfAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     public void shouldVerifyIdentityAndRolesWhenAllowAccess() throws Exception
     {
         InlineGuardHandler guard = new InlineGuardHandler(new MutableLong(1L)::getAndIncrement, null, Runnable::run);

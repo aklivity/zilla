@@ -20,6 +20,7 @@ import static java.util.function.Function.identity;
 import static org.junit.Assert.assertEquals;
 import static org.junit.Assert.assertFalse;
 import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.anyLong;
 import static org.mockito.Mockito.mock;
 import static org.mockito.Mockito.when;
 
@@ -56,7 +57,7 @@ public class X509GuardTest
     {
         engine = mock(EngineContext.class);
         when(engine.index()).thenReturn(0);
-        when(engine.supplyAuthorizedId()).thenReturn(1L);
+        when(engine.supplyAuthorizedId(anyLong())).thenReturn(1L);
         when(engine.clock()).thenReturn(mock(Clock.class));
         when(engine.supplyEventWriter()).thenReturn(mock(MessageConsumer.class));
     }

@@ -812,6 +812,7 @@ public final class TestBindingOptionsConfigAdapter extends ConfigAdapter<Options
             reauthorizations,
             session.containsKey("routeIdentity") ? session.getString("routeIdentity") : null,
             routeAttributes,
-            session.getBoolean("unknown", false));
+            session.getBoolean("unknown", false),
+            session.containsKey("resolved") ? session.getBoolean("resolved") : null);
     }
 }

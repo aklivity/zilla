@@ -61,6 +61,7 @@ public class EngineRegistryTest
             name -> null,
             type -> null,
             type -> null,
+            new GuardIndex(new GuardNumbers()),
             String::hashCode,
             EngineRegistryTest::noop,
             EngineRegistryTest::noop,

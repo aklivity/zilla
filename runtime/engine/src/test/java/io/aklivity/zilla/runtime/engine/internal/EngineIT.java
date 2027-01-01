@@ -823,6 +823,51 @@ public class EngineIT
     }
 
     @Test
+    @Configuration("server.guard.resolve.first.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResolveFirstOfManyGuardsByAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guard.resolve.second.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResolveSecondOfManyGuardsByAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guard.resolve.second.yaml")
+    @Configure(name = "zilla.engine.workers", value = "2")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldResolveGuardByAuthorizationWithManyWorkers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("server.guard.resolve.unknown.yaml")
+    @Specification({
+        "${net}/handshake.authorized/client",
+        "${app}/handshake.authorized/server"
+    })
+    public void shouldNotResolveGuardOfUnissuedAuthorization() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("server.binding.authorization.inherit.yaml")
     @Specification({
         "${net}/handshake/client",

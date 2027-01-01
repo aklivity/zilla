@@ -1172,6 +1172,13 @@ final class TestBindingFactory implements BindingHandler
                 asserted &= assertUnknownSession(authorization + 1L) && assertUnknownSession(~authorization);
             }
 
+            if (resources.session.resolved != null)
+            {
+                asserted &= resources.session.resolved
+                    ? context.supplyGuardByAuthorization(authorization) == resources.guard
+                    : assertUnresolved();
+            }
+
             return asserted;
         }
 
@@ -1216,6 +1223,13 @@ final class TestBindingFactory implements BindingHandler
             }
 
             return asserted;
+        }
+
+        private boolean assertUnresolved()
+        {
+            return context.supplyGuardByAuthorization(NOT_AUTHORIZED) == null &&
+                context.supplyGuardByAuthorization(NEEDS_PREAUTHORIZE) == null &&
+                context.supplyGuardByAuthorization(~authorization) == null;
         }
 
         private boolean assertUnknownSession(

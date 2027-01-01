@@ -27,7 +27,6 @@ import io.aklivity.zilla.runtime.engine.guard.GuardContext;
 final class X509GuardContext implements GuardContext
 {
     private final Long2ObjectHashMap<X509GuardHandler> handlersById;
-    private final LongSupplier supplyAuthorizedId;
     private final EngineContext context;
 
     X509GuardContext(
@@ -36,7 +35,6 @@ final class X509GuardContext implements GuardContext
     {
         this.handlersById = new Long2ObjectHashMap<>();
         this.context = context;
-        this.supplyAuthorizedId = context::supplyAuthorizedId;
     }
 
     @Override
@@ -44,6 +42,7 @@ final class X509GuardContext implements GuardContext
         GuardConfig guard)
     {
         X509OptionsConfig options = (X509OptionsConfig) guard.options;
+        LongSupplier supplyAuthorizedId = () -> context.supplyAuthorizedId(guard.id);
         X509GuardHandler handler = new X509GuardHandler(options, context, supplyAuthorizedId);
         handlersById.put(guard.id, handler);
         return handler;

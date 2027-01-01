@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.engine.test.internal.model;
 
+import static io.aklivity.zilla.runtime.engine.internal.registry.GuardIndex.MASK_GUARD_NUMBER;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasFin;
 import static io.aklivity.zilla.runtime.engine.util.Flags.hasInit;
 import static java.nio.charset.StandardCharsets.UTF_8;
@@ -365,7 +366,7 @@ final class TestModelPipeline implements ModelPipeline
         if (status == ModelStatus.COMPLETE)
         {
             final Long expectedAuthorization = handler.nextTransformAuthorization();
-            if (expectedAuthorization != null && authorization != expectedAuthorization)
+            if (expectedAuthorization != null && (authorization & ~MASK_GUARD_NUMBER) != expectedAuthorization)
             {
                 status = ModelStatus.REJECTED;
             }
