@@ -93,6 +93,15 @@ public class GroupIT
 
     @Test
     @Specification({
+        "${net}/coordinator.not.available.on.join.group/client",
+        "${net}/coordinator.not.available.on.join.group/server"})
+    public void shouldHandleCoordinatorNotAvailableOnJoinGroupError() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/coordinator.reject.invalid.consumer/client",
         "${net}/coordinator.reject.invalid.consumer/server"})
     public void shouldHRejectInvalidConsumer() throws Exception
