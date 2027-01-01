@@ -618,7 +618,7 @@ public final class McpProxyCacheHydrater
         }
     }
 
-    // McpScopeFilter's streaming admission check requires each item's "name" key to arrive first
+    // McpEagerFilter's streaming eager/cold check requires each item's "name" key to arrive first
     // (see its class-level contract); south bindings are free to order their own fields however they
     // like -- e.g. many resources put "uri" before "name" -- so every cached item is reordered here,
     // regardless of whether this route also has its own scopes to merge in via injectToolScopes

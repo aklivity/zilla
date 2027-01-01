@@ -34,8 +34,7 @@ import io.aklivity.zilla.runtime.common.json.view.JsonStringView;
  * operator-configured eager policy. A cold item is either annotated with a synthetic
  * {@code "defer_loading":true} member (when {@code omitCold} is {@code false}, so it remains discoverable
  * in the response) or dropped entirely (when {@code omitCold} is {@code true}, so it is reachable only via
- * a companion search tool). Assumes {@code name} is the first member of each item object, matching
- * {@link McpScopeFilter}.
+ * a companion search tool). Assumes {@code name} is the first member of each item object.
  */
 public final class McpEagerFilter implements JsonTransform
 {

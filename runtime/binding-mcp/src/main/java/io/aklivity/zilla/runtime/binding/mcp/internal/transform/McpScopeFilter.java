@@ -15,6 +15,7 @@
 package io.aklivity.zilla.runtime.binding.mcp.internal.transform;
 
 import java.math.BigDecimal;
+import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiPredicate;
@@ -33,6 +34,8 @@ import io.aklivity.zilla.runtime.common.json.view.JsonStringView;
 
 public final class McpScopeFilter implements JsonTransform
 {
+    private static final String NAME_KEY = "name";
+
     @FunctionalInterface
     private interface State
     {
@@ -45,9 +48,10 @@ public final class McpScopeFilter implements JsonTransform
     private String arrayKey;
     private Map<CharSequence, List<String>> scopesByName;
     private BiPredicate<CharSequence, List<String>> admits;
-    private final KeySource keySource = new KeySource();
-    private final Control mediator = new Control();
-    private final Control inject = new Control(true);
+    private final Mediator mediator = new Mediator();
+    private final Replay replay = new Replay();
+    private final List<JsonEvent> pendingEvents = new ArrayList<>();
+    private final List<String> pendingTexts = new ArrayList<>();
 
     private final State outer = this::onOuter;
     private final State items = this::onItems;
@@ -60,6 +64,7 @@ public final class McpScopeFilter implements JsonTransform
     private int itemDepth;
     private boolean itemsArmed;
     private boolean nameArmed;
+    private int replayed;
 
     public void init(
         String arrayKey,
@@ -80,6 +85,7 @@ public final class McpScopeFilter implements JsonTransform
         itemDepth = 0;
         itemsArmed = false;
         nameArmed = false;
+        clearPending();
     }
 
     @Override
@@ -91,6 +97,32 @@ public final class McpScopeFilter implements JsonTransform
     {
         mediator.delegate = control;
         return state.apply(source, event, sink);
+    }
+
+    @Override
+    public Status resume(
+        JsonController control,
+        JsonSource source,
+        JsonEvent event,
+        JsonSink sink)
+    {
+        mediator.delegate = control;
+
+        Status status;
+        if (replayed < pendingEvents.size())
+        {
+            status = sink.resume(replay, replay, pendingEvents.get(replayed));
+            if (status == Status.ADVANCED)
+            {
+                replayed++;
+                status = replayItem(source, event, sink);
+            }
+        }
+        else
+        {
+            status = sink.resume(mediator, source, event);
+        }
+        return status;
     }
 
     @Override
@@ -160,7 +192,7 @@ public final class McpScopeFilter implements JsonTransform
             itemDepth = 1;
             nameArmed = false;
             state = pending;
-            status = Status.ADVANCED;
+            status = retain(event, null);
             break;
         case END_ARRAY:
             state = outer;
@@ -173,7 +205,8 @@ public final class McpScopeFilter implements JsonTransform
         return status;
     }
 
-    // inside an item whose admission is undecided: swallow events until the name value is seen
+    // inside an item whose admission is undecided: retain events until the name value is seen; an item that
+    // ends without one cannot be checked against its scopes, so it is dropped
     private Status onPending(
         JsonSource source,
         JsonEvent event,
@@ -185,48 +218,50 @@ public final class McpScopeFilter implements JsonTransform
         case START_OBJECT:
         case START_ARRAY:
             itemDepth++;
-            status = sink.transform(mediator, source, event);
+            status = retain(event, null);
             break;
         case END_OBJECT:
             itemDepth--;
-            status = sink.transform(mediator, source, event);
             if (itemDepth == 0)
             {
+                clearPending();
                 state = items;
+                status = Status.ADVANCED;
+            }
+            else
+            {
+                status = retain(event, null);
             }
             break;
         case END_ARRAY:
             itemDepth--;
-            status = sink.transform(mediator, source, event);
+            status = retain(event, null);
             break;
         case KEY_NAME:
-            if (itemDepth == 1)
-            {
-                status = onNameKey(source);
-            }
-            else
-            {
-                status = sink.transform(mediator, source, event);
-            }
+            nameArmed = NAME_KEY.contentEquals(source.getStringView());
+            status = retain(event, nameArmed ? NAME_KEY : source.getString());
             break;
         case VALUE_STRING:
-            if (nameArmed && source.deferredBytes())
+            if (source.deferredBytes())
             {
-                // admits.test()/scopesByName.get() need the whole name value; decline the fragment so the
-                // source accumulates it whole and re-presents it complete on a later window, then resolve
-                // once total.
+                // admits.test()/scopesByName.get() need the whole name value, and a retained value is replayed
+                // whole; decline the fragment so the source accumulates it whole and re-presents it complete
+                // on a later window.
                 mediator.delegate.consumed(0);
                 status = Status.STARVED;
             }
             else
             {
-                status = nameArmed
+                status = nameArmed && itemDepth == 1
                     ? resolveItem(source, event, sink)
-                    : sink.transform(mediator, source, event);
+                    : retain(event, source.getString());
             }
             break;
+        case VALUE_NUMBER:
+            status = retain(event, source.getString());
+            break;
         default:
-            status = Status.ADVANCED;
+            status = retain(event, null);
             break;
         }
         return status;
@@ -288,11 +323,20 @@ public final class McpScopeFilter implements JsonTransform
         return Status.ADVANCED;
     }
 
-    private Status onNameKey(
-        JsonSource source)
+    private Status retain(
+        JsonEvent event,
+        String text)
     {
-        nameArmed = "name".contentEquals(source.getStringView());
+        pendingEvents.add(event);
+        pendingTexts.add(text);
         return Status.ADVANCED;
+    }
+
+    private void clearPending()
+    {
+        pendingEvents.clear();
+        pendingTexts.clear();
+        replayed = 0;
     }
 
     private Status resolveItem(
@@ -308,43 +352,45 @@ public final class McpScopeFilter implements JsonTransform
         Status status;
         if (scopes != null && !admits.test(name, scopes))
         {
+            clearPending();
             state = skipping;
             status = Status.ADVANCED;
         }
         else
         {
-            // re-emit the elided object start and name key as synthetic events carrying no source bytes,
-            // then resume the real name value through the byte-tracking mediator
-            status = sink.transform(inject, source, JsonEvent.START_OBJECT);
-            if (status == Status.ADVANCED)
-            {
-                status = sink.transform(inject, keySource.with("name"), JsonEvent.KEY_NAME);
-            }
-            if (status == Status.ADVANCED)
-            {
-                status = sink.transform(mediator, source, event);
-            }
             state = copying;
+            status = replayItem(source, event, sink);
         }
         return status;
     }
 
-    private static final class Control implements JsonController
+    // emits the retained events, which carry no source bytes, then the real name value through the byte-tracking
+    // mediator; an event the sink suspends on stays current until resume() completes it
+    private Status replayItem(
+        JsonSource source,
+        JsonEvent event,
+        JsonSink sink)
     {
-        private final boolean synthetic;
+        Status status = Status.ADVANCED;
+        while (status == Status.ADVANCED && replayed < pendingEvents.size())
+        {
+            status = sink.transform(replay, replay.with(pendingTexts.get(replayed)), pendingEvents.get(replayed));
+            if (status == Status.ADVANCED)
+            {
+                replayed++;
+            }
+        }
+        if (status == Status.ADVANCED)
+        {
+            clearPending();
+            status = sink.transform(mediator, source, event);
+        }
+        return status;
+    }
 
+    private static final class Mediator implements JsonController
+    {
         private JsonController delegate;
-
-        private Control()
-        {
-            this(false);
-        }
-
-        private Control(
-            boolean synthetic)
-        {
-            this.synthetic = synthetic;
-        }
 
         @Override
         public void segmentable()
@@ -360,36 +406,47 @@ public final class McpScopeFilter implements JsonTransform
         public void consumed(
             int sourceBytes)
         {
-            if (!synthetic)
-            {
-                delegate.consumed(sourceBytes);
-            }
+            delegate.consumed(sourceBytes);
         }
     }
 
-    private static final class KeySource implements JsonSource
+    // presents a retained event downstream, consumed() advancing past the text already written so that a
+    // suspended write resumes from the remainder
+    private static final class Replay implements JsonSource, JsonController
     {
         private final JsonStringView.Decoded decoded = new JsonStringView.Decoded();
 
-        private CharSequence key;
+        private String text;
 
-        private KeySource with(
-            CharSequence key)
+        private Replay with(
+            String text)
         {
-            this.key = key;
+            this.text = text;
             return this;
+        }
+
+        @Override
+        public void segmentable()
+        {
+        }
+
+        @Override
+        public void consumed(
+            int sourceBytes)
+        {
+            text = text.substring(sourceBytes);
         }
 
         @Override
         public String getString()
         {
-            return key == null ? null : key.toString();
+            return text;
         }
 
         @Override
         public JsonStringView getStringView()
         {
-            return decoded.wrap(key);
+            return decoded.wrap(text);
         }
 
         @Override

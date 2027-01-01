@@ -19,9 +19,9 @@ import static org.junit.Assert.assertEquals;
 
 import java.util.List;
 import java.util.Map;
+import java.util.TreeMap;
 import java.util.function.BiPredicate;
 
-import org.junit.Ignore;
 import org.junit.Test;
 
 import io.aklivity.zilla.runtime.common.agrona.buffer.MutableDirectBufferEx;
@@ -30,11 +30,13 @@ import io.aklivity.zilla.runtime.common.json.JsonEx;
 import io.aklivity.zilla.runtime.common.json.JsonGeneratorEx;
 import io.aklivity.zilla.runtime.common.json.JsonPipeline;
 import io.aklivity.zilla.runtime.common.json.JsonPipeline.Status;
+import io.aklivity.zilla.runtime.common.json.JsonPipelineResult;
 import io.aklivity.zilla.runtime.common.json.JsonSink;
 
 public class McpScopeFilterTest
 {
     private static final BiPredicate<CharSequence, List<String>> ADMIT_ALL = (name, scopes) -> true;
+    private static final BiPredicate<CharSequence, List<String>> REJECT_ALL = (name, scopes) -> false;
 
     @Test
     public void shouldArmOnArrayKeyThatFragmentsAcrossInputWindows()
@@ -125,9 +127,6 @@ public class McpScopeFilterTest
     }
 
     @Test
-    @Ignore("onPending forwards container/scalar fields preceding \"name\" instead of buffering them for " +
-        "replay, corrupting admitted items whose upstream shape puts \"uri\" (or anything else) before " +
-        "\"name\" -- https://github.com/aklivity/zilla/issues/2073")
     public void shouldPreserveFieldsPrecedingNameKey()
     {
         // a real upstream MCP resource commonly orders "uri" before "name" (unlike Zilla's own
@@ -141,7 +140,6 @@ public class McpScopeFilterTest
     }
 
     @Test
-    @Ignore("see https://github.com/aklivity/zilla/issues/2073")
     public void shouldPreserveFieldsPrecedingNameKeyAcrossMultipleItems()
     {
         // the uri-before-name shape repeated across several unguarded items followed by a guarded,
@@ -157,6 +155,124 @@ public class McpScopeFilterTest
             "mimeType":"application/json","securitySchemes":[{"type":"oauth2","scopes":["petstore:tools"]}]}\
             ]}""";
         assertEquals(json, filterWindowed("resources", scopesByName, ADMIT_ALL, json, json.length()));
+    }
+
+    @Test
+    public void shouldPreserveFieldsOfEveryTypePrecedingNameKey()
+    {
+        String json = """
+            {"tools":[{"title":"say \\"hi\\"\\n","empty":"","size":12.50,"hidden":false,"pinned":true,"icon":null,\
+            "annotations":{"name":"nested","tags":["a",["b"],{}],"hints":{"priority":1}},\
+            "name":"alpha","x":1}]}""";
+        assertEquals(json, filterWindowed("tools", Map.of(), ADMIT_ALL, json, json.length()));
+    }
+
+    @Test
+    public void shouldPreserveFieldsPrecedingNameKeyAtEveryInputWindow()
+    {
+        String json = """
+            {"resources":[\
+            {"uri":"everything+demo://resource/architecture.md","size":1024,"annotations":{"audience":["user"]},\
+            "name":"architecture.md","mimeType":"text/markdown"},\
+            {"uri":"petstore+/pets/featured","name":"featured_pets","description":"Featured pets"}]}""";
+        for (int window = 1; window <= json.length(); window++)
+        {
+            assertEquals("window " + window, json, filterWindowed("resources", Map.of(), ADMIT_ALL, json, window));
+        }
+    }
+
+    @Test
+    public void shouldPreserveFieldsPrecedingNameKeyAtEveryOutputWindow()
+    {
+        // the bounded output fills partway through replaying the fields that precede "name", so the replay
+        // must pick up from where it suspended without dropping or repeating anything
+        String json = """
+            {"resources":[\
+            {"uri":"everything+demo://resource/architecture.md","size":1024,"annotations":{"audience":["user"]},\
+            "name":"architecture.md","mimeType":"text/markdown"},\
+            {"uri":"petstore+/pets/featured","name":"featured_pets","description":"Featured pets"}]}""";
+        for (int window = 24; window <= json.length(); window++)
+        {
+            assertEquals("window " + window, json, filterBounded("resources", Map.of(), ADMIT_ALL, json, window));
+        }
+    }
+
+    @Test
+    public void shouldExcludeFieldsPrecedingNameKeyOfRejectedItem()
+    {
+        Map<CharSequence, List<String>> scopesByName = new TreeMap<>(CharSequence::compare);
+        scopesByName.put("featured_pets", List.of("petstore:tools"));
+        String json = """
+            {"resources":[\
+            {"uri":"everything+demo://resource/architecture.md","name":"architecture.md"},\
+            {"uri":"petstore+/pets/featured","annotations":{"audience":["user"]},"name":"featured_pets",\
+            "securitySchemes":[{"type":"oauth2","scopes":["petstore:tools"]}]},\
+            {"uri":"everything+demo://resource/extension.md","name":"extension.md"}]}""";
+        String expected = """
+            {"resources":[\
+            {"uri":"everything+demo://resource/architecture.md","name":"architecture.md"},\
+            {"uri":"everything+demo://resource/extension.md","name":"extension.md"}]}""";
+        for (int window = 1; window <= json.length(); window++)
+        {
+            assertEquals("window " + window, expected,
+                filterWindowed("resources", scopesByName, REJECT_ALL, json, window));
+        }
+    }
+
+    @Test
+    public void shouldNotResolveNestedNamePrecedingNameKey()
+    {
+        Map<CharSequence, List<String>> scopesByName = new TreeMap<>(CharSequence::compare);
+        scopesByName.put("guarded", List.of("petstore:tools"));
+        String json = """
+            {"tools":[{"annotations":{"name":"guarded"},"name":"open"},{"annotations":{"name":"open"},"name":"guarded"}]}""";
+        String expected = """
+            {"tools":[{"annotations":{"name":"guarded"},"name":"open"}]}""";
+        assertEquals(expected, filterWindowed("tools", scopesByName, REJECT_ALL, json, json.length()));
+    }
+
+    @Test
+    public void shouldExcludeItemWithoutNameValue()
+    {
+        String json = """
+            {"tools":[{"title":"none"},{"name":["listed"],"title":"array"},{"name":{"name":"nested"},"title":"object"},{},\
+            {"title":"Alpha","name":"alpha"}]}""";
+        String expected = """
+            {"tools":[{"title":"Alpha","name":"alpha"}]}""";
+        assertEquals(expected, filterWindowed("tools", Map.of(), ADMIT_ALL, json, json.length()));
+    }
+
+    private static String filterBounded(
+        String arrayKey,
+        Map<CharSequence, List<String>> scopesByName,
+        BiPredicate<CharSequence, List<String>> admits,
+        String input,
+        int window)
+    {
+        McpScopeFilter filter = new McpScopeFilter();
+        filter.init(arrayKey, scopesByName, admits);
+
+        JsonPipeline pipeline = JsonEx.stream(JsonEx.createParser())
+            .transform(filter)
+            .into(JsonEx.createGenerator());
+        pipeline.reset();
+
+        byte[] msg = input.getBytes(UTF_8);
+        MutableDirectBufferEx source = new UnsafeBufferEx(msg);
+        MutableDirectBufferEx target = new UnsafeBufferEx(new byte[window]);
+        StringBuilder output = new StringBuilder();
+        Status status = Status.SUSPENDED;
+        int guard = 0;
+        while (status == Status.SUSPENDED && guard++ < 10_000)
+        {
+            JsonPipelineResult result = pipeline.transform(source, 0, msg.length, true, target, 0, window);
+            status = result.status();
+            byte[] out = new byte[result.produced()];
+            target.getBytes(0, out);
+            output.append(new String(out, UTF_8));
+        }
+        assertEquals(Status.COMPLETED, status);
+        return output.toString();
     }
 
     private static String filterWindowed(
