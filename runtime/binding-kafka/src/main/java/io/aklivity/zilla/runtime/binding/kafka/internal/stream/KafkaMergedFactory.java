@@ -55,6 +55,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.Array32FW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.ArrayFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.Flyweight;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaAckMode;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaAckModeFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaCapabilities;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaConditionFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.KafkaConfigFW;
@@ -96,6 +97,7 @@ import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMerged
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMergedProduceFlushExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaMetaDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaOffsetFetchDataExFW;
+import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaProduceDataExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaProduceFlushExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaResetExFW;
 import io.aklivity.zilla.runtime.binding.kafka.internal.types.stream.KafkaTopicPartitionFW;
@@ -3933,8 +3935,12 @@ public final class KafkaMergedFactory implements BindingHandler
     {
         private final int partitionId;
         private final KafkaMergedStream merged;
+        private final Consumer<KafkaAckModeFW.Builder> produceAckMode;
+        private final Consumer<KafkaProduceDataExFW.Builder> produceInitial = this::buildProduceInitial;
+        private final Consumer<KafkaProduceDataExFW.Builder> produceFinal = this::buildProduceFinal;
 
         private int leaderId;
+        private KafkaMergedProduceDataExFW produceDataEx;
 
         private long initialId;
         private long replyId;
@@ -3960,6 +3966,7 @@ public final class KafkaMergedFactory implements BindingHandler
             this.partitionId = partitionId;
             this.leaderId = leaderId;
             this.merged = merged;
+            this.produceAckMode = ackMode -> ackMode.set(merged.ackMode);
         }
 
         private int initialNoAck()
@@ -4023,19 +4030,10 @@ public final class KafkaMergedFactory implements BindingHandler
 
                 assert kafkaDataEx != null;
                 assert kafkaDataEx.kind() == KafkaFlushExFW.KIND_MERGED;
-                final KafkaMergedProduceDataExFW kafkaMergedProduceDataEx = kafkaDataEx.merged().produce();
-                final int deferred = kafkaMergedProduceDataEx.deferred();
-                final long timestamp = kafkaMergedProduceDataEx.timestamp();
-                final long producerId = kafkaMergedProduceDataEx.producerId();
-                final short producerEpoch = kafkaMergedProduceDataEx.producerEpoch();
-                final KafkaOffsetFW partition = kafkaMergedProduceDataEx.partition();
-                final KafkaKeyFW key = kafkaMergedProduceDataEx.key();
-                final Array32FW<KafkaHeaderFW> headers = kafkaMergedProduceDataEx.headers();
+                produceDataEx = kafkaDataEx.merged().produce();
 
-                final int partitionId = partition.partitionId();
+                final int partitionId = produceDataEx.partition().partitionId();
                 assert partitionId == DYNAMIC_PARTITION || partitionId == this.partitionId;
-                final int sequence = (int) partition.partitionOffset();
-                final KafkaAckMode ackMode = merged.ackMode;
 
                 switch (flags)
                 {
@@ -4043,31 +4041,13 @@ public final class KafkaMergedFactory implements BindingHandler
                 case INIT:
                     newKafkaDataEx = kafkaDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
                             .typeId(kafkaTypeId)
-                            .produce(pr -> pr
-                                .deferred(deferred)
-                                .timestamp(timestamp)
-                                .producerId(producerId)
-                                .producerEpoch(producerEpoch)
-                                .sequence(sequence)
-                                .ackMode(a -> a.set(ackMode))
-                                .key(k -> k
-                                    .length(key.length())
-                                    .value(key.value()))
-                                .headers(hs -> headers.forEach(h -> hs
-                                    .item(i -> i
-                                        .nameLen(h.nameLen())
-                                        .name(h.name())
-                                        .valueLen(h.valueLen())
-                                        .value(h.value())))))
+                            .produce(produceInitial)
                             .build();
                     break;
                 case FIN:
                     newKafkaDataEx = kafkaDataExRW.wrap(extBuffer, 0, extBuffer.capacity())
                             .typeId(kafkaTypeId)
-                            .produce(pr -> pr.headers(hs -> headers.forEach(h -> hs.item(i -> i.nameLen(h.nameLen())
-                                                                                             .name(h.name())
-                                                                                             .valueLen(h.valueLen())
-                                                                                             .value(h.value())))))
+                            .produce(produceFinal)
                             .build();
                     break;
                 }
@@ -4079,6 +4059,26 @@ public final class KafkaMergedFactory implements BindingHandler
             initialSeq += reserved;
 
             assert initialAck <= initialSeq;
+        }
+
+        private void buildProduceInitial(
+            KafkaProduceDataExFW.Builder produce)
+        {
+            produce
+                .deferred(produceDataEx.deferred())
+                .timestamp(produceDataEx.timestamp())
+                .producerId(produceDataEx.producerId())
+                .producerEpoch(produceDataEx.producerEpoch())
+                .sequence((int) produceDataEx.partition().partitionOffset())
+                .ackMode(produceAckMode)
+                .key(produceDataEx.key())
+                .headers(produceDataEx.headers());
+        }
+
+        private void buildProduceFinal(
+            KafkaProduceDataExFW.Builder produce)
+        {
+            produce.headers(produceDataEx.headers());
         }
 
         private void doProduceInitialFlush(

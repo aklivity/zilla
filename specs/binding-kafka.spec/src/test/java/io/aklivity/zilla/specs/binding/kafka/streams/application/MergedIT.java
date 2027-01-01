@@ -339,6 +339,15 @@ public class MergedIT
 
     @Test
     @Specification({
+        "${app}/merged.produce.message.value.headers.10k/client",
+        "${app}/merged.produce.message.value.headers.10k/server"})
+    public void shouldProduceMergedMessageValueHeaders10k() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/merged.produce.message.value.100k/client",
         "${app}/merged.produce.message.value.100k/server"})
     public void shouldProduceMergedMessageValue100k() throws Exception
@@ -672,6 +681,15 @@ public class MergedIT
         "${app}/unmerged.produce.message.value.10k/client",
         "${app}/unmerged.produce.message.value.10k/server"})
     public void shouldProduceUnmergedMessageValue10k() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/unmerged.produce.message.value.headers.10k/client",
+        "${app}/unmerged.produce.message.value.headers.10k/server"})
+    public void shouldProduceUnmergedMessageValueHeaders10k() throws Exception
     {
         k3po.finish();
     }
