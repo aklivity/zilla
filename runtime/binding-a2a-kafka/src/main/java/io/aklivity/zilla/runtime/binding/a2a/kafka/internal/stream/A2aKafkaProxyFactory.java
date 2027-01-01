@@ -514,17 +514,15 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             long traceId,
             Runnable proceed)
         {
-            final byte[] credentials = binding.credentials(authorization);
-
-            if (binding.guard == null || credentials != null)
+            if (binding.guard == null || binding.holdsCredentials(authorization))
             {
-                request.header(binding.options.correlation.credentials, credentials);
+                request.header(binding.options.correlation.credentials, binding.credentials(authorization));
                 proceed.run();
             }
             else
             {
                 this.acquired = proceed;
-                this.decision = this::onAcquired;
+                this.decision = sessionId -> onAcquired(traceId, sessionId);
                 binding.guard.reauthorize(traceId, binding.id, authorization, null, decisionCompletion);
             }
         }
@@ -546,6 +544,7 @@ public final class A2aKafkaProxyFactory implements BindingHandler
         }
 
         private void onAcquired(
+            long traceId,
             long sessionId)
         {
             final Runnable proceed = acquired;
@@ -555,9 +554,16 @@ public final class A2aKafkaProxyFactory implements BindingHandler
             {
                 guardSessionId = sessionId;
                 request.header(binding.options.correlation.credentials, binding.credentials(sessionId));
+                proceed.run();
             }
-
-            proceed.run();
+            else if (sessionId == GuardHandler.NOT_AUTHORIZED && (authorization & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                doA2aReject(traceId);
+            }
+            else
+            {
+                proceed.run();
+            }
         }
 
         protected final void releaseGuardSession()
@@ -856,6 +862,20 @@ public final class A2aKafkaProxyFactory implements BindingHandler
 
                 doReset(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
                     traceId, authorization, resetEx);
+
+                onA2aClosed(traceId);
+            }
+        }
+
+        protected void doA2aReject(
+            long traceId)
+        {
+            if (!StreamState.initialClosed(state))
+            {
+                state = StreamState.closeInitial(state);
+
+                doReset(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
+                    traceId, authorization, emptyRO);
 
                 onA2aClosed(traceId);
             }

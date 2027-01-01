@@ -117,6 +117,12 @@ public final class A2aKafkaBindingConfig
         return options.topics.notifications != null;
     }
 
+    public boolean holdsCredentials(
+        long authorization)
+    {
+        return guard != null && (authorization & GuardHandler.MASK_AUTHORIZED) != 0L && guard.credentials(authorization) != null;
+    }
+
     public byte[] credentials(
         long authorization)
     {

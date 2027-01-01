@@ -83,6 +83,15 @@ public class HttpClientIT
 
     @Test
     @Specification({
+        "${http}/get.item.credentials.repeated/client",
+        "${http}/get.item.credentials.repeated/server"})
+    public void shouldProxyGetItemCredentialsToHttpRepeated() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${http}/create.item/client",
         "${http}/create.item/server"})
     public void shouldProxyCreateItemToHttp() throws Exception

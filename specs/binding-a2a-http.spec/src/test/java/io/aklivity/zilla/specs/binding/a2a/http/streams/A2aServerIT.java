@@ -101,6 +101,24 @@ public class A2aServerIT
 
     @Test
     @Specification({
+        "${app}/get.item.credentials.repeated/client",
+        "${app}/get.item.credentials.repeated/server"})
+    public void shouldRejectGetItemOnUnauthorizedUpstreamRepeated() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.item.credentials.reset/client",
+        "${app}/get.item.credentials.reset/server"})
+    public void shouldResetGetItemWhileAwaitingCredentials() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/create.item/client",
         "${app}/create.item/server"})
     public void shouldCreateItem() throws Exception

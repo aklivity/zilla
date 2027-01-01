@@ -296,6 +296,12 @@ public final class A2aHttpBindingConfig
         }
     }
 
+    public boolean holdsCredentials(
+        long authorization)
+    {
+        return guard != null && (authorization & GuardHandler.MASK_AUTHORIZED) != 0L && guard.credentials(authorization) != null;
+    }
+
     public boolean credentialed()
     {
         return options.authorization != null && options.authorization.headers != null && guard != null;

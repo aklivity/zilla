@@ -92,6 +92,15 @@ public class HttpClientIT
 
     @Test
     @Specification({
+        "${http}/read.order.credentials.repeated/client",
+        "${http}/read.order.credentials.repeated/server"})
+    public void shouldInjectCredentialsRepeated() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${http}/create.pr/client",
         "${http}/create.pr/server"})
     public void shouldCreatePr() throws Exception

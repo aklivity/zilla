@@ -38,6 +38,7 @@ import java.util.Base64;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.LongConsumer;
 import java.util.function.LongFunction;
 import java.util.function.LongUnaryOperator;
 
@@ -91,6 +92,8 @@ import io.aklivity.zilla.runtime.engine.binding.StreamState;
 import io.aklivity.zilla.runtime.engine.binding.function.MessageConsumer;
 import io.aklivity.zilla.runtime.engine.buffer.BufferPool;
 import io.aklivity.zilla.runtime.engine.embedding.EmbeddingHandler;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler;
+import io.aklivity.zilla.runtime.engine.guard.GuardHandler.LongCompletionCallback;
 
 public final class A2aHttpProxyFactory implements BindingHandler
 {
@@ -429,6 +432,7 @@ public final class A2aHttpProxyFactory implements BindingHandler
             AbortFW abort)
         {
             state = StreamState.closeInitial(StreamState.closeReply(state));
+            releaseGuardSession();
             cleanupDecodeSlot();
             cleanupEncodeSlot();
         }
@@ -448,6 +452,7 @@ public final class A2aHttpProxyFactory implements BindingHandler
             ResetFW reset)
         {
             state = StreamState.closeReply(state);
+            releaseGuardSession();
             cleanupEncodeSlot();
         }
 
@@ -601,6 +606,7 @@ public final class A2aHttpProxyFactory implements BindingHandler
                 state = StreamState.closeReply(state);
                 doEnd(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization);
             }
+            releaseGuardSession();
             cleanupEncodeSlot();
         }
 
@@ -613,6 +619,7 @@ public final class A2aHttpProxyFactory implements BindingHandler
                 state = StreamState.abortingReply(StreamState.closeReply(state));
                 doAbort(sender, originId, routedId, replyId, replySeq, replyAck, state, replyMax, traceId, authorization);
             }
+            releaseGuardSession();
             cleanupEncodeSlot();
         }
 
@@ -658,6 +665,7 @@ public final class A2aHttpProxyFactory implements BindingHandler
                 doReset(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
                     traceId, authorization, resetEx);
             }
+            releaseGuardSession();
             cleanupDecodeSlot();
         }
 
@@ -678,6 +686,7 @@ public final class A2aHttpProxyFactory implements BindingHandler
                 doReset(sender, originId, routedId, initialId, initialSeq, initialAck, state, initialMax,
                     traceId, authorization, resetEx);
             }
+            releaseGuardSession();
             cleanupDecodeSlot();
         }
 
@@ -686,6 +695,10 @@ public final class A2aHttpProxyFactory implements BindingHandler
         {
             doA2aReset(traceId, JSON_RPC_INTERNAL_ERROR, "Internal error");
             doA2aAbort(traceId);
+        }
+
+        void releaseGuardSession()
+        {
         }
 
         void cleanupDecodeSlot()
@@ -781,6 +794,28 @@ public final class A2aHttpProxyFactory implements BindingHandler
         private JsonObject data;
         private Map<String, String> args;
         private final Map<String, String> credentials = new HashMap<>();
+
+        private long guardSessionId = GuardHandler.NOT_AUTHORIZED;
+        private LongConsumer decision;
+
+        private final LongCompletionCallback decisionCompletion = new LongCompletionCallback()
+        {
+            @Override
+            public void completed(
+                long contextId,
+                long sessionId)
+            {
+                onDecided(sessionId);
+            }
+
+            @Override
+            public void failed(
+                long contextId,
+                Throwable ex)
+            {
+                onDecided(GuardHandler.NOT_AUTHORIZED);
+            }
+        };
 
         private JsonPipeline requestPipeline;
         private JsonGeneratorEx requestGenerator;
@@ -883,6 +918,7 @@ public final class A2aHttpProxyFactory implements BindingHandler
         {
             final long traceId = reset.traceId();
             super.onA2aReset(reset);
+            decoder = decodeIgnore;
             if (delegate != null)
             {
                 delegate.doHttpReset(traceId);
@@ -1186,13 +1222,79 @@ public final class A2aHttpProxyFactory implements BindingHandler
             long traceId,
             JsonObject arguments)
         {
-            this.delegate = new HttpProxy(this, route.id);
             this.decoder = decodeIgnore;
+
+            if (binding.credentialed() && !binding.holdsCredentials(authorization))
+            {
+                this.decision = sessionId -> onAcquired(traceId, arguments, sessionId);
+                binding.guard.reauthorize(traceId, binding.id, authorization, null, decisionCompletion);
+            }
+            else
+            {
+                onCredentialed(traceId, arguments, authorization);
+            }
+        }
+
+        private void onDecided(
+            long sessionId)
+        {
+            final LongConsumer next = decision;
+            decision = null;
+
+            if (next != null)
+            {
+                next.accept(sessionId);
+            }
+            else if ((sessionId & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                binding.guard.deauthorize(sessionId);
+            }
+        }
+
+        private void onAcquired(
+            long traceId,
+            JsonObject arguments,
+            long sessionId)
+        {
+            if ((sessionId & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                guardSessionId = sessionId;
+                onCredentialed(traceId, arguments, sessionId);
+            }
+            else if (sessionId == GuardHandler.NOT_AUTHORIZED && (authorization & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                doA2aBearerReset(traceId, A2aBearerError.INVALID_TOKEN, null);
+            }
+            else
+            {
+                onCredentialed(traceId, arguments, authorization);
+            }
+        }
+
+        @Override
+        void releaseGuardSession()
+        {
+            decision = null;
+
+            if ((guardSessionId & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                final long sessionId = guardSessionId;
+                guardSessionId = GuardHandler.NOT_AUTHORIZED;
+                binding.guard.deauthorize(sessionId);
+            }
+        }
+
+        private void onCredentialed(
+            long traceId,
+            JsonObject arguments,
+            long credentialsSessionId)
+        {
+            this.delegate = new HttpProxy(this, route.id);
 
             final String path = route.resolvePath(args);
             final Map<String, String> headers = route.resolveHeaders(args);
             credentials.clear();
-            binding.resolveCredentials(authorization, credentials);
+            binding.resolveCredentials(credentialsSessionId, credentials);
 
             final JsonSchema bodySchema = route.with.body != null ? binding.jsonSchema(route.with.body) : null;
             if (bodySchema != null)
