@@ -118,7 +118,7 @@ public final class KafkaClientFactory implements KafkaStreamFactory
             config, context, bindings::get, accountant::supplyDebitor, signaler, streamFactory, resolveSasl);
 
         final KafkaMergedFactory clientMergedFactory = new KafkaMergedFactory(
-                config, context, bindings::get, accountant.creditor());
+                config, context, bindings::get, accountant.creditor(), null);
 
         final KafkaClientShareFactory clientShareFactory = new KafkaClientShareFactory(
             config, context, bindings::get, accountant::supplyDebitor);

@@ -220,6 +220,17 @@ public class ProduceIT
 
     @Test
     @Specification({
+        "${net}/message.values.partitions.rejected/client",
+        "${net}/message.values.partitions.rejected/server"})
+    public void shouldRejectMessageValuesPartitions() throws Exception
+    {
+        k3po.start();
+        k3po.notifyBarrier("RELEASE_REQUEST");
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${net}/message.value.fragmented.request.pending/client",
         "${net}/message.value.fragmented.request.pending/server"})
     public void shouldSendMessageValueFragmentedRequestPending() throws Exception
