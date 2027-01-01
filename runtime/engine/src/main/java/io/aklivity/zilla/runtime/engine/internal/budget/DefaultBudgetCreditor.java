@@ -15,6 +15,8 @@
  */
 package io.aklivity.zilla.runtime.engine.internal.budget;
 
+import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.FLAG_BUDGET_ORDERED;
+import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.budgetFlagsOffset;
 import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.budgetIdOffset;
 import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.budgetRemainingOffset;
 import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.budgetWatchersOffset;
@@ -91,6 +93,14 @@ public class DefaultBudgetCreditor implements BudgetCreditor, AutoCloseable
     public long acquire(
         long budgetId)
     {
+        return acquire(budgetId, false);
+    }
+
+    @Override
+    public long acquire(
+        long budgetId,
+        boolean ordered)
+    {
         assert (budgetId & budgetMask) == budgetMask;
 
         long budgetIndex = NO_CREDITOR_INDEX;
@@ -100,12 +110,17 @@ public class DefaultBudgetCreditor implements BudgetCreditor, AutoCloseable
         for (int i = 0; i < entries; i++)
         {
             final int budgetIdOffset = budgetIdOffset(index);
-            if (storage.compareAndSetLong(budgetIdOffset, 0L, budgetId))
+            if (storage.getLongVolatile(budgetIdOffset) == 0L)
             {
                 storage.putLong(budgetRemainingOffset(index), 0L);
                 storage.putLong(budgetWatchersOffset(index), 0L);
-                budgetIndex = budgetMask | (long) index;
-                break;
+                storage.putLong(budgetFlagsOffset(index), ordered ? FLAG_BUDGET_ORDERED : 0L);
+
+                if (storage.compareAndSetLong(budgetIdOffset, 0L, budgetId))
+                {
+                    budgetIndex = budgetMask | (long) index;
+                    break;
+                }
             }
 
             assert storage.getLongVolatile(budgetIdOffset) != budgetId;
@@ -173,6 +188,7 @@ public class DefaultBudgetCreditor implements BudgetCreditor, AutoCloseable
         final long budgetId = storage.getAndSetLong(budgetIdOffset(index), 0L);
         storage.putLong(budgetRemainingOffset(index), 0L);
         storage.putLongOrdered(budgetWatchersOffset(index), 0L);
+        storage.putLongOrdered(budgetFlagsOffset(index), 0L);
 
         assert budgetId != 0L;
 

@@ -44,9 +44,14 @@ public final class BudgetsLayout implements AutoCloseable
     public static final int OFFSET_BUDGET_WATCHERS = LIMIT_BUDGET_REMAINING;
     public static final int SIZEOF_BUDGET_WATCHERS = Long.BYTES;
     public static final int LIMIT_BUDGET_WATCHERS = OFFSET_BUDGET_WATCHERS + SIZEOF_BUDGET_WATCHERS;
+    public static final int OFFSET_BUDGET_FLAGS = LIMIT_BUDGET_WATCHERS;
+    public static final int SIZEOF_BUDGET_FLAGS = Long.BYTES;
+    public static final int LIMIT_BUDGET_FLAGS = OFFSET_BUDGET_FLAGS + SIZEOF_BUDGET_FLAGS;
+
+    public static final long FLAG_BUDGET_ORDERED = 1L;
 
     public static final int SIZEOF_BUDGET_ENTRY =
-            findNextPositivePowerOfTwo(align(LIMIT_BUDGET_WATCHERS - OFFSET_BUDGET_ID, CACHE_LINE_LENGTH));
+            findNextPositivePowerOfTwo(align(LIMIT_BUDGET_FLAGS - OFFSET_BUDGET_ID, CACHE_LINE_LENGTH));
 
     public static final int SIZEOF_BUDGET_ENTRY_SHIFT = numberOfTrailingZeros(SIZEOF_BUDGET_ENTRY);
 
@@ -94,6 +99,12 @@ public final class BudgetsLayout implements AutoCloseable
         int index)
     {
         return budgetEntryOffset(index) + OFFSET_BUDGET_WATCHERS;
+    }
+
+    public static int budgetFlagsOffset(
+        int index)
+    {
+        return budgetEntryOffset(index) + OFFSET_BUDGET_FLAGS;
     }
 
     private static int budgetEntryOffset(

@@ -53,6 +53,35 @@ public interface BudgetCreditor
         long budgetId);
 
     /**
+     * Acquires a slot in the budget table for the given budget id, declaring whether claims
+     * against the budget are ordered.
+     * <p>
+     * When {@code ordered} is {@code true}, claims against the budget are admitted in the
+     * order in which they were first refused: while a sender on a worker is parked waiting for
+     * capacity, a later claim by another sender on the same worker is refused rather than
+     * granted, and parked senders are resumed one at a time, oldest first. Order is defined
+     * per worker; claims from different workers are not ordered relative to each other.
+     * A parked claim that can never be satisfied blocks the claims behind it on its worker
+     * until it is released. When {@code ordered} is {@code false} claims are admitted
+     * whenever capacity is available, as with {@link #acquire(long)}.
+     * </p>
+     * <p>
+     * An implementation that does not order claims acquires the slot as {@link #acquire(long)}
+     * does.
+     * </p>
+     *
+     * @param budgetId  the budget id to acquire a slot for
+     * @param ordered   {@code true} to admit parked claims in the order they were first refused
+     * @return the acquired slot index, or {@link #NO_CREDITOR_INDEX} if unavailable
+     */
+    default long acquire(
+        long budgetId,
+        boolean ordered)
+    {
+        return acquire(budgetId);
+    }
+
+    /**
      * Adds flow control credit to the budget slot identified by {@code budgetIndex}.
      * <p>
      * This unblocks upstream senders that are waiting for capacity on this budget.

@@ -15,6 +15,8 @@
  */
 package io.aklivity.zilla.runtime.engine.internal.budget;
 
+import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.FLAG_BUDGET_ORDERED;
+import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.budgetFlagsOffset;
 import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.budgetIdOffset;
 import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.budgetRemainingOffset;
 import static io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout.budgetWatchersOffset;
@@ -31,6 +33,7 @@ import org.agrona.collections.LongHashSet;
 import io.aklivity.zilla.runtime.common.agrona.buffer.AtomicBufferEx;
 import io.aklivity.zilla.runtime.engine.EngineConfiguration;
 import io.aklivity.zilla.runtime.engine.budget.BudgetDebitor;
+import io.aklivity.zilla.runtime.engine.internal.budget.DefaultBudgetCreditor.BudgetFlusher;
 import io.aklivity.zilla.runtime.engine.internal.layouts.BudgetsLayout;
 
 public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
@@ -40,6 +43,9 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
     private final int entries;
     private final long budgetMask;
     private final long watcherMask;
+    private final BudgetFlusher resumer;
+    private final ParkedWatchers[] orderedParkedByIndex;
+    private final Long2ObjectHashMap<ParkedWatchers> orderedParkedByBudgetId;
     private final Long2LongHashMap budgetIdByIndex;
     private final Long2ObjectHashMap<Long2ObjectHashMap<LongConsumer>> flushersByBudgetId;
     private final Long2ObjectHashMap<LongHashSet> watcherIdsByBudgetId;
@@ -49,6 +55,15 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
         int ownerIndex,
         BudgetsLayout layout)
     {
+        this(watcherIndex, ownerIndex, layout, (traceId, budgetId, watchers) -> {});
+    }
+
+    public DefaultBudgetDebitor(
+        int watcherIndex,
+        int ownerIndex,
+        BudgetsLayout layout,
+        BudgetFlusher resumer)
+    {
         this.layout = layout;
         this.storage = layout.buffer();
 
@@ -57,6 +72,9 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
         this.entries = entries;
         this.budgetMask = budgetMask(ownerIndex);
         this.watcherMask = 1L << watcherIndex;
+        this.resumer = resumer;
+        this.orderedParkedByIndex = new ParkedWatchers[entries];
+        this.orderedParkedByBudgetId = new Long2ObjectHashMap<>();
         this.budgetIdByIndex = new Long2LongHashMap(-1L);
         this.flushersByBudgetId = new Long2ObjectHashMap<>();
         this.watcherIdsByBudgetId = new Long2ObjectHashMap<>();
@@ -88,6 +106,18 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
                 final Long2ObjectHashMap<LongConsumer> flushersByWatcherId =
                         flushersByBudgetId.computeIfAbsent(budgetId, id -> new Long2ObjectHashMap<>());
                 flushersByWatcherId.put(watcherId, flusher);
+
+                if ((storage.getLongVolatile(budgetFlagsOffset(index)) & FLAG_BUDGET_ORDERED) != 0L)
+                {
+                    ParkedWatchers parked = orderedParkedByIndex[index];
+                    if (parked == null)
+                    {
+                        parked = new ParkedWatchers();
+                        orderedParkedByIndex[index] = parked;
+                        orderedParkedByBudgetId.put(budgetId, parked);
+                    }
+                    parked.reserve(flushersByWatcherId.size());
+                }
                 break;
             }
 
@@ -144,16 +174,31 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
 
         final int index = (int) (budgetIndex & ~budgetMask);
         final int budgetRemainingOffset = budgetRemainingOffset(index);
+        final ParkedWatchers parked = orderedParkedByIndex[index];
 
-        long claimed = claimBudget(budgetRemainingOffset, minimum, maximum);
+        long claimed = 0L;
 
-        if (claimed != maximum)
+        if (parked != null && parked.blocks(watcherId))
         {
-            watch(index, watcherId);
+            watch(index, watcherId, parked);
+        }
+        else
+        {
+            claimed = claimBudget(budgetRemainingOffset, minimum, maximum);
 
-            if (claimed == 0L)
+            if (claimed != maximum)
             {
-                claimed = claimBudget(budgetRemainingOffset, minimum, maximum);
+                watch(index, watcherId, parked);
+
+                if (claimed == 0L)
+                {
+                    claimed = claimBudget(budgetRemainingOffset, minimum, maximum);
+                }
+            }
+
+            if (claimed == maximum)
+            {
+                unwatch(traceId, index, watcherId, parked);
             }
         }
 
@@ -163,11 +208,6 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
             System.out.format("[%d] [0x%016x] [0x%016x] [0x%016x] claimed %d / %d => %d\n",
                     System.nanoTime(), traceId, watcherId, budgetId,
                     claimed, maximum, available(budgetIndex));
-        }
-
-        if (claimed == maximum)
-        {
-            unwatch(index, watcherId);
         }
 
         return (int) claimed;
@@ -205,7 +245,7 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
         assert (budgetIndex & budgetMask) == budgetMask;
         final int index = (int) (budgetIndex & ~budgetMask);
 
-        unwatch(index, watcherId);
+        unwatch(0L, index, watcherId, orderedParkedByIndex[index]);
 
         final long budgetId = budgetIdByIndex.get(budgetIndex);
 
@@ -223,6 +263,8 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
         {
             flushersByBudgetId.remove(budgetId);
             budgetIdByIndex.remove(budgetIndex);
+            orderedParkedByIndex[index] = null;
+            orderedParkedByBudgetId.remove(budgetId);
         }
     }
 
@@ -232,7 +274,8 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
     {
         assert (budgetId & budgetMask) == budgetMask;
 
-        final LongHashSet watcherIds = watcherIdsByBudgetId.get(budgetId);
+        final ParkedWatchers parked = orderedParkedByBudgetId.isEmpty() ? null : orderedParkedByBudgetId.get(budgetId);
+        final LongHashSet watcherIds = parked != null ? null : watcherIdsByBudgetId.get(budgetId);
         final Long2ObjectHashMap<LongConsumer> flushersByWatcherId = flushersByBudgetId.get(budgetId);
 
         if (EngineConfiguration.DEBUG_BUDGETS)
@@ -242,7 +285,18 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
                     flushersByWatcherId != null ? flushersByWatcherId.size() : 0);
         }
 
-        if (watcherIds != null && flushersByWatcherId != null)
+        if (parked != null && flushersByWatcherId != null)
+        {
+            if (!parked.isEmpty())
+            {
+                final LongConsumer flush = flushersByWatcherId.get(parked.oldest());
+                if (flush != null)
+                {
+                    flush.accept(traceId);
+                }
+            }
+        }
+        else if (watcherIds != null && flushersByWatcherId != null)
         {
             for (long watcherId : watcherIds)
             {
@@ -286,11 +340,19 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
 
     private void watch(
         int index,
-        long watcherId)
+        long watcherId,
+        ParkedWatchers parked)
     {
-        final long budgetId = storage.getLongVolatile(budgetIdOffset(index));
-        final LongHashSet watcherIds = watcherIdsByBudgetId.computeIfAbsent(budgetId, id -> new LongHashSet());
-        watcherIds.add(watcherId);
+        if (parked != null)
+        {
+            parked.park(watcherId);
+        }
+        else
+        {
+            final long budgetId = storage.getLongVolatile(budgetIdOffset(index));
+            final LongHashSet watcherIds = watcherIdsByBudgetId.computeIfAbsent(budgetId, id -> new LongHashSet());
+            watcherIds.add(watcherId);
+        }
 
         final int watchersOffset = budgetWatchersOffset(index);
         for (long watchers = storage.getLongVolatile(watchersOffset);
@@ -303,28 +365,63 @@ public final class DefaultBudgetDebitor implements BudgetDebitor, AutoCloseable
     }
 
     private void unwatch(
+        long traceId,
         int index,
-        long watcherId)
+        long watcherId,
+        ParkedWatchers parked)
     {
-        final long budgetId = storage.getLongVolatile(budgetIdOffset(index));
-        final LongHashSet watcherIds = watcherIdsByBudgetId.get(budgetId);
-        if (watcherIds != null)
+        if (parked != null)
         {
-            watcherIds.remove(watcherId);
-
-            if (watcherIds.isEmpty())
+            unpark(traceId, index, watcherId, parked);
+        }
+        else
+        {
+            final long budgetId = storage.getLongVolatile(budgetIdOffset(index));
+            final LongHashSet watcherIds = watcherIdsByBudgetId.get(budgetId);
+            if (watcherIds != null)
             {
-                watcherIdsByBudgetId.remove(budgetId);
+                watcherIds.remove(watcherId);
 
-                final int watchersOffset = budgetWatchersOffset(index);
-                for (long watchers = storage.getLongVolatile(watchersOffset);
-                        (watchers & watcherMask) != 0L &&
-                        !storage.compareAndSetLong(watchersOffset, watchers, watchers & ~watcherMask);
-                        watchers = storage.getLongVolatile(watchersOffset))
+                if (watcherIds.isEmpty())
                 {
-                    Thread.onSpinWait();
+                    watcherIdsByBudgetId.remove(budgetId);
+                    clearWatcherBit(index);
                 }
             }
+        }
+    }
+
+    private void unpark(
+        long traceId,
+        int index,
+        long watcherId,
+        ParkedWatchers parked)
+    {
+        final boolean oldest = !parked.isEmpty() && parked.oldest() == watcherId;
+
+        if (parked.unpark(watcherId))
+        {
+            if (parked.isEmpty())
+            {
+                clearWatcherBit(index);
+            }
+            else if (oldest && storage.getLongVolatile(budgetRemainingOffset(index)) > 0L)
+            {
+                resumer.flush(traceId, storage.getLongVolatile(budgetIdOffset(index)), watcherMask);
+            }
+        }
+    }
+
+    private void clearWatcherBit(
+        int index)
+    {
+        final int watchersOffset = budgetWatchersOffset(index);
+        for (long watchers = storage.getLongVolatile(watchersOffset);
+                (watchers & watcherMask) != 0L &&
+                !storage.compareAndSetLong(watchersOffset, watchers, watchers & ~watcherMask);
+                watchers = storage.getLongVolatile(watchersOffset))
+        {
+            Thread.onSpinWait();
         }
     }
 }

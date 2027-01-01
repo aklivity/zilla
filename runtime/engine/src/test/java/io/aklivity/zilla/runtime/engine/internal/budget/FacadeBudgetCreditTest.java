@@ -44,6 +44,20 @@ public class FacadeBudgetCreditTest
     }
 
     @Test
+    public void shouldAcquireOrderedCreditorSlotWhenRequested()
+    {
+        final BudgetCreditor creditor = mock(BudgetCreditor.class);
+        when(creditor.acquire(BUDGET_ID, true)).thenReturn(BUDGET_INDEX);
+
+        final FacadeBudgetCredit credit = new FacadeBudgetCredit(creditor, BUDGET_ID, true);
+        credit.capacity(TRACE_ID, 1024);
+
+        verify(creditor).acquire(BUDGET_ID, true);
+        verify(creditor).credit(TRACE_ID, BUDGET_INDEX, 1024);
+        verifyNoMoreInteractions(creditor);
+    }
+
+    @Test
     public void shouldCreditByteCapacity()
     {
         final BudgetCreditor creditor = mock(BudgetCreditor.class);
