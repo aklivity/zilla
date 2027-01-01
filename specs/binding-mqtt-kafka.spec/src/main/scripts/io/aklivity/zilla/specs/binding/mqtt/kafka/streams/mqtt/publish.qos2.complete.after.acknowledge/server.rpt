@@ -77,3 +77,4 @@ read zilla:data.ext ${mqtt:matchDataEx()
                                 .build()
                             .build()}
 read "message"
+read notify COMMITTED_ONE

@@ -123,6 +123,42 @@ final class MqttKafkaPacketPartitions
         }
     }
 
+    void remove(
+        int packetId,
+        String topic,
+        int partitionId)
+    {
+        int previous = NO_SLOT;
+        int slot = heads.get(packetId);
+
+        while (slot != NO_SLOT && !(partitionIds[slot] == partitionId && topic.equals(topics[slot])))
+        {
+            previous = slot;
+            slot = nexts[slot];
+        }
+
+        if (slot != NO_SLOT)
+        {
+            final int next = nexts[slot];
+
+            if (previous != NO_SLOT)
+            {
+                nexts[previous] = next;
+            }
+            else if (next == NO_SLOT)
+            {
+                heads.remove(packetId);
+            }
+            else
+            {
+                heads.put(packetId, next);
+            }
+
+            topics[slot] = null;
+            freeSlots[freeCount++] = slot;
+        }
+    }
+
     private int newSlot()
     {
         if (slotCount == topics.length)

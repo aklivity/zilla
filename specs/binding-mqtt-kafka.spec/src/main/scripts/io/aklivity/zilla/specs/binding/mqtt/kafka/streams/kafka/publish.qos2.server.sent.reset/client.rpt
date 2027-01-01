@@ -13,21 +13,10 @@
 # specific language governing permissions and limitations under the License.
 #
 
-accept "zilla://streams/kafka0"
-    option zilla:window 8192
-    option zilla:transmission "duplex"
-    option zilla:update "handshake"
-
-
-accepted
-
-read zilla:begin.ext ${kafka:beginEx()
-                            .typeId(zilla:id("kafka"))
-                            .describe()
-                                .topic("mqtt-retained")
-                                .config("cleanup.policy")
-                                .build()
-                            .build()}
+connect
+        "zilla://streams/kafka0"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
 
 write zilla:begin.ext ${kafka:beginEx()
                             .typeId(zilla:id("kafka"))
@@ -37,70 +26,80 @@ write zilla:begin.ext ${kafka:beginEx()
                                 .build()
                             .build()}
 
+read zilla:begin.ext ${kafka:beginEx()
+                            .typeId(zilla:id("kafka"))
+                            .describe()
+                                .topic("mqtt-retained")
+                                .config("cleanup.policy")
+                                .build()
+                            .build()}
+
 connected
 
-write zilla:data.ext ${kafka:dataEx()
+read zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .describe()
                                .config("cleanup.policy", "compact")
                                .build()
                            .build()}
-write flush
 
-read closed
 write close
 
 
-accepted
+connect
+        "zilla://streams/kafka0"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
 
-read zilla:begin.ext ${kafka:beginEx()
+write zilla:begin.ext ${kafka:beginEx()
                                .typeId(zilla:id("kafka"))
                                .meta()
                                    .topic("mqtt-messages")
                                    .build()
                                .build()}
-
 connected
 
-write zilla:data.ext ${kafka:dataEx()
-                             .typeId(zilla:id("kafka"))
-                             .meta()
-                                 .partition(0, -2)
-                                 .partition(1, -2)
-                                 .build()
-                             .build()}
-write flush
+read zilla:data.ext ${kafka:dataEx()
+                              .typeId(zilla:id("kafka"))
+                              .meta()
+                                  .partition(0, -2)
+                                  .partition(1, -2)
+                                  .build()
+                              .build()}
 
-read closed
 write close
 
 
-accepted
+connect
+        "zilla://streams/kafka0"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
 
-read zilla:begin.ext ${kafka:beginEx()
+write zilla:begin.ext ${kafka:beginEx()
                                .typeId(zilla:id("kafka"))
                                .meta()
                                    .topic("mqtt-retained")
                                    .build()
                                .build()}
-
 connected
 
-write zilla:data.ext ${kafka:dataEx()
-                             .typeId(zilla:id("kafka"))
-                             .meta()
-                                 .partition(0, -2)
-                                 .build()
-                             .build()}
-write flush
+read zilla:data.ext ${kafka:dataEx()
+                              .typeId(zilla:id("kafka"))
+                              .meta()
+                                  .partition(0, -2)
+                                  .build()
+                              .build()}
+read notify RECEIVED_PARTITION_METADATA
 
-read closed
 write close
 
 
-accepted
+connect
+        "zilla://streams/kafka0"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
 
-read zilla:begin.ext ${kafka:matchBeginEx()
+write zilla:begin.ext ${kafka:beginEx()
                             .typeId(zilla:id("kafka"))
                             .merged()
                                 .capabilities("PRODUCE_ONLY")
@@ -110,7 +109,9 @@ read zilla:begin.ext ${kafka:matchBeginEx()
 
 connected
 
-read zilla:data.ext ${kafka:matchDataEx()
+write await RECEIVED_PRODUCER
+
+write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
                              .produce()
@@ -120,18 +121,23 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .hashKey("client")
                                .build()
                            .build()}
-read ${mqtt_kafka:sessionOffsets()
+write ${mqtt_kafka:sessionOffsets()
             .entry("mqtt-messages", 0, 1, 1, 1, 0)
             .entry("mqtt-messages", 1, 1, 1, 1, 0)
             .entry("mqtt-retained", 0, 1, 1, 1, 0)
             .build()}
+write flush
+write notify SENT_INITIAL_OFFSET_COMMIT
 
-read option zilla:ack 138
 
 
-accepted
 
-read zilla:begin.ext ${kafka:matchBeginEx()
+connect
+        "zilla://streams/kafka0"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
+
+write zilla:begin.ext ${kafka:beginEx()
                             .typeId(zilla:id("kafka"))
                             .apiRequest()
                                 .length(27)
@@ -141,7 +147,7 @@ read zilla:begin.ext ${kafka:matchBeginEx()
                                 .build()
                             .build()}
 
-write zilla:begin.ext ${kafka:beginEx()
+read zilla:begin.ext ${kafka:matchBeginEx()
                             .typeId(zilla:id("kafka"))
                             .apiResponse()
                                 .length(25)
@@ -151,13 +157,12 @@ write zilla:begin.ext ${kafka:beginEx()
 
 connected
 
-read option zilla:affinity 0x0000000000000000L
-read [0x00]                                    # request header tagged fields
+write [0x00]                                    # request header tagged fields
       [0x18] "zilla:test-mqtt0-client"       # group id (key)
       [0x00]                                    # key type (group)
       [0x00]                                    # tagged fields
 
-write [0x00]                                    # tagged fields
+read [0x00]                                    # tagged fields
       [0x00 0x00 0x00 0x00]                     # throttle time ms
       [0x00 0x00]                               # error code
       [0x00]                                    # message (null)
@@ -165,16 +170,19 @@ write [0x00]                                    # tagged fields
       [0x08] "broker2"                          # host
       [0x00 0x00 0x23 0x84]                     # port
       [0x00]                                    # tagged fields
+read await RECEIVED_PARTITION_METADATA
+read notify RECEIVED_COORDINATOR
 
-write flush
-
-read closed
 write close
+read closed
 
 
-accepted
+connect
+        "zilla://streams/kafka0"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
 
-read zilla:begin.ext ${kafka:beginEx()
+write zilla:begin.ext ${kafka:beginEx()
                             .typeId(zilla:id("kafka"))
                             .initProducerId()
                                 .producerId(0)
@@ -182,23 +190,29 @@ read zilla:begin.ext ${kafka:beginEx()
                                 .build()
                             .build()}
 
-write zilla:begin.ext ${kafka:beginEx()
+read zilla:begin.ext ${kafka:beginEx()
                             .typeId(zilla:id("kafka"))
                             .initProducerId()
                                 .producerId(1)
                                 .producerEpoch(1)
                                 .build()
                             .build()}
+read await RECEIVED_PARTITION_METADATA
+read notify RECEIVED_PRODUCER
 
 connected
 
-read closed
 write close
+read closed
 
 
-accepted
+connect await RECEIVED_COORDINATOR
+        "zilla://streams/kafka0"
+         option zilla:window 8192
+         option zilla:affinity 0x0000000000000002L
+         option zilla:transmission "duplex"
 
-read zilla:begin.ext ${kafka:matchBeginEx()
+write zilla:begin.ext ${kafka:beginEx()
                             .typeId(zilla:id("kafka"))
                             .apiRequest()
                                 .length(79)
@@ -208,7 +222,7 @@ read zilla:begin.ext ${kafka:matchBeginEx()
                                 .build()
                             .build()}
 
-write zilla:begin.ext ${kafka:beginEx()
+read zilla:begin.ext ${kafka:matchBeginEx()
                             .typeId(zilla:id("kafka"))
                             .apiResponse()
                                 .length(66)
@@ -218,8 +232,7 @@ write zilla:begin.ext ${kafka:beginEx()
 
 connected
 
-read option zilla:affinity 0x0000000000000002L
-read [0x00 0x17] "zilla:test-mqtt0-client"  # group id
+write [0x00 0x17] "zilla:test-mqtt0-client"  # group id
       [0x00 0x00 0x00 0x02]                     # topic count
         [0x00 0x0d] "mqtt-messages"             # topic name
         [0x00 0x00 0x00 0x02]                   # partition count
@@ -229,7 +242,7 @@ read [0x00 0x17] "zilla:test-mqtt0-client"  # group id
         [0x00 0x00 0x00 0x01]                   # partition count
           [0x00 0x00 0x00 0x00]                 # partition index
 
-write [0x00 0x00]                               # error code
+read [0x00 0x00]                               # error code
       [0x00 0x00 0x00 0x00]                     # throttle time ms
       [0x00 0x00 0x00 0x02]                     # topic count
         [0x00 0x0d] "mqtt-messages"             # topic name
@@ -239,16 +252,19 @@ write [0x00 0x00]                               # error code
         [0x00 0x0d] "mqtt-retained"             # topic name
         [0x00 0x00 0x00 0x01]                   # partition count
           [0x00 0x00 0x00 0x00] [0x00 0x00]     # partition index, error code
+read await SENT_INITIAL_OFFSET_COMMIT
+read notify RECEIVED_GROUP_OFFSETS_RESET
 
-write flush
-
-read closed
 write close
+read closed
 
 
-accepted
+connect await RECEIVED_GROUP_OFFSETS_RESET
+        "zilla://streams/kafka0"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
 
-read zilla:begin.ext ${kafka:matchBeginEx()
+write zilla:begin.ext ${kafka:beginEx()
                             .typeId(zilla:id("kafka"))
                             .merged()
                                 .capabilities("PRODUCE_AND_FETCH")
@@ -261,8 +277,7 @@ read zilla:begin.ext ${kafka:matchBeginEx()
 
 connected
 
-# session expiry cancellation signal for client
-read zilla:data.ext ${kafka:matchDataEx()
+write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
                              .produce()
@@ -273,10 +288,9 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .header("type", "expiry-signal")
                                .build()
                            .build()}
-read zilla:data.null
+write flush
 
-# session expire later signal for client
-read zilla:data.ext ${kafka:matchDataEx()
+write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
                              .produce()
@@ -287,21 +301,26 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .header("type", "expiry-signal")
                                .build()
                            .build()}
-read ${mqtt:sessionSignal()
-           .expiry()
-               .instanceId("zilla-1")
-               .clientId("client")
-               .delay(1000)
-               .expireAt(-1)
-               .build()
-           .build()}
+write ${mqtt:sessionSignal()
+            .expiry()
+                .instanceId("zilla-1")
+                .clientId("client")
+                .delay(1000)
+                .expireAt(-1)
+                .build()
+            .build()}
+write flush
 
-write advise zilla:flush
+read advised zilla:flush
+read notify RECEIVED_SESSION_STATE
 
 
-accepted
+connect await RECEIVED_SESSION_STATE
+        "zilla://streams/kafka0"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
 
-read zilla:begin.ext ${kafka:matchBeginEx()
+write zilla:begin.ext ${kafka:beginEx()
                             .typeId(zilla:id("kafka"))
                             .merged()
                                 .capabilities("PRODUCE_ONLY")
@@ -311,28 +330,16 @@ read zilla:begin.ext ${kafka:matchBeginEx()
 
 connected
 
-read await SENT_ABORT
-read zilla:data.ext ${kafka:matchDataEx()
-                           .typeId(zilla:id("kafka"))
-                           .merged()
-                             .produce()
-                               .deferred(0)
-                               .partition(-1, -1)
-                               .key("client#offsets")
-                               .hashKey("client")
-                               .build()
-                           .build()}
-read ${mqtt_kafka:sessionOffsets()
-            .entry("mqtt-messages", 0, 1, 1, 1, 0)
-                .packetId(1)
-            .entry("mqtt-messages", 1, 1, 1, 1, 0)
-            .entry("mqtt-retained", 0, 1, 1, 1, 0)
-            .build()}
+write await KAFKA_RESET_RECEIVED
+write abort
 
-read aborted
-accepted
 
-read zilla:begin.ext ${kafka:beginEx()
+connect await RECEIVED_SESSION_STATE
+        "zilla://streams/kafka0"
+         option zilla:window 8192
+         option zilla:transmission "duplex"
+
+write zilla:begin.ext ${kafka:beginEx()
                             .typeId(zilla:id("kafka"))
                             .merged()
                                 .capabilities("PRODUCE_ONLY")
@@ -344,7 +351,7 @@ read zilla:begin.ext ${kafka:beginEx()
 
 connected
 
-read advised zilla:flush ${kafka:flushEx()
+write advise zilla:flush ${kafka:flushEx()
                               .typeId(zilla:id("kafka"))
                               .merged()
                                 .produce()
@@ -352,7 +359,7 @@ read advised zilla:flush ${kafka:flushEx()
                                   .build()
                               .build()}
 
-write advise zilla:flush ${kafka:flushEx()
+read advised zilla:flush ${kafka:flushEx()
                               .typeId(zilla:id("kafka"))
                               .merged()
                                 .produce()
@@ -361,8 +368,7 @@ write advise zilla:flush ${kafka:flushEx()
                                   .build()
                               .build()}
 
-read option zilla:flags "init"
-read zilla:data.ext ${kafka:matchDataEx()
+write zilla:data.ext ${kafka:dataEx()
                            .typeId(zilla:id("kafka"))
                            .merged()
                             .produce()
@@ -377,7 +383,14 @@ read zilla:data.ext ${kafka:matchDataEx()
                                .header("zilla:qos", "2")
                                .build()
                            .build()}
-read "message"
-read option zilla:ack 128
-read aborted
-write abort
+write "message"
+write flush
+write notify SENT_MESSAGE
+
+read zilla:reset.ext ${kafka:resetEx()
+                           .typeId(zilla:id("kafka"))
+                           .error(87)
+                           .build()}
+
+write aborted
+read notify KAFKA_RESET_RECEIVED

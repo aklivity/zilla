@@ -21,7 +21,7 @@ write zilla:begin.ext ${mqtt:beginEx()
                             .typeId(zilla:id("mqtt"))
                             .session()
                               .flags("CLEAN_START")
-                              .expiry(1)
+                              .expiry(0)
                               .publishQosMax(2)
                               .capabilities("REDIRECT")
                               .clientId("client")
@@ -31,7 +31,7 @@ write zilla:begin.ext ${mqtt:beginEx()
 read zilla:begin.ext ${mqtt:matchBeginEx()
                               .typeId(zilla:id("mqtt"))
                               .session()
-                                .expiry(1)
+                                .expiry(0)
                                 .subscribeQosMax(2)
                                 .publishQosMax(2)
                                 .capabilities("RETAIN", "SUBSCRIPTION_IDS", "WILDCARD")
@@ -43,6 +43,8 @@ connected
 
 read zilla:data.empty
 read notify RECEIVED_SESSION_STATE
+
+# Triggered by PUBREL
 
 
 connect await RECEIVED_SESSION_STATE
@@ -70,17 +72,6 @@ write zilla:data.ext ${mqtt:dataEx()
                             .build()}
 write "message"
 write flush
+write notify SENT_MESSAGE
 
-write zilla:data.ext ${mqtt:dataEx()
-                            .typeId(zilla:id("mqtt"))
-                            .publish()
-                                .qos("EXACTLY_ONCE")
-                                .packetId(2)
-                                .contentType("application/vnd.zilla.padding.padding.padding.padding.padding.padding.padding.padding.padding.padding.padding")
-                                .build()
-                            .build()}
-write "message2"
-write flush
-write notify SENT_ABORT
-write aborted
 read aborted
