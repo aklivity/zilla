@@ -28,6 +28,8 @@ import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.SESSION_LEASE;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.SESSION_RENEW;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.SESSION_STATE_STORE_ENABLED;
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.SUBSCRIBE_RETRY_DELAY;
+import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.SUBSCRIBE_RETRY_MAXIMUM;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.SUBSCRIPTION_IDENTIFIERS;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.TOPIC_ALIAS_MAXIMUM;
 import static io.aklivity.zilla.runtime.binding.mqtt.internal.MqttConfiguration.WILDCARD_SUBSCRIPTION;
@@ -59,6 +61,8 @@ public class MqttConfigurationTest
     public static final String INSTANCE_ID_NAME = "zilla.binding.mqtt.instance.id";
     public static final String SESSION_LEASE_NAME = "zilla.binding.mqtt.session.lease";
     public static final String SESSION_RENEW_NAME = "zilla.binding.mqtt.session.renew";
+    public static final String SUBSCRIBE_RETRY_DELAY_NAME = "zilla.binding.mqtt.subscribe.retry.delay";
+    public static final String SUBSCRIBE_RETRY_MAXIMUM_NAME = "zilla.binding.mqtt.subscribe.retry.maximum";
     public static final String SESSION_STATE_STORE_ENABLED_NAME = "zilla.binding.mqtt.session.state.store.enabled";
 
     @Test
@@ -79,6 +83,8 @@ public class MqttConfigurationTest
         assertEquals(INSTANCE_ID.name(), INSTANCE_ID_NAME);
         assertEquals(SESSION_LEASE.name(), SESSION_LEASE_NAME);
         assertEquals(SESSION_RENEW.name(), SESSION_RENEW_NAME);
+        assertEquals(SUBSCRIBE_RETRY_DELAY.name(), SUBSCRIBE_RETRY_DELAY_NAME);
+        assertEquals(SUBSCRIBE_RETRY_MAXIMUM.name(), SUBSCRIBE_RETRY_MAXIMUM_NAME);
         assertEquals(SESSION_STATE_STORE_ENABLED.name(), SESSION_STATE_STORE_ENABLED_NAME);
     }
 
