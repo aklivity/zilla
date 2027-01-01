@@ -233,6 +233,16 @@ public class A2aKafkaProxyIT
     @Test
     @Configuration("proxy.authorization.yaml")
     @Specification({
+        "${app}/get.agent.card/client",
+        "${kafka}/get.agent.card/server"})
+    public void shouldGetAgentCardWithoutCredentialsWhenAnonymous() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.authorization.yaml")
+    @Specification({
         "${app}/get.extended.agent.card.credentials/client",
         "${kafka}/get.extended.agent.card.credentials/server"})
     public void shouldGetExtendedAgentCardWithCredentials() throws Exception
