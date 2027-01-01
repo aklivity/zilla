@@ -19,18 +19,25 @@ import static io.aklivity.zilla.runtime.binding.a2a.kafka.internal.A2aKafkaConfi
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_DRAIN_ON_CLOSE;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.Assert.assertEquals;
 import static org.junit.rules.RuleChain.outerRule;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.DisableOnDebug;
 import org.junit.rules.TestRule;
 import org.junit.rules.Timeout;
 
+import io.aklivity.k3po.runtime.junit.annotation.ScriptProperty;
 import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.internal.guard.TestGuardHandler;
 
 public class A2aKafkaProxyIT
 {
@@ -55,6 +62,31 @@ public class A2aKafkaProxyIT
 
     @Rule
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
+
+    private final AtomicInteger deauthorized = new AtomicInteger();
+
+    @Before
+    public void trackDeauthorized()
+    {
+        TestGuardHandler.onDeauthorized = deauthorized::incrementAndGet;
+    }
+
+    @After
+    public void untrackDeauthorized()
+    {
+        TestGuardHandler.onDeauthorized = null;
+    }
+
+    private void awaitDeauthorized(
+        int expected) throws InterruptedException
+    {
+        for (int attempt = 0; attempt < 50 && deauthorized.get() < expected; attempt++)
+        {
+            Thread.sleep(20L);
+        }
+
+        assertEquals(expected, deauthorized.get());
+    }
 
     public static String correlationId()
     {
@@ -653,5 +685,16 @@ public class A2aKafkaProxyIT
     public void shouldSkipNotificationWhenCredentialsUnprotectRefused() throws Exception
     {
         k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.authorization.refused.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/send.message.not.authorized/client"})
+    public void shouldRejectSendMessageWhenAcquireRefused() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(0);
     }
 }

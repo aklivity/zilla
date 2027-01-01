@@ -16,8 +16,13 @@ package io.aklivity.zilla.runtime.binding.a2a.openapi.internal.stream;
 
 import static io.aklivity.zilla.runtime.engine.EngineConfiguration.ENGINE_BUFFER_SLOT_CAPACITY;
 import static java.util.concurrent.TimeUnit.SECONDS;
+import static org.junit.Assert.assertEquals;
 import static org.junit.rules.RuleChain.outerRule;
 
+import java.util.concurrent.atomic.AtomicInteger;
+
+import org.junit.After;
+import org.junit.Before;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.rules.DisableOnDebug;
@@ -29,6 +34,7 @@ import io.aklivity.k3po.runtime.junit.annotation.Specification;
 import io.aklivity.k3po.runtime.junit.rules.K3poRule;
 import io.aklivity.zilla.runtime.engine.test.EngineRule;
 import io.aklivity.zilla.runtime.engine.test.annotation.Configuration;
+import io.aklivity.zilla.runtime.engine.test.internal.guard.TestGuardHandler;
 
 public class A2aOpenapiProxyIT
 {
@@ -51,6 +57,31 @@ public class A2aOpenapiProxyIT
 
     @Rule
     public final TestRule chain = outerRule(engine).around(k3po).around(timeout);
+
+    private final AtomicInteger deauthorized = new AtomicInteger();
+
+    @Before
+    public void trackDeauthorized()
+    {
+        TestGuardHandler.onDeauthorized = deauthorized::incrementAndGet;
+    }
+
+    @After
+    public void untrackDeauthorized()
+    {
+        TestGuardHandler.onDeauthorized = null;
+    }
+
+    private void awaitDeauthorized(
+        int expected) throws InterruptedException
+    {
+        for (int attempt = 0; attempt < 50 && deauthorized.get() < expected; attempt++)
+        {
+            Thread.sleep(20L);
+        }
+
+        assertEquals(expected, deauthorized.get());
+    }
 
     public static String taskId(
         long affinity)
@@ -277,5 +308,40 @@ public class A2aOpenapiProxyIT
     public void shouldRejectDeleteTaskPushNotificationConfigAsUnsupported() throws Exception
     {
         k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.credentials.acquire.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/read.order.credentials/client",
+        "${http}/read.order.credentials/server"})
+    public void shouldInjectCredentialsAcquired() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(1);
+    }
+
+    @Test
+    @Configuration("proxy.credentials.acquire.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/read.order.credentials.repeated/client",
+        "${http}/read.order.credentials.repeated/server"})
+    public void shouldInjectCredentialsAcquiredRepeatedly() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(2);
+    }
+
+    @Test
+    @Configuration("proxy.credentials.refused.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/read.order.credentials/client"})
+    public void shouldRejectReadOrderWhenAcquireRefused() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(0);
     }
 }

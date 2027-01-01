@@ -1298,10 +1298,21 @@ public final class A2aClientFactory implements A2aStreamFactory
             {
                 onAuthorizationRequired();
             }
+            else if (sessionId == GuardHandler.NOT_AUTHORIZED && (authorization & GuardHandler.MASK_AUTHORIZED) != 0L)
+            {
+                doAppRejectUnauthorized(decisionTraceId);
+            }
             else
             {
                 proceed.run();
             }
+        }
+
+        private void doAppRejectUnauthorized(
+            long traceId)
+        {
+            openApp(traceId, authorization);
+            doAppResetBearer(traceId, authorization, BEARER_REALM, null, A2aBearerError.INVALID_TOKEN);
         }
 
         private void onAuthorizationRequired()
@@ -1313,8 +1324,7 @@ public final class A2aClientFactory implements A2aStreamFactory
 
             if (url == null)
             {
-                openApp(traceId, authorization);
-                doAppResetBearer(traceId, authorization, BEARER_REALM, null, A2aBearerError.INVALID_TOKEN);
+                doAppRejectUnauthorized(traceId);
             }
             else
             {
@@ -1347,8 +1357,7 @@ public final class A2aClientFactory implements A2aStreamFactory
             }
             else
             {
-                openApp(traceId, authorization);
-                doAppResetBearer(traceId, authorization, BEARER_REALM, null, A2aBearerError.INVALID_TOKEN);
+                doAppRejectUnauthorized(traceId);
             }
         }
 

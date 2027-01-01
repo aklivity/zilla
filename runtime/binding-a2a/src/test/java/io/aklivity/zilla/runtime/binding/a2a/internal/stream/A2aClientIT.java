@@ -1077,4 +1077,15 @@ public class A2aClientIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("client.authorization.refused.yaml")
+    @ScriptProperty("authorization 1L")
+    @Specification({
+        "${app}/send.message.authorization.unavailable/client"})
+    public void shouldRejectSendMessageWhenAcquireRefused() throws Exception
+    {
+        k3po.finish();
+        awaitDeauthorized(0);
+    }
 }

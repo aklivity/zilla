@@ -92,6 +92,15 @@ public class A2aServerIT
 
     @Test
     @Specification({
+        "${app}/read.order.credentials.repeated/client",
+        "${app}/read.order.credentials.repeated/server"})
+    public void shouldInjectCredentialsRepeated() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${app}/create.pr/client",
         "${app}/create.pr/server"})
     public void shouldCreatePr() throws Exception
