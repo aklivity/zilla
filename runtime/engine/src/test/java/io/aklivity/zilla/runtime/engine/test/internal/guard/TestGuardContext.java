@@ -48,7 +48,7 @@ public final class TestGuardContext implements GuardContext
         {
             throw new IllegalStateException("unresolved vault: " + config.options.vault.name);
         }
-        TestGuardHandler handler = new TestGuardHandler(config, dispatcher);
+        TestGuardHandler handler = new TestGuardHandler(config, dispatcher, () -> context.supplyAuthorizedId(guard.id));
         handlersById.put(guard.id, handler);
         return handler;
     }

@@ -27,6 +27,7 @@ final class GuardRegistry
     private final GuardContext context;
 
     private GuardHandler attached;
+    private int number;
 
     GuardRegistry(
         GuardConfig vault,
@@ -36,15 +37,25 @@ final class GuardRegistry
         this.context = requireNonNull(context);
     }
 
-    public void attach()
+    public void attach(
+        GuardIndex index)
     {
         attached = context.attach(config);
+        number = index.attach(config, this);
     }
 
-    public void detach()
+    public void detach(
+        GuardIndex index)
     {
+        index.detach(config, this);
         context.detach(config);
         attached = null;
+        number = 0;
+    }
+
+    public int number()
+    {
+        return number;
     }
 
     public GuardHandler handler()

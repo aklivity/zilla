@@ -55,6 +55,7 @@ public class EngineRegistry
     private final LongConsumer exporterDetached;
     private final ObjectLongIntIntObjectFunction<Metric.Kind, KindConfig, LongConsumer> supplyMetricRecorder;
     private final Int2ObjectHashMap<NamespaceRegistry> namespacesById;
+    private final GuardIndex guardIndex;
     private final LongConsumer detachBinding;
     private final Collector collector;
     private final Consumer<NamespaceConfig> process;
@@ -69,6 +70,7 @@ public class EngineRegistry
         Function<String, MetricContext> metricsByName,
         Function<String, ExporterContext> exportersByType,
         Function<String, StoreContext> storesByType,
+        GuardIndex guardIndex,
         ToIntFunction<String> supplyLabelId,
         LongConsumer exporterAttached,
         LongConsumer exporterDetached,
@@ -86,6 +88,7 @@ public class EngineRegistry
         this.metricsByName = metricsByName;
         this.exportersByType = exportersByType;
         this.storesByType = storesByType;
+        this.guardIndex = guardIndex;
         this.supplyLabelId = supplyLabelId;
         this.supplyMetricRecorder = supplyMetricRecorder;
         this.exporterAttached = exporterAttached;
@@ -148,6 +151,12 @@ public class EngineRegistry
 
         NamespaceRegistry namespace = findNamespace(namespaceId);
         return namespace != null ? namespace.findGuard(localId) : null;
+    }
+
+    public GuardRegistry resolveGuardByAuthorization(
+        long authorization)
+    {
+        return guardIndex.resolve(authorization);
     }
 
     public VaultRegistry resolveVault(
@@ -241,9 +250,10 @@ public class EngineRegistry
         NamespaceConfig namespace)
     {
         NamespaceRegistry registry =
-                new NamespaceRegistry(namespace, this::findNamespace, bindingsByType, guardsByType, vaultsByType, catalogsByType,
-                    embeddingsByType, classifiersByType, metricsByName, exportersByType, storesByType, supplyLabelId,
-                    this::resolveMetric, exporterAttached, exporterDetached, supplyMetricRecorder, detachBinding, collector);
+                new NamespaceRegistry(namespace, this::findNamespace, guardIndex, bindingsByType, guardsByType,
+                    vaultsByType, catalogsByType, embeddingsByType, classifiersByType, metricsByName, exportersByType,
+                    storesByType, supplyLabelId, this::resolveMetric, exporterAttached, exporterDetached,
+                    supplyMetricRecorder, detachBinding, collector);
         namespacesById.put(registry.namespaceId(), registry);
         registry.attach();
     }

@@ -94,10 +94,12 @@ public class NamespaceRegistry
     private final LongConsumer detachBinding;
     private final Collector collector;
     private final IntFunction<NamespaceRegistry> findNamespace;
+    private final GuardIndex guardIndex;
 
     public NamespaceRegistry(
         NamespaceConfig namespace,
         IntFunction<NamespaceRegistry> findNamespace,
+        GuardIndex guardIndex,
         Function<String, BindingContext> bindingsByType,
         Function<String, GuardContext> guardsByType,
         Function<String, VaultContext> vaultsByType,
@@ -117,6 +119,7 @@ public class NamespaceRegistry
     {
         this.namespace = namespace;
         this.findNamespace = findNamespace;
+        this.guardIndex = guardIndex;
         this.bindingsByType = bindingsByType;
         this.guardsByType = guardsByType;
         this.vaultsByType = vaultsByType;
@@ -341,7 +344,7 @@ public class NamespaceRegistry
         int vaultId = supplyLabelId.applyAsInt(config.name);
         GuardRegistry registry = new GuardRegistry(config, context);
         guardsById.put(vaultId, registry);
-        registry.attach();
+        registry.attach(guardIndex);
     }
 
     private void detachGuard(
@@ -351,7 +354,7 @@ public class NamespaceRegistry
         GuardRegistry context = guardsById.remove(guardId);
         if (context != null)
         {
-            context.detach();
+            context.detach(guardIndex);
         }
     }
 

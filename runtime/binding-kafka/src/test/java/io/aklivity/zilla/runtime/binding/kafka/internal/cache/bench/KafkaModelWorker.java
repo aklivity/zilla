@@ -141,6 +141,13 @@ final class KafkaModelWorker implements EngineContext
     }
 
     @Override
+    public long supplyAuthorizedId(
+        long guardId)
+    {
+        return 0;
+    }
+
+    @Override
     public long supplyBudgetId()
     {
         return 0;
@@ -352,6 +359,13 @@ final class KafkaModelWorker implements EngineContext
     @Override
     public GuardHandler supplyGuard(
         long guardId)
+    {
+        return null;
+    }
+
+    @Override
+    public GuardHandler supplyGuardByAuthorization(
+        long authorization)
     {
         return null;
     }

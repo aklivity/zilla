@@ -388,6 +388,10 @@
                                                         "unknown":
                                                         {
                                                             "type": "boolean"
+                                                        },
+                                                        "resolved":
+                                                        {
+                                                            "type": "boolean"
                                                         }
                                                     },
                                                     "additionalProperties": false

@@ -19,6 +19,7 @@ import static io.aklivity.zilla.config.engine.test.internal.guard.config.TestGua
 import static io.aklivity.zilla.config.engine.test.internal.guard.config.TestGuardOptionsConfigBuilder.DEFAULT_IDENTITY;
 import static io.aklivity.zilla.config.engine.test.internal.guard.config.TestGuardOptionsConfigBuilder.DEFAULT_LIFETIME_FOREVER;
 import static io.aklivity.zilla.config.engine.test.internal.guard.config.TestGuardOptionsConfigBuilder.DEFAULT_MAX_SESSIONS_UNLIMITED;
+import static io.aklivity.zilla.runtime.engine.internal.registry.GuardIndex.MASK_GUARD_NUMBER;
 
 import java.net.URLEncoder;
 import java.nio.charset.StandardCharsets;
@@ -27,6 +28,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Function;
+import java.util.function.LongSupplier;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
@@ -62,6 +64,7 @@ public final class TestGuardHandler implements GuardHandler
     private final String injectIdentity;
     private final String injectCredentials;
     private final Consumer<Runnable> dispatcher;
+    private final LongSupplier supplyAuthorizedId;
 
     private final Long2LongHashMap sessions;
     private final Long2ObjectHashMap<TestGuardSubjectConfig> sessionSubjects;
@@ -71,7 +74,16 @@ public final class TestGuardHandler implements GuardHandler
         TestGuardConfig config,
         Consumer<Runnable> dispatcher)
     {
+        this(config, dispatcher, sequential());
+    }
+
+    public TestGuardHandler(
+        TestGuardConfig config,
+        Consumer<Runnable> dispatcher,
+        LongSupplier supplyAuthorizedId)
+    {
         this.dispatcher = dispatcher;
+        this.supplyAuthorizedId = supplyAuthorizedId;
         this.subjects = supplySubjects(config);
         this.lifetime = config.options != null ? config.options.lifetime : DEFAULT_LIFETIME_FOREVER;
         this.lifetimes = config.options != null ? config.options.lifetimes : null;
@@ -88,6 +100,18 @@ public final class TestGuardHandler implements GuardHandler
         this.injectCredentials = config.options != null && config.options.inject != null
             ? config.options.inject.credentials
             : null;
+    }
+
+    private static long key(
+        long sessionId)
+    {
+        return sessionId & ~MASK_GUARD_NUMBER;
+    }
+
+    private static LongSupplier sequential()
+    {
+        final MutableLong next = new MutableLong();
+        return () -> ++next.value;
     }
 
     @Override
@@ -226,9 +250,10 @@ public final class TestGuardHandler implements GuardHandler
                     ? EXPIRES_NEVER
                     : TestClock.supply().millis() + sessionLifetime.toMillis();
 
-            sessionId = nextSessionId.value++;
-            sessions.put(sessionId, expiresAt);
-            sessionSubjects.put(sessionId, subject);
+            nextSessionId.value++;
+            sessionId = supplyAuthorizedId.getAsLong();
+            sessions.put(key(sessionId), expiresAt);
+            sessionSubjects.put(key(sessionId), subject);
         }
 
         return sessionId;
@@ -238,8 +263,8 @@ public final class TestGuardHandler implements GuardHandler
     public void deauthorize(
         long sessionId)
     {
-        sessions.remove(sessionId);
-        sessionSubjects.remove(sessionId);
+        sessions.remove(key(sessionId));
+        sessionSubjects.remove(key(sessionId));
 
         final Runnable notify = onDeauthorized;
         if (notify != null)
@@ -275,14 +300,14 @@ public final class TestGuardHandler implements GuardHandler
         // unknown session yields nothing; the default behaviour is unchanged
         return sessionId == NO_AUTHORIZATION
             ? injectCredentials
-            : !deferAcquire || sessions.containsKey(sessionId) ? subject(sessionId).credentials : null;
+            : !deferAcquire || sessions.containsKey(key(sessionId)) ? subject(sessionId).credentials : null;
     }
 
     @Override
     public long expiresAt(
         long sessionId)
     {
-        return sessions.containsKey(sessionId) ? sessions.get(sessionId) : 0L;
+        return sessions.containsKey(key(sessionId)) ? sessions.get(key(sessionId)) : 0L;
     }
 
     @Override
@@ -315,7 +340,7 @@ public final class TestGuardHandler implements GuardHandler
         List<String> roles)
     {
         final TestGuardSubjectConfig subject = subject(sessionId);
-        return (sessionId == 0L && subject.credentials == null || sessions.containsKey(sessionId)) &&
+        return (sessionId == 0L && subject.credentials == null || sessions.containsKey(key(sessionId))) &&
                 (subject.roles == null || subject.roles.containsAll(roles));
     }
 
@@ -331,7 +356,7 @@ public final class TestGuardHandler implements GuardHandler
     private TestGuardSubjectConfig subject(
         long sessionId)
     {
-        return sessionSubjects.getOrDefault(sessionId, subjects.get(0));
+        return sessionSubjects.getOrDefault(key(sessionId), subjects.get(0));
     }
 
     private static List<TestGuardSubjectConfig> supplySubjects(

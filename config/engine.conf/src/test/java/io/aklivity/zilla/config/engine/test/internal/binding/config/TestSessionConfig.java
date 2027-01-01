@@ -30,6 +30,7 @@ public final class TestSessionConfig
     public final String routeIdentity;
     public final Map<String, String> routeAttributes;
     public final boolean unknown;
+    public final Boolean resolved;
 
     public TestSessionConfig(
         Long expiresAt,
@@ -38,7 +39,8 @@ public final class TestSessionConfig
         List<Reauthorization> reauthorizations,
         String routeIdentity,
         Map<String, String> routeAttributes,
-        boolean unknown)
+        boolean unknown,
+        Boolean resolved)
     {
         this.expiresAt = expiresAt;
         this.expiringAt = expiringAt;
@@ -47,6 +49,7 @@ public final class TestSessionConfig
         this.routeIdentity = routeIdentity;
         this.routeAttributes = routeAttributes;
         this.unknown = unknown;
+        this.resolved = resolved;
     }
 
     public static final class Challenge

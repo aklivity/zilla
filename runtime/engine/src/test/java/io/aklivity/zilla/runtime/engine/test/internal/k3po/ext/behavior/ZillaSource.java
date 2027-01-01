@@ -15,6 +15,7 @@
  */
 package io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.behavior;
 
+import static io.aklivity.zilla.runtime.engine.internal.registry.GuardIndex.MASK_GUARD_NUMBER;
 import static io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.ZillaTypeSystem.ADVISORY_CHALLENGE;
 import static io.aklivity.zilla.runtime.engine.test.internal.k3po.ext.types.ZillaTypeSystem.ADVISORY_REDIRECT;
 import static org.jboss.netty.channel.Channels.fireChannelClosed;
@@ -93,7 +94,7 @@ public final class ZillaSource implements AutoCloseable
         long authorization,
         ZillaServerChannel server)
     {
-        serversByAuth(bindingId).put(authorization, server);
+        serversByAuth(bindingId).put(authorization & ~MASK_GUARD_NUMBER, server);
     }
 
     public void doUnbind(
@@ -102,7 +103,7 @@ public final class ZillaSource implements AutoCloseable
         ZillaServerChannel server)
     {
         Long2ObjectHashMap<ZillaServerChannel> channels = serversByIdAndAuth.get(bindingId);
-        if (channels != null && channels.remove(authorization) != null && channels.isEmpty())
+        if (channels != null && channels.remove(authorization & ~MASK_GUARD_NUMBER) != null && channels.isEmpty())
         {
             serversByIdAndAuth.remove(bindingId);
         }
@@ -230,7 +231,7 @@ public final class ZillaSource implements AutoCloseable
         long authorization)
     {
         Long2ObjectHashMap<ZillaServerChannel> serversByAuth = serversByAuth(bindingId);
-        return serversByAuth.get(authorization);
+        return serversByAuth.get(authorization & ~MASK_GUARD_NUMBER);
     }
 
     private Long2ObjectHashMap<ZillaServerChannel> serversByAuth(

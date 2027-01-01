@@ -31,7 +31,6 @@ import io.aklivity.zilla.runtime.guard.jwt.ext.JwtGuardExtHandler;
 final class JwtGuardContext implements GuardContext
 {
     private final Long2ObjectHashMap<JwtGuardHandler> handlersById;
-    private final LongSupplier supplyAuthorizedId;
     private final EngineContext context;
     private final JwtGuard parent;
     private final List<JwtGuardExtContext> exts;
@@ -45,7 +44,6 @@ final class JwtGuardContext implements GuardContext
         this.exts = exts;
         this.handlersById = new Long2ObjectHashMap<>();
         this.context = context;
-        this.supplyAuthorizedId = context::supplyAuthorizedId;
         this.parent = parent;
     }
 
@@ -55,6 +53,7 @@ final class JwtGuardContext implements GuardContext
     {
         JwtOptionsConfig options = (JwtOptionsConfig) guard.options;
         long guardId = guard.id;
+        LongSupplier supplyAuthorizedId = () -> context.supplyAuthorizedId(guardId);
         LongFunction<String> credentialer = sessionId -> parent.credentials(context.indexOf(sessionId), guardId, sessionId);
         List<JwtGuardExtHandler> extHandlers = exts.stream().map(ext -> ext.supplyHandler(options)).toList();
         JwtGuardHandler handler = new JwtGuardHandler(options, context, supplyAuthorizedId, credentialer, extHandlers);

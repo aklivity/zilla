@@ -254,6 +254,7 @@ public class EngineWorker implements EngineContext, Agent
     private final Int2ObjectHashMap<Target> targetsByIndex;
     private final BufferPool bufferPool;
     private final long mask;
+    private final GuardIndex guardIndex;
     private final MessageHandlerEx readHandler;
     private final TimerHandler expireHandler;
     private final int readLimit;
@@ -354,7 +355,8 @@ public class EngineWorker implements EngineContext, Agent
         Consumer<NamespaceConfig> process,
         EngineBoss boss,
         IntFunction<Runnable> supplyWaker,
-        EngineWorkerExts workerExts)
+        EngineWorkerExts workerExts,
+        GuardNumbers guardNumbers)
     {
         this.localIndex = index;
         this.selfNodeId = nodeId;
@@ -460,6 +462,7 @@ public class EngineWorker implements EngineContext, Agent
         final long mask = initial | (-1L >>> RESERVED_SIZE);
 
         this.mask = mask;
+        this.guardIndex = new GuardIndex(guardNumbers);
         this.bufferPool = bufferPool;
         this.initialId = initial;
         this.promiseId = initial;
@@ -729,6 +732,16 @@ public class EngineWorker implements EngineContext, Agent
     }
 
     @Override
+    public long supplyAuthorizedId(
+        long guardId)
+    {
+        final GuardRegistry guard = registry.resolveGuard(guardId);
+        final int number = guard != null ? guard.number() : 0;
+
+        return GuardIndex.authorized(supplyAuthorizedId(), number);
+    }
+
+    @Override
     public long supplyAffinityId()
     {
         affinityId++;
@@ -944,6 +957,14 @@ public class EngineWorker implements EngineContext, Agent
         long guardId)
     {
         GuardRegistry guard = registry.resolveGuard(guardId);
+        return guard != null ? guard.handler() : null;
+    }
+
+    @Override
+    public GuardHandler supplyGuardByAuthorization(
+        long authorization)
+    {
+        GuardRegistry guard = registry.resolveGuardByAuthorization(authorization);
         return guard != null ? guard.handler() : null;
     }
 
@@ -1300,9 +1321,9 @@ public class EngineWorker implements EngineContext, Agent
 
         this.registry = new EngineRegistry(
                 bindingsByType::get, guardsByType::get, vaultsByType::get, catalogsByType::get, embeddingsByType::get,
-                classifiersByType::get,
-                metricsByName::get, exportersByType::get, storesByType::get, router::supplyLabelId, this::onExporterAttached,
-                this::onExporterDetached, this::supplyMetricWriter, this::detachStreams, collector, process);
+                classifiersByType::get, metricsByName::get, exportersByType::get, storesByType::get, guardIndex,
+                router::supplyLabelId, this::onExporterAttached, this::onExporterDetached, this::supplyMetricWriter,
+                this::detachStreams, collector, process);
 
         if (!readonly)
         {
