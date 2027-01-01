@@ -1093,6 +1093,16 @@ public class MqttIT
 
     @Test
     @Specification({
+        "${mqtt}/publish.qos2.reject.key.headers/client",
+        "${mqtt}/publish.qos2.reject.key.headers/server"})
+    public void shouldPublishQoS2RejectKeyHeaders() throws Exception
+    {
+        k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
         "${mqtt}/publish.qos2.before.session.offsets/client",
         "${mqtt}/publish.qos2.before.session.offsets/server"})
     public void shouldPublishQoS2MessageBeforeSessionOffsets() throws Exception
@@ -1415,6 +1425,15 @@ public class MqttIT
         "${mqtt}/publish.reject.large.message/client",
         "${mqtt}/publish.reject.large.message/server"})
     public void shouldRejectLargeMessage() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.reject.key.headers/client",
+        "${mqtt}/publish.reject.key.headers/server"})
+    public void shouldPublishRejectKeyHeaders() throws Exception
     {
         k3po.finish();
     }
@@ -1873,6 +1892,15 @@ public class MqttIT
     public void shouldPublishQos1RejectLargeMessage() throws Exception
     {
         k3po.start();
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${mqtt}/publish.qos1.reject.key.headers/client",
+        "${mqtt}/publish.qos1.reject.key.headers/server"})
+    public void shouldPublishQos1RejectKeyHeaders() throws Exception
+    {
         k3po.finish();
     }
 
