@@ -1427,9 +1427,9 @@ public class MqttIT
 
     @Test
     @Specification({
-        "${mqtt}/subscribe.retained.messages.qos1.ack.before.caught.up/client",
-        "${mqtt}/subscribe.retained.messages.qos1.ack.before.caught.up/server"})
-    public void shouldSubscribeRetainedMessagesQoS1AckBeforeCaughtUp() throws Exception
+        "${mqtt}/subscribe.retained.messages.qos1.ack/client",
+        "${mqtt}/subscribe.retained.messages.qos1.ack/server"})
+    public void shouldSubscribeRetainedMessagesQoS1Ack() throws Exception
     {
         k3po.finish();
     }
