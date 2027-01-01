@@ -874,7 +874,7 @@ scope kafka
         {
             string8 topic;
             int64 workerBudget;
-            int32 segmentBytes;
+            int32 entryBytes;
         }
 
         union KafkaEventEx switch (KafkaEventType)

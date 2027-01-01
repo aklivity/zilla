@@ -108,28 +108,9 @@ public final class KafkaEventFormatter implements EventFormatterSpi
         case PRODUCE_STAGING_UNDERSIZED:
         {
             final KafkaProduceStagingUndersizedExFW ex = extension.produceStagingUndersized();
-            final long segments = ex.workerBudget() / Math.max(ex.segmentBytes(), 1);
-            if (ex.workerBudget() < ex.segmentBytes())
-            {
-                result = String.format(
-                    "Produce staging budget (%d bytes per worker) cannot hold one segment (%d bytes) for topic (%s), " +
-                        "it holds %d segment(s).",
-                    ex.workerBudget(), ex.segmentBytes(), asString(ex.topic()), segments);
-            }
-            else if (ex.workerBudget() < 2L * ex.segmentBytes())
-            {
-                result = String.format(
-                    "Produce staging budget (%d bytes per worker) cannot hold two segments (%d bytes each) for topic (%s), " +
-                        "it holds %d segment(s).",
-                    ex.workerBudget(), ex.segmentBytes(), asString(ex.topic()), segments);
-            }
-            else
-            {
-                result = String.format(
-                    "Produce staging segment for topic (%s) raised to %d bytes from a budget of %d bytes per worker, " +
-                        "it holds %d segment(s).",
-                    asString(ex.topic()), ex.segmentBytes(), ex.workerBudget(), segments);
-            }
+            result = String.format(
+                "Produce staging budget (%d bytes per worker) cannot hold one entry (%d bytes) for topic (%s).",
+                ex.workerBudget(), ex.entryBytes(), asString(ex.topic()));
             break;
         }
         case GROUP_AUTHORIZATION_FAILED:
