@@ -2991,6 +2991,8 @@ public final class A2aClientFactory implements A2aStreamFactory
     {
         private final String method;
 
+        private int contentLength;
+
         A2aDeniedStream(
             MessageConsumer sender,
             long originId,
@@ -3009,7 +3011,36 @@ public final class A2aClientFactory implements A2aStreamFactory
             long authorization,
             A2aBeginExFW beginEx)
         {
+            contentLength = contentLengthOf(beginEx);
+
             openApp(traceId, authorization);
+
+            if (contentLength > 0)
+            {
+                doAppBegin(traceId, authorization);
+            }
+            else
+            {
+                doAppRejectScope(traceId, authorization);
+            }
+        }
+
+        @Override
+        void onAppPayload(
+            long traceId,
+            long authorization,
+            OctetsFW payload)
+        {
+            if (initialSeq >= contentLength)
+            {
+                doAppRejectScope(traceId, authorization);
+            }
+        }
+
+        private void doAppRejectScope(
+            long traceId,
+            long authorization)
+        {
             doAppResetBearer(traceId, authorization, BEARER_REALM, String.join(" ", binding.rolesOf(method)),
                 A2aBearerError.INSUFFICIENT_SCOPE);
         }

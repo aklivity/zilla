@@ -611,26 +611,6 @@ public class A2aClientIT
     }
 
     @Test
-    @Configuration("client.routes.guarded.yaml")
-    @Specification({
-        "${app}/forbidden.bearer/client",
-        "${net}/discover.forbidden.bearer.guarded/server"})
-    public void shouldRejectForbiddenGuarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Configuration("client.routes.guarded.yaml")
-    @Specification({
-        "${app}/get.agent.card.guarded/client",
-        "${net}/discover.get.agent.card.guarded/server"})
-    public void shouldGetAgentCardGuarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
     @Configuration("client.push.yaml")
     @Specification({
         "${app}/get.task.push.notification.config.not.supported/client"})
@@ -1074,6 +1054,34 @@ public class A2aClientIT
         "${app}/create.push.token.only/client",
         "${net}/discover.create.push.credentialed.fixed.authorized/server"})
     public void shouldCreatePushCredentialedFixedWhenGuardAuthorizes() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.operation.guard.yaml")
+    @Specification({
+        "${app}/forbidden.bearer/client"})
+    public void shouldRejectSendMessageOperationForbidden() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.operation.card.guard.yaml")
+    @Specification({
+        "${app}/get.agent.card.forbidden/client"})
+    public void shouldRejectGetAgentCardOperationForbidden() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("client.operation.guard.yaml")
+    @Specification({
+        "${app}/get.agent.card.operations.restricted/client",
+        "${net}/discover.get.agent.card/server"})
+    public void shouldGetAgentCardOperationsRestricted() throws Exception
     {
         k3po.finish();
     }

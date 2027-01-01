@@ -47,15 +47,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/get.agent.card.guarded/client",
-        "${net}/get.agent.card.guarded/server"})
-    public void shouldGetAgentCardGuarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/get.agent.card.no.jsonrpc/client",
         "${net}/get.agent.card.no.jsonrpc/server"})
     public void shouldGetAgentCardNoJsonrpc() throws Exception
@@ -155,15 +146,6 @@ public class NetworkIT
 
     @Test
     @Specification({
-        "${net}/discover.get.agent.card.guarded/client",
-        "${net}/discover.get.agent.card.guarded/server"})
-    public void shouldDiscoverGetAgentCardGuarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${net}/discover.get.agent.card.slug/client",
         "${net}/discover.get.agent.card.slug/server"})
     public void shouldDiscoverGetAgentCardSlug() throws Exception
@@ -230,15 +212,6 @@ public class NetworkIT
         "${net}/discover.forbidden.bearer/client",
         "${net}/discover.forbidden.bearer/server"})
     public void shouldDiscoverForbiddenBearer() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
-        "${net}/discover.forbidden.bearer.guarded/client",
-        "${net}/discover.forbidden.bearer.guarded/server"})
-    public void shouldDiscoverForbiddenBearerGuarded() throws Exception
     {
         k3po.finish();
     }

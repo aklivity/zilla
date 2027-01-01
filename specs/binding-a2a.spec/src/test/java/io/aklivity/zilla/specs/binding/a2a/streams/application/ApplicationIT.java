@@ -47,15 +47,6 @@ public class ApplicationIT
 
     @Test
     @Specification({
-        "${app}/get.agent.card.guarded/client",
-        "${app}/get.agent.card.guarded/server"})
-    public void shouldGetAgentCardGuarded() throws Exception
-    {
-        k3po.finish();
-    }
-
-    @Test
-    @Specification({
         "${app}/get.agent.card.slug/client",
         "${app}/get.agent.card.slug/server"})
     public void shouldGetAgentCardSlug() throws Exception
@@ -905,6 +896,24 @@ public class ApplicationIT
         "${app}/send.message.operation.guarded/client",
         "${app}/send.message.operation.guarded/server"})
     public void shouldSendMessageOperationGuarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.agent.card.operations.restricted/client",
+        "${app}/get.agent.card.operations.restricted/server"})
+    public void shouldGetAgentCardOperationsRestricted() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Specification({
+        "${app}/get.agent.card.slug.operations.restricted/client",
+        "${app}/get.agent.card.slug.operations.restricted/server"})
+    public void shouldGetAgentCardSlugOperationsRestricted() throws Exception
     {
         k3po.finish();
     }

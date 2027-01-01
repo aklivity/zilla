@@ -105,6 +105,16 @@ public class A2aProxyCacheIT
     }
 
     @Test
+    @Configuration("proxy.cache.anonymous.yaml")
+    @Specification({
+        "${cache}/cache.hydrate/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldHydrateAnonymouslyWhenCardUnguarded() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
     @Configuration("proxy.cache.acquire.yaml")
     @Specification({
         "${cache}/cache.hydrate.credentials/server"})
@@ -253,6 +263,17 @@ public class A2aProxyCacheIT
     @ScriptProperty("serverAddress \"zilla://streams/app1\"")
     @Configure(name = ENGINE_WORKERS_NAME, value = "2")
     public void shouldShareCardAcrossWorkers() throws Exception
+    {
+        k3po.finish();
+    }
+
+    @Test
+    @Configuration("proxy.cache.operations.yaml")
+    @Specification({
+        "${app}/get.agent.card.slug.operations.restricted/client",
+        "${cache}/cache.hydrate/server"})
+    @ScriptProperty("serverAddress \"zilla://streams/app1\"")
+    public void shouldServeCardWithPermittedOperations() throws Exception
     {
         k3po.finish();
     }

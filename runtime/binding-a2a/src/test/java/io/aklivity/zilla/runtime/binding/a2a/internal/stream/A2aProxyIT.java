@@ -493,4 +493,13 @@ public class A2aProxyIT
     {
         k3po.finish();
     }
+
+    @Test
+    @Configuration("proxy.routes.operation.guarded.yaml")
+    @Specification({
+        "${app}/subscribe.to.task.guarded.forbidden/client"})
+    public void shouldRejectSubscribeToTaskOperationForbidden() throws Exception
+    {
+        k3po.finish();
+    }
 }

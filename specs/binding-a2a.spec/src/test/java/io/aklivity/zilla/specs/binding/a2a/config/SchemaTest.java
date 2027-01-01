@@ -557,4 +557,20 @@ public class SchemaTest
     {
         schema.validate("server.push.protection.key.missing.invalid.yaml");
     }
+
+    @Test
+    public void shouldValidateProxyCacheOperations()
+    {
+        JsonObject config = schema.validate("proxy.cache.operations.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
+
+    @Test
+    public void shouldValidateProxyRoutesOperationGuarded()
+    {
+        JsonObject config = schema.validate("proxy.routes.operation.guarded.yaml");
+
+        assertThat(config, not(nullValue()));
+    }
 }
