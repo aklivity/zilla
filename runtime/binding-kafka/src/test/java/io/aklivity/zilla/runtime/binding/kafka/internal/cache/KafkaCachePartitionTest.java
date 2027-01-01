@@ -455,6 +455,22 @@ public class KafkaCachePartitionTest
     }
 
     @Test
+    public void shouldReportStagedBytesOfProduceSegmentsStillInTheLog() throws Exception
+    {
+        KafkaCachePartition partition = newProducePartition(4096);
+        Node head = partition.append(0L);
+        writeProduceEntry(partition, head, 0L);
+        final int allocated = head.allocatedBytes();
+
+        assertEquals(allocated, partition.stagedBytes());
+
+        partition.consume(0L);
+        partition.releaseIdleHead(1L, claims);
+
+        assertEquals(0L, partition.stagedBytes());
+    }
+
+    @Test
     public void shouldContinueOnNewHeadAfterIdleHeadIsReleased() throws Exception
     {
         KafkaCachePartition partition = newProducePartition(4096);
